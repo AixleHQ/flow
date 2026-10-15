@@ -13,6 +13,13 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+- **Integrations**: Azure DevOps can be connected through your own Microsoft Entra app.
+  Register an app in your directory, add a federated credential that trusts Flow, and
+  an Azure DevOps administrator runs a generated script once. No secret, certificate or
+  personal access token is stored, Aixle never receives an administrator credential,
+  and deleting the credential or the app stops Flow from signing in (a token already issued lasts up to about an hour). Operators enable it by
+  setting `AZURE_DEVOPS_FEDERATION_SIGNING_KEY`.
+
 ### Added
 - **Workflows**: trackers are chosen per session. A workflow (its **Base resources** tab) and a workflow step can attach trackers (the builder's **Trackers** list, `tracker_ids` and `base_tracker_ids` over the API and MCP, the new `list_trackers` MCP tool), and a new session picks them in its form, which preselects the project's primary tracker only. A session gets only the trackers in its set: the ones attached, plus the tracker that started the run. The `tracker_*` tools and `tracker_list` work only with that set, and a handle outside it is refused as "not attached to this session". The primary tracker is the default only when it is in the set, and read-only stays a property of the tracker.
 - **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
