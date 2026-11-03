@@ -21,6 +21,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { Project, TerminalSession } from '@/types/generated';
 
 import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker';
+import { analytics } from 'shared/lib/analytics';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { companyProjectAixleBuilderSessionPath, companyProjectAixleBuilderStartPath } from 'shared/routes';
 import { AGENT_RUNTIMES, AGENT_SELECT_OPTIONS, isAgentType, NO_AGENT_CREDENTIALS } from 'shared/ui/agentRuntimes';
@@ -85,6 +86,7 @@ const LandingPage = () => {
   const handleStart = useCallback(() => {
     if (!runtime) return;
     setStarting(true);
+    analytics.track('builder_session_started', { agent_runtime: runtime });
     router.post(
       companyProjectAixleBuilderStartPath(project.id),
       {

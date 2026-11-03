@@ -1,42 +1,15 @@
 import * as Sentry from '@sentry/react';
 
+import { carriesSecret, scrubQuery, scrubUrl } from 'shared/lib/urlScrub';
 import type { SharedSettings } from 'shared/ui/types';
 
 import { chunkLoadFailed } from './preloadErrorReload';
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Path segments and query parameters that carry credentials: invitation and
-// share-link tokens are the whole secret, and an OAuth callback carries the
-// authorization code. An invitation link also names the invitee's email. They
-// are replaced before anything leaves the browser.
-const TOKEN_PATH = /\/(invitations|share)\/[^/?#]+/g;
-const SECRET_QUERY_PARAMS = ['code', 'state', 'token', 'tkn', 'session_key', 'ticket', 'email'];
 const PII_NAME_FRAGMENTS = ['forwarded', '-ip', 'remote-', 'via', '-user'];
 
-const scrubQuery = (query: string): string => {
-  const params = new URLSearchParams(query);
-  SECRET_QUERY_PARAMS.forEach((name) => {
-    if (params.has(name)) params.set(name, '[filtered]');
-  });
-  return params.toString();
-};
-
-const scrubPath = (path: string): string => path.replace(TOKEN_PATH, (_match, kind: string) => `/${kind}/[token]`);
-
-export const scrubUrl = (url: string): string => {
-  const [beforeHash] = url.split('#');
-  const [path, query] = beforeHash.split('?');
-  const cleanPath = scrubPath(path);
-  return query ? `${cleanPath}?${scrubQuery(query)}` : cleanPath;
-};
-
-const carriesSecret = (url: string): boolean => {
-  const [beforeHash] = url.split('#');
-  const [path, query = ''] = beforeHash.split('?');
-  const params = new URLSearchParams(query);
-  return scrubPath(path) !== path || SECRET_QUERY_PARAMS.some((name) => params.has(name));
-};
+export { scrubUrl };
 
 type StreamedSpan = Parameters<NonNullable<Sentry.BrowserOptions['beforeSendSpan']>>[0];
 
@@ -147,7 +120,9 @@ export const initSentry = (settings: SharedSettings): void => {
     ],
     tracesSampleRate: sentryTracesSampleRate ?? 1.0,
     tracePropagationTargets: [/^\//, new RegExp(`^https?://${escapeRegExp(domain)}(?=[/:?#]|$)`)],
-    replaysSessionSampleRate: 0.1,
+    // Routine sessions are recorded by product analytics, with consent; Sentry
+    // keeps only the sessions that end in an error.
+    replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,
     // Unset, Sentry 11 collects user info, cookies, headers and bodies. This is the
     // `sendDefaultPii: false` baseline of Sentry 10, as its migration guide spells it out.
