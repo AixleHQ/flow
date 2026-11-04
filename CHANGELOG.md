@@ -47,9 +47,9 @@ governance, community health — carry none.
 - **Company settings**: cancelling or resuming the subscription, applying an AWS Marketplace subscription, the number of workers and the controls on **Settings → Access** are the owners' now. Admins who are not owners still see Billing and Access, and Billing names the owners to ask. Billing emails, and the trial and billing items in **Needs attention**, go to owners only. Anyone who can make changes can still add a card or pay an open invoice.
 - **Admin**: upgrading names each company's first owners from its active admins of its own (never a partner agency's): the earliest of them, and every one whose address is at the company's email domain. A company that already has an owner is left alone, and one without such an admin has no owner until an operator names one with **Make owner** on its members page in `/admin`, which is also where an operator moves the role to someone else.
 - Operators: product analytics is configured with `POSTHOG_KEY`,
-  `POSTHOG_HOST`, `POSTHOG_INTERNAL_DOMAINS` and `POSTHOG_ENABLE_IN_DEV`; with
-  no key, nothing is sent. Sentry no longer records a sample of ordinary
-  sessions, only those that end in an error.
+  `POSTHOG_HOST` and `POSTHOG_ENABLE_IN_DEV`; with no key, nothing is sent.
+  Sentry no longer records a sample of ordinary sessions, only those that end
+  in an error.
 
 ### Fixed
 - **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".
