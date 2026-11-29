@@ -639,6 +639,14 @@ module Agents
         "host" => "runtime.us-east-1.kiro.dev", "path" => path, "body" => "{\"model\":\"auto\"}" }.to_json
     end
 
+    # The metadata entry Kiro 3.5 rewrites in a session's messages.jsonl after every model call.
+    def credit_split_line(main:, delegated: 0, auxiliary: 0, at: "2026-11-27T13:56:47.896Z")
+      { "id" => SecureRandom.uuid, "timestamp" => at,
+        "payload" => { "type" => "session_metadata", "key" => "creditSplit",
+                       "value" => { "main" => main, "delegated" => delegated, "auxiliary" => auxiliary },
+                       "executionId" => "" } }.to_json
+    end
+
     def kiro_session_with_stored_login(baseline:)
       company = create(:company)
       user = create(:user, company: company)
@@ -682,6 +690,38 @@ module Agents
       stat = session.reload.usage_statistic
       assert_equal "get_usage_limits_delta", stat.events_data.sole["source"]
       assert_in_delta 0.5, stat.events_data.sole["creditsUsed"]
+    end
+
+    # A session Kiro puts on GenerateAssistantResponse leaves no response credits in the
+    # MITM log, and the account counter has every other session on the account in it.
+    test "collect_usage prices a session from the running total in its transcript" do
+      stub_usage_limits(current_usage: 140.0)
+      session = kiro_session_with_stored_login(baseline: 100.0)
+      transcript = [ credit_split_line(main: 0, auxiliary: 0.0063),
+                     { "payload" => { "type" => "agent_note", "content" => "creditSplit is mentioned" } }.to_json,
+                     credit_split_line(main: 1.2, auxiliary: 0.0063),
+                     credit_split_line(main: 3.2, delegated: 0.5, auxiliary: 0.0063) ].join("\n")
+
+      @adapter.collect_usage(session, { "logs/sess_abc.messages.jsonl" => transcript,
+                                        "logs/sess_abc.sub-1.jsonl" => credit_split_line(main: 9.0),
+                                        "logs/http.log" => mitm_request_line(path: "/") })
+
+      event = session.reload.usage_statistic.events_data.sole
+      assert_equal "transcript_credit_split", event["source"]
+      assert_equal "sess_abc", event["kiroSessionId"]
+      assert_in_delta 3.7063, event["creditsUsed"]
+    end
+
+    test "collect_usage leaves out what a restored session's transcript already held" do
+      stub_usage_limits(current_usage: 140.0)
+      session = kiro_session_with_stored_login(baseline: 100.0)
+      session.update!(restored_from_session_id: create(:terminal_session, user: session.user).id, started_at: Time.utc(2026, 11, 27, 12))
+      transcript = [ credit_split_line(main: 2.0, at: "2026-11-27T11:30:00Z"),
+                     credit_split_line(main: 2.75, at: "2026-11-27T12:05:00Z") ].join("\n")
+
+      @adapter.collect_usage(session, { "logs/sess_abc.messages.jsonl" => transcript })
+
+      assert_in_delta 0.75, session.reload.usage_statistic.events_data.sole["creditsUsed"]
     end
 
     test "ingest_usage prices a telemetry batch and attributes it to the session" do

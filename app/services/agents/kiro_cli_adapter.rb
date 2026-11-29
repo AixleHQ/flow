@@ -45,19 +45,19 @@ module Agents
   # Billing note: Kiro meters in credits, not tokens, so a session's cost is its credits
   # at Settings.agents.kiro.credit_usd — what a credit's worth of work costs at the
   # models' public API prices, which is how every other runtime reports cost — and token
-  # counts stay zero. Three sources, best first, because each covers a case the next one
-  # down does not:
+  # counts stay zero. Sources, best first, because each covers a case the next one down
+  # does not:
   #
   #   1. The CLI's OpenTelemetry export (#ingest_usage). Its endpoint is configurable,
   #      so the platform points it at the same collector Claude Code reports into, and
   #      `kiro_cli_credits_consumed` arrives per turn with the model attached. Exact and
   #      attributable to this session.
-  #   2. The `usageSummary` activity the CLI posts to its own backend, captured in the
-  #      MITM log (#collect_usage). Same figures, read at cleanup rather than streamed —
-  #      the answer when telemetry was not reaching us.
-  #   3. The movement of the ACCOUNT's credit counter across the session. Coarse: a
-  #      concurrent session or the user's own Kiro IDE lands in the same number. Last
-  #      resort, and the reason a baseline is seeded at login.
+  #   2. What the CLI recorded the session cost, read at cleanup (#collect_usage): the
+  #      running total in its transcript, else the credits on each model response or
+  #      the `usageSummary` activities in the MITM log.
+  #   3. The movement of the ACCOUNT's credit counter across the session. Coarse: every
+  #      session on the account, and the user's own Kiro IDE, lands in the same number.
+  #      Last resort, and the reason a baseline is seeded at login.
   class KiroCliAdapter < BaseAdapter
     # Where the CLI keeps its login. The stored blob is written straight here for a new
     # session: every process in an agent container runs as root, so a file the platform
@@ -168,6 +168,12 @@ module Agents
     MITM_LOG_KEY = "logs/http.log"
     USAGE_SUMMARY_ACTIVITY = "usageSummary"
     RESPONSE_CREDITS_KEY = "kiro:credits"
+
+    # A Kiro session's transcript as #session_log_name stores it, and the metadata entry
+    # in it that carries the session's running cost.
+    TRANSCRIPT_LOG = %r{\Alogs/(sess_[^/]+)\.messages\.jsonl\z}
+    CREDIT_SPLIT_KEY = "creditSplit"
+    TRANSCRIPT_SOURCE = "transcript_credit_split"
 
     # Kiro's V3 agent only accepts a plain-HTTP MCP server on a loopback host, so the
     # container forwards one to the platform's internal MCP service. The port is
@@ -712,22 +718,30 @@ module Agents
     # stream-json. #ingest_usage prices a session from the CLI's telemetry, but only
     # `--no-interactive` exports `kiro_cli_credits_consumed`: the TUI, which every
     # session runs, sends it nowhere we can read (measured on 2.34.0 and 3.0.0). The
-    # rest are read here, at cleanup, in this order.
+    # rest are read at cleanup (#collect_usage), in this order.
     #
-    # Every model call is a `runtime.<region>.kiro.dev/v1/responses` stream whose final
-    # event carries `usage["kiro:credits"]`, and the MITM proxy keeps those bodies whole.
-    # That is what the account was charged, call by call, for this session alone —
-    # sub-agents included — and its sum matched the TUI's own "Credits: … session"
-    # line on 2.34.0 and 3.0.0.
+    # Each Kiro session's transcript carries its running cost as a `creditSplit`
+    # metadata entry (`main`, `delegated` for sub-agents, `auxiliary` for the title
+    # call), rewritten after every model call. It is the one record that covers both
+    # model APIs a server-side Kiro experiment assigns a session to: `CreateResponse`
+    # (`/v1/responses`, below) and `GenerateAssistantResponse`, an event stream on `/`
+    # whose `meteringEvent` the MITM log does not keep. A session on the second has
+    # nothing else to price it but the account counter. On 3.5.0 its total matched the
+    # response credits to four decimal places on every session that had both.
+    #
+    # A `/v1/responses` stream's final event carries `usage["kiro:credits"]`, and the
+    # MITM proxy keeps those bodies whole; their sum matched the TUI's own
+    # "Credits: … session" line on 2.34.0 and 3.0.0.
     #
     # Older CLIs also post a `usageSummary` activity per turn to `/agents/activity`,
     # carrying `promptTurnSummaries[].usage`; 3.0 no longer does.
     #
-    # Without either — MITM off, or a session that made no model call — the fallback is
-    # the movement of the account's credit counter since the previous reading. It agreed
-    # with the CLI's own figure to four decimal places on a measured session (0.5174
-    # credits), but it is per ACCOUNT: a concurrent session, or the user working in the
-    # Kiro IDE, lands in the same number. So it is the fallback, not the source.
+    # Without any of them the fallback is the movement of the account's credit counter
+    # since the previous reading. It agreed with the CLI's own figure to four decimal
+    # places on a measured session (0.5174 credits), but it is per ACCOUNT: every
+    # credential signed in to the account books what all the others spent since its own
+    # last reading, several times the real figure once a few agents share one login. So
+    # it is the fallback, not the source.
     # Price a batch of the CLI's own telemetry. Called by UsageStatisticsService for
     # every OTLP payload whose resource carries this session's token.
     #
@@ -763,6 +777,8 @@ module Agents
         return
       end
 
+      return if price_from_transcripts(terminal_session, artifacts, credential: credential, usage: usage)
+
       responses = response_credits(artifacts[MITM_LOG_KEY])
       if responses.any?
         record_credit_usage(terminal_session, credential, usage,
@@ -795,6 +811,19 @@ module Agents
                           credits: [ usage[:used] - previous.to_f, 0.0 ].max,
                           events: [],
                           source: "get_usage_limits_delta")
+    end
+
+    # Prices a finished session again from the transcripts it stored (KiroCreditsRepricingJob).
+    # The plan and the models stay as the session recorded them: the credential may have
+    # moved on since.
+    def reprice_from_transcripts(terminal_session, artifacts)
+      stat = terminal_session.usage_statistic
+      return false if stat.nil?
+
+      recorded = Array(stat.events_data).first || {}
+      price_from_transcripts(terminal_session, artifacts,
+                             usage: { limit: recorded["planLimitCredits"], plan: recorded["plan"] },
+                             models: stat.models)
     end
 
     # The MITM proxy records the CLI's own calls to the Kiro service; #collect_usage
@@ -1266,6 +1295,69 @@ module Agents
 
     def credit_rate = Settings.agents.kiro.credit_usd.to_f
 
+    def price_from_transcripts(terminal_session, artifacts, usage:, credential: nil, models: nil)
+      transcripts = transcript_credits(terminal_session, artifacts)
+      return false if transcripts.empty?
+
+      record_credit_usage(terminal_session, credential, usage,
+                          credits: transcripts.sum { |t| t[:credits] },
+                          events: transcripts,
+                          source: TRANSCRIPT_SOURCE,
+                          models: models)
+      true
+    end
+
+    # One entry per Kiro session that recorded a cost: its last `creditSplit`, less what
+    # the transcript already held when a restored session started. A total below that
+    # means the CLI began counting afresh, so it is all new.
+    def transcript_credits(terminal_session, artifacts)
+      since = terminal_session.started_at if terminal_session.restored_from_session_id.present?
+
+      artifacts.filter_map do |name, content|
+        kiro_session_id = name.to_s[TRANSCRIPT_LOG, 1]
+        next if kiro_session_id.nil?
+
+        carried, last = credit_split_readings(content, since)
+        next if last.nil?
+
+        carried_total = carried ? carried[:total] : 0.0
+        credits = last[:total] >= carried_total ? last[:total] - carried_total : last[:total]
+        { credits: credits, kiro_session_id: kiro_session_id, split: last[:split] }
+      end
+    end
+
+    # The last `creditSplit` written before `since`, and the last one of all.
+    def credit_split_readings(content, since)
+      carried = last = nil
+      return [ carried, last ] if content.blank?
+
+      content.each_line do |line|
+        next unless line.include?(CREDIT_SPLIT_KEY)
+
+        entry = parse_json(line)
+        split = credit_split(entry)
+        next if split.nil?
+
+        last = { total: split.values.sum.to_f, split: split }
+        carried = last if since && written_before?(entry, since)
+      end
+      [ carried, last ]
+    end
+
+    def credit_split(entry)
+      payload = entry["payload"] if entry.is_a?(Hash)
+      return nil unless payload.is_a?(Hash) && payload["type"] == "session_metadata" && payload["key"] == CREDIT_SPLIT_KEY
+
+      split = payload["value"]
+      split if split.is_a?(Hash) && split.any? && split.values.all?(Numeric)
+    end
+
+    def written_before?(entry, time)
+      Time.iso8601(entry["timestamp"].to_s) < time
+    rescue ArgumentError
+      false
+    end
+
     # Credits each model call of this session was charged, read from the `/v1/responses`
     # streams the MITM proxy logged. A stream's events repeat the response object, and
     # only the last one carries the final usage, so the last value per response id wins.
@@ -1336,7 +1428,7 @@ module Agents
     end
 
     # One shape for both sources, so a session priced either way reads the same.
-    def record_credit_usage(terminal_session, credential, usage, credits:, events:, source:)
+    def record_credit_usage(terminal_session, credential, usage, credits:, events:, source:, models: nil)
       rate = credit_rate
       cents = credits * rate * 100
 
@@ -1349,7 +1441,7 @@ module Agents
         # There are no per-model counts to break the cost down by — Kiro bills one
         # credit pool — so this records which model the session ran on, which is what
         # the session page's "Models" card is for.
-        models: [ session_model(terminal_session, credential) ].compact,
+        models: models || [ session_model(terminal_session, credential) ].compact,
         source: "kiro_credits",
         events_count: [ events.size, 1 ].max,
         events_data: credit_events_data(credits, rate, usage, events, source)
@@ -1368,7 +1460,8 @@ module Agents
       events.map do |event|
         credit_event(event[:credits], rate, usage, source).merge(
           "status" => event[:status], "elapsedMs" => event[:elapsed_ms], "usedTools" => event[:tools],
-          "model" => event[:model], "responseId" => event[:response_id]
+          "model" => event[:model], "responseId" => event[:response_id],
+          "kiroSessionId" => event[:kiro_session_id], "creditSplit" => event[:split]
         ).compact
       end
     end
