@@ -173,6 +173,7 @@ module Agents
     # in it that carries the session's running cost.
     TRANSCRIPT_LOG = %r{\Alogs/(sess_[^/]+)\.messages\.jsonl\z}
     CREDIT_SPLIT_KEY = "creditSplit"
+    TRANSCRIPT_SOURCE = "transcript_credit_split"
 
     # Kiro's V3 agent only accepts a plain-HTTP MCP server on a loopback host, so the
     # container forwards one to the platform's internal MCP service. The port is
@@ -776,14 +777,7 @@ module Agents
         return
       end
 
-      transcripts = transcript_credits(terminal_session, artifacts)
-      if transcripts.any?
-        record_credit_usage(terminal_session, credential, usage,
-                            credits: transcripts.sum { |t| t[:credits] },
-                            events: transcripts,
-                            source: "transcript_credit_split")
-        return
-      end
+      return if price_from_transcripts(terminal_session, artifacts, credential: credential, usage: usage)
 
       responses = response_credits(artifacts[MITM_LOG_KEY])
       if responses.any?
@@ -817,6 +811,19 @@ module Agents
                           credits: [ usage[:used] - previous.to_f, 0.0 ].max,
                           events: [],
                           source: "get_usage_limits_delta")
+    end
+
+    # Prices a finished session again from the transcripts it stored (KiroCreditsRepricingJob).
+    # The plan and the models stay as the session recorded them: the credential may have
+    # moved on since.
+    def reprice_from_transcripts(terminal_session, artifacts)
+      stat = terminal_session.usage_statistic
+      return false if stat.nil?
+
+      recorded = Array(stat.events_data).first || {}
+      price_from_transcripts(terminal_session, artifacts,
+                             usage: { limit: recorded["planLimitCredits"], plan: recorded["plan"] },
+                             models: stat.models)
     end
 
     # The MITM proxy records the CLI's own calls to the Kiro service; #collect_usage
@@ -1288,6 +1295,18 @@ module Agents
 
     def credit_rate = Settings.agents.kiro.credit_usd.to_f
 
+    def price_from_transcripts(terminal_session, artifacts, usage:, credential: nil, models: nil)
+      transcripts = transcript_credits(terminal_session, artifacts)
+      return false if transcripts.empty?
+
+      record_credit_usage(terminal_session, credential, usage,
+                          credits: transcripts.sum { |t| t[:credits] },
+                          events: transcripts,
+                          source: TRANSCRIPT_SOURCE,
+                          models: models)
+      true
+    end
+
     # One entry per Kiro session that recorded a cost: its last `creditSplit`, less what
     # the transcript already held when a restored session started. A total below that
     # means the CLI began counting afresh, so it is all new.
@@ -1409,7 +1428,7 @@ module Agents
     end
 
     # One shape for both sources, so a session priced either way reads the same.
-    def record_credit_usage(terminal_session, credential, usage, credits:, events:, source:)
+    def record_credit_usage(terminal_session, credential, usage, credits:, events:, source:, models: nil)
       rate = credit_rate
       cents = credits * rate * 100
 
@@ -1422,7 +1441,7 @@ module Agents
         # There are no per-model counts to break the cost down by — Kiro bills one
         # credit pool — so this records which model the session ran on, which is what
         # the session page's "Models" card is for.
-        models: [ session_model(terminal_session, credential) ].compact,
+        models: models || [ session_model(terminal_session, credential) ].compact,
         source: "kiro_credits",
         events_count: [ events.size, 1 ].max,
         events_data: credit_events_data(credits, rate, usage, events, source)
