@@ -38,7 +38,7 @@ class InternalTools::AzureDevopsToolsTest < ActiveSupport::TestCase
   test "a repository tool refuses a repository that is not attached to this session" do
     other = create(:repository, :azure_devops, integration: @integration, scope: @project)
 
-    result = run_tool(InternalTools::AzureDevopsListPullRequestReviewers, { repository_id: other.id, pull_request_id: 7 })
+    result = run_tool(InternalTools::AzureDevopsListPullRequests, { repository_id: other.id })
 
     assert_equal 1, result[:exit_code]
     assert_match(/not_authorized/, result[:stderr])
@@ -49,8 +49,7 @@ class InternalTools::AzureDevopsToolsTest < ActiveSupport::TestCase
     foreign_repository = create(:repository, :azure_devops, integration: foreign, scope: foreign.project)
     @session.repositories << foreign_repository
 
-    result = run_tool(InternalTools::AzureDevopsListPullRequestReviewers,
-                      { repository_id: foreign_repository.id, pull_request_id: 7 })
+    result = run_tool(InternalTools::AzureDevopsListPullRequests, { repository_id: foreign_repository.id })
 
     assert_equal 1, result[:exit_code]
     assert_match(/another project/, result[:stderr])
@@ -120,6 +119,81 @@ class InternalTools::AzureDevopsToolsTest < ActiveSupport::TestCase
 
   # == pull requests ==
 
+  test "creating a pull request qualifies the refs and defaults to draft" do
+    result = run_tool(InternalTools::AzureDevopsCreatePullRequest, {
+      repository_id: @repository.id, source_branch: "feature/1", target_branch: "main",
+      title: "Fix", description: "body", operation_key: "pr-1"
+    })
+
+    assert_equal 0, result[:exit_code]
+    call = @fakes.pull_requests.last_call
+    assert_equal :create, call[:method]
+    assert_equal "feature/1", call[:source_branch]
+    assert_equal "main", call[:target_branch]
+    # Draft unless explicitly asked otherwise; the ref qualification itself is
+    # pinned by the adapter's own contract test.
+    assert_equal true, call[:draft] # rubocop:disable Minitest/AssertTruthy
+  end
+
+  test "replaying an operation key returns the first result instead of opening a second pull request" do
+    params = {
+      repository_id: @repository.id, source_branch: "feature/1", target_branch: "main",
+      title: "Fix", description: "body", operation_key: "pr-replay"
+    }
+    run_tool(InternalTools::AzureDevopsCreatePullRequest, params)
+    second = run_tool(InternalTools::AzureDevopsCreatePullRequest, params)
+
+    assert_equal 0, second[:exit_code]
+    assert JSON.parse(second[:stdout])["replayed"]
+    assert_equal 1, @fakes.pull_requests.calls_to(:create).size
+  end
+
+  test "the same operation key with a different request is a conflict" do
+    base = {
+      repository_id: @repository.id, source_branch: "feature/1", target_branch: "main",
+      title: "Fix", operation_key: "pr-conflict"
+    }
+    run_tool(InternalTools::AzureDevopsCreatePullRequest, base)
+    second = run_tool(InternalTools::AzureDevopsCreatePullRequest, base.merge(title: "Different"))
+
+    assert_equal 1, second[:exit_code]
+    assert_match(/conflict/, second[:stderr])
+  end
+
+  test "a dispatched write whose answer never arrives is unknown, and is not retried automatically" do
+    # OutcomeUnknown is what the adapter raises for a write it cannot confirm;
+    # the contract test pins which transport failures produce it.
+    @fakes.pull_requests.instance_variable_set(:@error, AzureDevops::OutcomeUnknown.new("no answer"))
+
+    result = run_tool(InternalTools::AzureDevopsCreatePullRequest, {
+      repository_id: @repository.id, source_branch: "feature/1", target_branch: "main",
+      title: "Fix", operation_key: "pr-unknown"
+    })
+
+    assert_equal 1, result[:exit_code]
+    assert_match(/outcome_unknown/, result[:stderr])
+    assert_match(/duplicate/, result[:stderr])
+    assert_equal 1, @fakes.pull_requests.calls_to(:create).size
+
+    # The recorded outcome survives, so a replay reports "unknown" rather than
+    # quietly issuing the write a second time.
+    replay = run_tool(InternalTools::AzureDevopsCreatePullRequest, {
+      repository_id: @repository.id, source_branch: "feature/1", target_branch: "main",
+      title: "Fix", operation_key: "pr-unknown"
+    })
+    assert_match(/outcome_unknown/, replay[:stderr])
+    assert_equal 1, @fakes.pull_requests.calls_to(:create).size
+  end
+
+  test "changed files are reported as metadata, not as a diff" do
+    result = run_tool(InternalTools::AzureDevopsGetPullRequestChanges,
+                      { repository_id: @repository.id, pull_request_id: 7 })
+
+    body = JSON.parse(result[:stdout])
+    assert_equal false, body["diff_available"] # rubocop:disable Minitest/RefuteFalse
+    assert_match(/does not return a textual patch/, body["note"])
+  end
+
   # Cross-repository scope is enforced inside the adapter (and pinned by its own
   # contract test); here it is the tool's error translation that is asserted.
   test "a pull request the adapter refuses as out of scope surfaces as not_authorized" do
@@ -127,7 +201,7 @@ class InternalTools::AzureDevopsToolsTest < ActiveSupport::TestCase
       :@error, AzureDevops::NotAuthorized.new("That pull request is not in this repository")
     )
 
-    result = run_tool(InternalTools::AzureDevopsListPullRequestReviewers,
+    result = run_tool(InternalTools::AzureDevopsGetPullRequest,
                       { repository_id: @repository.id, pull_request_id: 7 })
 
     assert_equal 1, result[:exit_code]

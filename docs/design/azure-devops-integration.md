@@ -1,6 +1,6 @@
 # Azure DevOps integration — technical design
 
-**Status:** Built 2026-09-14 (#251): the core release and the parity extension (§12 steps 1–6). Where the build departs: Boards work items are not Azure-specific tools; since #366 they go through the provider-neutral `tracker_*` tools (§8.1). Since #923 pull requests go through the provider-neutral `pull_request_*` tools too, and ten of the pull request tools of §8.1 are gone ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).  
+**Status:** Built 2026-09-14 (#251): the core release and the parity extension (§12 steps 1–6). Where the build departs: Boards work items are not Azure-specific tools; since #366 they go through the provider-neutral `tracker_*` tools (§8.1). Since #923 pull requests go through the provider-neutral `pull_request_*` tools too, and ten of the pull request tools of §8.1 are deprecated ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).  
 **Date:** 2026-09-11 (revised after a code/API review — see §7 credential-endpoint authentication, §6.2 `Repository` changes, §1 MSA boundary)  
 **Code baseline:** `f9521f19`  
 **Audience:** Backend, frontend, and runtime engineers implementing the integration.

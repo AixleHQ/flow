@@ -1,14 +1,13 @@
 # frozen_string_literal: true
 
-# The Azure DevOps pull request tools the pull-request port now covers are gone from the
-# app (docs/design/azure-devops-pull-requests-on-port.md). Every workflow, step and session
-# that is not over gets their pull_request_* replacements instead, so it keeps what it could
-# do. A suspended session counts as not over: it can be restored.
+# Azure DevOps pull requests are served by the pull_request_* tools now, and the azure_devops_*
+# pull request tools are deprecated (docs/design/azure-devops-pull-requests-on-port.md). Every
+# workflow, step and session that is not over and has one of them gets its pull_request_*
+# replacement beside it, so instructions naming either keep working. A suspended session counts
+# as not over: it can be restored. Nothing is removed here.
 #
-# Runs before the reconciler retires the old rows, which it does only once no migration is
-# pending; the old rows are matched retired or not. Reads the tables through inline models
-# and loads no app class. Idempotent.
-class ReplaceAzurePullRequestTools < ActiveRecord::Migration[8.1]
+# Reads the tables through inline models and loads no app class. Idempotent.
+class AttachPullRequestToolsBesideAzureOnes < ActiveRecord::Migration[8.1]
   REPLACEMENTS = {
     "azure_devops_list_pull_requests" => "pull_request_list",
     "azure_devops_get_pull_request" => "pull_request_get",
@@ -33,48 +32,47 @@ class ReplaceAzurePullRequestTools < ActiveRecord::Migration[8.1]
   end
 
   def up
-    old_ids = code_tool_ids(REPLACEMENTS.keys, live_only: false)
-    new_ids = code_tool_ids(REPLACEMENTS.values.uniq, live_only: true)
+    old_ids = code_tool_ids(REPLACEMENTS.keys)
+    new_ids = code_tool_ids(REPLACEMENTS.values.uniq)
     @replacements = old_ids.to_h { |name, id| [ id, new_ids[REPLACEMENTS.fetch(name)] ] }.compact
     if @replacements.empty?
-      say "replace_azure_pull_request_tools: nothing to replace"
+      say "attach_pull_request_tools_beside_azure_ones: nothing to attach"
       return
     end
 
-    workflows = replace_links(MigrationWorkflowLink, :workflow_id)
-    steps = replace_links(MigrationStepLink, :step_id)
-    sessions = replace_session_tools
-    say "replace_azure_pull_request_tools: #{workflows} workflows, #{steps} steps, #{sessions} sessions"
+    workflows = attach_links(MigrationWorkflowLink, :workflow_id)
+    steps = attach_links(MigrationStepLink, :step_id)
+    sessions = attach_session_tools
+    say "attach_pull_request_tools_beside_azure_ones: #{workflows} workflows, #{steps} steps, #{sessions} sessions"
   end
 
   def down
-    # Irreversible: the replaced tools no longer exist in the app.
+    # Irreversible by intent: after this runs, a pull_request_* tool may have been attached by a
+    # person, and nothing records which links came from here.
   end
 
   private
 
-  def code_tool_ids(names, live_only:)
-    sql = "SELECT name, id FROM tools WHERE source = 'code' AND name IN (#{quoted(names)})"
-    sql += " AND deleted_at IS NULL" if live_only
-    select_rows(sql).to_h { |name, id| [ name, id.to_i ] }
+  def code_tool_ids(names)
+    select_rows(<<~SQL.squish).to_h { |name, id| [ name, id.to_i ] }
+      SELECT name, id FROM tools WHERE source = 'code' AND deleted_at IS NULL AND name IN (#{quoted(names)})
+    SQL
   end
 
-  def replace_links(model, owner_column)
+  def attach_links(model, owner_column)
     owner_ids = model.where(tool_id: @replacements.keys).distinct.pluck(owner_column)
     owner_ids.each do |owner_id|
       links = model.where(owner_column => owner_id)
       present = links.where.not(tool_id: nil).pluck(:tool_id)
-      replaced = present & @replacements.keys
       position = links.maximum(:position).to_i
-      (replaced.map { |id| @replacements[id] }.uniq - present).each_with_index do |tool_id, index|
+      (replacements_for(present) - present).each_with_index do |tool_id, index|
         model.create!(owner_column => owner_id, tool_id: tool_id, position: position + index + 1)
       end
-      links.where(tool_id: replaced).delete_all
     end
     owner_ids.size
   end
 
-  def replace_session_tools
+  def attach_session_tools
     session_ids = select_values(<<~SQL.squish).map(&:to_i)
       SELECT DISTINCT session_tools.terminal_session_id FROM session_tools
         JOIN terminal_sessions ON terminal_sessions.id = session_tools.terminal_session_id
@@ -83,14 +81,14 @@ class ReplaceAzurePullRequestTools < ActiveRecord::Migration[8.1]
     SQL
     session_ids.each do |session_id|
       present = select_values("SELECT tool_id FROM session_tools WHERE terminal_session_id = #{session_id}").map(&:to_i)
-      replaced = present & @replacements.keys
-      (replaced.map { |id| @replacements[id] }.uniq - present).each do |tool_id|
+      (replacements_for(present) - present).each do |tool_id|
         execute "INSERT INTO session_tools (terminal_session_id, tool_id) VALUES (#{session_id}, #{tool_id})"
       end
-      execute "DELETE FROM session_tools WHERE terminal_session_id = #{session_id} AND tool_id IN (#{replaced.join(', ')})"
     end
     session_ids.size
   end
+
+  def replacements_for(tool_ids) = (tool_ids & @replacements.keys).map { |id| @replacements[id] }.uniq
 
   def quoted(values) = values.map { |value| connection.quote(value) }.join(", ")
 end
