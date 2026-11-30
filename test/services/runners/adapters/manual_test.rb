@@ -97,10 +97,10 @@ class Runners::Adapters::ManualTest < ActiveSupport::TestCase
     assert_equal "gone", gone.reload.state
   end
 
-  test "end_registration! makes the machine gone with the reason it left by, revokes its credentials and signals the relay" do
+  test "end_registration! makes the machine gone with the reason it left by and revokes its credentials; its caller signals the relay" do
     machine = create(:runner_environment, runner: create(:runner, :manual))
     Runners::Infrastructure::Credentials::Tokens.issue_pair!(machine)
-    Runners::Infrastructure::Relay::Signals.expects(:machine_revoked).with(machine.id)
+    Runners::Infrastructure::Relay::Signals.expects(:machine_revoked).never
 
     Runners::Adapters::Manual.new.end_registration!(machine, ended_by: "revoked")
 

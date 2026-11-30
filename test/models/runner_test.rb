@@ -297,12 +297,12 @@ class RunnerTest < ActiveSupport::TestCase
 
     counts = Runner.includes(:environments).where(id: [ runner.id, other.id ]).index_by(&:id)
 
-    assert_equal({ busy: 1, total: 3 }, counts[runner.id].machine_counts)
-    assert_equal({ busy: 0, total: 0 }, counts[other.id].machine_counts)
+    assert_equal({ busy: 1, total: 3 }, Runners::Core::Management.machine_counts(counts[runner.id]))
+    assert_equal({ busy: 0, total: 0 }, Runners::Core::Management.machine_counts(counts[other.id]))
   end
 
-  test "machine_counts is nil for a runner that is not manual" do
-    assert_nil build(:runner, :kubernetes).machine_counts
+  test "machine_counts is nil for a runner whose type has no adapter" do
+    assert_nil Runners::Core::Management.machine_counts(build(:runner, :kubernetes))
   end
 
   test "not_seen_since holds the runners never seen or last seen before the time" do

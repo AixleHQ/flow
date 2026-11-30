@@ -505,10 +505,14 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
   private
 
   # An op is for the session that holds the machine.
+  # An op put on the queue as its producer does (Operations::Run): the row, then the wake
+  # of the environment's polls once it has committed.
   def enqueue(environment = @environment, op: "exec", payload: { "cmd" => "true" })
     session = environment.reload.current_session || create(:runner_session, :holding, environment: environment)
-    Runners::Infrastructure::Operations::Queue.enqueue!(environment, op: op, payload: payload, session: session,
-                                              deadline_at: 5.minutes.from_now.change(usec: 0))
+    operation = Runners::Infrastructure::Operations::Queue.enqueue!(environment, op: op, payload: payload, session: session,
+                                                                   deadline_at: 5.minutes.from_now.change(usec: 0))
+    Runners::Infrastructure::Operations::Queue.wake(operation) if operation
+    operation
   end
 
   def headers_for(token)
