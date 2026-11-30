@@ -8,15 +8,15 @@ module Coder
   #
   # `kind` decides the key of the holder's id in the lock value and whether the
   # hold expires, so a caller cannot ask for the wrong one.
-  Holder = Data.define(:kind, :id) do
-    VALUE_KEYS = { session: "terminal_session_id", environment: "runner_environment_id" }.freeze
+  HOLDER_VALUE_KEYS = { session: "terminal_session_id", environment: "runner_environment_id" }.freeze
 
+  Holder = Data.define(:kind, :id) do
     def self.session(id)     = new(kind: :session, id: id)
     def self.environment(id) = new(kind: :environment, id: id)
 
     def initialize(kind:, id:)
       kind = kind.to_sym
-      raise ArgumentError, "unknown holder kind #{kind.inspect}" unless VALUE_KEYS.key?(kind)
+      raise ArgumentError, "unknown holder kind #{kind.inspect}" unless HOLDER_VALUE_KEYS.key?(kind)
       raise ArgumentError, "a holder needs an id" if id.to_s.empty?
 
       super(kind: kind, id: id.to_s)
@@ -29,6 +29,6 @@ module Coder
     def explicit? = environment?
 
     # The key of the holder's id inside the lock value.
-    def value_key = VALUE_KEYS.fetch(kind)
+    def value_key = HOLDER_VALUE_KEYS.fetch(kind)
   end
 end

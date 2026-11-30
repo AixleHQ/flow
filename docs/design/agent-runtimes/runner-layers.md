@@ -592,6 +592,8 @@ No Coder method holds a database transaction across an HTTP or SSH call: the loc
 
 ### 11.6 What changes in PR #919, and in what order
 
+**Delivered by 17b (PR #919)** in the order below. Deviations from this section are listed in the pull request's "Design deviations".
+
 Unlike #920 the Coder change is small and mechanical. In PR #919, in commits that each keep its tests green, **before** 17d starts (it is independent of the #920 rework):
 
 | # | Commit | Proof |

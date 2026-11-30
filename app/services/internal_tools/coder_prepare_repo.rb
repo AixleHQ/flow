@@ -68,9 +68,7 @@ module InternalTools
       return error(no_repository_message) if started.nil?
 
       success(started.merge(next_step: next_step_for(started)).to_json)
-    rescue Concerns::CoderResolver::NotConfiguredError => e
-      error(e.message)
-    rescue Coder::Errors::OperationError => e
+    rescue Concerns::CoderResolver::NotConfiguredError, Coder::Errors::OperationError => e
       error(e.message)
     rescue Coder::Infrastructure::RepoBootstrap::Error,
            Coder::Infrastructure::SshRunner::CommandError,

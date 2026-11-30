@@ -56,7 +56,6 @@ module Coder
     #     health_warning:    "..."   # only when nothing healthy was available
     #   }
     class Allocator
-
       # What `allocate(wait: false)` answers: `:ready` with the workspace hash
       # (the same one the blocking mode returns), or `:pending` with the
       # workspace the holder holds and what it is waiting for.

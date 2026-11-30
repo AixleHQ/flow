@@ -66,9 +66,7 @@ module InternalTools
       )
 
       success(status.to_json)
-    rescue Concerns::CoderResolver::NotConfiguredError => e
-      error(e.message)
-    rescue Coder::Errors::OperationError => e
+    rescue Concerns::CoderResolver::NotConfiguredError, Coder::Errors::OperationError => e
       error(e.message)
     rescue Coder::Infrastructure::SshRunner::CommandError => e
       error("coder_job_status: #{e.message}")

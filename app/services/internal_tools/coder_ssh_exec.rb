@@ -79,9 +79,7 @@ module InternalTools
       payload[:stderr_bytes_total] = result[:stderr_bytes_total] if result[:stderr_bytes_total]
 
       success(payload.to_json)
-    rescue Concerns::CoderResolver::NotConfiguredError => e
-      error(e.message)
-    rescue Coder::Errors::OperationError => e
+    rescue Concerns::CoderResolver::NotConfiguredError, Coder::Errors::OperationError => e
       error(e.message)
     rescue Coder::Infrastructure::SshRunner::CommandError => e
       error("coder_ssh_exec: #{e.message}")
