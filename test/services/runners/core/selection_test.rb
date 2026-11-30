@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class Runners::SelectionTest < ActiveSupport::TestCase
+class Runners::Core::SelectionTest < ActiveSupport::TestCase
   setup do
     @company = create(:company)
     @user = create(:user, :admin, company: @company)

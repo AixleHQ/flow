@@ -12,7 +12,7 @@ require "test_helper"
 # revocation_concurrency_test.rb. The racing work commits on its own
 # connections, so this test opts out of the transactional wrapper and cleans
 # up after itself.
-class Runners::FirstUseConcurrencyTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Credentials::FirstUseConcurrencyTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
   LOCK_WAIT_TIMEOUT = 10 # seconds

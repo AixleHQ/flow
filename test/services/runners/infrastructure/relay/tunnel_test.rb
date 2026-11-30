@@ -4,7 +4,7 @@ require "test_helper"
 
 # Runners::Infrastructure::Relay::Tunnel (docs/design/agent-runtimes/runner-relay.md §3.3; runner/protocol/PROTOCOL.md
 # §6.2): the five ports of a runner session's interactive surfaces.
-class Runners::TunnelTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Relay::TunnelTest < ActiveSupport::TestCase
   BRIDGE_PORTS = { "tty" => 7681, "view" => 7682, "fs" => 4040, "upload" => 4041, "ide" => 8443 }.freeze
 
   setup do

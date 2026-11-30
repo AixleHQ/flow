@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class Runners::ManualAdapterTest < ActiveSupport::TestCase
+class Runners::Adapters::ManualTest < ActiveSupport::TestCase
   test "the registry hands out the manual adapter, and refuses the types that have none yet" do
     assert_instance_of Runners::Adapters::Manual, Runners::Adapter.for(build(:runner, :manual))
     assert_equal %w[manual], Runners::Adapter.available_types

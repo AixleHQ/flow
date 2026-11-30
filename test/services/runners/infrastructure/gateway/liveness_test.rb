@@ -5,7 +5,7 @@ require "test_helper"
 # Runners::Infrastructure::Gateway::Liveness (docs/design/agent-runtimes/DESIGN.md §2.2, §2.5, task 12c):
 # a machine's last_heartbeat_at, written at most once per 15 s and carried to
 # the runner's last_seen_at.
-class Runners::LivenessTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::LivenessTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :manual)
     @machine = create(:runner_environment, runner: @runner, last_heartbeat_at: nil)

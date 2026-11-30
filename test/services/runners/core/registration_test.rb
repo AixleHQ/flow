@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class Runners::RegistrationTest < ActiveSupport::TestCase
+class Runners::Core::RegistrationTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :manual)
     @token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)

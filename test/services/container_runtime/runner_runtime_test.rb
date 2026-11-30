@@ -406,8 +406,8 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     Runners::Infrastructure::Store::Environments.free!(observed, @session)
     next_session = another_session
     Runners::Core::Allocation.acquire!(next_session)
-    Runners::Allocator.stubs(:held_by).with(@session).returns(observed)
-    Runners::Allocator.stubs(:held_by).with(next_session).returns(@environment.reload)
+    RunnerEnvironment.stubs(:held_by).with(@session).returns(observed)
+    RunnerEnvironment.stubs(:held_by).with(next_session).returns(@environment.reload)
     @host_runner.operations.clear
 
     assert_raises(ContainerRuntime::ContainerUnreachableError) { @runtime.exec!(handle, [ "true" ]) }

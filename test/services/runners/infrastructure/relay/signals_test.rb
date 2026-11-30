@@ -4,8 +4,9 @@ require "test_helper"
 
 # Runners::Infrastructure::Relay::Signals (docs/design/agent-runtimes/runner-relay.md §8.1): the three
 # messages the platform publishes on `runner_relay` for the relay service, each at
-# each of its triggers, after the commit and never on a rollback.
-class Runners::RelaySignalsTest < ActiveSupport::TestCase
+# each of its triggers. The method that changed the hold publishes, after its
+# transaction (runner-layers.md §7.1): the store's own writes publish nothing.
+class Runners::Infrastructure::Relay::SignalsTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :manual)
     @machine = create(:runner_environment, runner: @runner)
@@ -46,17 +47,31 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
 
   test "a session leaving the machine on release sends machine_session without a session" do
     session = held_session
+    Runners::Infrastructure::Operations::Run.stubs(:call)
+                                            .returns(Runners::Infrastructure::Operations::Outcome.new(op: "env.scrub", state: "completed", result: {}))
 
-    Runners::Infrastructure::Store::Environments.free!(@machine, session)
+    Runners::Core::Allocation.release!(@machine, session, release_context)
 
+    assert_nil @machine.reload.current_session_id
     assert_equal [ machine_session(@machine, nil) ], signals
   end
 
-  test "a machine failed while it holds a session sends machine_session without a session" do
+  test "the store's own write of the hold publishes nothing: its caller does" do
     session = held_session
 
-    Runners::Adapters::Manual.new.fail!(@machine, "reset failed", holder: session)
+    Runners::Infrastructure::Store::Environments.free!(@machine, session)
 
+    assert_nil @machine.reload.current_session_id
+    assert_empty signals
+  end
+
+  test "a machine failed while it holds a session sends machine_session without a session" do
+    held_session
+
+    Runners::Core::Registration.check_in!(@machine, runner_version: "0.6.0", protocol_version: "1",
+                                                    report: { "facts" => { "preflight_error" => "no Docker daemon" } })
+
+    assert_equal "failed", @machine.reload.state
     assert_equal [ machine_session(@machine, nil) ], signals
   end
 
@@ -68,12 +83,15 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
     assert_includes signals, machine_session(@machine, nil)
   end
 
-  test "the loss of contact with a revoked runner's machine sends machine_session without a session" do
+  test "the loss of contact with a retired runner's machine sends machine_session without a session" do
     session = held_session
+    @runner.update_columns(status: "revoked")
+    @machine.update_columns(last_heartbeat_at: 20.minutes.ago)
+    put_session_in_state!(session, "ready")
 
-    Runners::Infrastructure::Store::Environments.let_go!(session)
+    assert_equal :failed, Runners::Core::Allocation.scan_contact!(session.reload, @machine.reload)
 
-    assert_equal [ machine_session(@machine, nil) ], signals
+    assert_equal [ machine_session(@machine, nil) ], signals.select { |signal| signal["type"] == "machine_session" }
     assert_nil @machine.reload.current_session_id
   end
 
@@ -113,23 +131,11 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
 
   # -- timing and failure ----------------------------------------------------
 
-  test "a signal waits for the transaction to commit" do
+  test "a method that publishes refuses to run inside a transaction, so nothing is published before a commit" do
     session = runner_session
 
     ActiveRecord::Base.transaction do
-      Runners::Core::Allocation.acquire!(session)
-      assert_empty signals, "nothing is published before the commit"
-    end
-
-    assert_equal [ machine_session(@machine, session) ], signals
-  end
-
-  test "a rolled-back transaction sends nothing" do
-    session = runner_session
-
-    ActiveRecord::Base.transaction do
-      Runners::Core::Allocation.acquire!(session)
-      raise ActiveRecord::Rollback
+      assert_raises(Runners::Errors::InTransaction) { Runners::Core::Allocation.acquire!(session) }
     end
 
     assert_empty signals
@@ -140,7 +146,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
     session = runner_session
     @pubsub.stubs(:broadcast).raises(StandardError, "redis is down")
     Rails.logger.stubs(:warn)
-    Rails.logger.expects(:warn).with(regexp_matches(/RelaySignals\] machine_session signal failed: StandardError: redis is down/)).once
+    Rails.logger.expects(:warn).with(regexp_matches(/Relay::Signals\] machine_session signal failed: StandardError: redis is down/)).once
 
     assert_equal @machine, Runners::Core::Allocation.acquire!(session)
     assert_equal session.id, @machine.reload.current_session_id

@@ -3,7 +3,7 @@
 require "test_helper"
 
 # Runners::Core::Registration: "Add machine" (docs/design/agent-runtimes/DESIGN.md §6.3).
-class Runners::Core::RegistrationTest < ActiveSupport::TestCase
+class Runners::Core::RegistrationIssueTokenTest < ActiveSupport::TestCase
   GATEWAY = "https://flow.example.com"
 
   setup { @runner = create(:runner, :manual) }

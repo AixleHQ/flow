@@ -5,7 +5,7 @@ require "test_helper"
 # Runners::Infrastructure::Operations::Queue (docs/design/agent-runtimes/DESIGN.md §2.3, §6.1, §6.4):
 # the enqueue, its wake-up and op results. The long-poll is exercised through
 # the gateway in test/integration/runner_gateway_operations_test.rb.
-class Runners::OperationsTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Operations::QueueTest < ActiveSupport::TestCase
   setup do
     @environment = create(:runner_environment)
     @pubsub = ActionCable.server.pubsub

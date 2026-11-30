@@ -6,7 +6,7 @@ require "test_helper"
 # provisionable runner, with a fake adapter registered for the test only. The
 # `manual` side of the same contract is Runners::MachinesTest and
 # Runners::ManualAdapterTest.
-class Runners::AllocatorTest < ActiveSupport::TestCase
+class Runners::Core::AllocationTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :coder, name: "Cloud farm", max_concurrency: 3, max_environments: 2)
     @adapter = with_fake_provisioned_adapter
@@ -71,14 +71,14 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(session) }
     @runner.update!(max_environments: 1)
     made = environments.sole
-    real = Runners::Allocator.method(:held_by)
+    real = RunnerEnvironment.method(:held_by)
     calls = 0
     missing_first = lambda do |held_session|
       calls += 1
       calls == 1 ? nil : real.call(held_session)
     end
 
-    Runners::Allocator.stub(:held_by, missing_first) do
+    RunnerEnvironment.stub(:held_by, missing_first) do
       assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(TerminalSession.find(session.id)) }
     end
 
@@ -193,7 +193,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     environment = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
     Runners::Core::Allocation.acquire!(session)
 
-    Runners::Allocator.release!(environment, session, failed: false, runtime: nil)
+    Runners::Core::Allocation.release!(environment, session, release_context(failed: false))
 
     assert_equal "gone", environment.reload.state
     assert_nil environment.current_session_id
@@ -206,14 +206,16 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     holder = runner_session
     Runners::Core::Allocation.acquire!(holder)
 
-    Runners::Adapters::Manual.new.fail!(environment, "a late failure", holder: late)
+    @adapter.fail!(environment, "a late failure", holder: late)
 
     assert_equal "idle", environment.reload.state
     assert_equal holder.id, environment.current_session_id
 
-    Runners::Adapters::Manual.new.fail!(environment, "its own failure")
+    @adapter.fail!(environment, "its own failure")
+    assert_equal "tearing_down", environment.reload.state, "fail! changes the state only"
 
-    assert_equal "gone", environment.reload.state, "failed, then torn down by the adapter"
+    @adapter.teardown!(environment)
+    assert_equal "gone", environment.reload.state, "the teardown the caller runs after it"
     assert_equal "its own failure", environment.state_reason
   end
 

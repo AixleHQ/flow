@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class Runners::CredentialsTest < ActiveSupport::TestCase
+class Runners::Infrastructure::CredentialsTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :manual)
     @environment = create(:runner_environment, runner: @runner)

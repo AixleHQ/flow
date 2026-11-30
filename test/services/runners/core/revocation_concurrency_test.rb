@@ -11,7 +11,7 @@ require "test_helper"
 # lock. An unregister races a revocation the same way, since both revoke the
 # same credential rows, and so does the minting of a registration token. The racing work commits on its own connections, so this
 # test opts out of the transactional wrapper and cleans up after itself.
-class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
+class Runners::Core::RevocationConcurrencyTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
   LOCK_WAIT_TIMEOUT = 10 # seconds

@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-class Runners::ConfigSchemaTest < ActiveSupport::TestCase
+class Runners::Infrastructure::ConfigSchemaTest < ActiveSupport::TestCase
   def errors(config, type = "manual") = Runners::Infrastructure::ConfigSchema.errors(config, type)
 
   # The manual type's rules beyond its schema, which ConfigSchema.errors

@@ -4,7 +4,7 @@ require "test_helper"
 
 # Runners::HealthCheck (docs/design/agent-runtimes/DESIGN.md §2.5): the runner's
 # status from its machines, applied through RunnerStateMachine.
-class Runners::HealthCheckTest < ActiveSupport::TestCase
+class Runners::Core::ManagementHealthTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :manual)
     @now = Time.current

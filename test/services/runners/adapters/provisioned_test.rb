@@ -6,7 +6,7 @@ require "test_helper"
 # §5.2) with a fake adapter: the step of each state, the timeout counted from the
 # first external id, the install that runs once, and the races with a session that
 # is cancelled and with the runner registering.
-class Runners::ProvisioningTest < ActiveSupport::TestCase
+class Runners::Adapters::ProvisionedTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :coder, name: "Cloud farm", max_environments: 3)
     @adapter = with_fake_provisioned_adapter
@@ -15,7 +15,7 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
     @environment.update!(current_session: @session)
   end
 
-  def advance(environment = @environment) = Runners::Provisioning.advance!(environment, @adapter)
+  def advance(environment = @environment) = @adapter.advance!(environment)
 
   def timeout = Settings.runners.bootstrap_timeout.to_f.seconds
 
@@ -36,7 +36,7 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
     started = Time.zone.local(2026, 11, 28, 10)
     travel_to(started) { advance }
 
-    travel_to(started + 5.minutes) { Runners::Provisioning.record_external_id!(@environment, "another-name") }
+    travel_to(started + 5.minutes) { @adapter.record_external_id!(@environment, "another-name") }
 
     @environment.reload
     assert_equal "another-name", @environment.external_id
@@ -171,7 +171,7 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
 
   test "a session cancelled while the environment is provisioning, and while it is booting, ends the environment gone" do
     advance
-    Runners::Allocator.release!(@environment, @session, failed: true, runtime: nil)
+    Runners::Core::Allocation.release!(@environment, @session, release_context(failed: true))
     assert_equal "gone", @environment.reload.state
     assert_nil @environment.current_session_id
 
@@ -179,14 +179,14 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
     other = create(:runner_session, environment: booting, runner_environment: nil)
     booting.update!(current_session: other)
 
-    Runners::Allocator.release!(booting, other, failed: true, runtime: nil)
+    Runners::Core::Allocation.release!(booting, other, release_context(failed: true))
 
     assert_equal "gone", booting.reload.state
   end
 
   test "a session cancelled while the machine is being asked for leaves the environment gone, and the late machine's name is only recorded" do
     @adapter.before_provision = lambda do |environment|
-      Runners::Allocator.release!(environment, @session, failed: true, runtime: nil)
+      Runners::Core::Allocation.release!(environment, @session, release_context(failed: true))
     end
 
     assert_equal :pending, advance

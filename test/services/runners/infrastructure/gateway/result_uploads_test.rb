@@ -4,7 +4,7 @@ require "test_helper"
 
 # Runners::Infrastructure::Gateway::ResultUploads: the signed upload slots of an op whose output may be
 # over the 1 MiB cap (runner/protocol/PROTOCOL.md §6.5).
-class Runners::ResultUploadsTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::ResultUploadsTest < ActiveSupport::TestCase
   include PresigningCacheHelper
 
   setup do

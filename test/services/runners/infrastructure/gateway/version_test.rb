@@ -4,7 +4,7 @@ require "test_helper"
 
 # Runners::Infrastructure::Gateway::Version: X-Aixle-Runner-Version as strict SemVer 2.0, ordered by its
 # precedence (runner/protocol/PROTOCOL.md §1).
-class Runners::VersionTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::VersionTest < ActiveSupport::TestCase
   test "only strict semantic versions parse" do
     %w[0.1.0 1.4.0 1.5.0-rc.1+build.7 0.0.0-dev 10.20.30].each { |value| assert Runners::Infrastructure::Gateway::Version.valid?(value), value }
     [ "", "1.4", "v1.4.0", "01.2.3", "1.2.3-01", "1.2.3-..", "1.2.3-", "1.2.3+", "latest", " 1.4.0", "1.4.0\n", nil, 1 ].each do |value|

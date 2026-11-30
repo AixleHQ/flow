@@ -4,7 +4,7 @@ require "test_helper"
 
 # Runners::Core::Management.form_attributes (docs/design/agent-runtimes/runner-coder.md §7.1): the
 # type and the integration are chosen once, when the runner is created.
-class Runners::FormTest < ActiveSupport::TestCase
+class Runners::Core::ManagementFormTest < ActiveSupport::TestCase
   def params(**runner)
     ActionController::Parameters.new(runner: { name: "Farm", max_concurrency: 2, runner_type: "coder", integration_id: 7, **runner })
   end

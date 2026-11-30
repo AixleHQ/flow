@@ -5,7 +5,7 @@ require "test_helper"
 # Runners::Infrastructure::Gateway::Release: the platform's runner pins, the `runners.release` block of
 # config/settings.yml read as Settings.runners.release
 # (docs/design/agent-runtimes/DESIGN.md §14.2, §14.4).
-class Runners::ReleaseTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::ReleaseTest < ActiveSupport::TestCase
   AMD64 = "a" * 64
   ARM64 = "b" * 64
   PINS = {

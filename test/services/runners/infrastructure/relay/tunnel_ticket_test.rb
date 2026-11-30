@@ -5,7 +5,7 @@ require "test_helper"
 # Runners::Infrastructure::Relay::TunnelTicket (docs/design/agent-runtimes/runner-relay.md §3.1;
 # runner/protocol/PROTOCOL.md §5.11): the ticket a machine opens the interactive
 # tunnel with. The relay verifies it with the same key (runner-relay/internal/ticket).
-class Runners::TunnelTicketTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Relay::TunnelTicketTest < ActiveSupport::TestCase
   KEY = "a-ticket-key-of-32-characters-xx"
 
   setup do

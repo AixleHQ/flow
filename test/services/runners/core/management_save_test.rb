@@ -4,7 +4,7 @@ require "test_helper"
 
 # Runners::Save: the adapter's capabilities, an unavailable type and the
 # unique-name race. The config checks are the model's (test/models/runner_test.rb).
-class Runners::SaveTest < ActiveSupport::TestCase
+class Runners::Core::ManagementSaveTest < ActiveSupport::TestCase
   setup do
     @company = create(:company)
     @user = create(:user, :admin, company: @company)

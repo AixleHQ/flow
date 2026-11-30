@@ -5,7 +5,7 @@ require "test_helper"
 # Runners::Infrastructure::Gateway::Proxy (DESIGN.md §6.6, PROTOCOL.md §5.8): the address a runner
 # session calls back on, the allow-list, the session-key check and the
 # internal endpoint a route forwards to.
-class Runners::ProxyTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::ProxyTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :manual)
     @environment = create(:runner_environment, runner: @runner)

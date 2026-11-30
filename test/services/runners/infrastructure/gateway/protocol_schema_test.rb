@@ -6,7 +6,7 @@ require "test_helper"
 # runner/protocol/schemas/v1/ (runner/protocol/PROTOCOL.md §5). The gateway's
 # refusals themselves are tested through its routes and the conformance
 # fixtures.
-class Runners::ProtocolSchemaTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::ProtocolSchemaTest < ActiveSupport::TestCase
   test "every schema file is named, and every named schema is a valid JSON Schema" do
     files = Runners::Infrastructure::Gateway::ProtocolSchema::DIRECTORY.glob("*.json").map { |path| path.basename(".json").to_s }
 
@@ -72,7 +72,7 @@ class Runners::ProtocolSchemaTest < ActiveSupport::TestCase
   end
 end
 
-class Runners::ProtocolSchemaReleasesTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::ProtocolSchemaReleasesTest < ActiveSupport::TestCase
   test "a registration's auto_update is true or false" do
     assert Runners::Infrastructure::Gateway::ProtocolSchema.valid?("register.request", { "name" => "b", "auto_update" => false })
     assert Runners::Infrastructure::Gateway::ProtocolSchema.valid?("register.request", { "name" => "b", "auto_update" => true })

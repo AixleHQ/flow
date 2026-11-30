@@ -10,7 +10,7 @@ require "test_helper"
 # order by holding one side's transaction open until the other is seen waiting
 # on a lock. The racing work commits on its own connections, so this test opts
 # out of the transactional wrapper and cleans up after itself.
-class Runners::OperationsConcurrencyTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Operations::QueueConcurrencyTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
   LOCK_WAIT_TIMEOUT = 10 # seconds

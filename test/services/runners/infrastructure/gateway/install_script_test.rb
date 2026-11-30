@@ -5,7 +5,7 @@ require "test_helper"
 # Runners::Infrastructure::Gateway::InstallScript (docs/design/agent-runtimes/add-machine.md §3.4):
 # the rendering alone, without a request. The script run under a fake PATH is in
 # RunnerGatewayMachineInstallTest.
-class Runners::MachineInstallScriptTest < ActiveSupport::TestCase
+class Runners::Infrastructure::Gateway::InstallScriptTest < ActiveSupport::TestCase
   test "it writes the version, the gateway and each digest" do
     script = Runners::Infrastructure::Gateway::InstallScript.render(
       version: "1.5.0", gateway_url: "https://flow.example",

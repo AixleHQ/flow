@@ -7,7 +7,7 @@ require "test_helper"
 # runner-coder.md §5.1, §8.4). Each attempt runs on its own database connection,
 # at once, so this test opts out of the transactional wrapper and cleans up after
 # itself. The `manual` side of the same races is Runners::MachinesConcurrencyTest.
-class Runners::AllocatorConcurrencyTest < ActiveSupport::TestCase
+class Runners::Core::AllocationConcurrencyTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
   LOCK_WAIT_TIMEOUT = 10 # seconds

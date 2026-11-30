@@ -127,3 +127,15 @@ module FakeProvisionedAdapterHelper
 end
 
 ActiveSupport::TestCase.include(FakeProvisionedAdapterHelper)
+
+module ReleaseContextHelper
+  # What RunnerRuntime#cleanup_session hands an adapter's release, for a test that
+  # releases an environment without a runtime.
+  def release_context(failed: false, scrub_image: "ghcr.io/aixlehq/agent-claude-code:latest", on_wait: nil)
+    Runners::Adapter::ReleaseContext.new(failed: failed, scrub_image: scrub_image,
+                                         deadline_at: -> { Settings.runners.lifecycle_op_timeout.to_f.seconds.from_now },
+                                         on_wait: on_wait)
+  end
+end
+
+ActiveSupport::TestCase.include(ReleaseContextHelper)
