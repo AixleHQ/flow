@@ -23,9 +23,9 @@ csp_report_uri =
     "/csp-violation-report-endpoint"
   end
 
-# Scripts and stylesheets come from this origin or the asset host, never from "any https URL";
-# the one inline script the app layout needs carries the per-request nonce.
-script_hosts = [ :self, Settings.asset_host.presence ].compact
+# Scripts, stylesheets and fonts come from this origin or the asset host, never from
+# "any https URL"; the one inline script the app layout needs carries the per-request nonce.
+own_hosts = [ :self, Settings.asset_host.presence ].compact
 
 # Outside development and test, stored files are served on presigned URLs from
 # the S3 bucket's own host (ShrineSetup.s3!): a PDF preview loads in a frame,
@@ -64,12 +64,12 @@ Rails.application.configure do
     policy.default_src :self
     policy.base_uri    :self
     policy.frame_ancestors :self
-    policy.font_src    :self, :data
+    policy.font_src(*own_hosts, :data)
     policy.img_src     :self, :https, :data, :blob
     policy.object_src  :none
-    policy.script_src(*script_hosts)
+    policy.script_src(*own_hosts)
     # Mantine writes style attributes at runtime.
-    policy.style_src(*script_hosts, :unsafe_inline)
+    policy.style_src(*own_hosts, :unsafe_inline)
     # Sentry's session replay compresses in a worker it starts from a blob: URL.
     policy.worker_src  :self, :blob
     policy.connect_src :self, :https, "wss://#{Settings.domain}"
