@@ -47,21 +47,21 @@ class TaskService
       move(task: task, to_column: to_column, actor: actor)
     end
 
-    def archive(task:, actor:)
+    def archive(task:, actor:, actor_type: :human)
       return task if task.archived?
 
       if task.update(archived_at: Time.current)
-        record_activity(task.board, :task_archived, actor, task: task, metadata: { title: task.title })
+        record_activity(task.board, :task_archived, actor, task: task, metadata: { title: task.title }, actor_type: actor_type)
       end
 
       task
     end
 
-    def unarchive(task:, actor:)
+    def unarchive(task:, actor:, actor_type: :human)
       return task unless task.archived?
 
       if task.update(archived_at: nil)
-        record_activity(task.board, :task_unarchived, actor, task: task, metadata: { title: task.title })
+        record_activity(task.board, :task_unarchived, actor, task: task, metadata: { title: task.title }, actor_type: actor_type)
       end
 
       task

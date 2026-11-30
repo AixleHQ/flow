@@ -64,7 +64,7 @@ class Web::SessionsController < Web::ApplicationController
   end
 
   def create
-    user_form = UserSignInForm.new(session_params)
+    user_form = UserSignInForm.new(session_params, users: User.non_operators)
     return refuse_credentials(user_form.errors) unless user_form.valid?
 
     user = user_form.user
@@ -162,7 +162,7 @@ class Web::SessionsController < Web::ApplicationController
   rescue Auth::IdentityResolver::LinkRequiredError
     redirect_to login_path(error: "link_required")
   rescue Auth::IdentityResolver::SuperAdminProviderError
-    # AD-19: the platform operator account authenticates by password only.
+    # AD-19: the platform operator account authenticates by password and codes only.
     redirect_to login_path(error: "super_admin_password_only")
   rescue StandardError
     redirect_to login_path(error: "oauth_failed")

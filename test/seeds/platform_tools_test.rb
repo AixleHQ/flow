@@ -15,6 +15,7 @@ class PlatformToolsReconcileTest < ActiveSupport::TestCase
       board_update_task
       board_create_task
       board_move_task
+      board_archive_task
       board_attach_asset
       board_manage_tags
       board_list_members

@@ -11,19 +11,24 @@ import classes from './LoginPage.module.css';
 const schema = z.object({
   email: z.string().min(1, 'Email is required').email('Invalid email format'),
   password: z.string().min(1, 'Password is required'),
+  code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code from your authenticator app'),
 });
 
+type Field = keyof z.infer<typeof schema>;
+
 const AdminLoginPage = () => {
-  const { data, setData, post, processing, errors } = useForm({ email: '', password: '' });
-  const [clientErrors, setClientErrors] = useState<Partial<Record<'email' | 'password', string>>>({});
+  const { data, setData, post, processing, errors } = useForm({ email: '', password: '', code: '' });
+  const [clientErrors, setClientErrors] = useState<Partial<Record<Field, string>>>({});
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const result = schema.safeParse({ email: data.email.trim(), password: data.password });
+    // Authenticator apps show the code as "123 456"; the server drops the space too.
+    const code = data.code.replace(/\s/g, '');
+    const result = schema.safeParse({ email: data.email.trim(), password: data.password, code });
     if (!result.success) {
       const next: typeof clientErrors = {};
       for (const issue of result.error.issues) {
-        const field = issue.path[0] as 'email' | 'password';
+        const field = issue.path[0] as Field;
         next[field] ??= issue.message;
       }
       setClientErrors(next);
@@ -62,6 +67,16 @@ const AdminLoginPage = () => {
               autoComplete="current-password"
               classNames={{ input: classes.input, label: classes.label, visibilityToggle: classes.visibilityToggle }}
               visibilityToggleButtonProps={{ 'aria-label': 'Toggle password visibility' }}
+            />
+            <TextInput
+              label="Authentication code"
+              description="The 6-digit code from your authenticator app"
+              value={data.code}
+              onChange={(e) => setData('code', e.currentTarget.value)}
+              error={clientErrors.code || errors.code}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              classNames={{ input: classes.input, label: classes.label }}
             />
             <Button type="submit" fullWidth size="lg" loading={processing} classNames={{ root: classes.submitButton }}>
               Sign in

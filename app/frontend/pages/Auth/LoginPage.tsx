@@ -55,7 +55,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   account_deleted: 'This account has been deleted. Please contact your company administrator.',
   oauth_failed: 'Failed to authenticate with Google. Please try again.',
   oauth_error: 'An error occurred during authentication. Please try again.',
-  super_admin_password_only: 'Administrator accounts sign in with a password only.',
+  super_admin_password_only:
+    'Administrator accounts sign in at /admin/login, with a password and an authentication code.',
   link_required:
     'An account already exists for that address. Sign in the way you usually do, then link this method under Profile → Security → Sign-in methods.',
   link_expired:

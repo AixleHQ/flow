@@ -9,12 +9,18 @@ class UserSignInForm
   validates :email, :password, presence: true
   validate :check_authenticate, if: :email
 
-  # `active` is the AASM account-state scope; `not_deleted` additionally excludes
-  # soft-deleted accounts, matching AuthConcern#current_user. Without it a
-  # deleted user authenticates successfully, gets a session, and then bounces in
-  # a redirect loop because current_user resolves to nil.
+  # `users` is the half of the table this door signs in: an address outside it is
+  # refused exactly like one that does not exist.
+  def initialize(attributes = {}, users:)
+    @users = users
+    super(attributes)
+  end
+
+  # `authenticatable` leaves out suspended and soft-deleted accounts, matching
+  # AuthConcern#current_user. Without it a deleted user authenticates, gets a
+  # session, and then bounces in a redirect loop because current_user is nil.
   def user
-    @user ||= User.active.not_deleted.find_by(email: email)
+    @user ||= @users.authenticatable.find_by(email: email)
   end
 
   def check_authenticate

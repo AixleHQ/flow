@@ -34,6 +34,23 @@ en:
         managed_by_aixle: "Managed by Aixle"
         invite_emails: "Invite members"
         invite_role: "Invited as"
+      operator_action:
+        created_at: "When"
+        operator_email: "Operator"
+        operator: "Operator account"
+        summary: "Action"
+        remote_address: "IP address"
+        record_changes: "Changed fields"
+        request_params: "Parameters"
+        subject_type: "Record type"
+        subject_id: "Record id"
+        subject_label: "Record"
+  # Administrate titleizes the attribute name for a column heading ("Ip Address");
+  # a label here is used as written.
+  helpers:
+    label:
+      operator_action:
+        remote_address: "IP address"
   activemodel:
     errors:
       models:
