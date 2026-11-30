@@ -45,4 +45,26 @@ class TaskStatisticsResource < ApplicationResource
       }
     end
   end
+
+  def self.tool_row(row)
+    { toolName: row.tool_name, calls: row.calls, failures: row.failures, durationMs: row.duration_ms }
+  end
+
+  typelize "{ totals: Array<{ toolName: string; calls: number; failures: number; durationMs: number }>; workflows: Array<{ workflowId: number; workflowName: string; tools: Array<{ toolName: string; calls: number; failures: number; durationMs: number }>; steps: Array<{ stepId: number; stepName: string; tools: Array<{ toolName: string; calls: number; failures: number; durationMs: number }> }> }> }"
+  attribute :tool_usage do |result|
+    usage = result.tool_usage
+    {
+      totals: usage.totals.map { |t| tool_row(t) },
+      workflows: usage.workflows.map do |w|
+        {
+          workflowId: w.workflow_id,
+          workflowName: w.workflow_name,
+          tools: w.tools.map { |t| tool_row(t) },
+          steps: w.steps.map do |s|
+            { stepId: s.step_id, stepName: s.step_name, tools: s.tools.map { |t| tool_row(t) } }
+          end
+        }
+      end
+    }
+  end
 end

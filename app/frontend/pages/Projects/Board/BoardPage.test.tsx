@@ -1493,6 +1493,59 @@ describe('Projects/Board/BoardPage', () => {
     expect(screen.getByText('1m 35s')).toBeInTheDocument();
   });
 
+  it('lists the tools the agents used in the Analytics tab, in total and per workflow step', async () => {
+    const tools = [{ toolName: 'tracker_get_issue', calls: 3, failures: 1, durationMs: 2500 }];
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        selectedTask: makeTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100 }),
+        taskComments: [],
+        taskAssets: [],
+        taskActivities: [],
+        taskWorkflowRuns: [],
+        taskStatistics: buildTaskStatistics({
+          toolUsage: {
+            totals: tools,
+            workflows: [
+              {
+                workflowId: 7,
+                workflowName: 'Implement',
+                tools,
+                steps: [{ stepId: 9, stepName: 'Code', tools }],
+              },
+            ],
+          },
+        }),
+      },
+    });
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
+    await userEvent.click(screen.getByText('Implement'));
+
+    expect(screen.getAllByText('tracker_get_issue')).toHaveLength(3);
+    expect(screen.getByText('Code')).toBeInTheDocument();
+    expect(screen.getAllByText('2s').length).toBeGreaterThan(0);
+    expect(screen.queryByText('No tool calls recorded.')).not.toBeInTheDocument();
+  });
+
+  it('says so when no tool call is recorded for the task', async () => {
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        selectedTask: makeTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100 }),
+        taskComments: [],
+        taskAssets: [],
+        taskActivities: [],
+        taskWorkflowRuns: [],
+        taskStatistics: buildTaskStatistics(),
+      },
+    });
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Analytics' }));
+
+    expect(screen.getByText('No tool calls recorded.')).toBeInTheDocument();
+  });
+
   it('counts stale gates as their own bucket in the Analytics Waits panel', async () => {
     renderAuthedPage(<BoardPage />, {
       props: {
