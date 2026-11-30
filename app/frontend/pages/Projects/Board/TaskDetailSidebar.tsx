@@ -120,6 +120,7 @@ import { TaskActivityEntry } from './TaskActivityEntry';
 import { TaskDetailSkeleton } from './TaskDetailSkeleton';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
 import { TaskRunsPanel } from './TaskRunsPanel';
+import { TaskToolUsage } from './TaskToolUsage';
 import { jsonHeaders, TASK_TYPE_COLORS, type Column, type Gate, type Task } from './types';
 
 const TRACKER_LABELS: Record<string, string> = {
@@ -2245,6 +2246,8 @@ export function TaskDetailSidebar({
                   </Paper>
                 </>
               )}
+
+              <TaskToolUsage toolUsage={stats.toolUsage} />
 
               {/* Waits with icons and duration sub-text */}
               {stats.gateStats.length > 0 && (

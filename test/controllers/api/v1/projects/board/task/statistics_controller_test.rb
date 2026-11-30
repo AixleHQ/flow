@@ -23,6 +23,12 @@ module Api
 
             assert_response :success
           end
+
+          test "show returns the tool usage in camelCase" do
+            get :show, params: { project_id: @project.id, task_id: @task.id }
+
+            assert_equal({ "totals" => [], "workflows" => [] }, response.parsed_body["toolUsage"])
+          end
         end
       end
     end
