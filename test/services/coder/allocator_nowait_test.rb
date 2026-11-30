@@ -277,6 +277,41 @@ module Coder
       assert second.ready?
     end
 
+    test "a holder with two holds continues the oldest, and delete removes each in turn" do
+      stub_list([])
+      @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: @holder)
+      @locks.acquire(workspace_name: "aixle-prod-2", workspace_id: "u2", holder: @holder)
+      @integration.integration_data.find_by!(key: "coder:workspace_lock:aixle-prod-2")
+                  .update_columns(created_at: 1.hour.from_now)
+      stub_workspace("aixle-prod-1", id: "u1")
+
+      result = allocator.allocate(wait: false)
+      assert result.ready?
+      assert_equal "aixle-prod-1", result.workspace[:workspace_name]
+
+      del1 = stub_request(:post, "#{@base}/api/v2/workspaces/u1/builds").with(body: { transition: "delete" }.to_json)
+               .to_return(status: 201, body: { id: "b-del", job: { status: "pending" } }.to_json, headers: JSON_HEADERS)
+      assert_equal :pending, allocator.delete(holder: @holder)
+      assert_requested del1, times: 1
+
+      stub_workspace("aixle-prod-1", id: "u1", transition: "delete", job: "succeeded")
+      assert_equal :gone, allocator.delete(holder: @holder)
+      assert_nil hold_row("aixle-prod-1")
+      assert hold_row("aixle-prod-2"), "the second hold is still there after the first :gone"
+
+      stub_workspace("aixle-prod-2", id: "u2")
+      del2 = stub_request(:post, "#{@base}/api/v2/workspaces/u2/builds").with(body: { transition: "delete" }.to_json)
+               .to_return(status: 201, body: { id: "b-del2", job: { status: "pending" } }.to_json, headers: JSON_HEADERS)
+      assert_equal :pending, allocator.delete(holder: @holder)
+      assert_requested del2, times: 1
+
+      stub_workspace("aixle-prod-2", id: "u2", transition: "delete", job: "succeeded")
+      assert_equal :gone, allocator.delete(holder: @holder)
+      assert_nil hold_row("aixle-prod-2")
+      assert_nil @locks.held_by(holder: @holder)
+      assert_equal :gone, allocator.delete(holder: @holder)
+    end
+
     test "a retry whose workspace failed its probe since is passed over, not handed over" do
       stub_list([ workspace("aixle-prod-1", "u1"), workspace("aixle-prod-2", "u2") ])
       @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: @holder)

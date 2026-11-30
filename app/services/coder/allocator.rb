@@ -37,8 +37,10 @@ module Coder
   # (`:unknown` is no evidence about the workspace, as in the blocking mode). A
   # workspace that fails the probe is quarantined and released, as in the
   # blocking mode, and is never handed over, including as the blocking mode's
-  # least-bad fallback. `allocate(wait: false)` and `delete` are not called
-  # concurrently for one holder: the caller serializes them.
+  # least-bad fallback. Concurrent calls for one holder are not prevented (a
+  # retried attempt can overlap the first) and may leave the holder two holds.
+  # `held_by` returns the oldest, so later calls continue that one, and
+  # `delete(holder:)` called again removes the extra.
   #
   # With `wait: true` (the default) it returns a plain hash describing the
   # allocated workspace:
