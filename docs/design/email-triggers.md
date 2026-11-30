@@ -1,6 +1,6 @@
 # Email triggers
 
-**Status:** Built 2026-12-01. Direction agreed in discussion (§2), the review's open
+**Status:** Built 2026-12-01 (#946). Direction agreed in discussion (§2), the review's open
 questions settled the same day (§17); §19 lists where the build departs from this text.
 
 A workflow trigger that starts when an email arrives at an address Flow gives the
@@ -541,8 +541,8 @@ these when built.
 
 ## 19. How the build differs
 
-Built 2026-12-01 in one pull request with the frontend, the documentation and the
-infrastructure (aixle-infra, a separate pull request).
+Built 2026-12-01 in #946 with the frontend and the documentation; the
+infrastructure is palad-ai/aixle-infra#188.
 
 - **The sender policy is checked by the receiver,** not in `TriggerBinding#matches?`:
   it belongs to the address, and a refused sender then shows under Recent emails as
