@@ -300,10 +300,16 @@ func TestEachStopSignalRemovesTheSessionContainersAndUnregistersOnlyWhenAsked(t 
 				d := newSessionDocker()
 				ctx, stop := signalContext(t)
 				defer stop()
+				// The signal goes out once. The handler stays registered until the
+				// machine has returned (stop runs after RunMachine), so the one signal
+				// is always handled; a later poll, or one still in flight from a
+				// finished subtest, sends nothing, as a signal nobody handles would
+				// end the test binary.
+				var sent sync.Once
 				p.mu.Lock()
 				p.seen = func(r request) {
 					if r.method == http.MethodGet && r.path == "/runner/v1/ops" {
-						syscall.Kill(os.Getpid(), sig.(syscall.Signal))
+						sent.Do(func() { syscall.Kill(os.Getpid(), sig.(syscall.Signal)) })
 					}
 				}
 				p.mu.Unlock()
