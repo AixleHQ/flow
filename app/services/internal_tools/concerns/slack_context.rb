@@ -31,14 +31,22 @@ module InternalTools
         mrkdwn is NOT Markdown: *bold*, _italic_, ~strike~, `code`, ```block```, > quote,
         <https://url|label>, <@U123>, <#C123>. [label](url) does NOT render in an mrkdwn text
         object — use a markdown block if you want Markdown syntax.
-        Interactive blocks (actions/input, buttons, selects) are rejected: the Slack interactivity
-        endpoint serves only the Run workflow shortcut and its form, so a click would go nowhere.
-        Keep `text` set alongside blocks — it is the notification and fallback line.
+        - {"type":"actions","block_id":"review_42","elements":[{"type":"button",
+          "text":{"type":"plain_text","text":"Approve"},"action_id":"review_approve","value":"pr=42",
+          "style":"primary"}]} — buttons (max 25 per block). A click starts the workflow whose button
+          trigger in this project names that action_id; the result warns when none listens in the channel.
+          `value` (max 2000 chars) reaches that run with who clicked. Give each decision its own block_id:
+          a trigger may close the block after its first click and show who chose what in its place.
+          A button with a `url` just opens the page.
+        Only buttons are interactive: input blocks, selects, date pickers and section accessories other than
+        an image are rejected. Keep `text` set alongside blocks — it is the notification and fallback line.
       GUIDE
 
-      # Blocks whose whole point is a click Slack would deliver to an interactivity
-      # request URL this deployment does not expose.
-      INTERACTIVE_BLOCK_TYPES = %w[actions input].freeze
+      # Clicks reach a run through button triggers only (docs/design/chat-button-triggers.md):
+      # an input block or a select has no trigger to go to.
+      FORM_BLOCK_TYPES = %w[input].freeze
+      MAX_BUTTON_VALUE = 2000
+      MAX_ACTION_ID = 255
 
       MAX_BLOCKS = 50
 
@@ -54,20 +62,27 @@ module InternalTools
           "team" => origin["workspace_id"], "integration_id" => origin["integration_id"] }.compact
       end
 
-      # Reply through the workspace that triggered this run; a run not started
-      # from Slack gets the company's install that Slack::InstallResolver picks.
+      # The install a call without a channel of its own acts through, from this session's set:
+      # the workspace that started the run, else the one named by `integration_id`, else the
+      # only Slack install attached. → [integration, error]
       def slack_integration
-        return nil if project.nil?
+        return [ nil, error("This tool needs a project — the session has none") ] if project.nil?
 
-        Slack::InstallResolver.call(
-          company_id: project.company_id, project_id: project.id,
-          integration_id: slack_context["integration_id"], team_id: slack_context["team"]
-        )
+        origin = attached_chat_installs("slack").find_by(id: slack_context["integration_id"].to_i)
+        return [ origin, nil ] if origin
+
+        scope, scope_error = chat_install_scope("slack")
+        return [ nil, scope_error ] if scope_error
+        return [ scope.first, nil ] if scope.one?
+
+        [ nil, error(scope.none? ? "Slack is not attached to this session. #{attached_chat_hint('slack')}" :
+                                   "This session has several Slack integrations: pass `integration_id`. #{attached_chat_hint('slack')}") ]
       end
 
       # The install and channel a call acts on: the thread the run came from by
       # default, otherwise a channel connected to the project's company
-      # (Chat::ChannelAccess). Returns [integration, channel, error].
+      # (Chat::ChannelAccess) in a workspace attached to this session.
+      # Returns [integration, channel, error].
       def resolve_slack_target(explicit_channel)
         return [ nil, nil, error("This tool needs a project — the session has none") ] if project.nil?
 
@@ -80,15 +95,20 @@ module InternalTools
                                    "fall back on — pass `conversation` explicitly.") ]
         end
 
-        conversation = Chat::ChannelAccess.find(project, "slack", value)
-        return [ nil, nil, error(Chat::ChannelAccess.not_connected(project, "slack", value)) ] if conversation.nil?
+        scope, scope_error = chat_install_scope("slack")
+        return [ nil, nil, scope_error ] if scope_error
 
-        [ Chat::ChannelAccess.install_for(project, conversation), conversation.external_id, nil ]
+        conversation = Chat::ChannelAccess.find(project, "slack", value, within: scope)
+        if conversation.nil?
+          return [ nil, nil, error(Chat::ChannelAccess.not_connected(project, "slack", value, within: scope)) ]
+        end
+
+        [ Chat::ChannelAccess.install_for(project, conversation, within: scope), conversation.external_id, nil ]
       end
 
       def slack_origin_target(channel)
-        integration = slack_integration
-        return [ nil, nil, error("Slack is not connected for this project") ] if integration.nil?
+        integration, integration_error = slack_integration
+        return [ nil, nil, integration_error ] if integration_error
 
         [ integration, channel, nil ]
       end
@@ -124,14 +144,66 @@ module InternalTools
         untyped = blocks.each_index.reject { |i| blocks[i].is_a?(Hash) && blocks[i][:type].present? }
         return [ nil, error("blocks[#{untyped.first}] is not a block object with a `type`") ] if untyped.any?
 
-        interactive = blocks.select { |b| INTERACTIVE_BLOCK_TYPES.include?(b[:type].to_s) }
-        if interactive.any?
-          return [ nil, error("Block type `#{interactive.first[:type]}` needs a Slack interactivity " \
-                              "handler, and the endpoint serves only the Run workflow shortcut — its clicks would go nowhere. " \
-                              "Post the options as text and ask for a reply instead.") ]
-        end
+        problem = blocks.each_with_index.lazy.filter_map { |block, i| interactive_problem(block, i) }.first
+        return [ nil, error(problem) ] if problem
 
         [ blocks, nil ]
+      end
+
+      def interactive_problem(block, index)
+        type = block[:type].to_s
+        if FORM_BLOCK_TYPES.include?(type)
+          return "blocks[#{index}]: `#{type}` blocks are not supported — ask for a reply in the thread, or offer buttons"
+        end
+
+        accessory = block[:accessory]
+        if accessory.present? && accessory.to_h.with_indifferent_access[:type].to_s != "image"
+          return "blocks[#{index}]: a section accessory can only be an image — put buttons in an `actions` block"
+        end
+        return nil unless type == "actions"
+
+        Array(block[:elements]).each_with_index.lazy.filter_map { |element, j| button_problem(element, "blocks[#{index}].elements[#{j}]") }.first
+      end
+
+      def button_problem(element, where)
+        element = element.respond_to?(:to_h) ? element.to_h.with_indifferent_access : {}
+        return "#{where}: only buttons work in an actions block (got `#{element[:type]}`)" unless element[:type].to_s == "button"
+        return nil if element[:url].present?
+
+        action_id = element[:action_id].to_s
+        return "#{where}: a button needs an `action_id` — it is what a button trigger listens for" if action_id.blank?
+        return "#{where}: `action_id` is capped at #{MAX_ACTION_ID} characters" if action_id.length > MAX_ACTION_ID
+        return "#{where}: `value` is capped at #{MAX_BUTTON_VALUE} characters" if element[:value].to_s.length > MAX_BUTTON_VALUE
+
+        nil
+      end
+
+      # The buttons among `blocks` that no enabled button trigger of this project
+      # listens for in `conversation`: their clicks would only tell the clicker so.
+      def unheard_buttons(blocks, conversation)
+        buttons = Array(blocks).select { |b| b[:type].to_s == "actions" }.flat_map { |b| Array(b[:elements]) }
+                               .map { |e| e.to_h.with_indifferent_access }.select { |e| e[:type].to_s == "button" && e[:url].blank? }
+        return [] if buttons.empty? || project.nil?
+
+        bindings = conversation ? listening_button_triggers(conversation) : []
+        buttons.reject do |button|
+          data = { "provider" => Chat::SlackProvider::KEY,
+                   "action" => { "id" => button[:action_id].to_s, "value" => button[:value] }.compact }
+          bindings.any? { |binding| binding.matches_action?(data) }
+        end.map { |button| button[:action_id].to_s }.uniq
+      end
+
+      def listening_button_triggers(conversation)
+        TriggerBinding.active.where(project: project, event_type: Chat::ACTION_EVENT_TYPE, chat_conversation: conversation)
+                      .joins(:workflow).merge(Workflow.active).to_a
+      end
+
+      def unheard_warning(action_ids)
+        return nil if action_ids.empty?
+
+        "No enabled button trigger in this project listens for #{action_ids.map { |id| "`#{id}`" }.join(', ')} in this " \
+          "channel, so a click on #{action_ids.one? ? 'that button' : 'those buttons'} starts nothing. Add one on the " \
+          "workflow that should run: a Chat message trigger that starts on a button click."
       end
     end
   end

@@ -34,7 +34,7 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
           elsif integration.bitbucket? then params[:external_id].presence || params[:repo]
           else params[:repo]
           end
-          props[:available_branches] = lookup.present? ? RepositoryService.for(integration).list_branches(lookup) : []
+          props[:available_branches], props[:available_branches_error] = picker_branches(integration, lookup)
         end
       end
     end
@@ -98,6 +98,16 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
 
   private
 
+  # The branches, and the code host's reason when it refused to list them: the picker
+  # otherwise stays empty with nothing to say why.
+  def picker_branches(integration, lookup)
+    return [ [], nil ] if lookup.blank?
+
+    [ RepositoryService.for(integration).list_branches(lookup), nil ]
+  rescue RepositoryService::AccessRefused => e
+    [ [], e.message ]
+  end
+
   # A public repository has no connection to ask; its branch stays a free-text field.
   def branches_of(repo)
     integration = repo.integration
@@ -111,6 +121,8 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
     else
       service.list_branches(repo.full_name)
     end
+  rescue RepositoryService::AccessRefused
+    []
   end
 
   # A public repository is verified against the host's public API before it is
@@ -143,7 +155,9 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
                              .find_by(id: repo.integration_id)
     found = integration && code_host_repository(integration, repo.full_name)
     repo.is_private = found[:is_private] if found
-    @clone_refusal = Repositories::CloneAccess.refusal(integration, repo.full_name) if found
+    # Not only when the lookup answered: GitHub refusing the lookup itself is the
+    # strongest sign the repository cannot be cloned.
+    @clone_refusal = Repositories::CloneAccess.refusal(integration, repo.full_name)
     repo
   end
 

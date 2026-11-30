@@ -119,6 +119,30 @@ module Coder
       assert_equal [ "aixle-prod-1" ], health.probed
     end
 
+    test "an unknown probe verdict is no evidence and the workspace is handed over as ready" do
+      stub_list([ workspace("aixle-prod-1", "u1") ])
+      health = FakeHealthCheck.new({}, default: :unknown)
+
+      result = allocator(health: health).allocate(wait: false)
+
+      assert result.ready?
+      assert_equal "aixle-prod-1", result.workspace[:workspace_name]
+      assert_equal [ "aixle-prod-1" ], health.probed
+      assert_not Coder::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
+    end
+
+    test "a retry for a holder that holds a workspace hands it over on an unknown verdict" do
+      stub_list([ workspace("aixle-prod-1", "u1") ])
+      @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: @holder)
+      health = FakeHealthCheck.new({}, default: :unknown)
+
+      result = allocator(health: health).allocate(wait: false)
+
+      assert result.ready?
+      assert_equal "aixle-prod-1", result.workspace[:workspace_name]
+      assert @locks.held_by_session?(workspace_name: "aixle-prod-1", holder: @holder)
+    end
+
     test "a workspace whose build is still in flight is pending and is not probed" do
       stub_list([ workspace("aixle-prod-1", "u1", job: "running") ])
       health = FakeHealthCheck.new

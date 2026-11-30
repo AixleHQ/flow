@@ -20,6 +20,8 @@ module Chat
     def label = LABEL
 
     def normalize(endpoint, payload)
+      return normalize_action(endpoint, payload) if payload["type"] == "block_actions"
+
       event = payload["event"]
       return nil unless event.is_a?(Hash)
 
@@ -58,6 +60,51 @@ module Chat
       }
     end
 
+    # A click on a button in a message: Slack sends one action per click. Clicks
+    # in a modal or the app's Home tab have no message, so nothing can route them.
+    # `message` is what the click was on, for redrawing it; it is not event data.
+    def normalize_action(endpoint, payload)
+      action = Array(payload["actions"]).first
+      container = payload["container"].to_h
+      return nil unless action.is_a?(Hash) && action["action_id"].present? && container["type"] == "message"
+
+      channel = container["channel_id"].presence || payload.dig("channel", "id")
+      message_ts = container["message_ts"].presence || payload.dig("message", "ts")
+      return nil if channel.blank? || message_ts.blank?
+
+      team = payload.dig("team", "id")
+      user = payload.dig("user", "id")
+      reply_to = container["thread_ts"].presence || payload.dig("message", "thread_ts")
+      thread_ts = reply_to || message_ts
+      {
+        event_type: Chat::ACTION_EVENT_TYPE,
+        subject: channel,
+        message: payload["message"].to_h,
+        data: {
+          "provider" => KEY,
+          "workspace" => { "id" => team }.compact.presence,
+          "conversation" => { "id" => channel, "type" => "channel" },
+          "thread_id" => thread_ts,
+          "message_id" => message_ts,
+          "actor" => { "id" => user }.compact.presence,
+          "aixle_user_id" => user.present? && team.present? ? Slack::Sender.user(team, user)&.id : nil,
+          "action" => {
+            "id" => action["action_id"], "block_id" => action["block_id"], "value" => action["value"],
+            "label" => action.dig("text", "text"), "clicked_at" => action["action_ts"]
+          }.compact,
+          "slack_event_type" => "block_actions",
+          "channel" => channel,
+          "user" => user,
+          "team" => team,
+          "ts" => message_ts,
+          "thread_ts" => thread_ts,
+          "in_thread" => reply_to.present? && reply_to != message_ts,
+          "integration_id" => endpoint.config.to_h["integration_id"],
+          "url" => message_url(channel, message_ts, reply_to)
+        }.compact
+      }
+    end
+
     # slack.com resolves the workspace from the channel, so the link needs neither
     # the workspace domain nor a chat.getPermalink call. A reply without its
     # thread_ts opens the channel instead of the thread.
@@ -88,10 +135,63 @@ module Chat
 
     def run_context(event)
       data = event.data.to_h
-      { "chat" => data.slice("provider", "integration_id", "conversation", "thread_id", "message_id", "actor", "url")
+      { "chat" => data.slice("provider", "integration_id", "conversation", "thread_id", "message_id", "actor", "url",
+                             "action", "aixle_user_id", "origin")
                       .merge("workspace_id" => data.dig("workspace", "id"), "text" => data["raw_text"] || data["text"])
                       .compact_blank }
     end
+
+    # Only the person who clicked sees it, where they clicked: in the thread
+    # when the message is a reply, else in the channel.
+    def answer_click(event, text)
+      data = event.data.to_h
+      integration = install_for(event)
+      return nil if integration.nil? || data["user"].blank?
+
+      Slack::Client.post_ephemeral(token: integration.credentials_data["bot_token"], channel: data["channel"],
+                                   user: data["user"], text: text, thread_ts: (data["thread_ts"] if data["in_thread"]))
+    rescue Slack::Client::Error => e
+      Rails.logger.warn("[Chat::SlackProvider] click answer failed: #{e.message}")
+      nil
+    end
+
+    # A link button opens its page in the browser; Slack reports the click all the same.
+    def link_button?(message, action)
+      element = Array(message.to_h["blocks"]).flat_map { |block| Array(block.to_h["elements"]) }
+                                             .find { |el| el.to_h["action_id"] == action.to_h["id"] }
+      element.to_h["url"].present?
+    end
+
+    # Redraws the message with the decided button block replaced by who decided
+    # what, so nobody clicks it again and the channel sees the outcome.
+    def record_decision(event, message, decision)
+      data = event.data.to_h
+      integration = install_for(event)
+      blocks = Array(message.to_h["blocks"])
+      block_id = data.dig("action", "block_id")
+      return nil if integration.nil? || blocks.empty? || block_id.blank?
+
+      line = "#{mention(data['actor'])} chose *#{escape(decision['label'] || decision['action'])}*"
+      line += " · <#{decision['url']}|run ##{decision['run_id']}>" if decision["url"] && decision["run_id"]
+      redrawn = blocks.map do |block|
+        block.to_h["block_id"] == block_id ? { "type" => "context", "elements" => [ { "type" => "mrkdwn", "text" => line } ] } : block
+      end
+      Slack::Client.update_message(token: integration.credentials_data["bot_token"], channel: data["channel"],
+                                   ts: data["message_id"], text: message.to_h["text"].presence, blocks: redrawn)
+    rescue Slack::Client::Error => e
+      Rails.logger.warn("[Chat::SlackProvider] could not close the buttons: #{e.message}")
+      nil
+    end
+
+    def account_link_url(event)
+      data = event.data.to_h
+      integration = install_for(event)
+      return nil if integration.nil? || data["user"].blank?
+
+      Slack::AccountLink.url_for(integration: integration, team_id: data["team"], user_id: data["user"])
+    end
+
+    def link(url, label) = "<#{url}|#{escape(label)}>"
 
     # How a reply names the person who sent the message.
     def mention(actor)

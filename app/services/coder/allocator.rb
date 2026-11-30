@@ -33,10 +33,12 @@ module Coder
   # sleeps in `await_build` and returns a `Result`, `:ready` or `:pending`, and
   # every retry for the same holder continues the same workspace. It hands a
   # workspace over only when it is ready, as the integration defines it: the
-  # build succeeded, the agent is connected and the SSH probe passed. A
+  # build succeeded, the agent is connected and the SSH probe did not fail
+  # (`:unknown` is no evidence about the workspace, as in the blocking mode). A
   # workspace that fails the probe is quarantined and released, as in the
   # blocking mode, and is never handed over, including as the blocking mode's
-  # least-bad fallback.
+  # least-bad fallback. `allocate(wait: false)` and `delete` are not called
+  # concurrently for one holder: the caller serializes them.
   #
   # With `wait: true` (the default) it returns a plain hash describing the
   # allocated workspace:
@@ -404,7 +406,7 @@ module Coder
     end
 
     def generate_workspace_name
-      "#{prefix || 'aixle'}-#{SecureRandom.hex(4)}"
+      Coder::Pool.generate_name(prefix)
     end
 
     def build_result(workspace_id:, workspace_name:, status:, lock:)

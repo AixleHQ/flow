@@ -762,7 +762,7 @@ several capabilities:
 | Capability | Azure DevOps | GitHub |
 |---|---|---|
 | Code hosting (repositories, clone/push credentials) | yes — `AzureDevops::RepositoryService`, `SessionGitSetup`, derived-key Git credentials | yes — GitHub App installation tokens, `refresh_github_token` |
-| Pull requests and CI gates | yes — `azure_devops_*pull_request*`, builds, `ResolveAzureDevopsEventJob` | yes — `Webhooks::GithubController` |
+| Pull requests and CI gates | yes — `pull_request_*` (since #923; reviewers, policies and work item links stay `azure_devops_*`), builds, `ResolveAzureDevopsEventJob` | yes — `Webhooks::GithubController` |
 | Boards / issues | yes — `AzureDevops::WorkItemService`, `azure_devops_*work_item*` tools | Issues and Projects — not built |
 
 Azure is built differently from this design because most of it is **not** a tracker. Its

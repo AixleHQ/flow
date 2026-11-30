@@ -71,8 +71,9 @@ module ContextBuilders
         lines << "Azure DevOps repositories authenticate through a credential helper configured in each " \
                  "checkout, so ordinary `git fetch` and `git push` work without any extra step and keep " \
                  "working after the underlying token expires. Do not add credentials to the remote URL. " \
-                 "Pull requests and review threads are reached with the `azure_devops_*` tools, " \
-                 "not with `gh`; Boards work items with the `tracker_*` tools."
+                 "Pull requests and their comments are reached with the `pull_request_*` tools, as on " \
+                 "the other code hosts; reviewers, branch policies, resolving a thread, linking a work item " \
+                 "and builds with the `azure_devops_*` tools; Boards work items with the `tracker_*` tools."
       end
       unless cloned.all?(&:public_source?)
         lines << ""

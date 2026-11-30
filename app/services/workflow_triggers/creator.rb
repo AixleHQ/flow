@@ -22,7 +22,7 @@ module WorkflowTriggers
     BINDING_KEYS = %i[name trigger_mode enabled cooldown_seconds status_reporting subject_policy
                       subject_column_id subject_title_template filter_predicate schedule_config
                       project_tracker_id repository_id aixle_changes copy_attachments chat_channel_id
-                      run_as_team_id].freeze
+                      run_as_team_id clickable_by lock_buttons].freeze
 
     def self.call(...) = new(...).call
 
@@ -83,13 +83,23 @@ module WorkflowTriggers
 
     def event_type
       case @kind
-      when "chat" then Chat::EVENT_TYPE
+      when "chat" then chat_event_type
       when "schedule" then "schedule.fired"
       # No default: falling through to webhook.received would build a webhook
       # trigger. The binding validates the tracker and pull-request event types.
       when "tracker", "pull_request" then @attributes[:event_type].to_s
       else @attributes[:event_type].to_s.presence || "webhook.received"
       end
+    end
+
+    # A message mentioning the bot (chat.message, the default) or a click on a
+    # button an agent posted (chat.action).
+    def chat_event_type
+      given = @attributes[:event_type].to_s
+      return Chat::EVENT_TYPE if given.blank?
+      return given if Chat::EVENT_TYPES.include?(given)
+
+      raise UnsupportedKindError, "A chat trigger's event_type is one of #{Chat::EVENT_TYPES.join(', ')}"
     end
 
     # A tracker or pull-request trigger given a column for its tasks defaults to

@@ -10,6 +10,9 @@ module Github
   # mocking the class. No Octokit constant is mocked, so this file stays out of
   # the Testing/NoVendorStubbing Exclude.
   class RepositoryServiceTest < ActiveSupport::TestCase
+    CLASSIC_TOKEN_FORBIDDEN = "`corp` forbids access via a personal access token (classic). Please use a GitHub App, " \
+                              "OAuth App, or a personal access token with fine-grained permissions."
+
     setup do
       @company = create(:company)
       @user = create(:user, :employee, company: @company)
@@ -94,18 +97,24 @@ module Github
 
     # A clone needs Contents. A fine-grained token with only Metadata still sees the
     # repository, so the check reads its history: 409 is an empty repository.
-    { 200 => true, 409 => true, 403 => false, 404 => false, 429 => nil, 500 => nil }.each do |status, expected|
-      test "contents_readable? is #{expected.inspect} when GitHub answers #{status} to the history" do
+    { 200 => nil, 409 => nil, 403 => "status 403", 404 => "status 404", 429 => nil, 500 => nil }.each do |status, expected|
+      test "contents_refusal is #{expected.inspect} when GitHub answers #{status} to the history" do
         body = status == 200 ? [].to_json : { message: "status #{status}" }.to_json
         stub_request(:get, "https://api.github.com/repos/org/app/commits?per_page=1")
           .to_return(status: status, headers: { "Content-Type" => "application/json" }, body: body)
 
         if expected.nil?
-          assert_nil Github::RepositoryService.new(@integration).contents_readable?("org/app")
+          assert_nil Github::RepositoryService.new(@integration).contents_refusal("org/app")
         else
-          assert_equal expected, Github::RepositoryService.new(@integration).contents_readable?("org/app")
+          assert_equal expected, Github::RepositoryService.new(@integration).contents_refusal("org/app")
         end
       end
+    end
+
+    test "contents_refusal is GitHub's own sentence when an organization forbids classic tokens" do
+      stub_classic_token_forbidden("https://api.github.com/repos/corp/kb/commits?per_page=1")
+
+      assert_equal CLASSIC_TOKEN_FORBIDDEN, Github::RepositoryService.new(@integration).contents_refusal("corp/kb")
     end
 
     test "find_repo returns nil when the repo is not found" do
@@ -132,6 +141,22 @@ module Github
         )
 
       assert_equal %w[main develop], Github::RepositoryService.new(@integration).list_branches("org/app")
+    end
+
+    test "list_branches raises GitHub's reason when GitHub refuses the repository" do
+      stub_classic_token_forbidden("https://api.github.com/repos/corp/kb/branches?per_page=100")
+
+      error = assert_raises(::RepositoryService::AccessRefused) do
+        Github::RepositoryService.new(@integration).list_branches("corp/kb")
+      end
+      assert_equal "GitHub refused access to corp/kb: #{CLASSIC_TOKEN_FORBIDDEN}", error.message
+    end
+
+    test "list_branches is empty when GitHub could not be asked" do
+      stub_request(:get, "https://api.github.com/repos/org/app/branches?per_page=100")
+        .to_return(status: 503, headers: { "Content-Type" => "application/json" }, body: { message: "Unavailable" }.to_json)
+
+      assert_equal [], Github::RepositoryService.new(@integration).list_branches("org/app")
     end
 
     test "list_branches follows the pages, and stops at the cap" do
@@ -193,6 +218,16 @@ module Github
     end
 
     private
+
+    # GitHub's answer to any repository request a classic token makes in an organization
+    # that has turned classic tokens off: the repository is still in /user/repos.
+    def stub_classic_token_forbidden(url)
+      stub_request(:get, url).to_return(
+        status: 403, headers: { "Content-Type" => "application/json; charset=utf-8" },
+        body: { message: CLASSIC_TOKEN_FORBIDDEN,
+                documentation_url: "https://docs.github.com/rest/branches/branches#list-branches", status: "403" }.to_json
+      )
+    end
 
     # Deliberately built with no App settings in play: the PAT path must not
     # touch the installation-token endpoint, and a request to it would fail the

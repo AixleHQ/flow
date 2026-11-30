@@ -871,10 +871,14 @@ On the same branch as phase 1. Where it differs from the sections above:
 - **The router.** `Chat::WorkspaceRouter` runs from `ProcessEventJob` for every
   chat endpoint. A message no company's trigger matches is stored in no company
   and gets the help catalog once.
+  A button click does not fan out: `Chat::ActionRouter` sends it to the project
+  whose run posted the message ([chat-button-triggers.md](./chat-button-triggers.md)).
 - **The ledger.** `chat_messages` records what `chat_post_message`, status cards
   and connect confirmations post, per company. `chat_update_message` /
   `chat_delete_message` check it only in a channel connected to two or more
-  companies; elsewhere every bot message is the one company's.
+  companies; elsewhere every bot message is the one company's. A message an
+  agent posted also keeps its project and run, and the decisions taken on its
+  buttons.
 - **Rate limits.** `Slack::Client::RateLimited` carries `retry_after`. The tools
   answer `rate_limited`, the way Teams' 429 already did. `Slack::Notifier` raises
   it only for an agent's call (`raise_rate_limit: true`); system posts keep

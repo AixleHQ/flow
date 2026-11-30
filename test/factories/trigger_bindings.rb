@@ -22,7 +22,7 @@ FactoryBot.define do
     cooldown_seconds { 0 }
 
     after(:build) do |binding, evaluator|
-      next unless binding.event_type == "chat.message"
+      next unless Chat::EVENT_TYPES.include?(binding.event_type)
 
       filter = binding.filter_predicate.to_h
       filter = { "provider" => evaluator.chat_provider }.merge(filter) if evaluator.chat_provider && !filter.key?("provider")

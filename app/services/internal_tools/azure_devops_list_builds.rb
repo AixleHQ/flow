@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps List Builds"
-      description "List recent Azure Pipelines builds for a connection, newest first, optionally filtered to one repository and branch. `status` is the lifecycle (notStarted, inProgress, completed) and `result` is the verdict — a completed build with no result is not a pass. Returns JSON: {builds: [{id, build_number, status, result, definition, branch, commit, url}]}."
+      description "List recent Azure Pipelines builds for a connection of a repository attached to this session, newest first, optionally filtered to one repository and branch. `status` is the lifecycle (notStarted, inProgress, completed) and `result` is the verdict — a completed build with no result is not a pass. Returns JSON: {builds: [{id, build_number, status, result, definition, branch, commit, url}]}."
       tags :azure_devops
       requires_integration :azure_devops
       read_only

@@ -2,8 +2,8 @@
 
 module Chat
   # A chat message's way from its workspace to the companies that connected the
-  # channel it came from (docs/design/shared-chat-workspaces.md §10). What
-  # concerns the workspace as a whole — a connect code, help, a command, a
+  # channel it came from (docs/design/shared-chat-workspaces.md §10); a button
+  # click goes to Chat::ActionRouter instead. What concerns the workspace as a whole — a connect code, help, a command, a
   # private message — is answered once, by whichever install heard it. Then each
   # company with a trigger the message matches gets an event of its own, so the
   # message is stored only inside the companies it reached.
@@ -12,6 +12,10 @@ module Chat
 
     # The events published, one per company.
     def call(endpoint:, normalized:, source:, dedup_key:)
+      if normalized[:event_type] == Chat::ACTION_EVENT_TYPE
+        return [ ActionRouter.call(endpoint: endpoint, normalized: normalized, source: source, dedup_key: dedup_key) ].compact
+      end
+
       heard_by = endpoint.chat_install
       return [] if heard_by.nil?
 

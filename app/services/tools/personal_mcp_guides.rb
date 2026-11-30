@@ -322,7 +322,9 @@ module Tools
             failure (error category, retries, session diagnostics).
           - What the run produced: `get_workflow_run` lists the files its steps
             wrote to /workspace/outputs, `get_board_task` the files attached to
-            a card; `read_asset` reads either.
+            a card; `read_asset` reads either. It returns text inline and a
+            short-lived `download_url` for every file: download a binary one
+            (a spreadsheet, a PDF) and open it locally.
           - `approve_step_run`, `retry_step_run`, `skip_step_run` and
             `cancel_workflow_run` drive a run in flight.
 
