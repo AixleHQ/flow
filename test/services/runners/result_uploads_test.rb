@@ -2,18 +2,18 @@
 
 require "test_helper"
 
-# Runners::ResultUploads: the signed upload slots of an op whose output may be
+# Runners::Infrastructure::Gateway::ResultUploads: the signed upload slots of an op whose output may be
 # over the 1 MiB cap (runner/protocol/PROTOCOL.md §6.5).
 class Runners::ResultUploadsTest < ActiveSupport::TestCase
   include PresigningCacheHelper
 
   setup do
     use_presigning_cache
-    @slots = Runners::ResultUploads.issue(%w[stdout stderr], deadline_at: 2.minutes.from_now)
+    @slots = Runners::Infrastructure::Gateway::ResultUploads.issue(%w[stdout stderr], deadline_at: 2.minutes.from_now)
   end
 
   teardown do
-    Runners::ResultUploads.discard(@slots)
+    Runners::Infrastructure::Gateway::ResultUploads.discard(@slots)
     restore_cache_storage
   end
 
@@ -29,7 +29,7 @@ class Runners::ResultUploadsTest < ActiveSupport::TestCase
   end
 
   test "the payload carries each slot's id, URL and limit, and nothing of the storage" do
-    payload = Runners::ResultUploads.payload(@slots)
+    payload = Runners::Infrastructure::Gateway::ResultUploads.payload(@slots)
 
     assert_equal %w[stdout stderr], payload.keys
     assert_equal %w[id max_bytes url], payload["stdout"].keys.sort
@@ -40,15 +40,15 @@ class Runners::ResultUploadsTest < ActiveSupport::TestCase
   test "where the storage cannot sign, uploads are not available, and a slot cannot be issued" do
     restore_cache_storage
 
-    assert_not Runners::ResultUploads.available?
-    assert_raises(ArgumentError) { Runners::ResultUploads.issue(%w[stdout], deadline_at: 2.minutes.from_now) }
+    assert_not Runners::Infrastructure::Gateway::ResultUploads.available?
+    assert_raises(ArgumentError) { Runners::Infrastructure::Gateway::ResultUploads.issue(%w[stdout], deadline_at: 2.minutes.from_now) }
   ensure
     use_presigning_cache
   end
 
   test "where it signs, uploads are available, and the budget fits 32 MiB at 1 MiB/s and the result" do
-    assert Runners::ResultUploads.available?
-    assert_equal 62, Runners::ResultUploads.budget
+    assert Runners::Infrastructure::Gateway::ResultUploads.available?
+    assert_equal 62, Runners::Infrastructure::Gateway::ResultUploads.budget
   end
 
   test "where the storage signs, the URL lives until the op's deadline and the grace, and at least a minute" do
@@ -61,8 +61,8 @@ class Runners::ResultUploadsTest < ActiveSupport::TestCase
     # registry, or the mock would outlive this test (a stub is lifted after the teardown).
     Shrine.storages[:cache] = storage
 
-    Runners::ResultUploads.issue(%w[stdout], deadline_at: 2.minutes.from_now)
-    slots = Runners::ResultUploads.issue(%w[stdout], deadline_at: 1.hour.ago)
+    Runners::Infrastructure::Gateway::ResultUploads.issue(%w[stdout], deadline_at: 2.minutes.from_now)
+    slots = Runners::Infrastructure::Gateway::ResultUploads.issue(%w[stdout], deadline_at: 1.hour.ago)
 
     assert_equal "https://b.test/v", slots["stdout"].url
   end
@@ -70,15 +70,15 @@ class Runners::ResultUploadsTest < ActiveSupport::TestCase
   test "claim returns the uploaded bytes of the slot the result names" do
     upload(@slots["stdout"], "a" * 10)
 
-    bytes = Runners::ResultUploads.claim(@slots, { "stdout" => { "id" => @slots["stdout"].id, "size" => 10 } }, "stdout")
+    bytes = Runners::Infrastructure::Gateway::ResultUploads.claim(@slots, { "stdout" => { "id" => @slots["stdout"].id, "size" => 10 } }, "stdout")
 
     assert_equal "a" * 10, bytes
   end
 
   test "claim is nil when the result names no upload for the output" do
-    assert_nil Runners::ResultUploads.claim(@slots, nil, "stdout")
-    assert_nil Runners::ResultUploads.claim(@slots, "x", "stdout")
-    assert_nil Runners::ResultUploads.claim(@slots, { "stderr" => { "id" => "x", "size" => 1 } }, "stdout")
+    assert_nil Runners::Infrastructure::Gateway::ResultUploads.claim(@slots, nil, "stdout")
+    assert_nil Runners::Infrastructure::Gateway::ResultUploads.claim(@slots, "x", "stdout")
+    assert_nil Runners::Infrastructure::Gateway::ResultUploads.claim(@slots, { "stderr" => { "id" => "x", "size" => 1 } }, "stdout")
   end
 
   test "claim refuses what the runner's word does not back" do
@@ -95,7 +95,7 @@ class Runners::ResultUploadsTest < ActiveSupport::TestCase
     ]
 
     refused.each do |what, reported, name|
-      assert_raises(Runners::ResultUploads::Unreadable, what) { Runners::ResultUploads.claim(@slots, reported, name) }
+      assert_raises(Runners::Infrastructure::Gateway::ResultUploads::Unreadable, what) { Runners::Infrastructure::Gateway::ResultUploads.claim(@slots, reported, name) }
     end
   end
 
@@ -103,8 +103,8 @@ class Runners::ResultUploadsTest < ActiveSupport::TestCase
     upload(@slots["stdout"], "a" * 30)
     small = @slots["stdout"].with(max_bytes: 20)
 
-    error = assert_raises(Runners::ResultUploads::Unreadable) do
-      Runners::ResultUploads.claim({ "stdout" => small }, { "stdout" => { "id" => small.id, "size" => 30 } }, "stdout")
+    error = assert_raises(Runners::Infrastructure::Gateway::ResultUploads::Unreadable) do
+      Runners::Infrastructure::Gateway::ResultUploads.claim({ "stdout" => small }, { "stdout" => { "id" => small.id, "size" => 30 } }, "stdout")
     end
 
     assert_match(/over 20 bytes/, error.message)
@@ -112,11 +112,11 @@ class Runners::ResultUploadsTest < ActiveSupport::TestCase
 
   test "discard removes the objects, and a storage that fails leaves them to the prefix's lifecycle rule" do
     upload(@slots["stdout"], "x")
-    Runners::ResultUploads.discard(@slots)
+    Runners::Infrastructure::Gateway::ResultUploads.discard(@slots)
     assert_not @slots["stdout"].upload.uploaded?
 
     broken = @slots["stderr"].upload
     broken.stubs(:delete).raises(Errno::ECONNRESET)
-    assert_nothing_raised { Runners::ResultUploads.discard({ "stderr" => @slots["stderr"] }) }
+    assert_nothing_raised { Runners::Infrastructure::Gateway::ResultUploads.discard({ "stderr" => @slots["stderr"] }) }
   end
 end

@@ -12,7 +12,7 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
   SECRET = "ghp_payload-secret-0123456789"
 
   # Calls the block when the event named by `pattern` starts, on the thread
-  # that instruments it: Runners::Operations instruments `subscribed` once the
+  # that instruments it: Runners::Infrastructure::Operations::Queue instruments `subscribed` once the
   # poll's subscription is confirmed, before its first read, and `wait` around
   # each wait for a wake-up.
   class OnStart
@@ -284,12 +284,12 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
   end
 
   test "a poll returns at most a batch, oldest first" do
-    (Runners::Operations::BATCH_SIZE + 1).times { enqueue }
+    (Runners::Infrastructure::Operations::Queue::BATCH_SIZE + 1).times { enqueue }
 
     poll(@pair, wait: 0)
-    assert_equal (1..Runners::Operations::BATCH_SIZE).to_a, sequences
-    poll(@pair, after: Runners::Operations::BATCH_SIZE, wait: 0)
-    assert_equal [ Runners::Operations::BATCH_SIZE + 1 ], sequences
+    assert_equal (1..Runners::Infrastructure::Operations::Queue::BATCH_SIZE).to_a, sequences
+    poll(@pair, after: Runners::Infrastructure::Operations::Queue::BATCH_SIZE, wait: 0)
+    assert_equal [ Runners::Infrastructure::Operations::Queue::BATCH_SIZE + 1 ], sequences
   end
 
   test "an op that has a result is not delivered again" do
@@ -333,7 +333,7 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
   {
     "a credential revoked" => [ :unauthorized, "invalid_token",
                                 -> { RunnerCredential.where(runner_environment: @environment).update_all(revoked_at: Time.current) } ],
-    "a runner revoked" => [ :unauthorized, "invalid_token", -> { @runner.revoke! } ],
+    "a runner revoked" => [ :unauthorized, "invalid_token", -> { Runners::Core::Registration.revoke_runner!(@runner) } ],
     "an environment gone" => [ :unauthorized, "invalid_token", -> { @environment.update!(state: :gone) } ],
     "the flag turned off" => [ :forbidden, "runners_disabled",
                                -> { FeatureFlag.find_by!(key: "external_runners").overrides.find_by!(company: @company).update!(enabled: false) } ]
@@ -457,7 +457,7 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
 
   test "a revoked runner gets 401 on both endpoints" do
     operation = enqueue
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     poll(@pair, wait: 0)
     assert_refused :unauthorized, "invalid_token"
@@ -507,7 +507,7 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
   # An op is for the session that holds the machine.
   def enqueue(environment = @environment, op: "exec", payload: { "cmd" => "true" })
     session = environment.reload.current_session || create(:runner_session, :holding, environment: environment)
-    Runners::Operations.enqueue!(environment, op: op, payload: payload, session: session,
+    Runners::Infrastructure::Operations::Queue.enqueue!(environment, op: op, payload: payload, session: session,
                                               deadline_at: 5.minutes.from_now.change(usec: 0))
   end
 
@@ -525,7 +525,7 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
 
   def registered_pair(name: "build-01")
     post "/runner/v1/register", params: REGISTRATION.merge(name: name),
-                                headers: headers_for(Runners::Credentials.mint_registration!(@runner)), as: :json
+                                headers: headers_for(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)), as: :json
     assert_response :created
     response.parsed_body
   end

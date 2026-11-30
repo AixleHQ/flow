@@ -26,7 +26,7 @@ class WorkflowAggregateSave
       unknown = Array(step["depends_on_step_ids"]).map(&:to_s) - keys
       raise Invalid, "#{step['name']} depends on a step that is not in the workflow" if unknown.any?
     end
-    if @payload.key?("runner_id") && (error = Runners::Selection.workflow_error(@workflow, @payload["runner_id"]))
+    if @payload.key?("runner_id") && (error = Runners::Core::Selection.workflow_error(@workflow, @payload["runner_id"]))
       raise Invalid, error
     end
     self

@@ -143,7 +143,7 @@ class RunnerSelectionTest < ActionDispatch::IntegrationTest
     assert_equal @runner.id, @workflow.reload.runner_id
     assert_equal @runner.id, response.parsed_body.dig("workflow", "runnerId")
 
-    @runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(@runner)
     save_workflow(runner_id: @runner.id, description: "still editable")
     assert_response :success
     assert_equal "still editable", @workflow.reload.description
@@ -152,7 +152,7 @@ class RunnerSelectionTest < ActionDispatch::IntegrationTest
   test "the builder offers the visible runners, and the workflow's own once deleted, only with the flag" do
     deleted = create(:runner, company: @company, created_by: @user, name: "Old box")
     @workflow.update!(runner: deleted)
-    deleted.soft_delete!
+    Runners::Core::Registration.delete_runner!(deleted)
 
     get builder_company_project_workflow_path(@project, @workflow), headers: deferred("runners")
     assert_equal [], response.parsed_body.dig("props", "runners")

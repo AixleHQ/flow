@@ -130,7 +130,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
 
     # The runner answers late: the pull ended within the start's deadline, and the container runs.
     container = @host_runner.machine.start(session.id, @host_runner.operations.first[:payload])
-    Runners::Operations.record_result!(start, status: "ok",
+    Runners::Infrastructure::Operations::Queue.record_result!(start, status: "ok",
                                               data: { "container_id" => container.id, "name" => container.name })
     run_phase(session, "cleanup")
 
@@ -163,7 +163,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     runtime = ContainerRuntime.for_session(session)
     @host_runner.operations.clear
 
-    Runners::Registration.unregister!(@machine)
+    Runners::Core::Registration.end_registration!(@machine)
 
     assert_nil @machine.reload.current_session_id
     assert runtime.session_absent?(admission.runtime_id)
@@ -180,7 +180,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     admission = session.session_admission.reload
     @host_runner.operations.clear
 
-    assert Runners::Registration.revoke!(@machine)
+    assert Runners::Core::Registration.end_registration!(@machine)
 
     session.reload
     assert_equal "failed", session.state
@@ -201,7 +201,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     run_phases(waiting, %w[pull_image])
     assert_equal({ "capacity_wait" => true }, run_phase(waiting, "create_container"))
 
-    Runners::Registration.revoke!(@machine)
+    Runners::Core::Registration.end_registration!(@machine)
     run_phase(first, "cleanup")
     other = create(:runner_environment, runner: @runner, key: "aixle-r#{@runner.id}-ffff0000")
     ContainerRuntime::FakeHostRunner.new(other).tap do |host|
@@ -216,14 +216,14 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
 
   test "revoking a machine that is idle, or failed, makes it gone and leaves the others alone" do
     failed = create(:runner_environment, runner: @runner)
-    Runners::Allocator.fail!(failed, "boom")
+    Runners::Adapters::Manual.new.fail!(failed, "boom")
     idle = @machine
 
-    assert Runners::Registration.revoke!(failed)
-    assert Runners::Registration.revoke!(idle)
+    assert Runners::Core::Registration.end_registration!(failed)
+    assert Runners::Core::Registration.end_registration!(idle)
 
     assert_equal %w[gone gone], [ failed.reload.state, idle.reload.state ]
-    assert_not Runners::Registration.revoke!(idle), "a machine that is gone has nothing left to revoke"
+    assert_not Runners::Core::Registration.end_registration!(idle), "a machine that is gone has nothing left to revoke"
   end
 
   test "revoking a runner fails the session running on it and ends the one waiting for a machine" do
@@ -233,7 +233,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     run_phases(waiting, %w[pull_image])
     assert_equal({ "capacity_wait" => true }, run_phase(waiting, "create_container"))
 
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     assert_equal "failed", running.reload.state
     assert_equal "Runner \"Build farm\" was revoked, so the session running on it ended.", running.error_message
@@ -251,7 +251,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     run_phases(finished, %w[pull_image create_container start_container exec])
     finished.update_columns(state: "finished", error_message: nil)
 
-    Runners::Registration.revoke!(@machine)
+    Runners::Core::Registration.end_registration!(@machine)
 
     assert_equal [ "finished", nil ], [ finished.reload.state, finished.error_message ]
 
@@ -259,7 +259,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     cancelled = create(:runner_session, :holding, environment: other)
     cancelled.update_columns(state: "cancelled")
 
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     assert_equal [ "cancelled", nil ], [ cancelled.reload.state, cancelled.error_message ]
   end
@@ -272,7 +272,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     Sessions::Lifecycle.stubs(:fail_if).with { |s, **| s.id == fine.id }.returns(true)
     Sentry.expects(:capture_exception).with(instance_of(StandardError), extra: { runner_id: @runner.id, session_id: broken.id }).once
 
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     assert_nil other_machine.reload.current_session_id
   end
@@ -281,7 +281,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     session = launch
     run_phases(session, %w[pull_image create_container start_container exec])
 
-    @runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(@runner)
 
     assert_equal "failed", session.reload.state
     assert_nil @machine.reload.current_session_id
@@ -314,13 +314,13 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     assert_empty @host_runner.operations
   end
 
-  # Runners::Machines::NoMachine is raised before any op exists, so the create
+  # Runners::Errors::NoEnvironment is raised before any op exists, so the create
   # is never dispatched: the cleanup releases the admission at once, with no
   # absence window (AdmittedPhaseActivity::NEVER_DISPATCHED).
   test "a machine lost between the launch and the create fails with the runner's message and releases the admission at once" do
     session = launch
     run_phases(session, %w[pull_image])
-    Runners::Allocator.fail!(@machine, "lost after the launch")
+    Runners::Adapters::Manual.new.fail!(@machine, "lost after the launch")
 
     error = assert_raises(Temporalio::Error::ApplicationError) { run_phase(session, "create_container") }
     assert_includes error.message, "Runner \"Build farm\" has no machine that can take a session"

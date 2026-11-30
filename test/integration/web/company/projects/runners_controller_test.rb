@@ -186,7 +186,7 @@ class Web::Company::Projects::RunnersControllerTest < ActionDispatch::Integratio
   end
 
   test "a revoked project runner is refused with runner_revoked" do
-    @own.revoke!
+    Runners::Core::Registration.revoke_runner!(@own)
     sign_in_as(@owner)
 
     post registration_token_company_project_runner_path(@project, @own), as: :json

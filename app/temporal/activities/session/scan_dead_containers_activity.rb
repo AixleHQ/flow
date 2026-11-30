@@ -65,11 +65,11 @@ module Activities
           next if bringing_up?(session)
 
           # A machine that is not heard is asked nothing: that case belongs to
-          # the grace (Runners::ContactLoss), not to this scan.
-          environment = unheard_machine(session)
-          if environment
+          # the grace (Runners::Core::Allocation.scan_contact!), not to this scan.
+          contact = scan_contact(session)
+          unless contact == :heard
             clear_marker(session)
-            failed += 1 if Runners::ContactLoss.fail_if_lapsed!(session, environment)
+            failed += 1 if contact == :failed
             next
           end
 
@@ -92,14 +92,15 @@ module Activities
 
       private
 
-      # The machine of a runner session when its runner's adapter cannot see the
-      # session's container (`:unknown`), else nil. An environment the platform is
-      # still bringing up has never been heard: see #bringing_up?.
-      def unheard_machine(session)
+      # `:heard` for a session whose machine its runner's adapter can see (the scan asks
+      # the runtime) or that is not on a runner; else what the contact check did:
+      # `:waiting`, or `:failed` once the machine was not heard for the grace. An
+      # environment the platform is still bringing up has never been heard: see #bringing_up?.
+      def scan_contact(session)
         environment = session.runner_environment
-        return nil if session.runner_id.nil? || environment.nil?
+        return :heard if session.runner_id.nil? || environment.nil?
 
-        environment if Runners::Adapter.for(session.runner).observe(environment) == :unknown
+        Runners::Core::Allocation.scan_contact!(session, environment)
       end
 
       # The session's environment is one the platform is still bringing up

@@ -12,9 +12,9 @@ module RunnerGateway
     #
     # 1. authenticates the environment credential, as every endpoint does;
     # 2. passes only an allow-listed route, method and path
-    #    (Runners::Proxy::ROUTES), else `404 route_not_allowed`;
+    #    (Runners::Infrastructure::Gateway::Proxy::ROUTES), else `404 route_not_allowed`;
     # 3. checks that the session key in the forwarded request belongs to the
-    #    session that holds this environment now (Runners::Proxy.holder), else
+    #    session that holds this environment now (Runners::Infrastructure::Gateway::Proxy.holder), else
     #    `403 session_not_on_environment`;
     # 4. forwards the request unchanged, plus `X-Aixle-Runner-Environment`, to
     #    the internal endpoint over HTTP, and streams the answer back as it
@@ -32,7 +32,7 @@ module RunnerGateway
       # The path is the agent's: Rails would refuse a path parameter that is
       # not valid UTF-8 with a 400 of its own, before this controller could
       # refuse it as `route_not_allowed`. Left binary, it reaches
-      # Runners::Proxy::Route#allows?, which decodes it strictly. An API
+      # Runners::Infrastructure::Gateway::Proxy::Route#allows?, which decodes it strictly. An API
       # controller lacks ParameterEncoding, and its table is set up only for
       # the subclasses of the class that includes it, so this one sets it up.
       setup_param_encode
@@ -71,7 +71,7 @@ module RunnerGateway
       # The route comes from the path alone: `params` would parse the agent's
       # body, which is not the gateway's.
       def forward
-        route = Runners::Proxy.route(request.path_parameters[:route])
+        route = Runners::Infrastructure::Gateway::Proxy.route(request.path_parameters[:route])
         below = route && below_route(route)
         unless route&.allows?(request.request_method, below)
           return refuse(:not_found, "route_not_allowed",
@@ -84,7 +84,7 @@ module RunnerGateway
                         "The request carries no key of the session this machine runs now.")
         end
 
-        stream(Runners::Proxy.upstream_url(route, below, request.query_string), environment)
+        stream(Runners::Infrastructure::Gateway::Proxy.upstream_url(route, below, request.query_string), environment)
       end
 
       private
@@ -92,8 +92,8 @@ module RunnerGateway
       # The service takes values, not the request: the session id and the
       # route's key are read from the headers here.
       def session_holder(route, environment)
-        header = Runners::Proxy.key_header(route)
-        Runners::Proxy.holder(route, environment,
+        header = Runners::Infrastructure::Gateway::Proxy.key_header(route)
+        Runners::Infrastructure::Gateway::Proxy.holder(route, environment,
                               session_id: request.headers["X-Session-Id"],
                               key: header && request.headers[header])
       end
@@ -120,7 +120,7 @@ module RunnerGateway
 
         # The forward may stream for up to READ_TIMEOUT and needs no database:
         # the connection goes back to the pool for it, as the ops long-poll
-        # does (Runners::Operations.poll).
+        # does (Runners::Infrastructure::Operations::Queue.poll).
         ActiveRecord::Base.connection_pool.release_connection
         Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
                                             open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|

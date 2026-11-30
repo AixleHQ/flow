@@ -18,13 +18,13 @@ module RunnerGateway
       # absent.
       def create
         body = request.request_parameters
-        unless Runners::ProtocolSchema.valid?("register.request", body)
+        unless Runners::Infrastructure::Gateway::ProtocolSchema.valid?("register.request", body)
           return refuse(:unprocessable_entity, "invalid_registration",
                         "`name` is required and must be a string, `facts` must be an object, " \
                         "`auto_update` true or false, and `os` and `arch` strings of at most 255 characters.")
         end
 
-        result = Runners::Registration.register!(
+        result = Runners::Core::Registration.register!(
           @credential,
           name: body["name"], os: body["os"], arch: body["arch"],
           facts: body.fetch("facts", {}),
@@ -39,9 +39,9 @@ module RunnerGateway
       # A machine unregistered during a session is not refused: `409 busy` is
       # not built (runner/protocol/PROTOCOL.md §9). The machine stops holding
       # the session, which ends at once and has its admission released
-      # (Runners::Registration).
+      # (Runners::Core::Registration).
       def destroy
-        Runners::Registration.unregister!(@credential.runner_environment)
+        Runners::Core::Registration.end_registration!(@credential.runner_environment)
         head :no_content
       end
     end

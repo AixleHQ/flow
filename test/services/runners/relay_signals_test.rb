@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# Runners::RelaySignals (docs/design/agent-runtimes/runner-relay.md §8.1): the three
+# Runners::Infrastructure::Relay::Signals (docs/design/agent-runtimes/runner-relay.md §8.1): the three
 # messages the platform publishes on `runner_relay` for the relay service, each at
 # each of its triggers, after the commit and never on a rollback.
 class Runners::RelaySignalsTest < ActiveSupport::TestCase
@@ -10,7 +10,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
     @runner = create(:runner, :manual)
     @machine = create(:runner_environment, runner: @runner)
     @pubsub = ActionCable.server.pubsub
-    @pubsub.clear_messages(Runners::RelaySignals::CHANNEL)
+    @pubsub.clear_messages(Runners::Infrastructure::Relay::Signals::CHANNEL)
   end
 
   # -- machine_session -------------------------------------------------------
@@ -18,18 +18,18 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
   test "a session taking a machine sends machine_session with its route token and ports" do
     session = runner_session
 
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
     assert_equal [ machine_session(@machine, session) ], signals
-    assert_equal Runners::Tunnel.ports(session).keys, signals.sole["ports"].keys
+    assert_equal Runners::Infrastructure::Relay::Tunnel.ports(session).keys, signals.sole["ports"].keys
   end
 
   test "a session that keeps the machine it holds sends nothing again" do
     session = runner_session
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
     clear
 
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
     assert_empty signals
   end
@@ -38,16 +38,16 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
     @runner.update!(config: { "container" => { "network" => "host" } })
     session = runner_session
 
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
-    assert_equal Runners::Tunnel.ports(session.reload), signals.sole["ports"]
+    assert_equal Runners::Infrastructure::Relay::Tunnel.ports(session.reload), signals.sole["ports"]
     assert_not_equal 7681, signals.sole["ports"]["tty"]
   end
 
   test "a session leaving the machine on release sends machine_session without a session" do
     session = held_session
 
-    Runners::Allocator.free!(@machine, session)
+    Runners::Infrastructure::Store::Environments.free!(@machine, session)
 
     assert_equal [ machine_session(@machine, nil) ], signals
   end
@@ -55,7 +55,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
   test "a machine failed while it holds a session sends machine_session without a session" do
     session = held_session
 
-    Runners::Allocator.fail!(@machine, "reset failed", holder: session)
+    Runners::Adapters::Manual.new.fail!(@machine, "reset failed", holder: session)
 
     assert_equal [ machine_session(@machine, nil) ], signals
   end
@@ -63,7 +63,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
   test "a runner's revoke sends machine_session without a session for a machine that held one" do
     held_session
 
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     assert_includes signals, machine_session(@machine, nil)
   end
@@ -71,7 +71,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
   test "the loss of contact with a revoked runner's machine sends machine_session without a session" do
     session = held_session
 
-    Runners::Allocator.let_go!(session)
+    Runners::Infrastructure::Store::Environments.let_go!(session)
 
     assert_equal [ machine_session(@machine, nil) ], signals
     assert_nil @machine.reload.current_session_id
@@ -88,13 +88,13 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
   # -- machine_revoked -------------------------------------------------------
 
   test "an unregistered machine sends machine_revoked" do
-    Runners::Registration.unregister!(@machine)
+    Runners::Core::Registration.end_registration!(@machine)
 
     assert_includes signals, { "type" => "machine_revoked", "environment_id" => @machine.id }
   end
 
   test "a Revoke of a machine sends machine_revoked" do
-    assert Runners::Registration.revoke!(@machine)
+    assert Runners::Core::Registration.end_registration!(@machine)
 
     assert_equal [ { "type" => "machine_revoked", "environment_id" => @machine.id } ], signals
   end
@@ -102,7 +102,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
   test "a runner's revoke sends machine_revoked for each of its machines" do
     other = create(:runner_environment, runner: @runner)
 
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     # The runner's revoke tells the relay at once, and each machine's own end of
     # registration tells it again (runner-coder.md §6.1): the connection closes
@@ -117,7 +117,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
     session = runner_session
 
     ActiveRecord::Base.transaction do
-      Runners::Allocator.acquire!(session)
+      Runners::Core::Allocation.acquire!(session)
       assert_empty signals, "nothing is published before the commit"
     end
 
@@ -128,7 +128,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
     session = runner_session
 
     ActiveRecord::Base.transaction do
-      Runners::Allocator.acquire!(session)
+      Runners::Core::Allocation.acquire!(session)
       raise ActiveRecord::Rollback
     end
 
@@ -142,7 +142,7 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
     Rails.logger.stubs(:warn)
     Rails.logger.expects(:warn).with(regexp_matches(/RelaySignals\] machine_session signal failed: StandardError: redis is down/)).once
 
-    assert_equal @machine, Runners::Allocator.acquire!(session)
+    assert_equal @machine, Runners::Core::Allocation.acquire!(session)
     assert_equal session.id, @machine.reload.current_session_id
   end
 
@@ -154,21 +154,21 @@ class Runners::RelaySignalsTest < ActiveSupport::TestCase
 
   def held_session
     session = runner_session
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
     clear
     session
   end
 
   def machine_session(machine, session)
     { "type" => "machine_session", "environment_id" => machine.id, "session_id" => session&.id,
-      "route_token" => session&.route_token, "ports" => (Runners::Tunnel.ports(session) if session) }
+      "route_token" => session&.route_token, "ports" => (Runners::Infrastructure::Relay::Tunnel.ports(session) if session) }
   end
 
   def signals
-    @pubsub.broadcasts(Runners::RelaySignals::CHANNEL).map { |message| JSON.parse(message) }
+    @pubsub.broadcasts(Runners::Infrastructure::Relay::Signals::CHANNEL).map { |message| JSON.parse(message) }
   end
 
   def clear
-    @pubsub.clear_messages(Runners::RelaySignals::CHANNEL)
+    @pubsub.clear_messages(Runners::Infrastructure::Relay::Signals::CHANNEL)
   end
 end

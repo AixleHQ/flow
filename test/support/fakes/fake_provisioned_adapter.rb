@@ -49,8 +49,8 @@ class FakeProvisionedAdapter < Runners::Adapter
   # No machine yet: names one, as the integration's allocate does.
   def provision(environment)
     @calls << [ :provision, environment.id ]
-    raise ContainerRuntime::CapacityError.new(exhausted, reason: Runners::Allocator::RUNNER_CAPACITY) if exhausted
-    raise Runners::ProvisionError, provision_error if provision_error
+    raise ContainerRuntime::CapacityError.new(exhausted, reason: Runners::Reasons::CAPACITY) if exhausted
+    raise Runners::Errors::ProvisionError, provision_error if provision_error
 
     before_provision&.call(environment)
     @sequence += 1
@@ -67,9 +67,9 @@ class FakeProvisionedAdapter < Runners::Adapter
   # that finds an unspent token knows the install began.
   def inject_bootstrap(environment)
     @calls << [ :inject_bootstrap, environment.id ]
-    token = Runners::Credentials.mint_registration!(environment.runner, environment: environment)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
     before_install&.call(environment, token)
-    raise Runners::ProvisionError, install_error if install_error
+    raise Runners::Errors::ProvisionError, install_error if install_error
 
     token
   end
@@ -95,18 +95,18 @@ class FakeProvisionedAdapter < Runners::Adapter
     @calls << [ :end_registration, environment.id, ended_by ]
     held = nil
     RunnerEnvironment.transaction do
-      Runners::Credentials.lock_runner!(environment.runner_id)
+      Runners::Infrastructure::Store::Locks.runner_shared!(environment.runner_id)
       environment.lock!
       held = environment.current_session_id
       begin_teardown(environment, ended_by)
       now = Time.current
       environment.credentials.unrevoked.update_all(revoked_at: now, updated_at: now)
     end
-    Runners::RelaySignals.machine_revoked(environment.id)
+    Runners::Infrastructure::Relay::Signals.machine_revoked(environment.id)
     session = held && TerminalSession.find_by(id: held)
     if session
       Sessions::Lifecycle.fail_if(
-        session, error_message: "Machine \"#{Runners::Machines.label(environment)}\" of runner \"#{environment.runner.name}\" was #{ended_by}."
+        session, error_message: "Machine \"#{environment.label}\" of runner \"#{environment.runner.name}\" was #{ended_by}."
       )
     end
     teardown(environment)
@@ -150,7 +150,7 @@ module FakeProvisionedAdapterHelper
   # holds `manual` only until the Coder adapter exists) and answers it.
   def with_fake_provisioned_adapter
     adapter = FakeProvisionedAdapter.new
-    Runners::Adapter.stubs(:for_type).returns(Runners::ManualAdapter.new)
+    Runners::Adapter.stubs(:for_type).returns(Runners::Adapters::Manual.new)
     Runners::Adapter.stubs(:for_type).with("coder").returns(adapter)
     adapter
   end

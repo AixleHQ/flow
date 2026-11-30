@@ -5,7 +5,7 @@ require "test_helper"
 class Runners::RegistrationTest < ActiveSupport::TestCase
   setup do
     @runner = create(:runner, :manual)
-    @token = Runners::Credentials.mint_registration!(@runner)
+    @token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
     @credential = RunnerCredential.find_by_token(@token, kind: :registration)
   end
 
@@ -21,12 +21,12 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
     assert_match(/\Aaixle-r#{@runner.id}-\h{8}\z/, environment.key)
     assert @credential.reload.used?
     assert_equal environment, @credential.runner_environment
-    assert Runners::Credentials.usable(result.pair.access_token, kind: :access)
+    assert Runners::Infrastructure::Credentials::Tokens.usable(result.pair.access_token, kind: :access)
   end
 
   test "the machine records the address it registered from and the user who minted its token" do
     user = create(:user)
-    token = Runners::Credentials.mint_registration!(@runner, created_by: user)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner, created_by: user)
     credential = RunnerCredential.find_by_token(token, kind: :registration)
 
     environment = register(credential: credential, remote_ip: "203.0.113.7").environment
@@ -44,14 +44,14 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
   test "a token registers one machine only" do
     register
 
-    error = assert_raises(Runners::Credentials::Refused) { register }
+    error = assert_raises(Runners::Infrastructure::Credentials::Refused) { register }
     assert_equal "invalid_token", error.reason
     assert_equal 1, RunnerEnvironment.count
   end
 
   test "an invalid registration is refused and leaves the token unspent" do
-    blank = assert_raises(Runners::Credentials::Refused) { register(name: "   ") }
-    too_long = assert_raises(Runners::Credentials::Refused) { register(os: "o" * 256) }
+    blank = assert_raises(Runners::Infrastructure::Credentials::Refused) { register(name: "   ") }
+    too_long = assert_raises(Runners::Infrastructure::Credentials::Refused) { register(os: "o" * 256) }
 
     assert_equal [ "invalid_registration", "invalid_registration" ], [ blank.reason, too_long.reason ]
     assert_match(/Display name/, blank.message)
@@ -69,13 +69,13 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
 
   test "unregistering marks the environment gone and revokes its credentials only" do
     environment = register.environment
-    other = Runners::Registration.register!(
-      RunnerCredential.find_by_token(Runners::Credentials.mint_registration!(@runner), kind: :registration),
+    other = Runners::Core::Registration.register!(
+      RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), kind: :registration),
       name: "build-02", os: "linux", arch: "arm64", facts: {}, auto_update: true,
       runner_version: "1.4.0", protocol_version: "1"
     )
 
-    Runners::Registration.unregister!(environment)
+    Runners::Core::Registration.end_registration!(environment)
 
     assert environment.reload.gone?
     assert environment.credentials.all?(&:revoked?)
@@ -85,27 +85,27 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
 
   test "a machine that unregistered itself and one that was revoked say which in state_reason" do
     left = register.environment
-    revoked = Runners::Registration.register!(
-      RunnerCredential.find_by_token(Runners::Credentials.mint_registration!(@runner), kind: :registration),
+    revoked = Runners::Core::Registration.register!(
+      RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), kind: :registration),
       name: "build-02", os: "linux", arch: "arm64", facts: {}, auto_update: true,
       runner_version: "1.4.0", protocol_version: "1"
     ).environment
 
-    Runners::Registration.unregister!(left)
-    assert Runners::Registration.revoke!(revoked)
+    Runners::Core::Registration.end_registration!(left)
+    assert Runners::Core::Registration.end_registration!(revoked)
 
     assert_equal "unregistered", left.reload.state_reason
     assert_equal "revoked", revoked.reload.state_reason
     assert_equal %w[gone gone], [ left.display_state, revoked.display_state ]
 
-    Runners::Registration.unregister!(revoked)
+    Runners::Core::Registration.end_registration!(revoked)
     assert_equal "revoked", revoked.reload.state_reason, "a second unregister keeps how the machine left"
   end
 
   # == registering into a row the platform created (runner-coder.md §8.4) ==
 
   def bound_credential(environment)
-    RunnerCredential.find_by_token(Runners::Credentials.mint_registration!(environment.runner, environment: environment),
+    RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(environment),
                                    kind: :registration)
   end
 
@@ -126,7 +126,7 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
     assert_equal [ "1.4.0", "1", false ], [ environment.runner_version, environment.protocol_version, environment.auto_update ]
     assert_equal "allocated", environment.origin
     assert credential.reload.used?
-    assert Runners::Credentials.usable(result.pair.access_token, kind: :access)
+    assert Runners::Infrastructure::Credentials::Tokens.usable(result.pair.access_token, kind: :access)
   end
 
   test "a row that is booting already is filled as well, and stays booting" do
@@ -145,7 +145,7 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
       credential = bound_credential(environment)
       environment.update_columns(state: state)
 
-      error = assert_raises(Runners::Credentials::Refused, state) { register(credential: credential) }
+      error = assert_raises(Runners::Infrastructure::Credentials::Refused, state) { register(credential: credential) }
 
       assert_equal "invalid_token", error.reason, state
       assert_not credential.reload.used?, state
@@ -156,8 +156,8 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
     environment = allocated
     credential = bound_credential(environment)
 
-    blank = assert_raises(Runners::Credentials::Refused) { register(credential: credential, name: " ") }
-    long = assert_raises(Runners::Credentials::Refused) { register(credential: credential, os: "o" * 256) }
+    blank = assert_raises(Runners::Infrastructure::Credentials::Refused) { register(credential: credential, name: " ") }
+    long = assert_raises(Runners::Infrastructure::Credentials::Refused) { register(credential: credential, os: "o" * 256) }
 
     assert_equal %w[invalid_registration invalid_registration], [ blank.reason, long.reason ]
     assert_not credential.reload.used?
@@ -169,7 +169,7 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
     credential = bound_credential(environment)
 
     register(credential: RunnerCredential.find(credential.id))
-    error = assert_raises(Runners::Credentials::Refused) { register(credential: RunnerCredential.find(credential.id)) }
+    error = assert_raises(Runners::Infrastructure::Credentials::Refused) { register(credential: RunnerCredential.find(credential.id)) }
 
     assert_equal "invalid_token", error.reason
     assert_equal 1, RunnerCredential.where(runner_environment: environment, kind: "access").count
@@ -179,9 +179,9 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
 
   test "a revoke of a machine of a retired runner finds it gone already, with no runner_revoked refusal" do
     environment = register.environment
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
-    assert_not Runners::Registration.revoke!(environment.reload), "the runner's revoke already ended it"
+    assert_not Runners::Core::Registration.end_registration!(environment.reload), "the runner's revoke already ended it"
     assert_equal "revoked", environment.state_reason
     assert environment.gone?
   end
@@ -189,9 +189,9 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
   test "a per-environment Revoke of a manual machine fails the session it holds with the machine's message, and releases it" do
     environment = register.environment
     session = create(:runner_session, environment: environment, runner_environment: nil)
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
-    assert Runners::Registration.revoke!(environment)
+    assert Runners::Core::Registration.end_registration!(environment)
 
     assert environment.reload.gone?
     assert_nil environment.current_session_id
@@ -202,14 +202,14 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
   test "a per-environment Revoke of an allocated environment ends its credentials and its live session, and tears it down" do
     adapter = with_fake_provisioned_adapter
     environment = allocated(state: "idle", last_heartbeat_at: Time.current)
-    pair = Runners::Credentials.issue_pair!(environment)
+    pair = Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment)
     session = create(:runner_session, environment: environment, runner_environment: nil)
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
-    assert Runners::Registration.revoke!(environment)
+    assert Runners::Core::Registration.end_registration!(environment)
 
     assert_equal "gone", environment.reload.state, "torn down by its adapter"
-    assert_nil Runners::Credentials.usable(pair.access_token, kind: :access)
+    assert_nil Runners::Infrastructure::Credentials::Tokens.usable(pair.access_token, kind: :access)
     assert environment.credentials.all?(&:revoked?)
     assert_equal "failed", session.reload.state
     assert_equal "Machine \"#{environment.key}\" of runner \"#{environment.runner.name}\" was revoked.", session.error_message
@@ -218,14 +218,14 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
 
   test "a runner's Revoke ends every machine of a manual runner without a runner_revoked refusal, and a live session with the runner's message" do
     first = register.environment
-    second = Runners::Registration.register!(
-      RunnerCredential.find_by_token(Runners::Credentials.mint_registration!(@runner), kind: :registration),
+    second = Runners::Core::Registration.register!(
+      RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), kind: :registration),
       name: "build-02", os: "linux", arch: "arm64", facts: {}, auto_update: true, runner_version: "1.4.0", protocol_version: "1"
     ).environment
     session = create(:runner_session, environment: first, runner_environment: nil)
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     assert_equal %w[gone gone], [ first, second ].map { |machine| machine.reload.state }
     assert_equal %w[revoked revoked], [ first, second ].map(&:state_reason)
@@ -239,10 +239,10 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
     coder = create(:runner, :coder)
     live = create(:runner_environment, :allocated, runner: coder, state: "idle", last_heartbeat_at: Time.current)
     session = create(:runner_session, environment: live, runner_environment: nil)
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
     gone = create(:runner_environment, :allocated, runner: coder, state: "gone")
 
-    coder.revoke!
+    Runners::Core::Registration.revoke_runner!(coder)
 
     assert_equal "gone", live.reload.state
     assert_equal "failed", session.reload.state
@@ -252,7 +252,7 @@ class Runners::RegistrationTest < ActiveSupport::TestCase
   private
 
   def register(credential: @credential, **changes)
-    Runners::Registration.register!(
+    Runners::Core::Registration.register!(
       credential,
       **{ name: "build-01", os: "linux", arch: "amd64", facts: { "docker" => "27.1.0" },
           auto_update: true, runner_version: "1.4.0", protocol_version: "1" }.merge(changes)

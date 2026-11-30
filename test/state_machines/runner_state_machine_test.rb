@@ -99,7 +99,7 @@ class RunnerStateMachineTest < ActiveSupport::TestCase
   test "a soft delete revokes in the same write" do
     runner = runner_in("connected")
 
-    runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(runner)
 
     runner.reload
     assert_equal "revoked", runner.status
@@ -111,7 +111,7 @@ class RunnerStateMachineTest < ActiveSupport::TestCase
     revoked_at = 2.days.ago.change(usec: 0)
     runner = runner_in("revoked", revoked_at: revoked_at)
 
-    runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(runner)
 
     assert_equal [ "revoked", revoked_at ], runner.reload.values_at(:status, :revoked_at)
     assert_not_nil runner.deleted_at

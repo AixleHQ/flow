@@ -29,7 +29,7 @@ schedules:
     enabled: true
     overlap: skip
 
-  # The external runners' op queue (Runners::Operations): expires ops past their
+  # The external runners' op queue (Runners::Infrastructure::Operations::Queue): expires ops past their
   # deadline that no runner answered, `delivered` ones included, and prunes
   # finished ops after seven days, keeping each machine's newest. An op someone
   # waits for is expired by that wait itself, so the cadence only bounds how
@@ -39,7 +39,7 @@ schedules:
     enabled: true
     overlap: skip
 
-  # The machines that a stale session still holds (Runners::Allocator.sweep_abandoned!):
+  # The machines that a stale session still holds (Runners::Core::Allocation.sweep_abandoned!):
   # the session ended and its container workflow's cleanup will never run, so
   # nothing resets its machine. Each gets the `env.reset` a failed session gets,
   # under the lifecycle budget, and is free when it succeeds and `failed` when it
@@ -51,7 +51,7 @@ schedules:
     overlap: skip
     enabled: true
 
-  # Each live runner's health status from its machines (Runners::HealthCheck,
+  # Each live runner's health status from its machines (Runners::Core::Management.check_health!,
   # DESIGN.md §2.5): connected, degraded or unreachable, with the reason. Every
   # minute, so the status may lag a machine's state by up to a minute. It
   # reads the machines' last heartbeat and calls nothing outbound. Nothing

@@ -36,16 +36,16 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
 
   test "a revocation that waits on a refresh rotation revokes the pair it issued" do
     environment = create(:runner_environment, runner: @runner)
-    refresh = refresh_credential(Runners::Credentials.issue_pair!(environment))
+    refresh = refresh_credential(Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment))
 
-    issued = issue_then_revoke { Runners::Credentials.rotate!(RunnerCredential.find(refresh.id)) }
+    issued = issue_then_revoke { Runners::Core::Registration.refresh!(RunnerCredential.find(refresh.id)) }
 
     assert RunnerCredential.find_by_token(issued.access_token, kind: :access).revoked?
     assert_empty RunnerCredential.where(runner_id: @runner.id).unrevoked
   end
 
   test "a revocation that waits on a registration revokes the pair it issued" do
-    registration = RunnerCredential.find_by_token(Runners::Credentials.mint_registration!(@runner), kind: :registration)
+    registration = RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), kind: :registration)
 
     issued = issue_then_revoke { register(RunnerCredential.find(registration.id)).pair }
 
@@ -55,28 +55,28 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
 
   test "a rotation and a registration that wait on a revocation are refused" do
     environment = create(:runner_environment, runner: @runner)
-    refresh = refresh_credential(Runners::Credentials.issue_pair!(environment))
-    registration = RunnerCredential.find_by_token(Runners::Credentials.mint_registration!(@runner), kind: :registration)
+    refresh = refresh_credential(Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment))
+    registration = RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), kind: :registration)
 
     refusals = revoke_then_issue(
-      -> { Runners::Credentials.rotate!(RunnerCredential.find(refresh.id)) },
+      -> { Runners::Core::Registration.refresh!(RunnerCredential.find(refresh.id)) },
       -> { register(RunnerCredential.find(registration.id)) }
     )
 
-    assert refusals.all?(Runners::Credentials::Refused), refusals.inspect
+    assert refusals.all?(Runners::Infrastructure::Credentials::Refused), refusals.inspect
     assert_equal 1, RunnerEnvironment.where(runner_id: @runner.id).count
     assert_empty RunnerCredential.where(runner_id: @runner.id).unrevoked
   end
 
   test "a revocation that waits on a registration-token mint revokes the token it minted" do
-    token = issue_then_revoke { Runners::Credentials.mint_registration!(Runner.find(@runner.id)) }
+    token = issue_then_revoke { Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(Runner.find(@runner.id)) }
 
     assert RunnerCredential.find_by_token(token, kind: :registration).revoked?
     assert_empty RunnerCredential.where(runner_id: @runner.id).unrevoked
   end
 
   test "a registration-token mint that waits on a revocation is refused" do
-    refusals = revoke_then_issue(-> { Runners::Credentials.mint_registration!(Runner.find(@runner.id)) })
+    refusals = revoke_then_issue(-> { Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(Runner.find(@runner.id)) })
 
     assert_equal [ "runner_revoked" ], refusals.map(&:reason)
     assert_empty RunnerCredential.where(runner_id: @runner.id)
@@ -84,9 +84,9 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
 
   test "a revocation that waits on an unregister finds the machine gone and its credentials revoked" do
     environment = create(:runner_environment, runner: @runner)
-    Runners::Credentials.issue_pair!(environment)
+    Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment)
 
-    issue_then_revoke { Runners::Registration.unregister!(RunnerEnvironment.find(environment.id)) }
+    issue_then_revoke { Runners::Core::Registration.end_registration!(RunnerEnvironment.find(environment.id)) }
 
     assert environment.reload.gone?
     assert @runner.reload.revoked?
@@ -98,20 +98,20 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
   # revocation ends the machine instead of being refused (runner-coder.md §6.1).
   test "an unregister that waits on a revocation still ends the machine, and leaves no credential unrevoked" do
     environment = create(:runner_environment, runner: @runner)
-    Runners::Credentials.issue_pair!(environment)
+    Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment)
 
-    results = revoke_then_issue(-> { Runners::Registration.unregister!(RunnerEnvironment.find(environment.id)) })
+    results = revoke_then_issue(-> { Runners::Core::Registration.end_registration!(RunnerEnvironment.find(environment.id)) })
 
-    assert_not results.any?(Runners::Credentials::Refused), results.inspect
+    assert_not results.any?(Runners::Infrastructure::Credentials::Refused), results.inspect
     assert environment.reload.gone?
     assert_empty RunnerCredential.where(runner_id: @runner.id).unrevoked
   end
 
   test "a revocation ends every machine of the runner, whichever lock it takes first" do
     machines = create_list(:runner_environment, 2, runner: @runner)
-    machines.each { |machine| Runners::Credentials.issue_pair!(machine) }
+    machines.each { |machine| Runners::Infrastructure::Credentials::Tokens.issue_pair!(machine) }
 
-    issue_then_revoke { Runners::Registration.unregister!(RunnerEnvironment.find(machines.first.id)) }
+    issue_then_revoke { Runners::Core::Registration.end_registration!(RunnerEnvironment.find(machines.first.id)) }
 
     assert_equal %w[gone gone], machines.map { |machine| machine.reload.state }
     assert_empty RunnerCredential.where(runner_id: @runner.id).unrevoked
@@ -138,7 +138,7 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
     revoker = Thread.new do
       on_own_connection do
         revoker_pid << backend_pid
-        Runner.find(@runner.id).revoke!
+        Runners::Core::Registration.revoke_runner!(Runner.find(@runner.id))
       end
     end
     wait_until_waiting_on_lock(revoker_pid.pop(timeout: LOCK_WAIT_TIMEOUT))
@@ -157,7 +157,7 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
     revoker = Thread.new do
       on_own_connection do
         ActiveRecord::Base.transaction do
-          Runner.find(@runner.id).revoke!
+          Runners::Core::Registration.revoke_runner!(Runner.find(@runner.id))
           revoked << true
           release.pop
         end
@@ -170,7 +170,7 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
         on_own_connection do
           pids << backend_pid
           issue.call
-        rescue Runners::Credentials::Refused => refusal
+        rescue Runners::Infrastructure::Credentials::Refused => refusal
           refusal
         end
       end
@@ -208,7 +208,7 @@ class Runners::RevocationConcurrencyTest < ActiveSupport::TestCase
   end
 
   def register(credential)
-    Runners::Registration.register!(credential, name: "build-01", os: "linux", arch: "amd64", facts: {},
+    Runners::Core::Registration.register!(credential, name: "build-01", os: "linux", arch: "amd64", facts: {},
                                                 auto_update: true, runner_version: "1.4.0", protocol_version: "1")
   end
 end

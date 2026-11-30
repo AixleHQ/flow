@@ -44,9 +44,9 @@ class Runners::AllocatorConcurrencyTest < ActiveSupport::TestCase
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
           start.pop
-          Runners::Allocator.acquire!(TerminalSession.find(session.id))
+          Runners::Core::Allocation.acquire!(TerminalSession.find(session.id))
           :ready
-        rescue Runners::Allocator::Pending
+        rescue Runners::Errors::Pending
           :made
         rescue ContainerRuntime::CapacityError => e
           e.reason
@@ -63,17 +63,17 @@ class Runners::AllocatorConcurrencyTest < ActiveSupport::TestCase
 
   test "two machines racing for one bound registration token: one registers into the row, the other is refused" do
     environment = RunnerEnvironment.create!(runner: @runner, origin: :allocated, state: :provisioning, key: "race-1", external_id: "ws-race")
-    token = Runners::Credentials.mint_registration!(@runner, environment: environment)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
     start = Queue.new
     threads = 2.times.map do
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
           start.pop
           credential = RunnerCredential.find_by_token(token, kind: :registration)
-          Runners::Registration.register!(credential, name: "ws-race", os: "linux", arch: "amd64", facts: {},
+          Runners::Core::Registration.register!(credential, name: "ws-race", os: "linux", arch: "amd64", facts: {},
                                                       auto_update: true, runner_version: "1.4.0", protocol_version: "1")
           :registered
-        rescue Runners::Credentials::Refused => e
+        rescue Runners::Infrastructure::Credentials::Refused => e
           e.reason
         end
       end
@@ -87,7 +87,7 @@ class Runners::AllocatorConcurrencyTest < ActiveSupport::TestCase
 
   test "a bound registration waiting for a Revoke's row lock takes none of the token's, so the Revoke ends with no deadlock" do
     environment = RunnerEnvironment.create!(runner: @runner, origin: :allocated, state: :provisioning, key: "lock-order", external_id: "ws-order")
-    token = Runners::Credentials.mint_registration!(@runner, environment: environment)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
     held = Queue.new
     release = Queue.new
 
@@ -108,10 +108,10 @@ class Runners::AllocatorConcurrencyTest < ActiveSupport::TestCase
     register = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         credential = RunnerCredential.find_by_token(token, kind: :registration)
-        Runners::Registration.register!(credential, name: "ws", os: "linux", arch: "amd64", facts: {},
+        Runners::Core::Registration.register!(credential, name: "ws", os: "linux", arch: "amd64", facts: {},
                                                     auto_update: true, runner_version: "1.4.0", protocol_version: "1")
         :registered
-      rescue Runners::Credentials::Refused => e
+      rescue Runners::Infrastructure::Credentials::Refused => e
         e.reason.to_sym
       end
     end

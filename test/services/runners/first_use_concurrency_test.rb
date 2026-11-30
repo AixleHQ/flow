@@ -22,8 +22,8 @@ class Runners::FirstUseConcurrencyTest < ActiveSupport::TestCase
     @company = @user.companies.first
     @runner = create(:runner, :manual, company: @company, created_by: @user)
     @environment = create(:runner_environment, runner: @runner)
-    @spent = RunnerCredential.find_by_token(Runners::Credentials.issue_pair!(@environment).refresh_token, kind: :refresh)
-    @lost = Runners::Credentials.rotate!(@spent)
+    @spent = RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.issue_pair!(@environment).refresh_token, kind: :refresh)
+    @lost = Runners::Core::Registration.refresh!(@spent)
     @lost_access = RunnerCredential.find_by_token(@lost.access_token, kind: :access)
   end
 
@@ -41,26 +41,26 @@ class Runners::FirstUseConcurrencyTest < ActiveSupport::TestCase
 
   test "a retry that revokes the issued pair first leaves its access token's first use refused" do
     retried, recorded = hold_then(
-      -> { Runners::Credentials.rotate!(RunnerCredential.find(@spent.id)) },
-      -> { Runners::Credentials.record_use!(@lost_access) }
+      -> { Runners::Core::Registration.refresh!(RunnerCredential.find(@spent.id)) },
+      -> { Runners::Infrastructure::Credentials::Tokens.record_use!(@lost_access) }
     )
 
     assert_not recorded
     assert_nil @lost_access.reload.used_at
     assert @lost_access.revoked?
-    assert Runners::Credentials.usable(retried.access_token, kind: :access)
+    assert Runners::Infrastructure::Credentials::Tokens.usable(retried.access_token, kind: :access)
     assert_nil @environment.reload.state_reason
   end
 
   test "a first use that commits first makes the retry reuse" do
     recorded, refusal = hold_then(
-      -> { Runners::Credentials.record_use!(@lost_access) },
-      -> { Runners::Credentials.rotate!(RunnerCredential.find(@spent.id)) }
+      -> { Runners::Infrastructure::Credentials::Tokens.record_use!(@lost_access) },
+      -> { Runners::Core::Registration.refresh!(RunnerCredential.find(@spent.id)) }
     )
 
     assert recorded
     assert_equal "credential_reuse_detected", refusal.reason
-    assert_equal Runners::Credentials::REUSE_DETECTED, @environment.reload.state_reason
+    assert_equal Runners::Infrastructure::Credentials::Rotation::REUSE_DETECTED, @environment.reload.state_reason
     assert_empty RunnerCredential.where(family_id: @spent.family_id).unrevoked
   end
 
@@ -88,7 +88,7 @@ class Runners::FirstUseConcurrencyTest < ActiveSupport::TestCase
       on_own_connection do
         pid << backend_pid
         second.call
-      rescue Runners::Credentials::Refused => refusal
+      rescue Runners::Infrastructure::Credentials::Refused => refusal
         refusal
       end
     end

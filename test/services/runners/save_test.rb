@@ -13,7 +13,7 @@ class Runners::SaveTest < ActiveSupport::TestCase
   test "a runner is saved with the capabilities its adapter derives" do
     runner = build(:runner, :manual, company: @company, created_by: @user)
 
-    assert Runners::Save.call(runner)
+    assert Runners::Core::Management.save(runner)
     assert_equal({ "provisionable" => false, "rebuildable" => false }, runner.reload.capabilities)
   end
 
@@ -22,7 +22,7 @@ class Runners::SaveTest < ActiveSupport::TestCase
       "container" => { "extra_mounts" => [ { "source" => "/srv/out", "target" => "/out", "writable" => true } ] }
     })
 
-    assert_not Runners::Save.call(runner)
+    assert_not Runners::Core::Management.save(runner)
     assert_equal [ "container.acknowledged_writable_mounts must list /out: it is a writable host mount" ], runner.errors[:config]
     assert_not runner.persisted?
   end
@@ -30,7 +30,7 @@ class Runners::SaveTest < ActiveSupport::TestCase
   test "a type without an adapter is refused, with the model's other errors" do
     runner = build(:runner, :kubernetes, company: @company, created_by: @user, name: "")
 
-    assert_not Runners::Save.call(runner)
+    assert_not Runners::Core::Management.save(runner)
     assert_includes runner.errors[:runner_type], "is not available yet"
     assert runner.errors.added?(:name, :blank)
     assert_equal 0, Runner.count
@@ -40,7 +40,7 @@ class Runners::SaveTest < ActiveSupport::TestCase
     runner = build(:runner, :manual, company: @company, created_by: @user)
     runner.stubs(:save).raises(ActiveRecord::RecordNotUnique)
 
-    assert_not Runners::Save.call(runner)
+    assert_not Runners::Core::Management.save(runner)
     assert runner.errors.added?(:name, :taken)
   end
 end

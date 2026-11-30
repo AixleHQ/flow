@@ -611,7 +611,7 @@ module Agents
       env = @adapter.default_env_vars(session, callbacks: callbacks)
 
       assert_equal "1", env["CLAUDE_CODE_ENABLE_TELEMETRY"]
-      assert_equal "http://127.0.0.1:#{Runners::Proxy.port(session)}/otel", env["OTEL_EXPORTER_OTLP_ENDPOINT"]
+      assert_equal "http://127.0.0.1:#{Runners::Infrastructure::Gateway::Proxy.port(session)}/otel", env["OTEL_EXPORTER_OTLP_ENDPOINT"]
       assert_includes env["OTEL_RESOURCE_ATTRIBUTES"], session.route_token
     end
 

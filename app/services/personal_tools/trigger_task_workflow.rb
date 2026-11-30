@@ -39,7 +39,7 @@ module PersonalTools
       find_controllable_run!(project, active_run.id) if active_run
 
       # Refused before the in-flight run is cancelled for a launch that cannot happen.
-      if params.key?(:runner_id) && (refusal = Runners::Selection.error(params[:runner_id], project: project))
+      if params.key?(:runner_id) && (refusal = Runners::Core::Selection.error(params[:runner_id], project: project))
         return error(refusal)
       end
 

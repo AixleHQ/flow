@@ -12,18 +12,18 @@ class Runners::SelectionTest < ActiveSupport::TestCase
 
   test "without the flag every pick is refused, hosted included" do
     with_feature(:external_runners, false, company: @company) do
-      assert_equal "External runners are not enabled for this company.", Runners::Selection.error(@runner.id, project: @project)
-      assert_equal "External runners are not enabled for this company.", Runners::Selection.error(nil, project: @project)
+      assert_equal "External runners are not enabled for this company.", Runners::Core::Selection.error(@runner.id, project: @project)
+      assert_equal "External runners are not enabled for this company.", Runners::Core::Selection.error(nil, project: @project)
     end
   end
 
   test "with the flag a visible runner or hosted may be picked, and a disabled one too" do
     with_feature(:external_runners, true, company: @company) do
-      assert_nil Runners::Selection.error(@runner.id, project: @project)
-      assert_nil Runners::Selection.error(nil, project: @project)
+      assert_nil Runners::Core::Selection.error(@runner.id, project: @project)
+      assert_nil Runners::Core::Selection.error(nil, project: @project)
 
       @runner.disable!
-      assert_nil Runners::Selection.error(@runner.id, project: @project)
+      assert_nil Runners::Core::Selection.error(@runner.id, project: @project)
     end
   end
 
@@ -31,12 +31,12 @@ class Runners::SelectionTest < ActiveSupport::TestCase
     other_project_runner = create(:runner, :project_runner, company: @company, created_by: @user)
     foreign = create(:runner)
     deleted = create(:runner, company: @company, created_by: @user)
-    deleted.soft_delete!
+    Runners::Core::Registration.delete_runner!(deleted)
 
     with_feature(:external_runners, true, company: @company) do
       [ other_project_runner, foreign, deleted ].each do |runner|
         assert_equal "Runner #{runner.id} is not available to project Payments.",
-                     Runners::Selection.error(runner.id, project: @project)
+                     Runners::Core::Selection.error(runner.id, project: @project)
       end
     end
   end
@@ -44,11 +44,11 @@ class Runners::SelectionTest < ActiveSupport::TestCase
   test "a workflow's runner is checked only when it changes" do
     workflow = create(:workflow, scope: @project, runner: @runner)
     other = create(:runner, company: @company, created_by: @user)
-    @runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(@runner)
 
     with_feature(:external_runners, false, company: @company) do
-      assert_nil Runners::Selection.workflow_error(workflow, @runner.id)
-      assert_equal "External runners are not enabled for this company.", Runners::Selection.workflow_error(workflow, other.id)
+      assert_nil Runners::Core::Selection.workflow_error(workflow, @runner.id)
+      assert_equal "External runners are not enabled for this company.", Runners::Core::Selection.workflow_error(workflow, other.id)
     end
   end
 
@@ -56,9 +56,9 @@ class Runners::SelectionTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project, runner: @runner)
 
     with_feature(:external_runners, false, company: @company) do
-      assert_nil Runners::Selection.workflow_error(workflow, nil)
-      assert_nil Runners::Selection.workflow_error(workflow, "")
-      assert_equal "External runners are not enabled for this company.", Runners::Selection.error(nil, project: @project)
+      assert_nil Runners::Core::Selection.workflow_error(workflow, nil)
+      assert_nil Runners::Core::Selection.workflow_error(workflow, "")
+      assert_equal "External runners are not enabled for this company.", Runners::Core::Selection.error(nil, project: @project)
     end
   end
 end

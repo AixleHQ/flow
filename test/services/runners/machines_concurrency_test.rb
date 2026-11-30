@@ -41,7 +41,7 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
       Thread.new do
         ActiveRecord::Base.connection_pool.with_connection do
           start.pop
-          Runners::Allocator.acquire!(TerminalSession.find(session.id))
+          Runners::Core::Allocation.acquire!(TerminalSession.find(session.id))
           :took
         rescue ContainerRuntime::CapacityError
           :waits
@@ -68,7 +68,7 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
     first = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         ActiveRecord::Base.transaction do
-          Runners::Allocator.acquire!(TerminalSession.find(session.id)).tap do
+          Runners::Core::Allocation.acquire!(TerminalSession.find(session.id)).tap do
             taken << true
             release.pop
           end
@@ -80,7 +80,7 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
     second = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         pid << ActiveRecord::Base.connection.select_value("SELECT pg_backend_pid()")
-        Runners::Allocator.acquire!(TerminalSession.find(session.id))
+        Runners::Core::Allocation.acquire!(TerminalSession.find(session.id))
       end
     end
     wait_until_waiting_on_lock(pid.pop(timeout: LOCK_WAIT_TIMEOUT))
@@ -106,7 +106,7 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
     revoker = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         ActiveRecord::Base.transaction do
-          Runner.find(@runner.id).revoke!
+          Runners::Core::Registration.revoke_runner!(Runner.find(@runner.id))
           revoked << true
           release.pop
         end
@@ -117,8 +117,8 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
     taker = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         pid << ActiveRecord::Base.connection.select_value("SELECT pg_backend_pid()")
-        Runners::Allocator.acquire!(TerminalSession.find(session.id))
-      rescue Runners::Machines::NoMachine => e
+        Runners::Core::Allocation.acquire!(TerminalSession.find(session.id))
+      rescue Runners::Errors::NoEnvironment => e
         e
       end
     end
@@ -127,7 +127,7 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
     revoker.value
 
     error = taker.value
-    assert_instance_of Runners::Machines::NoMachine, error
+    assert_instance_of Runners::Errors::NoEnvironment, error
     assert_equal "Runner \"#{@runner.name}\" is revoked. Pick another runner for the session.", error.message
     assert_nil @machine.reload.current_session_id
     assert_nil session.reload.runner_environment_id
@@ -145,7 +145,7 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
     taker = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         ActiveRecord::Base.transaction do
-          Runners::Allocator.acquire!(TerminalSession.find(session.id)).tap do
+          Runners::Core::Allocation.acquire!(TerminalSession.find(session.id)).tap do
             taken << true
             release.pop
           end
@@ -157,7 +157,7 @@ class Runners::MachinesConcurrencyTest < ActiveSupport::TestCase
     revoker = Thread.new do
       ActiveRecord::Base.connection_pool.with_connection do
         pid << ActiveRecord::Base.connection.select_value("SELECT pg_backend_pid()")
-        Runner.find(@runner.id).revoke!
+        Runners::Core::Registration.revoke_runner!(Runner.find(@runner.id))
       end
     end
     wait_until_waiting_on_lock(pid.pop(timeout: LOCK_WAIT_TIMEOUT))

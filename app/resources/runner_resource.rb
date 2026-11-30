@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # A runner as the runners pages see it. `config` holds only what the runner
-# sets; defaults come from the type's schema (Runners::ConfigSchema), which the
+# sets; defaults come from the type's schema (Runners::Infrastructure::ConfigSchema), which the
 # page receives alongside.
 class RunnerResource < ApplicationResource
   # Typed from the model: the columns by Typelizer, and the values of
@@ -41,6 +41,6 @@ class RunnerResource < ApplicationResource
   # machines the list loaded (`includes(:environments)`).
   typelize "{ busy: number; total: number } | null"
   attribute :machines do |runner|
-    runner.machine_counts
+    Runners::Core::Management.machine_counts(runner)
   end
 end

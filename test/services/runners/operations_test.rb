@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# Runners::Operations (docs/design/agent-runtimes/DESIGN.md §2.3, §6.1, §6.4):
+# Runners::Infrastructure::Operations::Queue (docs/design/agent-runtimes/DESIGN.md §2.3, §6.1, §6.4):
 # the enqueue, its wake-up and op results. The long-poll is exercised through
 # the gateway in test/integration/runner_gateway_operations_test.rb.
 class Runners::OperationsTest < ActiveSupport::TestCase
@@ -54,7 +54,7 @@ class Runners::OperationsTest < ActiveSupport::TestCase
 
   test "a payload that is not an object is refused" do
     assert_raises(ArgumentError) do
-      Runners::Operations.enqueue!(@environment, op: "exec", payload: "rm -rf /", deadline_at: 1.minute.from_now,
+      Runners::Infrastructure::Operations::Queue.enqueue!(@environment, op: "exec", payload: "rm -rf /", deadline_at: 1.minute.from_now,
                                                  session: holder)
     end
   end
@@ -63,14 +63,14 @@ class Runners::OperationsTest < ActiveSupport::TestCase
     { "ok" => "completed", "error" => "failed", "expired" => "expired" }.each do |status, state|
       operation = enqueue
 
-      Runners::Operations.record_result!(operation, status: status, exit_code: 0)
+      Runners::Infrastructure::Operations::Queue.record_result!(operation, status: status, exit_code: 0)
 
       operation.reload
       assert_equal state, operation.state
       assert_equal({ "exit_code" => 0 }, operation.result)
       assert_nil operation.encrypted_payload
 
-      Runners::Operations.record_result!(operation, status: "ok", exit_code: 1)
+      Runners::Infrastructure::Operations::Queue.record_result!(operation, status: "ok", exit_code: 1)
       assert_equal [ state, { "exit_code" => 0 } ], [ operation.reload.state, operation.result ]
     end
   end
@@ -78,7 +78,7 @@ class Runners::OperationsTest < ActiveSupport::TestCase
   test "the stored result is the known fields, a nil one left out" do
     operation = enqueue
 
-    Runners::Operations.record_result!(operation, status: "error", exit_code: 1, stdout: "out", stderr: nil,
+    Runners::Infrastructure::Operations::Queue.record_result!(operation, status: "error", exit_code: 1, stdout: "out", stderr: nil,
                                                   data: { "size" => 3 }, error: { "class" => "E", "message" => "m" })
 
     assert_equal({ "exit_code" => 1, "stdout" => "out", "data" => { "size" => 3 },
@@ -89,18 +89,18 @@ class Runners::OperationsTest < ActiveSupport::TestCase
   test "both a session op and an environment op record the session they are for, and both need the session that holds the machine" do
     session = holder
 
-    operation = Runners::Operations.enqueue!(@environment, op: "exec", payload: { "cmd" => [ "true" ] },
+    operation = Runners::Infrastructure::Operations::Queue.enqueue!(@environment, op: "exec", payload: { "cmd" => [ "true" ] },
                                                            deadline_at: 1.minute.from_now, session: session)
-    reset = Runners::Operations.enqueue!(@environment, op: "env.reset", payload: {}, deadline_at: 1.minute.from_now,
+    reset = Runners::Infrastructure::Operations::Queue.enqueue!(@environment, op: "env.reset", payload: {}, deadline_at: 1.minute.from_now,
                                                        session: session)
 
     assert_equal session, operation.terminal_session
     assert_equal session, reset.terminal_session, "the row records it, the wire does not carry it (RunnerGatewayOperationResource)"
     assert_raises(ArgumentError) do
-      Runners::Operations.enqueue!(@environment, op: "exec", payload: {}, deadline_at: 1.minute.from_now, session: nil)
+      Runners::Infrastructure::Operations::Queue.enqueue!(@environment, op: "exec", payload: {}, deadline_at: 1.minute.from_now, session: nil)
     end
     other = create(:runner_environment, runner: @environment.runner)
-    assert_nil Runners::Operations.enqueue!(other, op: "exec", payload: {}, deadline_at: 1.minute.from_now, session: session),
+    assert_nil Runners::Infrastructure::Operations::Queue.enqueue!(other, op: "exec", payload: {}, deadline_at: 1.minute.from_now, session: session),
                "a machine the session does not hold gets nothing"
     assert_equal 2, RunnerOperation.count
   end
@@ -109,12 +109,12 @@ class Runners::OperationsTest < ActiveSupport::TestCase
   test "an op read for a session that has since released the machine is not created, an env.reset included" do
     first = holder
     observed = RunnerEnvironment.find(@environment.id)
-    Runners::Allocator.free!(observed, first)
+    Runners::Infrastructure::Store::Environments.free!(observed, first)
     second = create(:runner_session, environment: @environment, runner_environment: nil)
-    Runners::Allocator.acquire!(second)
+    Runners::Core::Allocation.acquire!(second)
 
     late = %w[exec env.reset].map do |op|
-      Runners::Operations.enqueue!(observed, op: op, payload: {}, deadline_at: 1.minute.from_now, session: first)
+      Runners::Infrastructure::Operations::Queue.enqueue!(observed, op: op, payload: {}, deadline_at: 1.minute.from_now, session: first)
     end
 
     assert_equal [ nil, nil ], late
@@ -125,9 +125,9 @@ class Runners::OperationsTest < ActiveSupport::TestCase
 
   test "await returns the op once it has its result" do
     operation = enqueue
-    Runners::Operations.record_result!(operation, status: "ok", data: { "removed_volumes" => [] })
+    Runners::Infrastructure::Operations::Queue.record_result!(operation, status: "ok", data: { "removed_volumes" => [] })
 
-    awaited = Runners::Operations.await(operation)
+    awaited = Runners::Infrastructure::Operations::Queue.await(operation)
 
     assert_equal [ "completed", { "data" => { "removed_volumes" => [] } } ], [ awaited.state, awaited.result ]
   end
@@ -136,13 +136,13 @@ class Runners::OperationsTest < ActiveSupport::TestCase
     operation = enqueue(deadline_at: 1.second.ago)
     waits = 0
 
-    awaited = Runners::Operations.await(operation, on_wait: -> { waits += 1 })
+    awaited = Runners::Infrastructure::Operations::Queue.await(operation, on_wait: -> { waits += 1 })
 
     assert_equal 0, waits, "an op past its deadline is not waited for"
     assert awaited.expired?
     assert_nil awaited.encrypted_payload
     assert_not_nil awaited.completed_at
-    Runners::Operations.record_result!(awaited, status: "ok")
+    Runners::Infrastructure::Operations::Queue.record_result!(awaited, status: "ok")
     assert awaited.reload.expired?, "a late result changes nothing"
   end
 
@@ -153,9 +153,9 @@ class Runners::OperationsTest < ActiveSupport::TestCase
     in_grace = enqueue(deadline_at: 5.seconds.ago)
     future = enqueue(deadline_at: 5.minutes.from_now)
     answered = enqueue(deadline_at: 2.minutes.ago)
-    Runners::Operations.record_result!(answered, status: "ok")
+    Runners::Infrastructure::Operations::Queue.record_result!(answered, status: "ok")
 
-    assert_equal 2, Runners::Operations.expire_overdue!
+    assert_equal 2, Runners::Infrastructure::Operations::Queue.expire_overdue!
 
     assert_equal %w[expired expired pending pending completed],
                  [ pending, delivered, in_grace, future, answered ].map { |op| op.reload.state }
@@ -169,14 +169,14 @@ class Runners::OperationsTest < ActiveSupport::TestCase
     old = 3.times.map { enqueue }
     open_op = enqueue
     other_op = enqueue(other)
-    (old + [ other_op ]).each { |op| Runners::Operations.record_result!(op, status: "ok") }
+    (old + [ other_op ]).each { |op| Runners::Infrastructure::Operations::Queue.record_result!(op, status: "ok") }
     young = enqueue
-    Runners::Operations.record_result!(young, status: "error")
+    Runners::Infrastructure::Operations::Queue.record_result!(young, status: "error")
     newest = enqueue
-    Runners::Operations.record_result!(newest, status: "ok")
+    Runners::Infrastructure::Operations::Queue.record_result!(newest, status: "ok")
     RunnerOperation.where(id: old + [ other_op, newest ]).update_all(completed_at: 8.days.ago)
 
-    assert_equal 5, Runners::Operations.prune!
+    assert_equal 5, Runners::Infrastructure::Operations::Queue.prune!
 
     assert_equal [ open_op.id, young.id ].sort, RunnerOperation.pluck(:id).sort
     assert_equal newest.sequence + 1, enqueue.sequence, "the next sequence follows the newest op, which the prune deleted"
@@ -186,12 +186,12 @@ class Runners::OperationsTest < ActiveSupport::TestCase
   test "a deleted session's ops are deleted with it, and the sequence does not go back" do
     session = holder
     ops = 2.times.map do
-      Runners::Operations.enqueue!(@environment, op: "exec", payload: { "cmd" => [ "true" ] },
+      Runners::Infrastructure::Operations::Queue.enqueue!(@environment, op: "exec", payload: { "cmd" => [ "true" ] },
                                                  deadline_at: 1.minute.from_now, session: session)
     end
-    ops.each { |op| Runners::Operations.record_result!(op, status: "ok") }
+    ops.each { |op| Runners::Infrastructure::Operations::Queue.record_result!(op, status: "ok") }
     acknowledged = ops.last.sequence
-    Runners::Allocator.free!(@environment, session)
+    Runners::Infrastructure::Store::Environments.free!(@environment, session)
 
     session.destroy!
     @holders = nil
@@ -203,7 +203,7 @@ class Runners::OperationsTest < ActiveSupport::TestCase
   private
 
   def enqueue(environment = @environment, deadline_at: 1.minute.from_now)
-    Runners::Operations.enqueue!(environment, op: "env.reset", payload: {}, deadline_at: deadline_at,
+    Runners::Infrastructure::Operations::Queue.enqueue!(environment, op: "env.reset", payload: {}, deadline_at: deadline_at,
                                               session: holder(environment))
   end
 
@@ -215,6 +215,6 @@ class Runners::OperationsTest < ActiveSupport::TestCase
   end
 
   def channel(environment)
-    Runners::Operations.channel_for(environment.id)
+    Runners::Infrastructure::Operations::Queue.channel_for(environment.id)
   end
 end

@@ -14,7 +14,7 @@ class RunnerGatewayProvisionedTest < ActionDispatch::IntegrationTest
     FeatureFlag.find_or_create_by!(key: "external_runners").overrides.create!(company: @company, enabled: true, reason: "test")
     @adapter = with_fake_provisioned_adapter
     @environment = create(:runner_environment, :allocated, runner: @runner, external_id: "ws-1")
-    @token = Runners::Credentials.mint_registration!(@runner, environment: @environment)
+    @token = Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(@environment)
   end
 
   def headers_for(token) = { "Authorization" => "Bearer #{token}", "X-Aixle-Runner-Protocol" => "1", "X-Aixle-Runner-Version" => "1.4.0" }

@@ -7,7 +7,7 @@ module ContainerRuntime
   # The runtime of a session on an external runner
   # (docs/design/agent-runtimes/DESIGN.md §1.3, §5.3): every BaseRuntime call
   # the strategy makes is one op on the session's machine's queue
-  # (Runners::Operations), which the host runner executes against the
+  # (Runners::Infrastructure::Operations::Queue), which the host runner executes against the
   # session's container (runner/protocol/PROTOCOL.md §6). The call waits for
   # the op's result and answers what DockerRuntime answers for the same call,
   # so the strategy code is the same on both.
@@ -25,7 +25,7 @@ module ContainerRuntime
   #   pulls the image in `container.start`. The image is the one this runtime
   #   chooses (runner_image), not the hosted image the strategy resolves.
   # - create_container takes a free machine of the session's runner, or has one
-  #   made, the first phase that needs one (Runners::Allocator; every machine
+  #   made, the first phase that needs one (Runners::Core::Allocation; every machine
   #   busy, or one still being made, is a CapacityError, so the session waits;
   #   one that could not be made is a CreateRefusedError), and sends `container.start` with
   #   the image runner_image chooses (the runner's override, else the runner
@@ -54,7 +54,7 @@ module ContainerRuntime
   #   expired. Its deadline bounds the wait.
   #
   # A session's ops go to its machine only while the session holds it
-  # (runner_environments.current_session_id): Runners::Operations.enqueue!
+  # (runner_environments.current_session_id): Runners::Infrastructure::Operations::Queue.enqueue!
   # checks the hold under the machine's lock and creates nothing otherwise.
   # Once the session has released the machine, or never had one, every op
   # answers `no_session_container` here, so a late op of a finished session,
@@ -88,22 +88,7 @@ module ContainerRuntime
     MEMORY_UNITS = { "" => 1, "k" => 1000, "m" => 1000**2, "g" => 1000**3, "t" => 1000**4,
                      "ki" => 1024, "mi" => 1024**2, "gi" => 1024**3, "ti" => 1024**4 }.freeze
 
-    # One op's outcome. `uploaded` holds the bytes of each upload the result
-    # named, by output name, and `upload_errors` why an upload it named could
-    # not be read (Runners::ResultUploads).
-    Outcome = Data.define(:op, :state, :result, :uploaded, :upload_errors) do
-      def initialize(op:, state:, result:, uploaded: {}, upload_errors: {}) = super
-      def ok? = state == "completed"
-      def expired? = state == "expired"
-      def error_class = expired? ? "expired" : result&.dig("error", "class")
-      def data = result&.fetch("data", nil) || {}
-
-      def message
-        return "#{op} expired: the runner did not answer before its deadline" if expired?
-
-        "#{op} failed: #{error_class}: #{result&.dig('error', 'message')}"
-      end
-    end
+    Outcome = Runners::Infrastructure::Operations::Outcome
 
     # `op_timeout` caps every op's deadline: it is the caller's budget, for a
     # caller that reads many sessions in turn (the scanners), so a machine that
@@ -137,20 +122,16 @@ module ContainerRuntime
     def cleanup_ready?(id)
       session = session_for(id)
       environment = session && machine(session)
-      return true if environment.nil?
-      # A session failed because its machine stopped answering keeps the
-      # machine, and so its slot, until the machine is heard again
-      # (Runners::ContactLoss): its ops would only expire. Whether the cleanup
-      # waits for a machine that is not heard is the type's answer.
-      return false if session.contact_lost? && !environment.heard? && adapter_for(environment).cleanup_waits_for_unheard?(environment)
-
-      !RunnerOperation.deliverable.exists?(runner_environment_id: environment.id)
+      # A session failed because its machine stopped answering keeps the machine, and
+      # so its slot, until the machine is heard again: its ops would only expire.
+      # Whether the cleanup waits for a machine that is not heard is the type's answer.
+      Runners::Core::Allocation.cleanup_ready?(session, environment)
     end
 
     # `container.stop`, then the environment is released through the allocator,
     # whose adapter does what its type does after a session (a `manual` machine
     # is scrubbed or reset by the runner's policy and returns to rotation, or
-    # leaves it: Runners::ManualAdapter#release!). The session's outcome is not
+    # leaves it: Runners::Adapters::Manual#release!). The session's outcome is not
     # counted: `failed` only says which cleanup level a session needs. A failed
     # `container.stop` is logged, and the cleanup goes on. The stop is skipped when
     # the environment is not heard and the type does not wait for it to be (its
@@ -160,34 +141,32 @@ module ContainerRuntime
       environment = session && machine(session)
       return if environment.nil?
 
-      if environment.heard? || adapter_for(environment).cleanup_waits_for_unheard?(environment)
+      if Runners::Core::Allocation.stop_first?(environment)
         stopped = call(session, "container.stop", {}, lifecycle: true)
         Rails.logger.warn("[RunnerRuntime] session #{session.id}: #{stopped.message}") unless stopped.ok?
       end
 
-      Runners::Allocator.release!(environment, session, failed: failed, runtime: self)
+      Runners::Core::Allocation.release!(environment, session, release_context(session, failed))
     end
 
-    # One op of the session's cleanup on the machine it holds, with the
-    # lifecycle deadline. For the adapter's release (Runners::Adapter#release!),
-    # which decides which ops and what their outcomes mean.
-    def lifecycle_op(session, op, payload)
-      call(session, op, payload, lifecycle: true)
-    end
-
-    # The image `env.scrub` runs its short-lived container from: the one the
-    # session's `container.start` pulled.
-    def scrub_image(session)
-      runner_image(session.runner&.config || {}, session)
+    # What the adapter's release needs of this runtime, as values and callables, never
+    # the runtime itself (Runners::Adapter::ReleaseContext): how the session ended, the
+    # image `env.scrub` runs its short-lived container from (the one the session's
+    # `container.start` pulled), the lifecycle deadline of each op, and the heartbeat.
+    def release_context(session, failed)
+      Runners::Adapter::ReleaseContext.new(
+        failed: failed, scrub_image: runner_image(session.runner&.config || {}, session),
+        deadline_at: -> { deadline_at(nil, true) }, on_wait: method(:on_wait)
+      )
     end
 
     # -- Callbacks ------------------------------------------------------------
 
     # A runner session calls the platform back through its callback proxy on
-    # 127.0.0.1 (Runners::Proxy, DESIGN.md §6.6), never on the internal
+    # 127.0.0.1 (Runners::Infrastructure::Gateway::Proxy, DESIGN.md §6.6), never on the internal
     # address; `:otel` is the proxy's OTLP route.
     def callback_url(name, session)
-      Runners::Proxy.local_url(name, session)
+      Runners::Infrastructure::Gateway::Proxy.local_url(name, session)
     end
 
     # -- Lifecycle ------------------------------------------------------------
@@ -212,8 +191,8 @@ module ContainerRuntime
     def create_container(spec)
       session = spec_session(spec)
       begin
-        Runners::Allocator.acquire!(session)
-      rescue Runners::ProvisionError => e
+        Runners::Core::Allocation.acquire!(session)
+      rescue Runners::Errors::ProvisionError => e
         # The environment could not be made ready: the phase fails with the
         # diagnosis, and the cleanup frees what is held.
         raise CreateRefusedError, e.message
@@ -399,7 +378,7 @@ module ContainerRuntime
     # Why a file did not come back whole. Where the platform's storage cannot
     # sign an upload, that is the reason: no upload was offered.
     def not_whole_reason(reason)
-      return reason if Runners::ResultUploads.available?
+      return reason if Runners::Infrastructure::Gateway::ResultUploads.available?
 
       "#{reason.to_s.chomp('.')}. Output over 1 MiB needs S3-compatible storage; " \
         "this platform's storage cannot sign an upload, so none was offered"
@@ -477,26 +456,23 @@ module ContainerRuntime
     #
     # `uploads` names the outputs of the op that may be over the output cap
     # (`stdout` and `stderr` of an exec, `content` of a file). The op carries a
-    # signed URL for each (Runners::ResultUploads), and the outcome holds the
+    # signed URL for each (Runners::Infrastructure::Gateway::ResultUploads), and the outcome holds the
     # bytes of the ones the runner uploaded.
     def call(session, op, payload, lifecycle: false, seconds: nil, uploads: [])
       environment = session && machine(session)
-      return Outcome.new(op: op, state: "failed", result: no_machine_result) if environment.nil?
+      return Outcome.no_session_container(op) if environment.nil?
 
       # An op that may upload gets, with its own time, a budget that fits an
       # upload of the largest size: the runner never uploads past the one
       # deadline, and the platform settles at it (PROTOCOL.md §6.5). Where the
       # storage cannot sign an upload, no slot is issued and no time is added.
-      offer_uploads = uploads.any? && Runners::ResultUploads.available?
-      deadline = deadline_at(seconds, lifecycle, extra: offer_uploads ? Runners::ResultUploads.budget : 0)
-      slots = offer_uploads ? Runners::ResultUploads.issue(uploads, deadline_at: deadline) : {}
-      payload = payload.merge("uploads" => Runners::ResultUploads.payload(slots)) if slots.any?
-      operation = Runners::Operations.enqueue!(environment, op: op, payload: payload, deadline_at: deadline, session: session)
-      return Outcome.new(op: op, state: "failed", result: no_machine_result) if operation.nil?
-
+      offer_uploads = uploads.any? && Runners::Infrastructure::Gateway::ResultUploads.available?
+      deadline = deadline_at(seconds, lifecycle, extra: offer_uploads ? Runners::Infrastructure::Gateway::ResultUploads.budget : 0)
+      slots = offer_uploads ? Runners::Infrastructure::Gateway::ResultUploads.issue(uploads, deadline_at: deadline) : {}
+      payload = payload.merge("uploads" => Runners::Infrastructure::Gateway::ResultUploads.payload(slots)) if slots.any?
       begin
-        operation = Runners::Operations.await(operation, on_wait: method(:on_wait))
-        outcome = Outcome.new(op: op, state: operation.state.to_s, result: operation.result)
+        outcome = Runners::Infrastructure::Operations::Run.call(environment, session, op: op, payload: payload,
+                                                                                     deadline_at: deadline, on_wait: method(:on_wait))
         claim_uploads(outcome, slots)
       ensure
         discard_uploads(slots, outcome)
@@ -513,8 +489,8 @@ module ContainerRuntime
 
       uploaded, errors = {}, {}
       reported.each_key do |name|
-        uploaded[name] = Runners::ResultUploads.claim(slots, reported, name)
-      rescue Runners::ResultUploads::Unreadable => e
+        uploaded[name] = Runners::Infrastructure::Gateway::ResultUploads.claim(slots, reported, name)
+      rescue Runners::Infrastructure::Gateway::ResultUploads::Unreadable => e
         errors[name] = e.message
       rescue StandardError => e
         # The storage could not be asked (S3 unreachable, say).
@@ -534,21 +510,13 @@ module ContainerRuntime
       used = reported.is_a?(Hash) ? slots.slice(*reported.keys) : {}
       unusable = outcome.nil? || outcome.expired? || outcome.result.nil?
       removable = unusable ? slots : used
-      Runners::ResultUploads.discard(removable) if removable.any?
-    end
-
-    def no_machine_result
-      { "error" => { "class" => "no_session_container", "message" => "the session holds no runner machine" } }
+      Runners::Infrastructure::Gateway::ResultUploads.discard(removable) if removable.any?
     end
 
     # The machine while the session holds it, read fresh for every op: the
     # hold is what the cleanup changes.
     def machine(session)
-      Runners::Allocator.held_by(session)
-    end
-
-    def adapter_for(environment)
-      Runners::Adapter.for(environment.runner)
+      RunnerEnvironment.held_by(session)
     end
 
     # An op's deadline is its own budget plus the upload budget when it offers
@@ -597,7 +565,7 @@ module ContainerRuntime
     def runner_image(config, session)
       image_name = AgentRuntime.fetch(session.agent_type).image
       override = setting(config, "container.image_override").presence
-      return Runners::ConfigSchema.image_reference(override, image_name) if override
+      return Runners::Infrastructure::ConfigSchema.image_reference(override, image_name) if override
 
       default_runner_image(session.agent_type, image_name)
     end
@@ -613,27 +581,27 @@ module ContainerRuntime
     end
 
     # `proxy_port` is the session's port of its callback proxy, which the
-    # platform alone configures (Runners::Proxy.port): the sidecar's, or with
+    # platform alone configures (Runners::Infrastructure::Gateway::Proxy.port): the sidecar's, or with
     # `network: host`, where there is no sidecar, the host runner's listener's
     # on the machine's 127.0.0.1 (PROTOCOL.md §6.2).
     #
     # `tunnel` names the five ports of the session's interactive surfaces
-    # (Runners::Tunnel, runner-relay.md §3.3). With `network: host` the image's
+    # (Runners::Infrastructure::Relay::Tunnel, runner-relay.md §3.3). With `network: host` the image's
     # port variables in `env` come from them, once the platform has turned the
     # tunnel on; a runner that does not know the field ignores it.
     def container_payload(session, spec)
       config = session.runner&.config || {}
       {
         "image" => runner_image(config, session),
-        "env" => env_hash(spec[:env_vars]).merge(Runners::Tunnel.env_vars(session)),
+        "env" => env_hash(spec[:env_vars]).merge(Runners::Infrastructure::Relay::Tunnel.env_vars(session)),
         "workspace_volume" => setting(config, "container.workspace_volume"),
         "mounts" => mounts(config),
         "network" => setting(config, "container.network"),
         "pid" => setting(config, "container.pid"),
         "resources" => resources(config, (spec[:host_config] || {}).stringify_keys),
         "privilege_escalation" => spec[:privilege_escalation] == true,
-        "proxy_port" => Runners::Proxy.port(session),
-        "tunnel" => { "ports" => Runners::Tunnel.ports(session) }
+        "proxy_port" => Runners::Infrastructure::Gateway::Proxy.port(session),
+        "tunnel" => { "ports" => Runners::Infrastructure::Relay::Tunnel.ports(session) }
       }
     end
 
@@ -645,7 +613,7 @@ module ContainerRuntime
     end
 
     def setting(config, path)
-      Runners::ConfigSchema.value(config, path)
+      Runners::Infrastructure::ConfigSchema.value(config, path)
     end
 
     # §2.7 `container.*` mounts as the `container.start` mounts of PROTOCOL.md §6.2.

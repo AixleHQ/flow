@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# Runners::Form.attributes (docs/design/agent-runtimes/runner-coder.md §7.1): the
+# Runners::Core::Management.form_attributes (docs/design/agent-runtimes/runner-coder.md §7.1): the
 # type and the integration are chosen once, when the runner is created.
 class Runners::FormTest < ActiveSupport::TestCase
   def params(**runner)
@@ -10,7 +10,7 @@ class Runners::FormTest < ActiveSupport::TestCase
   end
 
   test "creating permits the type and the integration" do
-    attributes = Runners::Form.attributes(params, creating: true)
+    attributes = Runners::Core::Management.form_attributes(params, creating: true)
 
     assert_equal "coder", attributes[:runner_type]
     assert_equal 7, attributes[:integration_id]
@@ -18,7 +18,7 @@ class Runners::FormTest < ActiveSupport::TestCase
   end
 
   test "updating permits neither the type nor the integration" do
-    attributes = Runners::Form.attributes(params, creating: false)
+    attributes = Runners::Core::Management.form_attributes(params, creating: false)
 
     assert_not attributes.key?(:runner_type)
     assert_not attributes.key?(:integration_id)
@@ -26,7 +26,7 @@ class Runners::FormTest < ActiveSupport::TestCase
   end
 
   test "creating without an integration leaves the key out" do
-    attributes = Runners::Form.attributes(ActionController::Parameters.new(runner: { name: "Farm", runner_type: "manual" }), creating: true)
+    attributes = Runners::Core::Management.form_attributes(ActionController::Parameters.new(runner: { name: "Farm", runner_type: "manual" }), creating: true)
 
     assert_not attributes.key?(:integration_id)
   end

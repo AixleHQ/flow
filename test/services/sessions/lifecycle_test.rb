@@ -297,7 +297,7 @@ module Sessions
     test "a runner session leaving ready through each ending sends session_ended once" do
       machine = create(:runner_environment, runner: create(:runner, :manual))
       signals = []
-      Runners::RelaySignals.stubs(:session_ended).with { |id| signals << id }
+      Runners::Infrastructure::Relay::Signals.stubs(:session_ended).with { |id| signals << id }
 
       { finish: ->(s) { Lifecycle.finish(s) }, fail: ->(s) { Lifecycle.fail(s, error_message: "x") },
         cancel: ->(s) { Lifecycle.cancel(s) }, finalize: ->(s) { Lifecycle.finalize(s, error: nil) },
@@ -314,7 +314,7 @@ module Sessions
     test "finalize of a runner session that was not ready sends no session_ended" do
       machine = create(:runner_environment, runner: create(:runner, :manual))
       signals = []
-      Runners::RelaySignals.stubs(:session_ended).with { |id| signals << id }
+      Runners::Infrastructure::Relay::Signals.stubs(:session_ended).with { |id| signals << id }
       session = create(:runner_session, environment: machine, state: "running")
 
       Lifecycle.finalize(session, error: nil)
@@ -326,7 +326,7 @@ module Sessions
     test "a runner session that was not ready sends no session_ended" do
       machine = create(:runner_environment, runner: create(:runner, :manual))
       signals = []
-      Runners::RelaySignals.stubs(:session_ended).with { |id| signals << id }
+      Runners::Infrastructure::Relay::Signals.stubs(:session_ended).with { |id| signals << id }
       session = create(:runner_session, environment: machine, state: "running")
 
       Lifecycle.transition!(session, :fail)
@@ -336,7 +336,7 @@ module Sessions
 
     test "a hosted session leaving ready sends no session_ended" do
       signals = []
-      Runners::RelaySignals.stubs(:session_ended).with { |id| signals << id }
+      Runners::Infrastructure::Relay::Signals.stubs(:session_ended).with { |id| signals << id }
       session = create(:terminal_session, user: @user, state: "ready")
 
       Lifecycle.transition!(session, :fail)
@@ -347,7 +347,7 @@ module Sessions
     test "session_ended goes out after the commit, never on a rollback" do
       machine = create(:runner_environment, runner: create(:runner, :manual))
       signals = []
-      Runners::RelaySignals.stubs(:session_ended).with { |id| signals << id }
+      Runners::Infrastructure::Relay::Signals.stubs(:session_ended).with { |id| signals << id }
       session = create(:runner_session, environment: machine, state: "ready")
 
       ActiveRecord::Base.transaction do

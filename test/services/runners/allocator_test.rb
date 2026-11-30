@@ -35,7 +35,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
   test "a session that finds no environment gets one made for it, held, and waits while it is built" do
     session = runner_session
 
-    error = assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(session) }
+    error = assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(session) }
 
     assert_equal "runner_provisioning", error.reason
     assert_kind_of ContainerRuntime::CapacityError, error
@@ -51,16 +51,16 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
 
   test "a retried acquire gets the same environment, advances it, and answers once it is idle" do
     session = runner_session
-    assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(session) }
+    assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(session) }
 
-    assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(session) }
+    assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(session) }
     environment = environments.sole
     assert_equal "booting", environment.reload.state, "prepare said ready, the install ran, the row moved on"
 
-    assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(session) }
+    assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(session) }
     environment.check_in!
 
-    assert_equal environment, Runners::Allocator.acquire!(session)
+    assert_equal environment, Runners::Core::Allocation.acquire!(session)
     assert_equal 1, environments.count
     assert_equal 1, @adapter.calls.count { |call| call.first == :provision }, "one machine was asked for"
     assert_equal 1, @adapter.calls.count { |call| call.first == :inject_bootstrap }, "and installed on once"
@@ -68,7 +68,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
 
   test "a second attempt of the session that missed its hold before the runner lock gets the environment the first made" do
     session = runner_session
-    assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(session) }
+    assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(session) }
     @runner.update!(max_environments: 1)
     made = environments.sole
     real = Runners::Allocator.method(:held_by)
@@ -79,7 +79,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     end
 
     Runners::Allocator.stub(:held_by, missing_first) do
-      assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(TerminalSession.find(session.id)) }
+      assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(TerminalSession.find(session.id)) }
     end
 
     assert_equal [ made ], environments.to_a
@@ -101,7 +101,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
     session = runner_session
 
-    assert_equal first, Runners::Allocator.acquire!(session)
+    assert_equal first, Runners::Core::Allocation.acquire!(session)
     assert_equal session.id, first.reload.current_session_id
     assert_equal first.id, session.reload.runner_environment_id
     assert_empty @adapter.calls.select { |call| call.first == :provision }
@@ -113,7 +113,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     create(:runner_session, :holding, environment: held)
     @runner.update!(max_environments: 3)
 
-    assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(runner_session) }
+    assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(runner_session) }
 
     assert_equal 3, environments.count, "a third was made"
   end
@@ -124,14 +124,14 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     create(:runner_environment, :allocated, runner: @runner, state: "tearing_down")
     failed = create(:runner_environment, :allocated, runner: @runner, state: "failed")
 
-    error = assert_raises(ContainerRuntime::CapacityError) { Runners::Allocator.acquire!(runner_session) }
+    error = assert_raises(ContainerRuntime::CapacityError) { Runners::Core::Allocation.acquire!(runner_session) }
 
     assert_equal "runner_capacity", error.reason
     assert_equal "Waiting for an environment of runner \"Cloud farm\": it is at its limit of 2 environments.", error.message
 
     failed.update!(state: "gone")
 
-    assert_raises(Runners::Allocator::Pending) { Runners::Allocator.acquire!(runner_session) }
+    assert_raises(Runners::Errors::Pending) { Runners::Core::Allocation.acquire!(runner_session) }
     assert_equal 1, environments.not_gone.where.not(state: "tearing_down").count
   end
 
@@ -139,7 +139,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     @runner.update!(max_environments: nil, max_concurrency: 1)
     create(:runner_environment, :allocated, runner: @runner, state: "booting")
 
-    error = assert_raises(ContainerRuntime::CapacityError) { Runners::Allocator.acquire!(runner_session) }
+    error = assert_raises(ContainerRuntime::CapacityError) { Runners::Core::Allocation.acquire!(runner_session) }
 
     assert_includes error.message, "limit of 1 environment."
   end
@@ -150,7 +150,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     @adapter.exhausted = "The integration has no capacity left."
     session = runner_session
 
-    error = assert_raises(ContainerRuntime::CapacityError) { Runners::Allocator.acquire!(session) }
+    error = assert_raises(ContainerRuntime::CapacityError) { Runners::Core::Allocation.acquire!(session) }
 
     assert_equal "runner_capacity", error.reason
     assert_equal "The integration has no capacity left.", error.message
@@ -165,7 +165,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     @adapter.provision_error = "The template needs a parameter."
     session = runner_session
 
-    error = assert_raises(Runners::ProvisionError) { Runners::Allocator.acquire!(session) }
+    error = assert_raises(Runners::Errors::ProvisionError) { Runners::Core::Allocation.acquire!(session) }
 
     assert_equal "The template needs a parameter.", error.message
     environment = environments.sole
@@ -178,9 +178,9 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
 
   test "a revoked runner takes no session, with the message a launch gives, and makes no environment" do
     session = runner_session
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
 
-    error = assert_raises(Runners::Machines::NoMachine) { Runners::Allocator.acquire!(session) }
+    error = assert_raises(Runners::Errors::NoEnvironment) { Runners::Core::Allocation.acquire!(session) }
 
     assert_equal "Runner \"Cloud farm\" is revoked. Pick another runner for the session.", error.message
     assert_empty environments
@@ -191,7 +191,7 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
   test "release! hands the environment to its adapter, which tears it down and ends in gone" do
     session = runner_session
     environment = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
     Runners::Allocator.release!(environment, session, failed: false, runtime: nil)
 
@@ -204,14 +204,14 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
     environment = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
     late = runner_session
     holder = runner_session
-    Runners::Allocator.acquire!(holder)
+    Runners::Core::Allocation.acquire!(holder)
 
-    Runners::Allocator.fail!(environment, "a late failure", holder: late)
+    Runners::Adapters::Manual.new.fail!(environment, "a late failure", holder: late)
 
     assert_equal "idle", environment.reload.state
     assert_equal holder.id, environment.current_session_id
 
-    Runners::Allocator.fail!(environment, "its own failure")
+    Runners::Adapters::Manual.new.fail!(environment, "its own failure")
 
     assert_equal "gone", environment.reload.state, "failed, then torn down by the adapter"
     assert_equal "its own failure", environment.state_reason
@@ -220,12 +220,12 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
   test "let_go! clears the hold of a session and nothing else, and only while it holds" do
     environment = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
     session = runner_session
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
-    Runners::Allocator.let_go!(runner_session)
+    Runners::Infrastructure::Store::Environments.let_go!(runner_session)
     assert_equal session.id, environment.reload.current_session_id
 
-    Runners::Allocator.let_go!(session)
+    Runners::Infrastructure::Store::Environments.let_go!(session)
 
     assert_nil environment.reload.current_session_id
     assert_equal "idle", environment.state
@@ -234,12 +234,12 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
   test "free! returns an in-service environment to rotation only while the session holds it" do
     environment = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
     session = runner_session
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
-    Runners::Allocator.free!(environment, runner_session)
+    Runners::Infrastructure::Store::Environments.free!(environment, runner_session)
     assert_equal session.id, environment.reload.current_session_id
 
-    Runners::Allocator.free!(environment, session)
+    Runners::Infrastructure::Store::Environments.free!(environment, session)
     assert_nil environment.reload.current_session_id
   end
 
@@ -248,9 +248,9 @@ class Runners::AllocatorTest < ActiveSupport::TestCase
   test "the sweep hands an environment held by a session that ended to its adapter" do
     environment = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
     session = create(:runner_session, environment: @carrier, runner_environment: nil, state: "failed")
-    Runners::Allocator.acquire!(session)
+    Runners::Core::Allocation.acquire!(session)
 
-    counts = Runners::Allocator.sweep_abandoned!
+    counts = Runners::Core::Allocation.sweep_abandoned!
 
     assert_equal({ checked: 1, reset_sent: 0, released: 1, failed: 0, errors: 0 }, counts)
     assert_equal "gone", environment.reload.state

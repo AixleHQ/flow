@@ -2,12 +2,12 @@
 
 require "test_helper"
 
-# Runners::MachineInstallScript (docs/design/agent-runtimes/add-machine.md §3.4):
+# Runners::Infrastructure::Gateway::InstallScript (docs/design/agent-runtimes/add-machine.md §3.4):
 # the rendering alone, without a request. The script run under a fake PATH is in
 # RunnerGatewayMachineInstallTest.
 class Runners::MachineInstallScriptTest < ActiveSupport::TestCase
   test "it writes the version, the gateway and each digest" do
-    script = Runners::MachineInstallScript.render(
+    script = Runners::Infrastructure::Gateway::InstallScript.render(
       version: "1.5.0", gateway_url: "https://flow.example",
       digests: { "linux-amd64" => "a" * 64, "linux-arm64" => "b" * 64 }
     )
@@ -19,7 +19,7 @@ class Runners::MachineInstallScriptTest < ActiveSupport::TestCase
   end
 
   test "a value is written with shell escaping" do
-    script = Runners::MachineInstallScript.render(
+    script = Runners::Infrastructure::Gateway::InstallScript.render(
       version: "1.5.0", gateway_url: "https://x.example/'; id", digests: { "linux-amd64" => "a" * 64 }
     )
 

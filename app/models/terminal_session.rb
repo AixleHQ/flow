@@ -42,7 +42,7 @@ class TerminalSession < ApplicationRecord
   # `suspended` and `restored` end the container as the others do: nothing runs and
   # no slot is held. A suspended session only waits for a person (Sessions::Suspension).
   TERMINAL_STATES = %w[finished failed cancelled suspended restored].freeze
-  # The metadata key that marks a session failed by Runners::ContactLoss.
+  # The metadata key that marks a session failed by Runners::Core::Allocation.scan_contact!.
   CONTACT_LOST_KEY = "contact_lost_at"
   private_constant :CONTACT_LOST_KEY
   # A launch that has run its course: the container is up and the session is
@@ -132,7 +132,7 @@ class TerminalSession < ApplicationRecord
   # create a per-company (billed) agent credential — see SessionCompany.
   belongs_to :company, optional: true
   belongs_to :configured_agent, class_name: "Agent", optional: true
-  # The runner machine the session runs on, assigned by Runners::Allocator when
+  # The runner machine the session runs on, assigned by Runners::Core::Allocation when
   # its first runtime phase needs one (DESIGN.md §2.4). Kept after the session,
   # as the record of where it ran.
   belongs_to :runner_environment, optional: true
@@ -366,13 +366,13 @@ class TerminalSession < ApplicationRecord
     self.class.workflow_step_type?(session_type)
   end
 
-  # Failed because its runner's machine stopped answering (Runners::ContactLoss).
+  # Failed because its runner's machine stopped answering (Runners::Core::Allocation.scan_contact!).
   # Its machine is not given back until it is heard again.
   def contact_lost?
     metadata.is_a?(Hash) && metadata.key?(CONTACT_LOST_KEY)
   end
 
-  # Marks the session as lost to silence, before it is failed (Runners::ContactLoss).
+  # Marks the session as lost to silence, before it is failed (Runners::Core::Allocation.scan_contact!).
   def mark_contact_lost!(at)
     merge_jsonb!(:metadata, CONTACT_LOST_KEY => at.iso8601)
   end

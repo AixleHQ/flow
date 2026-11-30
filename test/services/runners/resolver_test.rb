@@ -14,7 +14,7 @@ class Runners::ResolverTest < ActiveSupport::TestCase
   test "a record without a runner is hosted, read without the flag" do
     Feature.expects(:enabled?).never
 
-    assert_nil Runners::Resolver.resolve!(@run)
+    assert_nil Runners::Core::Selection.resolve!(@run)
   end
 
   test "a runner with no machine registered is unreachable, named, with what to do" do
@@ -31,7 +31,7 @@ class Runners::ResolverTest < ActiveSupport::TestCase
   test "a runner whose every machine failed is unreachable, with the machines and what to do" do
     @run.update!(runner: @runner)
     machine = create(:runner_environment, runner: @runner, display_name: "build-01")
-    Runners::Allocator.fail!(machine, "env.reset failed after session 3: the runner did not answer")
+    Runners::Adapters::Manual.new.fail!(machine, "env.reset failed after session 3: the runner did not answer")
 
     refusal = with_feature(:external_runners, true, company: @company) { refusal_for(@run) }
 
@@ -47,7 +47,7 @@ class Runners::ResolverTest < ActiveSupport::TestCase
     machine = create(:runner_environment, runner: @runner)
     machine.update!(current_session: create(:runner_session, environment: machine))
 
-    assert_equal @runner, with_feature(:external_runners, true, company: @company) { Runners::Resolver.resolve!(@run) }
+    assert_equal @runner, with_feature(:external_runners, true, company: @company) { Runners::Core::Selection.resolve!(@run) }
   end
 
   test "without the flag for the company the runner is unavailable" do
@@ -65,9 +65,9 @@ class Runners::ResolverTest < ActiveSupport::TestCase
     messages = with_feature(:external_runners, true, company: @company) do
       @runner.disable!
       disabled = refusal_for(@run.reload)
-      @runner.revoke!
+      Runners::Core::Registration.revoke_runner!(@runner)
       revoked = refusal_for(@run.reload)
-      @runner.soft_delete!
+      Runners::Core::Registration.delete_runner!(@runner)
       [ disabled, revoked, refusal_for(@run.reload) ]
     end
 
@@ -107,7 +107,7 @@ class Runners::ResolverTest < ActiveSupport::TestCase
     @runner.disable!
 
     refusal = with_feature(:external_runners, true, company: @company) do
-      assert_raises(Runners::Resolver::Refused) { Runners::Resolver.resolve!(session, pick_from: "for the session") }
+      assert_raises(Runners::Errors::Refused) { Runners::Core::Selection.resolve!(session, pick_from: "for the session") }
     end
 
     assert_equal "Runner \"Prod VPC\" is disabled. Re-enable it or pick another runner for the session.", refusal.message
@@ -116,6 +116,6 @@ class Runners::ResolverTest < ActiveSupport::TestCase
   private
 
   def refusal_for(record)
-    assert_raises(Runners::Resolver::Refused) { Runners::Resolver.resolve!(record) }
+    assert_raises(Runners::Errors::Refused) { Runners::Core::Selection.resolve!(record) }
   end
 end

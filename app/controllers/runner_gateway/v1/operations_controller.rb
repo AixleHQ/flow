@@ -18,7 +18,7 @@ module RunnerGateway
     # An answer without ops may carry `update` (§14.4, PROTOCOL.md §5.4): the
     # version the platform recommends and its pinned digest, offered only while the machine holds no session and runs below
     # it, and never to a runner or a machine that opted out
-    # (Runners::Release.update_for). It is decided after the wait, from the
+    # (Runners::Infrastructure::Gateway::Release.update_for). It is decided after the wait, from the
     # machine as it is then.
     #
     # The parameters are checked against
@@ -30,15 +30,15 @@ module RunnerGateway
 
       def index
         query = request.query_parameters.slice("after", "wait").transform_values { |value| decimal(value) }
-        unless Runners::ProtocolSchema.valid?("ops.query", query)
+        unless Runners::Infrastructure::Gateway::ProtocolSchema.valid?("ops.query", query)
           return refuse(:bad_request, "invalid_request",
                         "`after` and `wait` must be non-negative integers, and `after` at most 9223372036854775807.")
         end
 
         after = query.fetch("after", 0)
-        wait = query.fetch("wait", Runners::Operations::MAX_WAIT)
+        wait = query.fetch("wait", Runners::Infrastructure::Operations::Queue::MAX_WAIT)
 
-        operations = Runners::Operations.poll(@credential.runner_environment, after: after, wait: wait)
+        operations = Runners::Infrastructure::Operations::Queue.poll(@credential.runner_environment, after: after, wait: wait)
         if wait.positive?
           reauthenticate
           return if performed?
@@ -57,10 +57,10 @@ module RunnerGateway
       # newer version than the request's: a session may have taken it during
       # the wait.
       def update_offer
-        return nil unless Runners::Release.below_recommended?(runner_version)
+        return nil unless Runners::Infrastructure::Gateway::Release.below_recommended?(runner_version)
 
         environment = ActiveRecord::Base.uncached { RunnerEnvironment.find(@credential.runner_environment_id) }
-        offer = Runners::Release.update_for(environment, runner_version: runner_version)
+        offer = Runners::Infrastructure::Gateway::Release.update_for(environment, runner_version: runner_version)
         return nil if offer.nil?
 
         RunnerGatewayUpdateResource.new(offer).to_h

@@ -4,7 +4,7 @@ require "test_helper"
 
 class Runners::ManualAdapterTest < ActiveSupport::TestCase
   test "the registry hands out the manual adapter, and refuses the types that have none yet" do
-    assert_instance_of Runners::ManualAdapter, Runners::Adapter.for(build(:runner, :manual))
+    assert_instance_of Runners::Adapters::Manual, Runners::Adapter.for(build(:runner, :manual))
     assert_equal %w[manual], Runners::Adapter.available_types
 
     %w[coder kubernetes].each do |type|
@@ -14,7 +14,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
   end
 
   test "a manual runner can neither be provisioned nor rebuilt" do
-    capabilities = Runners::ManualAdapter.new.capabilities(build(:runner, :manual))
+    capabilities = Runners::Adapters::Manual.new.capabilities(build(:runner, :manual))
 
     assert_equal({ provisionable: false, rebuildable: false }, capabilities.to_h)
   end
@@ -24,7 +24,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
   test "it makes no environment, and a registered machine is ready" do
     runner = create(:runner, :manual)
     machine = create(:runner_environment, runner: runner)
-    adapter = Runners::ManualAdapter.new
+    adapter = Runners::Adapters::Manual.new
 
     assert_nil adapter.new_environment(runner)
     assert_equal :ready, adapter.advance!(machine)
@@ -33,13 +33,13 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
   test "cleanup waits for a machine that is not heard" do
     machine = create(:runner_environment, runner: create(:runner, :manual), last_heartbeat_at: nil)
 
-    assert Runners::ManualAdapter.new.cleanup_waits_for_unheard?(machine)
+    assert Runners::Adapters::Manual.new.cleanup_waits_for_unheard?(machine)
   end
 
   test "a manual machine cannot be rebuilt: it is revoked and added again" do
     machine = create(:runner_environment, runner: create(:runner, :manual))
 
-    error = assert_raises(Runners::UnsupportedOperation) { Runners::ManualAdapter.new.rebuild!(machine) }
+    error = assert_raises(Runners::Errors::UnsupportedOperation) { Runners::Adapters::Manual.new.rebuild!(machine) }
 
     assert_match(/revoke it and add the host again/, error.message)
     assert_equal "registered", machine.reload.state
@@ -47,7 +47,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
 
   test "launch_refusal is nil while a machine is heard, and names why not otherwise" do
     runner = create(:runner, :manual, name: "Build farm")
-    adapter = Runners::ManualAdapter.new
+    adapter = Runners::Adapters::Manual.new
 
     refusal = adapter.launch_refusal(runner, pick_from: "on the workflow")
     assert_equal [ "runner_unreachable", "Runner \"Build farm\" has no machine registered. Register a machine on it, or pick another runner on the workflow." ],
@@ -62,15 +62,15 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
 
   test "wait_for_environment! refuses a runner with no machine that can take a session, and waits while the machines are busy" do
     runner = create(:runner, :manual, name: "Build farm")
-    adapter = Runners::ManualAdapter.new
+    adapter = Runners::Adapters::Manual.new
     carrier = create(:runner_environment, runner: runner, state: "gone")
     session = create(:runner_session, environment: carrier, runner_environment: nil)
 
-    none = assert_raises(Runners::Machines::NoMachine) { adapter.wait_for_environment!(runner, session) }
+    none = assert_raises(Runners::Errors::NoEnvironment) { adapter.wait_for_environment!(runner, session) }
     assert_match(/has no machine registered/, none.message)
 
     create(:runner_environment, runner: runner, state: "failed", state_reason: "boom")
-    failed = assert_raises(Runners::Machines::NoMachine) { adapter.wait_for_environment!(runner, session) }
+    failed = assert_raises(Runners::Errors::NoEnvironment) { adapter.wait_for_environment!(runner, session) }
     assert_match(/has no machine that can take a session/, failed.message)
 
     busy = create(:runner_environment, runner: runner)
@@ -84,7 +84,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
     runner = create(:runner, :manual)
     machine = create(:runner_environment, runner: runner)
     holder = create(:runner_session, :holding, environment: machine)
-    adapter = Runners::ManualAdapter.new
+    adapter = Runners::Adapters::Manual.new
 
     adapter.fail!(machine, "late", holder: create(:runner_session, environment: machine, runner_environment: nil))
     assert_equal [ "registered", holder.id ], [ machine.reload.state, machine.current_session_id ]
@@ -99,10 +99,10 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
 
   test "end_registration! makes the machine gone with the reason it left by, revokes its credentials and signals the relay" do
     machine = create(:runner_environment, runner: create(:runner, :manual))
-    Runners::Credentials.issue_pair!(machine)
-    Runners::RelaySignals.expects(:machine_revoked).with(machine.id)
+    Runners::Infrastructure::Credentials::Tokens.issue_pair!(machine)
+    Runners::Infrastructure::Relay::Signals.expects(:machine_revoked).with(machine.id)
 
-    Runners::ManualAdapter.new.end_registration!(machine, ended_by: "revoked")
+    Runners::Adapters::Manual.new.end_registration!(machine, ended_by: "revoked")
 
     assert_equal [ "gone", "revoked" ], [ machine.reload.state, machine.state_reason ]
     assert machine.credentials.all?(&:revoked?)
@@ -112,7 +112,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
 
   test "observe is running while the machine is heard within 90 seconds, and unknown after, never missing" do
     now = Time.current
-    adapter = Runners::ManualAdapter.new
+    adapter = Runners::Adapters::Manual.new
     runner = create(:runner, :manual)
 
     assert_equal :running, adapter.observe(create(:runner_environment, runner: runner, last_heartbeat_at: now - 89.seconds), now: now)
@@ -124,7 +124,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
   # == check_health (DESIGN.md §2.5) ==
 
   test "a runner whose first machine has not registered is pending, with no reason" do
-    health = Runners::ManualAdapter.new.check_health(create(:runner, :manual))
+    health = Runners::Adapters::Manual.new.check_health(create(:runner, :manual))
 
     assert_equal [ "pending", nil ], [ health.status, health.reason ]
   end
@@ -149,7 +149,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
     now = Time.current
     create(:runner_environment, runner: runner, display_name: "build-01", last_heartbeat_at: now)
     failed = create(:runner_environment, runner: runner, display_name: "build-02", last_heartbeat_at: now)
-    Runners::Allocator.fail!(failed, "env.reset failed")
+    Runners::Adapters::Manual.new.fail!(failed, "env.reset failed")
 
     assert_equal [ "degraded", "Failed: build-02 (env.reset failed)." ], check(now)
   end
@@ -158,7 +158,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
     now = Time.current
     create(:runner_environment, runner: runner, display_name: "build-01", last_heartbeat_at: now)
     create(:runner_environment, runner: runner, display_name: "build-02", last_heartbeat_at: now - 2.minutes)
-    Runners::Allocator.fail!(create(:runner_environment, runner: runner, display_name: "build-03"), "refresh token reused")
+    Runners::Adapters::Manual.new.fail!(create(:runner_environment, runner: runner, display_name: "build-03"), "refresh token reused")
 
     assert_equal [ "degraded", "Offline: build-02. Failed: build-03 (refresh token reused)." ], check(now)
   end
@@ -187,8 +187,8 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
   test "every machine failed is unreachable, with the failures as the reason" do
     one = create(:runner_environment, runner: runner, display_name: "build-01")
     two = create(:runner_environment, runner: runner, display_name: "build-02")
-    Runners::Allocator.fail!(one, "env.reset failed")
-    Runners::Allocator.fail!(two, "refresh token reused")
+    Runners::Adapters::Manual.new.fail!(one, "env.reset failed")
+    Runners::Adapters::Manual.new.fail!(two, "refresh token reused")
 
     assert_equal [ "unreachable",
                    "No machine can take a session: every machine failed: build-01 (env.reset failed); build-02 (refresh token reused)." ],
@@ -196,7 +196,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
   end
 
   test "a single failed machine is described as such" do
-    Runners::Allocator.fail!(create(:runner_environment, runner: runner, display_name: "build-01"), "env.reset failed")
+    Runners::Adapters::Manual.new.fail!(create(:runner_environment, runner: runner, display_name: "build-01"), "env.reset failed")
 
     assert_equal "No machine can take a session: its machine failed: build-01 (env.reset failed).", check(Time.current).last
   end
@@ -243,7 +243,7 @@ class Runners::ManualAdapterTest < ActiveSupport::TestCase
   def runner = @runner ||= create(:runner, :manual)
 
   def check(now)
-    health = Runners::ManualAdapter.new.check_health(runner, now: now)
+    health = Runners::Adapters::Manual.new.check_health(runner, now: now)
     [ health.status, health.reason ]
   end
 end

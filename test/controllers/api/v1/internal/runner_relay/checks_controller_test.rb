@@ -132,7 +132,7 @@ module Api
           end
 
           test "a missing or wrong token is refused, and nothing is checked" do
-            Runners::RelayChecks.expects(:valid).never
+            Runners::Infrastructure::Relay::Checks.expects(:valid).never
             [ nil, "Bearer wrong", "Bearer #{TOKEN}x" ].each do |header|
               post_checks([], header)
 

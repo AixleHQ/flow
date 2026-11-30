@@ -160,7 +160,7 @@ class WorkflowServiceRunnerTest < ActiveSupport::TestCase
     run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, board_task: task,
                                           runner: @runner)
     step_run = create(:step_run, workflow_run: run, step: @build)
-    refusal = Runners::Resolver::Refused.new("runner_unavailable", "Runner \"Prod VPC\" is disabled.")
+    refusal = Runners::Errors::Refused.new("runner_unavailable", "Runner \"Prod VPC\" is disabled.")
 
     WorkflowService.fail_step_on_runner_refusal(step_run: step_run, refusal: refusal)
 
@@ -176,7 +176,7 @@ class WorkflowServiceRunnerTest < ActiveSupport::TestCase
                                           runner: @runner)
     build_run = create(:step_run, workflow_run: run, step: @build)
     ship_run = create(:step_run, workflow_run: run, step: @ship)
-    refusal = Runners::Resolver::Refused.new("runner_unavailable", "Runner \"Prod VPC\" is disabled.")
+    refusal = Runners::Errors::Refused.new("runner_unavailable", "Runner \"Prod VPC\" is disabled.")
 
     [ build_run, ship_run ].each do |step_run|
       WorkflowService.fail_step_on_runner_refusal(step_run: step_run, refusal: refusal)

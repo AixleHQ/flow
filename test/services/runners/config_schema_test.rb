@@ -3,7 +3,7 @@
 require "test_helper"
 
 class Runners::ConfigSchemaTest < ActiveSupport::TestCase
-  def errors(config, type = "manual") = Runners::ConfigSchema.errors(config, type)
+  def errors(config, type = "manual") = Runners::Infrastructure::ConfigSchema.errors(config, type)
 
   # The manual type's rules beyond its schema, which ConfigSchema.errors
   # returns once the schema passes.
@@ -71,7 +71,7 @@ class Runners::ConfigSchemaTest < ActiveSupport::TestCase
   end
 
   test "every pattern in every type's schema is an ECMA-262 regex, read as one on the server" do
-    patterns = Runners::ConfigSchema.types.flat_map { |type| patterns_in(Runners::ConfigSchema.for_type(type)) }.uniq
+    patterns = Runners::Infrastructure::ConfigSchema.types.flat_map { |type| patterns_in(Runners::Infrastructure::ConfigSchema.for_type(type)) }.uniq
 
     assert_not_empty patterns
     patterns.each do |pattern|
@@ -105,8 +105,8 @@ class Runners::ConfigSchemaTest < ActiveSupport::TestCase
   end
 
   test "image_reference replaces {agent} and leaves a plain value as it is" do
-    assert_equal "acme/flow-codex:1", Runners::ConfigSchema.image_reference("acme/flow-{agent}:1", "codex")
-    assert_equal "acme/agent:1", Runners::ConfigSchema.image_reference("acme/agent:1", "codex")
+    assert_equal "acme/flow-codex:1", Runners::Infrastructure::ConfigSchema.image_reference("acme/flow-{agent}:1", "codex")
+    assert_equal "acme/agent:1", Runners::Infrastructure::ConfigSchema.image_reference("acme/agent:1", "codex")
   end
 
   test "keys a type requires are required" do
@@ -115,7 +115,7 @@ class Runners::ConfigSchemaTest < ActiveSupport::TestCase
   end
 
   test "each type's schema declares only its own keys, with their defaults" do
-    manual = Runners::ConfigSchema.for_type("manual")
+    manual = Runners::Infrastructure::ConfigSchema.for_type("manual")
 
     assert_equal false, manual["additionalProperties"] # rubocop:disable Minitest/RefuteFalse
     assert manual.dig("properties", "auto_update", "default")
@@ -123,16 +123,16 @@ class Runners::ConfigSchemaTest < ActiveSupport::TestCase
     assert_not manual["properties"].key?("namespace")
     assert_not manual["properties"].key?("execution_mode")
     assert_equal %w[image_override resources],
-                 Runners::ConfigSchema.for_type("kubernetes").dig("properties", "container", "properties").keys
+                 Runners::Infrastructure::ConfigSchema.for_type("kubernetes").dig("properties", "container", "properties").keys
   end
 
   test "defaults are applied at read time and never written into config" do
     runner = create(:runner, :manual, config: { "container" => { "network" => "host" } })
 
     assert_equal({ "container" => { "network" => "host" } }, runner.reload.config)
-    assert Runners::ConfigSchema.value(runner.config, "auto_update")
-    assert_equal "host", Runners::ConfigSchema.value(runner.config, "container.network")
-    assert_equal "private", Runners::ConfigSchema.value(runner.config, "container.pid")
+    assert Runners::Infrastructure::ConfigSchema.value(runner.config, "auto_update")
+    assert_equal "host", Runners::Infrastructure::ConfigSchema.value(runner.config, "container.network")
+    assert_equal "private", Runners::Infrastructure::ConfigSchema.value(runner.config, "container.pid")
   end
 
   test "a home mount needs the path of the home directory to mount" do
@@ -177,7 +177,7 @@ class Runners::ConfigSchemaTest < ActiveSupport::TestCase
       "cache_mounts" => [ { "host_path" => "/var/cache/pip", "target" => "/cache/pip" }, { "name" => "npm", "target" => "/cache/npm" } ]
     } }
 
-    assert_equal %w[/home/op /out /cache/pip], Runners::ConfigSchema.writable_host_mounts(config)
+    assert_equal %w[/home/op /out /cache/pip], Runners::Infrastructure::ConfigSchema.writable_host_mounts(config)
   end
 
   test "a runner whose config the schema refuses is invalid" do

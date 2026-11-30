@@ -9,7 +9,7 @@
 # be hosted. A reference is never
 # cleared when its runner goes away (§3.4), so a version restore or a frozen run
 # keeps naming it, and the launch fails with that name. What a person may pick
-# (the flag, a live runner) is Runners::Selection, at the endpoints that take
+# (the flag, a live runner) is Runners::Core::Selection, at the endpoints that take
 # a pick.
 module RunnerReference
   extend ActiveSupport::Concern

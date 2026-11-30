@@ -19,7 +19,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
   # == POST /runner/v1/register ==
 
   test "a registration token registers one manual machine and returns its pair once" do
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     register(token)
 
@@ -33,7 +33,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
     assert_equal "127.0.0.1", environment.first_seen_ip
     assert_equal "no-store", response.headers["Cache-Control"]
     assert_nil response.headers["Set-Cookie"]
-    assert_equal environment, Runners::Credentials.usable(body["access_token"], kind: :access).runner_environment
+    assert_equal environment, Runners::Infrastructure::Credentials::Tokens.usable(body["access_token"], kind: :access).runner_environment
     assert_equal environment, RunnerCredential.find_by_token(body["refresh_token"], kind: :refresh).runner_environment
 
     register(token)
@@ -42,7 +42,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
   end
 
   test "a registration token is refused after an hour" do
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     travel 1.hour + 1.second
     register(token)
@@ -53,7 +53,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
 
   test "registration refuses an unknown token, and a token of another kind" do
     pair = registered_pair
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     register("arreg_not-a-token")
     assert_refused :unauthorized, "invalid_token"
@@ -68,16 +68,16 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
 
   # `aixle-runner` 0.2.0 still sends `"ephemeral": false`: the schema ignores fields it does not know.
   test "a registration body with a field the protocol does not know registers" do
-    register(Runners::Credentials.mint_registration!(@runner), REGISTRATION.merge(ephemeral: false))
+    register(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), REGISTRATION.merge(ephemeral: false))
     assert_response :created
-    register(Runners::Credentials.mint_registration!(@runner), REGISTRATION.merge(name: "build-02", ephemeral: true))
+    register(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), REGISTRATION.merge(name: "build-02", ephemeral: true))
     assert_response :created
     assert_equal 2, RunnerEnvironment.count
   end
 
   # PROTOCOL.md §5.1: `os` and `arch` are optional strings.
   test "an os or arch that is not a string is invalid_registration; an absent one registers as nil" do
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     [ 7, true, nil, { "name" => "linux" } ].each do |value|
       register(token, REGISTRATION.merge(os: value))
@@ -194,7 +194,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
   test "a failed machine's credentials are refused" do
     pair = registered_pair
     environment = RunnerEnvironment.sole
-    Runners::Allocator.fail!(environment, "env.reset failed after session 1: reset_failed: volume in use")
+    Runners::Adapters::Manual.new.fail!(environment, "env.reset failed after session 1: reset_failed: volume in use")
     assert environment.reload.failed?
 
     refresh(pair["refresh_token"])
@@ -222,7 +222,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
 
     unregister(pair["refresh_token"])
     assert_refused :unauthorized, "invalid_token"
-    unregister(Runners::Credentials.mint_registration!(@runner))
+    unregister(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner))
     assert_refused :unauthorized, "invalid_token"
 
     travel 1.hour + 1.second
@@ -234,7 +234,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
 
   test "with the flag off every endpoint answers runners_disabled, and the credentials stay valid" do
     pair = registered_pair
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     with_feature(:external_runners, false, company: @company) do
       register(token)
@@ -255,8 +255,8 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
   # token is refused as invalid before the runner's status is checked.
   test "a revoked or deleted runner gets 401 on every endpoint" do
     pair = registered_pair
-    token = Runners::Credentials.mint_registration!(@runner)
-    @runner.revoke!
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
+    Runners::Core::Registration.revoke_runner!(@runner)
 
     register(token)
     assert_refused :unauthorized, "invalid_token"
@@ -266,8 +266,8 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
     assert_refused :unauthorized, "invalid_token"
 
     deleted = create(:runner, :manual, company: @company)
-    deleted_token = Runners::Credentials.mint_registration!(deleted)
-    deleted.soft_delete!
+    deleted_token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(deleted)
+    Runners::Core::Registration.delete_runner!(deleted)
     register(deleted_token)
     assert_refused :unauthorized, "invalid_token"
   end
@@ -312,7 +312,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
   end
 
   test "an unknown protocol or a missing runner version is refused with a clear error" do
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     register(token, headers: { "X-Aixle-Runner-Protocol" => "2" })
     assert_refused :bad_request, "unsupported_protocol"
@@ -329,7 +329,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
     io = StringIO.new
     logger = ActiveSupport::Logger.new(io, level: :debug)
     Rails.logger.broadcast_to(logger)
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     register(token)
     pair = response.parsed_body
@@ -364,7 +364,7 @@ class RunnerGatewayTest < ActionDispatch::IntegrationTest
   end
 
   def registered_pair(name: "build-01")
-    register(Runners::Credentials.mint_registration!(@runner), REGISTRATION.merge(name: name))
+    register(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), REGISTRATION.merge(name: name))
     assert_response :created
     response.parsed_body
   end

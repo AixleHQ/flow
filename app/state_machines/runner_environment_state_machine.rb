@@ -3,9 +3,10 @@
 # docs/design/agent-runtimes/DESIGN.md §5.2 and runner-coder.md §6: the states
 # of an environment. Every change of `state` goes through one of these events,
 # and the event records the reason, as RunnerStateMachine does with
-# `status_reason`. The locks, the re-read under the lock and the enqueueing of
-# operations stay in the services (Runners::Allocator, Runners::Registration):
-# fire an event on a row they hold locked, never from a callback.
+# `status_reason`. The only code that fires them is
+# Runners::Infrastructure::Store::Environments (`apply!`), under the row's lock and
+# never from a callback; the core and the adapters call it
+# (test/state_machines/runner_environment_ownership_test.rb).
 #
 # Two arms, chosen by `origin` and never mixed. A `manual` machine is created
 # `registered`:

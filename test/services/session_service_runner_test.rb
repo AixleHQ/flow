@@ -69,7 +69,7 @@ class SessionServiceRunnerTest < ActiveSupport::TestCase
     step_run = create(:step_run, workflow_run: run, step: create(:step, workflow: workflow))
 
     refusal = with_feature(:external_runners, true, company: @company) do
-      assert_raises(Runners::Resolver::Refused) { SessionService.create_for_workflow_step(step_run: step_run) }
+      assert_raises(Runners::Errors::Refused) { SessionService.create_for_workflow_step(step_run: step_run) }
     end
 
     assert_equal "runner_unreachable", refusal.reason

@@ -44,11 +44,11 @@ unless Rails.env.local?
     # `network: host` session's env is built, a base + span past 65535 gives
     # the host runner a port it refuses, a sidecar on one of the image's ports
     # fights the agent for it. The rules live with the ports, in app/.
-    proxy_problem = Runners::Proxy.settings_problems.first
+    proxy_problem = Runners::Infrastructure::Gateway::Proxy.settings_problems.first
     raise proxy_problem if proxy_problem
 
     # The interactive tunnel's ports with `network: host` (Settings.runners.tunnel).
-    tunnel_problem = Runners::Tunnel.settings_problems.first
+    tunnel_problem = Runners::Infrastructure::Relay::Tunnel.settings_problems.first
     raise tunnel_problem if tunnel_problem
   end
 end

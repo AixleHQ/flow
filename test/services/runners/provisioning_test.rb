@@ -70,10 +70,10 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
 
   test "an install that was interrupted, leaving an unspent token on a provisioning row, fails the environment and does not install twice" do
     advance
-    Runners::Credentials.mint_registration!(@runner, environment: @environment)
+    Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(@environment)
     @adapter.prepare_results = [ :ready ]
 
-    error = assert_raises(Runners::ProvisionError) { advance }
+    error = assert_raises(Runners::Errors::ProvisionError) { advance }
 
     assert_equal "The install on workspace #{@environment.reload.external_id} was interrupted.", error.message
     assert_equal "failed", @environment.state
@@ -85,7 +85,7 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
     @adapter.install_error = "The workspace has no systemd, which the runner service needs"
     advance
 
-    error = assert_raises(Runners::ProvisionError) { advance }
+    error = assert_raises(Runners::Errors::ProvisionError) { advance }
 
     assert_equal "The workspace has no systemd, which the runner service needs", error.message
     assert_equal "failed", @environment.reload.state
@@ -96,7 +96,7 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
     advance
     @adapter.before_install = lambda do |environment, token|
       credential = RunnerCredential.find_by_token(token, kind: :registration)
-      Runners::Registration.register!(credential, name: environment.external_id, os: "linux", arch: "amd64", facts: {},
+      Runners::Core::Registration.register!(credential, name: environment.external_id, os: "linux", arch: "amd64", facts: {},
                                                   auto_update: true, runner_version: "1.4.0", protocol_version: "1")
     end
 
@@ -126,7 +126,7 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
     travel_to(started) { advance }
 
     travel_to(started + timeout - 1.second) { assert_equal :pending, advance }
-    error = travel_to(started + timeout) { assert_raises(Runners::ProvisionError) { advance } }
+    error = travel_to(started + timeout) { assert_raises(Runners::Errors::ProvisionError) { advance } }
 
     assert_equal "The workspace was not ready within 15 min.", error.message
     assert_equal "failed", @environment.reload.state
@@ -139,7 +139,7 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
     assert_equal "booting", @environment.reload.state
 
     travel_to(started + 14.minutes) { assert_equal :pending, advance }
-    error = travel_to(started + timeout + 1.minute) { assert_raises(Runners::ProvisionError) { advance } }
+    error = travel_to(started + timeout + 1.minute) { assert_raises(Runners::Errors::ProvisionError) { advance } }
 
     assert_equal "Workspace started but aixle-runner did not check in within 15 min. " \
                  "Check that the workspace can reach #{Settings.domain}:443.", error.message
@@ -159,11 +159,11 @@ class Runners::ProvisioningTest < ActiveSupport::TestCase
   test "a failed environment, or one being torn down, cannot be had: the session fails with its reason" do
     @environment.update!(state: "failed", state_reason: "the install failed")
 
-    error = assert_raises(Runners::ProvisionError) { advance }
+    error = assert_raises(Runners::Errors::ProvisionError) { advance }
     assert_equal "The environment failed: the install failed", error.message
 
     @environment.update!(state: "tearing_down", state_reason: nil)
-    error = assert_raises(Runners::ProvisionError) { advance }
+    error = assert_raises(Runners::Errors::ProvisionError) { advance }
     assert_equal "The environment tearing down", error.message
   end
 
