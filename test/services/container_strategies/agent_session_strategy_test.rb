@@ -845,16 +845,44 @@ module ContainerStrategies
       strategy.send(:launch_agent_in_tmux, container_mock)
     end
 
+    test "a builder session's CLI starts on its opener, typed into the pane's shell" do
+      runtime = stub_container_runtime
+      @session.update!(mode: "interactive", metadata: { "aixle_builder" => true },
+                       initial_prompt: "Help me automate a process — start by asking what I want to automate.")
+
+      build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      assert_equal "Help me automate a process — start by asking what I want to automate.",
+                   runtime.fs.fetch("/tmp/.aixle-prompt")
+      assert_equal({ mode: 0o600, uid: 1001, gid: 1001 }, runtime.file_attributes("/tmp/.aixle-prompt"))
+      assert_equal 'clear; claude "$(cat /tmp/.aixle-prompt)"', typed_command(runtime)
+      refute_includes runtime.written_paths, "/tmp/.aixle-launch"
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    test "an interactive workflow step's CLI waits for its person, its instructions left to the context file" do
+      runtime = stub_container_runtime
+      @session.update!(mode: "interactive", session_type: "workflow_step", initial_prompt: "Review the open pull request")
+
+      build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      assert_equal "clear; claude", typed_command(runtime)
+      refute_includes runtime.written_paths, "/tmp/.aixle-prompt"
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "the session's reasoning effort reaches the launch command the way its CLI takes it" do
       @session.update!(mode: "interactive", requested_model: "claude-opus-5", reasoning_effort: "high")
 
-      assert_equal "claude --model claude-opus-5 --effort high", launched_command(build_strategy)
+      assert_equal "clear; claude --model claude-opus-5 --effort high", launched_command(build_strategy)
     end
 
     test "a session without a reasoning effort launches exactly as before" do
       @session.update!(mode: "interactive", requested_model: "claude-opus-5", reasoning_effort: nil)
 
-      assert_equal "claude --model claude-opus-5", launched_command(build_strategy)
+      assert_equal "clear; claude --model claude-opus-5", launched_command(build_strategy)
     end
 
     test "build_env_vars carries no prompt" do
@@ -1181,6 +1209,12 @@ module ContainerStrategies
 
       strategy.send(:launch_agent_in_tmux, mock("container"))
       delivered
+    end
+
+    def typed_command(runtime)
+      script = runtime.execs.last.fetch(2)
+      send_keys = script.match(/tmux send-keys -t agent (.+?) Enter;/)&.[](0)
+      Shellwords.split(send_keys).fetch(4)
     end
 
     def build_strategy(agent_type: "claude_code", credential: nil)
