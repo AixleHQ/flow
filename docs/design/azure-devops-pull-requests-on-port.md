@@ -1,7 +1,7 @@
 # Azure DevOps pull requests on the pull-request port
 
 **Status:** Built in two steps (§4). Step 1, 2026-11-30 (#923): the port covers Azure and the replaced Azure
-tools are deprecated. Step 2: the deprecated tools are removed and their attachments moved to the replacements.
+tools are deprecated. Step 2 (#925): the deprecated tools are removed and their attachments moved to the replacements.
 
 ## 1. Why
 
