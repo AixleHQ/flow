@@ -2715,8 +2715,8 @@ describe('Projects/Board/BoardPage', () => {
             },
             {
               id: 2,
-              repository: null,
-              number: null,
+              repository: 'acme/web',
+              number: '3',
               title: null,
               url: null,
               key: 'acme/web#3',

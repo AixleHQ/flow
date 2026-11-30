@@ -42,7 +42,6 @@ module InternalTools
         with_write(repository, provider, "create", payload) do
           existing = open_pull_request(provider, repository, source, target)
           if existing
-            PullRequests::TaskLink.record(repository: repository, pull_request: existing, workflow_run: workflow_run)
             next { pull_request: existing, existing: true }
           end
 
