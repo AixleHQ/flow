@@ -104,8 +104,8 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
 
   test "end_registration! is not a public method: a caller revokes or unregisters" do
     assert_not Runners::Core::Registration.respond_to?(:end_registration!)
-    assert Runners::Core::Registration.respond_to?(:revoke!)
-    assert Runners::Core::Registration.respond_to?(:unregister!)
+    assert_respond_to Runners::Core::Registration, :revoke!
+    assert_respond_to Runners::Core::Registration, :unregister!
   end
 
   # == registering into a row the platform created (runner-coder.md §8.4) ==

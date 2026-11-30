@@ -74,7 +74,7 @@ class RunnerProxySettingsTest < ActiveSupport::TestCase
   test "the initializer refuses to boot on the first problem, after initialization" do
     initializer = Rails.root.join("config/initializers/required_env.rb").read
 
-    pattern = /after_initialize do\n.*Runners::Infrastructure::Gateway::Proxy\.settings_problems\.first\n\s*raise proxy_problem if proxy_problem/m
+    pattern = /after_initialize do\n.*Runners::Interface\.proxy_settings_problems\.first\n\s*raise proxy_problem if proxy_problem/m
 
     assert_match pattern, initializer
   end

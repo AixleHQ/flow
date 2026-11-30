@@ -783,14 +783,6 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_not create(:terminal_session, :agent_session, user: @user, project: @project).waiting_for_runner_machine?
   end
 
-  private
-
-  def admission_waiting_for(reason)
-    session = create(:terminal_session, :agent_session, user: @user, project: @project)
-    pool = SessionAdmissionPool.create!(key: "project:#{session.project_id}:#{reason}", limit: 10, policy_revision: 1)
-    SessionAdmission.create!(terminal_session: session, session_admission_pool: pool, wait_reason: reason)
-  end
-
   test "on_runner_environment? is a runner and an environment of it, and runner_environment_being_built? reads the environment's state" do
     environment = create(:runner_environment, state: "booting")
     on_environment = create(:runner_session, environment: environment)
@@ -807,5 +799,13 @@ class TerminalSessionTest < ActiveSupport::TestCase
 
     environment.update_columns(state: "idle")
     assert_not on_environment.reload.runner_environment_being_built?
+  end
+
+  private
+
+  def admission_waiting_for(reason)
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+    pool = SessionAdmissionPool.create!(key: "project:#{session.project_id}:#{reason}", limit: 10, policy_revision: 1)
+    SessionAdmission.create!(terminal_session: session, session_admission_pool: pool, wait_reason: reason)
   end
 end

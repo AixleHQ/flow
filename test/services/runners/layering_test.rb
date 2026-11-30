@@ -15,6 +15,9 @@ class Runners::LayeringTest < ActiveSupport::TestCase
   ROOT = "app/services/runners"
   CORE_MODULES = %w[Allocation Registration Selection Management].freeze
 
+  # A `Runners::` constant, not one inside another namespace (`Web::Company::Runners::…`).
+  OUTSIDE_REFERENCE = /(?<!\w::)(?<!\w)(Runners(?:::[A-Z]\w*)+)/
+
   # Files outside adapters/ that may name a runner type, each with its reason (§10).
   TYPE_CHECK_ALLOWLIST = {
     "app/services/runners/adapter.rb" => "the registry maps a type to its adapter class",
@@ -173,9 +176,6 @@ class Runners::LayeringTest < ActiveSupport::TestCase
   def strip(line)
     line.gsub(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, '""').sub(/#.*/, "")
   end
-
-  # A `Runners::` constant, not one inside another namespace (`Web::Company::Runners::…`).
-  OUTSIDE_REFERENCE = /(?<!\w::)(?<!\w)(Runners(?:::[A-Z]\w*)+)/
 
   def public_reference?(name)
     PUBLIC_MODULES.include?(name.split("::")[1]) || OUTSIDE_ALLOWLIST.keys.any? { |allowed| name == allowed || name.start_with?("#{allowed}::") }

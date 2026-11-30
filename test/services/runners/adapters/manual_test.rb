@@ -238,15 +238,6 @@ class Runners::Adapters::ManualTest < ActiveSupport::TestCase
     assert_equal "connected", check(now).first
   end
 
-  private
-
-  def runner = @runner ||= create(:runner, :manual)
-
-  def check(now)
-    health = Runners::Adapters::Manual.new.check_health(runner, now: now)
-    [ health.status, health.reason ]
-  end
-
   # == what follows a change of state: the same for every type ==
 
   test "finish_leaving! tells the relay when the hold changed, and does not tear down an environment that is not tearing_down" do
@@ -285,5 +276,14 @@ class Runners::Adapters::ManualTest < ActiveSupport::TestCase
     assert_not adapter.let_go!(other)
     assert adapter.let_go!(holder)
     assert_nil machine.reload.current_session_id
+  end
+
+  private
+
+  def runner = @runner ||= create(:runner, :manual)
+
+  def check(now)
+    health = Runners::Adapters::Manual.new.check_health(runner, now: now)
+    [ health.status, health.reason ]
   end
 end
