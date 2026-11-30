@@ -54,14 +54,14 @@ class TaskStatisticsResource < ApplicationResource
   attribute :tool_usage do |result|
     usage = result.tool_usage
     {
-      totals: usage.totals.map { |t| tool_row(t) },
+      totals: usage.totals.map { |t| TaskStatisticsResource.tool_row(t) },
       workflows: usage.workflows.map do |w|
         {
           workflowId: w.workflow_id,
           workflowName: w.workflow_name,
-          tools: w.tools.map { |t| tool_row(t) },
+          tools: w.tools.map { |t| TaskStatisticsResource.tool_row(t) },
           steps: w.steps.map do |s|
-            { stepId: s.step_id, stepName: s.step_name, tools: s.tools.map { |t| tool_row(t) } }
+            { stepId: s.step_id, stepName: s.step_name, tools: s.tools.map { |t| TaskStatisticsResource.tool_row(t) } }
           end
         }
       end
