@@ -170,6 +170,20 @@ class Chat::ActionRouterTest < ActiveJob::TestCase
     assert_empty ChatMessage.find_by!(message_id: MESSAGE_TS).decisions
   end
 
+  test "with anyone allowed, an unlinked clicker starts the run as the trigger's Runs as, named only by Slack id" do
+    button_trigger(@acme, clickable_by: "anyone")
+    received = nil
+    WorkflowService.expects(:enqueue).once.with { |**args| received = args }.returns(@started)
+
+    click
+
+    assert_equal @acme[:owner], received[:user]
+    chat = received[:shared_context]["chat"]
+    assert_equal({ "id" => "U0PERSON1" }, chat["actor"])
+    assert_not chat.key?("aixle_user_id")
+    assert_empty fake_slack.ephemeral_messages
+  end
+
   test "a linked person outside the project is refused; anyone may click when the trigger says so" do
     outsider = create(:user, :employee, company: @acme[:company])
     link(outsider)
