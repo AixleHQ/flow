@@ -256,6 +256,23 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
     assert_equal "gone", gone.reload.state
   end
 
+  # == the refresh of credentials (runner-layers.md §5.3, §12.3) ==
+
+  test "a refresh token presented twice fails a provisioned environment and revokes its family together, then its teardown runs" do
+    adapter = fake_adapter
+    environment = allocated(state: "idle", last_heartbeat_at: Time.current)
+    spent = RunnerCredential.find_by_token(Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment).refresh_token, kind: :refresh)
+    Runners::Core::Registration.refresh!(spent)
+    travel 2.minutes
+
+    error = assert_raises(Runners::Infrastructure::Credentials::Refused) { Runners::Core::Registration.refresh!(spent.reload) }
+
+    assert_equal "credential_reuse_detected", error.reason
+    assert_empty RunnerCredential.where(family_id: spent.family_id).unrevoked
+    assert_equal [ "gone", "credential reuse detected" ], [ environment.reload.state, environment.state_reason ]
+    assert_equal [ :fail, :teardown ], adapter.calls.map(&:first).select { |call| %i[fail teardown].include?(call) }
+  end
+
   private
 
   def register(credential: @credential, **changes)
