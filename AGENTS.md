@@ -102,7 +102,7 @@ shared per-worker databases.
 
 `app/frontend/types/generated/` (Typelizer) and `app/frontend/shared/routes.ts` (ts_routes) are generated. **Never edit them by hand**, not even for one union or one route: a later generation reverts the edit or shows the drift.
 
-- Regenerate types with `bin/rails typelizer:generate` after changing an Alba resource, or the enumerize / AASM values a resource exposes.
+- Regenerate types with `bin/rails typelizer:generate` after changing an Alba resource, or the enumerize / AASM values a resource exposes. The lint check (`bin/typelizer-check`, in `make lint`) fails when the committed types differ from the generator's output.
 - Regenerate routes with `docker compose exec -T -e RAILS_ENV=test web bin/rails ts:routes` after changing routes. The `web` container runs in development, where the routes also mount letter_opener; a development run writes that route into `routes.ts`.
 - Commit the output with the change that caused it.
 - Both need the migrated database schema, so run them in the `web` container (`docker compose exec -T web …`) or in a Coder workspace. If a generator can't run in your environment (no schema, route generation off), don't edit its output: run it where it works, or say in your result that it could not run.

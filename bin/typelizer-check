@@ -1,0 +1,35 @@
+#!/bin/sh
+# Fails when app/frontend/types/generated differs from what `bin/rails typelizer:generate`
+# writes now: a stale file, a hand edit, a new or a deleted type.
+#
+# Generates into a scratch directory (TYPELIZER_OUTPUT_DIR, read by
+# config/initializers/typelizer.rb) and compares, so the committed files are never touched
+# and `tsc`, running alongside in `make lint_check_all`, never reads a half-written one.
+# Needs the migrated database schema, like the generator itself.
+
+committed=app/frontend/types/generated
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/typelizer.XXXXXX") || exit 1
+trap 'rm -rf "$scratch"' EXIT
+
+TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate || {
+  echo "typelizer:generate failed; the generated types could not be checked." >&2
+  exit 1
+}
+
+if diff -ru "$committed" "$scratch" > "$scratch.diff"; then
+  rm -f "$scratch.diff"
+  echo "Generated TypeScript types are up to date."
+  exit 0
+fi
+
+echo "The generated TypeScript types are out of date. These files differ from what the generator writes:" >&2
+diff -rq "$committed" "$scratch" | sed -e "s#^Only in $scratch: #  missing from the commit: #" \
+  -e "s#^Only in $committed: #  not generated any more: #" \
+  -e "s#^Files $committed/\([^ ]*\) and .*#  changed: $committed/\1#" >&2
+echo "" >&2
+echo "Run the generator in the web container and commit the result:" >&2
+echo "  docker compose exec -T web bin/rails typelizer:generate" >&2
+echo "" >&2
+sed -e "s#$scratch#generated#g" "$scratch.diff" | head -200 >&2
+rm -f "$scratch.diff"
+exit 1
