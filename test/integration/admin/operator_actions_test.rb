@@ -72,7 +72,7 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
     assert_equal [ company.id, company.id ], OperatorAction.order(:id).last(2).map(&:company_id)
   end
 
-  test "the trail filters by company and by day" do
+  test "the trail filters by operator, company, day and text, and the form keeps what was chosen" do
     company = @member.company_memberships.sole.company
     travel_to Time.utc(2026, 11, 2, 12) do
       patch admin_company_path(company), params: { company: { display_name: "Earlier" } }
@@ -80,17 +80,30 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
     patch admin_company_path(company), params: { company: { display_name: "Later" } }
     patch admin_user_path(@operator), params: { user: { name: "Not a company record" } }
 
-    get admin_operator_actions_path(search: "company:#{company.id} since:#{Date.current.iso8601}")
+    get admin_operator_actions_path(company_id: company.id, from: Date.current.iso8601)
 
-    assert_includes response.body, "display_name"
-    assert_not_includes response.body, "Not a company record"
+    assert_equal [ "Changed company #{company.name}: display_name" ], css_select("table tbody tr td:nth-child(3)").map { _1.text.strip }
+    assert_select "select[name=company_id] option[selected][value=?]", company.id.to_s
+    assert_select "input[name=from][value=?]", Date.current.iso8601
+
+    get admin_operator_actions_path(to: "2026-11-02")
     assert_equal 1, css_select("table tbody tr").size
 
-    get admin_operator_actions_path(search: "until:2026-11-02")
+    get admin_operator_actions_path(operator_id: @operator.id, search: "Not a company")
     assert_equal 1, css_select("table tbody tr").size
 
-    get admin_operator_actions_path(search: "since:yesterday-ish")
-    assert_empty css_select("table tbody tr")
+    get admin_operator_actions_path(company_id: company.id, to: "2026-11-01")
+    assert_select "p", text: "No operator actions match these filters."
+  end
+
+  test "refused sign-ins have a filter of their own" do
+    delete logout_path
+    post admin_login_path, params: { email: "intruder@example.test", password: "a-guess", code: "123456" }
+    sign_in_as(@operator)
+
+    get admin_operator_actions_path(operator_id: "none")
+
+    assert_equal [ "Sign-in refused" ], css_select("table tbody tr td:nth-child(3)").map { _1.text.strip }
   end
 
   test "what an operator does in the app while impersonating is not recorded; the impersonation is" do
@@ -132,7 +145,7 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
     patch admin_user_path(@member), params: { user: { name: "Ada Renamed" } }
     change = last_action
 
-    get admin_operator_actions_path(search: "operator:#{@operator.id}")
+    get admin_operator_actions_path(operator_id: @operator.id)
 
     assert_response :success
     assert_includes response.body, "Changed user Ada Renamed"
@@ -148,12 +161,12 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
 
     get admin_company_path(company)
 
-    assert_select "a[href=?]", admin_operator_actions_path(search: "company:#{company.id}"), text: "Operator actions"
+    assert_select "a[href=?]", admin_operator_actions_path(company_id: company.id), text: "Operator actions"
   end
 
   test "an operator's page links to what they did" do
     get admin_user_path(@operator)
 
-    assert_select "a[href=?]", admin_operator_actions_path(search: "operator:#{@operator.id}"), text: "Show their actions"
+    assert_select "a[href=?]", admin_operator_actions_path(operator_id: @operator.id), text: "Show their actions"
   end
 end

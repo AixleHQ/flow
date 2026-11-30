@@ -65,10 +65,11 @@ controller opts in with `self.reads_recorded = true`. Other pages (projects, wor
 users and the rest) are not recorded when only opened. A file opened through its storage link
 from an asset page is not recorded as a download; the asset page that showed the link is.
 
-Rows are never changed or deleted by the app and are kept with no end date. In the search box:
-`operator:<user id>`, `company:<company id>`, `since:<YYYY-MM-DD>` and `until:<YYYY-MM-DD>`
-(whole days, UTC). An operator's page links to their actions (**Show their actions**), and a
-company's page to the actions on its records (**Operator actions**).
+Rows are never changed or deleted by the app and are kept with no end date. The form above the
+list filters by operator (or **Refused sign-ins**), company, days (UTC, as the times in the list
+are) and text in the address, record or path; the list is always newest first. An operator's page
+links to their actions (**Show their actions**), and a company's page to the actions on its
+records (**Operator actions**).
 
 What an operator does in the app while impersonating someone is not recorded here. The start
 and end of each impersonation are, in the `audits` table.

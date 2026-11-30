@@ -29,6 +29,17 @@ class OperatorAction < ApplicationRecord
   # Written once, never changed.
   def readonly? = persisted? || super
 
+  # The filters of the Operator actions page. `operator_id: "none"` is the refused
+  # sign-ins, which have no operator; `from`/`to` are whole days.
+  def self.filtered(operator_id: nil, company_id: nil, from: nil, to: nil)
+    scope = all
+    scope = scope.where(operator_id: operator_id == "none" ? nil : operator_id) if operator_id.present?
+    scope = scope.where(company_id:) if company_id.present?
+    scope = scope.where(created_at: from.beginning_of_day..) if from
+    scope = scope.where(created_at: ..to.end_of_day) if to
+    scope
+  end
+
   def summary
     return operator_id ? "Signed in" : "Sign-in refused" if endpoint == SIGN_IN
 
