@@ -24,10 +24,17 @@ class Runners::LayeringTest < ActiveSupport::TestCase
     "app/controllers/web/company/projects/skills_controller.rb" => "a skill's own `manual?`, not a runner type"
   }.freeze
 
-  # Code outside app/services/runners that may publish a relay signal, each with its reason.
-  SIGNAL_ALLOWLIST = {
-    "app/services/sessions/lifecycle.rb" => "the sessions' owner publishes session_ended after the commit of a session's " \
-                                            "change (D17, runner-layers.md §7.1 rule 7)"
+  # What code outside app/services/runners may reference besides `Runners::Interface`
+  # (the one public module), each with its reason. A `Runners::` constant that is not
+  # `Interface`, `Errors`, `Reasons` or one of these is a layer behind the interface.
+  PUBLIC_MODULES = %w[Interface Errors Reasons].freeze
+  OUTSIDE_ALLOWLIST = {
+    "Runners::Adapter::ReleaseContext" => "the values the container runtime hands a release (how the session ended, its image, " \
+                                          "its deadline): data the runtime builds and the core passes on",
+    "Runners::Infrastructure::Credentials::Refused" => "the error the gateway maps to a status, and the page maps to a message",
+    "Runners::Infrastructure::Gateway::ResultUploads::Unreadable" => "the error the runtime maps to an op's `upload_errors`",
+    "Runners::Infrastructure::ConfigSchema" => "the pure checks of a runner's config, which `Runner`'s validations call " \
+                                               "(a model validation has no entry point of its own to go through)"
   }.freeze
 
   test "the infrastructure calls neither the core nor an adapter" do
@@ -80,7 +87,6 @@ class Runners::LayeringTest < ActiveSupport::TestCase
   test "relay signals are published by the core and the adapters only" do
     offenders = scan("app") { |code| code.match?(/\bRelay::Signals\./) }
                 .reject { |line| line.start_with?("#{ROOT}/core/", "#{ROOT}/adapters/") }
-                .reject { |line| SIGNAL_ALLOWLIST.key?(line.split(":").first) }
 
     assert_empty offenders, layer_message("A relay signal is published outside the core and the adapters", offenders)
   end
@@ -92,7 +98,48 @@ class Runners::LayeringTest < ActiveSupport::TestCase
     assert_empty offenders, layer_message("A runner row is locked outside Infrastructure::Store::Locks", offenders)
   end
 
+  test "outside app/services/runners, code references the interface and the allowlist only" do
+    offenders = %w[app config lib].flat_map do |dir|
+      Rails.root.glob("#{dir}/**/*.rb").flat_map do |path|
+        file = relative(path)
+        next [] if file.start_with?("#{ROOT}/", "app/frontend/")
+
+        lines(path).filter_map do |number, code|
+          constants = code.scan(OUTSIDE_REFERENCE).map { |match| match.first }
+          offending = constants.reject { |name| public_reference?(name) }
+          "#{file}:#{number}: #{offending.join(', ')}" if offending.any?
+        end
+      end
+    end
+
+    assert_empty offenders, layer_message("Code outside app/services/runners references a layer behind Runners::Interface", offenders)
+  end
+
+  test "the interface only delegates: each method is one call into a layer behind it" do
+    offenders = lines(Rails.root.join("#{ROOT}/interface.rb")).filter_map do |number, code|
+      next unless code.match?(/^\s*def /)
+
+      "#{ROOT}/interface.rb:#{number}: #{code.strip}" unless code.match?(/^\s*def [\w?!]+(?:\([^)]*\))? = (?:Core|Infrastructure)::[\w:]+(?:\.[\w?!]+)*(?:\(.*\))?\s*$/)
+    end
+
+    assert_empty offenders, layer_message("Runners::Interface holds more than a delegation", offenders)
+  end
+
+  test "every allowlisted reference outside the runners is used" do
+    code = %w[app config lib].flat_map { |dir| Rails.root.glob("#{dir}/**/*.rb") }
+                            .reject { |path| relative(path).start_with?("#{ROOT}/", "app/frontend/") }
+                            .map { |path| lines(path).map(&:last).join("\n") }.join("\n")
+
+    unused = OUTSIDE_ALLOWLIST.keys.reject { |name| code.include?(name) }
+
+    assert_empty unused, "These entries of OUTSIDE_ALLOWLIST are not referenced any more: remove them"
+  end
+
   test "the scan sees what it looks for" do
+    assert_equal [ "Runners::Core::Allocation" ], strip("Runners::Core::Allocation.acquire!(s)").scan(OUTSIDE_REFERENCE).map(&:first)
+    assert_equal [ "Runners::Interface" ], strip("::Runners::Interface.x").scan(OUTSIDE_REFERENCE).map(&:first)
+    assert_empty strip("Web::Company::Runners::MachinesController").scan(OUTSIDE_REFERENCE)
+
     assert_match(/\bCore::/, strip(%(x = Core::Allocation.acquire!(s) # "Core::" in a comment)))
     assert_no_match(/\bCore::/, strip(%(log("[Runners::Core::Allocation]") # Core::Allocation)))
   end
@@ -116,6 +163,13 @@ class Runners::LayeringTest < ActiveSupport::TestCase
 
   def strip(line)
     line.gsub(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/, '""').sub(/#.*/, "")
+  end
+
+  # A `Runners::` constant, not one inside another namespace (`Web::Company::Runners::…`).
+  OUTSIDE_REFERENCE = /(?<!\w::)(?<!\w)(Runners(?:::[A-Z]\w*)+)/
+
+  def public_reference?(name)
+    PUBLIC_MODULES.include?(name.split("::")[1]) || OUTSIDE_ALLOWLIST.keys.any? { |allowed| name == allowed || name.start_with?("#{allowed}::") }
   end
 
   def relative(path) = Pathname(path).relative_path_from(Rails.root).to_s

@@ -14,7 +14,7 @@ module RunnerGateway
     # 2. passes only an allow-listed route, method and path
     #    (Runners::Infrastructure::Gateway::Proxy::ROUTES), else `404 route_not_allowed`;
     # 3. checks that the session key in the forwarded request belongs to the
-    #    session that holds this environment now (Runners::Infrastructure::Gateway::Proxy.holder), else
+    #    session that holds this environment now (Runners::Interface.proxy_holder), else
     #    `403 session_not_on_environment`;
     # 4. forwards the request unchanged, plus `X-Aixle-Runner-Environment`, to
     #    the internal endpoint over HTTP, and streams the answer back as it
@@ -71,7 +71,7 @@ module RunnerGateway
       # The route comes from the path alone: `params` would parse the agent's
       # body, which is not the gateway's.
       def forward
-        route = Runners::Infrastructure::Gateway::Proxy.route(request.path_parameters[:route])
+        route = Runners::Interface.proxy_route(request.path_parameters[:route])
         below = route && below_route(route)
         unless route&.allows?(request.request_method, below)
           return refuse(:not_found, "route_not_allowed",
@@ -84,7 +84,7 @@ module RunnerGateway
                         "The request carries no key of the session this machine runs now.")
         end
 
-        stream(Runners::Infrastructure::Gateway::Proxy.upstream_url(route, below, request.query_string), environment)
+        stream(Runners::Interface.proxy_upstream_url(route, below, request.query_string), environment)
       end
 
       private
@@ -92,8 +92,8 @@ module RunnerGateway
       # The service takes values, not the request: the session id and the
       # route's key are read from the headers here.
       def session_holder(route, environment)
-        header = Runners::Infrastructure::Gateway::Proxy.key_header(route)
-        Runners::Infrastructure::Gateway::Proxy.holder(route, environment,
+        header = Runners::Interface.proxy_key_header(route)
+        Runners::Interface.proxy_holder(route, environment,
                               session_id: request.headers["X-Session-Id"],
                               key: header && request.headers[header])
       end
@@ -120,7 +120,7 @@ module RunnerGateway
 
         # The forward may stream for up to READ_TIMEOUT and needs no database:
         # the connection goes back to the pool for it, as the ops long-poll
-        # does (Runners::Infrastructure::Operations::Queue.poll).
+        # does (Runners::Interface.poll_operations).
         ActiveRecord::Base.connection_pool.release_connection
         Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
                                             open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT) do |http|

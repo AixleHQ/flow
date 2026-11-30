@@ -156,6 +156,27 @@ module Runners
     # waits for an operation.
     def settle_abandoned!(_environment_id) = raise(NotImplementedError)
 
+    # -- What follows a change of state (the same for every type) -----------------
+
+    # What follows a state change that may have taken the environment out of service,
+    # run by the core method that made it, after its transaction: the teardown of an
+    # environment that is `tearing_down` (its IO, idempotent), then the relay is told
+    # if the hold changed from `held_before` (the id of the session that held it
+    # before the change, or nil). The one place this sequence is written.
+    def finish_leaving!(environment, held_before)
+      teardown!(environment) if RunnerEnvironment.tearing_down.exists?(environment.id)
+      Infrastructure::Relay::Signals.hold_changed(environment.id, held_before)
+    end
+
+    # The session stops holding its environment, if it holds one, and the relay is told:
+    # for a session that failed while its environment is away for good (a runner that
+    # was revoked or deleted). Answers whether it held one.
+    def let_go!(session)
+      environment_id = Infrastructure::Store::Environments.let_go!(session)
+      Infrastructure::Relay::Signals.machine_session(environment_id, nil) if environment_id
+      environment_id.present?
+    end
+
     private
 
     # A live session of an environment whose registration ended fails with a message

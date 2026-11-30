@@ -54,7 +54,7 @@ class Runner < ApplicationRecord
   # The company's own runners, visible to every project: not a project's.
   scope :company_level, -> { where(project_id: nil) }
   # Not disabled, revoked or deleted: the runners whose health is checked
-  # (Runners::Core::Management.check_health!).
+  # (Runners::Interface.check_health!).
   scope :live, -> { not_deleted.where(status: RunnerStateMachine::HEALTH_STATES.map(&:to_s)) }
   # Neither revoked nor deleted: the runners a machine may still talk to.
   # `retired?` is the same question for one record.
@@ -73,6 +73,12 @@ class Runner < ApplicationRecord
   # Who runs the machines a session's credential goes to (§3.2, §11).
   def operated_by
     project ? "#{company.name}/#{project.name}" : company.name
+  end
+
+  # How many environments of the runner may exist at once (not counting `gone` ones):
+  # `max_environments`, or `max_concurrency` when that is not set.
+  def environment_limit
+    max_environments || max_concurrency
   end
 
   private

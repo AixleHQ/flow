@@ -5,5 +5,5 @@
 # After initialization because Runners::Infrastructure::Gateway::Release lives in app/ and is not
 # autoloadable from an initializer.
 Rails.application.config.after_initialize do
-  Runners::Infrastructure::Gateway::Release.pins
+  Runners::Interface.validate_release_pins!
 end

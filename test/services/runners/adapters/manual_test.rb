@@ -246,4 +246,44 @@ class Runners::Adapters::ManualTest < ActiveSupport::TestCase
     health = Runners::Adapters::Manual.new.check_health(runner, now: now)
     [ health.status, health.reason ]
   end
+
+  # == what follows a change of state: the same for every type ==
+
+  test "finish_leaving! tells the relay when the hold changed, and does not tear down an environment that is not tearing_down" do
+    runner = create(:runner, :manual)
+    machine = create(:runner_environment, runner: runner)
+    holder = create(:runner_session, :holding, environment: machine)
+    adapter = Runners::Adapters::Manual.new
+    adapter.expects(:teardown!).never
+
+    Runners::Infrastructure::Relay::Signals.expects(:machine_session).with(machine.id, nil).once
+    machine.update!(current_session_id: nil)
+    adapter.finish_leaving!(machine, holder.id)
+
+    Runners::Infrastructure::Relay::Signals.expects(:machine_session).never
+    adapter.finish_leaving!(machine, nil)
+  end
+
+  test "finish_leaving! tears down an environment that is tearing_down, then tells the relay" do
+    machine = create(:runner_environment, runner: create(:runner, :manual), state: "tearing_down")
+    adapter = Runners::Adapters::Manual.new
+    order = sequence("leaving")
+    adapter.expects(:teardown!).with(machine).in_sequence(order)
+    Runners::Infrastructure::Relay::Signals.expects(:hold_changed).with(machine.id, nil).in_sequence(order)
+
+    adapter.finish_leaving!(machine, nil)
+  end
+
+  test "let_go! frees the machine the session holds and tells the relay; a session that holds none sends nothing" do
+    machine = create(:runner_environment, runner: create(:runner, :manual))
+    holder = create(:runner_session, :holding, environment: machine)
+    other = create(:runner_session, environment: machine, runner_environment: nil)
+    adapter = Runners::Adapters::Manual.new
+
+    Runners::Infrastructure::Relay::Signals.expects(:machine_session).with(machine.id, nil).once
+
+    assert_not adapter.let_go!(other)
+    assert adapter.let_go!(holder)
+    assert_nil machine.reload.current_session_id
+  end
 end

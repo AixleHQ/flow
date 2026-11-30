@@ -16,7 +16,7 @@ module RunnerMachineReturn
   def revoke_machine(runner)
     machine = runner.environments.find(params[:id])
     name = machine.label
-    if Runners::Core::Registration.end_registration!(machine, ended_by: RunnerEnvironmentStateMachine::REVOKED)
+    if Runners::Interface.revoke!(machine)
       { notice: "#{name} is revoked. Its credentials stopped working; remove what is left on the machine yourself." }
     else
       { alert: "#{name} is already gone." }

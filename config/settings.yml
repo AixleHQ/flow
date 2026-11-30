@@ -758,7 +758,7 @@ runners:
   # platform has turned the tunnel on for the machine. A session takes five
   # consecutive ports of the machine, base + (session id mod 1000) * 8 + 0..4, so
   # the range is base...base + 8000. It must stay clear of the proxy's host ports
-  # above and of the agent image's own ports (Runners::Infrastructure::Relay::Tunnel.settings_problems).
+  # above and of the agent image's own ports (Runners::Interface.tunnel_settings_problems).
   tunnel:
     host_port_base: <%= ENV['RUNNERS_TUNNEL_HOST_PORT_BASE'] || 30_000 %>
   # The interactive tunnel's relay (docs/design/agent-runtimes/runner-relay.md §2.2,

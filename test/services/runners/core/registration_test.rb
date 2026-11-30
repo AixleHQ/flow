@@ -75,7 +75,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
       runner_version: "1.4.0", protocol_version: "1"
     )
 
-    Runners::Core::Registration.end_registration!(environment)
+    Runners::Core::Registration.unregister!(environment)
 
     assert environment.reload.gone?
     assert environment.credentials.all?(&:revoked?)
@@ -91,15 +91,21 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
       runner_version: "1.4.0", protocol_version: "1"
     ).environment
 
-    Runners::Core::Registration.end_registration!(left)
-    assert Runners::Core::Registration.end_registration!(revoked, ended_by: RunnerEnvironmentStateMachine::REVOKED)
+    Runners::Core::Registration.unregister!(left)
+    assert Runners::Core::Registration.revoke!(revoked)
 
     assert_equal "unregistered", left.reload.state_reason
     assert_equal "revoked", revoked.reload.state_reason
     assert_equal %w[gone gone], [ left.display_state, revoked.display_state ]
 
-    Runners::Core::Registration.end_registration!(revoked)
+    Runners::Core::Registration.unregister!(revoked)
     assert_equal "revoked", revoked.reload.state_reason, "a second unregister keeps how the machine left"
+  end
+
+  test "end_registration! is not a public method: a caller revokes or unregisters" do
+    assert_not Runners::Core::Registration.respond_to?(:end_registration!)
+    assert Runners::Core::Registration.respond_to?(:revoke!)
+    assert Runners::Core::Registration.respond_to?(:unregister!)
   end
 
   # == registering into a row the platform created (runner-coder.md §8.4) ==
@@ -188,7 +194,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
     environment = register.environment
     Runners::Core::Registration.revoke_runner!(@runner)
 
-    assert_not Runners::Core::Registration.end_registration!(environment.reload, ended_by: RunnerEnvironmentStateMachine::REVOKED), "the runner's revoke already ended it"
+    assert_not Runners::Core::Registration.revoke!(environment.reload), "the runner's revoke already ended it"
     assert_equal "revoked", environment.state_reason
     assert environment.gone?
   end
@@ -198,7 +204,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
     session = create(:runner_session, environment: environment, runner_environment: nil)
     Runners::Core::Allocation.acquire!(session)
 
-    assert Runners::Core::Registration.end_registration!(environment, ended_by: RunnerEnvironmentStateMachine::REVOKED)
+    assert Runners::Core::Registration.revoke!(environment)
 
     assert environment.reload.gone?
     assert_nil environment.current_session_id
@@ -213,7 +219,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
     session = create(:runner_session, environment: environment, runner_environment: nil)
     Runners::Core::Allocation.acquire!(session)
 
-    assert Runners::Core::Registration.end_registration!(environment, ended_by: RunnerEnvironmentStateMachine::REVOKED)
+    assert Runners::Core::Registration.revoke!(environment)
 
     assert_equal "gone", environment.reload.state, "torn down by its adapter"
     assert_nil Runners::Infrastructure::Credentials::Tokens.usable(pair.access_token, kind: :access)

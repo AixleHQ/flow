@@ -18,8 +18,6 @@ module Runners
       Result = Data.define(:environment, :pair)
       CheckInResult = Data.define(:environment, :config, :update)
 
-      # One platform's binary: where the platform serves it and its digest.
-      Binary = Data.define(:platform, :url, :sha256)
       # "Add machine": the token, shown once, and what the install instructions need.
       Issued = Data.define(:token, :expires_at, :gateway_url, :version, :binaries)
 
@@ -27,12 +25,6 @@ module Runners
       REPORTED = %w[os arch facts].freeze
 
       module_function
-
-      # This platform's own canonical URL (the one the app's mailers and integrations
-      # use): what the instructions and the install script send the live token to.
-      def gateway_url
-        "#{Settings.protocol}://#{Settings.domain}"
-      end
 
       # "Add machine" on a runner's page (DESIGN.md §6.3): a single-use registration
       # token and what the operator's copy-paste sequence needs around it, the
@@ -42,7 +34,7 @@ module Runners
       # release is checked first, so no token is minted for a request that is refused.
       def issue_token!(runner, gateway_url:, created_by: nil)
         version = Infrastructure::Gateway::Release.pins.recommended_version&.to_s
-        binaries = version ? binaries_for(version, gateway_url) : []
+        binaries = version ? Infrastructure::Gateway::Platform.binaries_for(version, gateway_url) : []
         if binaries.empty?
           raise Infrastructure::Credentials::Refused.new("no_runner_release", "The platform recommends no runner version to install.")
         end
@@ -141,22 +133,9 @@ module Runners
 
         # The answer returns the row's state and Release.update_for reads its hold.
         environment.reload
-        if failed
-          adapter.teardown!(environment)
-          Infrastructure::Relay::Signals.hold_changed(environment.id, held_before)
-        end
-        CheckInResult.new(environment: environment, config: config,
+        adapter.finish_leaving!(environment, held_before) if failed
+        CheckInResult.new(environment: environment, config: Infrastructure::Gateway::Platform.config,
                           update: Infrastructure::Gateway::Release.update_for(environment, runner_version: runner_version))
-      end
-
-      # What the platform tells a runner about its limits. It is for the runner's log:
-      # each upload slot of an op carries the `max_bytes` that binds that upload
-      # (Gateway::ResultUploads). `tunnel` is there only when the platform offers the
-      # interactive tunnel (Relay::TunnelTicket.config): it tells the runner when to
-      # connect to the relay.
-      def config
-        { "upload_max_bytes" => Infrastructure::Gateway::ResultUploads.limit,
-          "tunnel" => Infrastructure::Relay::TunnelTicket.config }.compact
       end
 
       # `POST /runner/v1/token` (DESIGN.md §6.2, §9.2): the refresh token is spent on a
@@ -179,8 +158,7 @@ module Runners
         end
 
         if result.reuse_detected?
-          adapter.teardown!(result.environment)
-          Infrastructure::Relay::Signals.hold_changed(result.environment.id, held_before)
+          adapter.finish_leaving!(result.environment, held_before)
           raise Infrastructure::Credentials::Refused.new(
             "credential_reuse_detected", "This refresh token was already used; the machine's credentials are revoked."
           )
@@ -190,19 +168,18 @@ module Runners
         result.pair
       end
 
-      # What `aixle-runner unregister` does, and what a Revoke of the machine does
-      # (DESIGN.md §9.3): the environment's registration ends, through its adapter
-      # (`Adapter#end_registration!`, runner-coder.md §6.1), whatever its type, and then
-      # what leaving takes, its teardown and the relay's signals. `ended_by` is how the
-      # message to a live session says the machine left: `aixle-runner unregister` from
-      # the machine, or a Revoke on the runner page. False for an environment that is
-      # already `gone`, which has nothing left to end.
-      def end_registration!(environment, ended_by: RunnerEnvironmentStateMachine::UNREGISTERED)
-        Infrastructure::Store::Transactions.none_open!("Core::Registration.end_registration!")
-        return false if RunnerEnvironment.gone.exists?(environment.id)
+      # A Revoke of one machine on the runner page (DESIGN.md §9.3): its registration ends
+      # as revoked, and then what leaving takes. False for an environment that is
+      # already `gone`, which has nothing left to end. See #end_registration!.
+      def revoke!(environment)
+        end_registration!(environment, RunnerEnvironmentStateMachine::REVOKED)
+      end
 
-        end_one!(Adapter.for(environment.runner), environment, ended_by)
-        true
+      # What `aixle-runner unregister` does: the machine's own registration ends, with
+      # the same steps as a Revoke and the message to a live session that says the machine
+      # unregistered. False for an environment that is already `gone`.
+      def unregister!(environment)
+        end_registration!(environment, RunnerEnvironmentStateMachine::UNREGISTERED)
       end
 
       # A runner's Revoke (DESIGN.md §9.3). The first step is one transaction: the runner
@@ -257,24 +234,25 @@ module Runners
       end
       private_class_method :adapter_for_registration
 
-      # The binaries the platform serves for `version`, from its own release endpoint
-      # (GET /runner/v1/releases/:version/:platform), which redirects to the release asset.
-      def binaries_for(version, gateway_url)
-        Infrastructure::Gateway::Release::PLATFORMS.filter_map do |platform|
-          pinned = Infrastructure::Gateway::Release.binary(version, platform)
-          pinned && Binary.new(platform: platform, sha256: pinned.sha256,
-                               url: "#{gateway_url}/runner/v1/releases/#{ERB::Util.url_encode(version)}/#{platform}")
-        end
+      # The environment's registration ends through its adapter (`Adapter#end_registration!`,
+      # runner-coder.md §6.1), whatever its type, and then what leaving takes. `ended_by` is
+      # how the message to a live session says the machine left.
+      def end_registration!(environment, ended_by)
+        Infrastructure::Store::Transactions.none_open!("Core::Registration.end_registration!")
+        return false if RunnerEnvironment.gone.exists?(environment.id)
+
+        end_one!(Adapter.for(environment.runner), environment, ended_by)
+        true
       end
-      private_class_method :binaries_for
+      private_class_method :end_registration!
 
       # One environment's registration ends through its adapter, then what leaving
-      # takes: its teardown, and the relay is told its hold went (if it held a session)
-      # and that it was revoked.
+      # takes: its teardown and the relay's signal for a hold that went, and the relay is
+      # told that the machine was revoked.
       def end_one!(adapter, environment, ended_by)
-        held = adapter.end_registration!(environment, ended_by: ended_by)
-        adapter.teardown!(environment)
-        Infrastructure::Relay::Signals.machine_session(environment.id, nil) if held
+        held_before = Infrastructure::Store::Environments.holder_id(environment)
+        adapter.end_registration!(environment, ended_by: ended_by)
+        adapter.finish_leaving!(environment, held_before)
         Infrastructure::Relay::Signals.machine_revoked(environment.id)
       end
       private_class_method :end_one!
@@ -326,10 +304,7 @@ module Runners
       private_class_method :end_environments!
 
       def end_session(runner, session, running:)
-        if running
-          let_go_id = Infrastructure::Store::Environments.let_go!(session)
-          Infrastructure::Relay::Signals.machine_session(let_go_id, nil) if let_go_id
-        end
+        Adapter.for(runner).let_go!(session) if running
         # A compare-and-set: a session that finished or was cancelled meanwhile keeps its outcome.
         Sessions::Lifecycle.fail_if(session, error_message: retired_message(runner, session, running))
       end

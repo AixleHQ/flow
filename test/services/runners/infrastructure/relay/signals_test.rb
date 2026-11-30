@@ -89,7 +89,7 @@ class Runners::Infrastructure::Relay::SignalsTest < ActiveSupport::TestCase
     @machine.update_columns(last_heartbeat_at: 20.minutes.ago)
     put_session_in_state!(session, "ready")
 
-    assert_equal :failed, Runners::Core::Allocation.scan_contact!(session.reload, @machine.reload)
+    assert_equal :failed, Runners::Core::Allocation.scan_contact!(session.reload)
 
     assert_equal [ machine_session(@machine, nil) ], signals.select { |signal| signal["type"] == "machine_session" }
     assert_nil @machine.reload.current_session_id
@@ -106,13 +106,13 @@ class Runners::Infrastructure::Relay::SignalsTest < ActiveSupport::TestCase
   # -- machine_revoked -------------------------------------------------------
 
   test "an unregistered machine sends machine_revoked" do
-    Runners::Core::Registration.end_registration!(@machine)
+    Runners::Core::Registration.unregister!(@machine)
 
     assert_includes signals, { "type" => "machine_revoked", "environment_id" => @machine.id }
   end
 
   test "a Revoke of a machine sends machine_revoked" do
-    assert Runners::Core::Registration.end_registration!(@machine, ended_by: RunnerEnvironmentStateMachine::REVOKED)
+    assert Runners::Core::Registration.revoke!(@machine)
 
     assert_equal [ { "type" => "machine_revoked", "environment_id" => @machine.id } ], signals
   end

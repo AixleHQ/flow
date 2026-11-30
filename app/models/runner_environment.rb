@@ -5,7 +5,7 @@
 # through the runner gateway (§5.2), which creates the row `registered`;
 # unregistering marks it `gone`. A machine whose `env.reset` failed after a
 # session, whose check-in reported missing prerequisites or whose refresh token
-# was reused (Runners::Core::Registration.refresh!) is `failed` (`Adapter#fail!`),
+# was reused (Runners::Interface.refresh!) is `failed` (`Adapter#fail!`),
 # with the reason in `state_reason`, and takes no session. `failed` is final:
 # its credentials stop working, and it leaves by a Revoke (`gone`) and is
 # registered again with Add machine. A session's outcome never fails a machine.
@@ -19,7 +19,7 @@
 # or is torn down.
 #
 # `last_heartbeat_at` is the last time the platform heard from the machine
-# (Runners::Infrastructure::Gateway::Liveness.record!): its polls, and its heartbeats while it runs an
+# (Runners::Interface.record_liveness!): its polls, and its heartbeats while it runs an
 # op (§6.7). An in-service machine heard within ONLINE_WINDOW is online; any
 # other is offline and takes no new session (Runners::Core::Allocation).
 #
@@ -28,7 +28,7 @@
 # machine registered before they were recorded has neither (§12.2).
 #
 # `auto_update` is false for a machine configured with `aixle-runner configure
-# --no-auto-update`: it is never offered an update (Runners::Infrastructure::Gateway::Release.update_for,
+# --no-auto-update`: it is never offered an update (Runners::Interface.update_for,
 # §14.4).
 class RunnerEnvironment < ApplicationRecord
   extend Enumerize

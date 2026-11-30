@@ -15,7 +15,7 @@ module Runners
     #   Runners::Core::Allocation.cleanup_ready?(session, environment)               # RunnerRuntime#cleanup_ready?
     #   Runners::Core::Allocation.stop_first?(environment)                           # whether the cleanup sends `container.stop`
     #   Runners::Core::Allocation.sweep_abandoned!                                   # environments of sessions whose cleanup will never run
-    #   Runners::Core::Allocation.scan_contact!(session, environment)                # the dead-container scan's contact check
+    #   Runners::Core::Allocation.scan_contact!(session)                              # the dead-container scan's contact check
     #
     # An environment is held through runner_environments.current_session_id, set
     # under the environment's row lock, with a unique index, so two sessions never
@@ -65,7 +65,7 @@ module Runners
         adapter = Adapter.for(environment.runner)
         before = Infrastructure::Store::Environments.holder_id(environment)
         adapter.release!(environment, session, context)
-        finish_leaving!(adapter, environment, before)
+        adapter.finish_leaving!(environment, before)
       end
 
       # Whether the session's cleanup can run now: false while any op is still
@@ -109,7 +109,7 @@ module Runners
           before = environment.current_session_id
           outcome = adapter.settle_abandoned!(environment.id)
           counts[outcome] += 1 if counts.key?(outcome)
-          finish_leaving!(adapter, environment, before)
+          adapter.finish_leaving!(environment, before)
         rescue StandardError => e
           counts[:errors] += 1
           Rails.logger.error("[Runners::Core::Allocation] abandoned environment #{environment.id}: #{e.class}: #{e.message}")
@@ -131,8 +131,10 @@ module Runners
       # stops the container, resets the environment and releases the slot. A runner that
       # is revoked or deleted never hears its environments again, so its session lets
       # the environment go when it fails, and the cleanup releases the slot at once.
-      def scan_contact!(session, environment, now: Time.current)
-        return :heard unless Adapter.for(session.runner).observe(environment, now: now) == :unknown
+      def scan_contact!(session, now: Time.current)
+        environment = session.runner_environment
+        adapter = Adapter.for(session.runner)
+        return :heard unless adapter.observe(environment, now: now) == :unknown
         return :waiting unless Infrastructure::Gateway::Liveness.lapsed?(environment, now: now)
 
         session.mark_contact_lost!(now)
@@ -143,10 +145,7 @@ module Runners
           return :waiting
         end
 
-        if session.runner.retired?
-          let_go_id = Infrastructure::Store::Environments.let_go!(session)
-          Infrastructure::Relay::Signals.machine_session(let_go_id, nil) if let_go_id
-        end
+        adapter.let_go!(session) if session.runner.retired?
         :failed
       end
 
@@ -191,9 +190,7 @@ module Runners
       #    delete cannot let the pool grow past its limit.
       # 3. Else the adapter's wait (`manual`: its machines are busy or offline).
       def take!(session)
-        # A savepoint of its own, so a lost race on the hold's unique index
-        # leaves a caller's transaction usable for #take_or_find!'s second look.
-        RunnerEnvironment.transaction(requires_new: true) do
+        RunnerEnvironment.transaction do
           runner = Infrastructure::Store::Locks.runner_for_update!(session.runner_id)
           refuse_retired!(runner, session)
           adapter = Adapter.for(runner)
@@ -216,7 +213,7 @@ module Runners
         attributes = adapter.new_environment(runner)
         adapter.wait_for_environment!(runner, session) if attributes.nil?
 
-        limit = runner.max_environments || runner.max_concurrency
+        limit = runner.environment_limit
         in_use = RunnerEnvironment.where(runner_id: runner.id).not_gone.count
         if in_use >= limit
           raise ContainerRuntime::CapacityError.new(
@@ -238,15 +235,6 @@ module Runners
         raise Errors::NoEnvironment, e.message
       end
       private_class_method :refuse_retired!
-
-      # What follows a state change that may have taken the environment out of
-      # service: the teardown of one that is `tearing_down` (its IO, idempotent), then
-      # the relay is told if the hold went. Runs after the adapter's own transactions.
-      def finish_leaving!(adapter, environment, held_before)
-        adapter.teardown!(environment) if RunnerEnvironment.tearing_down.exists?(environment.id)
-        Infrastructure::Relay::Signals.hold_changed(environment.id, held_before)
-      end
-      private_class_method :finish_leaving!
     end
   end
 end

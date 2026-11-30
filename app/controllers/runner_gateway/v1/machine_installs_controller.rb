@@ -15,12 +15,12 @@ module RunnerGateway
       include PublicRunnerEndpoint
 
       def show
-        version = Runners::Infrastructure::Gateway::Release.pins.recommended_version&.to_s
-        digests = version && Runners::Infrastructure::Gateway::Release.checksums(version)&.binaries
+        version = Runners::Interface.recommended_version&.to_s
+        digests = version && Runners::Interface.release_checksums(version)&.binaries
         return refuse(:not_found, "not_found", "The platform recommends no runner version to install.") if digests.blank?
 
-        render body: Runners::Infrastructure::Gateway::InstallScript.render(version: version,
-                                                          gateway_url: Runners::Core::Registration.gateway_url,
+        render body: Runners::Interface.render_install_script(version: version,
+                                                          gateway_url: Runners::Interface.gateway_url,
                                                           digests: digests),
                content_type: "text/x-shellscript"
       end

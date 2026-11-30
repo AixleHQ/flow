@@ -74,7 +74,7 @@ class WorkflowService
       run.errors.add(:workflow, "has been deleted") if workflow.deleted?
       return run if run.errors.any?
 
-      if runner_picked && (error = Runners::Core::Selection.error(runner_id, project: project))
+      if runner_picked && (error = Runners::Interface.selection_error(runner_id, project: project))
         run.errors.add(:base, error)
         return run
       end
@@ -390,7 +390,7 @@ class WorkflowService
     def fail_on_runner_refusal(run)
       return false if run.runner_id.nil?
 
-      Runners::Core::Selection.resolve!(run)
+      Runners::Interface.resolve_selection!(run)
       false
     rescue Runners::Errors::Refused => e
       failed = run.with_lock do

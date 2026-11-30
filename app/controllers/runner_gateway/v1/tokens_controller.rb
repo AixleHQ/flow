@@ -9,7 +9,7 @@ module RunnerGateway
       before_action { authenticate(:refresh) }
 
       def create
-        pair = Runners::Core::Registration.refresh!(@credential)
+        pair = Runners::Interface.refresh!(@credential)
         record_heartbeat
         render_pair(pair)
       end

@@ -10,7 +10,7 @@ module RunnerGateway
     #
     # The request's body is empty in protocol 1 and is not read. The heartbeat
     # is recorded by the authentication every request of a machine goes through
-    # (Runners::Infrastructure::Gateway::Liveness.record!), so the action has nothing to add.
+    # (Runners::Interface.record_liveness!), so the action has nothing to add.
     class HeartbeatsController < ApplicationController
       before_action { authenticate(:access) }
 

@@ -12,14 +12,14 @@ module Api
         class ChecksController < RunnerRelay::ApplicationController
           def create
             body = request.request_parameters
-            unless Runners::Infrastructure::Gateway::ProtocolSchema.valid?("checks.request", body)
+            unless Runners::Interface.valid_protocol?("checks.request", body)
               return render json: { error: "machines must be a list of {environment_id, session_id}" }, status: :unprocessable_entity
             end
 
             machines = body["machines"].map do |machine|
               { "environment_id" => machine["environment_id"].to_i, "session_id" => machine["session_id"]&.to_i }
             end
-            render json: { machines: Runners::Infrastructure::Relay::Checks.valid(machines) }
+            render json: { machines: Runners::Interface.valid_checks(machines) }
           end
         end
       end

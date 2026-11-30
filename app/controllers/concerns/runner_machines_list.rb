@@ -10,6 +10,6 @@ module RunnerMachinesList
   private
 
   def machines_prop(runner)
-    RunnerMachineResource.new(Runners::Core::Management.list_environments(runner)).to_h
+    RunnerMachineResource.new(Runners::Interface.list_environments(runner)).to_h
   end
 end

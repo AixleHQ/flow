@@ -92,7 +92,7 @@ class Runners::Core::RevocationConcurrencyTest < ActiveSupport::TestCase
     environment = create(:runner_environment, runner: @runner)
     Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment)
 
-    issue_then_revoke { Runners::Core::Registration.end_registration!(RunnerEnvironment.find(environment.id)) }
+    issue_then_revoke { Runners::Core::Registration.unregister!(RunnerEnvironment.find(environment.id)) }
 
     assert environment.reload.gone?
     assert @runner.reload.revoked?
@@ -106,7 +106,7 @@ class Runners::Core::RevocationConcurrencyTest < ActiveSupport::TestCase
     environment = create(:runner_environment, runner: @runner)
     Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment)
 
-    results = revoke_then_issue(-> { Runners::Core::Registration.end_registration!(RunnerEnvironment.find(environment.id)) })
+    results = revoke_then_issue(-> { Runners::Core::Registration.unregister!(RunnerEnvironment.find(environment.id)) })
 
     assert_not results.any?(Runners::Infrastructure::Credentials::Refused), results.inspect
     assert environment.reload.gone?
@@ -117,7 +117,7 @@ class Runners::Core::RevocationConcurrencyTest < ActiveSupport::TestCase
     machines = create_list(:runner_environment, 2, runner: @runner)
     machines.each { |machine| Runners::Infrastructure::Credentials::Tokens.issue_pair!(machine) }
 
-    issue_then_revoke { Runners::Core::Registration.end_registration!(RunnerEnvironment.find(machines.first.id)) }
+    issue_then_revoke { Runners::Core::Registration.unregister!(RunnerEnvironment.find(machines.first.id)) }
 
     assert_equal %w[gone gone], machines.map { |machine| machine.reload.state }
     assert_empty RunnerCredential.where(runner_id: @runner.id).unrevoked

@@ -41,6 +41,6 @@ class RunnerResource < ApplicationResource
   # machines the list loaded (`includes(:environments)`).
   typelize "{ busy: number; total: number } | null"
   attribute :machines do |runner|
-    Runners::Core::Management.machine_counts(runner)
+    Runners::Interface.machine_counts(runner)
   end
 end

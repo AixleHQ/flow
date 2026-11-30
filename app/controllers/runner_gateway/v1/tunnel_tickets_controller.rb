@@ -13,7 +13,7 @@ module RunnerGateway
       before_action { authenticate(:access) }
 
       def create
-        issued = Runners::Infrastructure::Relay::TunnelTicket.issue(environment: @credential.runner_environment)
+        issued = Runners::Interface.issue_tunnel_ticket(environment: @credential.runner_environment)
         response.set_header("Cache-Control", "no-store")
         render json: { ticket: issued.ticket, expires_at: issued.expires_at.iso8601 }
       end

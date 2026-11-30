@@ -323,4 +323,12 @@ class RunnerTest < ActiveSupport::TestCase
 
     assert_nothing_raised { Runner.where(id: runner.id).update_all(name: deleted.name) }
   end
+
+  test "environment_limit is max_environments, or max_concurrency when that is not set" do
+    manual = build(:runner, company: @company, created_by: @user, max_concurrency: 3, max_environments: nil)
+    limited = build(:runner, company: @company, created_by: @user, max_concurrency: 3, max_environments: 5)
+
+    assert_equal 3, manual.environment_limit
+    assert_equal 5, limited.environment_limit
+  end
 end

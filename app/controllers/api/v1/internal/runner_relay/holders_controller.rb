@@ -16,7 +16,7 @@ module Api
             return head :not_found if session.nil?
 
             holder = RunnerEnvironment.held_by(session)
-            render json: Runners::Infrastructure::Relay::Route.describe(session, environment_id: holder&.id).except(:route_token)
+            render json: Runners::Interface.route_for(session, environment_id: holder&.id).except(:route_token)
           end
         end
       end

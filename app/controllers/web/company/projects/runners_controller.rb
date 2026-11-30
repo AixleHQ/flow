@@ -17,7 +17,7 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
   def index
     render inertia: "Projects/Runners/RunnersPage", props: {
       runners: visible_runners.includes(:created_by, :environments).order(:name).map { |runner| RunnerResource.new(runner).to_h },
-      runner_types: Runners::Core::Management.runner_types,
+      runner_types: Runners::Interface.runner_types,
       can_manage: runners_policy.create?
     }
   end
@@ -28,16 +28,16 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
     render inertia: "Projects/Runners/RunnerPage", props: {
       runner: RunnerResource.new(runner).to_h,
       machines: machines_prop(runner),
-      runner_types: Runners::Core::Management.runner_types,
+      runner_types: Runners::Interface.runner_types,
       can_manage: runners_policy.update? && runner.project_id == current_project.id
     }
   end
 
   def create
     runner = current_project.runners.new(company: current_project.company, created_by: current_user)
-    runner.assign_attributes(Runners::Core::Management.form_attributes(params, creating: true))
+    runner.assign_attributes(Runners::Interface.form_attributes(params, creating: true))
 
-    if Runners::Core::Management.save(runner)
+    if Runners::Interface.save_runner(runner)
       redirect_to company_project_runner_path(current_project, runner), notice: "Runner created"
     else
       redirect_to company_project_runners_path(current_project), inertia: { errors: runner.errors }
@@ -46,9 +46,9 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
 
   def update
     runner = own_runners.find(params[:id])
-    runner.assign_attributes(Runners::Core::Management.form_attributes(params, creating: false))
+    runner.assign_attributes(Runners::Interface.form_attributes(params, creating: false))
 
-    if Runners::Core::Management.save(runner)
+    if Runners::Interface.save_runner(runner)
       redirect_to company_project_runner_path(current_project, runner), notice: "Runner updated"
     else
       redirect_to company_project_runner_path(current_project, runner), inertia: { errors: runner.errors }
@@ -58,7 +58,7 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
   # A soft delete that revokes in the same write (§2.5): workflows and past
   # sessions can still name the runner they used.
   def destroy
-    Runners::Core::Registration.delete_runner!(own_runners.find(params[:id]))
+    Runners::Interface.delete_runner!(own_runners.find(params[:id]))
     redirect_to company_project_runners_path(current_project), notice: "Runner deleted"
   end
 
@@ -77,7 +77,7 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
     runner = own_runners.find(params[:id])
     return redirect_to(company_project_runner_path(current_project, runner), alert: "A #{runner.status} runner cannot be revoked") unless runner.may_revoke?
 
-    Runners::Core::Registration.revoke_runner!(runner)
+    Runners::Interface.revoke_runner!(runner)
     redirect_to company_project_runner_path(current_project, runner), notice: "Runner revoked"
   end
 

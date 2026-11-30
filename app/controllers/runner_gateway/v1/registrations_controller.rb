@@ -18,13 +18,13 @@ module RunnerGateway
       # absent.
       def create
         body = request.request_parameters
-        unless Runners::Infrastructure::Gateway::ProtocolSchema.valid?("register.request", body)
+        unless Runners::Interface.valid_protocol?("register.request", body)
           return refuse(:unprocessable_entity, "invalid_registration",
                         "`name` is required and must be a string, `facts` must be an object, " \
                         "`auto_update` true or false, and `os` and `arch` strings of at most 255 characters.")
         end
 
-        result = Runners::Core::Registration.register!(
+        result = Runners::Interface.register!(
           @credential,
           name: body["name"], os: body["os"], arch: body["arch"],
           facts: body.fetch("facts", {}),
@@ -41,7 +41,7 @@ module RunnerGateway
       # the session, which ends at once and has its admission released
       # (Runners::Core::Registration).
       def destroy
-        Runners::Core::Registration.end_registration!(@credential.runner_environment)
+        Runners::Interface.unregister!(@credential.runner_environment)
         head :no_content
       end
     end
