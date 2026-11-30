@@ -1282,7 +1282,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
     t.datetime "updated_at", null: false
     t.index ["kid"], name: "index_oidc_signing_keys_on_kid", unique: true
     t.index ["state"], name: "index_oidc_signing_keys_one_current", unique: true, where: "((state)::text = 'current'::text)"
-    t.check_constraint "state::text = ANY (ARRAY['next'::character varying::text, 'current'::character varying::text, 'retired'::character varying::text])", name: "oidc_signing_keys_state"
+    t.check_constraint "state::text = ANY (ARRAY['next'::character varying, 'current'::character varying, 'retired'::character varying]::text[])", name: "oidc_signing_keys_state"
   end
 
   create_table "operator_actions", force: :cascade do |t|
