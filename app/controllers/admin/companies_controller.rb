@@ -12,7 +12,8 @@ module Admin
 
       if company.save
         notice = update_notice(company, new_trial)
-        redirect_with_invitations(company, notice, fallback: after_resource_updated_path(company))
+        redirect_with_invitations(company, notice, fallback: after_resource_updated_path(company),
+                                                   alert: overcommitment_alert(company))
       else
         render :edit, locals: { page: Administrate::Page::Form.new(dashboard, company) }, status: :unprocessable_entity
       end
@@ -42,13 +43,25 @@ module Admin
     end
 
     # When the form invited anyone, the page that shows who; otherwise `fallback`.
-    def redirect_with_invitations(company, notice, fallback:)
+    def redirect_with_invitations(company, notice, fallback:, alert: nil)
       invitations = invite_members(company)
-      return redirect_to(fallback, notice: notice, status: :see_other) if invitations.empty?
+      return redirect_to(fallback, notice: notice, alert: alert, status: :see_other) if invitations.empty?
 
       messages = invitation_flash(invitations)
       messages[:notice] = [ notice, messages[:notice] ].compact.join(" ")
+      messages[:alert] = [ alert, messages[:alert] ].compact.join(" ").presence
       redirect_to new_admin_company_invitation_path(company), status: :see_other, **messages
+    end
+
+    # Warned, not refused: a downgrade has to apply whatever the projects reserve
+    # (SessionConcurrencyLimit#fits_within_company_limit), and the drain then keeps
+    # the company's number, which leaves nothing for its unreserved projects.
+    def overcommitment_alert(company)
+      row = SessionConcurrencyLimit.overcommitted_companies.find { |entry| entry[:company_id] == company.id }
+      return unless row
+
+      "Its projects reserve #{row[:reserved]} sessions, more than its limit of #{row[:limit]}: " \
+        "projects without a reservation cannot start a session until the reservations are lowered to fit."
     end
 
     # The first admin, and everyone on the invite list, gets the invitation a

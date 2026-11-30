@@ -19,6 +19,10 @@ class Admin::CompanySessionLimitsTest < ActionDispatch::IntegrationTest
     SessionConcurrencyLimit.find_by(scope_type: "Company", scope_id: @company.id)
   end
 
+  def reserved_project
+    create(:project, company: @company, owner: create(:user, company: @company))
+  end
+
   def with_mode(mode)
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: mode))
   end
@@ -179,5 +183,33 @@ class Admin::CompanySessionLimitsTest < ActionDispatch::IntegrationTest
     @company.update!(display_name: "Renamed")
 
     assert_equal 4, limit_row&.max_sessions
+  end
+
+  # A downgrade below the reservations has to go through, but it starves every
+  # project without one, so whoever made it is told on the spot.
+  test "lowering a limit below the project reservations saves it and warns" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: reserved_project, max_sessions: 8)
+
+    patch admin_company_path(@company), params: {
+      company: { name: @company.name, email_domain: @company.email_domain, session_concurrency_limit: "4" }
+    }
+
+    assert_redirected_to admin_company_path(@company)
+    assert_equal 4, limit_row.max_sessions
+    assert_equal "Its projects reserve 8 sessions, more than its limit of 4: projects without a reservation " \
+                 "cannot start a session until the reservations are lowered to fit.", flash[:alert]
+  end
+
+  test "a limit that still covers the project reservations saves without a warning" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: reserved_project, max_sessions: 4)
+
+    patch admin_company_path(@company), params: {
+      company: { name: @company.name, email_domain: @company.email_domain, session_concurrency_limit: "5" }
+    }
+
+    assert_equal 5, limit_row.max_sessions
+    assert_nil flash[:alert]
   end
 end

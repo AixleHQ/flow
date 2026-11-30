@@ -129,7 +129,7 @@ class TriggerEngine
       end
 
       matched = TriggerBinding.for_event(event).select { |b| b.matches?(event.data) }
-      if matched.empty? && Chat.event?(event)
+      if matched.empty? && Chat.message?(event)
         Chat.answer_help(event)
         return []
       end

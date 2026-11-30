@@ -144,7 +144,7 @@ module ProjectMove
     end
 
     def chat_bindings
-      @chat_bindings ||= TriggerBinding.where(project: project, event_type: Chat::EVENT_TYPE).order(:id).to_a
+      @chat_bindings ||= TriggerBinding.where(project: project, event_type: Chat::EVENT_TYPES).order(:id).to_a
     end
 
     # Company assets the project's workflows point at. The target cannot see them,

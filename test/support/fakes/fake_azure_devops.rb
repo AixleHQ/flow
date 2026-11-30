@@ -132,20 +132,28 @@ module FakeAzureDevops
       description: "body", reviewers: [], work_items: []
     }.freeze
 
-    def initialize(integration = nil, pull_request: DEFAULT_PR, error: nil, completed: true)
+    DEFAULT_CHANGES = [ { path: "/app/x.rb", change_type: "edit" } ].freeze
+    DEFAULT_THREADS = [ { id: 1, status: "active", comments: [ { id: 1, author: "Ada", content: "why?" } ] } ].freeze
+
+    def initialize(integration = nil, pull_request: DEFAULT_PR, error: nil, completed: true,
+                   changes: DEFAULT_CHANGES, threads: DEFAULT_THREADS)
       @integration = integration
       @pull_request = pull_request
       @error = error
       @completed = completed
+      @changes = changes
+      @threads = threads
       @calls = []
     end
 
-    def list(repository, state: "active", limit: 50, skip: 0)
+    def list(repository, state: "active", source_branch: nil, limit: 50, skip: 0)
       authorize!(:"repositories.read")
-      record(:list, repository: repository, state: state, limit: limit, skip: skip)
+      record(:list, repository: repository, state: state, source_branch: source_branch, limit: limit, skip: skip)
       raise @error if @error
 
-      { pull_requests: [ @pull_request ], has_more: false }
+      listed = (state == "all" || @pull_request[:status] == state) &&
+               (source_branch.nil? || @pull_request[:source_branch] == source_branch)
+      { pull_requests: listed ? [ answer(repository) ] : [], has_more: false }
     end
 
     def get(repository, pull_request_id)
@@ -153,13 +161,21 @@ module FakeAzureDevops
       record(:get, repository: repository, pull_request_id: pull_request_id)
       raise @error if @error
 
-      @pull_request
+      answer(repository)
     end
 
     # Override what a read answers, for callers that branch on provider state —
     # completion skips its write when the pull request has already landed.
-    def stub_pull_request(_id, **attrs)
-      @pull_request = @pull_request.merge(attrs)
+    def stub_pull_request(id, **attrs)
+      @pull_request = @pull_request.merge(id: id.to_i, **attrs)
+    end
+
+    def own_identity
+      authorize!(:"pull_requests.write")
+      record(:own_identity)
+      raise @error if @error
+
+      { id: "aixle-identity", name: "Aixle" }
     end
 
     def changes(repository, pull_request_id, iteration: nil, limit: 50, skip: 0)
@@ -167,7 +183,7 @@ module FakeAzureDevops
       record(:changes, repository: repository, pull_request_id: pull_request_id, iteration: iteration)
       raise @error if @error
 
-      { iteration: iteration || 2, changes: [ { path: "/app/x.rb", change_type: "edit" } ],
+      { iteration: iteration || 2, changes: @changes,
         diff_available: false, note: "File metadata only — Azure does not return a textual patch here." }
     end
 
@@ -177,8 +193,8 @@ module FakeAzureDevops
                       title: title, description: description, draft: draft)
       raise @error if @error
 
-      @pull_request.merge(source_branch: source_branch, target_branch: target_branch,
-                          title: title, is_draft: draft)
+      answer(repository).merge(source_branch: source_branch, target_branch: target_branch,
+                               title: title, is_draft: draft, description: description)
     end
 
     def update(repository, pull_request_id, attributes)
@@ -186,7 +202,11 @@ module FakeAzureDevops
       record(:update, repository: repository, pull_request_id: pull_request_id, attributes: attributes)
       raise @error if @error
 
-      @pull_request.merge(attributes)
+      @pull_request = @pull_request.merge(
+        { title: attributes[:title], description: attributes[:description], is_draft: attributes[:draft],
+          target_branch: attributes[:target_branch], status: attributes[:status] }.compact
+      )
+      answer(repository)
     end
 
     def list_threads(repository, pull_request_id, limit: 50)
@@ -194,8 +214,7 @@ module FakeAzureDevops
       record(:list_threads, repository: repository, pull_request_id: pull_request_id)
       raise @error if @error
 
-      { threads: [ { id: 1, status: "active", comments: [ { id: 1, author: "Ada", content: "why?" } ] } ],
-        has_more: false }
+      { threads: @threads, has_more: false }
     end
 
     def create_thread(repository, pull_request_id, content:, file_path: nil, right_line: nil, iteration: nil)
@@ -258,9 +277,9 @@ module FakeAzureDevops
     # The real adapter refuses an unknown strategy and a blank commit before it
     # sends anything, and reports acceptance rather than a merge until a re-read
     # confirms. Both behaviours are reproduced, because callers branch on them.
-    def complete(repository, pull_request_id, expected_commit:, merge_strategy: "squash",
+    def complete(repository, pull_request_id, expected_commit:, merge_strategy: nil,
                  delete_source_branch: false, commit_message: nil)
-      unless AzureDevops::PullRequestService::MERGE_STRATEGIES.include?(merge_strategy.to_s)
+      if merge_strategy.present? && !AzureDevops::PullRequestService::MERGE_STRATEGIES.include?(merge_strategy.to_s)
         raise AzureDevops::ValidationFailed, "merge_strategy must be one of …"
       end
       if expected_commit.blank?
@@ -274,7 +293,7 @@ module FakeAzureDevops
       # so `calls_to(:complete)` stays the honest question "did we try to
       # merge", which is what the guard tests assert on.
       if @pull_request[:status] == "completed"
-        return @pull_request.merge(completed: true, already_completed: true)
+        return answer(repository).merge(completed: true, already_completed: true)
       end
 
       # Mirrors the real adapter's guard. Azure does not enforce the expected
@@ -294,15 +313,23 @@ module FakeAzureDevops
       raise @error if @error
 
       if @completed
-        @pull_request.merge(status: "completed", completed: true)
+        answer(repository).merge(status: "completed", completed: true)
       else
-        @pull_request.merge(completed: false, pending: true,
-                            note: "Azure accepted the completion but the pull request has not finished merging.")
+        answer(repository).merge(completed: false, pending: true,
+                                 note: "Azure accepted the completion but the pull request has not finished merging.")
       end
     end
 
     def artifact_id(repository, pull_request_id)
       "vstfs:///Git/PullRequestId/#{repository.external_project_id}%2F#{repository.external_id}%2F#{pull_request_id}"
+    end
+
+    private
+
+    # The real adapter builds `url` from the repository's web address, which is
+    # what its clone URL is on Azure.
+    def answer(repository)
+      @pull_request.reverse_merge(url: "#{repository.clone_url}/pullrequest/#{@pull_request[:id]}")
     end
   end
 

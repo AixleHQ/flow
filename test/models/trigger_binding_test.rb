@@ -171,6 +171,36 @@ class TriggerBindingTest < ActiveSupport::TestCase
     assert binding.valid?
   end
 
+  test "a button trigger names its button and listens in Slack only" do
+    binding = build(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
+                                      event_type: Chat::ACTION_EVENT_TYPE, enabled: false)
+
+    assert_not binding.valid?
+    assert_includes binding.errors[:filter_predicate], "must name the button: set action.id to the button's action_id"
+    binding.filter_predicate = { "provider" => "slack", "action.id" => { "op" => "starts_with", "value" => "review_" } }
+    assert binding.valid?, binding.errors.full_messages.to_sentence
+    binding.filter_predicate = { "provider" => "teams", "action.id" => "review_approve" }
+    assert_not binding.valid?
+    assert_includes binding.errors[:filter_predicate], "can't listen for button clicks in Microsoft Teams yet — only in Slack"
+  end
+
+  test "a button trigger matches its button, and by default only a clicker linked to someone who can open the project" do
+    binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
+                                       event_type: Chat::ACTION_EVENT_TYPE,
+                                       filter_predicate: { "action.id" => "review_approve", "action.value" => { "op" => "contains", "value" => "pr=" } })
+    outsider = create(:user, :with_company)
+    click = { "provider" => "slack", "action" => { "id" => "review_approve", "value" => "pr=42" } }
+
+    assert binding.matches?(click.merge("aixle_user_id" => @user.id))
+    assert_not binding.matches?(click.merge("aixle_user_id" => outsider.id))
+    assert_not binding.matches?(click)
+    assert_not binding.matches?(click.merge("aixle_user_id" => @user.id, "action" => { "id" => "review_decline", "value" => "pr=42" }))
+    assert binding.matches_action?(click)
+
+    binding.update!(clickable_by: "anyone")
+    assert binding.matches?(click)
+  end
+
   test "replacing a chat trigger's conditions keeps its messenger" do
     binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user, enabled: false,
                                        event_type: "chat.message", filter_predicate: { "provider" => "teams" })

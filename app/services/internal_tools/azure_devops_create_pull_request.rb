@@ -9,7 +9,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps Create Pull Request"
-      description "Open a pull request in an attached Azure Repos repository. Push the source branch first — Azure rejects a PR whose source ref does not exist. Created as a DRAFT unless `draft` is explicitly false. `operation_key` is required and makes the call replay-safe: the same key returns the original result instead of opening a second pull request. Returns JSON: {id, title, url, source_branch, target_branch, is_draft}."
+      description "Deprecated: use pull_request_create, which works on Azure DevOps repositories; this tool will be removed. Open a pull request in an attached Azure Repos repository. Push the source branch first — Azure rejects a PR whose source ref does not exist. Created as a DRAFT unless `draft` is explicitly false. `operation_key` is required and makes the call replay-safe: the same key returns the original result instead of opening a second pull request. Returns JSON: {id, title, url, source_branch, target_branch, is_draft}."
       tags :azure_devops
       requires_integration :azure_devops
       destructive false

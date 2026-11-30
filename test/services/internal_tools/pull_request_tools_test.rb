@@ -310,7 +310,7 @@ class InternalTools::PullRequestToolsTest < ActiveSupport::TestCase
     result = run_tool(InternalTools::PullRequestList, {}, session: session)
 
     assert_equal "repository_required", json(result)["error"]
-    assert_match(/no GitHub, GitLab or Bitbucket repository/, json(result)["message"])
+    assert_match(/no GitHub, GitLab, Bitbucket or Azure DevOps repository/, json(result)["message"])
   end
 
   private

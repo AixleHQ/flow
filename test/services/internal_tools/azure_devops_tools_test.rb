@@ -73,15 +73,15 @@ class InternalTools::AzureDevopsToolsTest < ActiveSupport::TestCase
     assert_match(/No such Azure DevOps connection/, result[:stderr])
   end
 
-  test "a build tool refuses a connection of the project that is not in the session's set" do
+  test "a build tool refuses a connection of the project with no repository in the session" do
     outside = create(:integration, :azure_devops, :active, company: @company, connected_by: @user, project: @project)
 
     result = run_tool(InternalTools::AzureDevopsListBuilds, { integration_id: outside.id })
 
     assert_equal 1, result[:exit_code]
     assert_match(/not_authorized/, result[:stderr])
-    assert_match(/is not attached to this session/, result[:stderr])
-    assert_match(/Attached: #{@integration.id}\./, result[:stderr])
+    assert_match(/has no repository attached to this session/, result[:stderr])
+    assert_match(/Connections here: #{@integration.id}\./, result[:stderr])
   end
 
   test "list_connections lists only the connections in the session's set" do

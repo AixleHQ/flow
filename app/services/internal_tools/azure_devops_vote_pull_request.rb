@@ -9,7 +9,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps Vote On Pull Request"
-      description "Cast or reset this connection's review vote on an Azure Repos pull request. `reviewer_id` is an Azure identity id. Prior reviewer membership is NOT required — Azure adds the identity as a reviewer as part of recording the vote. Voting approve does NOT merge anything — completion is a separate tool and branch policies still apply. Returns the updated reviewer entry."
+      description "Deprecated: use pull_request_review, which works on Azure DevOps repositories; this tool will be removed. Cast or reset this connection's review vote on an Azure Repos pull request. `reviewer_id` is an Azure identity id. Prior reviewer membership is NOT required — Azure adds the identity as a reviewer as part of recording the vote. Voting approve does NOT merge anything — completion is a separate tool and branch policies still apply. Returns the updated reviewer entry."
       tags :azure_devops
       requires_integration :azure_devops
       idempotent

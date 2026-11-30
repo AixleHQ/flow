@@ -33,8 +33,6 @@ module ContextBuilders
       case integration.provider.to_s
       when "coder"
         [ integration.coder_host, ("template #{integration.coder_default_template}" if integration.coder_default_template.present?) ]
-      when "azure_devops"
-        [ integration.azure_organization_slug ]
       when "slack", "teams"
         [ integration.chat_workspace_name ]
       end.to_a.compact.join(", ").presence || "—"

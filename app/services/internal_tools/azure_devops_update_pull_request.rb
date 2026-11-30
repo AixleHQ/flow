@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps Update Pull Request"
-      description "Change an Azure Repos pull request's title, description, or draft state. Completing or merging a pull request is a separate operation and is not available here. Returns the updated pull request as JSON."
+      description "Deprecated: use pull_request_update, which works on Azure DevOps repositories; this tool will be removed. Change an Azure Repos pull request's title, description, or draft state. Completing or merging a pull request is a separate operation and is not available here. Returns the updated pull request as JSON."
       tags :azure_devops
       requires_integration :azure_devops
       idempotent

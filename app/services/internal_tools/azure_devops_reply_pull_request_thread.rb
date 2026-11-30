@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps Reply To Pull Request Thread"
-      description "Reply inside an existing review conversation on an Azure Repos pull request. `thread_id` comes from azure_devops_list_pull_request_threads; replying by comment id is not possible in Azure. `operation_key` is required and makes the call replay-safe. Returns the posted comment as JSON."
+      description "Deprecated: use pull_request_add_comment, which works on Azure DevOps repositories; this tool will be removed. Reply inside an existing review conversation on an Azure Repos pull request. `thread_id` comes from azure_devops_list_pull_request_threads; replying by comment id is not possible in Azure. `operation_key` is required and makes the call replay-safe. Returns the posted comment as JSON."
       tags :azure_devops
       requires_integration :azure_devops
       param :repository_id, type: :integer, description: "Aixle repository id.", required: true

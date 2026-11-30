@@ -52,6 +52,24 @@ class WorkflowTriggers::CreatorTest < ActiveSupport::TestCase
     assert_equal @project, schedule.trigger.project
   end
 
+  test "a chat trigger on a button click keeps its event type, who may click and whether the buttons close" do
+    slack_install = create(:integration, provider: :slack, status: :active, company: @project.company, project: nil)
+    channel = connect_chat_channel(company: @project.company, integration: slack_install)
+    result = create_trigger("chat", chat_provider: "slack", event_type: "chat.action", chat_channel_id: channel.id,
+                                    filter_predicate: { "action.id" => "review_approve" }, clickable_by: "anyone", lock_buttons: false)
+
+    trigger = result.trigger
+    assert_equal [ "chat", "chat.action", "slack", "anyone", false ],
+                 [ result.kind, trigger.event_type, trigger.chat_provider, trigger.clickable_by, trigger.lock_buttons ]
+    assert_equal "lifecycle", trigger.status_reporting
+    assert_equal({ "kind" => "chat", "clickable_by" => "anyone", "lock_buttons" => false },
+                 WorkflowTriggers::Serializer.new.binding(trigger).slice(:kind, :clickable_by, :lock_buttons).stringify_keys)
+    error = assert_raises(WorkflowTriggers::Creator::UnsupportedKindError) do
+      create_trigger("chat", chat_provider: "slack", event_type: "chat.reaction", enabled: false)
+    end
+    assert_match(/chat.message, chat.action/, error.message)
+  end
+
   test "a chat trigger listens to the messenger it names, in its one channel, and follows its runs with a status card" do
     teams = create(:integration, provider: :teams, status: :active, company: @project.company, project: nil)
     channel = connect_chat_channel(company: @project.company, provider: "teams", integration: teams)

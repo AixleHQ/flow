@@ -7,7 +7,9 @@ module InternalTools
     tool do
       display_name "Pull Requests: List Comments"
       description "Read the review comments on a pull request, thread by thread. A comment with `parent_id` is a " \
-                  "reply in that comment's thread; `file_path` and `line` place an inline comment. Returns JSON: " \
+                  "reply in that comment's thread; `file_path` and `line` place an inline comment. On Azure DevOps a " \
+                  "comment id is `<thread id>/<comment id>`, and the thread id is what " \
+                  "azure_devops_update_pull_request_thread takes to resolve or reopen it. Returns JSON: " \
                   "{repository_id, comments: [{id, parent_id, author, body, file_path, line, resolved, created_at}], " \
                   "next_cursor}."
       tags :pull_requests

@@ -46,7 +46,9 @@ class Webhooks::SlackController < ActionController::API
   end
 
   # Interactivity: the "Run workflow" shortcut and its modal's submission
-  # (docs/design/teams-integration.md §21). Slack waits three seconds.
+  # (docs/design/teams-integration.md §21), and clicks on the buttons agents
+  # post (docs/design/chat-button-triggers.md). Slack waits three seconds, so a
+  # click is only stored here; the trigger pipeline handles it after the answer.
   def interactions
     return head :unauthorized unless verified?(request.raw_post)
 
@@ -55,6 +57,9 @@ class Webhooks::SlackController < ActionController::API
     return head :ok if integration.nil?
 
     case payload["type"]
+    when "block_actions"
+      accept_click(payload)
+      head :ok
     when "message_action"
       Slack::RunAction.shortcut(integration, payload) if payload["callback_id"] == Slack::RunAction::CALLBACK
       head :ok
@@ -63,7 +68,7 @@ class Webhooks::SlackController < ActionController::API
 
       render json: Slack::RunAction.submit(integration, payload)
     else
-      head :ok # a link button's click, which opens the browser by itself
+      head :ok
     end
   end
 
@@ -82,6 +87,23 @@ class Webhooks::SlackController < ActionController::API
   end
 
   private
+
+  # Slack delivers a click once and does not retry an answered one; the key
+  # still keeps a replayed request from starting a second run. `response_url`
+  # can post to the channel for half an hour, so it is not kept.
+  def accept_click(payload)
+    endpoint = endpoint_for(payload.dig("team", "id").to_s)
+    action = Array(payload["actions"]).first.to_h
+    return if endpoint.nil? || action["action_ts"].blank?
+
+    key = [ payload.dig("container", "channel_id"), payload.dig("container", "message_ts"), action["action_id"],
+            action["action_ts"], payload.dig("user", "id") ].join(":")
+    received = ReceivedWebhook.create!(webhook_endpoint: endpoint, idempotency_key: "click:#{key}", event_type: "slack",
+                                       status: "received", raw_payload: payload.except("token", "response_url", "trigger_id"))
+    Webhooks::ProcessEventJob.perform_later(received.id)
+  rescue ActiveRecord::RecordNotUnique
+    nil
+  end
 
   def integration_for(team_id)
     install = endpoint_for(team_id)&.chat_install

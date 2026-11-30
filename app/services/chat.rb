@@ -6,6 +6,10 @@
 # whichever messenger it came from.
 module Chat
   EVENT_TYPE = "chat.message"
+  # A click on a button an agent posted (docs/design/chat-button-triggers.md).
+  # It reaches only the project whose run posted the message (Chat::ActionRouter).
+  ACTION_EVENT_TYPE = "chat.action"
+  EVENT_TYPES = [ EVENT_TYPE, ACTION_EVENT_TYPE ].freeze
 
   PROVIDERS = { "slack" => "Chat::SlackProvider", "teams" => "Chat::TeamsProvider" }.freeze
 
@@ -25,7 +29,11 @@ module Chat
 
   module_function
 
-  def event?(event) = event&.event_type.to_s == EVENT_TYPE
+  def event?(event) = EVENT_TYPES.include?(event&.event_type.to_s)
+
+  def message?(event) = event&.event_type.to_s == EVENT_TYPE
+
+  def action?(event) = event&.event_type.to_s == ACTION_EVENT_TYPE
 
   def provider(key)
     PROVIDERS[key.to_s]&.constantize

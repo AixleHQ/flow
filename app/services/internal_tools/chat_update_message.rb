@@ -62,14 +62,19 @@ module InternalTools
       integration, channel, target_error = resolve_slack_target(params[:conversation])
       return target_error if target_error
 
-      foreign = foreign_message(slack_conversation(integration, channel), params[:message_id])
+      conversation = slack_conversation(integration, channel)
+      foreign = foreign_message(conversation, params[:message_id])
       return foreign if foreign
 
       _response, call_error = slack_call do
         Slack::Client.update_message(token: slack_bot_token(integration), channel: channel, ts: params[:message_id].to_s,
                                      text: params[:text].presence, blocks: blocks.presence)
       end
-      call_error || success("Updated #{params[:message_id]} in #{channel}")
+      return call_error if call_error
+
+      remember_message(conversation, params[:message_id])
+      warning = unheard_warning(unheard_buttons(blocks, conversation))
+      success([ "Updated #{params[:message_id]} in #{channel}", warning ].compact.join(". "))
     end
 
     def update_teams

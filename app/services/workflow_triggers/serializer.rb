@@ -9,7 +9,7 @@ module WorkflowTriggers
   class Serializer
     def self.kind(event_type)
       case event_type
-      when Chat::EVENT_TYPE then "chat"
+      when *Chat::EVENT_TYPES then "chat"
       when TriggerBinding::SCHEDULE_EVENT_TYPE then "schedule"
       when /\Awebhook\./ then "webhook"
       when /\Atracker\./ then "tracker"
@@ -75,6 +75,8 @@ module WorkflowTriggers
         schedule_config: binding.schedule_config,
         cooldown_seconds: binding.cooldown_seconds,
         status_reporting: binding.status_reporting.to_s,
+        clickable_by: binding.clickable_by.to_s,
+        lock_buttons: binding.lock_buttons,
         project_tracker_id: binding.project_tracker_id,
         repository_id: binding.repository_id,
         aixle_changes: binding.aixle_changes,

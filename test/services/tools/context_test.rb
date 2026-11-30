@@ -123,6 +123,16 @@ class Tools::ContextTest < ActiveSupport::TestCase
                  "Attach it to the workflow, the step or the session.", message
   end
 
+  test "attach_message sends a provider reached through repositories to its repositories" do
+    create(:integration, :azure_devops, :active, company: @company, project: @project, connected_by: @user)
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+
+    message = Tools::Context.for_session(session).attach_message(:azure_devops)
+
+    assert_equal "The azure_devops integration is not attached to this session. " \
+                 "Attach one of its repositories to the workflow, the step or the session.", message
+  end
+
   test "attach_message is nil without a session, when attached, or when the project has nothing connected" do
     coder = create(:integration, :coder, :active, company: @company, project: @project, connected_by: @user)
     session = create(:terminal_session, :agent_session, user: @user, project: @project)

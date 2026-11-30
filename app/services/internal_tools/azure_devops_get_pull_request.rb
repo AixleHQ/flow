@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps Get Pull Request"
-      description "Read one Azure Repos pull request in full: description, source/target refs, author, draft and merge state, reviewers and linked work items. The list tool truncates descriptions; this one does not. Returns JSON."
+      description "Deprecated: use pull_request_get, which works on Azure DevOps repositories; this tool will be removed. Read one Azure Repos pull request in full: description, source/target refs, author, draft and merge state, reviewers and linked work items. The list tool truncates descriptions; this one does not. Returns JSON."
       tags :azure_devops
       requires_integration :azure_devops
       read_only

@@ -8,10 +8,10 @@ class Integration < ApplicationRecord
   extend Enumerize
 
   # The providers a workflow, a step or a session may attach (docs/design/session-integrations.md
-  # §5.3): the ones whose tools take an integration directly. GitHub, GitLab and Bitbucket are
-  # reached through repositories, trackers through ProjectTracker, AWS through roles, and
-  # Insights has no tools. The one place to extend.
-  ATTACHABLE_PROVIDERS = %w[coder slack teams azure_devops].freeze
+  # §5.3): the ones whose tools take an integration directly. GitHub, GitLab, Bitbucket and
+  # Azure DevOps are reached through repositories, trackers through ProjectTracker, AWS through
+  # roles, and Insights has no tools. The one place to extend.
+  ATTACHABLE_PROVIDERS = %w[coder slack teams].freeze
 
   CONNECTABLE_PROVIDERS = %w[github gitlab bitbucket coder slack azure_devops jira linear youtrack].freeze
 

@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps List Pull Requests"
-      description "List pull requests in an attached Azure Repos repository. `repository_id` is the Aixle repository id from azure_devops_list_connections. Returns JSON: {pull_requests: [{id, title, status, is_draft, source_branch, target_branch, author, merge_status, url}], has_more, next_cursor}. Descriptions are truncated here — use azure_devops_get_pull_request for the full body."
+      description "Deprecated: use pull_request_list, which works on Azure DevOps repositories; this tool will be removed. List pull requests in an attached Azure Repos repository. `repository_id` is the Aixle repository id from azure_devops_list_connections. Returns JSON: {pull_requests: [{id, title, status, is_draft, source_branch, target_branch, author, merge_status, url}], has_more, next_cursor}. Descriptions are truncated here — use azure_devops_get_pull_request for the full body."
       tags :azure_devops
       requires_integration :azure_devops
       read_only
