@@ -43,6 +43,8 @@ class PersonalMCPReadAssetTest < ActionDispatch::IntegrationTest
                                              asset_id: report.id }))
     assert_equal "# Audit\n\n15 findings.\n", read["content"]
     assert_nil read["next_offset"]
+    assert_equal false, read["binary"] # rubocop:disable Minitest/RefuteFalse
+    assert_includes read["download_url"], report.file.id
   end
 
   test "read_asset pages through a large file without splitting a character" do
@@ -60,12 +62,16 @@ class PersonalMCPReadAssetTest < ActionDispatch::IntegrationTest
     assert_nil rest["next_offset"]
   end
 
-  test "read_asset refuses a binary file with its size" do
-    output = run_output("screenshot.png", "\x89PNG\r\n\x1A\n\x00\xFF".b)
+  test "read_asset hands a binary file back as a download link instead of its bytes" do
+    workbook = "PK\x03\x04\x14\x00\x06\x00\x08\x00\x00\x00!\x00\xFF".b
+    output = run_output("budget.xlsx", workbook)
 
     body = call_tool("read_asset", { project_id: @project.id, source: "run", run_id: @run.id, asset_id: output.id })
-    assert tool_error?(body)
-    assert_match(/screenshot.png is binary/, text(body))
+    assert_not tool_error?(body)
+    read = payload(body)
+    assert_equal [ "budget.xlsx", workbook.bytesize, true, nil ], read.values_at("name", "size", "binary", "content")
+    assert_includes read["download_url"], output.file.id
+    assert_equal 15.minutes.to_i, read["download_expires_in_seconds"]
   end
 
   test "read_asset does not reach another project's run output" do

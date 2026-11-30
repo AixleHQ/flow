@@ -67,7 +67,7 @@ describe('AddRepositoryModal', () => {
       expect(router.reload).toHaveBeenCalledWith(
         expect.objectContaining({
           data: { integration_id: '9', repo: azureRepo.fullName, external_id: AZURE_REPO_ID },
-          only: ['available_branches'],
+          only: ['available_branches', 'available_branches_error'],
         }),
       ),
     );
@@ -497,9 +497,43 @@ describe('AddRepositoryModal', () => {
     expect(router.reload).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { integration_id: '7', repo: 'acme/fresh-repo' },
-        only: ['available_branches'],
+        only: ['available_branches', 'available_branches_error'],
       }),
     );
+  });
+
+  // A classic token in an organization that forbids them still lists the repository;
+  // GitHub refuses only once its branches are asked for.
+  it("shows GitHub's reason under the branch field when it refuses the repository", async () => {
+    vi.mocked(router.reload).mockImplementation((opts) => {
+      (opts as { onFinish?: () => void } | undefined)?.onFinish?.();
+    });
+    const refusal = 'GitHub refused access to corp/kb: `corp` forbids access via a personal access token (classic).';
+    renderPage(
+      <AddRepositoryModal
+        opened
+        onClose={vi.fn()}
+        basePath="/projects/1/repositories"
+        existingRepoNames={new Set<string>()}
+      />,
+      {
+        props: {
+          integrations: [integration],
+          availableRepos: [{ fullName: 'corp/kb', defaultBranch: 'main' }],
+          availableBranches: [],
+          availableBranchesError: refusal,
+        },
+      },
+    );
+
+    expect(screen.queryByText(refusal)).not.toBeInTheDocument();
+
+    const repoField = await screen.findByRole('combobox', { name: /repository/i });
+    await waitFor(() => expect(repoField).toBeEnabled());
+    await userEvent.click(repoField);
+    await userEvent.click(await screen.findByRole('option', { name: 'corp/kb' }));
+
+    expect(await screen.findByText(refusal)).toBeInTheDocument();
   });
 
   it('keeps the source-branch field disabled until a repository is chosen', async () => {

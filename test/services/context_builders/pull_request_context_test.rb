@@ -55,7 +55,7 @@ class ContextBuilders::PullRequestContextTest < ActiveSupport::TestCase
     assert_no_match "Its branch is", content
   end
 
-  test "an Azure DevOps run is pointed at Azure's own thread tools" do
+  test "an Azure DevOps run is pointed at the same pull request tools as the other hosts" do
     azure = create(:repository, :azure_devops, scope: @project,
                                                integration: create(:integration, :azure_devops, :active, company: @project.company, project: @project))
     @session.repositories << azure
@@ -63,8 +63,8 @@ class ContextBuilders::PullRequestContextTest < ActiveSupport::TestCase
     content = started_by("repository" => { "id" => azure.id, "full_name" => azure.full_name, "provider" => "azure_devops" },
                          "review" => { "verdict" => "approved" })
 
-    assert_match "azure_devops_list_pull_request_threads` (repository_id #{azure.id}, pull_request_id 12)", content
-    assert_no_match "pull_request_list_comments", content
+    assert_match "`pull_request_list_comments` (repository_id #{azure.id}, pull_request 12)", content
+    assert_no_match "azure_devops_", content
   end
 
   test "a vote with no text quotes nothing, so it carries no warning about quoted text" do

@@ -56,7 +56,7 @@ export interface SessionNewFormProps {
   repositories?: NamedItem[];
   assets?: AssetPickerItem[];
   configItems?: ConfigItemOption[];
-  /** Coder, Slack, Teams and Azure DevOps integrations the session can be given. */
+  /** Coder, Slack and Teams integrations the session can be given. */
   integrations?: IntegrationPicker[];
   /** Preselected: a session gets no integrations unless it is given some. */
   defaultIntegrationIds?: number[];

@@ -45,7 +45,8 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
 
   test "a repository the connection can see but not clone is refused, with what to grant" do
     integration = create(:integration, company: @company, connected_by: @user)
-    fake = FakeGithub::RepositoryService.new(integration, unreadable: [ "acme/app" ])
+    fake = FakeGithub::RepositoryService.new(integration,
+                                             refused: { "acme/app" => "Resource not accessible by personal access token" })
     RepositoryService.stubs(:for).with(integration).returns(fake)
 
     post company_project_repositories_path(@project), params: {
@@ -54,7 +55,51 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
 
     assert_redirected_to company_project_repositories_path(@project)
     assert_nil Repository.find_by(full_name: "acme/app")
-    assert_match(/can see acme\/app but not its contents.*Contents: Read/, Array(session["inertia_errors"][:full_name]).join)
+    assert_match(/cannot read acme\/app.*"Resource not accessible by personal access token".*Contents: Read/,
+                 Array(session["inertia_errors"][:full_name]).join)
+  end
+
+  # A classic token in an organization that forbids classic tokens: the repository is in
+  # the token's list, and GitHub refuses the lookup as well as the clone.
+  test "a repository whose lookup GitHub refuses is not added, and says why" do
+    integration = create(:integration, company: @company, connected_by: @user)
+    reason = "`corp` forbids access via a personal access token (classic)."
+    fake = FakeGithub::RepositoryService.new(integration, refused: { "corp/kb" => reason })
+    RepositoryService.stubs(:for).with(integration).returns(fake)
+
+    post company_project_repositories_path(@project), params: {
+      repository: { full_name: "corp/kb", source_branch: "main", integration_id: integration.id }
+    }
+
+    assert_nil Repository.find_by(full_name: "corp/kb")
+    assert_match(/cannot read corp\/kb.*forbids access via a personal access token \(classic\)/,
+                 Array(session["inertia_errors"][:full_name]).join)
+  end
+
+  test "the branch picker says why GitHub refused to list a repository's branches" do
+    integration = create(:integration, :active, company: @company, connected_by: @user)
+    reason = "`corp` forbids access via a personal access token (classic)."
+    RepositoryService.stubs(:for).with(integration)
+                     .returns(FakeGithub::RepositoryService.new(integration, refused: { "corp/kb" => reason }))
+
+    get company_project_repositories_path(@project, integration_id: integration.id, repo: "corp/kb"),
+        headers: picker_reload("availableBranches,availableBranchesError")
+
+    assert_equal [], response.parsed_body.dig("props", "availableBranches")
+    assert_equal "GitHub refused access to corp/kb: #{reason}", response.parsed_body.dig("props", "availableBranchesError")
+  end
+
+  test "the branch picker carries no error when the branches are listed" do
+    integration = create(:integration, :active, company: @company, connected_by: @user)
+    RepositoryService.stubs(:for).with(integration).returns(FakeGithub::RepositoryService.new(integration))
+
+    get company_project_repositories_path(@project, integration_id: integration.id, repo: "acme/app"),
+        headers: picker_reload("availableBranches,availableBranchesError")
+
+    props = response.parsed_body["props"]
+    assert_equal %w[main develop], props["availableBranches"]
+    assert props.key?("availableBranchesError"), "a cleared error must reach the client, or the last one stays"
+    assert_nil props["availableBranchesError"]
   end
 
   test "a repository added through a connection takes its visibility from the code host" do
@@ -218,5 +263,13 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
 
     delete company_project_repository_path(@project, repo)
     assert_response :redirect
+  end
+
+  private
+
+  # The picker's own request: a partial reload naming the props the way the client sees them.
+  def picker_reload(keys)
+    { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Projects/Repositories/RepositoriesPage",
+      "X-Inertia-Partial-Data" => keys }
   end
 end

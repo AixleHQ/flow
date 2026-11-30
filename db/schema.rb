@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -575,8 +575,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
     t.string "message_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "project_id"
+    t.bigint "workflow_run_id"
+    t.jsonb "decisions", default: {}, null: false
     t.index ["chat_conversation_id", "message_id"], name: "index_chat_messages_on_chat_conversation_id_and_message_id", unique: true
     t.index ["company_id"], name: "index_chat_messages_on_company_id"
+    t.index ["project_id"], name: "index_chat_messages_on_project_id"
   end
 
   create_table "chat_workspaces", force: :cascade do |t|
@@ -2207,6 +2211,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
     t.bigint "chat_conversation_id"
     t.bigint "run_as_team_id"
     t.bigint "repository_id"
+    t.string "clickable_by", default: "project_members", null: false
+    t.boolean "lock_buttons", default: true, null: false
     t.index ["chat_conversation_id"], name: "index_trigger_bindings_on_chat_conversation_id"
     t.index ["created_by_id"], name: "index_trigger_bindings_on_created_by_id"
     t.index ["project_id", "event_type", "enabled"], name: "idx_on_project_id_event_type_enabled_44a9c97a71"
@@ -2619,6 +2625,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_090000) do
   add_foreign_key "chat_identities", "users", on_delete: :cascade
   add_foreign_key "chat_messages", "chat_conversations", on_delete: :cascade
   add_foreign_key "chat_messages", "companies", on_delete: :cascade
+  add_foreign_key "chat_messages", "projects", on_delete: :nullify
+  add_foreign_key "chat_messages", "workflow_runs", on_delete: :nullify
   add_foreign_key "column_transitions", "board_columns", column: "from_column_id", on_delete: :cascade
   add_foreign_key "column_transitions", "board_columns", column: "to_column_id", on_delete: :cascade
   add_foreign_key "column_transitions", "board_tasks", on_delete: :cascade

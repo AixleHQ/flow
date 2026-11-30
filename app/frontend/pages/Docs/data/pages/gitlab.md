@@ -154,8 +154,8 @@ A session gets a repository when its step lists one
 
 ## Merge-request tools
 
-The tools are the same ones GitHub and Bitbucket repositories use, so a workflow
-written for one host runs on the others. They are one group, **Pull requests**,
+The tools are the same ones GitHub, Bitbucket and Azure DevOps repositories use,
+so a workflow written for one host runs on the others. They are one group, **Pull requests**,
 in the tool picker: add it to a workflow's base resources or to a single step as
 you add other tools, and remove it the same way. A session whose workflow does
 not have the group has no `pull_request_*` tools; workflows that existed before

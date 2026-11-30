@@ -98,7 +98,8 @@ A company that connects Microsoft Teams gets:
   `slack_delete_message` are injected into every workflow-step session when Slack is connected.
   They default to the triggering thread (`app/services/internal_tools/slack_*.rb`,
   `concerns/slack_context.rb`). Interactive Block Kit elements are rejected because there is no
-  interactivity endpoint.
+  interactivity endpoint. (Since 2026-11-30 Slack buttons reach button triggers:
+  [chat-button-triggers.md](./chat-button-triggers.md).)
 - **Replies without an agent.**
   - `Slack::HelpResponder` answers `/help` and messages that matched nothing.
   - `Slack::RunFailureNotifier` answers when a run fails and its binding has `notify_on_failure`. It is
@@ -764,7 +765,8 @@ The four tools keep today's Slack behavior and contract, generalized:
   (Adaptive Card JSON ≤ 1.5). A payload for the other provider is rejected with an error naming the right
   argument, never silently dropped.
 - **Interactive elements** (`Action.Submit`, `Action.Execute`) are rejected until phase 2 ships the invoke
-  endpoint. This is the same rule Slack applies to interactive blocks today.
+  endpoint. This was Slack's rule for interactive blocks too, until Slack buttons got button
+  triggers ([chat-button-triggers.md](./chat-button-triggers.md)).
 - **Target:** `conversation` (a registry id, an external id, or a `"Team/Channel"` name), `thread` and
   `new_thread`. Omitting them means the triggering thread. The value is resolved through
   `Chat::TargetResolver` against the conversations of integrations visible to the project.
@@ -1074,7 +1076,9 @@ and failure notices behave in production exactly as before.
 - Slack interactivity (buttons on the status card) through the same port.
 
 As built (§20): the invokes, the message action, `run`, `status` and account linking, for Teams only.
-Gate approval and Slack interactivity are out: nothing in a chat-started run waits for a person yet.
+Gate approval and Slack interactivity are out: nothing in a chat-started run waits for a person yet. Slack
+buttons later got button triggers, which start a new run rather than answer a waiting one
+([chat-button-triggers.md](./chat-button-triggers.md)).
 
 **Phase 3 — reach.**
 - Teams Store listing: Partner Center, publisher verification, attestation, validation fixes.

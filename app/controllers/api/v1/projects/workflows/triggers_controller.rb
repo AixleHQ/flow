@@ -32,6 +32,8 @@ module Api
             render json: serialize_result(result), status: :created
           rescue WorkflowTriggers::Creator::BoardMissingError
             render json: { errors: [ "This project has no board. Create a board before adding a column trigger." ] }, status: :unprocessable_entity
+          rescue WorkflowTriggers::Creator::UnsupportedKindError => e
+            render json: { errors: [ e.message ] }, status: :unprocessable_entity
           rescue ActiveRecord::RecordInvalid => e
             render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
           rescue Temporalio::Error => e
@@ -119,7 +121,7 @@ module Api
             params.require(:trigger).permit(
               :name, :trigger_mode, :enabled, :cooldown_seconds, :status_reporting,
               :subject_policy, :subject_column_id, :subject_title_template, :project_tracker_id, :repository_id, :aixle_changes,
-              :copy_attachments, :chat_channel_id,
+              :copy_attachments, :chat_channel_id, :clickable_by, :lock_buttons,
               filter_predicate: {}, schedule_config: %i[cron timezone]
             )
           end

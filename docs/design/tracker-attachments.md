@@ -59,7 +59,7 @@ Details and sources per provider are in §4. §11 covers the way around GitHub's
 | What | Project and company files, versioned | A board task's attachments, one Shrine file each |
 | Origin | `AssetVersion.source`: `upload workflow github session slack teams` | `author_type`: `human agent system`. No source, external id or checksum |
 | In the container | `input_asset_ids` are copied to `/workspace/assets/<folder>/<name>` | **Not mounted.** `SessionConfigResolver#board_task_asset_ids` returns `[]` |
-| Agent access | `@` references; `read_asset` (text only) | `board_get_task_assets` returns presigned URLs; `board_attach_asset` reads a path in the container |
+| Agent access | `@` references; `read_asset` (text inline, a presigned `download_url` for every file) | `board_get_task_assets` returns presigned URLs; `board_attach_asset` reads a path in the container |
 | Size cap | 1 GB (`AssetFileUploader`) | 1 GB (`TaskAssetUploader`) |
 
 There is no MIME allowlist (files are served from an isolated S3 origin), no checksum and no virus scan.

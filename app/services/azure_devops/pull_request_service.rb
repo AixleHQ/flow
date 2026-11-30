@@ -17,12 +17,13 @@ module AzureDevops
 
     attr_reader :integration
 
-    def list(repository, state: "active", limit: DEFAULT_LIMIT, skip: 0)
+    def list(repository, state: "active", source_branch: nil, limit: DEFAULT_LIMIT, skip: 0)
       client, resolved = client_for(:"repositories.read", project_id: repository.external_project_id)
       payload = client.get(*repo_path(repository), "pullrequests",
                            family: :git, project: resolved.project_id,
                            params: {
                              "searchCriteria.status" => azure_status(state),
+                             "searchCriteria.sourceRefName" => (qualified_ref(source_branch) if source_branch.present?),
                              "$top" => clamp(limit), "$skip" => skip.to_i
                            })
 
@@ -55,7 +56,7 @@ module AzureDevops
                            params: { "$top" => clamp(limit), "$skip" => skip.to_i, "$compareTo" => 0 })
 
       entries = Array(payload["changeEntries"]).map do |entry|
-        { path: entry.dig("item", "path"), change_type: entry["changeType"],
+        { path: entry.dig("item", "path"), original_path: entry["originalPath"], change_type: entry["changeType"],
           is_folder: entry.dig("item", "isFolder"), object_id: entry.dig("item", "objectId") }.compact
       end
 
@@ -95,9 +96,14 @@ module AzureDevops
       body = {
         title: attributes[:title],
         description: attributes[:description],
-        isDraft: attributes[:draft]
+        isDraft: attributes[:draft],
+        targetRefName: (qualified_ref(attributes[:target_branch]) if attributes[:target_branch].present?),
+        status: attributes[:status]
       }.compact
       raise ValidationFailed, "Nothing to update" if body.empty?
+      if body[:status] && !%w[active abandoned].include?(body[:status].to_s)
+        raise ValidationFailed, "status must be active or abandoned"
+      end
 
       pr = client.patch(*repo_path(repository), "pullrequests", pull_request_id.to_s,
                         body: body, family: :git, project: resolved.project_id)
@@ -237,9 +243,11 @@ module AzureDevops
     # blocked.
     MERGE_STRATEGIES = %w[noFastForward squash rebase rebaseMerge].freeze
 
-    def complete(repository, pull_request_id, expected_commit:, merge_strategy: "squash",
+    # Without a `merge_strategy` Azure merges the way the target branch's
+    # policy allows, a merge commit by default.
+    def complete(repository, pull_request_id, expected_commit:, merge_strategy: nil,
                  delete_source_branch: false, commit_message: nil)
-      unless MERGE_STRATEGIES.include?(merge_strategy.to_s)
+      if merge_strategy.present? && !MERGE_STRATEGIES.include?(merge_strategy.to_s)
         raise ValidationFailed, "merge_strategy must be one of #{MERGE_STRATEGIES.join(', ')}"
       end
       raise ValidationFailed, "expected_commit is required to complete a pull request" if expected_commit.blank?
@@ -278,7 +286,7 @@ module AzureDevops
         status: "completed",
         lastMergeSourceCommit: { commitId: expected_commit.to_s },
         completionOptions: {
-          mergeStrategy: merge_strategy.to_s,
+          mergeStrategy: merge_strategy.presence&.to_s,
           deleteSourceBranch: delete_source_branch == true,
           bypassPolicy: false,
           mergeCommitMessage: commit_message.presence
@@ -311,6 +319,16 @@ module AzureDevops
         note: "Azure accepted the completion but the pull request has not finished merging. " \
               "Re-read it rather than completing again — branch policies or a merge conflict may still block it."
       )
+    end
+
+    # Who this connection is to Azure. A vote is cast as an identity, and a
+    # connection can only vote as itself.
+    def own_identity
+      client, = client_for(:"pull_requests.write")
+      user = client.get("_apis", "connectionData", family: :location)["authenticatedUser"].to_h
+      raise IntegrationUnavailable, "Azure did not say which identity this connection is" if user["id"].blank?
+
+      { id: user["id"], name: user["providerDisplayName"].presence || user["customDisplayName"] }.compact
     end
 
     # PR ↔ work item is an artifact relation on the WORK ITEM, added through the
@@ -377,13 +395,13 @@ module AzureDevops
         author: pr.dig("createdBy", "displayName"),
         created_at: pr["creationDate"],
         merge_status: pr["mergeStatus"],
+        last_merge_source_commit: pr.dig("lastMergeSourceCommit", "commitId"),
         url: web_url(pr)
       }
       return base.compact unless full
 
       base.merge(
         description: pr["description"],
-        last_merge_source_commit: pr.dig("lastMergeSourceCommit", "commitId"),
         reviewers: Array(pr["reviewers"]).map { |r| { name: r["displayName"], vote: r["vote"] } },
         work_items: Array(pr["workItemRefs"]).map { |w| w["id"] }
       ).compact

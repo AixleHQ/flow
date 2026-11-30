@@ -43,7 +43,7 @@ export interface CreateOptions {
   defaultAgentRuntime: string | null;
   workflows: WorkflowOption[];
   configItems: ConfigItemOption[];
-  /** Coder, Slack, Teams and Azure DevOps integrations a session can be given. */
+  /** Coder, Slack and Teams integrations a session can be given. */
   integrations?: IntegrationPicker[];
   /** What the form preselects: the project's Coder, its chat installs and Azure DevOps connections. */
   defaultIntegrationIds?: number[];
