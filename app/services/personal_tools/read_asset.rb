@@ -1,23 +1,26 @@
 # frozen_string_literal: true
 
 module PersonalTools
-  # Reads a text file the platform holds: a workflow run's output, a file
-  # attached to a board task, or a project asset. The run and task views list
-  # these files by id; this is how a caller gets at what is inside them without
-  # a signed URL or the REST API.
+  # Reads a file the platform holds: a workflow run's output, a file attached
+  # to a board task, or a project asset. The run and task views list these
+  # files by id; this is how a caller gets at them without the REST API.
   class ReadAsset < Base
     SOURCES = %w[run task project].freeze
     DEFAULT_LIMIT = 50_000
     MAX_LIMIT = 200_000
+    DOWNLOAD_EXPIRES_IN = 15.minutes
     TEXT_TYPES = %r{\A(text/|application/(json|x?yaml|xml|javascript|x-sh|x-ndjson|sql|toml))}
 
     tool do
       display_name "Read Asset"
-      description "Read a text file the platform holds: an output a workflow run wrote to /workspace/outputs " \
+      description "Read a file the platform holds: an output a workflow run wrote to /workspace/outputs " \
                   "(source \"run\", with run_id; get_workflow_run lists them), a file attached to a board task " \
                   "(source \"task\", with task_number or task_id; get_board_task lists them), or a project " \
-                  "asset (source \"project\"; list_assets lists them). Returns up to `limit` bytes from `offset`; follow " \
-                  "next_offset to page through a large file. Binary files are refused with their size and type."
+                  "asset (source \"project\"; list_assets lists them). Returns up to `limit` bytes of text from " \
+                  "`offset`; follow next_offset to page through a large file. A binary file (an Excel workbook, " \
+                  "a PDF, an image) comes back with binary: true and no content. Every answer carries a " \
+                  "download_url valid for #{DOWNLOAD_EXPIRES_IN.in_minutes.to_i} minutes: fetch the whole file " \
+                  "with `curl -sS -o <name> '<download_url>'` and open it locally."
       audience :user
       tags :resources
       read_only
@@ -81,11 +84,21 @@ module PersonalTools
 
       chunk = read_range(file, offset, limit)
       text = whole_characters(chunk)
-      return error("#{record.name} is binary (#{type.presence || 'unknown type'}, #{size} bytes)") unless text?(type, text)
+      about = { name: record.name, content_type: type.presence, size: size,
+                download_url: download_url(record, file), download_expires_in_seconds: DOWNLOAD_EXPIRES_IN.to_i }
+      return success(about.merge(binary: true)) unless text?(type, text)
 
       next_offset = offset + text.bytesize
-      success(name: record.name, content_type: type.presence, size: size, offset: offset,
-              next_offset: next_offset < size ? next_offset : nil, content: text)
+      success(about.merge(binary: false, offset: offset, next_offset: next_offset < size ? next_offset : nil,
+                          content: text))
+    end
+
+    # On text answers too: text?'s guess misses text in other encodings (a
+    # UTF-16 CSV reads as binary), and a large file is one download, not many pages.
+    # The storage key carries no file name, so the download is told to keep it.
+    def download_url(record, file)
+      file.url(expires_in: DOWNLOAD_EXPIRES_IN.to_i,
+               response_content_disposition: ContentDisposition.attachment(record.name))
     end
 
     # Seek when the storage IO allows it, so a large output is not pulled whole
