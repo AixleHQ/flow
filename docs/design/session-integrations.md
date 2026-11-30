@@ -5,7 +5,7 @@ It is implemented as **one task**; §8 gives the order inside it. Task #294 (req
 inside this task (§4.2). The Coder tools and gates are written against #290 as merged (§5.3).
 **Departure (#923, 2026-11-30):** Azure DevOps is no longer attachable. Its pull requests moved to the `pull_request_*`
 tools, so only the build tools take a connection, and they take one of a repository attached to the session; the backfill
-and the new-session defaults leave Azure out; links made before stay until the deprecated Azure pull request tools are removed
+and the new-session defaults leave Azure out; links made before were removed with the deprecated Azure pull request tools (`DetachAzureDevopsIntegrations`)
 ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).
 
 ## 1. Why
