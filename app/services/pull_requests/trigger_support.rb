@@ -120,8 +120,12 @@ module PullRequests
         board_task: task, kind: ExternalResource::PULL_REQUEST, provider: identity["provider"],
         instance: identity["instance"], external_id: identity["external_id"]
       ) do |link|
+        pull_request = event.data["pull_request"].to_h
         link.data = { "key" => identity["key"], "url" => identity["url"], "workflow_id" => binding.workflow_id,
-                      "binding_id" => binding.id, "repository_id" => event.data.dig("repository", "id") }.compact
+                      "binding_id" => binding.id, "repository_id" => event.data.dig("repository", "id"),
+                      "repository" => event.data.dig("repository", "full_name"),
+                      "number" => pull_request["number"]&.to_s, "title" => pull_request["title"],
+                      "workflow_name" => binding.workflow&.name }.compact
       end
     end
 
