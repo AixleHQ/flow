@@ -80,7 +80,11 @@ thing fail, not the connection.
   `public_repo` covers the same on public ones only. A token with neither is
   refused when you connect, rather than failing later at clone time. Add
   `workflow` if agents will change files under `.github/workflows` — GitHub
-  rejects that push without it.
+  rejects that push without it. An organization can turn classic tokens off:
+  its repositories still appear in the token's list, but GitHub refuses their
+  branches, contents and clones. The **Source branch** field then shows GitHub's
+  reason and the repository is not added; connect a fine-grained token whose
+  resource owner is that organization.
 - **Fine-grained token,** on the repositories you will attach:
 
   | To do this | Grant |
@@ -576,6 +580,8 @@ authorization step.
 | *"GitHub rejected this token — it is invalid, revoked or expired."* | Exactly that | A new token |
 | *"This token has no repository access. …"* | A classic token without `repo` or `public_repo` | Add the scope, or use a new token |
 | *"… must belong to the `account` GitHub installation"* when adding a repository | The repository's owner is not the account the app is installed on | Install the app on that account too |
+| *"GitHub refused access to `owner/repo`: … forbids access via a personal access token (classic) …"* under **Source branch** | The repository's organization has turned classic tokens off | A fine-grained token whose resource owner is that organization, or the app installed on it |
+| *"The GitHub connection … cannot read `owner/repo`, so sessions cannot clone it. GitHub answered: …"* when adding a repository | GitHub refuses the connection the repository's contents: a fine-grained token without **Contents**, or a classic token in an organization that forbids them | Do what GitHub's answer says, then add the repository again |
 | A repository is missing from **Add Repository** | The installation was not granted it, or the token cannot see it | Grant it on GitHub, or widen the token |
 | *"A repository did not clone"* on the session page, and the repository is missing from the agent's list | The connection is not active, the source branch is gone, or GitHub refused the credential — the reason is on the session page | Check the connection and the repository's source branch, then start a new session |
 | `git push` or `git fetch` fails with a 403, *Invalid username or password* or *could not read Username* | A checkout without the credential helper | The agent runs `refresh_github_token`, then retries |

@@ -40,18 +40,17 @@ module Github
       nil
     end
 
-    # Whether the connection can read the repository's files, which a clone needs. A
-    # fine-grained token with only Metadata sees the repository (find_repo answers)
-    # and still gets a 403 from git. nil when GitHub could not be asked.
-    def contents_readable?(full_name)
+    # GitHub's reason for refusing this connection the repository's files, which a clone
+    # needs; nil when it can read them or GitHub could not be asked. The repository can be
+    # listed and still refused: a fine-grained token with only Metadata, or a classic token
+    # in an organization that forbids classic tokens.
+    def contents_refusal(full_name)
       client.commits(full_name, per_page: 1)
-      true
+      nil
     rescue Octokit::Conflict
-      true # an empty repository: there is nothing to read yet, and nothing was refused
+      nil # an empty repository: there is nothing to read yet, and nothing was refused
     rescue Octokit::Error => e
-      # TooManyRequests is a Forbidden too: a rate limit says nothing about access.
-      refused = e.is_a?(Octokit::NotFound) || (e.is_a?(Octokit::Forbidden) && !e.is_a?(Octokit::TooManyRequests))
-      return false if refused
+      return github_reason(e) if refused?(e)
 
       Rails.logger.warn("[Github::RepositoryService] Could not check access to #{full_name}: #{e.message}")
       nil
@@ -60,6 +59,8 @@ module Github
     def list_branches(full_name)
       paged { |c| c.branches(full_name, per_page: 100) }.map(&:name)
     rescue Octokit::Error => e
+      raise ::RepositoryService::AccessRefused, "GitHub refused access to #{full_name}: #{github_reason(e)}" if refused?(e)
+
       Rails.logger.warn("[Github::RepositoryService] Failed to list branches for #{full_name}: #{e.message}")
       []
     end
@@ -80,6 +81,19 @@ module Github
 
     def pat_mode?
       @integration.github_pat?
+    end
+
+    # TooManyRequests is a Forbidden too: a rate limit says nothing about access.
+    def refused?(error)
+      error.is_a?(Octokit::NotFound) || (error.is_a?(Octokit::Forbidden) && !error.is_a?(Octokit::TooManyRequests))
+    end
+
+    # Octokit's message wraps GitHub's sentence in the request line and a docs link.
+    def github_reason(error)
+      body = JSON.parse(error.response_body.to_s)
+      (body.is_a?(Hash) && body["message"].presence) || error.message
+    rescue JSON::ParserError
+      error.message
     end
 
     def client
