@@ -206,7 +206,9 @@ Every step's agent is told which pull request started the run, who reviewed or
 commented and what they wrote, and the pull request's branch. When a step has the
 repository attached, the agent is told to switch to that branch and push its
 commits to it, and to read the pull request's reviews and comments with the
-`pull_request_*` tools. Give the step those tools. Text from
+`pull_request_*` tools (on Azure DevOps, `azure_devops_get_pull_request`,
+`azure_devops_list_pull_request_threads` and
+`azure_devops_reply_pull_request_thread`). Give the step those tools. Text from
 the pull request is passed to the agent as data, not as instructions.
 
 **The board task.** *The pull request's task* (`find_or_create_task`) puts every

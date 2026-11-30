@@ -44,9 +44,11 @@ the blocking policies), `azure_devops_list_builds` and `azure_devops_list_connec
    the old names in step instructions, so removing the tools in the same release would have
    made that release depend on a hand edit of customer instructions. Step 1 adds and
    deprecates (each description starts "Deprecated: use pull_request_…"); step 2 removes.
-2. **Attachments are added in step 1, not moved.** `AttachPullRequestToolsBesideAzureOnes`
-   gives every workflow, step and session that is not over the replacement of each
-   deprecated tool it has, beside it. Step 2's migration removes the deprecated links.
+2. **Step 1 leaves attachments alone.** A workflow keeps the Azure tools it has; the
+   `pull_request_*` tools reach it only when someone attaches them. Attaching them beside
+   the old ones would have put write tools in steps whose instructions forbid writing to a
+   pull request by naming the `azure_devops_*` prefix. Step 2's migration replaces each
+   deprecated link with its replacement, after the instructions are edited.
 3. **`checks` reads branch policies.** A green build is not merge eligibility on Azure, so
    the verdict follows the blocking policies, and the items name every enabled one.
 4. **A review needs the connection's identity.** Azure records a vote only for the identity
@@ -67,11 +69,11 @@ the blocking policies), `azure_devops_list_builds` and `azure_devops_list_connec
 
 ## 4. Release
 
-Step 1 needs nothing by hand: both the deprecated tools and their replacements are served,
-and an instruction naming either works.
+Step 1 needs nothing by hand and changes no existing workflow: the deprecated tools stay
+attached and served, and the agent of an Azure pull request trigger is still pointed at them.
 
 Step 2, after step 1 is released: step instructions and skills that still name a deprecated
-tool are edited to name its replacement (the production check lists where); then the
-deprecated tools, their links (`AttachPullRequestToolsBesideAzureOnes` added the
-replacements, so nothing is lost) and the Azure DevOps integration links are removed. The
-change is kept ready on the branch `artempartos/azure-pr-tools-contract`.
+tool are edited to name its replacement (the production check lists where); then a
+migration replaces every deprecated link with its replacement, and the deprecated tools,
+the Azure branch of the pull request trigger's note and the Azure DevOps integration links
+are removed. The change is kept ready on the branch `artempartos/azure-pr-tools-contract`.
