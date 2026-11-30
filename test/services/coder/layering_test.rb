@@ -16,6 +16,12 @@ class Coder::LayeringTest < ActiveSupport::TestCase
     OperationError QuotaError ExhaustedError ConfigurationError AuthenticationError
     LockNotAcquired CommandError RepoBootstrapError
   ].freeze
+  # A class of the same name that is not one of Coder::Errors, with its reason.
+  SAME_NAME_ALLOWLIST = {
+    # The connect form's own refusal (a setting on a non-Coder integration, a bad TTL),
+    # which the integrations controller maps; not the token error of Coder::Errors.
+    "app/services/coder/core/integration_service.rb" => "IntegrationService::ConfigurationError"
+  }.freeze
 
   # What code outside the Coder services may name: the core, the holder and the errors.
   PUBLIC_SURFACE = %w[Core Holder Errors].freeze
@@ -62,6 +68,7 @@ class Coder::LayeringTest < ActiveSupport::TestCase
   test "the error classes are defined only in errors.rb" do
     offenders = scan(ROOT) { |code| code.match?(/\bclass\s+(?:#{ERROR_CLASSES.join('|')})\b/) }
                 .reject { |line| line.start_with?("#{ROOT}/errors.rb:") }
+                .reject { |line| (name = SAME_NAME_ALLOWLIST[line.split(":").first]) && line.include?("class #{name.demodulize} ") }
 
     assert_empty offenders, layer_message("An error class of Coder::Errors is defined outside errors.rb", offenders)
   end
