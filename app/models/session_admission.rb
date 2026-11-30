@@ -32,6 +32,16 @@ class SessionAdmission < ApplicationRecord
     admitted_at.nil? || (launch_state == "pending" && claimed_at.nil?)
   end
 
+  # The reservation stops waiting for the launch: its container phase goes on. The
+  # wait reason goes, and with it the message the wait wrote to `last_error`
+  # ("Waiting for a free machine ..."), which would otherwise outlive the wait and
+  # show on a session that is already running. A `last_error` that is not a wait's
+  # (a refused or failed launch) is left as it is. Assigns only; the caller saves.
+  def stop_waiting
+    self.last_error = nil if wait_reason.in?(LAUNCH_WAITS)
+    self.wait_reason = nil
+  end
+
   # What this reservation is ACTUALLY waiting on, for the screens that have to
   # tell a person why nothing is happening yet.
   #

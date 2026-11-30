@@ -90,6 +90,47 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     assert_equal second.id, @machine.reload.current_session_id
   end
 
+  test "a session that waited and then started has no launch error left from the wait" do
+    first = launch
+    run_phases(first, %w[pull_image create_container])
+    second = launch
+    run_phases(second, %w[pull_image])
+    assert_equal({ "capacity_wait" => true }, run_phase(second, "create_container"))
+    assert_match(/Waiting for a free machine/, launch_error_of(second))
+
+    run_phases(first, %w[start_container exec cleanup])
+    run_phases(second, %w[create_container])
+
+    admission = second.session_admission.reload
+    assert_nil admission.last_error
+    assert_nil admission.wait_reason
+    assert_nil launch_error_of(second), "a session that is up does not show the wait"
+  end
+
+  test "a launch error that is not a wait's stays when the session's phases go on" do
+    session = launch
+    session.session_admission.update!(last_error: "Could not reach the launcher")
+
+    run_phases(session, %w[pull_image create_container])
+
+    assert_equal "Could not reach the launcher", launch_error_of(session)
+  end
+
+  test "a session that waited and then failed in its phase does not keep the wait's message" do
+    first = launch
+    run_phases(first, %w[pull_image create_container])
+    second = launch
+    run_phases(second, %w[pull_image])
+    assert_equal({ "capacity_wait" => true }, run_phase(second, "create_container"))
+    run_phases(first, %w[start_container exec cleanup])
+
+    @host_runner.answer_with("container.start", "status" => "error",
+                                                "error" => { "class" => "image_pull_failed", "message" => "pull access denied" })
+    assert_raises(Temporalio::Error::ApplicationError) { run_phase(second, "create_container") }
+
+    assert_nil launch_error_of(second)
+  end
+
   test "a pull that fails in container.start still runs the cleanup, which resets the machine, whatever the policy, and frees it" do
     @host_runner.answer_with("container.start", "status" => "error",
                                                 "error" => { "class" => "image_pull_failed", "message" => "pull access denied" })
@@ -495,6 +536,10 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
                                       agent_type: "claude_code",
                                       params: { mode: "non_interactive", initial_prompt: "do something", runner_id: @runner.id })
     end
+  end
+
+  def launch_error_of(session)
+    TerminalSessionResource.new(session.reload, params: { viewer: session.user }).to_h["launchError"]
   end
 
   def run_phases(session, phases)
