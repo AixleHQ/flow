@@ -12,10 +12,14 @@ committed=app/frontend/types/generated
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/typelizer.XXXXXX") || exit 1
 trap 'rm -rf "$scratch"' EXIT
 
-TYPELIZER=true TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate || {
+TYPELIZER=true TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate > "$scratch.log" 2>&1 || {
+  cat "$scratch.log" >&2
+  rm -f "$scratch.log"
   echo "typelizer:generate failed; the generated types could not be checked." >&2
   exit 1
 }
+
+rm -f "$scratch.log"
 
 if diff -ru "$committed" "$scratch" > "$scratch.diff"; then
   rm -f "$scratch.diff"
