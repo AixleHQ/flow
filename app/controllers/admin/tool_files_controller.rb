@@ -2,7 +2,7 @@
 
 module Admin
   class ToolFilesController < Admin::ApplicationController
-    self.reads_recorded = true
+    include FileDownloads
 
     def default_sorting_attribute
       :id

@@ -35,5 +35,12 @@ class LogrageOptionsTest < ActiveSupport::TestCase
 
     assert_equal({ "name" => "p" }, logged[:params])
     assert_equal 7, logged[:user]
+    assert_not logged.key?(:impersonator)
+  end
+
+  test "a request made while impersonating names the operator behind it" do
+    logged = options_for("/company/projects", {}, user: 7, impersonator: 3)
+
+    assert_equal [ 7, 3 ], logged.values_at(:user, :impersonator)
   end
 end

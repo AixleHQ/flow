@@ -998,6 +998,11 @@ export function adminTerminalSessionPath(id: ScalarType, options?: object): stri
   return "/" + "admin" + "/" + "terminal_sessions" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/session_logs/:id/download(.:format) */
+export function downloadAdminSessionLogPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "session_logs" + "/" + id + "/" + "download" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/session_logs(.:format) */
 export function adminSessionLogsPath(options?: object): string {
   return "/" + "admin" + "/" + "session_logs" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1018,6 +1023,11 @@ export function adminAssetPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "assets" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/asset_versions/:id/download(.:format) */
+export function downloadAdminAssetVersionPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "asset_versions" + "/" + id + "/" + "download" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/asset_versions(.:format) */
 export function adminAssetVersionsPath(options?: object): string {
   return "/" + "admin" + "/" + "asset_versions" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1026,6 +1036,11 @@ export function adminAssetVersionsPath(options?: object): string {
 /** /admin/asset_versions/:id(.:format) */
 export function adminAssetVersionPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "asset_versions" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/tool_results/:id/download(.:format) */
+export function downloadAdminToolResultPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "tool_results" + "/" + id + "/" + "download" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
 /** /admin/tool_results(.:format) */
@@ -1198,6 +1213,11 @@ export function adminToolPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "tools" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/tool_files/:id/download(.:format) */
+export function downloadAdminToolFilePath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "tool_files" + "/" + id + "/" + "download" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/tool_files(.:format) */
 export function adminToolFilesPath(options?: object): string {
   return "/" + "admin" + "/" + "tool_files" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1226,6 +1246,11 @@ export function adminWorkflowRunsPath(options?: object): string {
 /** /admin/workflow_runs/:id(.:format) */
 export function adminWorkflowRunPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "workflow_runs" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/workflow_run_assets/:id/download(.:format) */
+export function downloadAdminWorkflowRunAssetPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "workflow_run_assets" + "/" + id + "/" + "download" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
 /** /admin/workflow_run_assets(.:format) */
@@ -1286,6 +1311,11 @@ export function adminTaskCommentsPath(options?: object): string {
 /** /admin/task_comments/:id(.:format) */
 export function adminTaskCommentPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "task_comments" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/task_assets/:id/download(.:format) */
+export function downloadAdminTaskAssetPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "task_assets" + "/" + id + "/" + "download" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
 /** /admin/task_assets(.:format) */

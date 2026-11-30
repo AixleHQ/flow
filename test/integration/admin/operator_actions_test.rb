@@ -37,14 +37,43 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
     get admin_terminal_sessions_path
     get admin_terminal_session_path(session)
     get admin_session_log_path(log)
-    get admin_session_log_path(log, download: 1)
+    get download_admin_session_log_path(log, file: "file")
 
+    assert_redirected_to log.file.url
     actions = OperatorAction.where.not(endpoint: OperatorAction::SIGN_IN).order(:id)
-    assert_equal %w[admin/terminal_sessions#index admin/terminal_sessions#show admin/session_logs#show admin/session_logs#show],
+    assert_equal %w[admin/terminal_sessions#index admin/terminal_sessions#show admin/session_logs#show admin/session_logs#download],
                  actions.map(&:endpoint)
     assert_equal [ nil, session.company_id, session.company_id, session.company_id ], actions.map(&:company_id)
     assert_equal [ "SessionLog", log.id.to_s ], [ actions.last.subject_type, actions.last.subject_id ]
     assert_match(/\ADownloaded session log /, actions.last.summary)
+  end
+
+  test "a stored file opens through a recorded download; the page holds no storage link" do
+    result = build(:tool_result, :completed, terminal_session: create(:terminal_session, user: @member))
+    result.stdout = ToolResultUploader.upload(StringIO.new("tool output"), :store)
+    result.save!
+
+    get admin_tool_result_path(result)
+
+    assert_select "a[href=?][data-turbo=false]", download_admin_tool_result_path(result, file: "stdout")
+    assert_not_includes response.body, result.stdout.url
+
+    get download_admin_tool_result_path(result, file: "stdout")
+
+    assert_redirected_to result.stdout.url
+    assert_equal [ "admin/tool_results#download", result.terminal_session.company_id ],
+                 [ last_action.endpoint, last_action.company_id ]
+    assert_equal "Downloaded stdout of tool result #{result.execution_id} (completed)", last_action.summary
+  end
+
+  test "a download serves only the page's own files" do
+    result = create(:tool_result)
+
+    get download_admin_tool_result_path(result, file: "destroy")
+    assert_response :not_found
+
+    get download_admin_tool_result_path(result, file: "stderr")
+    assert_response :not_found
   end
 
   test "other pages only looked at are not recorded" do

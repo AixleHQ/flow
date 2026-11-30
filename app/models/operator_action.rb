@@ -2,9 +2,9 @@
 
 # What an operator did in /admin, written by Admin::ApplicationController: every
 # request but a GET, and the GETs of the pages that show customer data
-# (`reads_recorded`). Every sign-in at /admin/login too (OperatorTrail).
-# What an operator does in the app while impersonating is not here; the
-# impersonation's start and end are in `audits`.
+# (`reads_recorded`), file downloads included. Every sign-in at /admin/login too
+# (OperatorTrail). What an operator does in the app while impersonating is not
+# here; its request log lines name them (`impersonator`).
 class OperatorAction < ApplicationRecord
   SIGN_IN = "web/admin_sessions#create"
   VERBS = {
@@ -15,6 +15,7 @@ class OperatorAction < ApplicationRecord
     "create" => "Created",
     "update" => "Changed",
     "destroy" => "Deleted",
+    "download" => "Downloaded",
     "impersonate" => "Impersonated",
     "stop_impersonate" => "Stopped impersonating",
     "provision_totp" => "Set up authentication codes for",
@@ -47,8 +48,9 @@ class OperatorAction < ApplicationRecord
     page = controller.delete_prefix("admin/").humanize(capitalize: false)
     page = page.singularize if action == "show"
     what = subject_label.present? ? "#{subject_type.titleize.downcase} #{subject_label}" : page
-    verb = request_params["download"].present? ? "Downloaded" : VERBS.fetch(action) { action.humanize }
-    text = "#{verb} #{what}"
+    file = request_params["file"] if action == "download"
+    what = "#{file} of #{what}" if file.present? && file != "file"
+    text = "#{VERBS.fetch(action) { action.humanize }} #{what}"
     text += ", searching “#{request_params['search']}”" if request_params["search"].present?
     text += ": #{record_changes.keys.to_sentence}" if record_changes.any? && action != "create" && !action.include?("destroy")
     text

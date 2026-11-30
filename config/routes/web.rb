@@ -352,6 +352,10 @@ end
 namespace :admin do
   root to: "dashboards#show"
 
+  concern :file_downloads do
+    get :download, on: :member
+  end
+
   resources :users do
     member do
       post :impersonate
@@ -374,10 +378,10 @@ namespace :admin do
   resources :project_collaborators
   resources :agent_credentials
   resources :terminal_sessions, only: %i[index show]
-  resources :session_logs, only: %i[index show]
+  resources :session_logs, only: %i[index show], concerns: :file_downloads
   resources :assets, only: %i[index show]
-  resources :asset_versions, only: %i[index show]
-  resources :tool_results, only: %i[index show]
+  resources :asset_versions, only: %i[index show], concerns: :file_downloads
+  resources :tool_results, only: %i[index show], concerns: :file_downloads
 
   resources :agents, only: %i[index show]
   resources :boards, only: %i[index show]
@@ -395,16 +399,16 @@ namespace :admin do
   resources :repositories, only: %i[index show]
   resources :skills, only: %i[index show]
   resources :tools, only: %i[index show]
-  resources :tool_files, only: %i[index show]
+  resources :tool_files, only: %i[index show], concerns: :file_downloads
   resources :workflows, only: %i[index show]
   resources :workflow_runs, only: %i[index show]
-  resources :workflow_run_assets, only: %i[index show]
+  resources :workflow_run_assets, only: %i[index show], concerns: :file_downloads
   resources :steps, only: %i[index show]
   resources :step_runs, only: %i[index show]
   resources :sub_steps, only: %i[index show]
   resources :sub_step_runs, only: %i[index show]
   resources :task_comments, only: %i[index show]
-  resources :task_assets, only: %i[index show]
+  resources :task_assets, only: %i[index show], concerns: :file_downloads
   resources :usage_statistics, only: %i[index show]
   resources :session_concurrency_limits
   resources :operator_actions, only: %i[index show]

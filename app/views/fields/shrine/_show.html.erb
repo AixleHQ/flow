@@ -1,0 +1,12 @@
+<%#
+The gem's partial links a file straight to storage. A customer's file opens
+through its page's `download` action instead, which records it in the operator
+trail (Admin::FileDownloads). Not through Turbo: its fetch cannot follow the
+redirect to storage, and it would then load the address again, recording the
+download twice.
+%>
+<% if field.url_only? -%>
+<%= link_to field.data.original_filename.presence || "Download", polymorphic_path([ :admin, field.resource ], action: :download, file: field.attribute), data: { turbo: false } if field.data %>
+<% else -%>
+<%= image_tag field.url if field.url.present? %>
+<% end -%>
