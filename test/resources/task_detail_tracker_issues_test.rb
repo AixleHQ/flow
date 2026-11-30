@@ -27,6 +27,6 @@ class TaskDetailTrackerIssuesTest < ActiveSupport::TestCase
                                     external_id: "acme/api#2",
                                     data: { "key" => "acme/api#2", "repository" => "acme/api", "number" => "2" })
 
-    assert_equal [ "acme/api#2" ], TaskDetailResource.new(task).to_h["pullRequests"].map { |pr| pr[:key] }
+    assert_equal [ "acme/api#2" ], TaskDetailResource.new(task).to_h["pullRequests"].map { |pr| pr.with_indifferent_access[:key] }
   end
 end
