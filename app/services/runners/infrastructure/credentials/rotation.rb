@@ -44,7 +44,7 @@ module Runners
             Store::Locks.live_runner_shared!(credential.runner_id)
             environment = RunnerEnvironment.lock.find(credential.runner_environment_id)
             credential.lock!
-            if credential.revoked? || environment.out_of_service?
+            if credential.revoked? || environment.out_of_service? || (credential.expired? && !credential.used?)
               Result.new(outcome: :refused, pair: nil, environment: environment)
             elsif credential.used?
               issued = RunnerCredential.unrevoked.where(rotated_from_id: credential.id).lock.to_a
@@ -57,8 +57,6 @@ module Runners
                 Revocation.revoke_family!(credential.family_id)
                 Result.new(outcome: :reuse_detected, pair: nil, environment: environment)
               end
-            elsif credential.expired?
-              Result.new(outcome: :refused, pair: nil, environment: environment)
             else
               credential.update!(used_at: Time.current)
               rotated(environment, credential)
