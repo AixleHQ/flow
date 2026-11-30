@@ -57,17 +57,12 @@ module InternalTools
       workspace_name = params[:workspace_name].to_s
       return error("workspace_name is required") if workspace_name.empty?
 
-      lock_service = Coder::Infrastructure::LockService.new(coder_integration)
-      unless lock_service.held_by_session?(workspace_name: workspace_name, holder: Coder::Holder.session(session.id))
-        return error("session does not hold the lock for workspace #{workspace_name}")
-      end
-
-      lock_service.touch(workspace_name: workspace_name, holder: Coder::Holder.session(session.id))
-
       repository = resolve_repository
       return error(no_repository_message) if repository.nil?
 
-      started = Coder::Infrastructure::RepoBootstrap.new(coder_integration).prepare(
+      started = Coder::Core::Commands.prepare_repo!(
+        integration:    coder_integration,
+        holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,
         repository:     repository,
         session:        session,
@@ -77,6 +72,8 @@ module InternalTools
 
       success(started.merge(next_step: next_step_for(started)).to_json)
     rescue Concerns::CoderResolver::NotConfiguredError => e
+      error(e.message)
+    rescue Coder::Errors::OperationError => e
       error(e.message)
     rescue Coder::Infrastructure::RepoBootstrap::Error,
            Coder::Infrastructure::SshRunner::CommandError,

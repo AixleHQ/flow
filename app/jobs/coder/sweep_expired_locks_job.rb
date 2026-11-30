@@ -16,10 +16,7 @@ module Coder
     queue_as :low
 
     def perform
-      deleted = IntegrationData
-                  .with_key_prefix(Coder::Infrastructure::LockService::LOCK_KEY_PREFIX)
-                  .expired
-                  .delete_all
+      deleted = Coder::Core::Allocator.sweep_expired_locks!
       Rails.logger.info("[Coder::SweepExpiredLocksJob] swept #{deleted} expired lock rows")
       deleted
     end

@@ -72,6 +72,20 @@ module Coder
       RANK_QUARANTINED    = 1
       RANK_AGENT_UNHEALTHY = 2
 
+      # Releases every workspace lock the terminal session holds, in every
+      # active Coder integration of its scope. Called when the session ends;
+      # an environment holder's hold is never released this way.
+      def self.release_all_for_session(session)
+        Coder::Infrastructure::LockService.release_all_for_session(session)
+      end
+
+      # Deletes the expired lock rows. Housekeeping: correctness does not depend
+      # on it, as an expired row is reclaimed by the next acquire. Returns the
+      # number of rows deleted.
+      def self.sweep_expired_locks!
+        Coder::Infrastructure::LockService.sweep_expired!
+      end
+
       def initialize(integration:, holder:, workspace_service: nil, lock_service: nil,
                      quarantine_service: nil, health_check: nil)
         @integration        = integration
@@ -194,11 +208,18 @@ module Coder
         )
       end
 
+      # Releases the holder's hold on `workspace_name`, and only while the
+      # holder still owns it: a lock that expired and was reclaimed by another
+      # holder is left alone. Returns whether a hold was released.
+      def release(workspace_name:)
+        @lock_service.release_owned(workspace_name: workspace_name, holder: @holder)
+      end
+
       # Deletes the workspace `holder` holds, through the integration, and
       # releases the hold once Coder reports it deleted. `:pending` while the
       # delete build runs, `:gone` when it is done, and `:gone` at once for a
       # holder that holds nothing or a workspace Coder no longer knows. A delete
-      # Coder refuses raises `WorkspaceService::OperationError`; the caller retries.
+      # Coder refuses raises `Coder::Errors::OperationError`; the caller retries.
       #
       # The workspace is found by its hold, not by a name the caller recorded: one
       # locked before any name was written down is deleted too, never returned to

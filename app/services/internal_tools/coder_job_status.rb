@@ -57,14 +57,9 @@ module InternalTools
       return error("workspace_name is required") if workspace_name.empty?
       return error("job_id is required") if job_id.empty?
 
-      lock_service = Coder::Infrastructure::LockService.new(coder_integration)
-      unless lock_service.held_by_session?(workspace_name: workspace_name, holder: Coder::Holder.session(session.id))
-        return error("session does not hold the lock for workspace #{workspace_name}")
-      end
-
-      lock_service.touch(workspace_name: workspace_name, holder: Coder::Holder.session(session.id))
-
-      status = Coder::Infrastructure::SshRunner.new(coder_integration).job_status(
+      status = Coder::Core::Commands.job_status(
+        integration:    coder_integration,
+        holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,
         job_id:         job_id,
         tail_lines:     params[:tail_lines]
@@ -72,6 +67,8 @@ module InternalTools
 
       success(status.to_json)
     rescue Concerns::CoderResolver::NotConfiguredError => e
+      error(e.message)
+    rescue Coder::Errors::OperationError => e
       error(e.message)
     rescue Coder::Infrastructure::SshRunner::CommandError => e
       error("coder_job_status: #{e.message}")

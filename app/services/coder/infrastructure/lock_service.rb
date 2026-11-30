@@ -49,6 +49,13 @@ module Coder
         end
       end
 
+      # Deletes the expired lock rows of every integration. Housekeeping only:
+      # `acquire` already reclaims an expired row on the fly. An explicit hold
+      # (`expires_at` NULL) is never expired. Returns the number of rows deleted.
+      def self.sweep_expired!
+        IntegrationData.with_key_prefix(LOCK_KEY_PREFIX).expired.delete_all
+      end
+
       def initialize(integration)
         @integration = integration
       end
