@@ -6,8 +6,10 @@ import {
   CopyButton,
   NumberInput,
   PasswordInput,
+  Radio,
   SegmentedControl,
   Select,
+  Stack,
   Switch,
   TextInput,
 } from '@mantine/core';
@@ -23,6 +25,18 @@ import type { ChatChannel } from 'shared/resources/chat-channels/types';
 import { apiV1ProjectWorkflowTriggerPath, apiV1ProjectWorkflowTriggersPath } from 'shared/routes';
 import type { SharedProps } from 'shared/ui';
 
+import {
+  ACTION_ID_FIELD,
+  ACTION_VALUE_FIELD,
+  CHAT_ACTION_EVENT,
+  CHAT_EVENT_OPTIONS,
+  CHAT_MESSAGE_EVENT,
+  chatActionConditions,
+  chatActionValueFromTrigger,
+  type ChatActionValue,
+  type ChatEvent,
+} from './chatActionTrigger';
+import { ChatActionTriggerFields } from './ChatActionTriggerFields';
 import { CHAT_PROVIDER_LABELS } from './describeTrigger';
 import {
   pullRequestTriggerPayload,
@@ -99,14 +113,14 @@ function chatFilterFromPredicate(pred: Record<string, unknown>): { op: string; v
 // (TriggerBinding::CHAT_ROUTING_KEYS) — so carrying one over would fail the save.
 const CHAT_PLACE_KEYS = ['channel', 'conversation', 'workspace', 'team', 'integration_id', 'subject', 'service_url'];
 
+const CHAT_FORM_KEYS = ['provider', 'text', ACTION_ID_FIELD, ACTION_VALUE_FIELD];
+
 // Conditions set through the API or MCP that the form has no field for, such as the sender.
 function chatConditionsKept(pred: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(pred).filter(
       ([key]) =>
-        key !== 'provider' &&
-        key !== 'text' &&
-        !CHAT_PLACE_KEYS.some((root) => key === root || key.startsWith(`${root}.`)),
+        !CHAT_FORM_KEYS.includes(key) && !CHAT_PLACE_KEYS.some((root) => key === root || key.startsWith(`${root}.`)),
     ),
   );
 }
@@ -215,6 +229,10 @@ export function TriggerFormPanel({
   const [textContains, setTextContains] = useState(editChat?.value ?? '');
   const [textOp, setTextOp] = useState(editChat?.op ?? 'contains');
   const [chatCooldown, setChatCooldown] = useState<number | string>(editChat ? (editing?.cooldown_seconds ?? 0) : 0);
+  const [chatEvent, setChatEvent] = useState<ChatEvent>(
+    editing?.event_type === CHAT_ACTION_EVENT ? CHAT_ACTION_EVENT : CHAT_MESSAGE_EVENT,
+  );
+  const [chatAction, setChatAction] = useState<ChatActionValue>(() => chatActionValueFromTrigger(editing));
 
   const [verification, setVerification] = useState('shared_token');
   const [secret, setSecret] = useState('');
@@ -255,6 +273,18 @@ export function TriggerFormPanel({
   const pickedTeamId = parseRunAs(runAsId, 'team');
   // A new trigger starts switched on, and a chat trigger is only on with a channel.
   const channelMissing = kind === 'chat' && chatChannelId === null && (!isEdit || enabled);
+  const buttonClick = kind === 'chat' && chatEvent === CHAT_ACTION_EVENT;
+  const actionIdMissing = buttonClick && !chatAction.actionId.trim();
+  const slackMissing = buttonClick && !isEdit && !chatProviders.some((p) => p.key === 'slack');
+  const cannotSubmit = (kind === 'schedule' && !cronDesc.ok) || slackMissing;
+
+  const chooseChatEvent = (event: ChatEvent) => {
+    setChatEvent(event);
+    if (event === CHAT_ACTION_EVENT && chatProvider !== 'slack') {
+      setChatProvider('slack');
+      setChatChannelId(null);
+    }
+  };
 
   const channelConnected = (channel: ChatChannel) => {
     setExtraChannels((prev) => [...prev.filter((c) => c.id !== channel.id), conversationOption(channel)]);
@@ -267,7 +297,7 @@ export function TriggerFormPanel({
       return;
     }
     setSubmitted(true);
-    if (channelMissing) return;
+    if (channelMissing || actionIdMissing) return;
     setSaving(true);
     setError(null);
     const trigger: Record<string, unknown> = isEdit ? {} : { kind };
@@ -287,11 +317,18 @@ export function TriggerFormPanel({
       if (kind === 'chat') {
         Object.assign(filter, chatConditionsKept(editing?.filter_predicate ?? {}));
         filter.provider = chatProvider;
-        if (textContains.trim()) filter.text = { op: textOp, value: textContains.trim() };
+        if (buttonClick) {
+          Object.assign(filter, chatActionConditions(chatAction));
+          if (!isEdit) trigger.event_type = CHAT_ACTION_EVENT;
+          trigger.clickable_by = chatAction.clickableBy;
+          trigger.lock_buttons = chatAction.lockButtons;
+        } else if (textContains.trim()) {
+          filter.text = { op: textOp, value: textContains.trim() };
+        }
         if (!isEdit) trigger.chat_provider = chatProvider;
         trigger.chat_channel_id = chatChannelId;
         trigger.status_reporting = statusReporting;
-        trigger.cooldown_seconds = chatCooldown === '' ? 0 : chatCooldown;
+        trigger.cooldown_seconds = buttonClick || chatCooldown === '' ? 0 : chatCooldown;
       } else if (kind === 'webhook') {
         if (!isEdit) {
           trigger.verification_strategy = verification;
@@ -370,6 +407,9 @@ export function TriggerFormPanel({
     textContains,
     textOp,
     chatCooldown,
+    buttonClick,
+    actionIdMissing,
+    chatAction,
     verification,
     secret,
     condField,
@@ -406,6 +446,8 @@ export function TriggerFormPanel({
     textContains,
     textOp,
     chatCooldown,
+    chatEvent,
+    chatAction,
     verification,
     secret,
     condField,
@@ -926,10 +968,51 @@ export function TriggerFormPanel({
               {/* Chat fields */}
               {kind === 'chat' && (
                 <>
+                  <div style={{ marginBottom: 12 }}>
+                    {isEdit ? (
+                      <>
+                        <label
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 500,
+                            color: 'var(--app-text-primary)',
+                            display: 'block',
+                            marginBottom: 5,
+                          }}
+                        >
+                          Starts on
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 13, color: 'var(--app-text-primary)' }}>
+                            {CHAT_EVENT_OPTIONS.find((o) => o.value === chatEvent)?.label}
+                          </span>
+                          <IconLock size={12} style={{ color: 'var(--app-text-tertiary)' }} />
+                        </div>
+                      </>
+                    ) : (
+                      <Radio.Group
+                        label="Starts on"
+                        value={chatEvent}
+                        onChange={(v) => chooseChatEvent(v as ChatEvent)}
+                      >
+                        <Stack gap={6} mt={6}>
+                          {CHAT_EVENT_OPTIONS.map((o) => (
+                            <Radio key={o.value} value={o.value} label={o.label} />
+                          ))}
+                        </Stack>
+                      </Radio.Group>
+                    )}
+                    {buttonClick && !isEdit && (
+                      <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)', marginTop: 4 }}>
+                        Button clicks work in Slack only for now.
+                      </div>
+                    )}
+                  </div>
                   <ChatChannelFields
                     projectId={projectId}
                     triggerId={editing && editing.chat_provider === chatProvider ? editing.id : undefined}
-                    providers={chatProviders}
+                    providers={buttonClick ? chatProviders.filter((p) => p.key === 'slack') : chatProviders}
+                    slackOnly={buttonClick}
                     provider={chatProvider}
                     onProviderChange={(key) => {
                       setChatProvider(key);
@@ -942,88 +1025,102 @@ export function TriggerFormPanel({
                     error={submitted && channelMissing ? 'Choose the channel this trigger listens to' : null}
                     isEdit={isEdit}
                   />
-                  <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 12 }}>
-                    <div>
-                      <label
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 500,
-                          color: 'var(--app-text-primary)',
-                          display: 'block',
-                          marginBottom: 5,
-                        }}
-                      >
-                        Text match
-                      </label>
-                      <Select
-                        data={[
-                          { value: 'contains', label: 'contains' },
-                          { value: 'eq', label: 'equals' },
-                          { value: 'regex', label: 'regex' },
-                          { value: 'starts_with', label: 'starts with' },
-                        ]}
-                        value={textOp}
-                        onChange={(v) => setTextOp(v ?? 'contains')}
-                        allowDeselect={false}
-                        styles={{
-                          input: {
-                            background: 'var(--app-bg-paper)',
-                            border: '1px solid var(--app-border-default)',
-                            borderRadius: 5,
-                            fontSize: 13,
-                          },
-                        }}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 500,
-                          color: 'var(--app-text-primary)',
-                          display: 'block',
-                          marginBottom: 5,
-                        }}
-                      >
-                        Pattern
-                      </label>
-                      <TextInput
-                        placeholder="ship it (optional)"
-                        value={textContains}
-                        onChange={(e) => setTextContains(e.currentTarget.value)}
-                        styles={{
-                          input: {
-                            background: 'var(--app-bg-paper)',
-                            border: '1px solid var(--app-border-default)',
-                            borderRadius: 5,
-                            fontSize: 13,
-                          },
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)', marginTop: 4, marginBottom: 12 }}>
-                    Matched against the message after the @mention, ignoring case. @mention help lists the commands of a
-                    conversation. The words help and connect can&apos;t be used as a pattern.
-                  </div>
-                  <div style={{ marginBottom: 12 }}>
-                    <NumberInput
-                      label="Cooldown (s)"
-                      description="After a run starts, matching mentions start nothing for this long. 0 starts a run for every matching mention."
-                      value={chatCooldown}
-                      onChange={setChatCooldown}
-                      min={0}
-                      styles={{
-                        label: { fontSize: 13, fontWeight: 500, color: 'var(--app-text-primary)', marginBottom: 5 },
-                        input: {
-                          background: 'var(--app-bg-paper)',
-                          border: '1px solid var(--app-border-default)',
-                          borderRadius: 5,
-                          fontSize: 13,
-                        },
-                      }}
+                  {buttonClick ? (
+                    <ChatActionTriggerFields
+                      value={chatAction}
+                      actionIdError={
+                        submitted && actionIdMissing
+                          ? 'Enter the action_id of the button this trigger listens for'
+                          : null
+                      }
+                      onChange={setChatAction}
                     />
-                  </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 12 }}>
+                        <div>
+                          <label
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 500,
+                              color: 'var(--app-text-primary)',
+                              display: 'block',
+                              marginBottom: 5,
+                            }}
+                          >
+                            Text match
+                          </label>
+                          <Select
+                            data={[
+                              { value: 'contains', label: 'contains' },
+                              { value: 'eq', label: 'equals' },
+                              { value: 'regex', label: 'regex' },
+                              { value: 'starts_with', label: 'starts with' },
+                            ]}
+                            value={textOp}
+                            onChange={(v) => setTextOp(v ?? 'contains')}
+                            allowDeselect={false}
+                            styles={{
+                              input: {
+                                background: 'var(--app-bg-paper)',
+                                border: '1px solid var(--app-border-default)',
+                                borderRadius: 5,
+                                fontSize: 13,
+                              },
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 500,
+                              color: 'var(--app-text-primary)',
+                              display: 'block',
+                              marginBottom: 5,
+                            }}
+                          >
+                            Pattern
+                          </label>
+                          <TextInput
+                            placeholder="ship it (optional)"
+                            value={textContains}
+                            onChange={(e) => setTextContains(e.currentTarget.value)}
+                            styles={{
+                              input: {
+                                background: 'var(--app-bg-paper)',
+                                border: '1px solid var(--app-border-default)',
+                                borderRadius: 5,
+                                fontSize: 13,
+                              },
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)', marginTop: 4, marginBottom: 12 }}>
+                        Matched against the message after the @mention, ignoring case. @mention help lists the commands
+                        of a conversation. The words help and connect can&apos;t be used as a pattern.
+                      </div>
+                      <div style={{ marginBottom: 12 }}>
+                        <NumberInput
+                          label="Cooldown (s)"
+                          description="After a run starts, matching mentions start nothing for this long. 0 starts a run for every matching mention."
+                          value={chatCooldown}
+                          onChange={setChatCooldown}
+                          min={0}
+                          styles={{
+                            label: { fontSize: 13, fontWeight: 500, color: 'var(--app-text-primary)', marginBottom: 5 },
+                            input: {
+                              background: 'var(--app-bg-paper)',
+                              border: '1px solid var(--app-border-default)',
+                              borderRadius: 5,
+                              fontSize: 13,
+                            },
+                          }}
+                        />
+                      </div>
+                    </>
+                  )}
                   <div style={{ marginBottom: 12 }}>
                     <Select
                       label="Report back in the thread"
@@ -1105,7 +1202,7 @@ export function TriggerFormPanel({
                           Task title template
                         </label>
                         <TextInput
-                          placeholder="chat.message — {{date}}"
+                          placeholder={`${chatEvent} — {{date}}`}
                           value={subjectTitleTemplate}
                           onChange={(e) => setSubjectTitleTemplate(e.currentTarget.value)}
                           styles={{
@@ -1413,22 +1510,16 @@ export function TriggerFormPanel({
               </button>
               <button
                 onClick={submit}
-                disabled={saving || !workflowId || (kind === 'schedule' && !cronDesc.ok)}
+                disabled={saving || !workflowId || cannotSubmit}
                 style={{
-                  background:
-                    saving || (kind === 'schedule' && !cronDesc.ok)
-                      ? 'var(--app-action-selected)'
-                      : 'var(--app-primary)',
+                  background: saving || cannotSubmit ? 'var(--app-action-selected)' : 'var(--app-primary)',
                   border: 'none',
                   borderRadius: 6,
                   padding: '8px 16px',
                   fontSize: 13,
                   fontWeight: 600,
-                  color:
-                    saving || (kind === 'schedule' && !cronDesc.ok)
-                      ? 'var(--app-accent-muted)'
-                      : 'var(--app-on-primary)',
-                  cursor: saving || (kind === 'schedule' && !cronDesc.ok) ? 'not-allowed' : 'pointer',
+                  color: saving || cannotSubmit ? 'var(--app-accent-muted)' : 'var(--app-on-primary)',
+                  cursor: saving || cannotSubmit ? 'not-allowed' : 'pointer',
                   fontFamily: 'inherit',
                   transition: 'all 0.12s',
                 }}
@@ -1663,6 +1754,7 @@ interface ChatChannelFieldsProps {
   projectId: number;
   triggerId?: number;
   providers: ChatProviderOption[];
+  slackOnly: boolean;
   provider: string;
   onProviderChange: (key: string) => void;
   extraChannels: ChatConversationOption[];
@@ -1700,6 +1792,7 @@ function ChatChannelFields({
   projectId,
   triggerId,
   providers,
+  slackOnly,
   provider,
   onProviderChange,
   extraChannels,
@@ -1734,7 +1827,9 @@ function ChatChannelFields({
         />
         {providers.length === 0 && (
           <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)', marginTop: 4 }}>
-            Connect Slack or Microsoft Teams on the Integrations page first.
+            {slackOnly
+              ? 'Connect Slack on the Integrations page first.'
+              : 'Connect Slack or Microsoft Teams on the Integrations page first.'}
           </div>
         )}
       </div>

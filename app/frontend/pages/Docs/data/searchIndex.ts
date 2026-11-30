@@ -268,7 +268,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'slack',
     title: 'Slack',
     section: 'User guide',
-    desc: 'Install the Slack app for a company: start workflows by mentioning it, status cards in the thread, the chat tools, and the self-hosted Slack app.',
+    desc: 'Install the Slack app for a company: start workflows by mentioning it or clicking buttons agents post, status cards in the thread, the chat tools, and the self-hosted Slack app.',
   },
   {
     slug: 'teams',

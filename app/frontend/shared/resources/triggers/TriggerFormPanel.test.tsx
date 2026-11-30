@@ -9,7 +9,12 @@ import {
   buildChatProviderOption,
 } from 'test/factories/chatChannel';
 import { buildSharedProps, buildSharedUser } from 'test/factories/sharedProps';
-import { buildChatTrigger, buildPullRequestTrigger, buildTriggerRepository } from 'test/factories/trigger';
+import {
+  buildChatActionTrigger,
+  buildChatTrigger,
+  buildPullRequestTrigger,
+  buildTriggerRepository,
+} from 'test/factories/trigger';
 import { answerFetch, jsonResponse } from 'test/fetchStub';
 import { act, renderPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
@@ -713,6 +718,172 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
 
       expect(await within(dialog).findByRole('textbox', { name: 'Message to post' })).toBeInTheDocument();
       expect(bodyOf(fetchSpy, 'POST')).toEqual({ provider: 'slack', channel: '#deploys', trigger_id: 9 });
+    });
+  });
+
+  describe('starting on a button click', () => {
+    const actionId = () => screen.getByRole('textbox', { name: 'Action ID' });
+
+    it('posts a Slack button trigger with its action_id, project members clicking and the buttons closing', async () => {
+      const fetchSpy = installFetch();
+      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [slack] })} />);
+
+      expect(screen.getByRole('radio', { name: 'A message mentioning the bot' })).toBeChecked();
+      await userEvent.click(screen.getByRole('radio', { name: 'A button click' }));
+
+      expect(screen.queryByPlaceholderText('ship it (optional)')).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Cooldown (s)' })).not.toBeInTheDocument();
+      expect(screen.getByText('Button clicks work in Slack only for now.')).toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Who can click' })).toHaveValue(
+        'Project members (linked Slack accounts)',
+      );
+      expect(screen.getByRole('switch', { name: 'Close the buttons after the first click' })).toBeChecked();
+
+      await chooseChannel('#deploys');
+      await userEvent.type(actionId(), 'review_approve');
+      await userEvent.click(screen.getByRole('button', { name: 'Add trigger' }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      expect(bodyOf(fetchSpy, 'POST').trigger).toEqual({
+        kind: 'chat',
+        event_type: 'chat.action',
+        chat_provider: 'slack',
+        chat_channel_id: 11,
+        filter_predicate: { provider: 'slack', 'action.id': 'review_approve' },
+        clickable_by: 'project_members',
+        lock_buttons: true,
+        status_reporting: 'lifecycle',
+        cooldown_seconds: 0,
+        subject_policy: 'none',
+      });
+    });
+
+    it('matches buttons by an action_id prefix and a value, lets anyone click and leaves the buttons open', async () => {
+      const fetchSpy = installFetch();
+      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [slack] })} />);
+
+      await userEvent.click(screen.getByRole('radio', { name: 'A button click' }));
+      await chooseChannel('#deploys');
+      await pickOption('is', 'starts with');
+      await userEvent.type(actionId(), 'review_');
+      await userEvent.click(screen.getByRole('combobox', { name: 'Button value match' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'is' }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Button value' }), 'PR-12');
+      await pickOption('Project members (linked Slack accounts)', 'Anyone in the channel');
+      await userEvent.click(screen.getByRole('switch', { name: 'Close the buttons after the first click' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Add trigger' }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      expect(bodyOf(fetchSpy, 'POST').trigger).toMatchObject({
+        event_type: 'chat.action',
+        filter_predicate: {
+          provider: 'slack',
+          'action.id': { op: 'starts_with', value: 'review_' },
+          'action.value': { op: 'eq', value: 'PR-12' },
+        },
+        clickable_by: 'anyone',
+        lock_buttons: false,
+      });
+    });
+
+    it('asks for the action_id before adding a button trigger', async () => {
+      const fetchSpy = installFetch();
+      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [slack] })} />);
+
+      await userEvent.click(screen.getByRole('radio', { name: 'A button click' }));
+      await chooseChannel('#deploys');
+      await userEvent.click(screen.getByRole('button', { name: 'Add trigger' }));
+
+      expect(await screen.findByText('Enter the action_id of the button this trigger listens for')).toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('offers only Slack, moving a Teams pick over to Slack', async () => {
+      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [slack, teams] })} />);
+
+      await pickOption('Slack', 'Microsoft Teams');
+      await chooseChannel('Onboarding');
+      await userEvent.click(screen.getByRole('radio', { name: 'A button click' }));
+
+      const messenger = screen.getByRole('combobox', { name: 'Messenger' });
+      expect(messenger).toHaveValue('Slack');
+      expect(channelSelect()).toHaveValue('');
+      await userEvent.click(messenger);
+      expect(await screen.findByRole('option', { name: 'Slack' })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: 'Microsoft Teams' })).not.toBeInTheDocument();
+    });
+
+    it('will not add a button trigger while Slack is not connected', async () => {
+      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [teams] })} />);
+
+      await userEvent.click(screen.getByRole('radio', { name: 'A button click' }));
+
+      expect(screen.getByText('Button clicks work in Slack only for now.')).toBeInTheDocument();
+      expect(screen.getByText('Connect Slack on the Integrations page first.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add trigger' })).toBeDisabled();
+    });
+
+    it('seeds an edit from its button and settings, shows the start locked, and patches without the event type', async () => {
+      const fetchSpy = installFetch();
+      renderPage(
+        <TriggerFormPanel
+          {...baseProps({
+            editing: buildChatActionTrigger({ clickable_by: 'anyone', lock_buttons: false }),
+            chatProviders: [slack],
+          })}
+        />,
+      );
+
+      expect(screen.getByText('A button click')).toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'A button click' })).not.toBeInTheDocument();
+      expect(screen.getByRole('combobox', { name: 'Action ID match' })).toHaveValue('is');
+      expect(actionId()).toHaveValue('review_approve');
+      expect(screen.getByRole('combobox', { name: 'Who can click' })).toHaveValue('Anyone in the channel');
+      const lock = screen.getByRole('switch', { name: 'Close the buttons after the first click' });
+      expect(lock).not.toBeChecked();
+
+      await userEvent.click(lock);
+      await userEvent.click(screen.getByRole('button', { name: 'Update trigger' }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      expect(bodyOf(fetchSpy, 'PATCH').trigger).toEqual({
+        chat_channel_id: 11,
+        filter_predicate: { provider: 'slack', 'action.id': 'review_approve' },
+        clickable_by: 'anyone',
+        lock_buttons: true,
+        status_reporting: 'lifecycle',
+        cooldown_seconds: 0,
+        subject_policy: 'none',
+        enabled: true,
+      });
+    });
+
+    it('seeds a matched action_id and value, and keeps the conditions the form has no field for', async () => {
+      const fetchSpy = installFetch();
+      const editing = buildChatActionTrigger({
+        filter_predicate: {
+          provider: 'slack',
+          'action.id': { op: 'regex', value: '^review_' },
+          'action.value': { op: 'eq', value: 'PR-12' },
+          'action.block_id': 'decision',
+        },
+      });
+      renderPage(<TriggerFormPanel {...baseProps({ editing, chatProviders: [slack] })} />);
+
+      expect(screen.getByRole('combobox', { name: 'Action ID match' })).toHaveValue('matches regex');
+      expect(actionId()).toHaveValue('^review_');
+      expect(screen.getByRole('combobox', { name: 'Button value match' })).toHaveValue('is');
+      expect(screen.getByRole('textbox', { name: 'Button value' })).toHaveValue('PR-12');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Update trigger' }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      expect(bodyOf(fetchSpy, 'PATCH').trigger.filter_predicate).toEqual({
+        provider: 'slack',
+        'action.id': { op: 'regex', value: '^review_' },
+        'action.value': { op: 'eq', value: 'PR-12' },
+        'action.block_id': 'decision',
+      });
     });
   });
 

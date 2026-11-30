@@ -120,8 +120,11 @@ module InternalTools
         integration && ChatConversation.in_workspace_of(integration.id).find_by(external_id: channel.to_s)
       end
 
+      # The run is kept beside the project so a click on the message's buttons
+      # reaches this project's triggers, and its run can point back here.
       def remember_message(conversation, message_id)
-        ChatMessage.record!(conversation: conversation, message_id: message_id, company_id: project&.company_id)
+        ChatMessage.record!(conversation: conversation, message_id: message_id, company_id: project&.company_id,
+                            project_id: project&.id, workflow_run_id: workflow_run&.id)
       end
 
       # In a channel several companies share, the bot's messages are not all this one's.

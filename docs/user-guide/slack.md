@@ -6,6 +6,9 @@ project alone. From then on:
 
 - an @mention of the app in a connected channel can start a workflow (a **Chat
   message** trigger for Slack);
+- a click on a button an agent posted can start a workflow (a **Chat**
+  trigger that starts on a button click, see
+  [Buttons](#buttons-a-click-starts-a-workflow));
 - the thread a request came from gets a status card that follows the run;
 - agents in workflow steps post, edit, delete and read messages with the
   `chat_*` tools;
@@ -13,7 +16,8 @@ project alone. From then on:
   **Run workflow** message action or the slash command (see
   [Starting a workflow yourself](#starting-a-workflow-yourself-run-workflow-and-the-slash-command)).
 
-Approvals and gates are answered in Flow, not in Slack.
+Step approvals and gates are answered in Flow, not in Slack. To have people
+decide in Slack, a workflow posts buttons and another workflow runs on the click.
 
 A company admin connects Slack for the whole company, which is the default.
 Any other member who can change a project connects it for that project only;
@@ -292,6 +296,80 @@ no trigger asked for it.
 
 ---
 
+## Buttons: a click starts a workflow
+
+An agent can post buttons, and a click on one starts a workflow. A review
+process, for example: the review workflow posts the change with **Approve** and
+**Decline**, and a click runs the workflow that merges or closes it.
+
+### The agent posts the buttons
+
+The agent sends an `actions` block with `chat_post_message`. Each button has an
+`action_id`, which is what a trigger listens for, and can carry a `value` of up
+to 2000 characters for the run it starts:
+
+```json
+{ "type": "actions", "block_id": "review_42", "elements": [
+  { "type": "button", "text": { "type": "plain_text", "text": "Approve" }, "style": "primary",
+    "action_id": "review_approve", "value": "pr=42" },
+  { "type": "button", "text": { "type": "plain_text", "text": "Decline" }, "style": "danger",
+    "action_id": "review_decline", "value": "pr=42" } ] }
+```
+
+Put the instructions for this into the posting step. Give each decision its own
+`block_id`: the trigger closes the block it was clicked in. When no enabled
+button trigger of the project listens for a button in that channel, the tool
+says so to the agent, so a missing trigger shows before anyone clicks.
+
+### The trigger listens for the click
+
+On the workflow that should run, open **Triggers → Add a trigger**, choose
+**Chat message**, set **Starts on** to **A button click** (the messenger is then
+Slack), then fill in:
+
+- **Channel**: the channel the buttons are posted in.
+- **Action ID**: the button's `action_id`. **is** compares the whole ID,
+  **starts with** and **matches regex** let one trigger take several buttons
+  (`review_` for both of the example's).
+- **Button value** (optional): only clicks whose value **contains** or **is**
+  this start the workflow.
+- **Who can click**: **Project members (linked Slack accounts)** by default:
+  the person must have linked their Slack account to an Aixle account that can
+  open the project. **Anyone in the channel** lets everyone in.
+- **Close the buttons after the first click** (on by default): the first click
+  that starts a run replaces that button row with who chose what and a link to
+  the run, so the decision is taken once.
+
+**Report back in the thread**, **Subject** and **Runs as** work as for a
+message trigger. With **Subject** set to the existing task, the run is about
+the card of the run that posted the buttons.
+
+A click reaches only the project whose run posted the message. A trigger in
+another project, or in another company sharing the channel, never sees it.
+
+### What the run receives
+
+The agent is told that a click started the run, who clicked (their Slack ID and,
+when linked, their Aixle account), the button's `action_id`, label and value,
+and which run posted the button and on which card. The value is shown as data
+the posting agent chose, not as an instruction. The run answers in the thread of
+the clicked message, where its status card also appears.
+
+### What the clicker sees
+
+Nobody else hears about a click that started nothing. The person who clicked
+gets a message only they can see:
+
+| Message | Why |
+| --- | --- |
+| *"This button isn't connected to a workflow, so the click did nothing."* | No enabled button trigger of the posting project listens for this button in this channel |
+| *"Link your Aixle account to use this button: link my Aixle account."* | The trigger is for project members and this Slack account is not linked yet |
+| *"Only members of the project behind this message can use its buttons."* | The linked account cannot open the project |
+| *"<@someone> already chose Approve here."* | The buttons were closed by an earlier click |
+| *"No run started from this click."* | The workflow refused to start, for example while its trigger cools down. The buttons stay |
+
+---
+
 ## Tools
 
 | Tool | What it does |
@@ -326,9 +404,10 @@ Some details:
 - **Blocks with files.** Slack cannot attach files to a Block Kit message, so
   blocks and files go out in two parts: the message first, then the files in
   its thread.
-- **Interactive blocks.** Flow rejects `actions` and `input` blocks. The app's
-  interactivity endpoint answers only the **Run workflow** shortcut and its
-  form, so a click on them would go nowhere.
+- **Buttons.** `actions` blocks of buttons go out; see
+  [Buttons](#buttons-a-click-starts-a-workflow). Flow rejects `input` blocks,
+  selects, date pickers and section accessories other than an image, since no
+  trigger takes them. A button with a `url` just opens its page.
 - **Throttling.** When Slack rate-limits the app, the tool returns
   `rate_limited` with how many seconds to wait (`retry_after`). The limit is
   the app's in that workspace, shared by every company that connected it.
@@ -378,7 +457,8 @@ installs that same app into its own workspace.
      a connected channel's name current.
 4. Under **Interactivity & Shortcuts**:
    - Turn interactivity on and set the Request URL to
-     `https://<DOMAIN>/webhooks/slack/interactions`.
+     `https://<DOMAIN>/webhooks/slack/interactions`. Button clicks arrive
+     there too.
    - Add a shortcut **On messages**: name **Run workflow**, callback ID
      `run_workflow`.
 5. Under **Slash Commands**, create a command (for example `/aixle`) with the
@@ -421,8 +501,11 @@ The links in status cards are built from `PROTOCOL` and `DOMAIN`.
 
 ## Limits
 
-- Only @mentions, the **Run workflow** shortcut and the slash command start
-  anything. Flow does not react to plain messages or reactions.
+- Only @mentions, clicks on agents' buttons, the **Run workflow** shortcut and
+  the slash command start anything. Flow does not react to plain messages or
+  reactions.
+- Button clicks start workflows in Slack only; Microsoft Teams cards cannot
+  carry clickable actions yet.
 - Only a leading mention of the app is dropped before matching. See
   [What the pattern is matched against](#what-the-pattern-is-matched-against).
 - Thread reading works in public and private channels, not in DMs. Slack
@@ -458,6 +541,10 @@ The links in status cards are built from `PROTOCOL` and `DOMAIN`.
 | Connecting Slack says *"Only a company admin can connect Slack for the whole company"* | You are not a company admin | Choose **Only this project**, or ask a company admin |
 | Connecting Slack says *"… is already connected to another project of …"* | The company connected that workspace for another project | Ask a company admin to share it with the whole company |
 | Connecting Slack says *"… is already connected for every project of …"* | The workspace is already company-wide, so this project has it | Nothing to do. Only a company admin can reconnect it |
+| Saving a button trigger fails with *"must name the button: set action.id to the button's action_id"* | **Action ID** is empty | Enter the `action_id` the agent gives the button |
+| Saving a button trigger fails with *"can't listen for button clicks in Microsoft Teams yet — only in Slack"* | The trigger's messenger is Teams | Set **Messenger** to **Slack** |
+| A click answers only to the clicker, or does nothing | See [What the clicker sees](#what-the-clicker-sees) | — |
+| An agent's message fails with *"only buttons work in an actions block"*, *"`input` blocks are not supported"* or *"a section accessory can only be an image"* | The blocks hold an element no trigger can take | Use buttons in an `actions` block |
 | Saving a trigger fails with *"can't use help — Aixle answers that word before any trigger"* | `help` and `connect` are reserved | Choose another pattern |
 | Saving a trigger fails with *"can't run unattended — enable auto-run on these steps first: …"* | A step needs a person to start it | Turn on auto-run for the steps named |
 | The trigger shows *"No creator — this trigger cannot start a run"* | It was added before creators were recorded | Re-create the trigger |

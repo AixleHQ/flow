@@ -56,6 +56,25 @@ class ContextBuilders::WorkflowContextTest < ActiveSupport::TestCase
     assert_includes section.content, "Link to this message: #{url}"
   end
 
+  test "a button click tells the agent what was clicked, by whom, and which run posted the button" do
+    @workflow_run.update!(shared_context: { "chat" => {
+      "provider" => "slack", "actor" => { "id" => "U1" }, "aixle_user_id" => @user.id,
+      "action" => { "id" => "review_approve", "label" => "Approve", "value" => "pr=42" },
+      "origin" => { "workflow_run_id" => 7, "workflow" => "Review PR", "task_number" => 12 }
+    } })
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, step_run: @step_run)
+
+    sections = ContextBuilders::WorkflowContext.new(session).build
+    click = sections.find { |s| s.tag == "trigger-click" }
+
+    assert_nil(sections.find { |s| s.tag == "trigger-message" })
+    assert_includes click.content, "started by a click on a Slack button from <@U1>"
+    assert_includes click.content, "- action_id: `review_approve`"
+    assert_includes click.content, "- value: `pr=42`"
+    assert_includes click.content, "- clicked by Aixle user ##{@user.id}"
+    assert_includes click.content, "- posted by run 7 of Review PR, about task #12"
+  end
+
   # -- AC #3: workflow-context section --
 
   test "build produces workflow-context section with correct tag, priority, position" do

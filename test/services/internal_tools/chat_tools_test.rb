@@ -186,6 +186,42 @@ class InternalTools::ChatToolsTest < ActiveSupport::TestCase
                  run_tool(InternalTools::ChatPostMessage, { adaptive_card: { "type" => "AdaptiveCard" } }, session: session)[:stderr])
   end
 
+  test "Slack buttons go out, the message remembers its project and run, and a button nobody listens for is flagged" do
+    stub_slack_client!
+    slack = Integration.create!(provider: :slack, company: @company, connected_by: @user, name: "Acme", status: :active)
+    slack.update!(credentials_data: { "bot_token" => "xoxb-1" })
+    channel = connect_chat_channel(company: @company, integration: slack, external_id: "C1", name: "reviews")
+    session = session_for({ "chat" => { "provider" => "slack", "conversation" => { "id" => "C1", "type" => "channel" },
+                                        "thread_id" => "111.2", "integration_id" => slack.id } }, attached: [ slack ])
+    button = ->(id) { { "type" => "button", "action_id" => id, "value" => "pr=42", "text" => { "type" => "plain_text", "text" => id } } }
+    blocks = [ { "type" => "actions", "block_id" => "review_42", "elements" => [ button.call("review_approve") ] } ]
+
+    first = run_tool(InternalTools::ChatPostMessage, { text: "Review PR 42", slack_blocks: blocks }, session: session)
+
+    assert_equal 0, first[:exit_code], first[:stderr]
+    assert_equal blocks, fake_slack.last_posted_message[:blocks]
+    assert_match(/No enabled button trigger in this project listens for `review_approve`/, JSON.parse(first[:stdout])["warning"])
+    message = ChatMessage.find_by!(chat_conversation: channel, message_id: JSON.parse(first[:stdout])["message_id"])
+    assert_equal [ @project.id, session.step_run.workflow_run_id ], [ message.project_id, message.workflow_run_id ]
+
+    workflow = create(:workflow, scope: @project)
+    create(:step, workflow: workflow, allow_non_interactive: true)
+    create(:trigger_binding, project: @project, workflow: workflow, created_by: @user, event_type: Chat::ACTION_EVENT_TYPE,
+                             chat_conversation: channel, filter_predicate: { "action.id" => "review_approve" })
+    second = run_tool(InternalTools::ChatPostMessage, { text: "Review PR 42", slack_blocks: blocks }, session: session)
+    assert_nil JSON.parse(second[:stdout])["warning"]
+
+    refused = {
+      [ { "type" => "actions", "elements" => [ { "type" => "static_select", "action_id" => "pick" } ] } ] => /only buttons work/,
+      [ { "type" => "input", "element" => { "type" => "plain_text_input" } } ] => /`input` blocks are not supported/,
+      [ { "type" => "section", "text" => { "type" => "mrkdwn", "text" => "x" }, "accessory" => button.call("go") } ] => /accessory can only be an image/,
+      [ { "type" => "actions", "elements" => [ button.call("go").except("action_id") ] } ] => /a button needs an `action_id`/
+    }
+    refused.each do |bad, message_pattern|
+      assert_match message_pattern, run_tool(InternalTools::ChatPostMessage, { text: "x", slack_blocks: bad }, session: session)[:stderr]
+    end
+  end
+
   test "with two messengers connected and no chat origin, the provider must be named" do
     slack = Integration.create!(provider: :slack, company: @company, connected_by: @user, name: "Acme", status: :active)
 

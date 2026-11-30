@@ -400,7 +400,8 @@ module Templates
                 "filter_predicate" => filter.presence, "cooldown_seconds" => binding.cooldown_seconds,
                 "status_reporting" => binding.status_reporting.to_s }
       entry["chat_provider"] = binding.chat_provider if kind == "chat"
-      entry["event_type"] = binding.event_type if %w[event tracker pull_request].include?(kind)
+      entry["event_type"] = binding.event_type if %w[event tracker pull_request].include?(kind) || binding.chat_action?
+      entry.merge!("clickable_by" => binding.clickable_by.to_s, "lock_buttons" => binding.lock_buttons) if binding.chat_action?
       # A tracker or repository is this project's, so the exported trigger listens
       # to any of the installing project's; status names differ between trackers.
       entry["aixle_changes"] = binding.aixle_changes.to_s if %w[tracker pull_request].include?(kind)
