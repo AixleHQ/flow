@@ -5,13 +5,14 @@
 # Generates into a scratch directory (TYPELIZER_OUTPUT_DIR, read by
 # config/initializers/typelizer.rb) and compares, so the committed files are never touched
 # and `tsc`, running alongside in `make lint_check_all`, never reads a half-written one.
+# TYPELIZER=true turns the generator on outside the development environment, where CI runs.
 # Needs the migrated database schema, like the generator itself.
 
 committed=app/frontend/types/generated
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/typelizer.XXXXXX") || exit 1
 trap 'rm -rf "$scratch"' EXIT
 
-TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate || {
+TYPELIZER=true TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate || {
   echo "typelizer:generate failed; the generated types could not be checked." >&2
   exit 1
 }
