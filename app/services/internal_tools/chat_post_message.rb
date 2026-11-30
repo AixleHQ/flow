@@ -90,10 +90,13 @@ module InternalTools
       return call_error if call_error
       return error("Failed to send to Slack") if result.nil?
 
-      remember_message(slack_conversation(integration, channel), result.ts)
+      conversation = slack_conversation(integration, channel)
+      remember_message(conversation, result.ts)
       return error("Partially sent to #{channel} (ts #{result.ts}) — #{result.error_message}") unless result.ok?
 
-      success({ provider: "slack", conversation: channel, thread: thread || result.ts, message_id: result.ts }.to_json)
+      warning = unheard_warning(unheard_buttons(blocks, conversation))
+      success({ provider: "slack", conversation: channel, thread: thread || result.ts, message_id: result.ts,
+                warning: warning }.compact.to_json)
     end
 
     def slack_thread(channel)

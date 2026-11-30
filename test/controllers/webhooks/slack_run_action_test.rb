@@ -53,6 +53,24 @@ class Webhooks::SlackRunActionTest < ActionDispatch::IntegrationTest
                                            notes: { notes: { value: "for the board" } } } } })
   end
 
+  test "a button click is stored once and handed to the trigger pipeline after the answer" do
+    click = { type: "block_actions", team: { id: "T1" }, user: { id: "U1" }, token: "legacy-verification-token",
+              response_url: "https://hooks.slack.com/actions/T1/1/secret", trigger_id: "1.2.3",
+              container: { type: "message", channel_id: "C1", message_ts: "1700000000.000100" },
+              actions: [ { type: "button", action_id: "review_approve", block_id: "b1", value: "pr=42",
+                           action_ts: "1700000100.000001" } ] }
+
+    assert_enqueued_jobs 1, only: Webhooks::ProcessEventJob do
+      2.times { interaction(click) }
+    end
+
+    assert_response :ok
+    received = ReceivedWebhook.sole
+    assert_equal [ "slack", "received", "review_approve" ],
+                 [ received.event_type, received.status, received.raw_payload.dig("actions", 0, "action_id") ]
+    assert_empty received.raw_payload.slice("token", "response_url", "trigger_id")
+  end
+
   test "a request Slack did not sign is refused" do
     post slack_interactions_webhook_path, params: { payload: "{}" }
 

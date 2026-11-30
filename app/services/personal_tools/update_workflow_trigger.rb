@@ -46,6 +46,10 @@ module PersonalTools
                             description: "kind=chat: move the trigger to another messenger. Its channel is dropped."
       param :chat_channel_id, type: :integer,
                               description: "kind=chat: the channel to listen to, from list_chat_channels."
+      param :clickable_by, type: :string, enum: WorkflowTriggerSupport::CLICKABLE_BY,
+                           description: "chat.action: project_members or anyone — who may start a run with a click."
+      param :lock_buttons, type: :boolean,
+                           description: "chat.action: close a button block after the first click that starts a run."
       param :run_as_user_id, type: :integer,
                              description: "Off-board kinds: the project member (from list_project_members) whose agent " \
                                           "and limits the trigger's runs use from now on; clears run_as_team_id. Company " \

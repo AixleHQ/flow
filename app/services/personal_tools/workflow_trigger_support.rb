@@ -14,12 +14,14 @@ module PersonalTools
     TRIGGER_MODES = %w[auto manual].freeze
     SUBJECT_POLICIES = %w[none existing_task create_task find_or_create_task].freeze
     AIXLE_CHANGES = %w[ignore other_workflows always].freeze
+    CLICKABLE_BY = %w[project_members anyone].freeze
     VERIFICATION_STRATEGIES = %w[none slack_v0 hmac_sha256 shared_token].freeze
 
     # Mutable fields, mirroring the controller's permit lists.
     BINDING_FIELDS = %i[name trigger_mode enabled cooldown_seconds status_reporting
                         subject_policy subject_column_id subject_title_template
-                        project_tracker_id repository_id aixle_changes copy_attachments chat_channel_id].freeze
+                        project_tracker_id repository_id aixle_changes copy_attachments chat_channel_id
+                        clickable_by lock_buttons].freeze
     COLUMN_FIELDS = %i[trigger_mode cooldown_seconds].freeze
     SCHEDULE_KEYS = %w[cron timezone].freeze
 

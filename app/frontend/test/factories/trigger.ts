@@ -11,10 +11,20 @@ export const buildChatTrigger = (overrides: Partial<Trigger> = {}): Trigger => (
   event_type: 'chat.message',
   filter_predicate: { provider: 'slack' },
   status_reporting: 'lifecycle',
+  clickable_by: 'project_members',
+  lock_buttons: true,
   subject_policy: 'none',
   enabled: true,
   ...overrides,
 });
+
+export const buildChatActionTrigger = (overrides: Partial<Trigger> = {}): Trigger =>
+  buildChatTrigger({
+    id: 4,
+    event_type: 'chat.action',
+    filter_predicate: { provider: 'slack', 'action.id': 'review_approve' },
+    ...overrides,
+  });
 
 export const buildPullRequestTrigger = (overrides: Partial<Trigger> = {}): Trigger => ({
   id: 31,

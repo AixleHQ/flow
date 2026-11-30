@@ -33,6 +33,7 @@ shared path (`WorkflowService.start`). A `trigger_dispatches` ledger records
 | **Manual** | you press *Run* on a task or workflow | the UI / API |
 | **Schedule** | a timer fires (cron, in a time zone) | the workflow's Triggers, or the project's Triggers page |
 | **Chat message** (Slack or Microsoft Teams) | someone addresses the app in the trigger's channel and the message matches | the workflow's Triggers, or the project's Triggers page |
+| **Chat button click** (Slack) | someone clicks a button an agent of this project posted in the trigger's channel, and the button's `action_id` matches | the workflow's Triggers, or the project's Triggers page |
 | **Inbound webhook** | an external system POSTs to the endpoint | the workflow's Triggers, or the project's Triggers page |
 | **Task tracker event** | an issue is created, moves to a status (a column on the tracker's board), is assigned, or gets a comment | the workflow's Triggers, the project's Triggers page, or *Connect a board column* on the Trackers page |
 | **Pull request event** | a review is submitted, or a comment is added, on a pull request of a connected repository | the workflow's Triggers, or the project's Triggers page ([below](#pull-request-events)) |

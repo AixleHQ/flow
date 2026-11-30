@@ -16,6 +16,7 @@ import {
 
 import { IntegrationLogo } from 'shared/ui/IntegrationLogo';
 
+import { isChatAction } from './chatActionTrigger';
 import { creatorLabel, creatorTone, needsChannel, triggerMeta, triggerSource, triggerTitle } from './describeTrigger';
 import type { TrackerOption } from './trackerTrigger';
 import type { Trigger, TriggerRepository } from './types';
@@ -207,7 +208,7 @@ export function TriggerCards({
                   }}
                 >
                   {source === 'chat'
-                    ? `${(t.chat_provider ?? 'chat').toUpperCase()}.MESSAGE`
+                    ? `${(t.chat_provider ?? 'chat').toUpperCase()}.${isChatAction(t) ? 'BUTTON_CLICKED' : 'MESSAGE'}`
                     : (SOURCE_BADGES[source] ?? t.event_type)}
                 </span>
                 {channelless && (

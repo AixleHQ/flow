@@ -17,6 +17,10 @@ export interface Trigger {
   cooldown_seconds?: number;
   // What a run tells the conversation or issue it came from: none, failures or lifecycle.
   status_reporting?: string;
+  // Button-click chat triggers (event_type chat.action): who may click — project_members or
+  // anyone — and whether the first click replaces the buttons. Sent on every trigger, used by those only.
+  clickable_by?: string;
+  lock_buttons?: boolean;
   enabled?: boolean;
   column_name?: string;
   board_column_id?: number;

@@ -8,7 +8,9 @@ module PersonalTools
       display_name "Create Workflow Trigger"
       description "Connect a trigger to a workflow so it launches on its own: a card entering a " \
                   "board column (kind=column), a message that mentions the bot in Slack or Microsoft Teams " \
-                  "(chat, with chat_provider), a cron schedule (schedule), " \
+                  "(chat, with chat_provider), a click on a Slack button an agent of this project posted " \
+                  "(chat with event_type chat.action and filter_predicate {\"action.id\": \"<the button's action_id>\"}), " \
+                  "a cron schedule (schedule), " \
                   "an inbound webhook (webhook), an event in a task tracker connected to the project " \
                   "(tracker: event_type tracker.issue.created, tracker.issue.status_changed, " \
                   "tracker.issue.assigned or tracker.comment.created; project_tracker_id picks one tracker, " \
@@ -33,6 +35,8 @@ module PersonalTools
       param :event_type, type: :string,
                          description: "Event name for kind=event — an inbound webhook's own 'webhook.<token>' " \
                                       "(list_workflow_triggers shows it); chat messages are kind=chat. " \
+                                      "For kind=chat, chat.message (default: a message mentioning the bot) or " \
+                                      "chat.action (a click on a button an agent posted; Slack only). " \
                                       "For kind=tracker, one of the tracker.* types; for kind=pull_request, " \
                                       "pull_request.review.submitted or pull_request.comment.created. Other " \
                                       "GitHub events start a workflow through kind=webhook. Ignored for the other kinds, " \
@@ -77,7 +81,8 @@ module PersonalTools
                                description: "Only fire when the event data contains these key/value pairs, " \
                                             "e.g. {\"text\": {\"op\": \"starts_with\", \"value\": \"deploy\"}}. A chat " \
                                             "message's text has the bot's mention removed. A chat trigger's channel is " \
-                                            "chat_channel_id, never a condition. Empty means every event of this type."
+                                            "chat_channel_id, never a condition. A button trigger (chat.action) needs " \
+                                            "\"action.id\" and may add \"action.value\". Empty means every event of this type."
       param :schedule_config, type: :object,
                               description: "Required for kind=schedule: {\"cron\": \"0 9 * * 1-5\", \"timezone\": " \
                                            "\"Europe/Berlin\"}. ALWAYS pass timezone explicitly — an empty timezone " \
@@ -87,6 +92,13 @@ module PersonalTools
                                                  "shared_token; none lets anyone who has the URL run the workflow."
       param :secret, type: :string, description: "Shared secret for the webhook's verification strategy (kind=webhook). " \
                                                  "Generated when omitted."
+      param :clickable_by, type: :string, enum: WorkflowTriggerSupport::CLICKABLE_BY,
+                           description: "chat.action: who may start a run with a click. project_members (default) is " \
+                                        "people whose linked Aixle account can open the project; anyone is everyone " \
+                                        "in the channel."
+      param :lock_buttons, type: :boolean,
+                           description: "chat.action: after the first click that starts a run, replace that button " \
+                                        "block with who chose what, so the decision is taken once. Defaults to true."
       param :run_as_team_id, type: :integer,
                              description: "Off-board kinds: the project team (from list_project_teams) whose members run the " \
                                           "trigger, one picked per run by the team's strategy. Company admins and " \
@@ -112,6 +124,8 @@ module PersonalTools
       success(serialize_result(result))
     rescue WorkflowTriggers::Creator::BoardMissingError
       error("This project has no board — create one with setup_board before adding a column trigger.")
+    rescue WorkflowTriggers::Creator::UnsupportedKindError => e
+      error(e.message)
     rescue ActiveRecord::RecordNotFound
       error("Board column #{params[:board_column_id]} not found on this project's board")
     rescue ActiveRecord::RecordInvalid => e

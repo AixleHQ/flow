@@ -2,6 +2,7 @@ import cronstrue from 'cronstrue';
 
 import { channelName } from 'shared/resources/chat-channels/channelName';
 
+import { ACTION_ID_FIELD, ACTION_VALUE_FIELD, actionCondition, isChatAction } from './chatActionTrigger';
 import { MENTION_FIELD, VERDICT_FIELD } from './pullRequestTrigger';
 import { isAttached, TRACKER_EVENT_OPTIONS, type TrackerOption } from './trackerTrigger';
 import type { Trigger, TriggerRepository } from './types';
@@ -50,6 +51,7 @@ export function triggerTitle(t: Trigger): string {
     const cron = t.schedule_config?.cron ?? '';
     return describeCronShort(cron) || `Cron ${cron}`;
   }
+  if (source === 'chat' && isChatAction(t)) return buttonTitle(t);
   if (source === 'chat') {
     const text = t.filter_predicate?.text;
     if (text && typeof text === 'object') {
@@ -68,6 +70,27 @@ export function triggerTitle(t: Trigger): string {
   if (source === 'pull_request') return pullRequestTitle(t);
   if (source === 'event') return `Event ${t.event_type}`;
   return 'Incoming webhook';
+}
+
+const BUTTON_ID_PHRASES: Record<string, (id: string) => string> = {
+  eq: (id) => `Button ${id}`,
+  starts_with: (id) => `Button starting with ${id}`,
+  regex: (id) => `Button matching ${id}`,
+};
+
+const BUTTON_VALUE_PHRASES: Record<string, (value: string) => string> = {
+  eq: (value) => ` with value "${value}"`,
+  contains: (value) => ` with value containing "${value}"`,
+};
+
+function buttonTitle(t: Trigger): string {
+  const predicate = t.filter_predicate ?? {};
+  const id = actionCondition(predicate, ACTION_ID_FIELD);
+  if (!id?.value) return `Any ${chatLabel(t)} button clicked`;
+  const value = actionCondition(predicate, ACTION_VALUE_FIELD);
+  const button = (BUTTON_ID_PHRASES[id.op] ?? BUTTON_ID_PHRASES.eq)(id.value);
+  const withValue = value?.value ? (BUTTON_VALUE_PHRASES[value.op] ?? BUTTON_VALUE_PHRASES.eq)(value.value) : '';
+  return `${button} clicked${withValue}`;
 }
 
 const VERDICT_SUFFIXES: Record<string, string> = {
