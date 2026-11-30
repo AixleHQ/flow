@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Changed
+- **Admin**: signing in to `/admin` takes a 6-digit code from an authenticator app as well as the password, and operators sign in at `/admin/login` only: `/login` refuses them like an unknown address. An operator's codes are set up by another operator on the operator's page in `/admin` (**Authentication codes**). Operator sessions and impersonations open at the upgrade end. **After upgrading, set up the codes of the first operator from the console**, since nobody can sign in to `/admin` before that: `bin/rails admin:totp EMAIL=<operator address>`; it prints a QR code to scan. See `docs/operations/operator-accounts.md`.
 - **Integrations**: the ten deprecated Azure DevOps pull request tools are replaced by their `pull_request_*` tools: a migration gives every workflow, step and unfinished session that had one its replacement, and the agent of an Azure DevOps pull request trigger is pointed at `pull_request_get`, `pull_request_list_comments` and `pull_request_add_comment`. Azure DevOps connections attached to a workflow or a step before they left the Integrations list are detached; a session reaches a connection through its repositories. Step instructions and skills that name a removed tool should name its replacement.
 
 ### Removed

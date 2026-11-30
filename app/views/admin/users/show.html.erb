@@ -51,7 +51,30 @@ copying the whole page. This keeps us in sync with future Administrate updates.
     admin to type the exact email; a second data-turbo-confirm gate is added on
     submit. This is separate from the header's soft-delete Delete action. %>
 <% content_for(:after_main) do %>
-  <% unless page.resource.super_admin? %>
+  <% if page.resource.super_admin? %>
+    <section class="operator-codes" style="margin: 2rem 2rem 0; padding: 1.5rem 2rem; border: 1px solid var(--app-border-default); border-radius: 4px;">
+      <h2>Authentication codes</h2>
+      <% if page.resource.totp_enabled? %>
+        <p>
+          Set up <%= l(page.resource.totp_confirmed_at, format: :long) %>. Signing in to /admin takes the
+          password and a code from the authenticator app.
+        </p>
+        <%= button_to(
+          "Replace authentication codes",
+          totp_admin_user_path(page.resource),
+          method: :post,
+          class: "button",
+          data: { turbo_confirm: "The authenticator app #{page.resource.email} uses now stops working. Replace its codes?" }
+        ) %>
+      <% else %>
+        <p>
+          <strong>Not set up.</strong> <%= page.resource.email %> cannot sign in to /admin until their
+          codes are set up here.
+        </p>
+        <%= button_to "Set up authentication codes", totp_admin_user_path(page.resource), method: :post, class: "button" %>
+      <% end %>
+    </section>
+  <% else %>
     <section class="permanent-delete" style="margin: 2rem 2rem 0; padding: 1.5rem 2rem; border: 1px solid var(--app-danger-border); border-radius: 4px;">
       <h2 style="color: var(--app-danger-fg);">Permanently delete user</h2>
       <p>

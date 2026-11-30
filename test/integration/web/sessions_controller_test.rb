@@ -323,13 +323,18 @@ class Web::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to login_path(error: "pending_approval")
   end
 
-  test "create still signs in a super admin, who legitimately has no memberships" do
-    super_admin = create(:user, :super_admin, :onboarding_completed, password: AuthHelper::TEST_PASSWORD)
+  test "an operator's right password is refused at /login like an address that does not exist" do
+    operator = create(:user, :super_admin, password: AuthHelper::TEST_PASSWORD)
+    nobody = "nobody@#{operator.email.split('@').last}"
 
-    post login_path, params: { user: { email: super_admin.email, password: AuthHelper::TEST_PASSWORD } }
+    post login_path, params: { user: { email: nobody, password: AuthHelper::TEST_PASSWORD } }
+    unknown = inertia.props.slice(:step, :companyName, :methods, :errors)
+    post login_path, params: { user: { email: operator.email, password: AuthHelper::TEST_PASSWORD } }
 
-    assert_response :redirect
-    assert_not_equal login_path(error: "pending_approval"), response.location
+    assert_response :success
+    assert_equal "credentials", inertia.props[:step]
+    assert_equal unknown, inertia.props.slice(:step, :companyName, :methods, :errors)
+    assert_empty UserSession.where(user: operator)
   end
 
   test "create accepts a parked invitation before the membership gate runs" do

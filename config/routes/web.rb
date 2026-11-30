@@ -359,6 +359,8 @@ namespace :admin do
       post :restore
       delete :sign_out_everywhere
       delete :permanent_destroy
+      post :totp, action: :provision_totp
+      get :totp
     end
   end
   resources :companies do
@@ -469,7 +471,8 @@ scope module: :web, defaults: { format: :html } do
 
   # The platform operator's own door. /login decides what to offer by the
   # address's domain, and the operator's domain belongs to no workspace, so
-  # that screen never reaches a password for them (AD-19: password only).
+  # that screen never reaches a password for them (AD-19: a password and
+  # authentication codes, nothing else).
   get "admin/login", to: "admin_sessions#new", as: :admin_login
   post "admin/login", to: "admin_sessions#create"
 

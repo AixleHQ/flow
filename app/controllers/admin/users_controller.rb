@@ -2,6 +2,8 @@
 
 module Admin
   class UsersController < Admin::ApplicationController
+    TOTP_SHOWN_FOR = :admin_totp_shown_for
+
     def authorized_action?(resource, action)
       return false if action.to_sym == :destroy && resource.is_a?(User) && resource.deleted?
 
@@ -87,6 +89,29 @@ module Admin
       audit!(impersonated, "impersonate_stop", "#{true_user.email} stopped impersonating #{impersonated.email}")
       stop_impersonating_user
       redirect_to admin_users_path
+    end
+
+    # Only an operator's codes are set up here: anyone else's are their own to set
+    # up, and setting them for someone else would let /admin take over a customer's
+    # second factor.
+    def provision_totp
+      user = requested_resource
+      return redirect_to(admin_user_path(user), alert: "Only a super admin's codes are set up here.") unless user.super_admin?
+
+      Auth::OperatorTotp.provision!(user, actor: true_user, remote_address: request.remote_ip, request_uuid: request.uuid)
+      session[TOTP_SHOWN_FOR] = user.id
+      redirect_to totp_admin_user_path(user)
+    end
+
+    # The secret is shown on the one visit right after it was set up and never again,
+    # so it stays out of the redirect and out of the browser's cache.
+    def totp
+      user = requested_resource
+      return redirect_to(admin_user_path(user)) unless session.delete(TOTP_SHOWN_FOR) == user.id && user.totp_enabled?
+
+      response.headers["Cache-Control"] = "no-store"
+      uri = user.totp_provisioning_uri(issuer: Settings.project_name)
+      render :totp, locals: { user:, secret: user.totp_secret, qr_code: Auth::QrCode.data_uri(uri) }
     end
 
     private

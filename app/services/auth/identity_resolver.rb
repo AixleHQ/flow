@@ -82,7 +82,8 @@ module Auth
       UserIdentity.find_by(identity_provider: provider, subject: assertion.subject)&.user
     end
 
-    # AD-19: the platform operator account may authenticate by password alone.
+    # AD-19: no provider but the password identifies the platform operator account.
+    # Its second key, authentication codes, is checked by /admin/login.
     # Checked after the user is known and before any session is minted.
     def enforce_super_admin_password_only!(user)
       return unless user&.super_admin?
