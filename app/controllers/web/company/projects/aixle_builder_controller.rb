@@ -2,7 +2,9 @@
 
 class Web::Company::Projects::AixleBuilderController < Web::Company::Projects::ApplicationController
   WORKFLOW_GUIDES_NOTE = "> These guides are shared with the personal MCP server. In the builder you are " \
-                         "already inside one project: skip `list_projects` and never pass `project_id`."
+                         "already inside one project: skip `list_projects` and never pass `project_id`. " \
+                         "Of the `skill://` guides they name, `skill://author-step/SKILL.md` is the second " \
+                         "guide in this file; the others are not available here."
 
   def show
     sessions = current_project.terminal_sessions

@@ -142,8 +142,8 @@ Project write permission for all four.
 **Personal MCP**: `create_workflow_draft`, `get_workflow_draft_diff`,
 `apply_workflow_draft`, `discard_workflow_draft`; `get_workflow` returns
 `draft_workflow_id` / `draft_of_workflow_id`. Existing tools keep editing the
-live workflow unless given the draft's id. The `build_workflow` prompt and the
-system reference describe the flow.
+live workflow unless given the draft's id. The `build-workflow` skill
+(`skill://build-workflow/SKILL.md`) and the system reference describe the flow.
 
 ## 8. Later phases
 
