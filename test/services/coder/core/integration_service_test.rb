@@ -22,7 +22,7 @@ module Coder
     end
 
     def service(project: nil)
-      Coder::IntegrationService.new(company: @company, connected_by: @user, project: project)
+      Coder::Core::IntegrationService.new(company: @company, connected_by: @user, project: project)
     end
 
     def connect(project: nil, token: "tok-1", **settings)
@@ -36,7 +36,7 @@ module Coder
     def assert_refused(code)
       error = nil
       assert_no_difference -> { Integration.count } do
-        error = assert_raises(Coder::IntegrationService::ConnectionError) { yield }
+        error = assert_raises(Coder::Core::IntegrationService::ConnectionError) { yield }
       end
       assert_equal code, error.code
       error
@@ -46,7 +46,7 @@ module Coder
       stub_users_me
       stub_templates
 
-      integration = Coder::IntegrationService.new(company: @company, connected_by: @user).create(
+      integration = Coder::Core::IntegrationService.new(company: @company, connected_by: @user).create(
         coder_url: "https://coder.example.com",
         session_token: "tok-1",
         default_template: "aws-ec2-spot-v2",
@@ -113,7 +113,7 @@ module Coder
     end
 
     test "templates refuses a private URL before any HTTP call" do
-      error = assert_raises(Coder::IntegrationService::ConnectionError) do
+      error = assert_raises(Coder::Core::IntegrationService::ConnectionError) do
         service.templates(coder_url: "https://10.0.0.5", session_token: "tok-1")
       end
 
@@ -149,7 +149,7 @@ module Coder
       stub_users_me
       stub_templates
 
-      integration = Coder::IntegrationService.new(company: @company, connected_by: @user).create(
+      integration = Coder::Core::IntegrationService.new(company: @company, connected_by: @user).create(
         coder_url: "  https://coder.example.com/  ",
         session_token: "tok-1",
         lock_ttl_minutes: 60,
@@ -182,7 +182,7 @@ module Coder
         headers: { "Content-Type" => "application/json" }
       )
 
-      integration = Coder::IntegrationService.new(company: @company, connected_by: @user).create(
+      integration = Coder::Core::IntegrationService.new(company: @company, connected_by: @user).create(
         coder_url: "http://coder.example.com",
         session_token: "tok-1",
         lock_ttl_minutes: 60,
@@ -206,7 +206,7 @@ module Coder
       UrlSafetyValidator.stubs(:trusted_hosts).returns([ "coder.coder.svc.cluster.local" ])
       Resolv.stubs(:getaddresses).with("coder.coder.svc.cluster.local").returns([ "10.0.0.5" ])
 
-      integration = Coder::IntegrationService.new(company: @company, connected_by: @user).create(
+      integration = Coder::Core::IntegrationService.new(company: @company, connected_by: @user).create(
         coder_url: "http://coder.coder.svc.cluster.local",
         session_token: "tok-1",
         lock_ttl_minutes: 60,
@@ -241,7 +241,7 @@ module Coder
       stub_templates
       project = create(:project, company: @company, owner: @user)
 
-      integration = Coder::IntegrationService.new(
+      integration = Coder::Core::IntegrationService.new(
         company: @company, connected_by: @user, project: project
       ).create(coder_url: "https://coder.example.com", session_token: "tok-1", lock_ttl_minutes: 60,
                default_template: "tpl", machine_prefix: "aixle")
@@ -308,7 +308,7 @@ module Coder
       integration = connect
       stub_users_me(status: 401)
 
-      assert_raises(Coder::IntegrationService::ConnectionError) do
+      assert_raises(Coder::Core::IntegrationService::ConnectionError) do
         service.replace_token(integration, session_token: "tok-bad")
       end
 
@@ -326,7 +326,7 @@ module Coder
       assert_equal "not_authorized", result[:error]
       integration.reload
       assert integration.error?
-      assert_equal Coder::IntegrationService::REJECTED, integration.settings["error"]
+      assert_equal Coder::Core::IntegrationService::REJECTED, integration.settings["error"]
     end
 
     test "test leaves the connection alone when Coder does not answer" do
@@ -370,7 +370,7 @@ module Coder
       credentials_before = integration.credentials_data
       stub_templates
 
-      Coder::IntegrationService.new(company: @company, connected_by: @user).update_settings(
+      Coder::Core::IntegrationService.new(company: @company, connected_by: @user).update_settings(
         integration: integration, default_template: "aws-ec2-spot-v1",
         machine_prefix: "aixle-prod", lock_ttl_minutes: "90"
       )
@@ -387,10 +387,10 @@ module Coder
     test "update_settings refuses a blank template or prefix, and a template the token cannot see" do
       integration = create(:integration, :coder, :active, company: @company, connected_by: @user)
       stub_templates(%w[tpl])
-      service = Coder::IntegrationService.new(company: @company, connected_by: @user)
+      service = Coder::Core::IntegrationService.new(company: @company, connected_by: @user)
 
       [ [ " ", "aixle" ], [ "tpl", nil ], [ "tpl", "Bad Prefix" ], [ "missing", "aixle" ] ].each do |template, prefix|
-        error = assert_raises(Coder::IntegrationService::ConnectionError) do
+        error = assert_raises(Coder::Core::IntegrationService::ConnectionError) do
           service.update_settings(integration: integration, default_template: template, machine_prefix: prefix,
                                   lock_ttl_minutes: 120)
         end
@@ -410,10 +410,10 @@ module Coder
 
     test "update_settings rejects a non-positive or missing lock TTL" do
       integration = create(:integration, :coder, :active, company: @company, connected_by: @user)
-      service = Coder::IntegrationService.new(company: @company, connected_by: @user)
+      service = Coder::Core::IntegrationService.new(company: @company, connected_by: @user)
 
       [ "0", "-5", "abc", nil, "" ].each do |bad|
-        error = assert_raises(Coder::IntegrationService::ConfigurationError) do
+        error = assert_raises(Coder::Core::IntegrationService::ConfigurationError) do
           service.update_settings(integration: integration, lock_ttl_minutes: bad)
         end
         assert_match(/Lock TTL minutes must be a positive number/, error.message)
@@ -425,8 +425,8 @@ module Coder
     test "update_settings refuses a non-Coder integration" do
       integration = create(:integration, :gitlab, company: @company, connected_by: @user)
 
-      error = assert_raises(Coder::IntegrationService::ConfigurationError) do
-        Coder::IntegrationService.new(company: @company, connected_by: @user).update_settings(
+      error = assert_raises(Coder::Core::IntegrationService::ConfigurationError) do
+        Coder::Core::IntegrationService.new(company: @company, connected_by: @user).update_settings(
           integration: integration, lock_ttl_minutes: 120
         )
       end

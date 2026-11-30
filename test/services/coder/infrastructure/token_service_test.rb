@@ -25,7 +25,7 @@ module Coder
           headers: { "Content-Type" => "application/json" }
         )
 
-      info = Coder::TokenService.new(@integration).verify_token
+      info = Coder::Infrastructure::TokenService.new(@integration).verify_token
 
       assert_equal "user-uuid", info[:id]
       assert_equal "alice", info[:username]
@@ -35,8 +35,8 @@ module Coder
     test "raises AuthenticationError on 401, marked as a refused token" do
       stub_request(:get, "https://coder.example.com/api/v2/users/me").to_return(status: 401)
 
-      error = assert_raises(Coder::TokenService::AuthenticationError) do
-        Coder::TokenService.new(@integration).verify_token
+      error = assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+        Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
       assert_equal 401, error.status
       assert error.rejected?
@@ -45,16 +45,16 @@ module Coder
     test "raises AuthenticationError on 403" do
       stub_request(:get, "https://coder.example.com/api/v2/users/me").to_return(status: 403)
 
-      assert_raises(Coder::TokenService::AuthenticationError) do
-        Coder::TokenService.new(@integration).verify_token
+      assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+        Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
 
     test "raises AuthenticationError on timeout, not marked as a refused token" do
       stub_request(:get, "https://coder.example.com/api/v2/users/me").to_timeout
 
-      error = assert_raises(Coder::TokenService::AuthenticationError) do
-        Coder::TokenService.new(@integration).verify_token
+      error = assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+        Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
       assert_nil error.status
       assert_not error.rejected?
@@ -67,8 +67,8 @@ module Coder
         headers: { "Content-Type" => "application/json" }
       )
 
-      assert_raises(Coder::TokenService::AuthenticationError) do
-        Coder::TokenService.new(@integration).verify_token
+      assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+        Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
 
@@ -76,8 +76,8 @@ module Coder
       @integration.credentials_data = { session_token: "tok" }
       @integration.save!
 
-      assert_raises(Coder::TokenService::ConfigurationError) do
-        Coder::TokenService.new(@integration).verify_token
+      assert_raises(Coder::Infrastructure::TokenService::ConfigurationError) do
+        Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
 
@@ -85,8 +85,8 @@ module Coder
       @integration.credentials_data = { coder_url: "https://coder.example.com" }
       @integration.save!
 
-      assert_raises(Coder::TokenService::ConfigurationError) do
-        Coder::TokenService.new(@integration).verify_token
+      assert_raises(Coder::Infrastructure::TokenService::ConfigurationError) do
+        Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
 
@@ -95,9 +95,9 @@ module Coder
         .to_raise(Faraday::ConnectionFailed.new("connection failed test-token-xyz"))
 
       begin
-        Coder::TokenService.new(@integration).verify_token
+        Coder::Infrastructure::TokenService.new(@integration).verify_token
         flunk "Expected AuthenticationError"
-      rescue Coder::TokenService::AuthenticationError => e
+      rescue Coder::Infrastructure::TokenService::AuthenticationError => e
         refute_includes e.message, "test-token-xyz"
       end
     end
@@ -122,8 +122,8 @@ module Coder
           headers: { "Content-Type" => "application/json" }
         )
 
-      assert_equal "93.184.215.14", Coder::Api.dial_address(URI("https://coder.example.com"))
-      assert_equal "stager", Coder::TokenService.new(@integration).verify_token[:username]
+      assert_equal "93.184.215.14", Coder::Infrastructure::Api.dial_address(URI("https://coder.example.com"))
+      assert_equal "stager", Coder::Infrastructure::TokenService.new(@integration).verify_token[:username]
     end
 
     test "trusted host resolves through internal DNS, not public DNS" do
@@ -143,8 +143,8 @@ module Coder
           headers: { "Content-Type" => "application/json" }
         )
 
-      assert_nil Coder::Api.dial_address(URI("https://coder.staging.aixle.com"))
-      assert_equal "alice", Coder::TokenService.new(@integration).verify_token[:username]
+      assert_nil Coder::Infrastructure::Api.dial_address(URI("https://coder.staging.aixle.com"))
+      assert_equal "alice", Coder::Infrastructure::TokenService.new(@integration).verify_token[:username]
     end
 
     # With no public address the system resolver is the only one left, and its
@@ -155,10 +155,10 @@ module Coder
       UrlSafetyValidator.stubs(:resolved_addresses).with("coder.example.com").returns([ IPAddr.new("10.0.0.5") ])
       internal = stub_request(:get, "https://coder.example.com/api/v2/users/me")
 
-      assert_raises(Coder::Api::UnsafeUrlError) do
-        Coder::Api.verify_token(coder_url: "https://coder.example.com", session_token: "test-token-xyz")
+      assert_raises(Coder::Infrastructure::Api::UnsafeUrlError) do
+        Coder::Infrastructure::Api.verify_token(coder_url: "https://coder.example.com", session_token: "test-token-xyz")
       end
-      assert_raises(Coder::TokenService::AuthenticationError) { Coder::TokenService.new(@integration).verify_token }
+      assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) { Coder::Infrastructure::TokenService.new(@integration).verify_token }
       assert_not_requested internal
     end
 
@@ -166,7 +166,7 @@ module Coder
       UrlSafetyValidator.stubs(:configured_trusted_hosts).returns([])
 
       %w[https://10.0.0.5 https://0.0.0.0 https://100.64.0.7 https://169.254.169.254 https://localhost].each do |url|
-        assert_raises(Coder::Api::UnsafeUrlError, url) { Coder::Api.dial_address(URI(url)) }
+        assert_raises(Coder::Infrastructure::Api::UnsafeUrlError, url) { Coder::Infrastructure::Api.dial_address(URI(url)) }
       end
     end
 
@@ -187,7 +187,7 @@ module Coder
           headers: { "Content-Type" => "application/json" }
         )
 
-      info = Coder::TokenService.new(@integration).verify_token
+      info = Coder::Infrastructure::TokenService.new(@integration).verify_token
       assert_equal "portuser", info[:username]
     end
   end

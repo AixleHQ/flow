@@ -11,7 +11,7 @@ module Coder
       { "id" => "u1", "name" => "aixle-prod-1", "latest_build" => build }
     end
 
-    def state_of(transition, job) = Coder::WorkspaceStatus.from(workspace(transition: transition, job: job)).state
+    def state_of(transition, job) = Coder::Infrastructure::WorkspaceStatus.from(workspace(transition: transition, job: job)).state
 
     test "a succeeded start is running" do
       assert_equal :running, state_of("start", "succeeded")
@@ -42,18 +42,18 @@ module Coder
     end
 
     test "a workspace with no build is stopped" do
-      assert_equal :stopped, Coder::WorkspaceStatus.from({ "id" => "u1" }).state
+      assert_equal :stopped, Coder::Infrastructure::WorkspaceStatus.from({ "id" => "u1" }).state
     end
 
     test "a workspace Coder does not know is deleted" do
-      status = Coder::WorkspaceStatus.from(nil)
+      status = Coder::Infrastructure::WorkspaceStatus.from(nil)
 
       assert status.deleted?
       assert_equal :none, status.agent
     end
 
     test "it carries the transition, the build id and the provisioner's error" do
-      status = Coder::WorkspaceStatus.from(workspace(transition: "start", job: "failed", error: " no capacity ", id: "b9"))
+      status = Coder::Infrastructure::WorkspaceStatus.from(workspace(transition: "start", job: "failed", error: " no capacity ", id: "b9"))
 
       assert_equal "start", status.transition
       assert_equal "b9", status.build_id
@@ -62,7 +62,7 @@ module Coder
 
     test "agents that all disconnect or time out are disconnected" do
       [ "disconnected", "timeout" ].each do |agent_status|
-        status = Coder::WorkspaceStatus.from(
+        status = Coder::Infrastructure::WorkspaceStatus.from(
           workspace(transition: "start", job: "succeeded", agents: [ { "status" => agent_status } ])
         )
         assert_equal :disconnected, status.agent, agent_status
@@ -70,7 +70,7 @@ module Coder
     end
 
     test "an agent reporting itself unhealthy is disconnected, as the health check reads it" do
-      status = Coder::WorkspaceStatus.from(
+      status = Coder::Infrastructure::WorkspaceStatus.from(
         workspace(transition: "start", job: "succeeded",
                   agents: [ { "status" => "connected", "health" => { "healthy" => false } } ])
       )
@@ -79,7 +79,7 @@ module Coder
     end
 
     test "a connected agent is connected" do
-      status = Coder::WorkspaceStatus.from(
+      status = Coder::Infrastructure::WorkspaceStatus.from(
         workspace(transition: "start", job: "succeeded", agents: [ { "status" => "connected" } ])
       )
 
@@ -88,7 +88,7 @@ module Coder
     end
 
     test "one connected agent among disconnected ones is connected" do
-      status = Coder::WorkspaceStatus.from(
+      status = Coder::Infrastructure::WorkspaceStatus.from(
         workspace(transition: "start", job: "succeeded",
                   agents: [ { "status" => "disconnected" }, { "status" => "connected" } ])
       )
@@ -98,7 +98,7 @@ module Coder
 
     test "no agents, or agents still connecting, give no signal" do
       [ nil, [], [ { "status" => "connecting" } ], [ { "status" => "created" } ] ].each do |agents|
-        status = Coder::WorkspaceStatus.from(workspace(transition: "start", job: "succeeded", agents: agents))
+        status = Coder::Infrastructure::WorkspaceStatus.from(workspace(transition: "start", job: "succeeded", agents: agents))
         assert_equal :none, status.agent, agents.inspect
       end
     end

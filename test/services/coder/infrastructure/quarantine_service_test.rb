@@ -8,7 +8,7 @@ module Coder
       @company     = create(:company)
       @user        = create(:user, :admin, company: @company)
       @integration = create(:integration, :coder, :active, company: @company, connected_by: @user)
-      @service     = Coder::QuarantineService.new(@integration)
+      @service     = Coder::Infrastructure::QuarantineService.new(@integration)
     end
 
     test "marks a workspace and reports the reason back" do
@@ -47,7 +47,7 @@ module Coder
       other = create(:integration, :coder, :active, company: @company, connected_by: @user)
       @service.quarantine(workspace_name: "ws-1", reason: "unresponsive")
 
-      assert_not Coder::QuarantineService.new(other).quarantined?(workspace_name: "ws-1")
+      assert_not Coder::Infrastructure::QuarantineService.new(other).quarantined?(workspace_name: "ws-1")
     end
   end
 end

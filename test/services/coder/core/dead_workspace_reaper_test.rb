@@ -4,7 +4,7 @@ require "test_helper"
 
 module Coder
   class DeadWorkspaceReaperTest < ActiveSupport::TestCase
-    # Stands in for Coder::WorkspaceService (app-owned adapter, injected through
+    # Stands in for Coder::Infrastructure::WorkspaceService (app-owned adapter, injected through
     # the constructor seam). Its own HTTP contract is covered in
     # workspace_service_test; here it only has to record deletions.
     class FakeWorkspaceService
@@ -31,7 +31,7 @@ module Coder
         @delete_calls << [ workspace_id, orphan ]
         if @failing_delete_ids.include?(workspace_id) || @permanently_failing_delete_ids.include?(workspace_id)
           @failing_delete_ids.delete(workspace_id) if orphan == false
-          raise Coder::WorkspaceService::OperationError, "build (delete) failed: HTTP 500"
+          raise Coder::Errors::OperationError, "build (delete) failed: HTTP 500"
         end
 
         { "id" => "build-del-#{workspace_id}", "transition" => "delete" }
@@ -62,7 +62,7 @@ module Coder
 
       def probe(workspace_name:)
         @probed << workspace_name
-        Coder::HealthCheck::Result.new(**VERDICTS.fetch(@verdicts.fetch(workspace_name, @default)))
+        Coder::Infrastructure::HealthCheck::Result.new(**VERDICTS.fetch(@verdicts.fetch(workspace_name, @default)))
       end
     end
 
@@ -88,11 +88,11 @@ module Coder
     end
 
     def build_reaper(workspace_service:, health_check: FakeHealthCheck.new, lock_service: nil)
-      Coder::DeadWorkspaceReaper.new(
+      Coder::Core::DeadWorkspaceReaper.new(
         @integration,
         workspace_service: workspace_service,
         health_check:      health_check,
-        lock_service:      lock_service || Coder::LockService.new(@integration)
+        lock_service:      lock_service || Coder::Infrastructure::LockService.new(@integration)
       )
     end
 
@@ -149,7 +149,7 @@ module Coder
       original = Settings.coder.health_probe_enabled
       Settings.coder.health_probe_enabled = false
       begin
-        sweep = -> { build_reaper(workspace_service: service, health_check: Coder::HealthCheck.new(@integration)).reap }
+        sweep = -> { build_reaper(workspace_service: service, health_check: Coder::Infrastructure::HealthCheck.new(@integration)).reap }
         sweep.call
         travel(11.minutes) { sweep.call }
       ensure
@@ -165,7 +165,7 @@ module Coder
 
       travel 11.minutes do
         result = build_reaper(workspace_service: service).reap
-        assert_equal Coder::DeadWorkspaceReaper::DEFAULT_MAX_DELETIONS, result[:deleted]
+        assert_equal Coder::Core::DeadWorkspaceReaper::DEFAULT_MAX_DELETIONS, result[:deleted]
       end
     end
 
@@ -198,8 +198,8 @@ module Coder
 
     test "a failed workspace held by a live session is not deleted" do
       service = FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1", status: "failed") ])
-      locks   = Coder::LockService.new(@integration)
-      locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::LockService::Holder.session("sess-1"))
+      locks   = Coder::Infrastructure::LockService.new(@integration)
+      locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.session("sess-1"))
 
       build_reaper(workspace_service: service, lock_service: locks).reap
       travel(11.minutes) { build_reaper(workspace_service: service, lock_service: locks).reap }
@@ -209,8 +209,8 @@ module Coder
 
     test "a dead workspace held by an environment is never deleted, however long it is held" do
       service = FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1") ])
-      locks   = Coder::LockService.new(@integration)
-      locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::LockService::Holder.environment(3))
+      locks   = Coder::Infrastructure::LockService.new(@integration)
+      locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.environment(3))
 
       build_reaper(workspace_service: service, lock_service: locks).reap
       travel(30.days) { build_reaper(workspace_service: service, lock_service: locks).reap }
@@ -258,7 +258,7 @@ module Coder
     end
 
     test "deleting clears the workspace's quarantine marker too" do
-      quarantine = Coder::QuarantineService.new(@integration)
+      quarantine = Coder::Infrastructure::QuarantineService.new(@integration)
       quarantine.quarantine(workspace_name: "aixle-prod-1", reason: "unresponsive")
       service = FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1") ])
 
@@ -321,8 +321,8 @@ module Coder
 
     test "a workspace held by a live session is never reaped underneath it" do
       service = FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1") ])
-      locks   = Coder::LockService.new(@integration)
-      locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::LockService::Holder.session("sess-1"))
+      locks   = Coder::Infrastructure::LockService.new(@integration)
+      locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.session("sess-1"))
 
       build_reaper(workspace_service: service, lock_service: locks).reap
       travel(11.minutes) { build_reaper(workspace_service: service, lock_service: locks).reap }
@@ -484,15 +484,15 @@ module Coder
       create(:integration, :coder, company: @company, connected_by: @user, status: :error)
       create(:integration, :github, :active, company: @company, connected_by: @user)
 
-      Coder::WorkspaceService.stubs(:new).with(@integration).returns(
+      Coder::Infrastructure::WorkspaceService.stubs(:new).with(@integration).returns(
         FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1") ])
       )
-      Coder::WorkspaceService.stubs(:new).with(broken).raises(
-        Coder::WorkspaceService::OperationError.new("list workspaces failed: HTTP 401")
+      Coder::Infrastructure::WorkspaceService.stubs(:new).with(broken).raises(
+        Coder::Errors::OperationError.new("list workspaces failed: HTTP 401")
       )
-      Coder::HealthCheck.stubs(:new).returns(FakeHealthCheck.new)
+      Coder::Infrastructure::HealthCheck.stubs(:new).returns(FakeHealthCheck.new)
 
-      totals = Coder::DeadWorkspaceReaper.reap_all
+      totals = Coder::Core::DeadWorkspaceReaper.reap_all
 
       assert_equal 1, totals[:integrations]
       assert_equal 1, totals[:marked]

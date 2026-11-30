@@ -10,7 +10,7 @@
 # the delete path (succeeded-start builds only, positive agent evidence, no live
 # lock, an SSH probe that fails to REACH the box, two sightings a confirmation
 # window apart, and a per-run deletion cap) lives in
-# `Coder::DeadWorkspaceReaper` and is unit-tested there.
+# `Coder::Core::DeadWorkspaceReaper` and is unit-tested there.
 #
 # Retries are safe: a workspace whose delete build is already in flight lists as
 # `transition: "delete"` and is no longer a candidate.
@@ -19,7 +19,7 @@ module Activities
   module Coder
     class ReapDeadWorkspacesActivity < ::Activities::Base
       def run(_input = nil)
-        totals = ::Coder::DeadWorkspaceReaper.reap_all
+        totals = ::Coder::Core::DeadWorkspaceReaper.reap_all
 
         log(:info, "checked #{totals[:checked]} workspaces across #{totals[:integrations]} " \
                    "integrations: deleted #{totals[:deleted]}, marked #{totals[:marked]}, " \

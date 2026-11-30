@@ -57,7 +57,7 @@ module Coder
       end
 
       Open3.stub(:popen3, stub) do
-        runner = Coder::SshRunner.new(@integration)
+        runner = Coder::Infrastructure::SshRunner.new(@integration)
         runner.exec(workspace_name: "ws-1", command: "echo hello")
       end
 
@@ -73,8 +73,8 @@ module Coder
       ran = false
 
       Open3.stub(:popen3, popen3_stub { ran = true }) do
-        assert_raises(Coder::SshRunner::CommandError) do
-          Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
+        assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+          Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
         end
       end
       refute ran, "the coder CLI must not be started"
@@ -85,7 +85,7 @@ module Coder
       UrlSafetyValidator.stubs(:resolved_addresses).with("coder.example.com").returns([ IPAddr.new("10.0.0.5") ])
 
       result = Open3.stub(:popen3, popen3_stub(out: "hi")) do
-        Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
+        Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
       end
 
       assert_equal "hi", result[:stdout]
@@ -110,7 +110,7 @@ module Coder
 
       command = 'echo "a b"; whoami'
       Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec(workspace_name: "ws-x", command: command)
+        Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-x", command: command)
       end
 
       ws_idx = captured_args.index("ws-x")
@@ -130,7 +130,7 @@ module Coder
       stub = popen3_stub { |_env, argv| captured_args = argv }
 
       Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "git status")
+        Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "git status")
       end
 
       remote = captured_args.last
@@ -154,7 +154,7 @@ module Coder
       }
 
       Open3.stub(:popen3, capturing_stub) do
-        Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "true")
+        Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "true")
       end
 
       assert captured_opts[:pgroup]
@@ -162,7 +162,7 @@ module Coder
 
     test "returns stdout, stderr, exit_code on a normal run" do
       Open3.stub(:popen3, popen3_stub(out: "hi", err: "warn")) do
-        result = Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
+        result = Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
         assert_equal 0, result[:exit_code]
         assert_equal "hi", result[:stdout]
         assert_equal "warn", result[:stderr]
@@ -172,7 +172,7 @@ module Coder
 
     test "redacts the session token from stdout/stderr output" do
       Open3.stub(:popen3, popen3_stub(out: "here is the token: #{@token}")) do
-        result = Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
+        result = Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
         assert_no_match(/#{Regexp.escape(@token)}/, result[:stdout])
         assert_match(/\[REDACTED\]/, result[:stdout])
       end
@@ -181,7 +181,7 @@ module Coder
     test "truncates the response when over the max-bytes budget" do
       big = "X" * 1024
       Open3.stub(:popen3, popen3_stub(out: big)) do
-        result = Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "noop", max_bytes: 128)
+        result = Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "noop", max_bytes: 128)
         assert result[:truncated]
         assert_equal 1024, result[:stdout_bytes_total]
         assert_operator result[:stdout].bytesize, :<=, 128
@@ -218,7 +218,7 @@ module Coder
       }
 
       Open3.stub(:popen3, stub) do
-        result = Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "yes", max_bytes: cap)
+        result = Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "yes", max_bytes: cap)
         assert result[:truncated]
         assert_operator result[:stdout].bytesize, :<=, cap, "stdout slice must respect max_bytes"
       end
@@ -233,8 +233,8 @@ module Coder
     # the underlying `coder ssh` and its remote command are orphaned.
     test "kills the process group on timeout instead of leaking the child" do
       signals = []
-      original_grace = Coder::SshRunner.kill_grace_seconds
-      Coder::SshRunner.kill_grace_seconds = 0.0
+      original_grace = Coder::Infrastructure::SshRunner.kill_grace_seconds
+      Coder::Infrastructure::SshRunner.kill_grace_seconds = 0.0
 
       begin
         Process.stub(:kill, ->(sig, pid) { signals << [ sig, pid ] }) do
@@ -253,7 +253,7 @@ module Coder
           }
 
           Open3.stub(:popen3, slow_stub) do
-            result = Coder::SshRunner.new(@integration).exec(
+            result = Coder::Infrastructure::SshRunner.new(@integration).exec(
               workspace_name: "ws-1", command: "sleep 999", timeout: 1
             )
             assert_equal 124, result[:exit_code]
@@ -261,7 +261,7 @@ module Coder
           end
         end
       ensure
-        Coder::SshRunner.kill_grace_seconds = original_grace
+        Coder::Infrastructure::SshRunner.kill_grace_seconds = original_grace
       end
 
       assert signals.any? { |sig, pid| sig == "-TERM" && pid == 424_242 },
@@ -270,16 +270,16 @@ module Coder
 
     test "returns exit_code 127 with a useful message when the CLI is missing" do
       Open3.stub(:popen3, ->(*_args, **_opts, &_blk) { raise Errno::ENOENT }) do
-        result = Coder::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
+        result = Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
         assert_equal 127, result[:exit_code]
         assert_match(/coder ssh: command not found/, result[:stderr])
       end
     end
 
     test "rejects empty command and workspace name" do
-      runner = Coder::SshRunner.new(@integration)
-      assert_raises(Coder::SshRunner::CommandError) { runner.exec(workspace_name: "", command: "x") }
-      assert_raises(Coder::SshRunner::CommandError) { runner.exec(workspace_name: "ws", command: "  ") }
+      runner = Coder::Infrastructure::SshRunner.new(@integration)
+      assert_raises(Coder::Infrastructure::SshRunner::CommandError) { runner.exec(workspace_name: "", command: "x") }
+      assert_raises(Coder::Infrastructure::SshRunner::CommandError) { runner.exec(workspace_name: "ws", command: "  ") }
     end
 
     # ---------- detached execution ----------
@@ -291,7 +291,7 @@ module Coder
       end
 
       result = Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec_detached(
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(
           workspace_name: "ws-1", command: "make check_all", job_id: "abc123"
         )
       end
@@ -320,7 +320,7 @@ module Coder
       }
 
       Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec_detached(
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(
           workspace_name: "ws-1",
           command:        'git clone "$URL"',
           job_id:         "j1",
@@ -335,14 +335,14 @@ module Coder
     end
 
     test "detached start refuses a multi-line env value" do
-      assert_raises(Coder::SshRunner::CommandError) do
-        Coder::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true", env: { "T" => "a\nb" })
+      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true", env: { "T" => "a\nb" })
       end
     end
 
     test "detached start rejects an env name that is not a shell identifier" do
-      assert_raises(Coder::SshRunner::CommandError) do
-        Coder::SshRunner.new(@integration).exec_detached(
+      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(
           workspace_name: "ws-1", command: "true", env: { "TOKEN; rm -rf /" => "x" }
         )
       end
@@ -352,7 +352,7 @@ module Coder
       stub = popen3_stub(out: "aixle_job job_id=j1 job_dir=/tmp/aixle-jobs\n")
 
       result = Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true", job_id: "j1")
       end
 
       assert_equal "/tmp/aixle-jobs/j1.log", result[:log_path]
@@ -362,8 +362,8 @@ module Coder
       stub = popen3_stub(err: "cannot create a job directory", exit_code: 1)
 
       Open3.stub(:popen3, stub) do
-        error = assert_raises(Coder::SshRunner::CommandError) do
-          Coder::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true")
+        error = assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+          Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true")
         end
         assert_match(/cannot create a job directory/, error.message)
       end
@@ -381,7 +381,7 @@ module Coder
       ) { |_env, argv| captured_args = argv }
 
       result = Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec_detached(
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(
           workspace_name: "ws-1", command: "make check_all", job_id: "j1"
         )
       end
@@ -410,7 +410,7 @@ module Coder
       stub = popen3_stub(out: "aixle_job job_id=j1 job_dir=/var/lib/aixle-jobs\n") { |_env, argv| captured_args = argv }
 
       Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "sleep 30", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "sleep 30", job_id: "j1")
       end
 
       script = captured_args.last
@@ -436,7 +436,7 @@ module Coder
 
       with_job_kill_grace(7) do
         Open3.stub(:popen3, stub) do
-          Coder::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "sleep 30", job_id: "j1")
+          Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "sleep 30", job_id: "j1")
         end
       end
 
@@ -466,7 +466,7 @@ module Coder
       stub = popen3_stub(out: "aixle_job job_id=j1 job_dir=/var/lib/aixle-jobs\n") { |_env, argv| captured_args = argv }
 
       Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "sleep 30", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "sleep 30", job_id: "j1")
       end
 
       script  = captured_args.last
@@ -509,7 +509,7 @@ module Coder
       stub = popen3_stub(out: "aixle_job job_id=j1 job_dir=/var/lib/aixle-jobs\n") { |_env, argv| captured_args = argv }
 
       Open3.stub(:popen3, stub) do
-        Coder::SshRunner.new(@integration).exec_detached(
+        Coder::Infrastructure::SshRunner.new(@integration).exec_detached(
           workspace_name: 'ws-1"; $(id > /tmp/pwned); echo "', command: "true", job_id: "j1"
         )
       end
@@ -525,7 +525,7 @@ module Coder
       out = "aixle_job state=exited exit_code=2\n---aixle_job_log---\nline one\nline two\n"
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "exited", status[:state]
@@ -541,7 +541,7 @@ module Coder
             "cloning\n---aixle_job_result---\nhead_sha=abc123\nworktree=clean\nrequested_ref=\n"
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal({ "head_sha" => "abc123", "worktree" => "clean", "requested_ref" => "" }, status[:result])
@@ -553,7 +553,7 @@ module Coder
             "---aixle_job_result---\nhead_sha=stale\n---aixle_job_result---\nhead_sha=fresh\n"
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "fresh", status[:result]["head_sha"]
@@ -561,7 +561,7 @@ module Coder
 
     test "job status reports unknown for a job the workspace has no trace of" do
       status = Open3.stub(:popen3, popen3_stub(out: "aixle_job state=unknown exit_code=\n")) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "gone")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "gone")
       end
 
       assert_equal "unknown", status[:state]
@@ -596,7 +596,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "exited", status[:state]
@@ -636,7 +636,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "exited", status[:state]
@@ -666,7 +666,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "signaled", status[:reason]
@@ -702,7 +702,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "signaled", status[:reason]
@@ -737,7 +737,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "signaled", status[:reason]
@@ -772,7 +772,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal 143, status[:exit_code], "a cancelled job must never report success"
@@ -810,7 +810,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "died", status[:state]
@@ -850,7 +850,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal %w[hard_cancellation infrastructure_failure], status[:possible_causes],
@@ -888,7 +888,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_equal "died", status[:state]
@@ -922,7 +922,7 @@ module Coder
       )
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "j1")
       end
 
       assert_match(/survived the SIGKILL/, status[:diagnosis])
@@ -933,7 +933,7 @@ module Coder
       out = "aixle_job state=exited exit_code=2\n---aixle_job_log---\n2 failures\n"
 
       status = Open3.stub(:popen3, popen3_stub(out: out)) do
-        Coder::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "old")
+        Coder::Infrastructure::SshRunner.new(@integration).job_status(workspace_name: "ws-1", job_id: "old")
       end
 
       assert_equal "exited", status[:state]
@@ -945,11 +945,11 @@ module Coder
     end
 
     test "job id must be a safe token" do
-      runner = Coder::SshRunner.new(@integration)
-      assert_raises(Coder::SshRunner::CommandError) do
+      runner = Coder::Infrastructure::SshRunner.new(@integration)
+      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
         runner.job_status(workspace_name: "ws-1", job_id: "j1; rm -rf /")
       end
-      assert_raises(Coder::SshRunner::CommandError) do
+      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
         runner.exec_detached(workspace_name: "ws-1", command: "true", job_id: "../../etc/passwd")
       end
     end
@@ -969,7 +969,7 @@ module Coder
       with_settings_ceiling(1) do
         Process.stub(:kill, ->(*_args) { 1 }) do
           Open3.stub(:popen3, slow) do
-            result = Coder::SshRunner.new(@integration).exec(
+            result = Coder::Infrastructure::SshRunner.new(@integration).exec(
               workspace_name: "ws-1", command: "sleep 999", timeout: 600
             )
 
@@ -993,7 +993,7 @@ module Coder
 
       Process.stub(:kill, ->(*_args) { 1 }) do
         Open3.stub(:popen3, slow) do
-          result = Coder::SshRunner.new(@integration).exec(
+          result = Coder::Infrastructure::SshRunner.new(@integration).exec(
             workspace_name: "ws-1", command: "make check_all", timeout: 1
           )
 
@@ -1364,11 +1364,11 @@ module Coder
     # the escalation has to shorten it — long enough to observe the still-running
     # job first, short enough not to pad the suite.
     def with_job_kill_grace(seconds)
-      original = Coder::SshRunner.job_kill_grace_seconds
-      Coder::SshRunner.job_kill_grace_seconds = seconds
+      original = Coder::Infrastructure::SshRunner.job_kill_grace_seconds
+      Coder::Infrastructure::SshRunner.job_kill_grace_seconds = seconds
       yield
     ensure
-      Coder::SshRunner.job_kill_grace_seconds = original
+      Coder::Infrastructure::SshRunner.job_kill_grace_seconds = original
     end
 
     # Every process still able to do work in process group `pgid`, read out of
@@ -1421,7 +1421,7 @@ module Coder
       }
 
       Open3.stub(:popen3, local_shell) do
-        yield Coder::SshRunner.new(@integration), job_dir
+        yield Coder::Infrastructure::SshRunner.new(@integration), job_dir
       end
     ensure
       FileUtils.remove_entry(job_dir) if job_dir && File.directory?(job_dir)

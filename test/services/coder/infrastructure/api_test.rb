@@ -20,15 +20,15 @@ module Coder
           headers: { "Content-Type" => "application/json" }
         )
 
-      info = Coder::Api.verify_token(coder_url: BASE, session_token: TOKEN)
+      info = Coder::Infrastructure::Api.verify_token(coder_url: BASE, session_token: TOKEN)
       assert_equal "u1", info[:id]
       assert_equal "alice", info[:username]
     end
 
     test "verify_token raises HTTPError on non-200" do
       stub_request(:get, "#{BASE}/api/v2/users/me").to_return(status: 401)
-      err = assert_raises(Coder::Api::HTTPError) do
-        Coder::Api.verify_token(coder_url: BASE, session_token: TOKEN)
+      err = assert_raises(Coder::Infrastructure::Api::HTTPError) do
+        Coder::Infrastructure::Api.verify_token(coder_url: BASE, session_token: TOKEN)
       end
       assert_equal 401, err.status
     end
@@ -37,15 +37,15 @@ module Coder
       stub_request(:get, "#{BASE}/api/v2/users/me/workspace/w-404").to_return(status: 404, body: "{}")
       stub_request(:get, "#{BASE}/api/v2/users/me/workspace/w-410").to_return(status: 410, body: "{}")
 
-      assert_nil Coder::Api.get_workspace_by_name(coder_url: BASE, session_token: TOKEN, name: "w-404")
-      assert_nil Coder::Api.get_workspace_by_name(coder_url: BASE, session_token: TOKEN, name: "w-410")
+      assert_nil Coder::Infrastructure::Api.get_workspace_by_name(coder_url: BASE, session_token: TOKEN, name: "w-404")
+      assert_nil Coder::Infrastructure::Api.get_workspace_by_name(coder_url: BASE, session_token: TOKEN, name: "w-410")
     end
 
     test "get_workspace_by_name still raises for any other refusal" do
       stub_request(:get, "#{BASE}/api/v2/users/me/workspace/w-1").to_return(status: 500, body: "{}")
 
-      error = assert_raises(Coder::Api::HTTPError) do
-        Coder::Api.get_workspace_by_name(coder_url: BASE, session_token: TOKEN, name: "w-1")
+      error = assert_raises(Coder::Infrastructure::Api::HTTPError) do
+        Coder::Infrastructure::Api.get_workspace_by_name(coder_url: BASE, session_token: TOKEN, name: "w-1")
       end
       assert_equal 500, error.status
     end
@@ -54,10 +54,10 @@ module Coder
       stub_request(:post, "#{BASE}/api/v2/workspaces/u1/builds")
         .to_return(status: 403, body: { message: "Quota exceeded", detail: "used up" }.to_json)
 
-      error = assert_raises(Coder::Api::QuotaRefusedError) do
-        Coder::Api.build_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", transition: "start")
+      error = assert_raises(Coder::Infrastructure::Api::QuotaRefusedError) do
+        Coder::Infrastructure::Api.build_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", transition: "start")
       end
-      assert_kind_of Coder::Api::HTTPError, error
+      assert_kind_of Coder::Infrastructure::Api::HTTPError, error
       assert_equal "Quota exceeded (used up)", error.explanation
     end
 
@@ -65,10 +65,10 @@ module Coder
       stub_request(:post, "#{BASE}/api/v2/workspaces/u1/builds")
         .to_return(status: 403, body: { message: "Forbidden" }.to_json)
 
-      error = assert_raises(Coder::Api::HTTPError) do
-        Coder::Api.build_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", transition: "start")
+      error = assert_raises(Coder::Infrastructure::Api::HTTPError) do
+        Coder::Infrastructure::Api.build_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", transition: "start")
       end
-      assert_not_kind_of Coder::Api::QuotaRefusedError, error
+      assert_not_kind_of Coder::Infrastructure::Api::QuotaRefusedError, error
     end
 
     test "list_workspaces returns the workspaces array" do
@@ -78,7 +78,7 @@ module Coder
         headers: { "Content-Type" => "application/json" }
       )
 
-      result = Coder::Api.list_workspaces(coder_url: BASE, session_token: TOKEN)
+      result = Coder::Infrastructure::Api.list_workspaces(coder_url: BASE, session_token: TOKEN)
       assert_equal 1, result.size
       assert_equal "n1", result.first["name"]
     end
@@ -90,7 +90,7 @@ module Coder
         headers: { "Content-Type" => "application/json" }
       )
 
-      build = Coder::Api.build_workspace(
+      build = Coder::Infrastructure::Api.build_workspace(
         coder_url: BASE, session_token: TOKEN,
         workspace_id: "ws-1", transition: "start"
       )
@@ -104,15 +104,15 @@ module Coder
         headers: { "Content-Type" => "application/json" }
       )
 
-      templates = Coder::Api.list_templates(coder_url: BASE, session_token: TOKEN)
+      templates = Coder::Infrastructure::Api.list_templates(coder_url: BASE, session_token: TOKEN)
       assert_equal [ "aws-ec2-spot-v1" ], templates.map { |t| t["name"] }
     end
 
     test "list_templates raises on non-200 instead of reporting an empty catalog" do
       stub_request(:get, "#{BASE}/api/v2/templates").to_return(status: 401)
 
-      error = assert_raises(Coder::Api::HTTPError) do
-        Coder::Api.list_templates(coder_url: BASE, session_token: TOKEN)
+      error = assert_raises(Coder::Infrastructure::Api::HTTPError) do
+        Coder::Infrastructure::Api.list_templates(coder_url: BASE, session_token: TOKEN)
       end
       assert_equal 401, error.status
       assert_match(/list_templates failed: HTTP 401/, error.message)
@@ -124,15 +124,15 @@ module Coder
         headers: { "Content-Type" => "application/json" }
       )
 
-      assert_raises(Coder::Api::ParseError) do
-        Coder::Api.verify_token(coder_url: BASE, session_token: TOKEN)
+      assert_raises(Coder::Infrastructure::Api::ParseError) do
+        Coder::Infrastructure::Api.verify_token(coder_url: BASE, session_token: TOKEN)
       end
     end
 
     test "TimeoutError raised on Faraday timeout" do
       stub_request(:get, "#{BASE}/api/v2/users/me").to_timeout
-      assert_raises(Coder::Api::TimeoutError) do
-        Coder::Api.verify_token(coder_url: BASE, session_token: TOKEN)
+      assert_raises(Coder::Infrastructure::Api::TimeoutError) do
+        Coder::Infrastructure::Api.verify_token(coder_url: BASE, session_token: TOKEN)
       end
     end
   end

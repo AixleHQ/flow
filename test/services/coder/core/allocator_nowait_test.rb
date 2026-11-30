@@ -7,7 +7,7 @@ module Coder
   # WebMock, so what is asserted is the Coder traffic: no build is waited on,
   # and a workspace is handed over only when it is ready.
   class AllocatorNowaitTest < ActiveSupport::TestCase
-    # Stands in for Coder::HealthCheck's active tier (its decision logic is in
+    # Stands in for Coder::Infrastructure::HealthCheck's active tier (its decision logic is in
     # health_check_test).
     class FakeHealthCheck
       attr_reader :probed
@@ -21,7 +21,7 @@ module Coder
       def probe(workspace_name:)
         @probed << workspace_name
         state = @verdicts.fetch(workspace_name, @default)
-        Coder::HealthCheck::Result.new(state: state, reason: "fake #{state}", reachable: state == :healthy)
+        Coder::Infrastructure::HealthCheck::Result.new(state: state, reason: "fake #{state}", reachable: state == :healthy)
       end
     end
 
@@ -34,8 +34,8 @@ module Coder
       @integration = create(:integration, :coder, :active, company: @company, connected_by: @user)
       @integration.update!(settings: @integration.settings.merge("machine_prefix" => "aixle-prod"))
       @base        = @integration.coder_url
-      @holder      = Coder::LockService::Holder.environment(7)
-      @locks       = Coder::LockService.new(@integration)
+      @holder      = Coder::Holder.environment(7)
+      @locks       = Coder::Infrastructure::LockService.new(@integration)
     end
 
     def with_template!
@@ -64,7 +64,7 @@ module Coder
     end
 
     def allocator(health: FakeHealthCheck.new, holder: @holder)
-      Coder::Allocator.new(integration: @integration, holder: holder, health_check: health)
+      Coder::Core::Allocator.new(integration: @integration, holder: holder, health_check: health)
     end
 
     def hold_row(name = "aixle-prod-1")
@@ -128,7 +128,7 @@ module Coder
       assert result.ready?
       assert_equal "aixle-prod-1", result.workspace[:workspace_name]
       assert_equal [ "aixle-prod-1" ], health.probed
-      assert_not Coder::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
+      assert_not Coder::Infrastructure::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
     end
 
     test "a retry for a holder that holds a workspace hands it over on an unknown verdict" do
@@ -168,8 +168,8 @@ module Coder
 
     test "it takes a free workspace and passes over one held by someone else" do
       stub_list([ workspace("aixle-prod-1", "u1"), workspace("aixle-prod-2", "u2") ])
-      @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::LockService::Holder.session("sess-A"))
-      @locks.acquire(workspace_name: "aixle-prod-3", workspace_id: "u3", holder: Coder::LockService::Holder.environment(99))
+      @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.session("sess-A"))
+      @locks.acquire(workspace_name: "aixle-prod-3", workspace_id: "u3", holder: Coder::Holder.environment(99))
 
       result = allocator.allocate(wait: false)
 
@@ -180,7 +180,7 @@ module Coder
     test "it raises ExhaustedError when it has nothing to give" do
       stub_list([])
 
-      error = assert_raises(Coder::Allocator::ExhaustedError) { allocator.allocate(wait: false) }
+      error = assert_raises(Coder::Errors::ExhaustedError) { allocator.allocate(wait: false) }
 
       assert_match(/no default_template configured/, error.message)
     end
@@ -191,7 +191,7 @@ module Coder
       stub_json(:post, "/api/v2/users/#{@integration.coder_user_id}/workspaces",
                 { message: "Quota exceeded", detail: "the workspace quota is used up" }, status: 403)
 
-      error = assert_raises(Coder::Allocator::ExhaustedError) { allocator.allocate(wait: false) }
+      error = assert_raises(Coder::Errors::ExhaustedError) { allocator.allocate(wait: false) }
 
       assert_match(/Quota exceeded/, error.message)
     end
@@ -202,10 +202,10 @@ module Coder
       stub_json(:post, "/api/v2/users/#{@integration.coder_user_id}/workspaces",
                 { message: "Missing required parameter", detail: "region" }, status: 400)
 
-      error = assert_raises(Coder::WorkspaceService::OperationError) { allocator.allocate(wait: false) }
+      error = assert_raises(Coder::Errors::OperationError) { allocator.allocate(wait: false) }
 
-      assert_not_kind_of Coder::Allocator::ExhaustedError, error
-      assert_not_kind_of Coder::WorkspaceService::QuotaError, error
+      assert_not_kind_of Coder::Errors::ExhaustedError, error
+      assert_not_kind_of Coder::Errors::QuotaError, error
       assert_match(/Missing required parameter/, error.message)
     end
 
@@ -215,10 +215,10 @@ module Coder
       stub_list([ workspace("aixle-prod-1", "u1") ])
       health = FakeHealthCheck.new({ "aixle-prod-1" => :sick })
 
-      assert_raises(Coder::Allocator::ExhaustedError) { allocator(health: health).allocate(wait: false) }
+      assert_raises(Coder::Errors::ExhaustedError) { allocator(health: health).allocate(wait: false) }
 
       assert_nil hold_row, "the lock is released"
-      assert Coder::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
+      assert Coder::Infrastructure::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
     end
 
     test "a workspace that fails its probe is passed over for a new one" do
@@ -263,7 +263,7 @@ module Coder
 
       assert_requested list, times: 1
       assert_requested :post, "#{@base}/api/v2/workspaces/u1/builds", times: 1
-      assert_equal 1, @integration.integration_data.with_key_prefix(Coder::LockService::LOCK_KEY_PREFIX).count
+      assert_equal 1, @integration.integration_data.with_key_prefix(Coder::Infrastructure::LockService::LOCK_KEY_PREFIX).count
     end
 
     test "allocate is idempotent for a holder that holds a workspace" do
@@ -332,7 +332,7 @@ module Coder
         latest_build: { id: "b1", transition: "start", job: { status: "failed", error: "no capacity" } }
       })
 
-      error = assert_raises(Coder::WorkspaceService::OperationError) { allocator.allocate(wait: false) }
+      error = assert_raises(Coder::Errors::OperationError) { allocator.allocate(wait: false) }
 
       assert_match(/no capacity/, error.message)
       assert hold_row, "the hold stays until the workspace is deleted"
@@ -346,7 +346,7 @@ module Coder
         latest_build: { id: "b1", transition: "start", job: { status: "failed", error: "auth #{token} rejected" } }
       })
 
-      error = assert_raises(Coder::WorkspaceService::OperationError) { allocator.allocate(wait: false) }
+      error = assert_raises(Coder::Errors::OperationError) { allocator.allocate(wait: false) }
 
       assert_match(/rejected/, error.message)
       assert_not_includes error.message, token
@@ -392,7 +392,7 @@ module Coder
       stub_workspace("aixle-prod-1")
       stub_request(:post, "#{@base}/api/v2/workspaces/u1/builds").to_return(status: 409)
 
-      error = assert_raises(Coder::WorkspaceService::OperationError) { allocator.delete(holder: @holder) }
+      error = assert_raises(Coder::Errors::OperationError) { allocator.delete(holder: @holder) }
 
       assert_match(/build \(delete\) failed/, error.message)
       assert hold_row
@@ -410,7 +410,7 @@ module Coder
     end
 
     test "delete leaves the workspaces of other holders alone" do
-      @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::LockService::Holder.environment(8))
+      @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.environment(8))
 
       assert_equal :gone, allocator.delete(holder: @holder)
       assert hold_row
