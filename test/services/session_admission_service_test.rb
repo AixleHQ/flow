@@ -400,6 +400,27 @@ class SessionAdmissionServiceTest < ActiveSupport::TestCase
     assert_equal [ first.id, second.id ], SessionAdmission.occupied.order(:id).pluck(:id)
   end
 
+  test "a queued session that waited for a machine and is cancelled shows no wait message" do
+    admission = enqueue
+    admission.update!(wait_reason: "runner_capacity", last_error: "Waiting for a free machine")
+    SessionAdmissionService.cancel!(admission.terminal_session)
+    admission.reload
+    assert admission.released_at
+    assert_nil admission.wait_reason
+    assert_nil admission.last_error
+  end
+
+  test "a session that waited and is released shows no wait message, and a real launch error is kept" do
+    waited = enqueue
+    waited.update!(wait_reason: "cluster_capacity", last_error: "Waiting for capacity")
+    failed = enqueue
+    failed.update!(wait_reason: "dispatch_pending", last_error: "Could not reach the launcher")
+    SessionAdmissionService.release!(waited)
+    SessionAdmissionService.release!(failed)
+    assert_nil waited.reload.last_error
+    assert_equal "Could not reach the launcher", failed.reload.last_error
+  end
+
   test "queued session finish cancels without sending runtime commands" do
     admission = enqueue
     TemporalService.expects(:cancel_workflow).never

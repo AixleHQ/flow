@@ -66,7 +66,7 @@ module Coder
 
         stored = Coder::Infrastructure::TokenService.new(integration)
         template_names(stored.coder_url, stored.session_token)
-      rescue Coder::Infrastructure::TokenService::ConfigurationError
+      rescue Coder::Errors::ConfigurationError
         raise ConnectionError.new("The stored session token cannot be read. Renew the token first.", code: "not_authorized")
       end
 
@@ -89,12 +89,12 @@ module Coder
         integration.update!(name: display_name_for(info[:username]), status: :active,
                             settings: identity(integration, info).merge("last_verified_at" => Time.current.iso8601))
         { status: :active }
-      rescue Coder::Infrastructure::TokenService::AuthenticationError => e
+      rescue Coder::Errors::AuthenticationError => e
         return { status: :error, error: "unreachable", message: e.message } unless e.rejected?
 
         mark_rejected(integration)
         { status: :error, error: "not_authorized", message: REJECTED }
-      rescue Coder::Infrastructure::TokenService::ConfigurationError
+      rescue Coder::Errors::ConfigurationError
         mark_rejected(integration)
         { status: :error, error: "not_authorized", message: REJECTED }
       rescue ConnectionError => e
@@ -126,7 +126,7 @@ module Coder
           )
         )
         integration
-      rescue Coder::Infrastructure::TokenService::ConfigurationError
+      rescue Coder::Errors::ConfigurationError
         raise ConnectionError.new("The stored session token cannot be read. Renew the token first.", code: "not_authorized")
       end
 
@@ -142,7 +142,7 @@ module Coder
         candidate = Integration.new(provider: :coder, company: @company)
         candidate.credentials_data = { "coder_url" => url, "session_token" => token }
         Coder::Infrastructure::TokenService.new(candidate).verify_token
-      rescue Coder::Infrastructure::TokenService::AuthenticationError => e
+      rescue Coder::Errors::AuthenticationError => e
         raise ConnectionError.new(e.message, code: e.rejected? ? "not_authorized" : "unreachable")
       end
 

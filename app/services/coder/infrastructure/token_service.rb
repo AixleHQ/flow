@@ -15,20 +15,6 @@ module Coder
     #     session token redacted from the message. `rejected?` tells a token
     #     Coder refused from Coder not answering.
     class TokenService
-      class ConfigurationError < StandardError; end
-      class AuthenticationError < StandardError
-        attr_reader :status
-
-        def initialize(message = nil, status: nil)
-          super(message)
-          @status = status
-        end
-
-        def rejected?
-          [ 401, 403 ].include?(status)
-        end
-      end
-
       def initialize(integration)
         @integration = integration
       end
@@ -36,17 +22,17 @@ module Coder
       def verify_token
         Coder::Infrastructure::Api.verify_token(coder_url: coder_url, session_token: session_token)
       rescue Coder::Infrastructure::Api::ApiError => e
-        raise AuthenticationError.new("Coder token verification failed: #{redact(e.message)}", status: e.try(:status))
+        raise Coder::Errors::AuthenticationError.new("Coder token verification failed: #{redact(e.message)}", status: e.try(:status))
       end
 
       def coder_url
         @integration.credentials_data["coder_url"].presence ||
-          raise(ConfigurationError, "Coder URL not configured")
+          raise(Coder::Errors::ConfigurationError, "Coder URL not configured")
       end
 
       def session_token
         @integration.credentials_data["session_token"].presence ||
-          raise(ConfigurationError, "Coder session_token not configured")
+          raise(Coder::Errors::ConfigurationError, "Coder session_token not configured")
       end
 
       # Redact the integration's session token from a string (defense in depth).

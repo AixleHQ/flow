@@ -385,7 +385,7 @@ module Coder
 
       assert_equal "aixle-prod-2", result[:workspace_name], "expected the lower-load box"
       assert_match(/no healthy workspace was available/, result[:health_warning])
-      assert Coder::Infrastructure::LockService.new(@integration).held_by_session?(
+      assert Coder::Infrastructure::LockService.new(@integration).held_by?(
         workspace_name: "aixle-prod-2", holder: Coder::Holder.session(@session.id)
       )
     end
@@ -433,7 +433,7 @@ module Coder
       # The probe releases the lock; another session grabs it before the
       # fallback can, so there is genuinely nothing left to hand over.
       lock_service.define_singleton_method(:acquire) do |**kwargs|
-        raise Coder::Infrastructure::LockService::LockNotAcquired, "taken" if @seen_once
+        raise Coder::Errors::LockNotAcquired, "taken" if @seen_once
 
         @seen_once = true
         super(**kwargs)

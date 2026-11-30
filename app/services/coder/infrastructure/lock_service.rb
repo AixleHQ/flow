@@ -25,8 +25,6 @@ module Coder
       # The workspace a holder holds, as the lock row records it.
       Hold = Data.define(:workspace_name, :workspace_id, :expires_at)
 
-      class LockNotAcquired < StandardError; end
-
       # Release every Coder workspace lock held by the given terminal session
       # (session holders only: an environment holder's hold is never released
       # because a terminal session ended),
@@ -103,11 +101,11 @@ module Coder
         begin
           ActiveRecord::Base.connection.execute(sql)
         rescue ActiveRecord::RecordNotUnique
-          raise LockNotAcquired, "workspace #{workspace_name} is held through another integration"
+          raise Coder::Errors::LockNotAcquired, "workspace #{workspace_name} is held through another integration"
         end
 
         row = lock_row(workspace_name)
-        raise LockNotAcquired, "workspace #{workspace_name} is held by another session" \
+        raise Coder::Errors::LockNotAcquired, "workspace #{workspace_name} is held by another session" \
           unless row && owned_by?(row, holder)
 
         row
@@ -170,7 +168,7 @@ module Coder
         lock_row(workspace_name).present?
       end
 
-      def held_by_session?(workspace_name:, holder:)
+      def held_by?(workspace_name:, holder:)
         row = lock_row(workspace_name)
         row.present? && owned_by?(row, holder)
       end

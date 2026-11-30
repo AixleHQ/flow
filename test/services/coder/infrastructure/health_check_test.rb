@@ -115,7 +115,7 @@ module Coder
     end
 
     test "reports unknown when the token cannot be resolved" do
-      runner = FakeRunner.new(raises: Coder::Infrastructure::TokenService::AuthenticationError.new("401"))
+      runner = FakeRunner.new(raises: Coder::Errors::AuthenticationError.new("401"))
       verdict = Coder::Infrastructure::HealthCheck.new(@integration, ssh_runner: runner).probe(workspace_name: "ws-1")
 
       assert verdict.unknown?
@@ -158,7 +158,7 @@ module Coder
     test "a failure on our side leaves reachability unknown, neither reachable nor unreachable" do
       [
         FakeRunner.new(result: { exit_code: 127, stdout: "", stderr: "command not found", truncated: false }),
-        FakeRunner.new(raises: Coder::Infrastructure::TokenService::AuthenticationError.new("401"))
+        FakeRunner.new(raises: Coder::Errors::AuthenticationError.new("401"))
       ].each do |runner|
         verdict = Coder::Infrastructure::HealthCheck.new(@integration, ssh_runner: runner).probe(workspace_name: "ws-1")
 

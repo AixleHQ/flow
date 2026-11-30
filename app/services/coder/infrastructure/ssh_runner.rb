@@ -15,8 +15,6 @@ module Coder
     # marker; the full output is still available to callers that persist it
     # to `ToolResult` (out of scope for this module).
     class SshRunner
-      class CommandError < StandardError; end
-
       DEFAULT_TIMEOUT        = 60
       MAX_TIMEOUT            = 600
       DEFAULT_RESPONSE_BYTES = (Settings.coder&.ssh_exec_inline_bytes || (256 * 1024)).to_i
@@ -120,8 +118,8 @@ module Coder
 
       def exec(workspace_name:, command:, timeout: DEFAULT_TIMEOUT, max_bytes: DEFAULT_RESPONSE_BYTES, stdin_data: nil)
         timeout = clamp_timeout(timeout)
-        raise CommandError, "command must be a non-empty string" if command.to_s.strip.empty?
-        raise CommandError, "workspace_name must be present" if workspace_name.to_s.strip.empty?
+        raise Coder::Errors::CommandError, "command must be a non-empty string" if command.to_s.strip.empty?
+        raise Coder::Errors::CommandError, "workspace_name must be present" if workspace_name.to_s.strip.empty?
 
         stdout = "".dup
         stderr = "".dup
@@ -205,10 +203,10 @@ module Coder
       # sessions) and without being part of the command — which is argv on both
       # ends, visible in `ps` on the worker and on the workspace.
       def exec_detached(workspace_name:, command:, job_id: nil, env: {})
-        raise CommandError, "command must be a non-empty string" if command.to_s.strip.empty?
+        raise Coder::Errors::CommandError, "command must be a non-empty string" if command.to_s.strip.empty?
 
         job_id = (job_id.presence || SecureRandom.hex(6)).to_s
-        raise CommandError, "job_id must be alphanumeric" unless job_id.match?(/\A[A-Za-z0-9_-]{1,64}\z/)
+        raise Coder::Errors::CommandError, "job_id must be alphanumeric" unless job_id.match?(/\A[A-Za-z0-9_-]{1,64}\z/)
 
         result = exec(
           workspace_name: workspace_name,
@@ -223,7 +221,7 @@ module Coder
         )
 
         unless result[:exit_code].to_i.zero?
-          raise CommandError, "could not start detached job: #{result[:stderr].presence || result[:stdout]}"
+          raise Coder::Errors::CommandError, "could not start detached job: #{result[:stderr].presence || result[:stdout]}"
         end
 
         job_dir = result[:stdout].to_s[/job_dir=(\S+)/, 1] || DEFAULT_JOB_DIR
@@ -265,7 +263,7 @@ module Coder
       # reports state, exit code and log tail, and `reason` is then derived from
       # the exit code alone.
       def job_status(workspace_name:, job_id:, tail_lines: nil)
-        raise CommandError, "job_id must be alphanumeric" unless job_id.to_s.match?(/\A[A-Za-z0-9_-]{1,64}\z/)
+        raise Coder::Errors::CommandError, "job_id must be alphanumeric" unless job_id.to_s.match?(/\A[A-Za-z0-9_-]{1,64}\z/)
 
         lines  = tail_lines.to_i
         lines  = (Settings.coder&.job_status_tail_lines || 40).to_i unless lines.positive?
@@ -275,7 +273,7 @@ module Coder
           timeout:        STATUS_TIMEOUT
         )
 
-        raise CommandError, "job status failed: #{result[:stderr].presence || result[:stdout]}" unless result[:exit_code].to_i.zero?
+        raise Coder::Errors::CommandError, "job status failed: #{result[:stderr].presence || result[:stdout]}" unless result[:exit_code].to_i.zero?
 
         parse_status(result[:stdout].to_s, job_id: job_id.to_s)
       end
@@ -660,7 +658,7 @@ module Coder
 
         env.each_key.map do |key|
           name = key.to_s
-          raise CommandError, "invalid env name: #{name}" unless name.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
+          raise Coder::Errors::CommandError, "invalid env name: #{name}" unless name.match?(/\A[A-Za-z_][A-Za-z0-9_]*\z/)
 
           "IFS= read -r #{name} || true; export #{name}\n"
         end.join
@@ -670,7 +668,7 @@ module Coder
         return nil if env.blank?
 
         env.each_value.map do |value|
-          raise CommandError, "env values must be single-line" if value.to_s.include?("\n")
+          raise Coder::Errors::CommandError, "env values must be single-line" if value.to_s.include?("\n")
 
           "#{value}\n"
         end.join
@@ -1090,7 +1088,7 @@ module Coder
         SafeHttp.vetted_address(URI.parse(url), trusted_hosts: UrlSafetyValidator.configured_trusted_hosts)
         url
       rescue URI::InvalidURIError, SafeHttp::UnsafeUrl => e
-        raise CommandError, "Coder URL refused: #{e.message}"
+        raise Coder::Errors::CommandError, "Coder URL refused: #{e.message}"
       end
 
       def redact(message)

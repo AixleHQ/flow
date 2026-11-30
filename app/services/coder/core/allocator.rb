@@ -139,7 +139,7 @@ module Coder
 
           begin
             lock = acquire_lock(ws_name, ws_id, note: note, acquired_by: acquired_by)
-          rescue Coder::Infrastructure::LockService::LockNotAcquired
+          rescue Coder::Errors::LockNotAcquired
             held << ws_name
             next
           end
@@ -336,7 +336,7 @@ module Coder
         ordered.each do |candidate|
           begin
             lock = acquire_lock(candidate[:name], candidate[:id], note: note, acquired_by: acquired_by)
-          rescue Coder::Infrastructure::LockService::LockNotAcquired
+          rescue Coder::Errors::LockNotAcquired
             next
           end
 

@@ -15,5 +15,38 @@ module Coder
 
     # The pool has no workspace to give to the holder.
     class ExhaustedError < StandardError; end
+
+    # The integration has no URL or session token to talk to Coder with.
+    class ConfigurationError < StandardError; end
+
+    # Coder could not verify the integration's session token: it refused it, or it
+    # did not answer. `rejected?` tells the two apart.
+    class AuthenticationError < StandardError
+      attr_reader :status
+
+      def initialize(message = nil, status: nil)
+        super(message)
+        @status = status
+      end
+
+      def rejected?
+        [ 401, 403 ].include?(status)
+      end
+    end
+
+    # The workspace is held by another holder, or not by this one.
+    class LockNotAcquired < StandardError; end
+
+    # A command or a job could not be started or read on the workspace over SSH.
+    class CommandError < StandardError; end
+
+    # A repository could not be prepared on the workspace.
+    class RepoBootstrapError < StandardError; end
+
+    # Exit code a repository-preparation job uses when the requested `ref` is
+    # neither a branch, a tag nor a commit on origin. Distinct from 1 so an agent
+    # can tell "you asked for a revision that does not exist" apart from a clone
+    # that broke.
+    REF_NOT_FOUND_EXIT_CODE = 3
   end
 end

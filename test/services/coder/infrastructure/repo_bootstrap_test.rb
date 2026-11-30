@@ -167,7 +167,7 @@ module Coder
       prepare(ref: "0f1e2d3c4b5a69788796a5b4c3d2e1f001234567")
 
       assert_match(/is not a branch, tag or commit on origin/, @runner.command)
-      assert_match(/exit #{Coder::Infrastructure::RepoBootstrap::REF_NOT_FOUND_EXIT_CODE}$/, @runner.command)
+      assert_match(/exit #{Coder::Errors::REF_NOT_FOUND_EXIT_CODE}$/, @runner.command)
     end
 
     test "the ref fetch is authenticated like every other fetch" do
@@ -191,7 +191,7 @@ module Coder
         "topic.lock",
         "$(whoami)"
       ].each do |bad_ref|
-        error = assert_raises(Coder::Infrastructure::RepoBootstrap::Error, "expected #{bad_ref.inspect} to be refused") do
+        error = assert_raises(Coder::Errors::RepoBootstrapError, "expected #{bad_ref.inspect} to be refused") do
           prepare(ref: bad_ref)
         end
         assert_match(/is not a valid branch, tag or commit name/, error.message)
@@ -199,21 +199,21 @@ module Coder
     end
 
     test "refuses a relative path" do
-      error = assert_raises(Coder::Infrastructure::RepoBootstrap::Error) { prepare(path: "app") }
+      error = assert_raises(Coder::Errors::RepoBootstrapError) { prepare(path: "app") }
       assert_match(/must be absolute/, error.message)
     end
 
     test "refuses a repository whose integration is not active" do
       @github.update!(status: :error)
 
-      error = assert_raises(Coder::Infrastructure::RepoBootstrap::Error) { prepare }
+      error = assert_raises(Coder::Errors::RepoBootstrapError) { prepare }
       assert_match(/no active integration/, error.message)
     end
 
     test "refuses a repository the session does not hold" do
       other = create(:repository, full_name: "acme/other", integration: @github, scope: @project)
 
-      error = assert_raises(Coder::Infrastructure::RepoBootstrap::Error) { prepare(repository: other) }
+      error = assert_raises(Coder::Errors::RepoBootstrapError) { prepare(repository: other) }
       assert_match(/no credential for acme\/other: repository is not attached to this session/, error.message)
       assert_nil @runner.command
     end
@@ -288,7 +288,7 @@ module Coder
       repo        = create(:repository, :azure_devops, integration: integration)
       stranger    = create(:terminal_session, :running, project: @project, user: @user)
 
-      error = assert_raises(Coder::Infrastructure::RepoBootstrap::Error) { prepare(repository: repo, session: stranger) }
+      error = assert_raises(Coder::Errors::RepoBootstrapError) { prepare(repository: repo, session: stranger) }
       assert_match(/no Azure DevOps credential for .+: Repository \d+ is not attached to this session/, error.message)
       assert_nil @runner.command
     end

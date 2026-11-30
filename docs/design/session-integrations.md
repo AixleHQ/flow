@@ -273,7 +273,7 @@ profile) and what the new error message lists when an id is missing or wrong.
   with `session.integrations.where(provider: :coder, status: :active)`, and raises `NotConfiguredError`
   with the candidate list for none / unknown / ambiguous. Each tool schema gains `integration_id`
   (optional when exactly one Coder integration is attached, as in §3). `workspace_name` is only unique inside
-  one integration, so the lock checks (`held_by_session?`, `release_owned`) are already per-integration and
+  one integration, so the lock checks (`held_by?`, `release_owned`) are already per-integration and
   stay so. `Coder::LockService.release_all_for_session` keeps walking every Coder integration of the scope
   (teardown must release whatever the session holds, attached or not).
 - **Azure DevOps:** the build tools' `resolve_integration!` additionally requires the id to be in

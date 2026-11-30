@@ -115,9 +115,9 @@ module Coder
         # itself ends in an `echo` that cannot fail on a live workspace.
         else          Result.new(state: :sick,    reason: probe_failure_reason(result), reachable: false)
         end
-      rescue Coder::Infrastructure::SshRunner::CommandError,
-             Coder::Infrastructure::TokenService::AuthenticationError,
-             Coder::Infrastructure::TokenService::ConfigurationError => e
+      rescue Coder::Errors::CommandError,
+             Coder::Errors::AuthenticationError,
+             Coder::Errors::ConfigurationError => e
         # Our side, not the workspace's. Keeping the candidate is the whole point
         # of the degradation contract.
         Result.new(state: :unknown, reason: "probe could not run: #{e.class.name.demodulize}")

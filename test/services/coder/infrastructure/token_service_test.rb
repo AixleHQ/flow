@@ -35,7 +35,7 @@ module Coder
     test "raises AuthenticationError on 401, marked as a refused token" do
       stub_request(:get, "https://coder.example.com/api/v2/users/me").to_return(status: 401)
 
-      error = assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+      error = assert_raises(Coder::Errors::AuthenticationError) do
         Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
       assert_equal 401, error.status
@@ -45,7 +45,7 @@ module Coder
     test "raises AuthenticationError on 403" do
       stub_request(:get, "https://coder.example.com/api/v2/users/me").to_return(status: 403)
 
-      assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+      assert_raises(Coder::Errors::AuthenticationError) do
         Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
@@ -53,7 +53,7 @@ module Coder
     test "raises AuthenticationError on timeout, not marked as a refused token" do
       stub_request(:get, "https://coder.example.com/api/v2/users/me").to_timeout
 
-      error = assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+      error = assert_raises(Coder::Errors::AuthenticationError) do
         Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
       assert_nil error.status
@@ -67,7 +67,7 @@ module Coder
         headers: { "Content-Type" => "application/json" }
       )
 
-      assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) do
+      assert_raises(Coder::Errors::AuthenticationError) do
         Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
@@ -76,7 +76,7 @@ module Coder
       @integration.credentials_data = { session_token: "tok" }
       @integration.save!
 
-      assert_raises(Coder::Infrastructure::TokenService::ConfigurationError) do
+      assert_raises(Coder::Errors::ConfigurationError) do
         Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
@@ -85,7 +85,7 @@ module Coder
       @integration.credentials_data = { coder_url: "https://coder.example.com" }
       @integration.save!
 
-      assert_raises(Coder::Infrastructure::TokenService::ConfigurationError) do
+      assert_raises(Coder::Errors::ConfigurationError) do
         Coder::Infrastructure::TokenService.new(@integration).verify_token
       end
     end
@@ -97,7 +97,7 @@ module Coder
       begin
         Coder::Infrastructure::TokenService.new(@integration).verify_token
         flunk "Expected AuthenticationError"
-      rescue Coder::Infrastructure::TokenService::AuthenticationError => e
+      rescue Coder::Errors::AuthenticationError => e
         refute_includes e.message, "test-token-xyz"
       end
     end
@@ -158,7 +158,7 @@ module Coder
       assert_raises(Coder::Infrastructure::Api::UnsafeUrlError) do
         Coder::Infrastructure::Api.verify_token(coder_url: "https://coder.example.com", session_token: "test-token-xyz")
       end
-      assert_raises(Coder::Infrastructure::TokenService::AuthenticationError) { Coder::Infrastructure::TokenService.new(@integration).verify_token }
+      assert_raises(Coder::Errors::AuthenticationError) { Coder::Infrastructure::TokenService.new(@integration).verify_token }
       assert_not_requested internal
     end
 

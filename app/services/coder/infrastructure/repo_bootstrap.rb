@@ -28,8 +28,6 @@ module Coder
     # neither into `remote.origin.url` nor into the job's command file, both of
     # which outlive the session on a box that is shared and long-lived.
     class RepoBootstrap
-      class Error < StandardError; end
-
       # The git global options that authenticate every clone and fetch, and the
       # environment that carries the secret they refer to. Neither option names
       # the secret itself, so it stays out of argv and `ps` on a shared box.
@@ -42,10 +40,8 @@ module Coder
 
       DEFAULT_ROOT = "/root"
 
-      # Exit code the job uses when the requested `ref` is neither a branch, a tag
-      # nor a commit on origin. Distinct from 1 so an agent can tell "you asked for
-      # a revision that does not exist" apart from a clone that broke.
-      REF_NOT_FOUND_EXIT_CODE = 3
+      # See Coder::Errors::REF_NOT_FOUND_EXIT_CODE.
+      REF_NOT_FOUND_EXIT_CODE = Coder::Errors::REF_NOT_FOUND_EXIT_CODE
 
       # The ref travels to the workspace inside a quoted shell word, so this is not
       # a quoting guard — it is what turns a typo (or an option-looking string) into
@@ -69,7 +65,7 @@ module Coder
       # clone is left on the repository's source branch, as before.
       def prepare(workspace_name:, repository:, session:, path: nil, ref: nil)
         target = path.presence || default_path_for(repository)
-        raise Error, "path must be absolute" unless target.start_with?("/")
+        raise Coder::Errors::RepoBootstrapError, "path must be absolute" unless target.start_with?("/")
 
         ref = ref.to_s.strip.presence
         validate_ref!(ref) if ref
@@ -98,7 +94,7 @@ module Coder
                   !ref.include?("//") &&
                   !ref.end_with?(".lock", "/", ".")
 
-        raise Error, "ref #{ref.inspect} is not a valid branch, tag or commit name"
+        raise Coder::Errors::RepoBootstrapError, "ref #{ref.inspect} is not a valid branch, tag or commit name"
       end
 
       def default_path_for(repository)
@@ -113,7 +109,7 @@ module Coder
         return nil if repository.public_source?
 
         integration = repository.integration
-        raise Error, "repository #{repository.full_name} has no active integration" unless integration&.active?
+        raise Coder::Errors::RepoBootstrapError, "repository #{repository.full_name} has no active integration" unless integration&.active?
 
         repository.azure_devops? ? azure_auth(repository, session) : helper_auth(repository, session)
       end
@@ -123,16 +119,16 @@ module Coder
         GitAuth.new(git_option: HELPER_OPTION,
                     env: { "AIXLE_GIT_USERNAME" => credential.username, "AIXLE_GIT_PASSWORD" => credential.password })
       rescue GitCredentials::Vendor::NotAuthorized => e
-        raise Error, "no credential for #{repository.full_name}: #{e.message}"
+        raise Coder::Errors::RepoBootstrapError, "no credential for #{repository.full_name}: #{e.message}"
       end
 
       def azure_auth(repository, session)
         header = AzureDevops::GitCredentialService.new(session).vend!(repository_id: repository.id).authorization_header
-        raise Error, "Azure DevOps returned a credential scheme git cannot use" if header.nil?
+        raise Coder::Errors::RepoBootstrapError, "Azure DevOps returned a credential scheme git cannot use" if header.nil?
 
         GitAuth.new(git_option: HEADER_OPTION, env: { "AIXLE_GIT_AUTH_HEADER" => header })
       rescue AzureDevops::Error => e
-        raise Error, "no Azure DevOps credential for #{repository.full_name}: #{e.message}"
+        raise Coder::Errors::RepoBootstrapError, "no Azure DevOps credential for #{repository.full_name}: #{e.message}"
       end
 
       def script(repository:, path:, auth:, ref: nil)

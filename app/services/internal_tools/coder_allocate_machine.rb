@@ -51,10 +51,10 @@ module InternalTools
       success(result.to_json)
     rescue Concerns::CoderResolver::NotConfiguredError => e
       error(e.message)
-    rescue Coder::Infrastructure::TokenService::AuthenticationError,
-           Coder::Infrastructure::TokenService::ConfigurationError,
+    rescue Coder::Errors::AuthenticationError,
+           Coder::Errors::ConfigurationError,
            Coder::Errors::OperationError,
-           Coder::Infrastructure::LockService::LockNotAcquired,
+           Coder::Errors::LockNotAcquired,
            Coder::Errors::ExhaustedError => e
       error("coder_allocate_machine: #{e.class.name.demodulize}: #{e.message}")
     end
