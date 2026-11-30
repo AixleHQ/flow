@@ -196,38 +196,35 @@ class PersonalMCPTest < ActionDispatch::IntegrationTest
     assert_equal [ @project.id ], projects.map { |p| p["id"] }
   end
 
-  test "the guidance prompts are served" do
-    names = rpc("prompts/list").dig("result", "prompts").map { |p| p["name"] }
-    assert_equal %w[author_step build_workflow publish_template setup_project tool_catalog], names.sort
-
-    wf = prompt_text("build_workflow")
-    assert_match(/create_workflow/, wf)
-    assert_match(/trigger_workflow/, wf)
-
-    step = prompt_text("author_step")
-    assert_match(/instructions/i, step)
-    assert_match(/depends_on_step_ids/, step)
-
-    setup = prompt_text("setup_project")
-    assert_match(/create_project/, setup)
-    # The from-scratch path only works because the board can be created here.
-    assert_match(/setup_board/, setup)
-    assert_match(/get_integration_setup_url/, setup)
-
+  test "the tool catalog prompt lists every tool the server serves" do
     catalog = prompt_text("tool_catalog")
     served = rpc("tools/list").dig("result", "tools").map { |t| t["name"] }
     missing = served.reject { |name| catalog.include?("`#{name}`") }
     assert_empty missing, "tool catalog prompt is missing: #{missing.join(', ')}"
   end
 
-  test "the guide prompts render the same text their skills serve" do
-    { "setup_project" => "skill://setup-project/SKILL.md", "build_workflow" => "skill://build-workflow/SKILL.md",
-      "author_step" => "skill://author-step/SKILL.md", "publish_template" => "skill://publish-template/SKILL.md" }
-      .each do |prompt, uri|
-      body = read_resource(uri)["text"].sub(/\A---\n.*?\n---\n\n/m, "")
+  # The guides used to be prompts too; the model can only reach them as skills.
+  test "no guide is served as a prompt any more" do
+    names = rpc("prompts/list").dig("result", "prompts").map { |p| p["name"] }
 
-      assert_equal prompt_text(prompt), body, "#{prompt} and #{uri} have drifted apart"
-    end
+    assert_empty names & %w[setup_project build_workflow author_step publish_template]
+    assert_equal(-32602, rpc("prompts/get", { name: "setup_project", arguments: {} }).dig("error", "code"))
+  end
+
+  test "the guides cover the flows they are named for" do
+    wf = read_resource("skill://build-workflow/SKILL.md")["text"]
+    assert_match(/create_workflow/, wf)
+    assert_match(/trigger_workflow/, wf)
+
+    step = read_resource("skill://author-step/SKILL.md")["text"]
+    assert_match(/instructions/i, step)
+    assert_match(/depends_on_step_ids/, step)
+
+    setup = read_resource("skill://setup-project/SKILL.md")["text"]
+    assert_match(/create_project/, setup)
+    # The from-scratch path only works because the board can be created here.
+    assert_match(/setup_board/, setup)
+    assert_match(/get_integration_setup_url/, setup)
   end
 
   test "the server introduces itself with instructions when a client connects" do

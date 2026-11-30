@@ -2,9 +2,8 @@
 
 module Tools
   # Everything the personal MCP server says about itself: the `instructions`
-  # a client receives when it connects, the four guides (served both as skills
-  # and as prompts), the tool catalog prompt, and the platform reference served
-  # as a resource.
+  # a client receives when it connects, the four guides served as skills, the
+  # tool catalog, and the platform reference served as a resource.
   #
   # Split from PersonalMCPRequestHandler so that file stays wiring. The
   # division of labour between the surfaces:
@@ -13,8 +12,8 @@ module Tools
   #   only what a caller must know BEFORE its first call: the entity shape, the
   #   rules that prevent damage, and where the rest lives.
   # - skills (SEP-2640) — the guides for the model, which it loads on demand.
-  #   Prompts are commands a person runs: the model has no way to call one, and
-  #   Codex never lists them, so the model is only ever pointed at the skills.
+  #   Prompts (PersonalMCPPrompts) are commands a person runs: the model has no
+  #   way to call one, and Codex never lists them.
   # - the reference resource — the full domain model, read when a guide isn't
   #   enough. Not inlined into a guide: it is ~500 lines, half of them about
   #   the in-container session runtime a personal-token caller never sees.
@@ -23,7 +22,7 @@ module Tools
     REFERENCE_URI = "aixle://reference/system"
 
     # A skill's `name` is its directory in the URI, and `guide` the method whose
-    # text is both its body and the matching prompt.
+    # text is its body (the Aixle Builder's `workflow-guides.md` reads the same methods).
     SKILLS = [
       { name: "setup-project", guide: :setup_project,
         description: "Take an Aixle project from nothing to a running workflow: company and project, " \
@@ -139,10 +138,9 @@ module Tools
         "skill://#{name}/SKILL.md"
       end
 
-      # The `SKILL.md` a skill serves: its frontmatter, then the guide the
-      # matching prompt renders. The description is written JSON-quoted, which
-      # YAML reads as the same string, so the frontmatter parses back to exactly
-      # what `skills/list` reports for it.
+      # The description is written JSON-quoted, which YAML reads as the same
+      # string, so the frontmatter parses back to exactly what `skills/list`
+      # reports for it.
       def skill_markdown(skill)
         "---\nname: #{skill[:name]}\ndescription: #{skill[:description].to_json}\n---\n\n" +
           public_send(skill[:guide])

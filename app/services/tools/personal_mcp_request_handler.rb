@@ -62,15 +62,18 @@ module Tools
       # ever asked about boards should not carry 80 tool schemas in its context.
       definitions = PersonalMCP.definitions_for(user)
 
+      prompts = PersonalMCPPrompts.new(user: user, credential: credential, definitions: definitions)
+
       mcp = MCP::Server.new(
         name: PersonalMCP::NAME,
         instructions: PersonalMCPGuides::INSTRUCTIONS,
         tools: definitions.filter_map { |defn| publishable(defn) },
-        prompts: PROMPTS.map { |spec| define_prompt(spec, definitions) },
+        prompts: PersonalMCPPrompts.available(definitions).map { |spec| define_prompt(spec, prompts) },
         resources: [ *PersonalMCPGuides::SKILLS.map { |skill| skill_resource(skill) }, reference_resource ],
         server_context: { user: user }
       )
       serve_skills_extension(mcp)
+      serve_completions(mcp, prompts)
       mcp
     end
 
@@ -123,43 +126,21 @@ module Tools
       }
     end
 
-    # Commands a person runs (`/flow:setup_project` in Claude Code): the model
-    # cannot call a prompt, so the guides reach it as skills instead. `render`
-    # takes the tools this server is serving (the catalog describes exactly
-    # those, no more) and is called inside the block, so nothing is rendered
-    # until a client actually asks for that prompt.
-    PROMPTS = [
-      { name: "setup_project", render: ->(_defs) { PersonalMCPGuides.setup_project },
-        title: "Aixle project setup guide",
-        description: "How to take an Aixle project from nothing to a running workflow: company and " \
-                     "project, integrations, repositories, secrets, tools/skills/MCP servers, agents, " \
-                     "the board, then the workflow and its trigger." },
-      { name: "build_workflow", render: ->(_defs) { PersonalMCPGuides.build_workflow },
-        title: "Aixle workflow building guide",
-        description: "How to build an Aixle workflow end-to-end: concepts, the order to call the " \
-                     "workflow tools, step/sub-step structure, running and inspecting runs." },
-      { name: "author_step", render: ->(_defs) { PersonalMCPGuides.author_step },
-        title: "Aixle step authoring guide",
-        description: "How to write a good Aixle workflow step: instructions, agent/tools/skills, " \
-                     "sub-steps, dependencies, and failure handling." },
-      { name: "publish_template", render: ->(_defs) { PersonalMCPGuides.publish_template },
-        title: "Aixle template publishing guide",
-        description: "How to turn a working project or workflow into a template for the public catalog: " \
-                     "export it, make it portable with inputs, and open the pull request." },
-      { name: "tool_catalog", render: ->(defs) { PersonalMCPGuides.tool_catalog(defs) },
-        title: "Aixle tool catalog",
-        description: "Every tool this server exposes, grouped by area (account, integrations, project " \
-                     "resources, board, workflows) with a one-line summary each." }
-    ].freeze
+    def define_prompt(spec, prompts)
+      MCP::Prompt.define(
+        name: spec[:name], title: spec[:title], description: spec[:description],
+        arguments: spec[:arguments].map { |argument| MCP::Prompt::Argument.new(**argument) }
+      ) do |args, server_context: nil|
+        prompts.render(spec[:name], args)
+      end
+    end
 
-    def define_prompt(spec, definitions)
-      MCP::Prompt.define(name: spec[:name], description: spec[:description]) do |_args, server_context: nil|
-        MCP::Prompt::Result.new(
-          description: spec[:title],
-          messages: [ MCP::Prompt::Message.new(
-            role: "user", content: { type: "text", text: spec[:render].call(definitions) }
-          ) ]
-        )
+    # The gem answers `completion/complete` only when `completions` is declared.
+    def serve_completions(mcp, prompts)
+      mcp.capabilities = mcp.capabilities.merge(completions: {})
+      mcp.completion_handler do |params|
+        values = prompts.complete(params.dig(:ref, :name), params.dig(:argument, :name), params.dig(:argument, :value))
+        { completion: { values: values, hasMore: false } }
       end
     end
 

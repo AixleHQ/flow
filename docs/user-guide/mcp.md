@@ -125,7 +125,7 @@ surface has its own reader: the model, or you.
 | skill | the model, on demand | `skill://author-step/SKILL.md` | How to write a step an agent can actually run. |
 | skill | the model, on demand | `skill://publish-template/SKILL.md` | How to turn a working project or workflow into a template for the public catalog and open the pull request. |
 | resource | the model, on demand | `aixle://reference/system` | `references/aixle-system-reference.md`: the full platform reference. |
-| prompt | you, as commands | `setup_project`, `build_workflow`, `author_step`, `publish_template` | The same four guides, pasted into the conversation when you run one (`/flow:setup_project` in Claude Code). |
+| prompt | you, as commands | `debug_run`, `review_workflow`, `my_tasks` | Commands that start a task: each fetches the live data it needs, with your permissions, before your agent reads a word. See [Commands](#commands). |
 | prompt | you, as a command | `tool_catalog` | Every tool the server serves, grouped by area — generated from the live registry, so it cannot drift. |
 
 The skills follow the MCP Skills extension (`io.modelcontextprotocol/skills`):
@@ -135,6 +135,29 @@ each `SKILL.md` as a resource. Claude Code lists them as commands as well
 without the extension still sees every `SKILL.md` as an ordinary resource:
 Codex, which never asks a server for its prompts, reads the guides and the
 reference that way.
+
+#### Commands
+
+The server's prompts are commands for you, not for your agent: Claude Code
+lists each one as `/flow:<name> (MCP)`. A command fetches what its task needs
+through the same tools your agent calls, as you, so it shows only what you
+could open yourself, with secrets masked as the tools mask them.
+
+| Command | Example | What it does |
+| --- | --- | --- |
+| `debug_run` | `/flow:debug_run 4821` | Loads the run, each step's state, timings, retries and error, and the log tail of the step that failed or is still running, then asks your agent for the cause and a fix. It asks you before retrying, skipping, cancelling or stopping anything. |
+| `review_workflow` | `/flow:review_workflow 312` | Loads the workflow with its step instructions and what `validate_workflow` finds, then asks for a step-by-step review against the step-writing guide. Changes are proposed as a draft and applied only when you say so. |
+| `my_tasks` | `/flow:my_tasks` | Lists the board tasks assigned to you, directly or through a team, in every company you belong to (or in one project: `/flow:my_tasks 57`), and asks what to pick up next. Changes nothing. |
+| `tool_catalog` | `/flow:tool_catalog` | Every tool the server serves you, grouped by area. |
+
+An id can be written `4821` or `#4821`, and a client that completes arguments
+offers the ids you can reach. A command disappears when you switch off a tool
+it reads through on **Profile → MCP** (`get_session_log` for `debug_run`).
+
+The guides that used to be commands (`setup_project`, `build_workflow`,
+`author_step`, `publish_template`) are skills now: `/flow:setup-project` and
+so on in Claude Code. Codex does not show prompts, so the commands are not
+available there; the guides still reach it as resources.
 
 Implementation: `Tools::PersonalMCPRequestHandler` wires the server,
 `Tools::PersonalMCPGuides` holds the text, and the tools are the
