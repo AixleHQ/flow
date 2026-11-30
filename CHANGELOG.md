@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- **Sign-in & onboarding**: the hosted product publishes its list of subprocessors at `/legal/subprocessors`, the page Section 7.3 of the Data Processing Addendum points to. It is public, listed on `/legal` and linked from the legal pages' footer.
 - **Admin**: every change an operator makes in `/admin` is recorded — what they created, changed, deleted or started (impersonations included), the fields a change touched (passwords, tokens and other secrets masked), and their sign-ins, refused ones included. Pages only looked at are not. **Operator actions** in `/admin` lists it, and an operator's page links to their own. What an operator does in the app while impersonating someone is not recorded; the impersonation itself is.
 - **Tasks**: a workflow step can archive a board task, or unarchive it, with the new `board_archive_task` tool. Like the other board tools it must be attached to the step or its workflow; the board's activity feed shows the archive as the agent's.
 

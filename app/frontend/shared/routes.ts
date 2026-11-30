@@ -1528,6 +1528,11 @@ export function legalPrivacyPolicyPath(options?: object): string {
   return "/" + "legal" + "/" + "privacy_policy" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /legal/subprocessors(.:format) */
+export function legalSubprocessorsPath(options?: object): string {
+  return "/" + "legal" + "/" + "subprocessors" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
 /** /legal/terms_of_service(.:format) */
 export function legalTermsOfServicePath(options?: object): string {
   return "/" + "legal" + "/" + "terms_of_service" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
