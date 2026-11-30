@@ -340,6 +340,21 @@ module ContainerRuntime
       assert_equal "v5.channel.k8s.io", server.execs.last.protocol
     end
 
+    # Its caller only learns that the file did not land, so the reason has to be in the log.
+    test "write_file that the pod's tar refuses logs why and reports false" do
+      refusal = "tar: workspace/db_query.py: Cannot open: Permission denied\n"
+      result = nil
+
+      logs = capture_rails_log do
+        with_exec_server(->(_command, _stdin) { [ "", refusal, 2 ] }) do
+          result = @runtime.write_file(exec_handle, "/workspace/db_query.py", "print(1)")
+        end
+      end
+
+      assert_equal false, result # rubocop:disable Minitest/RefuteFalse
+      assert_match(%r{write_file /workspace/db_query.py into default/pod exited 2: tar: workspace/db_query.py: Cannot open: Permission denied}, logs)
+    end
+
     test "exec reports the command's stdout, stderr and non-zero exit code" do
       with_exec_server(->(_command, _stdin) { [ "first\nsecond\n", "oops\n", 3 ] }) do
         assert_equal [ [ "first\n", "second\n" ], [ "oops\n" ], 3 ], @runtime.exec(exec_handle, [ "false" ], timeout: 5)
