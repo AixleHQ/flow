@@ -107,62 +107,10 @@ module InternalTools
         session.integrations.where(provider: "azure_devops").active
       end
 
-      # Mutations run through the operations ledger so a retry is answerable.
-      # Three outcomes, and the third is the one that matters: a dispatched
-      # request whose answer never arrived is `unknown`, not failed, because
-      # reissuing it is what produces duplicate pull requests and comments.
-      def with_operation(integration, operation, payload)
-        key = params[:operation_key].presence
-        raise AzureDevops::ValidationFailed, "operation_key is required for #{operation}" if key.blank?
-
-        record, state = AzureDevopsOperation.claim!(
-          integration: integration, key: key, operation: operation,
-          payload: payload, session: session, user: session&.user
-        )
-
-        return replayed_result(record) if state == :replayed
-
-        begin
-          result = yield
-          record.succeed!(result, target_kind: operation, target_id: result[:id] || result["id"])
-          success(result.merge(operation_key: key).to_json)
-        rescue AzureDevops::OutcomeUnknown => e
-          record.unknown!
-          error({
-            error: "outcome_unknown",
-            message: "#{e.message}. The request may have been applied. Read the current state before retrying — " \
-                     "reissuing this call can create a duplicate.",
-            operation_key: key
-          }.to_json)
-        rescue AzureDevops::Error => e
-          record.fail!(e.code)
-          error(e.to_h.merge(operation_key: key).to_json)
-        end
-      end
-
-      def replayed_result(record)
-        case record.state.to_s
-        when "succeeded"
-          success(record.result.merge("operation_key" => record.operation_key, "replayed" => true).to_json)
-        when "unknown"
-          error({ error: "outcome_unknown", operation_key: record.operation_key,
-                  message: "An earlier call with this operation_key was dispatched and never confirmed. " \
-                           "Read the current state instead of retrying." }.to_json)
-        when "failed"
-          error({ error: record.error_code.presence || "failed", operation_key: record.operation_key,
-                  replayed: true }.to_json)
-        else
-          error({ error: "operation_in_flight", operation_key: record.operation_key,
-                  message: "Another call with this operation_key is still running." }.to_json)
-        end
-      end
-
       # One place that turns an adapter error into a tool result, so every Azure
       # tool reports the same stable codes (§10) instead of a provider message.
       def azure_guard
         yield
-      rescue AzureDevopsOperation::Conflict => e
-        error({ error: "conflict", message: e.message }.to_json)
       rescue AzureDevops::Error => e
         error(e.to_h.to_json)
       end

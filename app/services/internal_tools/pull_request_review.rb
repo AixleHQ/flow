@@ -10,7 +10,8 @@ module InternalTools
                   "request cannot be approved by whoever opened it through these tools: the connection, or the " \
                   "member `user_id` names. " \
                   "GitLab takes approve and unapprove only; ask for changes there with pull_request_add_comment. On GitHub, " \
-                  "unapprove dismisses this connection's latest approval. " \
+                  "unapprove dismisses this connection's latest approval. On Azure DevOps the verdict is this connection's " \
+                  "vote: approve (10), unapprove (reset to no vote) or request_changes (waiting for the author). " \
                   "Returns JSON: {reviewer, verdict, submitted_at, operation_key}."
       tags :pull_requests
       requires_integration :pull_requests

@@ -51,7 +51,7 @@ class Tools::RegistryTest < ActiveSupport::TestCase
     # Azure is attached like any other tool: every one of its tools is attachable
     # and none is served by a rule.
     azure = defs.select { |d| d.tags.include?(:azure_devops) }
-    assert_equal 17, azure.size
+    assert_equal 7, azure.size
     assert azure.all?(&:user_attachable), "Azure tools must be offered in the picker"
     assert azure.all? { |d| d.inject_rules.empty? }
     assert_includes Tools::Registry.ui_groups.pluck(:tag), "azure_devops"

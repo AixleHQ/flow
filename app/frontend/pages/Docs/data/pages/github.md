@@ -173,8 +173,8 @@ to that one repository, or everything the personal access token reaches.
 
 ## Pull-request tools
 
-The `pull_request_*` tools are the same ones GitLab and Bitbucket repositories
-use, so a workflow written for one host runs on the others. They are one group,
+The `pull_request_*` tools are the same ones GitLab, Bitbucket and Azure DevOps
+repositories use, so a workflow written for one host runs on the others. They are one group,
 **Pull requests**, in the tool picker: add it to a workflow's base resources or
 to a single step as you add other tools, and remove it the same way. A session
 whose workflow does not have the group has no `pull_request_*` tools; workflows

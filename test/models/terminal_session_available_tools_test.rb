@@ -122,11 +122,11 @@ class TerminalSessionAvailableToolsTest < ActiveSupport::TestCase
 
     assert session.available_tools.map(&:name).none? { |n| n.start_with?("azure_devops_") }
 
-    attach(session, "azure_devops_create_pull_request")
+    attach(session, "azure_devops_list_pull_request_reviewers")
     names = session.reload.available_tools.map(&:name)
 
-    assert_includes names, "azure_devops_create_pull_request"
-    refute_includes names, "azure_devops_reply_pull_request_thread"
+    assert_includes names, "azure_devops_list_pull_request_reviewers"
+    refute_includes names, "azure_devops_update_pull_request_thread"
   end
 
   test "Azure build tools are not served because the connection exists" do

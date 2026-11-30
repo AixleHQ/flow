@@ -165,6 +165,22 @@ with, so **Clone and push repositories** covers both, and what the identity may
 push is decided by its Azure permissions — **Contribute** and **Create branch**,
 which the project's Contributors group holds.
 
+## Pull request tools
+
+Pull requests are reached with the same `pull_request_*` tools as on GitHub,
+GitLab and Bitbucket, the **Pull requests** group in the tool picker, so a
+workflow written for one host runs on the others. On Azure DevOps a review is the
+connection's vote (approve, reset, or waiting for the author), a comment is
+addressed as `<thread>/<comment>` so a reply lands in its thread, and a merge's
+checks are the pull request's branch policies. A pull request cannot be made as a
+person here: the tools' `user_id` is refused, and the connection acts.
+
+What the pull request tools have no word for stays in the **Azure DevOps** group:
+reviewers (list and add), the branch policies in detail, resolving a thread,
+linking a pull request to a work item, and the two build tools. Attach either
+group to a workflow or a step: neither the connection nor an attached repository
+grants them. Both still refuse a repository that is not attached to the session.
+
 ## Azure Boards
 
 Each Azure project a connection covers becomes a **tracker** on the project's
