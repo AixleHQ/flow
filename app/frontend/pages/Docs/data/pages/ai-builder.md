@@ -27,7 +27,8 @@ rather than creating duplicates. Three things stay with you:
 
 ## A builder session
 
-1. **Say what you want.** "When a card lands in Triage, summarise it, label it,
+1. **Say what you want.** The builder opens by asking what to automate. Answer
+   in a sentence or two: "When a card lands in Triage, summarise it, label it,
    and draft a reply for review." Pick the model, and attach project assets if
    the builder should read something first.
 2. **Watch it work.** The session shows its terminal live and an activity feed

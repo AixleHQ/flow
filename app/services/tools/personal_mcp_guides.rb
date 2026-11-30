@@ -1,30 +1,56 @@
 # frozen_string_literal: true
 
 module Tools
-  # Everything the personal MCP server says about itself: the always-on
-  # `instructions` block returned from `initialize`, the four on-demand prompts,
-  # and the platform reference served as a resource.
+  # Everything the personal MCP server says about itself: the `instructions`
+  # a client receives when it connects, the four guides served as skills, the
+  # tool catalog, and the platform reference served as a resource.
   #
   # Split from PersonalMCPRequestHandler so that file stays wiring. The
-  # division of labour between the three surfaces:
+  # division of labour between the surfaces:
   #
   # - `INSTRUCTIONS` — in the client's context on every connection, so it holds
   #   only what a caller must know BEFORE its first call: the entity shape, the
   #   rules that prevent damage, and where the rest lives.
-  # - prompts — pulled deliberately, one per flow, so they can be long.
-  # - the reference resource — the full domain model, read when a prompt isn't
-  #   enough. Not inlined into a prompt: it is ~500 lines, half of them about
+  # - skills (SEP-2640) — the guides for the model, which it loads on demand.
+  #   Prompts (PersonalMCPPrompts) are commands a person runs: the model has no
+  #   way to call one, and Codex never lists them.
+  # - the reference resource — the full domain model, read when a guide isn't
+  #   enough. Not inlined into a guide: it is ~500 lines, half of them about
   #   the in-container session runtime a personal-token caller never sees.
   module PersonalMCPGuides
     REFERENCE_PATH = "references/aixle-system-reference.md"
     REFERENCE_URI = "aixle://reference/system"
+
+    # A skill's `name` is its directory in the URI, and `guide` the method whose
+    # text is its body (the Aixle Builder's `workflow-guides.md` reads the same methods).
+    SKILLS = [
+      { name: "setup-project", guide: :setup_project,
+        description: "Take an Aixle project from nothing to a running workflow: company and project, " \
+                     "integrations, repositories, config items, tools, skills and MCP servers, agents, " \
+                     "the board, then the workflow and its trigger. Load it when the user wants a new " \
+                     "project set up, or asks what a project needs before its first run." },
+      { name: "build-workflow", guide: :build_workflow,
+        description: "Build or change an Aixle workflow: the concepts, the order to call the workflow " \
+                     "tools, steps and sub-steps, triggers, drafts for a workflow already in use, and " \
+                     "running and inspecting runs. Load it before creating a workflow or reshaping one." },
+      { name: "author-step", guide: :author_step,
+        description: "Write an Aixle workflow step an agent can actually run: instructions, agent and " \
+                     "runtime, tools, skills and MCP servers, dependencies, sub-steps, unattended runs. " \
+                     "Load it before creating a step or rewriting one's instructions or wiring." },
+      { name: "publish-template", guide: :publish_template,
+        description: "Turn a working Aixle project, workflow, agent or skill into a template for the " \
+                     "public catalog: export it, make it portable with inputs, and open the pull " \
+                     "request. Load it when the user wants to publish or share a setup as a template." }
+    ].freeze
 
     INSTRUCTIONS = <<~TEXT
       Aixle runs business processes as workflows: ordered steps executed by AI
       agents in containers, launched by hand or by a trigger. This server is
       your personal Aixle account — every call runs as you, with your own
       permissions, across every company you belong to. There is no "current
-      project": nearly every tool takes an explicit `project_id`.
+      project": nearly every tool takes an explicit `project_id`, and every id
+      comes from a list tool. Guides for longer tasks are skill resources,
+      listed at the end.
 
       The shape of the world:
 
@@ -67,15 +93,18 @@ module Tools
       - "Not allowed" means your role lacks that permission in that project.
         Retrying will not help — tell the user what needs granting.
 
-      More detail, on demand:
+      Guides — read the one that fits before you start the task (each is a
+      resource, and a skill where your client supports skills):
 
-      - prompt `setup_project` — a project from nothing to a running workflow.
-      - prompt `build_workflow` — workflow concepts and the order to call the
-        workflow tools.
-      - prompt `author_step` — how to write a step an agent can actually run.
-      - prompt `tool_catalog` — every tool on this server, grouped by area.
-      - prompt `publish_template` — turn a working project into a catalog pull request.
-      - resource `#{REFERENCE_URI}` — the full platform reference.
+      - `skill://setup-project/SKILL.md` — a new project, from nothing to a
+        running workflow.
+      - `skill://build-workflow/SKILL.md` — before creating or changing a
+        workflow: the order to call the workflow tools, triggers, drafts.
+      - `skill://author-step/SKILL.md` — before writing or rewriting a step.
+      - `skill://publish-template/SKILL.md` — turning a working project into
+        a template for the public catalog.
+      - `#{REFERENCE_URI}` — the full platform reference: entities, scoping,
+        and the container a step runs in.
     TEXT
 
     # Tag -> how the tool catalog presents that slice of the registry. The tags
@@ -105,6 +134,18 @@ module Tools
     ].freeze
 
     class << self
+      def skill_uri(name)
+        "skill://#{name}/SKILL.md"
+      end
+
+      # The description is written JSON-quoted, which YAML reads as the same
+      # string, so the frontmatter parses back to exactly what `skills/list`
+      # reports for it.
+      def skill_markdown(skill)
+        "---\nname: #{skill[:name]}\ndescription: #{skill[:description].to_json}\n---\n\n" +
+          public_send(skill[:guide])
+      end
+
       def system_reference
         path = Rails.root.join(REFERENCE_PATH)
         return "(Aixle system reference is unavailable in this environment.)" unless path.exist?
@@ -125,8 +166,9 @@ module Tools
 
           Every tool your token can call, grouped by area, one line each —
           generated from the live registry. Full parameter schemas are in
-          `tools/list`; the flows these tools serve are in the `setup_project`,
-          `build_workflow` and `author_step` prompts.
+          `tools/list`; the flows these tools serve are in the guides
+          `#{skill_uri('setup-project')}`, `#{skill_uri('build-workflow')}` and
+          `#{skill_uri('author-step')}`.
 
           #{sections.join("\n").rstrip}
 
@@ -298,8 +340,8 @@ module Tools
             asked to delete.
 
           ## 8. The workflow
-          - Read the `build_workflow` prompt for the full sequence and
-            `author_step` for writing one step. In short: `create_workflow` ->
+          - Read `#{skill_uri('build-workflow')}` for the full sequence and
+            `#{skill_uri('author-step')}` for writing one step. In short: `create_workflow` ->
             `create_workflow_step` per unit of work (agent + wiring in the same
             call) -> `create_sub_step` for checklists ->
             `reorder_workflow_steps`.
@@ -372,8 +414,8 @@ module Tools
           6. `create_sub_step` — break a step into a checklist when it has several
              distinct deliverables. `update_sub_step` / `delete_sub_step` /
              `reorder_sub_steps` edit, remove and reorder them; all take the
-             `sub_step_id`s reported by `get_workflow_step`. See the `author_step`
-             prompt for how to write a good step.
+             `sub_step_id`s reported by `get_workflow_step`. See
+             `#{skill_uri('author-step')}` for how to write a good step.
           7. `reorder_workflow_steps` — fix execution order by passing step ids.
           8. Connect a trigger, or the workflow only ever starts by hand:
              `create_workflow_trigger` with a `kind` —
@@ -422,8 +464,8 @@ module Tools
           - Everything is scoped to what your account can access — a tool that
             returns "not allowed" means your role can't do that in this project.
 
-          Starting from an empty project instead of an existing one? The
-          `setup_project` prompt covers what has to exist first. The full domain
+          Starting from an empty project instead of an existing one?
+          `#{skill_uri('setup-project')}` covers what has to exist first. The full domain
           model — entities, scoping, the container runtime a step executes in —
           is the `#{REFERENCE_URI}` resource.
         GUIDE
@@ -496,8 +538,8 @@ module Tools
         [ "## #{title}", blurb, lines.join("\n") ].compact.join("\n") + "\n"
       end
 
-      # First sentence only: this is a map, and the full text of all ~85
-      # descriptions is already on the wire in `tools/list`.
+      # First sentence only: this is a map, and the full text of every
+      # description is already on the wire in `tools/list`.
       def summary(description)
         first = description.to_s.split(/(?<=[.!?])\s+/).first.to_s.strip
         return first if first.length <= 200

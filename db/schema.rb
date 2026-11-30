@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_133649) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1250,6 +1250,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_133649) do
     t.string "request_uuid"
     t.string "user_agent"
     t.datetime "created_at", null: false
+    t.bigint "company_id"
+    t.index ["company_id", "created_at"], name: "index_operator_actions_on_company_id_and_created_at"
     t.index ["created_at"], name: "index_operator_actions_on_created_at"
     t.index ["operator_id", "created_at"], name: "index_operator_actions_on_operator_id_and_created_at"
     t.index ["subject_type", "subject_id"], name: "index_operator_actions_on_subject_type_and_subject_id"
@@ -2036,12 +2038,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_133649) do
     t.bigint "restored_from_session_id"
     t.datetime "suspended_at"
     t.datetime "restore_expires_at"
+    t.datetime "purge_requested_at"
     t.index ["company_id"], name: "index_terminal_sessions_on_company_id"
     t.index ["configured_agent_id"], name: "index_terminal_sessions_on_configured_agent_id"
     t.index ["finished_at"], name: "index_terminal_sessions_on_finished_at"
     t.index ["id", "company_id"], name: "index_terminal_sessions_on_id_and_company_id", unique: true
     t.index ["mcp_key"], name: "index_terminal_sessions_on_mcp_key", unique: true
     t.index ["project_id"], name: "index_terminal_sessions_on_project_id"
+    t.index ["purge_requested_at"], name: "index_terminal_sessions_on_purge_requested_at", where: "(purge_requested_at IS NOT NULL)"
     t.index ["restore_expires_at"], name: "index_terminal_sessions_on_restore_expires_at", where: "(restore_expires_at IS NOT NULL)"
     t.index ["restored_from_session_id"], name: "index_terminal_sessions_on_restored_from_session_id"
     t.index ["route_token"], name: "index_terminal_sessions_on_route_token", unique: true

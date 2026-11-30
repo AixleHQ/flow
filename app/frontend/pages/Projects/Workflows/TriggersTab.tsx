@@ -1,4 +1,5 @@
-import { Loader } from '@mantine/core';
+import { Link } from '@inertiajs/react';
+import { Anchor, Loader } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconBolt,
@@ -12,9 +13,10 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 
 import { apiFetch } from 'shared/lib/apiFetch';
-import { isAttached, type TrackerOption } from 'shared/resources/triggers/trackerTrigger';
+import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 import { TriggerCards } from 'shared/resources/triggers/TriggerCards';
 import { TriggerFormPanel } from 'shared/resources/triggers/TriggerFormPanel';
+import { type TriggerKind, triggerKindOptions } from 'shared/resources/triggers/triggerKinds';
 import type {
   ChatProviderOption,
   RunAsOptions,
@@ -25,6 +27,15 @@ import type {
 import { apiV1ProjectWorkflowTriggerPath, apiV1ProjectWorkflowTriggersPath } from 'shared/routes';
 
 export type { Trigger } from 'shared/resources/triggers/types';
+
+const KIND_ICONS: Record<TriggerKind, typeof IconBolt> = {
+  column: IconColumns,
+  schedule: IconClock,
+  chat: IconMessage,
+  webhook: IconWebhook,
+  tracker: IconTicket,
+  pull_request: IconGitPullRequest,
+};
 
 interface TriggersTabProps {
   projectId: number;
@@ -194,68 +205,32 @@ export function TriggersTab({
             </div>
             {!readOnly && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, textAlign: 'left' }}>
-                {[
-                  {
-                    kind: 'column',
-                    icon: IconColumns,
-                    name: 'Task enters column',
-                    desc: 'When a board task moves into a chosen column',
-                  },
-                  { kind: 'schedule', icon: IconClock, name: 'On schedule', desc: 'On a recurring cron timer' },
-                  {
-                    kind: 'chat',
-                    icon: IconMessage,
-                    name: 'Chat message',
-                    desc: 'When someone mentions the bot in Slack or Teams',
-                  },
-                  {
-                    kind: 'webhook',
-                    icon: IconWebhook,
-                    name: 'Incoming webhook',
-                    desc: 'When an authenticated request arrives',
-                  },
-                  ...(trackers.some(isAttached)
-                    ? [
-                        {
-                          kind: 'tracker',
-                          icon: IconTicket,
-                          name: 'Task tracker event',
-                          desc: 'When an issue is created, moves to a status or gets a comment',
-                        },
-                      ]
-                    : []),
-                  ...(repositories.length > 0
-                    ? [
-                        {
-                          kind: 'pull_request',
-                          icon: IconGitPullRequest,
-                          name: 'Pull request',
-                          desc: 'When a review is submitted or a comment is added on a pull request',
-                        },
-                      ]
-                    : []),
-                ].map((opt) => {
-                  const Icon = opt.icon;
+                {triggerKindOptions(projectId, { trackers, repositories, chatProviders }).map((opt) => {
+                  const Icon = KIND_ICONS[opt.kind];
+                  const blocked = opt.blocker !== null;
                   return (
                     <div
                       key={opt.kind}
-                      onClick={() => openAdd(opt.kind)}
+                      aria-disabled={blocked || undefined}
+                      onClick={blocked ? undefined : () => openAdd(opt.kind)}
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
+                        alignItems: blocked ? 'flex-start' : 'center',
                         gap: 12,
                         padding: '14px 16px',
                         background: 'var(--bg-card)',
-                        border: '1px solid var(--border)',
+                        border: blocked ? '1px dashed var(--border)' : '1px solid var(--border)',
                         borderRadius: 8,
-                        cursor: 'pointer',
+                        cursor: blocked ? 'default' : 'pointer',
                         transition: 'all 0.12s',
                       }}
                       onMouseEnter={(e) => {
+                        if (blocked) return;
                         (e.currentTarget as HTMLElement).style.borderColor = 'var(--accent-muted)';
                         (e.currentTarget as HTMLElement).style.background = 'var(--bg-hover)';
                       }}
                       onMouseLeave={(e) => {
+                        if (blocked) return;
                         (e.currentTarget as HTMLElement).style.borderColor = 'var(--border)';
                         (e.currentTarget as HTMLElement).style.background = 'var(--bg-card)';
                       }}
@@ -267,7 +242,7 @@ export function TriggersTab({
                           borderRadius: 8,
                           background: 'var(--bg-card)',
                           border: '1px solid var(--border)',
-                          color: 'var(--text-2)',
+                          color: blocked ? 'var(--text-3)' : 'var(--text-2)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -277,8 +252,23 @@ export function TriggersTab({
                         <Icon size={16} />
                       </div>
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>{opt.name}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>{opt.desc}</div>
+                        <div
+                          style={{ fontSize: 13, fontWeight: 600, color: blocked ? 'var(--text-3)' : 'var(--text-1)' }}
+                        >
+                          {opt.label}
+                        </div>
+                        <div style={{ fontSize: 12, color: blocked ? 'var(--text-3)' : 'var(--text-2)', marginTop: 2 }}>
+                          {opt.description}
+                        </div>
+                        {opt.blocker && (
+                          <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 6, lineHeight: 1.5 }}>
+                            {opt.blocker.action} on the{' '}
+                            <Anchor component={Link} href={opt.blocker.href} fz={12}>
+                              {opt.blocker.page}
+                            </Anchor>{' '}
+                            page.
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

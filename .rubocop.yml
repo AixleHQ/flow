@@ -76,7 +76,6 @@ Testing/NoAnyInstance:
   Include:
     - "test/**/*"
   Exclude:
-    - "test/controllers/admin/session_logs_controller_test.rb"
     - "test/controllers/api/v1/authorization_enforcement_test.rb"
     - "test/controllers/api/v1/projects/workflow_run_assets_controller_test.rb"
     - "test/controllers/webhooks/slack_controller_test.rb"

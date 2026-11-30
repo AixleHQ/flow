@@ -45,13 +45,14 @@ import {
 } from './pullRequestTrigger';
 import { PullRequestTriggerFields } from './PullRequestTriggerFields';
 import {
-  isAttached,
   trackerTriggerPayload,
   trackerValueFromTrigger,
   type TrackerOption,
   type TrackerTriggerValue,
 } from './trackerTrigger';
 import { TrackerTriggerFields } from './TrackerTriggerFields';
+import classes from './TriggerFormPanel.module.css';
+import { blockerText, type TriggerKind, triggerKindOptions } from './triggerKinds';
 import type {
   ChatConversationOption,
   ChatProviderOption,
@@ -82,12 +83,10 @@ interface TriggerFormPanelProps {
   onSaved: () => void;
 }
 
-type Kind = 'column' | 'chat' | 'webhook' | 'schedule' | 'tracker' | 'pull_request';
-
 // Off-board triggers fire unattended: the run belongs to whoever added the
 // trigger and uses their credentials. A column trigger's run belongs to the
 // person the card puts on it, so its creator is provenance, not identity.
-const OFF_BOARD_KINDS: Kind[] = ['chat', 'webhook', 'schedule', 'tracker', 'pull_request'];
+const OFF_BOARD_KINDS: TriggerKind[] = ['chat', 'webhook', 'schedule', 'tracker', 'pull_request'];
 
 function describeCron(expr: string): { ok: boolean; text: string } {
   const value = expr.trim();
@@ -193,7 +192,7 @@ export function TriggerFormPanel({
   const editChat = editing && editing.kind === 'chat' ? chatFilterFromPredicate(editPred) : null;
   const editWebhook = editing?.kind === 'webhook' ? webhookFilterFromPredicate(editPred) : null;
 
-  const [kind, setKind] = useState<Kind>((editing?.kind ?? defaultKind) as Kind);
+  const [kind, setKind] = useState<TriggerKind>((editing?.kind ?? defaultKind) as TriggerKind);
   const [pickedWorkflowId, setPickedWorkflowId] = useState<string | null>(
     editing?.workflow_id?.toString() ?? (workflows.length === 1 ? workflows[0].id.toString() : null),
   );
@@ -482,14 +481,8 @@ export function TriggerFormPanel({
     runsAsCreator,
   });
 
-  const kindOptions = [
-    { value: 'column', label: 'Task enters column' },
-    { value: 'schedule', label: 'On schedule' },
-    { value: 'chat', label: 'Chat message' },
-    { value: 'webhook', label: 'Incoming webhook' },
-    ...(trackers.some(isAttached) || kind === 'tracker' ? [{ value: 'tracker', label: 'Task tracker event' }] : []),
-    ...(repositories.length > 0 || kind === 'pull_request' ? [{ value: 'pull_request', label: 'Pull request' }] : []),
-  ];
+  const kindChoices = triggerKindOptions(projectId, { trackers, repositories, chatProviders });
+  const kindOptions = kindChoices.map((o) => ({ value: o.kind, label: o.label, disabled: Boolean(o.blocker) }));
 
   return (
     <>
@@ -628,8 +621,22 @@ export function TriggerFormPanel({
                   <Select
                     data={kindOptions}
                     value={kind}
-                    onChange={(v) => setKind((v as Kind) ?? 'column')}
+                    onChange={(v) => setKind((v as TriggerKind) ?? 'column')}
                     allowDeselect={false}
+                    renderOption={({ option }) => {
+                      const blocker = kindChoices.find((o) => o.kind === option.value)?.blocker;
+                      if (!blocker) return option.label;
+                      return (
+                        <div>
+                          <div style={{ color: 'var(--app-text-tertiary)' }}>{option.label}</div>
+                          <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)', marginTop: 2 }}>
+                            {blockerText(blocker)}
+                          </div>
+                        </div>
+                      );
+                    }}
+                    classNames={{ option: classes.kindOption }}
+                    maxDropdownHeight={420}
                     styles={{
                       input: {
                         background: 'var(--app-bg-paper)',

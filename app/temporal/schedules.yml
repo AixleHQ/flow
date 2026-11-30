@@ -11,6 +11,13 @@ schedules:
     cron: "20 * * * *"
     enabled: true
 
+  # Destroys the sessions of deleted projects, with their logs, once their runtime
+  # is released (Sessions::DetachedPurge).
+  - workflow: detached_session_purge_workflow
+    cron: "40 3 * * *"
+    enabled: true
+    overlap: skip
+
   # Settles WorkflowRun rows still running/paused after their Temporal execution
   # closed or disappeared without writing a final status — they hold pod quota and
   # read as live. Each sweep is one describe per candidate run, so it runs often.
