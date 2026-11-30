@@ -2,13 +2,14 @@
 # Company Show
 
 Administrate's show page, plus the way into inviting the company's members
-(Admin::CompanyInvitationsController) and the feature flags this company is
-an exception to.
+(Admin::CompanyInvitationsController), what operators did with the company's
+records, and the feature flags this company is an exception to.
 %>
 
 <% content_for(:header_last) do %>
   <div>
     <%= link_to "Invite members", new_admin_company_invitation_path(page.resource), class: "button" %>
+    <%= link_to "Operator actions", admin_operator_actions_path(search: "company:#{page.resource.id}"), class: "button button--alt" %>
   </div>
 <% end %>
 

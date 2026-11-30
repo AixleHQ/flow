@@ -1,12 +1,17 @@
 # frozen_string_literal: true
 
-# What an operator did in /admin: every request but a GET, written by
-# Admin::ApplicationController, and every sign-in at /admin/login (OperatorTrail).
+# What an operator did in /admin, written by Admin::ApplicationController: every
+# request but a GET, and the GETs of the pages that show customer data
+# (`reads_recorded`). Every sign-in at /admin/login too (OperatorTrail).
 # What an operator does in the app while impersonating is not here; the
 # impersonation's start and end are in `audits`.
 class OperatorAction < ApplicationRecord
   SIGN_IN = "web/admin_sessions#create"
   VERBS = {
+    "index" => "Listed",
+    "show" => "Viewed",
+    "new" => "Opened a new",
+    "edit" => "Opened the form for",
     "create" => "Created",
     "update" => "Changed",
     "destroy" => "Deleted",
@@ -19,6 +24,7 @@ class OperatorAction < ApplicationRecord
   }.freeze
 
   belongs_to :operator, class_name: "User", optional: true
+  belongs_to :company, optional: true
 
   # Written once, never changed.
   def readonly? = persisted? || super
@@ -28,8 +34,11 @@ class OperatorAction < ApplicationRecord
 
     controller, action = endpoint.split("#")
     page = controller.delete_prefix("admin/").humanize(capitalize: false)
+    page = page.singularize if action == "show"
     what = subject_label.present? ? "#{subject_type.titleize.downcase} #{subject_label}" : page
-    text = "#{VERBS.fetch(action) { action.humanize }} #{what}"
+    verb = request_params["download"].present? ? "Downloaded" : VERBS.fetch(action) { action.humanize }
+    text = "#{verb} #{what}"
+    text += ", searching “#{request_params['search']}”" if request_params["search"].present?
     text += ": #{record_changes.keys.to_sentence}" if record_changes.any? && action != "create" && !action.include?("destroy")
     text
   end

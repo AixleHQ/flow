@@ -2,6 +2,8 @@
 
 module Admin
   class WorkflowRunAssetsController < Admin::ApplicationController
+    self.reads_recorded = true
+
     def default_sorting_attribute
       :id
     end

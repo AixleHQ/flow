@@ -30,7 +30,24 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
     assert_match(/\AChanged user Ada Renamed .*: name, password_digest, and password_changed_at\z/, action.summary)
   end
 
-  test "pages only looked at are not recorded" do
+  test "opening a customer's session and its log, and downloading the log, is recorded under the company" do
+    session = create(:terminal_session, user: @member)
+    log = create(:session_log, :with_file, terminal_session: session)
+
+    get admin_terminal_sessions_path
+    get admin_terminal_session_path(session)
+    get admin_session_log_path(log)
+    get admin_session_log_path(log, download: 1)
+
+    actions = OperatorAction.where.not(endpoint: OperatorAction::SIGN_IN).order(:id)
+    assert_equal %w[admin/terminal_sessions#index admin/terminal_sessions#show admin/session_logs#show admin/session_logs#show],
+                 actions.map(&:endpoint)
+    assert_equal [ nil, session.company_id, session.company_id, session.company_id ], actions.map(&:company_id)
+    assert_equal [ "SessionLog", log.id.to_s ], [ actions.last.subject_type, actions.last.subject_id ]
+    assert_match(/\ADownloaded session log /, actions.last.summary)
+  end
+
+  test "other pages only looked at are not recorded" do
     recorded = OperatorAction.count
 
     get admin_users_path(search: "acme")
@@ -44,6 +61,36 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
     patch admin_user_path(id: 0), params: { user: { name: "Nobody" } }
 
     assert_equal [ "admin/users#update", 404 ], [ last_action.endpoint, last_action.status ]
+  end
+
+  test "an action on a company's record or person is filed under that company" do
+    company = @member.company_memberships.sole.company
+
+    patch admin_company_path(company), params: { company: { display_name: "Renamed" } }
+    post impersonate_admin_user_path(@member)
+
+    assert_equal [ company.id, company.id ], OperatorAction.order(:id).last(2).map(&:company_id)
+  end
+
+  test "the trail filters by company and by day" do
+    company = @member.company_memberships.sole.company
+    travel_to Time.utc(2026, 11, 2, 12) do
+      patch admin_company_path(company), params: { company: { display_name: "Earlier" } }
+    end
+    patch admin_company_path(company), params: { company: { display_name: "Later" } }
+    patch admin_user_path(@operator), params: { user: { name: "Not a company record" } }
+
+    get admin_operator_actions_path(search: "company:#{company.id} since:#{Date.current.iso8601}")
+
+    assert_includes response.body, "display_name"
+    assert_not_includes response.body, "Not a company record"
+    assert_equal 1, css_select("table tbody tr").size
+
+    get admin_operator_actions_path(search: "until:2026-11-02")
+    assert_equal 1, css_select("table tbody tr").size
+
+    get admin_operator_actions_path(search: "since:yesterday-ish")
+    assert_empty css_select("table tbody tr")
   end
 
   test "what an operator does in the app while impersonating is not recorded; the impersonation is" do
@@ -94,6 +141,14 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "table.changed-fields tr", text: /name\s+"Ada Member"\s+"Ada Renamed"/
+  end
+
+  test "a company's page links to what operators did with its records" do
+    company = @member.company_memberships.sole.company
+
+    get admin_company_path(company)
+
+    assert_select "a[href=?]", admin_operator_actions_path(search: "company:#{company.id}"), text: "Operator actions"
   end
 
   test "an operator's page links to what they did" do

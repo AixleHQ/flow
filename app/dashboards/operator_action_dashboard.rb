@@ -8,6 +8,7 @@ class OperatorActionDashboard < Administrate::BaseDashboard
     created_at: Field::DateTime.with_options(format: "%b %-d, %Y %H:%M:%S"),
     operator: Field::BelongsTo.with_options(searchable: false),
     operator_email: Field::String,
+    company: Field::BelongsTo.with_options(searchable: false),
     summary: Field::String.with_options(searchable: false, truncate: 160),
     endpoint: Field::String,
     http_method: Field::String.with_options(searchable: false),
@@ -27,6 +28,7 @@ class OperatorActionDashboard < Administrate::BaseDashboard
     created_at
     operator_email
     summary
+    company
     status
     remote_address
   ].freeze
@@ -36,6 +38,7 @@ class OperatorActionDashboard < Administrate::BaseDashboard
     operator_email
     operator
     summary
+    company
     http_method
     path
     status
@@ -52,10 +55,21 @@ class OperatorActionDashboard < Administrate::BaseDashboard
 
   FORM_ATTRIBUTES = %i[].freeze
 
-  # `operator:<user id>` in the search box: what one operator did.
+  # In the search box: `operator:<user id>`, `company:<company id>`, and
+  # `since:<YYYY-MM-DD>` / `until:<YYYY-MM-DD>` (whole days, UTC). An unreadable
+  # date matches nothing rather than everything.
   COLLECTION_FILTERS = {
-    operator: ->(resources, id) { resources.where(operator_id: id) }
+    operator: ->(resources, id) { resources.where(operator_id: id) },
+    company: ->(resources, id) { resources.where(company_id: id) },
+    since: ->(resources, day) { (date = parse_day(day)) ? resources.where(created_at: date.beginning_of_day..) : resources.none },
+    until: ->(resources, day) { (date = parse_day(day)) ? resources.where(created_at: ..date.end_of_day) : resources.none }
   }.freeze
+
+  def self.parse_day(text)
+    Date.iso8601(text.to_s).in_time_zone("UTC")
+  rescue Date::Error
+    nil
+  end
 
   def display_resource(action)
     "##{action.id} #{action.summary}"

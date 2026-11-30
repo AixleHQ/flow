@@ -2,8 +2,10 @@
 
 module Admin
   class SessionLogsController < Admin::ApplicationController
+    self.reads_recorded = true
+
     def show
-      log = SessionLog.find(params[:id])
+      log = acted_on(SessionLog.find(params[:id]))
       if params[:download].present?
         send_log_file(log)
       else

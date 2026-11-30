@@ -2,6 +2,8 @@
 
 module Admin
   class TerminalSessionsController < Admin::ApplicationController
+    self.reads_recorded = true
+
     def default_sorting_attribute
       :id
     end
