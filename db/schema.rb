@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_120100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_133649) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1232,6 +1232,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_120100) do
     t.index ["kid"], name: "index_oidc_signing_keys_on_kid", unique: true
     t.index ["state"], name: "index_oidc_signing_keys_one_current", unique: true, where: "((state)::text = 'current'::text)"
     t.check_constraint "state::text = ANY (ARRAY['next'::character varying, 'current'::character varying, 'retired'::character varying]::text[])", name: "oidc_signing_keys_state"
+  end
+
+  create_table "operator_actions", force: :cascade do |t|
+    t.bigint "operator_id"
+    t.string "operator_email", null: false
+    t.string "endpoint", null: false
+    t.string "http_method", null: false
+    t.text "path", null: false
+    t.integer "status", null: false
+    t.string "subject_type"
+    t.string "subject_id"
+    t.string "subject_label"
+    t.jsonb "request_params", default: {}, null: false
+    t.jsonb "record_changes", default: {}, null: false
+    t.string "remote_address"
+    t.string "request_uuid"
+    t.string "user_agent"
+    t.datetime "created_at", null: false
+    t.index ["created_at"], name: "index_operator_actions_on_created_at"
+    t.index ["operator_id", "created_at"], name: "index_operator_actions_on_operator_id_and_created_at"
+    t.index ["subject_type", "subject_id"], name: "index_operator_actions_on_subject_type_and_subject_id"
   end
 
   create_table "project_collaborators", force: :cascade do |t|

@@ -61,6 +61,8 @@ FactoryBot.define do
 
     trait :super_admin do
       super_admin { true }
+      totp_secret { ROTP::Base32.random }
+      totp_confirmed_at { Time.current }
     end
 
     trait :dashboard_viewer do

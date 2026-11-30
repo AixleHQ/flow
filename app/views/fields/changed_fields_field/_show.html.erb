@@ -1,0 +1,16 @@
+<% if field.rows.empty? %>
+  <span style="opacity:.6">Nothing changed</span>
+<% else %>
+  <table class="changed-fields">
+    <thead><tr><th>Field</th><th>Was</th><th>Now</th></tr></thead>
+    <tbody>
+      <% field.rows.each do |name, was, now| %>
+        <tr>
+          <td><code><%= name %></code></td>
+          <td><%= was.nil? ? "—" : was.to_json %></td>
+          <td><%= now.nil? ? "—" : now.to_json %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

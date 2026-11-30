@@ -858,6 +858,11 @@ export function permanentDestroyAdminUserPath(id: ScalarType, options?: object):
   return "/" + "admin" + "/" + "users" + "/" + id + "/" + "permanent_destroy" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/users/:id/totp(.:format) */
+export function totpAdminUserPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "users" + "/" + id + "/" + "totp" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/users(.:format) */
 export function adminUsersPath(options?: object): string {
   return "/" + "admin" + "/" + "users" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1321,6 +1326,16 @@ export function editAdminSessionConcurrencyLimitPath(id: ScalarType, options?: o
 /** /admin/session_concurrency_limits/:id(.:format) */
 export function adminSessionConcurrencyLimitPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "session_concurrency_limits" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/operator_actions(.:format) */
+export function adminOperatorActionsPath(options?: object): string {
+  return "/" + "admin" + "/" + "operator_actions" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/operator_actions/:id(.:format) */
+export function adminOperatorActionPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "operator_actions" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
 /** /admin/catalog_syncs(.:format) */

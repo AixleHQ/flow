@@ -359,6 +359,8 @@ namespace :admin do
       post :restore
       delete :sign_out_everywhere
       delete :permanent_destroy
+      post :totp, action: :provision_totp
+      get :totp
     end
   end
   resources :companies do
@@ -405,6 +407,7 @@ namespace :admin do
   resources :task_assets, only: %i[index show]
   resources :usage_statistics, only: %i[index show]
   resources :session_concurrency_limits
+  resources :operator_actions, only: %i[index show]
   # Not an Administrate resource: manual triggers for the mirrored catalogs, so a
   # fresh deployment does not sit on an empty catalog until the first scheduled run.
   resources :catalog_syncs, only: %i[index create]
@@ -469,7 +472,8 @@ scope module: :web, defaults: { format: :html } do
 
   # The platform operator's own door. /login decides what to offer by the
   # address's domain, and the operator's domain belongs to no workspace, so
-  # that screen never reaches a password for them (AD-19: password only).
+  # that screen never reaches a password for them (AD-19: a password and
+  # authentication codes, nothing else).
   get "admin/login", to: "admin_sessions#new", as: :admin_login
   post "admin/login", to: "admin_sessions#create"
 

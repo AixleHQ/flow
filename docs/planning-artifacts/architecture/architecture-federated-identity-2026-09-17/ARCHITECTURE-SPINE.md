@@ -317,9 +317,11 @@ in `Auth::` depends on a controller; nothing outside `Auth::` constructs an adap
   company-scoped connection whose own customer administers it.
 - **Rule:** A `super_admin` satisfies every company's effective set without a proof, is never counted
   when deciding whether a policy edit would strand a member, and may override the AD-7 guards —
-  every override audit-logged. In exchange the account authenticates **by password only**: an
-  assertion from any other provider is refused before a session is minted, whatever the deployment
-  allowlist or a company policy says.
+  every override audit-logged. In exchange the account authenticates **by a password and
+  authentication codes, both local**: an assertion from any other provider is refused before a
+  session is minted, whatever the deployment allowlist or a company policy says. The account signs
+  in at `/admin/login` only — `/login` does not know it — and `/admin` takes only a session that
+  proved both. (Amended 2026-11-30: the rule was "password only", at either door, until then.)
 
 ### AD-20 — An impersonation is anchored to the session that earned it
 
