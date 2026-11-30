@@ -68,7 +68,7 @@ module Coder
                  .where(company_id: project.company_id)
                  .where("project_id IS NULL OR project_id = ?", project.id)
                  .find_each do |integration|
-        new(integration).release_for_session(holder: Holder.session(session.id))
+        new(integration).release_for_session(terminal_session_id: session.id)
       rescue StandardError => e
         Rails.logger.warn("[Coder::LockService] release for integration #{integration.id} failed: #{e.message}")
       end
@@ -171,10 +171,11 @@ module Coder
                          .positive?
     end
 
-    # Release every live lock currently held by the given holder, scoped to
-    # this integration.
-    def release_for_session(holder:)
-      holder_rows(holder).live.delete_all
+    # Release every live lock held by the given terminal session, scoped to
+    # this integration. It takes the session and builds the session holder
+    # itself, so an environment holder cannot be passed.
+    def release_for_session(terminal_session_id:)
+      holder_rows(Holder.session(terminal_session_id)).live.delete_all
     end
 
     def live_locks

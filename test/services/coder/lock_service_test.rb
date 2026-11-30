@@ -91,7 +91,7 @@ module Coder
       @service.acquire(**lock_args(workspace_name: "ws-2", workspace_id: "u2", terminal_session_id: "sess-A"))
       @service.acquire(**lock_args(workspace_name: "ws-3", workspace_id: "u3", terminal_session_id: "sess-B"))
 
-      @service.release_for_session(holder: Coder::LockService::Holder.session("sess-A"))
+      @service.release_for_session(terminal_session_id: "sess-A")
 
       assert_not @service.held?(workspace_name: "ws-1")
       assert_not @service.held?(workspace_name: "ws-2")
