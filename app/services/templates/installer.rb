@@ -385,6 +385,11 @@ module Templates
         attributes[:subject_title_template] = substitute(entry["subject_title_template"]) if entry["subject_title_template"]
         attributes[:subject_column_id] = @ids["columns"][entry["subject_column"]] if entry["subject_column"]
         attributes[:schedule_config] = { "cron" => substitute(entry["cron"]), "timezone" => entry["timezone"].presence || "UTC" } if entry["cron"]
+        if entry["kind"] == "email"
+          return nil unless EmailTriggers::Config.configured?
+
+          attributes[:email] = { sender_policy: entry["sender_policy"].presence || "anyone" }
+        end
       end
       WorkflowTriggers::Creator.call(project: @project, workflow: workflow, user: @user, kind: entry["kind"],
                                      attributes: attributes.compact)

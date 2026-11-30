@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -809,6 +809,57 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
     t.index ["status"], name: "index_connectors_on_status"
   end
 
+  create_table "email_inboxes", force: :cascade do |t|
+    t.bigint "project_id", null: false
+    t.string "local_part", null: false
+    t.string "sender_policy", default: "anyone", null: false
+    t.jsonb "allowed_senders", default: [], null: false
+    t.string "sender_name"
+    t.datetime "replies_paused_at"
+    t.string "replies_paused_reason"
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_email_inboxes_on_created_by_id"
+    t.index ["local_part"], name: "index_email_inboxes_on_local_part", unique: true
+    t.index ["project_id"], name: "index_email_inboxes_on_project_id"
+  end
+
+  create_table "email_messages", force: :cascade do |t|
+    t.bigint "email_inbox_id", null: false
+    t.string "direction", null: false
+    t.string "message_id", null: false
+    t.string "thread_key"
+    t.string "in_reply_to"
+    t.string "from_address"
+    t.string "from_name"
+    t.jsonb "to_addresses", default: [], null: false
+    t.jsonb "cc_addresses", default: [], null: false
+    t.string "subject"
+    t.text "text"
+    t.boolean "authenticated", default: false, null: false
+    t.jsonb "verdicts", default: {}, null: false
+    t.string "status", null: false
+    t.string "drop_reason"
+    t.jsonb "raw_location", default: {}, null: false
+    t.jsonb "attachments", default: [], null: false
+    t.jsonb "asset_ids", default: [], null: false
+    t.string "ses_message_id"
+    t.bigint "trigger_event_id"
+    t.bigint "board_task_id"
+    t.bigint "workflow_run_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["board_task_id"], name: "index_email_messages_on_board_task_id"
+    t.index ["created_at"], name: "index_email_messages_on_created_at"
+    t.index ["email_inbox_id", "created_at"], name: "index_email_messages_on_email_inbox_id_and_created_at"
+    t.index ["email_inbox_id", "message_id"], name: "index_email_messages_on_email_inbox_id_and_message_id", unique: true
+    t.index ["email_inbox_id", "thread_key"], name: "index_email_messages_on_email_inbox_id_and_thread_key"
+    t.index ["ses_message_id"], name: "index_email_messages_on_ses_message_id", where: "(ses_message_id IS NOT NULL)"
+    t.index ["trigger_event_id"], name: "index_email_messages_on_trigger_event_id"
+    t.index ["workflow_run_id"], name: "index_email_messages_on_workflow_run_id"
+  end
+
   create_table "entity_versions", force: :cascade do |t|
     t.bigint "author_id"
     t.bigint "company_id"
@@ -1231,7 +1282,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
     t.datetime "updated_at", null: false
     t.index ["kid"], name: "index_oidc_signing_keys_on_kid", unique: true
     t.index ["state"], name: "index_oidc_signing_keys_one_current", unique: true, where: "((state)::text = 'current'::text)"
-    t.check_constraint "state::text = ANY (ARRAY['next'::character varying, 'current'::character varying, 'retired'::character varying]::text[])", name: "oidc_signing_keys_state"
+    t.check_constraint "state::text = ANY (ARRAY['next'::character varying::text, 'current'::character varying::text, 'retired'::character varying::text])", name: "oidc_signing_keys_state"
   end
 
   create_table "operator_actions", force: :cascade do |t|
@@ -2238,8 +2289,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
     t.bigint "repository_id"
     t.string "clickable_by", default: "project_members", null: false
     t.boolean "lock_buttons", default: true, null: false
+    t.bigint "email_inbox_id"
     t.index ["chat_conversation_id"], name: "index_trigger_bindings_on_chat_conversation_id"
     t.index ["created_by_id"], name: "index_trigger_bindings_on_created_by_id"
+    t.index ["email_inbox_id"], name: "index_trigger_bindings_on_email_inbox_id"
     t.index ["project_id", "event_type", "enabled"], name: "idx_on_project_id_event_type_enabled_44a9c97a71"
     t.index ["project_id"], name: "index_trigger_bindings_on_project_id"
     t.index ["project_tracker_id"], name: "index_trigger_bindings_on_project_tracker_id"
@@ -2673,6 +2726,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
   add_foreign_key "config_items", "companies", on_delete: :cascade, validate: false
   add_foreign_key "config_items", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_config_items_project_company", on_delete: :cascade, validate: false
   add_foreign_key "config_items", "projects", on_delete: :cascade, validate: false
+  add_foreign_key "email_inboxes", "projects", on_delete: :cascade
+  add_foreign_key "email_inboxes", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "email_messages", "board_tasks", on_delete: :nullify
+  add_foreign_key "email_messages", "email_inboxes", on_delete: :cascade
+  add_foreign_key "email_messages", "trigger_events", on_delete: :nullify
+  add_foreign_key "email_messages", "workflow_runs", on_delete: :nullify
   add_foreign_key "entity_versions", "companies", on_delete: :cascade
   add_foreign_key "entity_versions", "entity_versions", column: "restored_from_id", on_delete: :nullify
   add_foreign_key "entity_versions", "projects", on_delete: :cascade
@@ -2849,6 +2908,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
   add_foreign_key "tracker_subscriptions", "integrations", on_delete: :cascade
   add_foreign_key "trigger_bindings", "board_columns", column: "subject_column_id", on_delete: :nullify
   add_foreign_key "trigger_bindings", "chat_conversations", on_delete: :nullify
+  add_foreign_key "trigger_bindings", "email_inboxes", on_delete: :nullify
   add_foreign_key "trigger_bindings", "project_teams", column: "run_as_team_id", on_delete: :nullify
   add_foreign_key "trigger_bindings", "project_trackers", on_delete: :restrict
   add_foreign_key "trigger_bindings", "projects", on_delete: :cascade

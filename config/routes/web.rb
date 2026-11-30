@@ -59,6 +59,8 @@ post "/webhooks/azure_devops/:endpoint_id", to: "webhooks/azure_devops#receive",
 # Generic inbound webhook gateway (arbitrary sources, public — verified
 # per-endpoint via WebhookEndpoint#verification_strategy on the raw body).
 post "/webhooks/in/:slug", to: "webhooks/ingress#receive", as: :webhook_ingress
+# Raw MIME from a self-hoster's mail server (docs/design/email-triggers.md §5.2).
+post "/webhooks/email/raw", to: "webhooks/email_raw#receive", as: :email_raw_webhook
 post "/webhooks/trackers/app/jira", to: "webhooks/trackers#receive_app", as: :tracker_app_webhook
 post "/webhooks/trackers/app/linear", to: "webhooks/trackers#receive_linear_app", as: :tracker_linear_app_webhook
 post "/webhooks/trackers/:endpoint_token", to: "webhooks/trackers#receive", as: :tracker_webhook
@@ -285,7 +287,14 @@ namespace :api, defaults: { format: :json } do
                 patch :reorder
               end
             end
-            resources :triggers, only: %i[index create update destroy]
+            resources :triggers, only: %i[index create update destroy] do
+              # An email trigger's address: a new one, its paused replies, what reached it.
+              member do
+                post :rotate_email_address
+                post :resume_email_replies
+                get :emails
+              end
+            end
             resource :aggregate, only: %i[update] do
               post :check
             end

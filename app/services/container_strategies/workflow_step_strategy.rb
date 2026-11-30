@@ -166,6 +166,7 @@ module ContainerStrategies
       inject_tracker_files(container, workflow_run)
       # Last, so an asset of the same name cannot stand in for the request body.
       inject_webhook_payload(container, workflow_run, injected_names)
+      inject_email_payload(container, workflow_run, injected_names)
 
       Rails.logger.info("[WorkflowStepStrategy] Injected #{injected_names.size} files into /workspace/assets/: #{injected_names.join(', ')}")
     end
@@ -214,6 +215,19 @@ module ContainerStrategies
         injected_names << File.basename(path)
       else
         Rails.logger.warn("[WorkflowStepStrategy] Failed to write the webhook payload to #{path}")
+      end
+    end
+
+    def inject_email_payload(container, workflow_run, injected_names)
+      payload = EmailTriggers::Payload.for_run(workflow_run)
+      return if payload.nil?
+
+      path = EmailTriggers::Payload::PATH
+      uid = AgentCredentialsService.for(input[:agent_type]).adapter.container_uid
+      if runtime.write_file(container, path, JSON.pretty_generate(payload), uid: uid, gid: uid)
+        injected_names << File.basename(path)
+      else
+        Rails.logger.warn("[WorkflowStepStrategy] Failed to write the email to #{path}")
       end
     end
 

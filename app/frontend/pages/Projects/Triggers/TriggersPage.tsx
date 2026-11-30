@@ -20,11 +20,13 @@ interface Props {
   trackers: TrackerOption[];
   triggerRepositories?: TriggerRepository[];
   chatProviders?: ChatProviderOption[];
+  emailTriggersAvailable?: boolean;
   [key: string]: unknown;
 }
 
 const TriggersPage = () => {
-  const { project, workflows, boardColumns, trackers, triggerRepositories, chatProviders } = usePage<Props>().props;
+  const { project, workflows, boardColumns, trackers, triggerRepositories, chatProviders, emailTriggersAvailable } =
+    usePage<Props>().props;
 
   return (
     <>
@@ -36,6 +38,8 @@ const TriggersPage = () => {
         trackers={trackers}
         repositories={triggerRepositories ?? []}
         chatProviders={chatProviders ?? []}
+        emailTriggersAvailable={emailTriggersAvailable ?? false}
+        projectName={project.name}
       />
     </>
   );

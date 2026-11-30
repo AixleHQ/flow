@@ -434,6 +434,75 @@ module Api
             assert_response :unprocessable_entity
             assert_nil binding.reload.run_as_team
           end
+
+          test "an email trigger gets its own address and the sender settings it was given" do
+            post :create, params: { project_id: @project.id, workflow_id: @workflow.id, trigger: {
+              kind: "email", name: "Deck intake", subject_column_id: @column.id,
+              email: { address_prefix: "decks", sender_policy: "list", allowed_senders: [ "@example.com" ], sender_name: "Deals" }
+            } }, as: :json
+
+            assert_response :created
+            assert_equal [ "email", "email", "find_or_create_task" ], json.values_at("kind", "source", "subject_policy")
+            inbox = json["email_inbox"]
+            assert_match(/\Adecks-[a-z2-7]{10}@in\.flow\.test\z/, inbox["address"])
+            assert_equal [ "list", [ "@example.com" ], "Deals", false ],
+                         inbox.values_at("sender_policy", "allowed_senders", "sender_name", "replies_paused")
+            assert_equal @user, EmailInbox.sole.created_by
+          end
+
+          test "an email trigger can't be created where inbound email is not set up, and leaves no address" do
+            Settings.stubs(:inbound_email).returns(Hashie::Mash.new(domain: ""))
+
+            post :create, params: { project_id: @project.id, workflow_id: @workflow.id, trigger: { kind: "email" } }, as: :json
+
+            assert_response :unprocessable_entity
+            assert_match(/not set up/, json["errors"].first)
+            assert_equal 0, EmailInbox.count
+          end
+
+          test "an email trigger's senders change by edit, its address only by changing it" do
+            inbox = create(:email_inbox, project: @project, address_prefix: "decks")
+            binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
+                                               event_type: "email.received", email_inbox: inbox)
+            old = inbox.address
+
+            patch :update, params: { project_id: @project.id, workflow_id: @workflow.id, id: binding.id,
+                                     trigger: { email: { sender_policy: "members", sender_name: "Deals" } } }, as: :json
+            assert_response :success
+            assert_equal [ "members", "Deals", old ], json["email_inbox"].values_at("sender_policy", "sender_name", "address")
+
+            post :rotate_email_address, params: { project_id: @project.id, workflow_id: @workflow.id, id: binding.id }, as: :json
+            assert_response :success
+            assert_not_equal old, json.dig("email_inbox", "address")
+            assert_match(/\Adecks-/, json.dig("email_inbox", "address"))
+          end
+
+          test "paused replies resume, and recent emails list what reached the address newest first" do
+            inbox = create(:email_inbox, project: @project, replies_paused_at: Time.current, replies_paused_reason: "bounces")
+            binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
+                                               event_type: "email.received", email_inbox: inbox)
+            create(:email_message, email_inbox: inbox, subject: "First", created_at: 1.hour.ago)
+            create(:email_message, email_inbox: inbox, subject: "Spam", status: "dropped", drop_reason: "spam")
+
+            post :resume_email_replies, params: { project_id: @project.id, workflow_id: @workflow.id, id: binding.id }, as: :json
+            assert_response :success
+            assert_equal false, json.dig("email_inbox", "replies_paused") # rubocop:disable Minitest/RefuteFalse
+
+            get :emails, params: { project_id: @project.id, workflow_id: @workflow.id, id: binding.id }, as: :json
+            assert_response :success
+            assert_equal [ [ "Spam", "dropped", "spam" ], [ "First", "accepted", nil ] ],
+                         json["emails"].map { |e| e.values_at("subject", "status", "drop_reason") }
+          end
+
+          test "another workflow's trigger is not this one's to rotate" do
+            other = create(:workflow, scope: @project)
+            binding = create(:trigger_binding, project: @project, workflow: other, created_by: @user,
+                                               event_type: "email.received", email_inbox: create(:email_inbox, project: @project))
+
+            post :rotate_email_address, params: { project_id: @project.id, workflow_id: @workflow.id, id: binding.id }, as: :json
+
+            assert_response :not_found
+          end
         end
       end
     end

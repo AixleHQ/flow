@@ -9,7 +9,7 @@ module Api
         #   • column  → ColumnWorkflowBinding (a card entering a board column)
         #   • event   → TriggerBinding (chat / webhook / schedule / tracker / custom event)
         # A webhook trigger additionally provisions a generic WebhookEndpoint and
-        # returns its URL + secret.
+        # returns its URL + secret; an email trigger, an address (EmailInbox).
         class TriggersController < Workflows::ApplicationController
           # An archived workflow opens read-only in the builder and still shows its
           # triggers; every write below goes through `current_workflow`, active ones only.
@@ -66,7 +66,10 @@ module Api
               team_id = team_given ? run_as_team_id : WorkflowTriggers::RunAs::KEEP_TEAM
               WorkflowTriggers::RunAs.save!(binding, actor: current_user, user_id: run_as_user_id, team_id: team_id,
                                                      request: request) do
-                binding.save_checking_chat!
+                ActiveRecord::Base.transaction do
+                  binding.email_inbox.update!(email_inbox_params) if binding.email? && binding.email_inbox && email_inbox_params.present?
+                  binding.save_checking_chat!
+                end
               end
               render json: serialize_binding(binding)
             end
@@ -80,6 +83,30 @@ module Api
             render json: { errors: [ "Trigger saved, but scheduling it failed — re-save to retry. (#{e.message})" ] }, status: :bad_gateway
           end
 
+          # A new address for an email trigger; the old one stops at once.
+          def rotate_email_address
+            binding = email_binding
+            binding.email_inbox.rotate_address!
+            render json: serialize_binding(binding.reload)
+          end
+
+          # Lets a paused address send replies again.
+          def resume_email_replies
+            binding = email_binding
+            binding.email_inbox.resume_replies!
+            render json: serialize_binding(binding.reload)
+          end
+
+          # The address's journal, newest first: Recent emails.
+          def emails
+            binding = current_project.workflows.find(params[:workflow_id]).trigger_bindings.find(params[:id])
+            inbox = binding.email? && binding.email_inbox
+            return render(json: { emails: [] }) unless inbox
+
+            rows = inbox.email_messages.includes(:board_task).order(created_at: :desc, id: :desc).limit(EMAILS_LIMIT)
+            render json: { emails: rows.map { |row| serialize_email(row) } }
+          end
+
           def destroy
             case params[:kind].to_s
             when "column"
@@ -90,7 +117,31 @@ module Api
             head :no_content
           end
 
+          EMAILS_LIMIT = 50
+
           private
+
+          def email_binding
+            binding = current_workflow.trigger_bindings.find(params[:id])
+            raise ActiveRecord::RecordNotFound, "not an email trigger" unless binding.email? && binding.email_inbox
+
+            binding
+          end
+
+          def email_inbox_params
+            return {} unless params[:trigger].respond_to?(:key?) && params[:trigger][:email].present?
+
+            params.require(:trigger).require(:email).permit(:sender_policy, :sender_name, allowed_senders: []).to_h
+          end
+
+          def serialize_email(row)
+            {
+              id: row.id, direction: row.direction.to_s, from: row.from_address,
+              to: row.to_addresses, subject: row.subject, status: row.status, drop_reason: row.drop_reason,
+              created_at: row.created_at.iso8601, workflow_run_id: row.workflow_run_id,
+              board_task_number: row.board_task&.number
+            }
+          end
 
           # ---- creation ----
 
@@ -100,6 +151,8 @@ module Api
 
             trigger_binding_params.to_h.merge(trigger.permit(:event_type, :chat_provider, :verification_strategy, :secret).to_h)
                                   .merge(run_as_team_id: run_as_team_id)
+                                  .merge(email: trigger.fetch(:email, {}).permit(:address_prefix, :sender_policy, :sender_name,
+                                                                                  allowed_senders: []).to_h)
           end
 
           def run_as_team_id
@@ -133,7 +186,8 @@ module Api
           # ---- serialization ----
 
           def serialized_triggers(workflow)
-            bindings = workflow.trigger_bindings.includes(:created_by, :run_as_team, :workflow, :chat_conversation).order(:created_at).to_a
+            bindings = workflow.trigger_bindings.includes(:created_by, :run_as_team, :workflow, :chat_conversation, :email_inbox)
+                               .order(:created_at).to_a
             event_serializer = WorkflowTriggers::Serializer.new(webhook_endpoints: WorkflowTriggers::Serializer.endpoints_for(bindings))
             column_bindings(workflow).includes(:board_column, :created_by, :workflow).map { |b| serializer.column(b) } +
               bindings.map { |b| event_serializer.binding(b) }

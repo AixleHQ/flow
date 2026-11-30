@@ -737,6 +737,19 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(await screen.findByText(/how this workflow launches/)).toBeInTheDocument();
   });
 
+  it('offers an email trigger on the Triggers tab once the deployment receives email, replying as the project', async () => {
+    answerFetch({ 'GET /api/v1/projects/7/workflows/:workflow/triggers': { triggers: [] } });
+    renderAuthedPage(<BuilderPage />, { props: projectProps({ emailTriggersAvailable: true }) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Triggers' }));
+    await userEvent.click(await screen.findByText("When an email arrives at the trigger's address"));
+
+    expect(await screen.findByRole('textbox', { name: 'Sender name for replies' })).toHaveAttribute(
+      'placeholder',
+      'Apollo',
+    );
+  });
+
   it('an edited workflow name is sent on Save', async () => {
     const { bodies } = answerSave();
     renderAuthedPage(<BuilderPage />, { props: projectProps() });

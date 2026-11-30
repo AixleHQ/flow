@@ -4,7 +4,8 @@ module WorkflowTriggers
   # Creates a workflow trigger of any kind. One home for what the triggers API,
   # the personal MCP and the template installer all do:
   #   column                                      → ColumnWorkflowBinding
-  #   chat / schedule / webhook / event / tracker / pull_request → TriggerBinding (+ WebhookEndpoint for webhook)
+  #   chat / schedule / webhook / event / tracker / pull_request / email → TriggerBinding
+  #   (+ WebhookEndpoint for webhook, + EmailInbox for email)
   #
   # `slack` is the chat kind's name from before Teams: a chat trigger for Slack.
   #
@@ -12,7 +13,8 @@ module WorkflowTriggers
   # differently. ActiveRecord::RecordInvalid and Temporalio::Error (a schedule
   # reconciles onto Temporal after commit) propagate to the caller.
   class Creator
-    KINDS = %w[column chat schedule webhook event tracker pull_request].freeze
+    KINDS = %w[column chat schedule webhook event tracker pull_request email].freeze
+    EMAIL_KEYS = %i[address_prefix sender_policy allowed_senders sender_name].freeze
 
     BoardMissingError = Class.new(StandardError)
     UnsupportedKindError = Class.new(StandardError)
@@ -28,7 +30,8 @@ module WorkflowTriggers
 
     # @param attributes [Hash] the trigger's fields; column triggers read
     #   board_column_id / trigger_mode / cooldown_seconds, webhooks also read
-    #   verification_strategy / secret, kind=event reads event_type.
+    #   verification_strategy / secret, kind=event reads event_type, kind=email
+    #   reads `email` (address_prefix / sender_policy / allowed_senders / sender_name).
     def initialize(project:, workflow:, user:, kind:, attributes: {})
       @project = project
       @workflow = workflow
@@ -41,6 +44,7 @@ module WorkflowTriggers
       case @kind
       when "column" then create_column_trigger
       when "webhook" then create_webhook_trigger
+      when "email" then create_email_trigger
       when "chat", "schedule", "event", "tracker", "pull_request" then Result.new(kind: @kind, trigger: create_binding!(event_type))
       else raise UnsupportedKindError, "Unsupported trigger kind: #{@kind}"
       end
@@ -75,9 +79,25 @@ module WorkflowTriggers
       end
     end
 
-    def create_binding!(binding_event_type)
+    # One transaction for the same reason as a webhook's endpoint: a refused
+    # binding must not leave an address behind.
+    def create_email_trigger
+      raise UnsupportedKindError, "Inbound email is not set up on this deployment" unless EmailTriggers::Config.configured?
+
+      ActiveRecord::Base.transaction do
+        settings = @attributes[:email].to_h.symbolize_keys.slice(*EMAIL_KEYS)
+        inbox = @project.email_inboxes.create!(
+          settings.except(:address_prefix).merge(
+            created_by: @user, address_prefix: settings[:address_prefix].presence || @attributes[:name].presence || @workflow.name
+          )
+        )
+        Result.new(kind: "email", trigger: create_binding!(TriggerBinding::EMAIL_EVENT_TYPE, email_inbox: inbox))
+      end
+    end
+
+    def create_binding!(binding_event_type, **extra)
       @workflow.trigger_bindings.build(
-        binding_attributes.merge(project: @project, created_by: @user, event_type: binding_event_type)
+        binding_attributes.merge(project: @project, created_by: @user, event_type: binding_event_type, **extra)
       ).tap(&:save_checking_chat!)
     end
 
@@ -107,7 +127,7 @@ module WorkflowTriggers
     # (docs/design/task-tracker-integrations.md §6.4).
     def binding_attributes
       attributes = @attributes.slice(*BINDING_KEYS)
-      if %w[tracker pull_request].include?(@kind) && attributes[:subject_policy].blank? && attributes[:subject_column_id].present?
+      if %w[tracker pull_request email].include?(@kind) && attributes[:subject_policy].blank? && attributes[:subject_column_id].present?
         attributes[:subject_policy] = "find_or_create_task"
       end
       @kind == "chat" ? chat_attributes(attributes) : attributes
