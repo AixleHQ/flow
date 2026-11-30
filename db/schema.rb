@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_164847) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1662,6 +1662,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
     t.index ["terminal_session_id", "skill_id"], name: "index_session_skills_on_terminal_session_id_and_skill_id", unique: true
   end
 
+  create_table "session_tool_stats", force: :cascade do |t|
+    t.integer "calls", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.bigint "duration_ms", default: 0, null: false
+    t.integer "failures", default: 0, null: false
+    t.datetime "first_called_at", null: false
+    t.datetime "last_called_at", null: false
+    t.string "source", default: "platform", null: false
+    t.bigint "step_run_id"
+    t.bigint "terminal_session_id", null: false
+    t.string "tool_name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["step_run_id"], name: "index_session_tool_stats_on_step_run_id"
+    t.index ["terminal_session_id", "source", "tool_name"], name: "index_session_tool_stats_on_session_source_tool", unique: true
+  end
+
   create_table "session_tools", id: false, force: :cascade do |t|
     t.bigint "terminal_session_id", null: false
     t.bigint "tool_id", null: false
@@ -2786,6 +2802,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_155714) do
   add_foreign_key "session_runtime_operations", "session_admissions"
   add_foreign_key "session_skills", "skills", on_delete: :cascade
   add_foreign_key "session_skills", "terminal_sessions", on_delete: :cascade
+  add_foreign_key "session_tool_stats", "step_runs", on_delete: :nullify
+  add_foreign_key "session_tool_stats", "terminal_sessions", on_delete: :cascade
   add_foreign_key "session_tools", "terminal_sessions", on_delete: :cascade
   add_foreign_key "session_tools", "tools", on_delete: :cascade
   add_foreign_key "skills", "companies", on_delete: :cascade, validate: false
