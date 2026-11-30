@@ -41,10 +41,14 @@ module InternalTools
         payload = { repository_id: repository.id, source_branch: source, target_branch: target, title: title }
         with_write(repository, provider, "create", payload) do
           existing = open_pull_request(provider, repository, source, target)
-          next { pull_request: existing, existing: true } if existing
+          if existing
+            PullRequests::TaskLink.record(repository: repository, pull_request: existing, workflow_run: workflow_run)
+            next { pull_request: existing, existing: true }
+          end
 
           pull_request = provider.create(repository, source_branch: source, target_branch: target, title: title,
                                                      description: params[:description], draft: params[:draft] != false)
+          PullRequests::TaskLink.record(repository: repository, pull_request: pull_request, workflow_run: workflow_run)
           { pull_request: pull_request, existing: false }
         end
       end

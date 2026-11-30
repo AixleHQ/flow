@@ -47,4 +47,18 @@ class TaskDetailResource < BoardTaskResource
       { provider: link.provider, key: link.key || link.external_id, url: link.url }
     end
   end
+
+  # The pull requests linked to this task: the ones agents opened through the
+  # pull_request_* tools and the ones a trigger reached. Linked by `opened_by`
+  # when an agent opened it, else by a trigger. A state is left out: the platform
+  # does not track one.
+  typelize "Array<{ id: number; repository: string | null; number: string | null; title: string | null; url: string | null; key: string | null; openedBy: string; workflowName: string | null }>"
+  attribute :pull_requests do |task|
+    task.external_resources.where(kind: ExternalResource::PULL_REQUEST).order(:created_at, :id).map do |link|
+      data = link.data.to_h
+      { id: link.id, repository: data["repository"], number: data["number"], title: data["title"], url: link.url,
+        key: link.key, opened_by: data["opened_by"].presence || PullRequests::TaskLink::TRIGGER,
+        workflow_name: data["workflow_name"] }
+    end
+  end
 end

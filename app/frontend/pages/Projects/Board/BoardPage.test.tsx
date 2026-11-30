@@ -2642,6 +2642,58 @@ describe('Projects/Board/BoardPage', () => {
     );
   });
 
+  it('lists the pull requests linked to a task, with how each got there', () => {
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...epicProps,
+        tasks: [story],
+        selectedTask: {
+          ...story,
+          pullRequests: [
+            {
+              id: 1,
+              repository: 'acme/api',
+              number: '12',
+              title: 'Add retries',
+              url: 'https://github.com/acme/api/pull/12',
+              key: 'acme/api#12',
+              openedBy: 'agent',
+              workflowName: 'Implement',
+            },
+            {
+              id: 2,
+              repository: null,
+              number: null,
+              title: null,
+              url: null,
+              key: 'acme/web#3',
+              openedBy: 'trigger',
+              workflowName: null,
+            },
+          ],
+        },
+      },
+    });
+
+    const drawer = screen.getAllByRole('dialog')[0];
+    expect(within(drawer).getByRole('link', { name: 'acme/api#12 · Add retries' })).toHaveAttribute(
+      'href',
+      'https://github.com/acme/api/pull/12',
+    );
+    expect(within(drawer).getByText('Opened by an agent in Implement')).toBeInTheDocument();
+    expect(within(drawer).getByText('acme/web#3')).toBeInTheDocument();
+    expect(within(drawer).getByText('Linked by a trigger')).toBeInTheDocument();
+  });
+
+  it('shows no pull requests section for a task without any', () => {
+    renderAuthedPage(<BoardPage />, {
+      props: { ...epicProps, tasks: [story], selectedTask: { ...story, pullRequests: [] } },
+    });
+
+    const drawer = screen.getAllByRole('dialog')[0];
+    expect(within(drawer).queryByText(/Pull requests/)).not.toBeInTheDocument();
+  });
+
   it('saves the epic picked in the task detail Parent Epic select', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
     const unparented = makeTask({ id: 51, title: 'Add card form', boardColumnId: 100, position: 1 });

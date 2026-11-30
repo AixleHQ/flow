@@ -30,6 +30,7 @@ type TaskDetail = {
   parentTaskNumber: number | null;
   childTasks: Array<{ id: number; number: number; title: string; taskType: string }>;
   trackerIssues: Array<{ provider: string; key: string | null; url: string | null }>;
+  pullRequests: Array<{ id: number; repository: string | null; number: string | null; title: string | null; url: string | null; key: string | null; openedBy: string; workflowName: string | null }>;
 }
 
 export default TaskDetail;
