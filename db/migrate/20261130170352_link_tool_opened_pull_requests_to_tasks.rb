@@ -32,12 +32,14 @@ class LinkToolOpenedPullRequestsToTasks < ActiveRecord::Migration[8.1]
   end
 
   def up
+    created = 0
     Operation.where(operation: "create", state: "succeeded").where.not(workflow_run_id: nil).order(:id).find_each do |operation|
       run = Run.find_by(id: operation.workflow_run_id)
       next if run.nil? || run.board_task_id.nil?
 
-      link(operation, run)
+      created += 1 if link(operation, run)
     end
+    say "Linked #{created} tool-opened pull requests to their tasks"
   end
 
   def down
@@ -60,16 +62,19 @@ class LinkToolOpenedPullRequestsToTasks < ActiveRecord::Migration[8.1]
     workflow = Flow.find_by(id: operation.workflow_id || run.workflow_id)
     attributes = { board_task_id: run.board_task_id, kind: "pull_request", provider: provider,
                    instance: host(repository.clone_url, provider), external_id: "#{key}##{number}" }
-    return if Link.exists?(attributes)
+    return false if Link.exists?(attributes)
 
     now = Time.current
+    identity = { "key" => "#{repository.full_name}##{number}", "url" => url }
     Link.create!(attributes.merge(
       created_at: now, updated_at: now,
-      data: { "key" => "#{repository.full_name}##{number}", "url" => url, "repository_id" => repository.id,
-              "repository" => repository.full_name, "number" => number, "title" => pull_request["title"],
-              "opened_by" => "agent", "workflow_id" => workflow&.id, "workflow_name" => workflow&.name,
-              "workflow_run_id" => run.id }.compact
+      data: PullRequests::TaskLink.data(
+        identity: identity, repository_id: repository.id, repository: repository.full_name, number: number,
+        title: pull_request["title"], opened_by: PullRequests::TaskLink::AGENT, workflow_id: workflow&.id,
+        workflow_name: workflow&.name, workflow_run_id: run.id
+      )
     ))
+    true
   end
 
   def host(clone_url, fallback)

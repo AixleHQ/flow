@@ -59,6 +59,12 @@ workflows:
       - name: session_expire_suspended_activity
         task_queue: aixle_ruby
 
+  - name: detached_session_purge_workflow
+    owner: aixle_ruby
+    activities:
+      - name: session_purge_detached_activity
+        task_queue: aixle_ruby
+
   - name: stale_run_cleanup_workflow
     owner: aixle_ruby
     activities:

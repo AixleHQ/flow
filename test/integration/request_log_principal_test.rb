@@ -31,7 +31,17 @@ class RequestLogPrincipalTest < ActionDispatch::IntegrationTest
 
     payload = logged_payload { get company_projects_path }
 
-    assert_equal @user.id, payload[:user]
+    assert_equal [ @user.id, nil ], payload.values_at(:user, :impersonator)
+  end
+
+  test "a request made while impersonating is logged with the person and the operator behind it" do
+    operator = create(:user, :super_admin, password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(operator)
+    post impersonate_admin_user_path(@user)
+
+    payload = logged_payload { get company_projects_path }
+
+    assert_equal [ @user.id, operator.id ], payload.values_at(:user, :impersonator)
   end
 
   test "a request that never looked up a user is logged without one" do

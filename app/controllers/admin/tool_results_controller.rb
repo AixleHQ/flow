@@ -2,6 +2,8 @@
 
 module Admin
   class ToolResultsController < Admin::ApplicationController
+    include FileDownloads
+
     def default_sorting_attribute
       :id
     end

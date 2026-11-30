@@ -352,6 +352,20 @@ class InternalTools::PullRequestToolsTest < ActiveSupport::TestCase
     assert_equal 1, @task.external_resources.count
   end
 
+  test "a pull request found by create, not opened by it, leaves the task's links as they were" do
+    session = task_session
+    params = { source_branch: "feature/login", title: "Add login" }
+    run_tool(InternalTools::PullRequestCreate, params, session: session)
+    link = @task.external_resources.sole
+    link.update!(data: link.data.merge("opened_by" => "trigger", "workflow_name" => "Other"))
+    before = link.reload.attributes
+
+    body = json(run_tool(InternalTools::PullRequestCreate, params.merge(operation_key: "again"), session: session))
+
+    assert body["existing"]
+    assert_equal [ before ], @task.external_resources.map(&:attributes)
+  end
+
   test "create in a session without a board task links nothing" do
     run_tool(InternalTools::PullRequestCreate, { source_branch: "feature/login", title: "Add login" })
 

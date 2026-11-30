@@ -121,11 +121,12 @@ module PullRequests
         instance: identity["instance"], external_id: identity["external_id"]
       ) do |link|
         pull_request = event.data["pull_request"].to_h
-        link.data = { "key" => identity["key"], "url" => identity["url"], "workflow_id" => binding.workflow_id,
-                      "binding_id" => binding.id, "repository_id" => event.data.dig("repository", "id"),
-                      "repository" => event.data.dig("repository", "full_name"),
-                      "number" => pull_request["number"]&.to_s, "title" => pull_request["title"],
-                      "workflow_name" => binding.workflow&.name }.compact
+        link.data = TaskLink.data(
+          identity: identity, repository_id: event.data.dig("repository", "id"),
+          repository: event.data.dig("repository", "full_name"), number: pull_request["number"],
+          title: pull_request["title"], workflow_id: binding.workflow_id, binding_id: binding.id,
+          workflow_name: binding.workflow&.name
+        )
       end
     end
 

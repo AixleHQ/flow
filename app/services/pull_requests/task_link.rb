@@ -31,15 +31,24 @@ module PullRequests
         instance: identity["instance"], external_id: identity["external_id"]
       )
       link.data = link.data.to_h.merge(
-        "key" => identity["key"], "url" => identity["url"], "repository_id" => repository.id,
-        "repository" => repository.full_name, "number" => number.to_s, "title" => title,
-        "opened_by" => AGENT, "workflow_id" => workflow&.id, "workflow_name" => workflow&.name,
-        "workflow_run_id" => workflow_run&.id
-      ).compact
+        data(identity: identity, repository_id: repository.id, repository: repository.full_name, number: number,
+             title: title, opened_by: AGENT, workflow_id: workflow&.id, workflow_name: workflow&.name,
+             workflow_run_id: workflow_run&.id)
+      )
       link.save!
       link
     rescue ActiveRecord::RecordNotUnique
       retry
+    end
+
+    # The `data` of a pull_request link, the one shape every writer uses (this
+    # module, TriggerSupport#link! and the data migration). `identity` is
+    # EventPipeline.external_resource; each caller sets its own opened_by and
+    # workflow fields.
+    def data(identity:, repository_id:, repository:, number:, title:, **extra)
+      { "key" => identity["key"], "url" => identity["url"], "repository_id" => repository_id,
+        "repository" => repository, "number" => number.to_s, "title" => title }
+        .merge(extra.stringify_keys).compact
     end
   end
 end

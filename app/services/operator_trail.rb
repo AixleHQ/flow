@@ -6,6 +6,8 @@
 module OperatorTrail
   LONGEST_TEXT = 1_000
   ROUTING_PARAMS = %w[controller action authenticity_token _method commit].freeze
+  # Associations that lead from a record towards the company that owns it.
+  OWNERS = %i[project scope owner terminal_session tool board_task board workflow_run workflow asset step_run].freeze
 
   module_function
 
@@ -21,6 +23,7 @@ module OperatorTrail
       subject_type: subject&.class&.name,
       subject_id: subject&.id&.to_s,
       subject_label: label(subject),
+      company_id: company_id_of(subject),
       request_params: scrub(request.filtered_parameters.except(*ROUTING_PARAMS)),
       record_changes: changes_of(subject),
       remote_address: request.remote_ip,
@@ -29,6 +32,18 @@ module OperatorTrail
     )
   rescue StandardError => e
     Rails.error.report(e, handled: true, context: { endpoint: })
+  end
+
+  # The company a record belongs to, found by walking up OWNERS. A person belongs
+  # to a company when they belong to that one alone.
+  def company_id_of(record, depth = 0)
+    return if record.nil? || depth > 4
+    return record.id if record.is_a?(Company)
+    return record.company_id if record.respond_to?(:company_id) && record.company_id
+    return record.company_memberships.active.pluck(:company_id).uniq.then { |ids| ids.first if ids.one? } if record.is_a?(User)
+
+    owner = OWNERS.lazy.filter_map { |name| record.public_send(name) if record.class.reflect_on_association(name) }.first
+    company_id_of(owner, depth + 1)
   end
 
   def label(record)

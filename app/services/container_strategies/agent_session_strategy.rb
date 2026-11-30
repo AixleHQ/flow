@@ -328,24 +328,34 @@ module ContainerStrategies
     end
 
     # An interactive session's CLI is typed into the pane's shell, which its person can
-    # start it again from. An automatic session's CLI becomes the pane's own process
-    # instead, so that its exit is tmux's to report (Sessions::Checks::AgentExited).
+    # start it again from; `clear` keeps the typed launch line off their screen. An
+    # automatic session's CLI becomes the pane's own process instead, so that its exit
+    # is tmux's to report (Sessions::Checks::AgentExited).
     def launch_agent_in_tmux(container)
       session = TerminalSession.find(input[:session_id])
       adapter = AgentCredentialsService.for(input[:agent_type]).adapter
       cmd = Sessions::Restore.launch_command(session, adapter, mode: session.mode,
                                              model: resolve_model(session), effort: session.reasoning_effort)
 
+      if starts_on_prompt?(session)
+        write_prompt!(container, agent_prompt(session), adapter.container_uid)
+        cmd = "#{cmd} #{adapter.prompt_argument("\"$(cat #{PROMPT_PATH})\"")}"
+      end
+
       if session.mode == "non_interactive"
-        if session.initial_prompt.present?
-          write_prompt!(container, agent_prompt(session), adapter.container_uid)
-          cmd = "#{cmd} #{adapter.prompt_argument("\"$(cat #{PROMPT_PATH})\"")}"
-        end
         launch_as_pane_process(container, cmd, adapter.container_uid)
       else
-        send_tmux_command(container, cmd)
+        send_tmux_command(container, "clear; #{cmd}")
       end
       Rails.logger.info("[AgentSession] Launched agent in tmux: #{cmd}")
+    end
+
+    # An interactive workflow step carries its instructions as initial_prompt too, but its
+    # person starts the work: the agent reads them from the context file
+    # (ContextBuilders::WorkflowContext#instructions_are_the_prompt?). The builder's prompt
+    # is an opener that has the agent greet its person and ask what to automate.
+    def starts_on_prompt?(session)
+      session.initial_prompt.present? && (session.mode == "non_interactive" || session.aixle_builder?)
     end
 
     # The pane's shell is replaced by the CLI (`respawn-pane -k`), and the pane is kept

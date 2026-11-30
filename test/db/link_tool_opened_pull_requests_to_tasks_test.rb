@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require Rails.root.join("db/migrate/20261130170000_link_tool_opened_pull_requests_to_tasks")
+require Rails.root.join("db/migrate/20261130170352_link_tool_opened_pull_requests_to_tasks")
 
 class LinkToolOpenedPullRequestsToTasksTest < ActiveSupport::TestCase
   setup do

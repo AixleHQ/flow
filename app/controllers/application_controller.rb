@@ -17,7 +17,10 @@ class ApplicationController < ActionController::Base
     payload[:ff] = request.env["HTTP_X_FORWARDED_FOR"]
     # Only a user this request already resolved: resolving one here would touch or
     # forget the session of a request that never asked who was signed in.
-    payload[:user] = @current_user&.id if defined?(@current_user_session)
+    return unless defined?(@current_user_session)
+
+    payload[:user] = @current_user&.id
+    payload[:impersonator] = @current_user_session&.impersonator_id
   end
 
   # A bare `?q=foo` (or `q[]=`) is not a ransack query; ignore it rather than dig into it.

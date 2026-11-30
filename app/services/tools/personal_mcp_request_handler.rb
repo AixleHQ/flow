@@ -62,14 +62,19 @@ module Tools
       # ever asked about boards should not carry 80 tool schemas in its context.
       definitions = PersonalMCP.definitions_for(user)
 
-      MCP::Server.new(
+      prompts = PersonalMCPPrompts.new(user: user, credential: credential, definitions: definitions)
+
+      mcp = MCP::Server.new(
         name: PersonalMCP::NAME,
         instructions: PersonalMCPGuides::INSTRUCTIONS,
         tools: definitions.filter_map { |defn| publishable(defn) },
-        prompts: PROMPTS.map { |spec| define_prompt(spec, definitions) },
-        resources: [ reference_resource ],
+        prompts: PersonalMCPPrompts.available(definitions).map { |spec| define_prompt(spec, prompts) },
+        resources: [ *PersonalMCPGuides::SKILLS.map { |skill| skill_resource(skill) }, reference_resource ],
         server_context: { user: user }
       )
+      serve_skills_extension(mcp)
+      serve_completions(mcp, prompts)
+      mcp
     end
 
     # A definition the gem refuses would otherwise raise out of tools/list and
@@ -121,48 +126,63 @@ module Tools
       }
     end
 
-    # Complex flows need more guidance than tool descriptions can carry —
-    # served as MCP prompts the client pulls in on demand. `render` takes the
-    # tools this server is serving (the catalog describes exactly those, no
-    # more) and is called inside the block, so nothing is rendered until a
-    # client actually asks for that prompt.
-    PROMPTS = [
-      { name: "setup_project", render: ->(_defs) { PersonalMCPGuides.setup_project },
-        title: "Aixle project setup guide",
-        description: "How to take an Aixle project from nothing to a running workflow: company and " \
-                     "project, integrations, repositories, secrets, tools/skills/MCP servers, agents, " \
-                     "the board, then the workflow and its trigger." },
-      { name: "build_workflow", render: ->(_defs) { PersonalMCPGuides.build_workflow },
-        title: "Aixle workflow building guide",
-        description: "How to build an Aixle workflow end-to-end: concepts, the order to call the " \
-                     "workflow tools, step/sub-step structure, running and inspecting runs." },
-      { name: "author_step", render: ->(_defs) { PersonalMCPGuides.author_step },
-        title: "Aixle step authoring guide",
-        description: "How to write a good Aixle workflow step: instructions, agent/tools/skills, " \
-                     "sub-steps, dependencies, and failure handling." },
-      { name: "publish_template", render: ->(_defs) { PersonalMCPGuides.publish_template },
-        title: "Aixle template publishing guide",
-        description: "How to turn a working project or workflow into a template for the public catalog: " \
-                     "export it, make it portable with inputs, and open the pull request." },
-      { name: "tool_catalog", render: ->(defs) { PersonalMCPGuides.tool_catalog(defs) },
-        title: "Aixle tool catalog",
-        description: "Every tool this server exposes, grouped by area (account, integrations, project " \
-                     "resources, board, workflows) with a one-line summary each." }
-    ].freeze
-
-    def define_prompt(spec, definitions)
-      MCP::Prompt.define(name: spec[:name], description: spec[:description]) do |_args, server_context: nil|
-        MCP::Prompt::Result.new(
-          description: spec[:title],
-          messages: [ MCP::Prompt::Message.new(
-            role: "user", content: { type: "text", text: spec[:render].call(definitions) }
-          ) ]
-        )
+    def define_prompt(spec, prompts)
+      MCP::Prompt.define(
+        name: spec[:name], title: spec[:title], description: spec[:description],
+        arguments: spec[:arguments].map { |argument| MCP::Prompt::Argument.new(**argument) }
+      ) do |args, server_context: nil|
+        prompts.render(spec[:name], args)
       end
     end
 
+    # The gem answers `completion/complete` only when `completions` is declared.
+    def serve_completions(mcp, prompts)
+      mcp.capabilities = mcp.capabilities.merge(completions: {})
+      mcp.completion_handler do |params|
+        values = prompts.complete(params.dig(:ref, :name), params.dig(:argument, :name), params.dig(:argument, :value))
+        { completion: { values: values, hasMore: false } }
+      end
+    end
+
+    # The guides for the model (SEP-2640). A client without the Skills
+    # extension reads each `SKILL.md` as an ordinary resource, so the resource
+    # is what serves the file in both cases.
+    def skill_resource(skill)
+      uri = PersonalMCPGuides.skill_uri(skill[:name])
+
+      MCP::Resource.define(uri: uri, name: skill[:name], description: skill[:description],
+                           mime_type: "text/markdown") do
+        MCP::Resource::TextContents.new(uri: uri, mime_type: "text/markdown",
+                                        text: PersonalMCPGuides.skill_markdown(skill))
+      end
+    end
+
+    # Handlers rather than the gem's `skills:` registry: a registered skill
+    # carries the digest of its file, so the registry would render every guide
+    # on every request this server is built for, `tools/call` included. Here a
+    # guide is rendered only for `skills/list` and `skills/get`.
+    def serve_skills_extension(mcp)
+      mcp.skills_handlers(
+        list: ->(_params) { PersonalMCPGuides::SKILLS.map { |skill| skill_manifest(skill) } },
+        get: lambda do |params|
+          skill = PersonalMCPGuides::SKILLS.find { |s| PersonalMCPGuides.skill_uri(s[:name]) == params[:uri] }
+          skill && skill_manifest(skill)
+        end
+      )
+    end
+
+    def skill_manifest(skill)
+      uri = PersonalMCPGuides.skill_uri(skill[:name])
+
+      MCP::Skill.new(
+        uri: uri,
+        frontmatter: { name: skill[:name], description: skill[:description] },
+        resources: [ MCP::Skill::ResourceEntry.from_content(uri: uri, content: PersonalMCPGuides.skill_markdown(skill)) ]
+      )
+    end
+
     # The full domain model, served as a resource rather than inlined into a
-    # prompt: it is ~500 lines and only some callers ever need it.
+    # guide: it is ~500 lines and only some callers ever need it.
     def reference_resource
       MCP::Resource.define(
         uri: PersonalMCPGuides::REFERENCE_URI,
