@@ -23,7 +23,7 @@ class Runners::Core::AllocationTest < ActiveSupport::TestCase
   # == the fake is an adapter ==
 
   test "the fake adapter answers every method the allocator calls on a type, as the real ones do" do
-    methods = Runners::Adapter.public_instance_methods(false) - [ :type, :config_schema ]
+    methods = Runners::Adapter.public_instance_methods(false) - [ :type, :config_schema, *Runners::Adapter::SHARED_METHODS ]
 
     assert_empty methods.select { |name| FakeProvisionedAdapter.instance_method(name).owner == Runners::Adapter }
     assert_equal "connected", @adapter.check_health(@runner).status

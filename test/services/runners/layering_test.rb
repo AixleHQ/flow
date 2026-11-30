@@ -84,9 +84,18 @@ class Runners::LayeringTest < ActiveSupport::TestCase
     assert_empty offenders, layer_message("Runner code schedules work in a hook: run the step after the transaction instead", offenders)
   end
 
+  # Code that may publish a relay signal besides the core and the adapters, each with its reason.
+  SIGNAL_ALLOWLIST = {
+    "app/services/runners/adapter.rb" => "the base of the adapters: `finish_leaving!` and `let_go!` are the one place the " \
+                                         "signal that follows a state change is written",
+    "app/services/runners/interface.rb" => "delegates `session_ended`, which the sessions' owner publishes after the commit " \
+                                           "of a session's change (D17, runner-layers.md §7.1 rule 7)"
+  }.freeze
+
   test "relay signals are published by the core and the adapters only" do
     offenders = scan("app") { |code| code.match?(/\bRelay::Signals\./) }
                 .reject { |line| line.start_with?("#{ROOT}/core/", "#{ROOT}/adapters/") }
+                .reject { |line| SIGNAL_ALLOWLIST.key?(line.split(":").first) }
 
     assert_empty offenders, layer_message("A relay signal is published outside the core and the adapters", offenders)
   end

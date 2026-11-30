@@ -8,7 +8,7 @@ require "test_helper"
 # inside a caller's transaction and does no IO; an outside method refuses to run inside
 # one; `fail!`, `end_registration!` and `teardown!` may be called twice.
 class Runners::AdapterContractTest < ActiveSupport::TestCase
-  INTERFACE = Runners::Adapter.public_instance_methods(false) - %i[type config_schema]
+  INTERFACE = Runners::Adapter.public_instance_methods(false) - %i[type config_schema] - Runners::Adapter::SHARED_METHODS
   OUTSIDE = %i[release! settle_abandoned!].freeze
 
   def manual

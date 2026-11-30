@@ -32,6 +32,9 @@ module Runners
     # and the callable that runs between two looks at an op (heartbeat and cancellation).
     ReleaseContext = Data.define(:failed, :scrub_image, :deadline_at, :on_wait)
 
+    # The methods the base class implements for every type, so a type need not.
+    SHARED_METHODS = %i[finish_leaving! let_go!].freeze
+
     REGISTRY = { "manual" => "Runners::Adapters::Manual" }.freeze
 
     class << self
