@@ -365,7 +365,7 @@ class InternalTools::CoderToolsTest < ActiveSupport::TestCase
     assert_equal "feature/login", payload["ref"]
     assert_equal "feature/login", FakeRepoBootstrap.last_call[:ref]
     assert_match(/head_sha/, payload["next_step"])
-    assert_match(/exit_code #{Coder::Infrastructure::RepoBootstrap::REF_NOT_FOUND_EXIT_CODE}/, payload["next_step"])
+    assert_match(/exit_code #{Coder::Errors::REF_NOT_FOUND_EXIT_CODE}/, payload["next_step"])
   end
 
   test "prepare_repo: refuses an unsafe ref before it reaches the workspace" do
@@ -477,7 +477,7 @@ class InternalTools::CoderToolsTest < ActiveSupport::TestCase
     assert_equal 0, result[:exit_code]
     payload = JSON.parse(result[:stdout])
     assert_not payload["released"], "non-owner must see released=false"
-    assert Coder::Infrastructure::LockService.new(@integration).held_by_session?(
+    assert Coder::Infrastructure::LockService.new(@integration).held_by?(
       workspace_name: "ws-1", holder: Coder::Holder.session(owner_session_id)
     ), "owner's lock row must survive"
   end

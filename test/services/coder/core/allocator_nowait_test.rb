@@ -140,7 +140,7 @@ module Coder
 
       assert result.ready?
       assert_equal "aixle-prod-1", result.workspace[:workspace_name]
-      assert @locks.held_by_session?(workspace_name: "aixle-prod-1", holder: @holder)
+      assert @locks.held_by?(workspace_name: "aixle-prod-1", holder: @holder)
     end
 
     test "a workspace whose build is still in flight is pending and is not probed" do

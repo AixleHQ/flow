@@ -10,8 +10,8 @@ module Coder
     # The hold check is by holder, so it is the same for a session (the agents'
     # `coder_*` tools) and for an environment (a runner). A workspace the holder
     # does not hold raises `Coder::Errors::OperationError`; the SSH and repository
-    # errors of the infrastructure (`SshRunner::CommandError`,
-    # `RepoBootstrap::Error`) propagate for the caller to map.
+    # errors of the infrastructure (`Coder::Errors::CommandError`,
+    # `Coder::Errors::RepoBootstrapError`) propagate for the caller to map.
     #
     # Every method does IO and is called outside a database transaction.
     module Commands
@@ -67,7 +67,7 @@ module Coder
         # gate never loses its box mid-run.
         def hold!(integration, holder, workspace_name)
           locks = Coder::Infrastructure::LockService.new(integration)
-          unless locks.held_by_session?(workspace_name: workspace_name, holder: holder)
+          unless locks.held_by?(workspace_name: workspace_name, holder: holder)
             raise Coder::Errors::OperationError, "#{holder.kind} does not hold the lock for workspace #{workspace_name}"
           end
 

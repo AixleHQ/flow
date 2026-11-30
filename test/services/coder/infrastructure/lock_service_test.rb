@@ -28,7 +28,7 @@ module Coder
     test "acquire raises when the workspace is held by another live session" do
       @service.acquire(**lock_args(terminal_session_id: "sess-A"))
 
-      assert_raises Coder::Infrastructure::LockService::LockNotAcquired do
+      assert_raises Coder::Errors::LockNotAcquired do
         @service.acquire(**lock_args(terminal_session_id: "sess-B"))
       end
     end
@@ -41,7 +41,7 @@ module Coder
                                                     connected_by: create(:user, :admin, company: other_company))
       @service.acquire(**lock_args(terminal_session_id: "sess-A"))
 
-      error = assert_raises(Coder::Infrastructure::LockService::LockNotAcquired) do
+      error = assert_raises(Coder::Errors::LockNotAcquired) do
         Coder::Infrastructure::LockService.new(other).acquire(**lock_args(workspace_name: "ws-1", terminal_session_id: "sess-B"))
       end
       assert_match(/another integration/, error.message)
@@ -118,18 +118,18 @@ module Coder
       @service.acquire(**lock_args(terminal_session_id: "sess-B"))
 
       assert_not @service.release_owned(workspace_name: "ws-1", holder: Coder::Holder.session("sess-A"))
-      assert @service.held_by_session?(workspace_name: "ws-1", holder: Coder::Holder.session("sess-B"))
+      assert @service.held_by?(workspace_name: "ws-1", holder: Coder::Holder.session("sess-B"))
     end
 
     test "release_owned is idempotent on missing rows" do
       assert_not @service.release_owned(workspace_name: "missing", holder: Coder::Holder.session("sess-A"))
     end
 
-    test "held_by_session? returns true only for the holder" do
+    test "held_by? returns true only for the holder" do
       @service.acquire(**lock_args(terminal_session_id: "sess-A"))
 
-      assert     @service.held_by_session?(workspace_name: "ws-1", holder: Coder::Holder.session("sess-A"))
-      assert_not @service.held_by_session?(workspace_name: "ws-1", holder: Coder::Holder.session("sess-B"))
+      assert     @service.held_by?(workspace_name: "ws-1", holder: Coder::Holder.session("sess-A"))
+      assert_not @service.held_by?(workspace_name: "ws-1", holder: Coder::Holder.session("sess-B"))
     end
 
     # Same name, different machines: another Coder user's (or deployment's) "ws-1".
@@ -255,7 +255,7 @@ module Coder
       @service.acquire(**env_lock_args)
 
       travel 30.days do
-        assert_raises(Coder::Infrastructure::LockService::LockNotAcquired) do
+        assert_raises(Coder::Errors::LockNotAcquired) do
           @service.acquire(**lock_args(terminal_session_id: "sess-B"))
         end
         assert @service.held?(workspace_name: "ws-1")
@@ -265,10 +265,10 @@ module Coder
 
     test "an environment holder does not take a workspace a session holds, nor the reverse" do
       @service.acquire(**lock_args(terminal_session_id: "sess-A"))
-      assert_raises(Coder::Infrastructure::LockService::LockNotAcquired) { @service.acquire(**env_lock_args) }
+      assert_raises(Coder::Errors::LockNotAcquired) { @service.acquire(**env_lock_args) }
 
       @service.acquire(**env_lock_args(workspace_name: "ws-2", workspace_id: "u2"))
-      assert_raises(Coder::Infrastructure::LockService::LockNotAcquired) do
+      assert_raises(Coder::Errors::LockNotAcquired) do
         @service.acquire(**lock_args(workspace_name: "ws-2", workspace_id: "u2", terminal_session_id: "7"))
       end
     end
@@ -276,7 +276,7 @@ module Coder
     test "an environment id equal to a session id does not make them the same holder" do
       @service.acquire(**lock_args(terminal_session_id: "7"))
 
-      assert_not @service.held_by_session?(workspace_name: "ws-1", holder: environment(7))
+      assert_not @service.held_by?(workspace_name: "ws-1", holder: environment(7))
       assert_nil @service.held_by(holder: environment(7))
     end
 

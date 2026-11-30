@@ -73,7 +73,7 @@ module Coder
       ran = false
 
       Open3.stub(:popen3, popen3_stub { ran = true }) do
-        assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+        assert_raises(Coder::Errors::CommandError) do
           Coder::Infrastructure::SshRunner.new(@integration).exec(workspace_name: "ws-1", command: "echo hi")
         end
       end
@@ -278,8 +278,8 @@ module Coder
 
     test "rejects empty command and workspace name" do
       runner = Coder::Infrastructure::SshRunner.new(@integration)
-      assert_raises(Coder::Infrastructure::SshRunner::CommandError) { runner.exec(workspace_name: "", command: "x") }
-      assert_raises(Coder::Infrastructure::SshRunner::CommandError) { runner.exec(workspace_name: "ws", command: "  ") }
+      assert_raises(Coder::Errors::CommandError) { runner.exec(workspace_name: "", command: "x") }
+      assert_raises(Coder::Errors::CommandError) { runner.exec(workspace_name: "ws", command: "  ") }
     end
 
     # ---------- detached execution ----------
@@ -335,13 +335,13 @@ module Coder
     end
 
     test "detached start refuses a multi-line env value" do
-      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+      assert_raises(Coder::Errors::CommandError) do
         Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true", env: { "T" => "a\nb" })
       end
     end
 
     test "detached start rejects an env name that is not a shell identifier" do
-      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+      assert_raises(Coder::Errors::CommandError) do
         Coder::Infrastructure::SshRunner.new(@integration).exec_detached(
           workspace_name: "ws-1", command: "true", env: { "TOKEN; rm -rf /" => "x" }
         )
@@ -362,7 +362,7 @@ module Coder
       stub = popen3_stub(err: "cannot create a job directory", exit_code: 1)
 
       Open3.stub(:popen3, stub) do
-        error = assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+        error = assert_raises(Coder::Errors::CommandError) do
           Coder::Infrastructure::SshRunner.new(@integration).exec_detached(workspace_name: "ws-1", command: "true")
         end
         assert_match(/cannot create a job directory/, error.message)
@@ -946,10 +946,10 @@ module Coder
 
     test "job id must be a safe token" do
       runner = Coder::Infrastructure::SshRunner.new(@integration)
-      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+      assert_raises(Coder::Errors::CommandError) do
         runner.job_status(workspace_name: "ws-1", job_id: "j1; rm -rf /")
       end
-      assert_raises(Coder::Infrastructure::SshRunner::CommandError) do
+      assert_raises(Coder::Errors::CommandError) do
         runner.exec_detached(workspace_name: "ws-1", command: "true", job_id: "../../etc/passwd")
       end
     end

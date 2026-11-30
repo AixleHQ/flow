@@ -81,7 +81,7 @@ module InternalTools
       success(payload.to_json)
     rescue Concerns::CoderResolver::NotConfiguredError, Coder::Errors::OperationError => e
       error(e.message)
-    rescue Coder::Infrastructure::SshRunner::CommandError => e
+    rescue Coder::Errors::CommandError => e
       error("coder_ssh_exec: #{e.message}")
     end
 
