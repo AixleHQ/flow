@@ -45,7 +45,7 @@ class RunnerReferenceTest < ActiveSupport::TestCase
 
   test "a reference to a runner deleted since stays valid" do
     workflow = create(:workflow, scope: @project, runner: @company_runner)
-    @company_runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(@company_runner)
 
     assert workflow.reload.update(name: "Renamed"), workflow.errors.full_messages.to_sentence
     assert_equal @company_runner.id, workflow.runner_id
@@ -72,7 +72,7 @@ class RunnerReferenceTest < ActiveSupport::TestCase
   test "owned_runner is the preloaded runner only when it is in the record's tenant" do
     workflow = create(:workflow, scope: @project, runner: @project_runner)
     assert_equal @project_runner, workflow.owned_runner
-    @project_runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(@project_runner)
     assert_equal @project_runner, workflow.reload.owned_runner, "a runner deleted since is still the record's"
 
     elsewhere = create(:runner, company: @company, created_by: @user, project: create(:project, company: @company, owner: @user))

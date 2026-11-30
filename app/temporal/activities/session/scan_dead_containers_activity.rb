@@ -62,12 +62,14 @@ module Activities
 
         candidate_sessions.find_each do |session|
           checked += 1
+          next if session.runner_environment_being_built?
+
           # A machine that is not heard is asked nothing: that case belongs to
-          # the grace (Runners::ContactLoss), not to this scan.
-          environment = unheard_machine(session)
-          if environment
+          # the grace (Runners::Interface.scan_contact!), not to this scan.
+          contact = scan_contact(session)
+          unless contact == :heard
             clear_marker(session)
-            failed += 1 if Runners::ContactLoss.fail_if_lapsed!(session, environment)
+            failed += 1 if contact == :failed
             next
           end
 
@@ -90,13 +92,15 @@ module Activities
 
       private
 
-      # The machine of a runner session when its runner's adapter cannot see the
-      # session's container (`:unknown`), else nil.
-      def unheard_machine(session)
-        environment = session.runner_environment
-        return nil if session.runner_id.nil? || environment.nil?
+      # `:heard` for a session whose machine its runner's adapter can see (the scan asks
+      # the runtime) or that is not on a runner; else what the contact check did:
+      # `:waiting`, or `:failed` once the machine was not heard for the grace. An
+      # environment the platform is still building has never been heard: the scan skips it
+      # (`runner_environment_being_built?`), the boot timeout owns that window (runner-coder.md §15).
+      def scan_contact(session)
+        return :heard unless session.on_runner_environment?
 
-        environment if Runners::Adapter.for(session.runner).observe(environment) == :unknown
+        Runners::Interface.scan_contact!(session)
       end
 
       def candidate_sessions

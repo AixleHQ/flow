@@ -23,7 +23,7 @@ module MCP
     # session's stored `mcp_key`. Nil for a blank key and for a personal MCP
     # token (`amcp_`), which names a user, not a session. Says nothing about
     # whether that session may still use it. MCPController and the runner
-    # gateway's callback proxy (Runners::Proxy) both resolve keys here.
+    # gateway's callback proxy (Runners::Infrastructure::Gateway::Proxy) both resolve keys here.
     def lookup(key)
       key = key.to_s
       return nil if key.blank? || key.start_with?(User::MCP_TOKEN_PREFIX)

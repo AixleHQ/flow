@@ -16,13 +16,13 @@ module RunnerGateway
     # credentials valid, §9.3).
     #
     # The protocol versions accepted are the platform's pins, the
-    # `runners.release` block of config/settings.yml (Runners::Release, §14.2).
+    # `runners.release` block of config/settings.yml (Runners::Infrastructure::Gateway::Release, §14.2).
     #
     # The controllers handle transport: they check the headers, the token and
     # the body's shape against its protocol schema, and map the body to the
     # named parameters of a service, which never sees the request. A service
     # makes the domain checks and raises each refusal as
-    # Runners::Credentials::Refused, which `rescue_from` maps to its status
+    # Runners::Infrastructure::Credentials::Refused, which `rescue_from` maps to its status
     # through REFUSAL_STATUS; the controllers' own refusals use the same codes
     # (docs/architecture/implementation-patterns.md, "Error Handling").
     class ApplicationController < ActionController::API
@@ -46,22 +46,22 @@ module RunnerGateway
 
       before_action :check_protocol
 
-      rescue_from Runners::Credentials::Refused do |refusal|
+      rescue_from Runners::Infrastructure::Credentials::Refused do |refusal|
         refuse(REFUSAL_STATUS.fetch(refusal.reason), refusal.reason, refusal.message)
       end
 
       private
 
       # A spent refresh token passes the token check, so that
-      # Runners::Credentials.rotate! sees a second use of one. An access
+      # Runners::Interface.refresh! sees a second use of one. An access
       # token's first accepted use is recorded: it ends the retry window of the
-      # refresh that issued it (Runners::Credentials.retry?). An access token
+      # refresh that issued it (Runners::Infrastructure::Credentials::Rotation.retry?). An access token
       # that a retry of that refresh revoked since it was read is refused here.
       def authenticate(kind)
         @credential = if kind == :refresh
-          Runners::Credentials.refreshable(bearer_token)
+          Runners::Interface.refreshable_credential(bearer_token)
         else
-          Runners::Credentials.usable(bearer_token, kind: kind)
+          Runners::Interface.usable_credential(bearer_token, kind: kind)
         end
         return refuse(:unauthorized, "invalid_token", "The token is unknown, used, revoked or expired.") if @credential.nil?
         return refuse(:unauthorized, "runner_revoked", "The runner is revoked or deleted.") unless runner_live?(@credential.runner_id)
@@ -70,7 +70,7 @@ module RunnerGateway
           return refuse(:forbidden, "runners_disabled", "External runners are turned off for this company.")
         end
 
-        if @credential.access? && !Runners::Credentials.record_use!(@credential)
+        if @credential.access? && !Runners::Interface.record_credential_use!(@credential)
           return refuse(:unauthorized, "invalid_token", "The token is unknown, used, revoked or expired.")
         end
 
@@ -78,11 +78,11 @@ module RunnerGateway
       end
 
       # Every authenticated request of a machine is a sign of life (§6.2),
-      # written at most once per Runners::Liveness::RECORD_EVERY. A refresh
+      # written at most once per Runners::Infrastructure::Gateway::Liveness::RECORD_EVERY. A refresh
       # records it once the token is rotated (TokensController): a spent one
       # that is reused proves nothing about the machine.
       def record_heartbeat
-        Runners::Liveness.record!(runner_id: @credential.runner_id, environment_id: @credential.runner_environment_id)
+        Runners::Interface.record_liveness!(runner_id: @credential.runner_id, environment_id: @credential.runner_environment_id)
       end
 
       def runner_live?(runner_id)
@@ -105,12 +105,12 @@ module RunnerGateway
 
       def check_protocol
         protocol = protocol_version
-        unless Runners::Release.protocol_supported?(protocol)
+        unless Runners::Interface.protocol_supported?(protocol)
           return refuse(:bad_request, "unsupported_protocol",
-                        "This gateway speaks runner protocol #{Runners::Release.protocol_supported.join(', ')}, and the " \
+                        "This gateway speaks runner protocol #{Runners::Interface.protocol_supported.join(', ')}, and the " \
                         "request asked for #{protocol.empty? ? 'none' : protocol.first(16).inspect}. Update aixle-runner.")
         end
-        return if Runners::Version.valid?(runner_version)
+        return if Runners::Interface.valid_version?(runner_version)
 
         refuse(:bad_request, "invalid_runner_version", "X-Aixle-Runner-Version must be a semantic version (SemVer 2.0).")
       end
@@ -125,10 +125,10 @@ module RunnerGateway
           return refuse(:unprocessable_entity, "invalid_registration",
                         "X-Aixle-Runner-Version must be at most #{RUNNER_VERSION_MAX_LENGTH} characters.")
         end
-        return unless Runners::Release.unsupported_version?(runner_version)
+        return unless Runners::Interface.unsupported_version?(runner_version)
 
         refuse(:bad_request, "runner_version_unsupported",
-               "aixle-runner #{runner_version} is no longer supported (minimum #{Runners::Release.min_version}). " \
+               "aixle-runner #{runner_version} is no longer supported (minimum #{Runners::Interface.min_version}). " \
                "Update aixle-runner.")
       end
 

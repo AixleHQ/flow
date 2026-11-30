@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # One op on an environment's queue (docs/design/agent-runtimes/DESIGN.md §2.3,
-# §6.4): put there by Runners::Operations.enqueue!, delivered by the runner
+# §6.4): put there by Runners::Infrastructure::Operations::Queue.enqueue!, delivered by the runner
 # gateway's long-poll (GET /runner/v1/ops) and completed by the runner's result
 # (POST /runner/v1/ops/:id/result).
 #
@@ -9,9 +9,9 @@
 # the runner checks it against the container's label (PROTOCOL.md §5.4, §6.3).
 # An environment op (`env.scrub`, `env.reset`) names none on the wire, but the
 # platform records the session it was sent for, so that the outcome of a stale
-# session's reset can be read back (Runners::Machines.settle_abandoned!). Either
+# session's reset can be read back (Runners::Adapters::Manual#settle_abandoned!). Either
 # kind is created only while its session holds the environment, which
-# Runners::Operations.enqueue! checks under the environment's lock.
+# Runners::Infrastructure::Operations::Queue.enqueue! checks under the environment's lock.
 #
 # `sequence` is monotonic per environment, taken from the environment's
 # `op_sequence` counter, and the runner acknowledges by it.

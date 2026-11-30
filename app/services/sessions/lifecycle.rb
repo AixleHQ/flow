@@ -334,7 +334,7 @@ module Sessions
         ActiveRecord.after_all_transactions_commit { notify_run(session) }
       end
       if was_ready && session.on_runner?
-        ActiveRecord.after_all_transactions_commit { Runners::RelaySignals.session_ended(session.id) }
+        ActiveRecord.after_all_transactions_commit { Runners::Interface.session_ended(session.id) }
       end
       if event == :mark_ready && session.restored_from_session_id
         ActiveRecord.after_all_transactions_commit { restored(session) }

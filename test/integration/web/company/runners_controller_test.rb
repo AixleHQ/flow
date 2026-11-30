@@ -236,7 +236,7 @@ class Web::Company::RunnersControllerTest < ActionDispatch::IntegrationTest
     assert_equal Settings.runners.release.recommended_version, body["version"]
     assert_equal %w[linux-amd64 linux-arm64], body["binaries"].pluck("platform")
     assert_equal "#{canonical_url}/runner/v1/releases/#{body['version']}/linux-amd64", body["binaries"].first["url"]
-    assert_equal Runners::Release.binary(body["version"], "linux-amd64").sha256, body["binaries"].first["sha256"]
+    assert_equal Runners::Infrastructure::Gateway::Release.binary(body["version"], "linux-amd64").sha256, body["binaries"].first["sha256"]
     assert_in_delta 1.hour.from_now, Time.zone.parse(body["expiresAt"]), 5.seconds
 
     credential = RunnerCredential.find_by_token(body["token"], kind: :registration)
@@ -261,7 +261,7 @@ class Web::Company::RunnersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a revoked runner is refused with runner_revoked and no token" do
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
     sign_in_as(@admin)
 
     post registration_token_company_settings_runner_path(@runner), as: :json
@@ -272,7 +272,7 @@ class Web::Company::RunnersControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a deleted runner is not found" do
-    @runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(@runner)
     sign_in_as(@admin)
 
     post registration_token_company_settings_runner_path(@runner), as: :json
@@ -283,7 +283,7 @@ class Web::Company::RunnersControllerTest < ActionDispatch::IntegrationTest
 
   test "a failed machine is revoked from the runner page, and there is no Return to service route" do
     machine = create(:runner_environment, runner: @runner, display_name: "build-01")
-    Runners::Machines.fail!(machine, "build-01 failed to reset after session 7: boom")
+    Runners::Adapters::Manual.new.fail!(machine, "build-01 failed to reset after session 7: boom")
     sign_in_as(@admin)
 
     assert_not_respond_to self, :return_to_service_company_settings_runner_machine_path

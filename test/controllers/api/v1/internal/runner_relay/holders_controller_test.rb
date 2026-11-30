@@ -25,7 +25,7 @@ module Api
 
             assert_response :success
             assert_equal({ "session_id" => @session.id, "environment_id" => @machine.id, "state" => "ready",
-                           "ports" => Runners::Tunnel.ports(@session) }, response.parsed_body)
+                           "ports" => Runners::Infrastructure::Relay::Tunnel.ports(@session) }, response.parsed_body)
           end
 
           test "answers a null machine for a session no machine holds" do

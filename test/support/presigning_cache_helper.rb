@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Shrine's in-memory cache storage of the tests cannot sign an upload, as the
-# filesystem storage of development cannot, and Runners::ResultUploads then
+# filesystem storage of development cannot, and Runners::Infrastructure::Gateway::ResultUploads then
 # issues no slots (a known limitation, DESIGN.md §6.4). A test of the uploads
 # swaps in a storage that signs: the URL is a made-up one, and the fake host
 # runner (ContainerRuntime::FakeHostRunner) writes to the storage itself.

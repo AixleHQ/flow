@@ -47,7 +47,7 @@ module ContainerRuntime
   # A runtime call is external I/O: a Docker or Kubernetes request, or an op
   # an external runner executes. It is never made inside a database
   # transaction, on any runtime, hosted included. RunnerRuntime enqueues its op
-  # (Runners::Operations.enqueue!), which may join a caller's transaction, and
+  # (Runners::Infrastructure::Operations::Queue.enqueue!), which may join a caller's transaction, and
   # then waits for the op's result: inside a transaction the runner's gateway
   # cannot see the op until it commits, which it does only once the wait ends,
   # so the op expires unanswered. Enqueueing atomically with other writes is

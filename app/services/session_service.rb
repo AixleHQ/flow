@@ -143,7 +143,7 @@ class SessionService
           preflight_company_active!(run.project&.company)
           # Before the build, like the credential preflight: a refused runner
           # leaves no session behind (LaunchStepSessionActivity fails the step).
-          Runners::Resolver.resolve!(run)
+          Runners::Interface.resolve_selection!(run)
           build_for_workflow_step(step_run: step_run)
         end
       end
@@ -210,7 +210,7 @@ class SessionService
       kind, error = if session.project.nil?
         [ :project_required, "Runner can only be picked for a project's session." ]
       else
-        Runners::Selection.refusal(params[:runner_id], project: session.project)
+        Runners::Interface.selection_refusal(params[:runner_id], project: session.project)
       end
       # The kind rides on the error so the API can tell a runner the project may not use (403) from the rest (422).
       session.errors.add(:base, kind, message: error) if error
@@ -219,9 +219,9 @@ class SessionService
 
     # Saved, then failed before admission: the session page shows the message.
     def fail_on_runner_refusal(session)
-      Runners::Resolver.resolve!(session, pick_from: "for the session")
+      Runners::Interface.resolve_selection!(session, pick_from: "for the session")
       false
-    rescue Runners::Resolver::Refused => e
+    rescue Runners::Errors::Refused => e
       Sessions::Lifecycle.fail(session, error_message: e.message)
       true
     end
