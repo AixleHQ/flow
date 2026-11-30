@@ -209,8 +209,8 @@ under **Only when Aixle is mentioned**.
 
 The shortcut is one case of a tracker trigger. For anything else, open the
 workflow, go to **Triggers**, select **Add trigger**, and choose the trigger
-type **Task tracker event**. It is offered once the project has a tracker that
-is not detached. The general model — who a trigger runs as, and subjects — is
+type **Task tracker event**. Until the project has a tracker that is not
+detached, that type is greyed out and points to the Trackers page. The general model — who a trigger runs as, and subjects — is
 in [Triggers and gates](/docs/triggers-and-gates).
 
 ### Events

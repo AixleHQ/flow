@@ -329,6 +329,16 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
     });
   });
 
+  it('lists a chat trigger but will not pick it until Slack or Teams is connected', async () => {
+    renderPage(<TriggerFormPanel {...baseProps()} />);
+    await userEvent.click(screen.getByDisplayValue('Task enters column'));
+
+    const option = await screen.findByRole('option', { name: /^Chat message/ });
+    expect(option).toHaveAttribute('aria-disabled', 'true');
+    expect(option).toHaveTextContent('Connect Slack or Microsoft Teams on the Integrations page.');
+    expect(screen.getByRole('option', { name: 'Incoming webhook' })).not.toHaveAttribute('aria-disabled');
+  });
+
   it('switches the rendered fields when the kind Select changes to chat', async () => {
     renderPage(<TriggerFormPanel {...baseProps({ chatProviders: [slack] })} />);
 
@@ -1408,10 +1418,16 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       { id: 5, handle: 'boards', name: 'Customer Platform', provider: 'azure_devops' },
     ];
 
-    it('is offered only once the project has a tracker', async () => {
+    it('is listed but cannot be picked until the project has a tracker, and says where to add one', async () => {
       renderPage(<TriggerFormPanel {...baseProps()} />);
       await userEvent.click(screen.getByDisplayValue('Task enters column'));
-      expect(screen.queryByRole('option', { name: 'Task tracker event' })).not.toBeInTheDocument();
+
+      const option = await screen.findByRole('option', { name: /^Task tracker event/ });
+      expect(option).toHaveAttribute('aria-disabled', 'true');
+      expect(option).toHaveTextContent(/Add a tracker from Jira, Linear, .* on the Trackers page\./);
+
+      await userEvent.click(option);
+      expect(screen.getByDisplayValue('Task enters column')).toBeInTheDocument();
     });
 
     it("posts a status-change trigger for any tracker that reuses the issue's task", async () => {
@@ -1571,7 +1587,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       expect(bodyOf(fetchSpy, 'PATCH').trigger.project_tracker_id).toBe('6');
     });
 
-    it('is not offered when every tracker is detached', async () => {
+    it('cannot be picked when every tracker is detached', async () => {
       renderPage(
         <TriggerFormPanel
           {...baseProps({
@@ -1580,7 +1596,10 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
         />,
       );
       await userEvent.click(screen.getByDisplayValue('Task enters column'));
-      expect(screen.queryByRole('option', { name: 'Task tracker event' })).not.toBeInTheDocument();
+      expect(await screen.findByRole('option', { name: /^Task tracker event/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
     });
 
     it('says when a mention cannot start the trigger yet', () => {
@@ -1621,10 +1640,14 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       await userEvent.click(await screen.findByRole('option', { name: option }));
     }
 
-    it('is offered only once the project has a repository on a code host', async () => {
+    it('can be picked only once the project has a repository on a code host', async () => {
       const { unmount } = renderPage(<TriggerFormPanel {...baseProps()} />);
       await userEvent.click(screen.getByDisplayValue('Task enters column'));
-      expect(screen.queryByRole('option', { name: 'Pull request' })).not.toBeInTheDocument();
+      const blocked = await screen.findByRole('option', { name: /^Pull request/ });
+      expect(blocked).toHaveAttribute('aria-disabled', 'true');
+      expect(blocked).toHaveTextContent(
+        'Add a repository from GitHub, GitLab, Bitbucket or Azure DevOps on the Repositories page.',
+      );
       unmount();
 
       renderPage(<TriggerFormPanel {...baseProps({ repositories: [storefront] })} />);

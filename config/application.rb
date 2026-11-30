@@ -54,6 +54,7 @@ module Aixle
 
       options = { host: event.payload[:host], ip: event.payload[:ip], ff: event.payload[:ff],
                   user: event.payload[:user], session: event.payload[:session] }
+      options[:impersonator] = event.payload[:impersonator] if event.payload[:impersonator]
       # MCP tool calls, the credential endpoints and the runner gateway post
       # secrets in bodies whose keys no parameter filter can predict (an op
       # result carries command output and file contents); their params are

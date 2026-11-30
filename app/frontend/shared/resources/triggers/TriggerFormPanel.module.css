@@ -1,0 +1,4 @@
+/* Mantine fades a disabled option to 0.35, which leaves the reason under it unreadable. */
+.kindOption[data-combobox-disabled] {
+  opacity: 1;
+}

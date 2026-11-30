@@ -124,7 +124,7 @@ describe('Projects/Workflows/TriggersTab', () => {
     expect(await screen.findByText('Add your first trigger')).toBeInTheDocument();
   });
 
-  it('shows the empty state with all four trigger-kind choices when not read-only', async () => {
+  it('shows every trigger kind in the empty state, and what to connect for the ones the project cannot use yet', async () => {
     installFetch({ triggers: [] });
 
     renderPage(<TriggersTab {...baseProps()} />);
@@ -132,9 +132,35 @@ describe('Projects/Workflows/TriggersTab', () => {
     expect(await screen.findByText('Add your first trigger')).toBeInTheDocument();
     expect(screen.getByText('Task enters column')).toBeInTheDocument();
     expect(screen.getByText('On schedule')).toBeInTheDocument();
-    expect(screen.getByText('Chat message')).toBeInTheDocument();
     expect(screen.getByText('Incoming webhook')).toBeInTheDocument();
-    expect(screen.queryByText('Pull request')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(3);
+    expect(screen.getByText('Chat message').closest('[aria-disabled]')).toHaveTextContent(
+      'Connect Slack or Microsoft Teams on the Integrations page.',
+    );
+    expect(screen.getByText('Task tracker event').closest('[aria-disabled]')).toHaveTextContent(
+      /on the Trackers page\./,
+    );
+    expect(screen.getByText('Pull request').closest('[aria-disabled]')).toHaveTextContent(/on the Repositories page\./);
+    expect(screen.getByRole('link', { name: 'Integrations' })).toHaveAttribute(
+      'href',
+      '/company/projects/7/integrations',
+    );
+    expect(screen.getByRole('link', { name: 'Trackers' })).toHaveAttribute('href', '/company/projects/7/trackers');
+    expect(screen.getByRole('link', { name: 'Repositories' })).toHaveAttribute(
+      'href',
+      '/company/projects/7/repositories',
+    );
+  });
+
+  it('opens no form from a trigger kind the project cannot use yet', async () => {
+    installFetch({ triggers: [] });
+
+    renderPage(<TriggersTab {...baseProps()} />);
+    await screen.findByText('Add your first trigger');
+
+    await userEvent.click(screen.getByText('Pull request'));
+
+    expect(screen.queryByText('Trigger type')).not.toBeInTheDocument();
   });
 
   it('offers a pull-request trigger in the empty state once the project has a repository on a code host', async () => {
