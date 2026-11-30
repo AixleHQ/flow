@@ -36,6 +36,7 @@ governance, community health — carry none.
   pull the new agent images.
 - **Assets**: the file drop zone, in the Assets upload dialog and on a card's Assets tab, can be reached with Tab and opens the file picker with Enter or Space.
 - **Tasks**: pressing `n` or `/` while a task's drawer is open, with the cursor outside a field, no longer opens Create task over it or jumps to the board search.
+- **Profile**: a Kiro login made with GitHub or Google that Kiro has revoked now asks its owner to sign in again at once. Kiro's `401` answer was retried as a passing failure for three sweeps first.
 - **Sessions & Runs**: a Kiro session's cost is what the CLI recorded for that session, including sessions Kiro runs on its `GenerateAssistantResponse` API. Those were priced from the account's credit counter, which counts every other session on the account too, so agents that shared one Kiro login were each charged for all of them. After the upgrade a background job prices the sessions already recorded that way again from their stored transcripts.
 
 ## [1.20.0] - 2026-11-26
