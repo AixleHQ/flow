@@ -2,8 +2,8 @@
 
 # A pull_request link of a board task, as the task page lists it.
 class ExternalResourceResource < ApplicationResource
-  typelize "number"
-  attribute :id
+  typelize id: "number", url: "string | null", key: "string | null"
+  attributes :id, :url, :key
 
   typelize "string | null"
   attribute :repository do |link|
@@ -19,12 +19,6 @@ class ExternalResourceResource < ApplicationResource
   attribute :title do |link|
     link.data["title"]
   end
-
-  typelize "string | null"
-  attribute :url
-
-  typelize "string | null"
-  attribute :key
 
   typelize "string"
   attribute :opened_by do |link|
