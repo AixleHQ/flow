@@ -79,7 +79,7 @@ Checked against Atlassian documentation in October 2026. Each one changed the de
 
 ### 4.2 Scope of the port
 
-Implemented for **GitLab, Bitbucket and GitHub** (the GitHub adapter was added on 2026-10-16 so every host works the same way). GitHub sessions keep a signed-in `gh` for reading; `resources.rb` tells agents to open, review and merge through the tools, the only path with the merge guard and the ledger. **Azure DevOps keeps its own tools**: they carry policies, votes and work-item links the port does not model, and moving them is churn with no user gain. Reversed on 2026-11-30 (#PR_NUMBER): Azure DevOps is behind the port as well, and only what the port does not model stays Azure-only ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).
+Implemented for **GitLab, Bitbucket and GitHub** (the GitHub adapter was added on 2026-10-16 so every host works the same way). GitHub sessions keep a signed-in `gh` for reading; `resources.rb` tells agents to open, review and merge through the tools, the only path with the merge guard and the ledger. **Azure DevOps keeps its own tools**: they carry policies, votes and work-item links the port does not model, and moving them is churn with no user gain. Reversed on 2026-11-30 (#923): Azure DevOps is behind the port as well, and only what the port does not model stays Azure-only ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).
 
 ### 4.3 Port
 

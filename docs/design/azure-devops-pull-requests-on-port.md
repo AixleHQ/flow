@@ -1,6 +1,6 @@
 # Azure DevOps pull requests on the pull-request port
 
-**Status:** Built 2026-11-30 (#PR_NUMBER).
+**Status:** Built 2026-11-30 (#923).
 
 ## 1. Why
 
