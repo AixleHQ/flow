@@ -62,14 +62,16 @@ module Tools
       # ever asked about boards should not carry 80 tool schemas in its context.
       definitions = PersonalMCP.definitions_for(user)
 
-      MCP::Server.new(
+      mcp = MCP::Server.new(
         name: PersonalMCP::NAME,
         instructions: PersonalMCPGuides::INSTRUCTIONS,
         tools: definitions.filter_map { |defn| publishable(defn) },
         prompts: PROMPTS.map { |spec| define_prompt(spec, definitions) },
-        resources: [ reference_resource ],
+        resources: [ *PersonalMCPGuides::SKILLS.map { |skill| skill_resource(skill) }, reference_resource ],
         server_context: { user: user }
       )
+      serve_skills_extension(mcp)
+      mcp
     end
 
     # A definition the gem refuses would otherwise raise out of tools/list and
@@ -121,11 +123,11 @@ module Tools
       }
     end
 
-    # Complex flows need more guidance than tool descriptions can carry —
-    # served as MCP prompts the client pulls in on demand. `render` takes the
-    # tools this server is serving (the catalog describes exactly those, no
-    # more) and is called inside the block, so nothing is rendered until a
-    # client actually asks for that prompt.
+    # Commands a person runs (`/flow:setup_project` in Claude Code): the model
+    # cannot call a prompt, so the guides reach it as skills instead. `render`
+    # takes the tools this server is serving (the catalog describes exactly
+    # those, no more) and is called inside the block, so nothing is rendered
+    # until a client actually asks for that prompt.
     PROMPTS = [
       { name: "setup_project", render: ->(_defs) { PersonalMCPGuides.setup_project },
         title: "Aixle project setup guide",
@@ -161,8 +163,45 @@ module Tools
       end
     end
 
+    # The guides for the model (SEP-2640). A client without the Skills
+    # extension reads each `SKILL.md` as an ordinary resource, so the resource
+    # is what serves the file in both cases.
+    def skill_resource(skill)
+      uri = PersonalMCPGuides.skill_uri(skill[:name])
+
+      MCP::Resource.define(uri: uri, name: skill[:name], description: skill[:description],
+                           mime_type: "text/markdown") do
+        MCP::Resource::TextContents.new(uri: uri, mime_type: "text/markdown",
+                                        text: PersonalMCPGuides.skill_markdown(skill))
+      end
+    end
+
+    # Handlers rather than the gem's `skills:` registry: a registered skill
+    # carries the digest of its file, so the registry would render every guide
+    # on every request this server is built for, `tools/call` included. Here a
+    # guide is rendered only for `skills/list` and `skills/get`.
+    def serve_skills_extension(mcp)
+      mcp.skills_handlers(
+        list: ->(_params) { PersonalMCPGuides::SKILLS.map { |skill| skill_manifest(skill) } },
+        get: lambda do |params|
+          skill = PersonalMCPGuides::SKILLS.find { |s| PersonalMCPGuides.skill_uri(s[:name]) == params[:uri] }
+          skill && skill_manifest(skill)
+        end
+      )
+    end
+
+    def skill_manifest(skill)
+      uri = PersonalMCPGuides.skill_uri(skill[:name])
+
+      MCP::Skill.new(
+        uri: uri,
+        frontmatter: { name: skill[:name], description: skill[:description] },
+        resources: [ MCP::Skill::ResourceEntry.from_content(uri: uri, content: PersonalMCPGuides.skill_markdown(skill)) ]
+      )
+    end
+
     # The full domain model, served as a resource rather than inlined into a
-    # prompt: it is ~500 lines and only some callers ever need it.
+    # guide: it is ~500 lines and only some callers ever need it.
     def reference_resource
       MCP::Resource.define(
         uri: PersonalMCPGuides::REFERENCE_URI,

@@ -22,8 +22,9 @@ is reached over `streamable-http` at `Settings.mcp.server_url` (the
 
 - **Board tools** (`board_*`) — read and mutate the board: get/list/create/
   update/move tasks, comments, assets, tags, and gates.
-- **Progress tools** (`list_sub_steps`, `mark_sub_step`) — auto-injected
-  only in workflow-step sessions.
+- **Progress tools** (`list_sub_steps`, `mark_sub_step`) — always served;
+  outside a workflow step they answer that they are only available during
+  workflow execution. Board tools are not automatic: attach them to the step.
 - **Session lifecycle** (`finish_session`, `fail_session`) — how an agent
   signals it is done or has failed.
 
@@ -113,17 +114,27 @@ workflows (steps, sub-steps, triggers, runs), manage agents, custom tools,
 skills, MCP servers, config items and repositories, and update project
 settings.
 
-The server also documents itself, so a client does not have to guess:
+The server also documents itself, so a client does not have to guess. Each
+surface has its own reader: the model, or you.
 
-| Surface | Name | What it carries |
-| --- | --- | --- |
-| `instructions` | — | Returned on `initialize`, so it is in the client's context from the start: the entity model, the rules that prevent damage (read before write, id lists are replaced wholesale, confirm destructive calls), and where the rest lives. |
-| prompt | `setup_project` | A project from nothing to a running workflow: company, integrations, repositories, config items, tools/skills/MCP servers, agents, board, workflow, trigger. |
-| prompt | `build_workflow` | Workflow concepts and the order to call the workflow tools. |
-| prompt | `author_step` | How to write a step an agent can actually run. |
-| prompt | `publish_template` | How to turn a working project or workflow into a template for the public catalog and open the pull request. |
-| prompt | `tool_catalog` | Every tool the server serves, grouped by area — generated from the live registry, so it cannot drift. |
-| resource | `aixle://reference/system` | `references/aixle-system-reference.md`: the full platform reference. |
+| Surface | For | Name | What it carries |
+| --- | --- | --- | --- |
+| `instructions` | the model, every connection | — | Sent when a client connects, so it is in the model's context from the start: the entity model, the rules that prevent damage (read before write, id lists are replaced wholesale, confirm destructive calls), and which guide to read for which task. |
+| skill | the model, on demand | `skill://setup-project/SKILL.md` | A project from nothing to a running workflow: company, integrations, repositories, config items, tools/skills/MCP servers, agents, board, workflow, trigger. |
+| skill | the model, on demand | `skill://build-workflow/SKILL.md` | Workflow concepts and the order to call the workflow tools. |
+| skill | the model, on demand | `skill://author-step/SKILL.md` | How to write a step an agent can actually run. |
+| skill | the model, on demand | `skill://publish-template/SKILL.md` | How to turn a working project or workflow into a template for the public catalog and open the pull request. |
+| resource | the model, on demand | `aixle://reference/system` | `references/aixle-system-reference.md`: the full platform reference. |
+| prompt | you, as commands | `setup_project`, `build_workflow`, `author_step`, `publish_template` | The same four guides, pasted into the conversation when you run one (`/flow:setup_project` in Claude Code). |
+| prompt | you, as a command | `tool_catalog` | Every tool the server serves, grouped by area — generated from the live registry, so it cannot drift. |
+
+The skills follow the MCP Skills extension (`io.modelcontextprotocol/skills`):
+the server declares it, answers `skills/list` and `skills/get`, and serves
+each `SKILL.md` as a resource. Claude Code lists them as commands as well
+(`/flow:setup-project`) and loads one when a task calls for it. A client
+without the extension still sees every `SKILL.md` as an ordinary resource:
+Codex, which never asks a server for its prompts, reads the guides and the
+reference that way.
 
 Implementation: `Tools::PersonalMCPRequestHandler` wires the server,
 `Tools::PersonalMCPGuides` holds the text, and the tools are the
