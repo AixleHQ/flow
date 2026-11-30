@@ -20,6 +20,8 @@ governance, community health — carry none.
 - **Integrations**: ten Azure DevOps pull request tools, replaced by the `pull_request_*` tools: `azure_devops_list_pull_requests`, `azure_devops_get_pull_request`, `azure_devops_get_pull_request_changes`, `azure_devops_create_pull_request`, `azure_devops_update_pull_request`, `azure_devops_list_pull_request_threads`, `azure_devops_create_pull_request_thread`, `azure_devops_reply_pull_request_thread`, `azure_devops_complete_pull_request` and `azure_devops_vote_pull_request`. The votes "approve with suggestions" and "reject" are no longer offered.
 
 ### Fixed
+- **Aixle Builder**: a builder session opens with the agent asking what you want to automate, instead of an empty prompt.
+- **Sessions & Runs**: an interactive session's terminal opens on the agent, without the shell command that launched it above.
 - **Repositories**: when GitHub refuses a connection a repository it lists, such as a classic token in an organization that has turned classic tokens off, the **Source branch** field shows GitHub's reason instead of staying empty, and the repository is refused when added instead of failing at the first session's clone.
 
 ## [1.21.0] - 2026-11-30
