@@ -183,6 +183,39 @@ class ProjectTest < ActiveSupport::TestCase
     assert_nil Workflow.unscoped.find_by(id: workflow.id)
   end
 
+  test "destroy! detaches the project's sessions and marks them for the purge, and no one else's" do
+    ended = create(:terminal_session, :agent_session, :collected, user: @project_owner, project: @project)
+    other_project = create(:project, company: @company, owner: @project_owner)
+    elsewhere = create(:terminal_session, :agent_session, :collected, user: @project_owner, project: other_project)
+    login = create(:terminal_session, :auth_setup, user: @project_owner, company: @company)
+
+    @project.destroy!
+
+    ended.reload
+    assert_nil ended.project_id
+    assert ended.purge_requested_at
+    assert_equal "finished", ended.state
+    assert_nil elsewhere.reload.purge_requested_at
+    assert_nil login.reload.purge_requested_at
+  end
+
+  test "destroy! succeeds while a session runs, and cancels it" do
+    mock_temporal_start
+    create(:agent_credential, user: @project_owner, company: @company, agent_type: "claude_code")
+    session = SessionService.create_and_start(user: @project_owner, project: @project,
+                                              session_type: "agent_session", agent_type: "claude_code")
+
+    TemporalService.expects(:cancel_workflow).with(session.workflow_id).once
+
+    assert_nothing_raised { @project.destroy! }
+
+    session.reload
+    assert_not Project.exists?(@project.id)
+    assert_equal "cancelled", session.state
+    assert_match(/Project deleted/, session.error_message)
+    assert session.purge_requested_at
+  end
+
   # == ownership transfer ==
 
   test "transfer to a collaborator swaps the two: new owner loses the collaborator row, old owner gains one" do

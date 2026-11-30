@@ -34,7 +34,9 @@ of workflow runs, and **Open board** on Board Task Distribution opens the board.
   admin.
 - **Danger Zone** — **Archive** takes a finished project out of the way but
   keeps its history; **Delete** removes it. Both ask for confirmation first,
-  and both return you to the projects list when they succeed.
+  and both return you to the projects list when they succeed. Deleting stops
+  the project's running sessions, and within a day deletes all of its sessions
+  with their logs and recordings.
 
 > warning Delete is not archive. If you only want the project out of the daily
 > list, archive it — an archived project keeps its board, runs, and numbers.

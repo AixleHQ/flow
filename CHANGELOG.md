@@ -33,6 +33,7 @@ governance, community health — carry none.
 ### Fixed
 - **Aixle Builder**: a builder session opens with the agent asking what you want to automate, instead of an empty prompt.
 - **Sessions & Runs**: an interactive session's terminal opens on the agent, without the shell command that launched it above.
+- **Settings**: deleting a project deletes its sessions too, with their logs and recordings. A running session is stopped, and the sessions go in a daily cleanup once their containers are gone. Before, the sessions stayed with no project and no way to delete them; a migration marks those, and every other session with no project except logins, for the same cleanup.
 - **Repositories**: when GitHub refuses a connection a repository it lists, such as a classic token in an organization that has turned classic tokens off, the **Source branch** field shows GitHub's reason instead of staying empty, and the repository is refused when added instead of failing at the first session's clone.
 
 ## [1.21.0] - 2026-11-30
