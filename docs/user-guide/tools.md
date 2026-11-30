@@ -56,6 +56,12 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
 | `read_tool_result` | Fetch the result of an async container tool. |
 
+Messaging tools answer where a run came from. The `chat_*` tools post to Slack
+and Microsoft Teams (see [Slack](slack.md)). `email_reply` and `email_read_thread`
+answer an email and read its thread, in a run an email started (see
+[Email triggers](email-triggers.md)). Neither set is attached on its own: give them to the
+step that should reply.
+
 ### Archived tasks
 
 Archiving a task hides it from the board, and `board_list_tasks` leaves it out

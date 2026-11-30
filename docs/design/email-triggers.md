@@ -1,7 +1,7 @@
 # Email triggers
 
-**Status:** Proposed 2026-12-01. Direction agreed in discussion (§2); the review's
-open questions were settled the same day (§17). Nothing built yet.
+**Status:** Built 2026-12-01. Direction agreed in discussion (§2), the review's open
+questions settled the same day (§17); §19 lists where the build departs from this text.
 
 A workflow trigger that starts when an email arrives at an address Flow gives the
 trigger, and an agent tool that answers in the same email thread.
@@ -129,8 +129,9 @@ SNS notification, while a message stored to S3 can be up to 40 MB.
 **Raw (self-hosting).** `POST /webhooks/email/raw` with the message as
 `message/rfc822`, `Authorization: Bearer <INBOUND_EMAIL_RAW_TOKEN>` and the envelope
 recipients in `X-Envelope-To` (the `To`/`Cc` headers when absent). This covers a
-Postfix `pipe` to curl and the inbound-parse webhooks of Mailgun, SendGrid and
-Postmark that can deliver raw MIME. Verdicts come from an `Authentication-Results`
+Postfix `pipe` to curl, or any relay that can post the message as it arrived with
+that header. The inbound-parse webhooks of hosted mail services post form fields and
+send no such header, so they need a small relay in front. Verdicts come from an `Authentication-Results`
 header only when its authserv-id equals `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`. Any
 other such header was written by whoever sent the mail. Without a trusted header
 every sender is unauthenticated: "Anyone" still works, while a sender list and
@@ -537,3 +538,43 @@ these when built.
   forwarding policy). People who forward set it up in their own mail; the
   confirmation email simply shows under Recent emails.
 - Sending a new email (not a reply) to an arbitrary address.
+
+## 19. How the build differs
+
+Built 2026-12-01 in one pull request with the frontend, the documentation and the
+infrastructure (aixle-infra, a separate pull request).
+
+- **The sender policy is checked by the receiver,** not in `TriggerBinding#matches?`:
+  it belongs to the address, and a refused sender then shows under Recent emails as
+  `sender_not_allowed` like every other drop.
+- **Two reasons in §5.5 never reach the journal.** An email to an unknown or changed
+  address has no inbox to be recorded under, so it is only logged. A second delivery
+  of the same Message-ID is skipped, and the journal keeps the first. The stored
+  reasons are `disabled`, `virus`, `spam`, `automatic`, `own_message`,
+  `sender_not_allowed` and `rate_limited`.
+- **The deployment-wide breaker has no reset.** `email_reply` reads the last 24
+  hours' rates at every send, so the breaker closes again once the window has moved
+  past the bounces and complaints that opened it. The per-address breaker is stored
+  and lifted with Resume replies, as designed.
+- **Authentication of a domain without DMARC** reads the topmost
+  `Authentication-Results` header of the trusted MTA (`amazonses.com` for the SES
+  ingress, `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID` for the raw one), and counts a passing
+  DKIM result whose `header.d`/`header.i` domain is the From domain or its parent.
+- **`email.json` is written when a step starts,** from the journal row, so an email's
+  text is kept only as long as the journal keeps it; `shared_context["email"]` holds
+  no body.
+- **Attachments become assets once per email,** at the first fire (folder `email`,
+  at most 20 files), and every trigger on the address shares them. An email no
+  trigger took leaves no assets behind.
+- **Delivery events need a configuration set.** Without
+  `EMAIL_REPLY_CONFIGURATION_SET`, SES reports nothing back, and replies are never
+  paused by the breakers.
+- **Draining and retention are Temporal schedules:** `inbound_email_workflow` every
+  minute (long polling, overlap skipped) and `email_retention_workflow` daily. The
+  SQS reading is `SqsQueue`, extracted from the Marketplace events queue, and the
+  one-run-per-thread rule is `Triggers::SubjectRuns`, extracted from the pull-request
+  triggers that had it first.
+- **Templates** export an email trigger with its sender policy (a list becomes
+  "project members"); an install gets a new address, and skips the trigger where
+  inbound email is not set up.
+
