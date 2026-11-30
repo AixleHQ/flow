@@ -31,7 +31,7 @@ module PersonalTools
     }.freeze
 
     # The providers a tool's `requires_integration` can be met by from an attached integration.
-    ATTACHED_REQUIREMENTS = { "coder" => %w[coder], "azure_devops" => %w[azure_devops], "chat" => %w[slack teams] }.freeze
+    ATTACHED_REQUIREMENTS = { "coder" => %w[coder], "chat" => %w[slack teams] }.freeze
 
     def execute
       project = find_project!

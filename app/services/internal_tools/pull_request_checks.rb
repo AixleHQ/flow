@@ -10,7 +10,9 @@ module InternalTools
                   "when no CI has reported yet. To wait for CI to finish without polling, create a board gate " \
                   "instead. Returns JSON: {repository_id, checks: {state, head_sha, items: [{name, status, url}], " \
                   "pipeline}}. On GitLab `pipeline` is the merge request's head pipeline {id, status, url}; its " \
-                  "id is the pipeline_id a gitlab_pipeline_completed gate takes. Elsewhere it is null."
+                  "id is the pipeline_id a gitlab_pipeline_completed gate takes. Elsewhere it is null. On Azure DevOps " \
+                  "the items are the pull request's branch policies, `blocking` marks those that can stop it " \
+                  "completing, and `state` follows them; azure_devops_get_pull_request_policies has the detail."
       tags :pull_requests
       requires_integration :pull_requests
       unavailable_message Concerns::PullRequestContext::UNAVAILABLE

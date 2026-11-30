@@ -3,6 +3,10 @@
 **Status:** implemented (task #298) from the design of task #295, round 4 (decisions of 2026-11-26 and 2026-11-27, Alex).
 It is implemented as **one task**; §8 gives the order inside it. Task #294 (required Coder template and prefix) is done
 inside this task (§4.2). The Coder tools and gates are written against #290 as merged (§5.3).
+**Departure (#923, 2026-11-30):** Azure DevOps is no longer attachable. Its pull requests moved to the `pull_request_*`
+tools, so only the build tools take a connection, and they take one of a repository attached to the session; the backfill
+and the new-session defaults leave Azure out; links made before stay until the deprecated Azure pull request tools are removed
+([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).
 
 ## 1. Why
 

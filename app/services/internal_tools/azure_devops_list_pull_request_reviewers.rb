@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps List Pull Request Reviewers"
-      description "List the reviewers on an Azure Repos pull request with their votes. Azure's votes are numeric — 10 approved, 5 approved with suggestions, 0 no vote, -5 waiting for the author, -10 rejected — and each reviewer's `vote_label` spells that out. `id` is the Azure identity id, which is what azure_devops_vote_pull_request takes."
+      description "List the reviewers on an Azure Repos pull request with their votes. Azure's votes are numeric — 10 approved, 5 approved with suggestions, 0 no vote, -5 waiting for the author, -10 rejected — and each reviewer's `vote_label` spells that out. `id` is the Azure identity id, which is what azure_devops_add_pull_request_reviewer takes."
       tags :azure_devops
       requires_integration :azure_devops
       read_only

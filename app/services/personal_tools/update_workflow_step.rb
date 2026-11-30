@@ -84,7 +84,7 @@ module PersonalTools
                          "current value with get_workflow_step first.",
             items: { type: "integer" }
       param :integration_ids, type: :array,
-            description: "Integration ids (list_integrations) of Coder, Slack, Teams or Azure DevOps this step may act through, " \
+            description: "Integration ids (list_integrations) of Coder, Slack or Teams this step may act through, " \
                          "in addition to the workflow's own list. An integration is access to an external account: attach " \
                          "only what this step needs. Replaces the whole list — read the current value with " \
                          "get_workflow_step first.",

@@ -112,17 +112,17 @@ module ContextBuilders
         "before changing code, and push your commits to it."
     end
 
-    # Azure DevOps is not behind the pull_request_* port; its own tools address
-    # a conversation by thread.
+    # Azure DevOps workflows keep the deprecated thread tools attached until a later release
+    # replaces them (docs/design/azure-devops-pull-requests-on-port.md §4), so the note names those.
     def tools_note(attached)
       ids = "(repository_id #{attached.id}, pull_request #{pull_request['number']})"
-      if PullRequests.provider?(attached.integration&.provider)
-        " Read the whole pull request, its reviews and comments with `pull_request_get` and " \
-          "`pull_request_list_comments` #{ids}, and answer with `pull_request_add_comment`."
-      elsif attached.integration&.provider.to_s == "azure_devops"
+      if attached.integration&.provider.to_s == "azure_devops"
         " Read the whole pull request and its threads with `azure_devops_get_pull_request` and " \
           "`azure_devops_list_pull_request_threads` #{ids.sub('pull_request ', 'pull_request_id ')}, and answer in a " \
           "thread with `azure_devops_reply_pull_request_thread`."
+      elsif PullRequests.provider?(attached.integration&.provider)
+        " Read the whole pull request, its reviews and comments with `pull_request_get` and " \
+          "`pull_request_list_comments` #{ids}, and answer with `pull_request_add_comment`."
       else
         ""
       end

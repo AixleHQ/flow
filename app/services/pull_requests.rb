@@ -7,7 +7,8 @@ module PullRequests
   PROVIDERS = {
     "github" => "PullRequests::Github::Provider",
     "gitlab" => "PullRequests::Gitlab::Provider",
-    "bitbucket" => "PullRequests::Bitbucket::Provider"
+    "bitbucket" => "PullRequests::Bitbucket::Provider",
+    "azure_devops" => "PullRequests::AzureDevops::Provider"
   }.freeze
 
   # What the pull_request_* tools declare as `requires_integration`: not an

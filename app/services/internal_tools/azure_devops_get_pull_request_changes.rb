@@ -6,7 +6,7 @@ module InternalTools
 
     tool do
       display_name "Azure DevOps Get Pull Request Changes"
-      description "List the files changed in one iteration of an Azure Repos pull request. This returns FILE METADATA ONLY — Azure does not serve a textual patch here, and the response says so. For the actual changes, read the files at the iteration's commits or run `git diff` in the checkout. Returns JSON: {iteration, changes: [{path, change_type}], diff_available: false, has_more, next_cursor}."
+      description "Deprecated: use pull_request_changes, which works on Azure DevOps repositories; this tool will be removed. List the files changed in one iteration of an Azure Repos pull request. This returns FILE METADATA ONLY — Azure does not serve a textual patch here, and the response says so. For the actual changes, read the files at the iteration's commits or run `git diff` in the checkout. Returns JSON: {iteration, changes: [{path, change_type}], diff_available: false, has_more, next_cursor}."
       tags :azure_devops
       requires_integration :azure_devops
       read_only

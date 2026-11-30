@@ -19,7 +19,7 @@ agent session in one container.
 | `config.base_skill_ids`          | Skills always injected into agent context.                                   |
 | `config.base_mcp_server_ids`     | MCP servers always connected.                                                |
 | `config.base_asset_ids`          | Files always pre-loaded into `/workspace/assets/`.                           |
-| `config.base_integration_ids`    | Coder, Slack, Teams and Azure DevOps integrations every step may act through. Never inherited, see [Integrations of a session](#integrations-of-a-session). |
+| `config.base_integration_ids`    | Coder, Slack and Teams integrations every step may act through. Never inherited, see [Integrations of a session](#integrations-of-a-session). |
 | `config.inherit_all_project_resources` | If true, the project's resources merge in additively; its repositories only when no level names one. |
 
 A workflow has no mode of its own. Each run picks its `mode` when it starts:
@@ -61,20 +61,22 @@ the integration of the tracker that did). A set is never widened by
 `inherit_all_project_resources`: an integration is access to an external account,
 so each one is attached by hand.
 
-Only Coder, Slack, Teams and Azure DevOps integrations can be attached. GitHub,
-GitLab and Bitbucket are reached through repositories, trackers through the
-project's trackers, and AWS through roles.
+Only Coder, Slack and Teams integrations can be attached. GitHub, GitLab,
+Bitbucket and Azure DevOps are reached through repositories: a session's set holds
+the connection of every repository attached to it. Trackers are reached through
+the project's trackers, and AWS through roles.
 
 A tool that acts through an integration (the `coder_*`, `chat_*` and Azure
 DevOps build tools) is served when it is attached **and** its provider's
-integration is in the session's set. It takes an `integration_id`, which may be
+integration is in the session's set; for the Azure DevOps build tools, that means
+a repository of the connection is attached. It takes an `integration_id`, which may be
 left out when the set holds exactly one integration of that provider; with
 several, leaving it out is an error that lists them. An id outside the set is
 refused. The agent is told its integrations (id, name, provider) in its context.
 
 An interactive session chooses its integrations in the new-session form, which
-preselects the project's Coder integration, every Slack and Teams install the
-project can see and its Azure DevOps connections. Over the API,
+preselects the project's Coder integration and every Slack and Teams install the
+project can see. Over the API,
 `POST /api/v1/terminal_sessions` takes `integration_ids`; **a session created
 without it has no integrations.** Restoring a suspended session copies its set.
 Over MCP, `list_integrations` lists what can be attached, and the workflow and

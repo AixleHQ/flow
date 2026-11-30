@@ -17,14 +17,14 @@ class Integrations::BackfillTest < ActiveSupport::TestCase
                         settings: { "tenant_id" => tenant }, **attrs)
   end
 
-  test "a workflow gets the project's Coder, every chat install it sees and its Azure DevOps connections" do
+  test "a workflow gets the project's Coder and every chat install it sees, and no Azure DevOps connection" do
     first = teams("First", "00000000-0000-4000-8000-0000000000c1")
     second = teams("Second", "00000000-0000-4000-8000-0000000000c2")
-    azure = create(:integration, :azure_devops, :active, company: @company, project: @project, connected_by: @user)
+    create(:integration, :azure_devops, :active, company: @company, project: @project, connected_by: @user)
 
-    assert_equal 4, @backfill.workflows
+    assert_equal 3, @backfill.workflows
 
-    assert_equal [ @coder.id, first.id, second.id, azure.id ].sort, @workflow.reload.base_integration_ids.sort
+    assert_equal [ @coder.id, first.id, second.id ].sort, @workflow.reload.base_integration_ids.sort
   end
 
   test "nothing is attached for a provider the project has no integration of, or that is not active" do
