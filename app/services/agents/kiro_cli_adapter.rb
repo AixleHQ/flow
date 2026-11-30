@@ -813,19 +813,6 @@ module Agents
                           source: "get_usage_limits_delta")
     end
 
-    # Prices a finished session again from the transcripts it stored (KiroCreditsRepricingJob).
-    # The plan and the models stay as the session recorded them: the credential may have
-    # moved on since.
-    def reprice_from_transcripts(terminal_session, artifacts)
-      stat = terminal_session.usage_statistic
-      return false if stat.nil?
-
-      recorded = Array(stat.events_data).first || {}
-      price_from_transcripts(terminal_session, artifacts,
-                             usage: { limit: recorded["planLimitCredits"], plan: recorded["plan"] },
-                             models: stat.models)
-    end
-
     # The MITM proxy records the CLI's own calls to the Kiro service; #collect_usage
     # reads each model response's credits from them.
     # Kiro's CLI exports OpenTelemetry, and where it exports to is configurable — so the
@@ -1299,15 +1286,14 @@ module Agents
 
     def credit_rate = Settings.agents.kiro.credit_usd.to_f
 
-    def price_from_transcripts(terminal_session, artifacts, usage:, credential: nil, models: nil)
+    def price_from_transcripts(terminal_session, artifacts, credential:, usage:)
       transcripts = transcript_credits(terminal_session, artifacts)
       return false if transcripts.empty?
 
       record_credit_usage(terminal_session, credential, usage,
                           credits: transcripts.sum { |t| t[:credits] },
                           events: transcripts,
-                          source: TRANSCRIPT_SOURCE,
-                          models: models)
+                          source: TRANSCRIPT_SOURCE)
       true
     end
 
@@ -1432,7 +1418,7 @@ module Agents
     end
 
     # One shape for both sources, so a session priced either way reads the same.
-    def record_credit_usage(terminal_session, credential, usage, credits:, events:, source:, models: nil)
+    def record_credit_usage(terminal_session, credential, usage, credits:, events:, source:)
       rate = credit_rate
       cents = credits * rate * 100
 
@@ -1445,7 +1431,7 @@ module Agents
         # There are no per-model counts to break the cost down by — Kiro bills one
         # credit pool — so this records which model the session ran on, which is what
         # the session page's "Models" card is for.
-        models: models || [ session_model(terminal_session, credential) ].compact,
+        models: [ session_model(terminal_session, credential) ].compact,
         source: "kiro_credits",
         events_count: [ events.size, 1 ].max,
         events_data: credit_events_data(credits, rate, usage, events, source)
