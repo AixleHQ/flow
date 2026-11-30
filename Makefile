@@ -388,7 +388,7 @@ ensure-env:
 	  echo "Created .env.development from .env.example (ADMIN_PASSWORD generated)")
 	@# Compose reads `.env` and nothing else. UID/GID are shell variables, so the
 	@# export above reaches compose only through make — a bare `docker compose`,
-	@# which is how CLAUDE.md says to run tests and migrations, would fall back to
+	@# which is how AGENTS.md says to run tests and migrations, would fall back to
 	@# 1000:1000 and write files owned by nobody in particular. Appended rather
 	@# than written: a worktree stack keeps its own overrides in this file.
 	@grep -qs '^UID=' .env || ( \

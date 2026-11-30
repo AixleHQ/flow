@@ -4,7 +4,7 @@
 
 All architecture, design, research, and strategy docs live under `docs/`. Whenever
 a document is added, removed, or moved here, update this index in the same change
-(see CLAUDE.md).
+(see AGENTS.md).
 
 ---
 
