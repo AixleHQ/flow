@@ -1620,6 +1620,6 @@ Each of these is designed in DESIGN.md §6 and comes with its own section and fi
 - An endpoint that issues registration tokens ("Add machine"): built (task 12a, #225). `POST
   /company/settings/runners/:id/registration_token` and `POST /company/projects/:project_id/runners/:id/registration_token`
   on the web application (not the gateway; the caller is a signed-in user who may manage the runner) mint one through
-  `Runners::Credentials.mint_registration!` and answer once with the token, its expiry, the recommended runner version
+  `Runners::Core::Registration.issue_token!` and answer once with the token, its expiry, the recommended runner version
   and, for each pinned platform, the binary's URL on the platform's own host and its SHA-256. A revoked runner is
   refused with `runner_revoked`. The Machines table and per-machine Revoke remain task 12.
