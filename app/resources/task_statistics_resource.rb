@@ -46,23 +46,18 @@ class TaskStatisticsResource < ApplicationResource
     end
   end
 
-  def self.tool_row(row)
-    { toolName: row.tool_name, calls: row.calls, failures: row.failures, durationMs: row.duration_ms }
-  end
-
-  typelize "{ totals: Array<{ toolName: string; calls: number; failures: number; durationMs: number }>; workflows: Array<{ workflowId: number; workflowName: string; tools: Array<{ toolName: string; calls: number; failures: number; durationMs: number }>; steps: Array<{ stepId: number; stepName: string; tools: Array<{ toolName: string; calls: number; failures: number; durationMs: number }> }> }> }"
+  typelize "{ totals: Array<ToolRow>; workflows: Array<{ workflowId: number; workflowName: string; tools: Array<ToolRow>; steps: Array<{ stepId: number; stepName: string; tools: Array<ToolRow> }> }> }"
   attribute :tool_usage do |result|
     usage = result.tool_usage
+    tool_rows = ->(rows) { rows.map { |row| ToolRowResource.new(row).to_h } }
     {
-      totals: usage.totals.map { |t| TaskStatisticsResource.tool_row(t) },
+      totals: tool_rows.call(usage.totals),
       workflows: usage.workflows.map do |w|
         {
           workflowId: w.workflow_id,
           workflowName: w.workflow_name,
-          tools: w.tools.map { |t| TaskStatisticsResource.tool_row(t) },
-          steps: w.steps.map do |s|
-            { stepId: s.step_id, stepName: s.step_name, tools: s.tools.map { |t| TaskStatisticsResource.tool_row(t) } }
-          end
+          tools: tool_rows.call(w.tools),
+          steps: w.steps.map { |s| { stepId: s.step_id, stepName: s.step_name, tools: tool_rows.call(s.tools) } }
         }
       end
     }
