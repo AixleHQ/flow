@@ -324,10 +324,10 @@ says so to the agent, so a missing trigger shows before anyone clicks.
 ### The trigger listens for the click
 
 On the workflow that should run, open **Triggers → Add a trigger**, choose
-**Chat message**, set **Starts on** to **A button click** (the messenger is then
-Slack), then fill in:
+**Chat message**, pick **Slack** as the messenger and the channel the buttons
+are posted in, set **Starts on** to **A button click** (only a Slack trigger has
+this choice), then fill in:
 
-- **Channel**: the channel the buttons are posted in.
 - **Action ID**: the button's `action_id`. **is** compares the whole ID,
   **starts with** and **matches regex** let one trigger take several buttons
   (`review_` for both of the example's).

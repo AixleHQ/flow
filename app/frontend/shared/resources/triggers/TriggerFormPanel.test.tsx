@@ -733,7 +733,6 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
 
       expect(screen.queryByPlaceholderText('ship it (optional)')).not.toBeInTheDocument();
       expect(screen.queryByRole('textbox', { name: 'Cooldown (s)' })).not.toBeInTheDocument();
-      expect(screen.getByText('Button clicks work in Slack only for now.')).toBeInTheDocument();
       expect(screen.getByRole('combobox', { name: 'Who can click' })).toHaveValue(
         'Project members (linked Slack accounts)',
       );
@@ -798,27 +797,36 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       expect(fetchSpy).not.toHaveBeenCalled();
     });
 
-    it('offers only Slack, moving a Teams pick over to Slack', async () => {
+    it('offers a button click in Slack only, and falls back to a mention when the messenger turns to Teams', async () => {
+      const fetchSpy = installFetch();
       renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [slack, teams] })} />);
 
-      await pickOption('Slack', 'Microsoft Teams');
-      await chooseChannel('Onboarding');
       await userEvent.click(screen.getByRole('radio', { name: 'A button click' }));
+      await pickOption('Slack', 'Microsoft Teams');
 
-      const messenger = screen.getByRole('combobox', { name: 'Messenger' });
-      expect(messenger).toHaveValue('Slack');
-      expect(channelSelect()).toHaveValue('');
-      await userEvent.click(messenger);
-      expect(await screen.findByRole('option', { name: 'Slack' })).toBeInTheDocument();
-      expect(screen.queryByRole('option', { name: 'Microsoft Teams' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'A button click' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('textbox', { name: 'Action ID' })).not.toBeInTheDocument();
+      await chooseChannel('Onboarding');
+      await userEvent.click(screen.getByRole('button', { name: 'Add trigger' }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+      const trigger = bodyOf(fetchSpy, 'POST').trigger;
+      expect(trigger).toMatchObject({ chat_provider: 'teams', filter_predicate: { provider: 'teams' } });
+      expect(trigger).not.toHaveProperty('event_type');
+    });
+
+    it('does not offer a button click on a Teams trigger', () => {
+      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [teams] })} />);
+
+      expect(screen.queryByText('Starts on')).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'A button click' })).not.toBeInTheDocument();
     });
 
     it('will not add a button trigger while Slack is not connected', async () => {
-      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [teams] })} />);
+      renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat' })} />);
 
       await userEvent.click(screen.getByRole('radio', { name: 'A button click' }));
 
-      expect(screen.getByText('Button clicks work in Slack only for now.')).toBeInTheDocument();
       expect(screen.getByText('Connect Slack on the Integrations page first.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Add trigger' })).toBeDisabled();
     });

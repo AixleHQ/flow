@@ -278,14 +278,6 @@ export function TriggerFormPanel({
   const slackMissing = buttonClick && !isEdit && !chatProviders.some((p) => p.key === 'slack');
   const cannotSubmit = (kind === 'schedule' && !cronDesc.ok) || slackMissing;
 
-  const chooseChatEvent = (event: ChatEvent) => {
-    setChatEvent(event);
-    if (event === CHAT_ACTION_EVENT && chatProvider !== 'slack') {
-      setChatProvider('slack');
-      setChatChannelId(null);
-    }
-  };
-
   const channelConnected = (channel: ChatChannel) => {
     setExtraChannels((prev) => [...prev.filter((c) => c.id !== channel.id), conversationOption(channel)]);
     if (channel.provider === chatProvider) setChatChannelId(channel.id);
@@ -968,55 +960,16 @@ export function TriggerFormPanel({
               {/* Chat fields */}
               {kind === 'chat' && (
                 <>
-                  <div style={{ marginBottom: 12 }}>
-                    {isEdit ? (
-                      <>
-                        <label
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 500,
-                            color: 'var(--app-text-primary)',
-                            display: 'block',
-                            marginBottom: 5,
-                          }}
-                        >
-                          Starts on
-                        </label>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 13, color: 'var(--app-text-primary)' }}>
-                            {CHAT_EVENT_OPTIONS.find((o) => o.value === chatEvent)?.label}
-                          </span>
-                          <IconLock size={12} style={{ color: 'var(--app-text-tertiary)' }} />
-                        </div>
-                      </>
-                    ) : (
-                      <Radio.Group
-                        label="Starts on"
-                        value={chatEvent}
-                        onChange={(v) => chooseChatEvent(v as ChatEvent)}
-                      >
-                        <Stack gap={6} mt={6}>
-                          {CHAT_EVENT_OPTIONS.map((o) => (
-                            <Radio key={o.value} value={o.value} label={o.label} />
-                          ))}
-                        </Stack>
-                      </Radio.Group>
-                    )}
-                    {buttonClick && !isEdit && (
-                      <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)', marginTop: 4 }}>
-                        Button clicks work in Slack only for now.
-                      </div>
-                    )}
-                  </div>
                   <ChatChannelFields
                     projectId={projectId}
                     triggerId={editing && editing.chat_provider === chatProvider ? editing.id : undefined}
-                    providers={buttonClick ? chatProviders.filter((p) => p.key === 'slack') : chatProviders}
+                    providers={buttonClick && isEdit ? chatProviders.filter((p) => p.key === 'slack') : chatProviders}
                     slackOnly={buttonClick}
                     provider={chatProvider}
                     onProviderChange={(key) => {
                       setChatProvider(key);
                       setChatChannelId(null);
+                      if (key !== 'slack') setChatEvent(CHAT_MESSAGE_EVENT);
                     }}
                     extraChannels={extraChannels}
                     channelId={chatChannelId}
@@ -1025,6 +978,39 @@ export function TriggerFormPanel({
                     error={submitted && channelMissing ? 'Choose the channel this trigger listens to' : null}
                     isEdit={isEdit}
                   />
+                  {chatProvider === 'slack' && (
+                    <div style={{ marginBottom: 12 }}>
+                      {isEdit ? (
+                        <>
+                          <label
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 500,
+                              color: 'var(--app-text-primary)',
+                              display: 'block',
+                              marginBottom: 5,
+                            }}
+                          >
+                            Starts on
+                          </label>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span style={{ fontSize: 13, color: 'var(--app-text-primary)' }}>
+                              {CHAT_EVENT_OPTIONS.find((o) => o.value === chatEvent)?.label}
+                            </span>
+                            <IconLock size={12} style={{ color: 'var(--app-text-tertiary)' }} />
+                          </div>
+                        </>
+                      ) : (
+                        <Radio.Group label="Starts on" value={chatEvent} onChange={(v) => setChatEvent(v as ChatEvent)}>
+                          <Stack gap={6} mt={6}>
+                            {CHAT_EVENT_OPTIONS.map((o) => (
+                              <Radio key={o.value} value={o.value} label={o.label} />
+                            ))}
+                          </Stack>
+                        </Radio.Group>
+                      )}
+                    </div>
+                  )}
                   {buttonClick ? (
                     <ChatActionTriggerFields
                       value={chatAction}
