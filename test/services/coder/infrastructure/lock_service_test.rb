@@ -172,6 +172,23 @@ module Coder
       assert_not Coder::Infrastructure::LockService.new(other).held?(workspace_name: "ws-2")
     end
 
+    test "sweep_expired! deletes expired rows of every integration and leaves live and explicit holds" do
+      other = create(:integration, :coder, :active, company: @company, connected_by: @user)
+      expired_here  = @service.acquire(**lock_args(workspace_name: "ws-old", workspace_id: "u9"))
+      expired_there = Coder::Infrastructure::LockService.new(other).acquire(**lock_args(workspace_name: "ws-old2", workspace_id: "u8"))
+      live          = @service.acquire(**lock_args(workspace_name: "ws-live", workspace_id: "u7"))
+      explicit      = @service.acquire(workspace_name: "ws-env", workspace_id: "u6", holder: Coder::Holder.environment(3))
+      expired_here.update!(expires_at: 1.minute.ago)
+      expired_there.update!(expires_at: 1.minute.ago)
+
+      assert_equal 2, Coder::Infrastructure::LockService.sweep_expired!
+
+      assert IntegrationData.exists?(live.id)
+      assert IntegrationData.exists?(explicit.id)
+      assert_not IntegrationData.exists?(expired_here.id)
+      assert_not IntegrationData.exists?(expired_there.id)
+    end
+
     test "release_all_for_session is a no-op when session has no project" do
       assert_nothing_raised do
         Coder::Infrastructure::LockService.release_all_for_session(OpenStruct.new(id: "s", project: nil))

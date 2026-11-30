@@ -57,18 +57,15 @@ module InternalTools
       workspace_name = params[:workspace_name].to_s
       return error("workspace_name is required") if workspace_name.empty?
 
-      repository = resolve_repository
-      return error(no_repository_message) if repository.nil?
-
       started = Coder::Core::Commands.prepare_repo!(
         integration:    coder_integration,
         holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,
-        repository:     repository,
         session:        session,
         path:           params[:path].presence,
         ref:            params[:ref].presence
-      )
+      ) { resolve_repository }
+      return error(no_repository_message) if started.nil?
 
       success(started.merge(next_step: next_step_for(started)).to_json)
     rescue Concerns::CoderResolver::NotConfiguredError => e

@@ -39,11 +39,16 @@ module Coder
           )
         end
 
-        # Starts the clone (or the repair of one) of `repository` on the workspace
-        # and returns the job handle. `session` is the terminal session whose
-        # credentials the clone uses.
-        def prepare_repo!(integration:, holder:, workspace_name:, repository:, session:, path: nil, ref: nil)
+        # Starts the clone (or the repair of one) of the repository the block
+        # returns, and returns the job handle. The block is called once the hold is
+        # checked, so a caller that has no hold is refused before anything else; a
+        # block that returns nil starts nothing and the answer is nil. `session` is
+        # the terminal session whose credentials the clone uses.
+        def prepare_repo!(integration:, holder:, workspace_name:, session:, path: nil, ref: nil)
           hold!(integration, holder, workspace_name)
+
+          repository = yield
+          return if repository.nil?
 
           Coder::Infrastructure::RepoBootstrap.new(integration).prepare(
             workspace_name: workspace_name,

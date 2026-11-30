@@ -94,7 +94,7 @@ module Coder
       end
       assert_raises(Coder::Errors::OperationError) do
         Coder::Core::Commands.prepare_repo!(integration: @integration, holder: @holder, workspace_name: "ws-1",
-                                            repository: Object.new, session: Object.new)
+                                            session: Object.new) { flunk "the repository is read after the hold check" }
       end
     end
 
@@ -117,11 +117,24 @@ module Coder
 
       started = Coder::Infrastructure::RepoBootstrap.stub(:new, ->(_integration) { bootstrap }) do
         Coder::Core::Commands.prepare_repo!(integration: @integration, holder: @holder, workspace_name: "ws-1",
-                                            repository: repository, session: session, path: "/root/app", ref: "abc")
+                                            session: session, path: "/root/app", ref: "abc") { repository }
       end
 
       assert_equal "j2", started[:job_id]
       assert_equal [ { workspace_name: "ws-1", repository: repository, session: session, path: "/root/app", ref: "abc" } ], bootstrap.calls
+    end
+
+    test "prepare_repo! starts nothing when there is no repository" do
+      hold
+      bootstrap = RecordingBootstrap.new
+
+      started = Coder::Infrastructure::RepoBootstrap.stub(:new, ->(_integration) { bootstrap }) do
+        Coder::Core::Commands.prepare_repo!(integration: @integration, holder: @holder, workspace_name: "ws-1",
+                                            session: Object.new) { nil }
+      end
+
+      assert_nil started
+      assert_empty bootstrap.calls
     end
 
     test "every call renews a session's hold" do
