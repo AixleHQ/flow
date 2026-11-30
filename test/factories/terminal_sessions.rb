@@ -136,8 +136,8 @@ FactoryBot.define do
     runner { environment.runner }
     runner_environment { environment }
 
-    # The session holds its machine, as Runners::Machines.acquire! leaves it:
-    # its ops can be enqueued (Runners::Operations.enqueue!).
+    # The session holds its machine, as Runners::Core::Allocation.acquire! leaves it:
+    # its ops can be enqueued (Runners::Infrastructure::Operations::Queue.enqueue!).
     trait :holding do
       after(:create) { |session, evaluator| evaluator.environment.update!(current_session: session) }
     end

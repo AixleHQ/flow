@@ -714,6 +714,11 @@ runners:
   # The deadline of an image pull, a container start or stop, or a reset that
   # no activity bounds, in seconds.
   lifecycle_op_timeout: 600
+  # How long an environment the platform creates may take to build, boot and
+  # check in, in seconds (runner-coder.md §5.2, D5). Its clock starts when the
+  # integration hands over a machine (`boot_started_at`), not before: a session
+  # waiting for the integration's capacity waits with no time limit.
+  bootstrap_timeout: 900
   # The cap on an op of a sweep that reads every session in turn (the dead
   # container, quota and no-output scans), in seconds: a machine that does not
   # answer reads as unknown, never as dead or idle, and costs the sweep no more.
@@ -753,14 +758,14 @@ runners:
   # platform has turned the tunnel on for the machine. A session takes five
   # consecutive ports of the machine, base + (session id mod 1000) * 8 + 0..4, so
   # the range is base...base + 8000. It must stay clear of the proxy's host ports
-  # above and of the agent image's own ports (Runners::Tunnel.settings_problems).
+  # above and of the agent image's own ports (Runners::Interface.tunnel_settings_problems).
   tunnel:
     host_port_base: <%= ENV['RUNNERS_TUNNEL_HOST_PORT_BASE'] || 30_000 %>
   # The interactive tunnel's relay (docs/design/agent-runtimes/runner-relay.md §2.2,
   # §3.1): the `runner-relay` service that holds one WebSocket per machine.
   #
   # - ticket_key: the HMAC key of the tunnel tickets this app mints
-  #   (Runners::TunnelTicket) and the relay verifies (RUNNER_RELAY_TICKET_KEY, the
+  #   (Runners::Infrastructure::Relay::TunnelTicket) and the relay verifies (RUNNER_RELAY_TICKET_KEY, the
   #   same value). A key of its own, never `encryption.runners_key`: a compromised
   #   relay must not be able to read `runner_operations`. Blank: no ticket is minted.
   # - internal_token: the bearer the relay presents on its short calls to this app
@@ -777,7 +782,7 @@ runners:
     public_path: <%= ENV['RUNNERS_RELAY_PUBLIC_PATH'] || '/runner/v1/tunnel' %>
     tunnel_mode: <%= ENV['RUNNERS_RELAY_TUNNEL_MODE'] %>
   # The platform's runner pins (docs/design/agent-runtimes/DESIGN.md §14.2),
-  # read through Runners::Release. Plain values, no ENV: they are the same for
+  # read through Runners::Infrastructure::Gateway::Release. Plain values, no ENV: they are the same for
   # every installation. Committed, not derived from a release: publishing
   # `runner-vX.Y.Z` changes nothing until an application PR edits this block,
   # and the application changelog mentions every such edit

@@ -23,7 +23,7 @@ module RunnerGateway
       before_action :check_params
 
       def show
-        binary = Runners::Release.binary(params[:version], params[:platform])
+        binary = Runners::Interface.release_binary(params[:version], params[:platform])
         return not_pinned if binary.nil?
 
         response.set_header("X-Aixle-Runner-Sha256", binary.sha256)
@@ -31,7 +31,7 @@ module RunnerGateway
       end
 
       def checksums
-        checksums = Runners::Release.checksums(params[:version])
+        checksums = Runners::Interface.release_checksums(params[:version])
         return not_pinned if checksums.nil?
 
         render json: RunnerGatewayChecksumsResource.new(checksums).to_h
@@ -40,7 +40,7 @@ module RunnerGateway
       private
 
       def check_params
-        return if Runners::ProtocolSchema.valid?("releases.params", params.permit(:version, :platform).to_h)
+        return if Runners::Interface.valid_protocol?("releases.params", params.permit(:version, :platform).to_h)
 
         refuse(:bad_request, "invalid_request",
                "`version` must be a semantic version such as 0.1.0, and the platform `<os>-<arch>` such as linux-amd64.")

@@ -17,7 +17,7 @@ http_content_length_limit 2 * 1024 * 1024
 # Falls back to RAILS_MAX_THREADS, not to a private default: the Active Record
 # pool is sized from RAILS_MAX_THREADS (config/settings.yml), so a separate
 # default here silently oversubscribes the pool. A long-poll waiting for an op
-# holds a thread but no connection (Runners::Operations.poll), so a deployment
+# holds a thread but no connection (Runners::Interface.poll_operations), so a deployment
 # may set RUNNER_GATEWAY_MAX_THREADS above the pool to hold more machines' polls
 # at once (§6.1).
 #

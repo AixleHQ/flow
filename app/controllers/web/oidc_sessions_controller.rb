@@ -94,7 +94,7 @@ class Web::OidcSessionsController < Web::ApplicationController
   rescue Auth::IdentityResolver::LinkRequiredError
     refuse("link_required", "an account already exists for the address the connection sent")
   rescue Auth::IdentityResolver::SuperAdminProviderError
-    refuse("super_admin_password_only", "a platform operator signs in by password only")
+    refuse("super_admin_password_only", "a platform operator signs in at /admin/login only")
   rescue Auth::IdentityResolver::IdentityTakenError
     refuse("oauth_failed", "that account at the identity provider is linked to a different account here")
   rescue Auth::Method::Failure => e

@@ -858,6 +858,11 @@ export function permanentDestroyAdminUserPath(id: ScalarType, options?: object):
   return "/" + "admin" + "/" + "users" + "/" + id + "/" + "permanent_destroy" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/users/:id/totp(.:format) */
+export function totpAdminUserPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "users" + "/" + id + "/" + "totp" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/users(.:format) */
 export function adminUsersPath(options?: object): string {
   return "/" + "admin" + "/" + "users" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1323,6 +1328,16 @@ export function adminSessionConcurrencyLimitPath(id: ScalarType, options?: objec
   return "/" + "admin" + "/" + "session_concurrency_limits" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/operator_actions(.:format) */
+export function adminOperatorActionsPath(options?: object): string {
+  return "/" + "admin" + "/" + "operator_actions" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/operator_actions/:id(.:format) */
+export function adminOperatorActionPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "operator_actions" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/catalog_syncs(.:format) */
 export function adminCatalogSyncsPath(options?: object): string {
   return "/" + "admin" + "/" + "catalog_syncs" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1511,6 +1526,11 @@ export function legalPath(options?: object): string {
 /** /legal/privacy_policy(.:format) */
 export function legalPrivacyPolicyPath(options?: object): string {
   return "/" + "legal" + "/" + "privacy_policy" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /legal/subprocessors(.:format) */
+export function legalSubprocessorsPath(options?: object): string {
+  return "/" + "legal" + "/" + "subprocessors" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
 /** /legal/terms_of_service(.:format) */

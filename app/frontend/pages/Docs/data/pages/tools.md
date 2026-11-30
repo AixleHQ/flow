@@ -46,6 +46,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `board_update_task` | Update title, description, priority, tags, type, or assignee — a person (`assignee_id`) or a team (`assignee_team_id`); `unassign` clears either. |
 | `board_list_members` | List the project's people and teams, with the ids a task can be assigned to. |
 | `board_move_task` | Move a task to another column by name, optionally to a `position` in it (0 = top; bottom by default). |
+| `board_archive_task` | Archive a task, or unarchive it with `archived: false`. The board feed shows the session's agent as who did it. |
 | `board_add_comment` / `board_get_comments` | Add or read comments (Markdown). |
 | `board_attach_asset` / `board_get_task_assets` | Attach or list task files. |
 | `board_manage_tags` | Add or remove a tag on a task or comment. |
@@ -58,7 +59,8 @@ and lifecycle tools. A board tool that acts on one task takes either its
 ### Archived tasks
 
 Archiving a task hides it from the board, and `board_list_tasks` leaves it out
-the same way. To see archived tasks, pass `include_archived: true`. The page then
+the same way. A step archives or unarchives a task with `board_archive_task`.
+To see archived tasks, pass `include_archived: true`. The page then
 lists archived and active tasks together, and each row's `archived` field
 (`true` or `false`) tells them apart. Search, column, tag and the other filters
 still apply. This call lists the Done column with its archived tasks:

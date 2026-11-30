@@ -10,7 +10,8 @@ class ProjectMoveTest < ApplicationSystemTestCase
   setup do
     @s = ProjectMoveScenario.new.build
     @admin = create(:user, :super_admin, password: AuthHelper::TEST_PASSWORD)
-    AdminLoginPage.new.tap(&:load).sign_in(@admin.email, AuthHelper::TEST_PASSWORD)
+    AdminLoginPage.new.tap(&:load).sign_in(@admin.email, AuthHelper::TEST_PASSWORD,
+                                           ROTP::TOTP.new(@admin.totp_secret).now)
     assert_current_path "/admin", wait: 10
   end
 

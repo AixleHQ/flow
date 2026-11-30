@@ -10,11 +10,11 @@ require "test_helper"
 # predicate it is built from, and pins that the initializer asks it.
 class RunnerProxySettingsTest < ActiveSupport::TestCase
   def problems(port: 7690, base: 20_000, span: 10_000)
-    Runners::Proxy.settings_problems(Hashie::Mash.new(port: port, host_port_base: base, host_port_span: span))
+    Runners::Infrastructure::Gateway::Proxy.settings_problems(Hashie::Mash.new(port: port, host_port_base: base, host_port_span: span))
   end
 
   test "the defaults are fine" do
-    assert_empty Runners::Proxy.settings_problems
+    assert_empty Runners::Infrastructure::Gateway::Proxy.settings_problems
     assert_empty problems
   end
 
@@ -27,7 +27,7 @@ class RunnerProxySettingsTest < ActiveSupport::TestCase
   end
 
   test "the sidecar's port must not be one of the agent image's" do
-    Runners::Proxy::IMAGE_PORTS.each do |port|
+    Runners::Infrastructure::Gateway::Proxy::IMAGE_PORTS.each do |port|
       assert_match(/\ARUNNER_PROXY_PORT .* not #{port}\z/, problems(port: port).sole)
     end
   end
@@ -60,7 +60,7 @@ class RunnerProxySettingsTest < ActiveSupport::TestCase
                  problems(base: 7681, span: 1)
     assert_match(/\(4000\.\.8999\) .* includes 4040, 4041, 7681, 7682, 8443, 8888\z/,
                  problems(base: 4000, span: 5000).sole)
-    Runners::Proxy::IMAGE_PORTS.each do |port|
+    Runners::Infrastructure::Gateway::Proxy::IMAGE_PORTS.each do |port|
       assert_match(/includes #{port}\z/, problems(base: port, span: 1).sole, port.to_s)
       assert_match(/includes (\d+, )*#{port}\z/, problems(base: port - 1, span: 2).sole, port.to_s)
     end
@@ -74,7 +74,7 @@ class RunnerProxySettingsTest < ActiveSupport::TestCase
   test "the initializer refuses to boot on the first problem, after initialization" do
     initializer = Rails.root.join("config/initializers/required_env.rb").read
 
-    pattern = /after_initialize do\n.*Runners::Proxy\.settings_problems\.first\n\s*raise proxy_problem if proxy_problem/m
+    pattern = /after_initialize do\n.*Runners::Interface\.proxy_settings_problems\.first\n\s*raise proxy_problem if proxy_problem/m
 
     assert_match pattern, initializer
   end

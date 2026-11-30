@@ -27,7 +27,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
       "download_url" => "https://github.com/AixleHQ/flow/releases/download/runner-v%{version}/aixle-runner-%{platform}",
       "binaries" => { "1.5.0" => { "linux-amd64" => { "sha256" => AMD64 }, "linux-arm64" => { "sha256" => ARM64 } } }
     }
-    Runners::Release.stubs(:pins).returns(Runners::Release.parse(pins.merge(overrides)))
+    Runners::Infrastructure::Gateway::Release.stubs(:pins).returns(Runners::Infrastructure::Gateway::Release.parse(pins.merge(overrides)))
   end
 
   # == GET /runner/v1/releases/:version/:platform ==
@@ -119,7 +119,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
 
   test "register refuses a runner below min_version with the upgrade message, and the token stays usable" do
     pin
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     register(token, version: "1.1.9")
 
@@ -140,7 +140,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
   end
 
   test "a runner version over 255 characters is invalid_registration whether or not it is below min_version" do
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
     # Strict SemVer, 256 characters, below 1.2.0.
     overlength = "1.0.0-#{'a' * 250}"
     assert_equal 256, overlength.length
@@ -168,7 +168,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
   end
 
   test "the protocol versions are the pinned ones, and the runner version must be strict SemVer" do
-    token = Runners::Credentials.mint_registration!(@runner)
+    token = Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)
 
     register(token, headers: { "X-Aixle-Runner-Protocol" => "2" })
     assert_refused :bad_request, "unsupported_protocol"
@@ -187,14 +187,14 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
     environment = RunnerEnvironment.sole
     assert_not environment.auto_update
 
-    register(Runners::Credentials.mint_registration!(@runner), REGISTRATION.merge(name: "build-02"))
+    register(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), REGISTRATION.merge(name: "build-02"))
     assert_response :created
     assert RunnerEnvironment.where.not(id: environment.id).sole.auto_update
     assert pair["access_token"].present?
 
-    register(Runners::Credentials.mint_registration!(@runner), REGISTRATION.merge(auto_update: nil))
+    register(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), REGISTRATION.merge(auto_update: nil))
     assert_refused :unprocessable_entity, "invalid_registration"
-    register(Runners::Credentials.mint_registration!(@runner), REGISTRATION.merge(auto_update: "no"))
+    register(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), REGISTRATION.merge(auto_update: "no"))
     assert_refused :unprocessable_entity, "invalid_registration"
   end
 
@@ -226,7 +226,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
     pair = registered_pair
     environment = RunnerEnvironment.sole
     session = create(:runner_session, :holding, environment: environment)
-    operation = Runners::Operations.enqueue!(environment, op: "exec", payload: { "cmd" => "true" }, session: session,
+    operation = Runners::Infrastructure::Operations::Queue.enqueue!(environment, op: "exec", payload: { "cmd" => "true" }, session: session,
                                                           deadline_at: 5.minutes.from_now.change(usec: 0))
 
     poll(pair)
@@ -246,7 +246,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
     pair = registered_pair
     environment = RunnerEnvironment.sole
     session = nil
-    # Called as the poll's wait for a wake-up ends (Runners::Operations.poll).
+    # Called as the poll's wait for a wake-up ends (Runners::Infrastructure::Operations::Queue.poll).
     take_machine = ->(*) { session ||= create(:runner_session, :holding, environment: environment) }
 
     ActiveSupport::Notifications.subscribed(take_machine, "wait.runner_operations") { poll(pair, wait: 1) }
@@ -287,7 +287,7 @@ class RunnerGatewayReleasesTest < ActionDispatch::IntegrationTest
   def registered_pair(name: "build-01", auto_update: nil)
     body = REGISTRATION.merge(name: name)
     body = body.merge(auto_update: auto_update) unless auto_update.nil?
-    register(Runners::Credentials.mint_registration!(@runner), body)
+    register(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), body)
     assert_response :created
     response.parsed_body
   end

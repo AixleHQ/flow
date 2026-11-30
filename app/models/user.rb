@@ -196,6 +196,10 @@ class User < ApplicationRecord
   # personal MCP token, ActionCable, the container gates — uses this one scope,
   # so a suspended or deleted account is shut out everywhere at once.
   scope :authenticatable, -> { active.not_deleted }
+  # Operators sign in at /admin/login, everyone else at /login (AD-19). Each door
+  # looks up its own half only, so an operator's address is unknown at /login.
+  scope :operators, -> { where(super_admin: true) }
+  scope :non_operators, -> { where(super_admin: false) }
 
   # The record-level twin of `authenticatable`, for a user already loaded.
   def authenticatable?

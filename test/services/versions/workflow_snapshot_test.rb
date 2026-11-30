@@ -252,7 +252,7 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
     Versions.save!(@workflow, actor: @actor) { @workflow.update!(runner: runner) }
     on_runner = @workflow.latest_version
     Versions.save!(@workflow, actor: @actor) { @workflow.update!(runner: nil) }
-    runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(runner)
 
     Versions.revert!(@workflow, to: on_runner, actor: @actor)
     assert_equal runner.id, @workflow.reload.runner_id
@@ -266,7 +266,7 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
     Versions.save!(@workflow, actor: @actor) { @workflow.update!(runner: runner) }
     on_runner = @workflow.latest_version
     Versions.save!(@workflow, actor: @actor) { @workflow.update!(runner: nil) }
-    runner.revoke!
+    Runners::Core::Registration.revoke_runner!(runner)
 
     Versions.revert!(@workflow, to: on_runner, actor: @actor)
 

@@ -10,7 +10,7 @@ module RunnerGateway
     # Body: {os?, arch?, facts?}, checked against
     # runner/protocol/schemas/v1/check_in.request.json after the version
     # refusals (PROTOCOL.md §5.9) and mapped to the named parameters of
-    # Runners::CheckIn.check_in!, which records it. The answer carries the
+    # Runners::Interface.check_in!, which records it. The answer carries the
     # environment, the config the runner needs and, under the rule of the
     # `GET ops` answer without ops, `update`.
     class CheckInsController < ApplicationController
@@ -19,14 +19,14 @@ module RunnerGateway
 
       def create
         body = request.request_parameters
-        unless Runners::ProtocolSchema.valid?("check_in.request", body)
+        unless Runners::Interface.valid_protocol?("check_in.request", body)
           return refuse(:unprocessable_entity, "invalid_check_in",
                         "`os` and `arch` must be strings of at most 255 characters and `facts` an object.")
         end
 
-        result = Runners::CheckIn.check_in!(
+        result = Runners::Interface.check_in!(
           @credential.runner_environment,
-          runner_version: runner_version, protocol_version: protocol_version, report: body.slice(*Runners::CheckIn::REPORTED)
+          runner_version: runner_version, protocol_version: protocol_version, report: body.slice(*Runners::Interface.reported_keys)
         )
         response.set_header("Cache-Control", "no-store")
         answer = { environment: RunnerGatewayEnvironmentResource.new(result.environment).to_h, config: result.config }
@@ -45,10 +45,10 @@ module RunnerGateway
           return refuse(:unprocessable_entity, "invalid_check_in",
                         "X-Aixle-Runner-Version must be at most #{RUNNER_VERSION_MAX_LENGTH} characters.")
         end
-        return unless Runners::Release.unsupported_version?(runner_version)
+        return unless Runners::Interface.unsupported_version?(runner_version)
 
         refuse(:bad_request, "runner_version_unsupported",
-               "aixle-runner #{runner_version} is no longer supported (minimum #{Runners::Release.min_version}). " \
+               "aixle-runner #{runner_version} is no longer supported (minimum #{Runners::Interface.min_version}). " \
                "Update aixle-runner.")
       end
     end

@@ -166,14 +166,14 @@ What a live session does lack is a **proof**: the table is new, so its rows star
 
 A `super_admin` is outside the company model entirely — no memberships, its own namespace — so the company-entry gate would have nothing to evaluate for it. It therefore bypasses every company auth surface: it satisfies any company without a proof, is never counted as a stranded member, and may override the AD-7 guards, with every override audit-logged.
 
-The exchange is that the operator account holds exactly one key: **password only** (AD-19). An assertion from any other provider is refused before a session is minted, whatever the deployment allowlist or a company policy allows. The highest-privilege account in the installation should not depend on an external identity provider, and certainly not on a company-scoped connection that the customer themselves administers.
+The exchange is that the operator account holds exactly two local keys: **a password and authentication codes** (AD-19). An assertion from any other provider is refused before a session is minted, whatever the deployment allowlist or a company policy allows. The highest-privilege account in the installation should not depend on an external identity provider, and certainly not on a company-scoped connection that the customer themselves administers.
 
-The operator signs in at `/admin/login`, an address-and-password form that admits only a `super_admin`. Every other account is refused there with the same error as a wrong password.
+The operator signs in at `/admin/login`, a form for the address, the password and a code from an authenticator app that admits only a `super_admin`. Every other account, and a wrong code, is refused there with the same error as a wrong password. `/login` is the mirror image: it looks up every account but the operator's, so an operator's address and password are refused there as an unknown address. `/admin` takes a session that proved both; an impersonation passes on the operator session that started it, and stopping one carries both proofs to the operator's new session. Operators do not enrol their codes themselves: another operator sets them up on the operator's page in `/admin`, and the first operator of an installation gets them from `bin/rails admin:totp` ([operator accounts](../operations/operator-accounts.md)). Codes were added on 2026-11-30, after this RFC shipped; until then the operator held a password alone.
 
 ## 4.9 What it looks like
 
 Captured from a running build. `super_admin` is omitted deliberately: it bypasses
-every company surface here and authenticates by password only.
+every company surface here and authenticates by password and authentication codes only.
 
 **Signing in.** Google and a passkey identify the person on their own. Company SSO
 and an emailed link start from the address, so they stay inactive until one is
@@ -338,7 +338,7 @@ constraint the code now depends on.
 |---|---|---|
 | 1 | Does the sidecar bridge's OSS build support enough tenancy for per-company connections? | **Withdrawn with SAML.** The spike answered yes — three connections, no licence gate — and the sidecar was dropped anyway: a second service is not worth what SAML buys. See §4.5. |
 | 2 | Does a passkey belong to the user or to a company's policy? | **To the user.** Registration and deletion are the user's alone; a company may decline to *accept* a passkey but never deletes one (AD-18). |
-| 3 | Does `super_admin` bypass the entry gate entirely, or only the activation guard? | **Entirely**, and it authenticates by password only — no federated provider may ever resolve to a `super_admin`. |
+| 3 | Does `super_admin` bypass the entry gate entirely, or only the activation guard? | **Entirely**, and it authenticates by password only — no federated provider may ever resolve to a `super_admin`. Authentication codes were added to the password later (§4.9). |
 | 4 | IdP-initiated SSO inverts the "authenticate, then enter a company" order the entry gate assumes. | **Withdrawn with SAML.** Per-company OIDC is SP-initiated; nothing in the shipped flow starts at the IdP. |
 | 5 | Live cookie sessions at the Stage 0 cutover: one forced global re-authentication, or a bounded adoption window? | **Neither, in the end.** The answer was "one forced re-authentication" while the session record was this feature's own. Folding the proofs onto the app's `UserSession` made it moot: sessions survive, and the cutover costs one step-up. See §5. |
 

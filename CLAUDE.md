@@ -106,6 +106,10 @@ shared per-worker databases.
 - Regenerate routes with `docker compose exec -T -e RAILS_ENV=test web bin/rails ts:routes` after changing routes. The `web` container runs in development, where the routes also mount letter_opener; a development run writes that route into `routes.ts`.
 - Commit the output with the change that caused it.
 - Both need the migrated database schema, so run them in the `web` container (`docker compose exec -T web …`) or in a Coder workspace. If a generator can't run in your environment (no schema, route generation off), don't edit its output: run it where it works, or say in your result that it could not run.
+- **Migrations.** A migration's version is the current UTC time to the second, taken from the
+  clock: `bin/rails generate migration <Name>` in the `web` container, or, where Rails can't run,
+  `date -u +%Y%m%d%H%M%S` run at that moment. Never type a version yourself (`20261128090000`):
+  typed versions collide across branches, each branch's CI passes, and the merge fails `db:migrate`.
 
 ## Writing commit messages
 

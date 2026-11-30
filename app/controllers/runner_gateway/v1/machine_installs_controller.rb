@@ -5,7 +5,7 @@ module RunnerGateway
     # `GET /runner/v1/machine-install.sh` (docs/design/agent-runtimes/add-machine.md
     # §3.4): the script behind the "Linux service" tab of Add machine. It is
     # rendered at request time from the platform's pins (`runners.release`) by
-    # Runners::MachineInstallScript.
+    # Runners::Infrastructure::Gateway::InstallScript.
     #
     # Public like ReleasesController (PublicRunnerEndpoint), since the operator has
     # no credential yet. Every answer is `no-store`, so a cached script cannot
@@ -15,12 +15,12 @@ module RunnerGateway
       include PublicRunnerEndpoint
 
       def show
-        version = Runners::Release.pins.recommended_version&.to_s
-        digests = version && Runners::Release.checksums(version)&.binaries
+        version = Runners::Interface.recommended_version&.to_s
+        digests = version && Runners::Interface.release_checksums(version)&.binaries
         return refuse(:not_found, "not_found", "The platform recommends no runner version to install.") if digests.blank?
 
-        render body: Runners::MachineInstallScript.render(version: version,
-                                                          gateway_url: Runners::MachineRegistration.gateway_url,
+        render body: Runners::Interface.render_install_script(version: version,
+                                                          gateway_url: Runners::Interface.gateway_url,
                                                           digests: digests),
                content_type: "text/x-shellscript"
       end

@@ -20,7 +20,7 @@ class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
       "download_url" => "https://github.com/AixleHQ/flow/releases/download/runner-v%{version}/aixle-runner-%{platform}",
       "binaries" => { "1.5.0" => { "linux-amd64" => { "sha256" => amd64 }, "linux-arm64" => { "sha256" => arm64 } } }
     }
-    Runners::Release.stubs(:pins).returns(Runners::Release.parse(pins))
+    Runners::Infrastructure::Gateway::Release.stubs(:pins).returns(Runners::Infrastructure::Gateway::Release.parse(pins))
   end
 
   def sha(content) = Digest::SHA256.hexdigest(content)
@@ -37,7 +37,7 @@ class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
     assert_equal "text/x-shellscript", response.media_type
     body = response.body
     assert_includes body, "version=1.5.0\n"
-    assert_includes body, "gateway=#{Shellwords.escape(Runners::MachineRegistration.gateway_url)}\n"
+    assert_includes body, "gateway=#{Shellwords.escape(Runners::Interface.gateway_url)}\n"
     assert_includes body, "linux-amd64) expected=#{'a' * 64} ;;"
     assert_includes body, "linux-arm64) expected=#{ARM64} ;;"
   end
@@ -66,7 +66,7 @@ class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
     get "/runner/v1/machine-install.sh"
 
     assert_response :ok
-    pins = Runners::Release.pins
+    pins = Runners::Infrastructure::Gateway::Release.pins
     version = pins.recommended_version.to_s
     assert_includes response.body, "version=#{version}\n"
     %w[linux-amd64 linux-arm64].each do |platform|
@@ -101,7 +101,9 @@ class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
       esac
     SH
     stub.call("id", "echo #{uid}")
-    stub.call("systemctl", "exit 0") if systemctl
+    # `:no_unit`: a fresh machine, where no aixle-runner unit exists and every `systemctl` call about it fails.
+    stub.call("systemctl", "echo 'Unit aixle-runner.service not found.' >&2\nexit 4") if systemctl == :no_unit
+    stub.call("systemctl", "exit 0") if systemctl == true
     # curl -fsSL -o <file> <url>: records the URL and writes the fake binary.
     File.write(File.join(dir, "fake-binary"), BINARY)
     stub.call("curl", <<~'SH')
@@ -134,11 +136,29 @@ class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
 
         assert status.success?, "#{machine}: #{output}"
         lines = log.lines.map(&:chomp)
-        assert_equal "curl -fsSL -o #{lines[0][/-o (\S+)/, 1]} #{Runners::MachineRegistration.gateway_url}/runner/v1/releases/1.5.0/#{platform}", lines[0]
-        assert_equal [ "aixle-runner configure --url #{Runners::MachineRegistration.gateway_url} --token arreg_t'ok --name build-01 --no-auto-update",
+        assert_equal "curl -fsSL -o #{lines[0][/-o (\S+)/, 1]} #{Runners::Interface.gateway_url}/runner/v1/releases/1.5.0/#{platform}", lines[0]
+        assert_equal [ "aixle-runner configure --url #{Runners::Interface.gateway_url} --token arreg_t'ok --name build-01 --no-auto-update",
                        "aixle-runner service install", "aixle-runner service start" ], lines[1..]
         assert_not_includes output, "arreg_t'ok"
       end
+    end
+  end
+
+  # runner-coder.md §8.2: the platform runs this script on a workspace it just
+  # created, which has had no aixle-runner service. The script asks systemd
+  # nothing itself (the binary's `service install` creates the unit), so a
+  # machine with no earlier service gets the same three commands.
+  test "it runs on a fresh machine with no earlier service" do
+    pin(amd64: sha(BINARY))
+    get "/runner/v1/machine-install.sh"
+
+    Dir.mktmpdir do |dir|
+      output, status, log = run_script(dir, "--token", "arreg_x", "--name", "fresh-vm", systemctl: :no_unit)
+
+      assert status.success?, output
+      assert_equal [ "aixle-runner configure --url #{Runners::Interface.gateway_url} --token arreg_x --name fresh-vm",
+                     "aixle-runner service install", "aixle-runner service start" ], log.lines.map(&:chomp).grep(/\Aaixle-runner /)
+      assert_not_includes output, "not found"
     end
   end
 
@@ -150,7 +170,7 @@ class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
       output, status, log = run_script(dir, "--token", "arreg_x")
 
       assert status.success?, output
-      assert_includes log, "configure --url #{Runners::MachineRegistration.gateway_url} --token arreg_x\n"
+      assert_includes log, "configure --url #{Runners::Interface.gateway_url} --token arreg_x\n"
     end
   end
 
