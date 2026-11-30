@@ -9,12 +9,12 @@ module Coder
   # incident, without waiting for the next tick.
   #
   # All of the decision logic (and every safety guard) lives in
-  # `Coder::DeadWorkspaceReaper`; this is a thin wrapper on purpose.
+  # `Coder::Core::DeadWorkspaceReaper`; this is a thin wrapper on purpose.
   class ReapDeadWorkspacesJob < ApplicationJob
     queue_as :low
 
     def perform
-      totals = Coder::DeadWorkspaceReaper.reap_all
+      totals = Coder::Core::DeadWorkspaceReaper.reap_all
       Rails.logger.info(
         "[Coder::ReapDeadWorkspacesJob] checked #{totals[:checked]} workspaces across " \
         "#{totals[:integrations]} integrations: deleted #{totals[:deleted]}, marked #{totals[:marked]}"

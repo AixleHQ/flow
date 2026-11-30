@@ -39,9 +39,9 @@ module InternalTools
     def execute
       require_coder!
 
-      result = Coder::Allocator.new(
+      result = Coder::Core::Allocator.new(
         integration:      coder_integration,
-        holder:           Coder::LockService::Holder.session(session.id)
+        holder:           Coder::Holder.session(session.id)
       ).allocate(
         note:        params[:note],
         acquired_by: acquired_by_label,
@@ -51,11 +51,11 @@ module InternalTools
       success(result.to_json)
     rescue Concerns::CoderResolver::NotConfiguredError => e
       error(e.message)
-    rescue Coder::TokenService::AuthenticationError,
-           Coder::TokenService::ConfigurationError,
-           Coder::WorkspaceService::OperationError,
-           Coder::LockService::LockNotAcquired,
-           Coder::Allocator::ExhaustedError => e
+    rescue Coder::Infrastructure::TokenService::AuthenticationError,
+           Coder::Infrastructure::TokenService::ConfigurationError,
+           Coder::Errors::OperationError,
+           Coder::Infrastructure::LockService::LockNotAcquired,
+           Coder::Errors::ExhaustedError => e
       error("coder_allocate_machine: #{e.class.name.demodulize}: #{e.message}")
     end
 

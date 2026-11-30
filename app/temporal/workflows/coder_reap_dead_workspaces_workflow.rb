@@ -3,7 +3,7 @@
 module Workflows
   # CoderReapDeadWorkspacesWorkflow — scheduled sweep that deletes Coder
   # workspaces whose agent is confirmed dead (see
-  # `Coder::DeadWorkspaceReaper`). Wired into `app/temporal/schedules.yml`.
+  # `Coder::Core::DeadWorkspaceReaper`). Wired into `app/temporal/schedules.yml`.
   #
   # The 600s budget is for the SSH probes: confirmation costs one probe per
   # workspace that Coder already reports as agent-dead, and each probe waits out

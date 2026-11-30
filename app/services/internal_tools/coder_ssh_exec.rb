@@ -59,25 +59,15 @@ module InternalTools
       return error("workspace_name is required") if workspace_name.empty?
       return error("command is required") if command.empty?
 
-      lock_service = Coder::LockService.new(coder_integration)
-      unless lock_service.held_by_session?(workspace_name: workspace_name, holder: Coder::LockService::Holder.session(session.id))
-        return error("session does not hold the lock for workspace #{workspace_name}")
-      end
-
-      # Renew on use: the lock's TTL then measures silence rather than time
-      # since allocation, so a session that dies hard frees the workspace after
-      # one idle window instead of holding it for the whole TTL, and a long
-      # gate never loses its box mid-run.
-      lock_service.touch(workspace_name: workspace_name, holder: Coder::LockService::Holder.session(session.id))
-
-      runner = Coder::SshRunner.new(coder_integration)
-      return detach(runner, workspace_name, command) if detach?
-
-      result = runner.exec(
+      result = Coder::Core::Commands.exec!(
+        integration:    coder_integration,
+        holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,
         command:        command,
-        timeout:        timeout
+        timeout:        timeout,
+        detach:         detach?
       )
+      return detached(result) if detach?
 
       payload = {
         exit_code: result[:exit_code],
@@ -89,9 +79,9 @@ module InternalTools
       payload[:stderr_bytes_total] = result[:stderr_bytes_total] if result[:stderr_bytes_total]
 
       success(payload.to_json)
-    rescue Concerns::CoderResolver::NotConfiguredError => e
+    rescue Concerns::CoderResolver::NotConfiguredError, Coder::Errors::OperationError => e
       error(e.message)
-    rescue Coder::SshRunner::CommandError => e
+    rescue Coder::Infrastructure::SshRunner::CommandError => e
       error("coder_ssh_exec: #{e.message}")
     end
 
@@ -101,9 +91,7 @@ module InternalTools
       ActiveModel::Type::Boolean.new.cast(params[:detach]) == true
     end
 
-    def detach(runner, workspace_name, command)
-      started = runner.exec_detached(workspace_name: workspace_name, command: command)
-
+    def detached(started)
       success(started.merge(
         next_step: "poll coder_job_status with this job_id; do not re-run the command"
       ).to_json)

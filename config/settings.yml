@@ -500,8 +500,8 @@ coder:
   # allocation, health gating, ssh runner).
   #
   # Template and machine prefix are deliberately NOT here: both are columns on
-  # the integration row and are read straight off it (Coder::Allocator,
-  # Coder::DeadWorkspaceReaper), with no fallback to a setting — so the
+  # the integration row and are read straight off it (Coder::Core::Allocator,
+  # Coder::Core::DeadWorkspaceReaper), with no fallback to a setting — so the
   # deployment-wide defaults that used to sit here were read by nobody.
   #
   # Single total-response budget for `coder_ssh_exec` (DD-15). Picked below
@@ -531,7 +531,7 @@ coder:
   # Log tail returned by `coder_job_status` when the caller does not ask for a
   # specific size.
   job_status_tail_lines:     <%= (ENV['CODER_JOB_STATUS_TAIL_LINES'] || 40).to_i %>
-  # Dead-workspace reaper (`Coder::DeadWorkspaceReaper`). Deletes a workspace
+  # Dead-workspace reaper (`Coder::Core::DeadWorkspaceReaper`). Deletes a workspace
   # only on positive evidence that its agent is gone AND an SSH probe that fails
   # to reach it, seen twice `reap_confirmation_minutes` apart, with no live lock
   # on it. Deletion is irreversible, so `reap_max_deletions_per_run` caps how

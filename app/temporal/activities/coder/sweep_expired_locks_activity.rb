@@ -5,7 +5,7 @@
 # `Workflows::CoderSweepExpiredLocksWorkflow` on an hourly Temporal schedule.
 #
 # Correctness does not depend on this activity (DD-7): the atomic acquire SQL
-# in `Coder::LockService` already reclaims expired rows on the fly via
+# in `Coder::Infrastructure::LockService` already reclaims expired rows on the fly via
 # `ON CONFLICT … WHERE expires_at <= EXCLUDED.created_at`. This is purely
 # table-tidy housekeeping.
 
@@ -13,10 +13,7 @@ module Activities
   module Coder
     class SweepExpiredLocksActivity < ::Activities::Base
       def run(_input = nil)
-        deleted = IntegrationData
-                    .with_key_prefix(::Coder::LockService::LOCK_KEY_PREFIX)
-                    .expired
-                    .delete_all
+        deleted = ::Coder::Core::Allocator.sweep_expired_locks!
 
         log(:info, "swept #{deleted} expired Coder lock rows")
         { deleted: deleted }
