@@ -244,9 +244,7 @@ workflow written for one host runs on the others. On Azure DevOps a review is th
 connection's vote (approve, reset, or waiting for the author), a comment is
 addressed as `<thread>/<comment>` so a reply lands in its thread, and a merge's
 checks are the pull request's branch policies. A pull request cannot be made as a
-person here: the tools' `user_id` is refused, and the connection acts. The
-`azure_devops_*` pull request tools they replace still work and are deprecated:
-their descriptions name the replacement, and new instructions should use it.
+person here: the tools' `user_id` is refused, and the connection acts.
 
 What the pull request tools have no word for stays in the **Azure DevOps** group:
 reviewers (list and add), the branch policies in detail, resolving a thread,
@@ -256,8 +254,7 @@ grants them. Both still refuse a repository that is not attached to the session.
 
 The connection itself is not in a workflow's **Integrations** list: a session
 reaches it through its repositories, so the build tools see the connections of
-the Azure repositories attached to the session. A connection attached before it
-left the list stays attached.
+the Azure repositories attached to the session.
 
 ## Azure Boards
 

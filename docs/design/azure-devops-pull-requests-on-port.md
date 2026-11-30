@@ -1,7 +1,7 @@
 # Azure DevOps pull requests on the pull-request port
 
-**Status:** Step 1 built 2026-11-30 (#923): the port covers Azure, the replaced Azure tools are deprecated and
-still served. Step 2, removing them, follows once step 1 is released (§4).
+**Status:** Built in two steps (§4). Step 1, 2026-11-30 (#923): the port covers Azure and the replaced Azure
+tools are deprecated. Step 2 (#925): the deprecated tools are removed and their attachments moved to the replacements.
 
 ## 1. Why
 
@@ -19,7 +19,7 @@ on an Azure repository, and agents had two vocabularies for one job.
 `pull_request_*` tools, their ledger, merge guard and `pull_requests` capability now cover
 Azure repositories as they cover the other hosts.
 
-| Deprecated Azure tool | Replaced by | What differs |
+| Removed Azure tool | Replaced by | What differs |
 |---|---|---|
 | `azure_devops_list_pull_requests` | `pull_request_list` | states map to open, merged, closed |
 | `azure_devops_get_pull_request` | `pull_request_get` | linked work items are not in the port's value |
@@ -47,8 +47,10 @@ the blocking policies), `azure_devops_list_builds` and `azure_devops_list_connec
 2. **Step 1 leaves attachments alone.** A workflow keeps the Azure tools it has; the
    `pull_request_*` tools reach it only when someone attaches them. Attaching them beside
    the old ones would have put write tools in steps whose instructions forbid writing to a
-   pull request by naming the `azure_devops_*` prefix. Step 2's migration replaces each
-   deprecated link with its replacement, after the instructions are edited.
+   pull request by naming the `azure_devops_*` prefix. Step 2's migration
+   `ReplaceAzurePullRequestTools` replaces each deprecated link with its replacement, in every
+   workflow, step and unfinished session, after the instructions are edited. It runs before the
+   reconciler retires the old rows and matches them retired or not.
 3. **`checks` reads branch policies.** A green build is not merge eligibility on Azure, so
    the verdict follows the blocking policies, and the items name every enabled one.
 4. **A review needs the connection's identity.** Azure records a vote only for the identity
@@ -63,17 +65,19 @@ the blocking policies), `azure_devops_list_builds` and `azure_devops_list_connec
    take the connection of a repository attached to the session, which is in the session's
    set already ([session-integrations.md](./session-integrations.md) §3). `azure_devops` leaves
    `Integration::ATTACHABLE_PROVIDERS`, the backfill and the new-session defaults, so no picker
-   offers it and a new attachment is refused. Links made before stay in step 1 and keep
-   their sessions' sets; step 2 removes them. Then builds of a connection with no repository
+   offers it and a new attachment is refused. Links made before stayed through step 1;
+   step 2's migration `DetachAzureDevopsIntegrations` removes them. Builds of a connection with no repository
    in the session, such as a pipeline building a GitHub repository, are out of reach.
 
 ## 4. Release
 
-Step 1 needs nothing by hand and changes no existing workflow: the deprecated tools stay
-attached and served, and the agent of an Azure pull request trigger is still pointed at them.
+Step 1 needed nothing by hand and changed no existing workflow: the deprecated tools stayed
+attached and served, and the agent of an Azure pull request trigger was still pointed at them.
 
-Step 2, after step 1 is released: step instructions and skills that still name a deprecated
-tool are edited to name its replacement (the production check lists where); then a
-migration replaces every deprecated link with its replacement, and the deprecated tools,
-the Azure branch of the pull request trigger's note and the Azure DevOps integration links
-are removed. The change is kept ready on the branch `artempartos/azure-pr-tools-contract`.
+Step 2 ships in a later release than step 1. Before its deploy, step instructions and skills
+that still name a deprecated tool are edited to name its replacement, and an instruction that
+forbids pull request writes by the `azure_devops_*` prefix also names `pull_request_*`: the
+migration gives such a step the replacements of the write tools it had. After the deploy
+nothing is left to run: the migrations move the tool attachments and remove the Azure DevOps
+integration links, and the pull request trigger's note names the `pull_request_*` tools on
+Azure too.

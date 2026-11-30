@@ -166,18 +166,19 @@ module FakeGithub
     # @param integration recorded for assertions
     # @param repos [Array<Hash>] what #list_available returns (and #find_repo looks up in)
     # @param branches [Array<String>] what #list_branches returns
-    # @param unreadable [Array<String>] full names #contents_readable? answers false for
-    def initialize(integration = nil, repos: DEFAULT_REPOS, branches: DEFAULT_BRANCHES, unreadable: [])
+    # @param refused [Hash{String => String}] full name => GitHub's reason for refusing it:
+    #   #contents_refusal answers the reason and #list_branches raises it
+    def initialize(integration = nil, repos: DEFAULT_REPOS, branches: DEFAULT_BRANCHES, refused: {})
       @integration = integration
       @repos = repos.map(&:dup)
       @branches = branches.dup
-      @unreadable = unreadable.dup
+      @refused = refused.dup
       @calls = []
     end
 
-    def contents_readable?(full_name)
-      @calls << { method: :contents_readable?, full_name: full_name }
-      !@unreadable.include?(full_name)
+    def contents_refusal(full_name)
+      @calls << { method: :contents_refusal, full_name: full_name }
+      @refused[full_name]
     end
 
     def list_available
@@ -193,6 +194,10 @@ module FakeGithub
 
     def list_branches(full_name)
       @calls << { method: :list_branches, full_name: full_name }
+      if @refused.key?(full_name)
+        raise ::RepositoryService::AccessRefused, "GitHub refused access to #{full_name}: #{@refused[full_name]}"
+      end
+
       @branches.dup
     end
 

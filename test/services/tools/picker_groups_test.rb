@@ -34,7 +34,7 @@ class Tools::PickerGroupsTest < ActiveSupport::TestCase
     azure = Tools::PickerGroups.for_project(@project).find { |g| g[:tag] == "azure_devops" }
 
     assert_equal "Azure DevOps", azure[:label]
-    assert_equal 17, azure[:tool_ids].size
+    assert_equal 7, azure[:tool_ids].size
   end
 
   test "a group whose tools this project cannot see is dropped" do

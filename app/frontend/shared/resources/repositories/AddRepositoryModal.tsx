@@ -79,11 +79,12 @@ interface PageProps {
   integrations?: Integration[];
   availableRepos?: AvailableRepo[];
   availableBranches?: string[];
+  availableBranchesError?: string | null;
   [key: string]: unknown;
 }
 
 export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, existingRepoNames }) => {
-  const { integrations = [], availableRepos, availableBranches } = usePage<PageProps>().props;
+  const { integrations = [], availableRepos, availableBranches, availableBranchesError } = usePage<PageProps>().props;
   const [loading, setLoading] = useState(false);
   const [loadingRepos, setLoadingRepos] = useState(false);
   const [loadingBranches, setLoadingBranches] = useState(false);
@@ -146,7 +147,7 @@ export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, exist
         repo: repoName,
         ...(externalId ? { external_id: externalId } : {}),
       },
-      only: ['available_branches'],
+      only: ['available_branches', 'available_branches_error'],
       preserveUrl: true,
       onFinish: () => setLoadingBranches(false),
     });
@@ -325,6 +326,10 @@ export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, exist
                 data={availableBranches ?? []}
                 searchable
                 {...form.getInputProps('sourceBranch')}
+                error={
+                  form.errors.sourceBranch ??
+                  (form.values.fullName && !loadingBranches ? availableBranchesError : undefined)
+                }
                 allowDeselect={false}
                 rightSection={loadingBranches ? <Loader size={16} /> : undefined}
                 required

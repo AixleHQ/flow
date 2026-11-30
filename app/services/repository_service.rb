@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 class RepositoryService
+  # The code host answered and refused the connection; the message is shown to the person
+  # picking the repository, so it carries the host's own reason.
+  class AccessRefused < StandardError; end
+
   def self.for(integration)
     case integration.provider.to_sym
     when :github then Github::RepositoryService.new(integration)
