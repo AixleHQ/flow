@@ -282,7 +282,7 @@ task, so tagged comments carry structured hand-offs.
 - Lifecycle: `finish_session(note)`, `fail_session(reason)`
 - Sub-steps: `list_sub_steps`, `mark_sub_step`
 - Board: `board_get_board_info`, `board_list_tasks`, `board_get_task`,
-  `board_create_task`, `board_update_task`, `board_move_task`,
+  `board_create_task`, `board_update_task`, `board_move_task`, `board_archive_task`,
   `board_add_comment`, `board_get_comments`, `board_manage_tags`,
   `board_attach_asset`, `board_get_task_assets`, `board_list_members`,
   `board_create_gate`, `board_list_gates`

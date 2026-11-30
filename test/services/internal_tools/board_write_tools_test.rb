@@ -380,6 +380,36 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal @col1.id, @task.reload.board_column_id
   end
 
+  # === board_archive_task ===
+
+  test "board_archive_task archives a task as the session's agent and unarchives it with archived false" do
+    @task.update!(assignee: assignee_on_card)
+
+    archived = InternalTools::BoardArchiveTask.new(params: { task_number: @task.number }, session: @session).execute
+
+    assert_equal 0, archived[:exit_code]
+    assert_equal true, JSON.parse(archived[:stdout])["archived"] # rubocop:disable Minitest/AssertTruthy
+    assert @task.reload.archived?
+    activity = BoardActivity.where(board_task: @task, event_type: "task_archived").last
+    assert_equal [ @user.id, "agent" ], [ activity.actor_id, activity.actor_type ]
+
+    restored = InternalTools::BoardArchiveTask.new(params: { task_id: @task.id, archived: false }, session: @session).execute
+
+    assert_equal 0, restored[:exit_code]
+    assert_equal false, JSON.parse(restored[:stdout])["archived"] # rubocop:disable Minitest/RefuteFalse
+    assert_nil @task.reload.archived_at
+    assert_equal "agent", BoardActivity.where(board_task: @task, event_type: "task_unarchived").last.actor_type
+  end
+
+  test "board_archive_task answers with an error when the session has no user" do
+    @session.stubs(:user).returns(nil)
+
+    result = InternalTools::BoardArchiveTask.new(params: { task_id: @task.id }, session: @session).execute
+
+    assert_equal 1, result[:exit_code]
+    assert_nil @task.reload.archived_at
+  end
+
   # === board_attach_asset ===
 
   test "board_attach_asset creates asset from file_path in container" do
