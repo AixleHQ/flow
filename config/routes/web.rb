@@ -407,6 +407,7 @@ namespace :admin do
   resources :task_assets, only: %i[index show]
   resources :usage_statistics, only: %i[index show]
   resources :session_concurrency_limits
+  resources :operator_actions, only: %i[index show]
   # Not an Administrate resource: manual triggers for the mirrored catalogs, so a
   # fresh deployment does not sit on an empty catalog until the first scheduled run.
   resources :catalog_syncs, only: %i[index create]

@@ -28,12 +28,19 @@ class Web::AdminSessionsController < Web::ApplicationController
     # /admin is Administrate, not an Inertia page: a plain redirect would land
     # its HTML in Inertia's error modal.
     request.headers["X-Inertia"].present? ? inertia_location(admin_root_path) : redirect_to(admin_root_path)
+    record_sign_in(user, user.email)
   end
 
   private
 
   def refuse
     redirect_to(admin_login_path, inertia: { errors: { code: REFUSAL } })
+    record_sign_in(nil, params[:email])
+  end
+
+  # A refused attempt is kept under the address that was typed.
+  def record_sign_in(operator, email)
+    OperatorTrail.record(request:, endpoint: OperatorAction::SIGN_IN, status: response.status, operator:, email:)
   end
 
   def code_matches?(user)

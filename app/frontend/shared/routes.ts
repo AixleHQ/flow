@@ -1328,6 +1328,16 @@ export function adminSessionConcurrencyLimitPath(id: ScalarType, options?: objec
   return "/" + "admin" + "/" + "session_concurrency_limits" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/operator_actions(.:format) */
+export function adminOperatorActionsPath(options?: object): string {
+  return "/" + "admin" + "/" + "operator_actions" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/operator_actions/:id(.:format) */
+export function adminOperatorActionPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "operator_actions" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/catalog_syncs(.:format) */
 export function adminCatalogSyncsPath(options?: object): string {
   return "/" + "admin" + "/" + "catalog_syncs" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);

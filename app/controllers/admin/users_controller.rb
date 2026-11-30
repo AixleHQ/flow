@@ -85,7 +85,7 @@ module Admin
     end
 
     def stop_impersonate
-      impersonated = current_user
+      impersonated = acted_on(current_user)
       audit!(impersonated, "impersonate_stop", "#{true_user.email} stopped impersonating #{impersonated.email}")
       stop_impersonating_user
       redirect_to admin_users_path

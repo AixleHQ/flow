@@ -49,6 +49,22 @@ Another operator clicks **Replace authentication codes** on the person's page in
 hands over the new ones. The old codes stop working. With no other operator left, use
 `bin/rails admin:totp` as for the first operator.
 
+## What /admin records
+
+Every change an operator makes in `/admin` — any request but a GET: a save, a delete, an
+impersonation, codes set up — is written to **Operator actions** in `/admin`: who, when, from
+which address, the record, the fields the change touched with their old and new values, and the
+response status. Pages only looked at are not recorded. Sign-ins at `/admin/login` are there too,
+and a refused one is kept under the address that was typed. Passwords, codes, tokens,
+`encrypted_*` columns and other values the app's `filter_parameters` names are masked.
+
+Rows are never changed or deleted by the app and are kept with no end date. An operator's page
+in `/admin` links to their actions (**Show their actions**); in the search box,
+`operator:<user id>` does the same.
+
+What an operator does in the app while impersonating someone is not recorded here. The start
+and end of each impersonation are, in the `audits` table.
+
 ## Removing an operator
 
 On the person's page in `/admin`, untick **Super admin**: `/admin` refuses them from their next

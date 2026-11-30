@@ -38,7 +38,7 @@ module Admin
     private
 
     def set_project
-      @project = Project.find(params[:project_id])
+      @project = acted_on(Project.find(params[:project_id]))
     end
   end
 end

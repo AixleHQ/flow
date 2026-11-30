@@ -74,6 +74,11 @@ copying the whole page. This keeps us in sync with future Administrate updates.
         <%= button_to "Set up authentication codes", totp_admin_user_path(page.resource), method: :post, class: "button" %>
       <% end %>
     </section>
+    <section class="operator-activity" style="margin: 2rem 2rem 0; padding: 1.5rem 2rem; border: 1px solid var(--app-border-default); border-radius: 4px;">
+      <h2>Actions in /admin</h2>
+      <p>What <%= page.resource.email %> changed in /admin, and their sign-ins.</p>
+      <%= link_to "Show their actions", admin_operator_actions_path(search: "operator:#{page.resource.id}"), class: "button" %>
+    </section>
   <% else %>
     <section class="permanent-delete" style="margin: 2rem 2rem 0; padding: 1.5rem 2rem; border: 1px solid var(--app-danger-border); border-radius: 4px;">
       <h2 style="color: var(--app-danger-fg);">Permanently delete user</h2>
