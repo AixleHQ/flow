@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Added
 - **Admin**: every change an operator makes in `/admin` is recorded — what they created, changed, deleted or started (impersonations included), the fields a change touched (passwords, tokens and other secrets masked), and their sign-ins, refused ones included. Pages only looked at are not. **Operator actions** in `/admin` lists it, and an operator's page links to their own. What an operator does in the app while impersonating someone is not recorded; the impersonation itself is.
+- **Tasks**: a workflow step can archive a board task, or unarchive it, with the new `board_archive_task` tool. Like the other board tools it must be attached to the step or its workflow; the board's activity feed shows the archive as the agent's.
 
 ### Changed
 - **Admin**: signing in to `/admin` takes a 6-digit code from an authenticator app as well as the password, and operators sign in at `/admin/login` only: `/login` refuses them like an unknown address. An operator's codes are set up by another operator on the operator's page in `/admin` (**Authentication codes**). Operator sessions and impersonations open at the upgrade end. **After upgrading, set up the codes of the first operator from the console**, since nobody can sign in to `/admin` before that: `bin/rails admin:totp EMAIL=<operator address>`; it prints a QR code to scan. See `docs/operations/operator-accounts.md`.
