@@ -1180,9 +1180,8 @@ export function TaskDetailSidebar({
           </Group>
           <Stack gap={6}>
             {task.pullRequests.map((pr) => {
-              const label = [pr.repository && pr.number ? `${pr.repository}#${pr.number}` : (pr.key ?? pr.number), pr.title]
-                .filter(Boolean)
-                .join(' · ');
+              const name = pr.repository && pr.number ? `${pr.repository}#${pr.number}` : (pr.key ?? pr.number);
+              const label = [name, pr.title].filter(Boolean).join(' · ');
               const how =
                 pr.openedBy === 'agent'
                   ? `Opened by an agent${pr.workflowName ? ` in ${pr.workflowName}` : ''}`
