@@ -75,19 +75,19 @@ class Runners::Adapters::ProvisionedTest < ActiveSupport::TestCase
 
     error = assert_raises(Runners::Errors::ProvisionError) { advance }
 
-    assert_equal "The install on workspace #{@environment.reload.external_id} was interrupted.", error.message
+    assert_equal "The install on environment #{@environment.reload.external_id} was interrupted.", error.message
     assert_equal "failed", @environment.state
     assert_equal error.message, @environment.state_reason
     assert_empty @adapter.calls.select { |call| call.first == :inject_bootstrap }
   end
 
   test "an install the adapter refuses fails the environment with its message" do
-    @adapter.install_error = "The workspace has no systemd, which the runner service needs"
+    @adapter.install_error = "The environment has no systemd, which the runner service needs"
     advance
 
     error = assert_raises(Runners::Errors::ProvisionError) { advance }
 
-    assert_equal "The workspace has no systemd, which the runner service needs", error.message
+    assert_equal "The environment has no systemd, which the runner service needs", error.message
     assert_equal "failed", @environment.reload.state
     assert_nil @environment.current_session_id, "the failed environment holds no session"
   end
@@ -128,7 +128,7 @@ class Runners::Adapters::ProvisionedTest < ActiveSupport::TestCase
     travel_to(started + timeout - 1.second) { assert_equal :pending, advance }
     error = travel_to(started + timeout) { assert_raises(Runners::Errors::ProvisionError) { advance } }
 
-    assert_equal "The workspace was not ready within 15 min.", error.message
+    assert_equal "The environment was not ready within 15 min.", error.message
     assert_equal "failed", @environment.reload.state
   end
 
@@ -141,8 +141,8 @@ class Runners::Adapters::ProvisionedTest < ActiveSupport::TestCase
     travel_to(started + 14.minutes) { assert_equal :pending, advance }
     error = travel_to(started + timeout + 1.minute) { assert_raises(Runners::Errors::ProvisionError) { advance } }
 
-    assert_equal "Workspace started but aixle-runner did not check in within 15 min. " \
-                 "Check that the workspace can reach #{Settings.domain}:443.", error.message
+    assert_equal "Environment started but aixle-runner did not check in within 15 min. " \
+                 "Check that the environment can reach #{Settings.domain}:443.", error.message
     assert_equal "failed", @environment.reload.state
     assert_equal error.message, @environment.state_reason
   end

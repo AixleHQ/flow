@@ -200,7 +200,7 @@ module Runners
         return unless fresh.provisioning?
 
         if fresh.credentials.where(kind: "registration").exists?
-          fail_environment!(fresh, "The install on workspace #{fresh.external_id} was interrupted.")
+          fail_environment!(fresh, "The install on environment #{fresh.external_id} was interrupted.")
         end
 
         with_failure(fresh) { inject_bootstrap(fresh) }
@@ -238,10 +238,10 @@ module Runners
       def timed_out_message(environment)
         minutes = (timeout / 60).round
         if environment.booting?
-          "Workspace started but aixle-runner did not check in within #{minutes} min. " \
-            "Check that the workspace can reach #{Settings.domain}:443."
+          "Environment started but aixle-runner did not check in within #{minutes} min. " \
+            "Check that the environment can reach #{Settings.domain}:443."
         else
-          "The workspace was not ready within #{minutes} min."
+          "The environment was not ready within #{minutes} min."
         end
       end
 

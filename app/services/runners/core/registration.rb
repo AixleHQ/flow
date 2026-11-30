@@ -268,7 +268,9 @@ module Runners
       # `manual` machine becomes `gone`.
       def end_runner_work!(runner)
         held = RunnerEnvironment.where(runner_id: runner.id).holding_session.pluck(:current_session_id)
-        # The relay closes the connection of every machine of the runner (4001).
+        # The relay closes the connection of every machine of the runner (4001), all at once
+        # and before any session ends, as `develop` does. `end_one!` signals again for each
+        # machine, because a single machine's Revoke shares it; the repeat changes nothing.
         RunnerEnvironment.where(runner_id: runner.id).pluck(:id).each { |id| Infrastructure::Relay::Signals.machine_revoked(id) }
 
         # A session that holds no machine and is not past its launch is waiting for one,
