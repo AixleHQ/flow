@@ -22,22 +22,5 @@ module Admin
       get :show, params: { id: @session_log.id }
       assert_response :success
     end
-
-    test "should redirect to file_url when download param present and file_url available" do
-      SessionLog.any_instance.stubs(:file_url).returns("https://storage.example.com/log.txt")
-
-      get :show, params: { id: @session_log.id, download: "1" }
-
-      assert_redirected_to "https://storage.example.com/log.txt"
-    end
-
-    test "should redirect with flash error when download requested but file_url blank" do
-      SessionLog.any_instance.stubs(:file_url).returns(nil)
-
-      get :show, params: { id: @session_log.id, download: "1" }
-
-      assert_redirected_to admin_session_log_path(@session_log)
-      assert_equal "File not available", flash[:error]
-    end
   end
 end

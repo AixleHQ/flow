@@ -7,9 +7,14 @@ module Admin
     helper_method :current_user, :true_user, :impersonated?
 
     before_action :authenticate_admin!
+
+    # Pages only looked at are left out of the operator trail, except where a
+    # controller sets this: the pages that show a customer's sessions, files,
+    # tool output and credentials.
+    class_attribute :reads_recorded, default: false
+
     # After the gate, so a request it turns away is not written down as an operator's.
-    # Pages only looked at are left out: the trail is of what operators change.
-    around_action :record_operator_action, unless: -> { request.get? || request.head? }
+    around_action :record_operator_action, if: -> { reads_recorded || !(request.get? || request.head?) }
 
     # Administrate renders HTML only, so a request for any other format has no
     # template and used to end in a 500.

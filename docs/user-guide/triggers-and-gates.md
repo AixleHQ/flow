@@ -62,8 +62,12 @@ Slack), task tracker, pull request, schedule, webhook, custom event — and by
 
 People who can write to the project add, edit, switch off and delete triggers
 there with the same form as the workflow's Triggers tab; a new trigger asks
-which workflow it starts, and an existing one keeps its workflow. A board-column
-trigger has no off switch: delete it to stop it. Deleting a webhook trigger also
+which workflow it starts, and an existing one keeps its workflow. **Trigger
+type** lists every kind. One the project cannot use yet is greyed out and says
+what to set up, and where: **Chat message** needs Slack or Microsoft Teams
+connected, **Task tracker event** a tracker that is not detached, and **Pull
+request** a repository on GitHub, GitLab, Bitbucket or Azure DevOps. A
+board-column trigger has no off switch: delete it to stop it. Deleting a webhook trigger also
 turns off its URL. Viewers see the list only.
 
 A workflow can also be started by hand — the run button on a board task, **Run**

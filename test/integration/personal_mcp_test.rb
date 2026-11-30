@@ -53,6 +53,17 @@ class PersonalMCPTest < ActionDispatch::IntegrationTest
     rpc("prompts/get", { name: name, arguments: {} }).dig("result", "messages").first.dig("content", "text")
   end
 
+  SKILL_URIS = %w[skill://setup-project/SKILL.md skill://build-workflow/SKILL.md
+                  skill://author-step/SKILL.md skill://publish-template/SKILL.md].freeze
+
+  def read_resource(uri)
+    rpc("resources/read", { uri: uri }).dig("result", "contents").sole
+  end
+
+  def frontmatter(text)
+    YAML.safe_load(text[/\A---\n(.*?)\n---\n/m, 1])
+  end
+
   test "token lifecycle: regenerate rotates, disable revokes" do
     old_token = @token
     new_token = @user.regenerate_mcp_token!
@@ -185,37 +196,109 @@ class PersonalMCPTest < ActionDispatch::IntegrationTest
     assert_equal [ @project.id ], projects.map { |p| p["id"] }
   end
 
-  test "the guidance prompts are served" do
-    names = rpc("prompts/list").dig("result", "prompts").map { |p| p["name"] }
-    assert_equal %w[author_step build_workflow publish_template setup_project tool_catalog], names.sort
-
-    wf = prompt_text("build_workflow")
-    assert_match(/create_workflow/, wf)
-    assert_match(/trigger_workflow/, wf)
-
-    step = prompt_text("author_step")
-    assert_match(/instructions/i, step)
-    assert_match(/depends_on_step_ids/, step)
-
-    setup = prompt_text("setup_project")
-    assert_match(/create_project/, setup)
-    # The from-scratch path only works because the board can be created here.
-    assert_match(/setup_board/, setup)
-    assert_match(/get_integration_setup_url/, setup)
-
+  test "the tool catalog prompt lists every tool the server serves" do
     catalog = prompt_text("tool_catalog")
     served = rpc("tools/list").dig("result", "tools").map { |t| t["name"] }
     missing = served.reject { |name| catalog.include?("`#{name}`") }
     assert_empty missing, "tool catalog prompt is missing: #{missing.join(', ')}"
   end
 
-  test "the server introduces itself with instructions on initialize" do
-    result = rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {},
-                                 clientInfo: { name: "test-client", version: "1" } })["result"]
+  # The guides used to be prompts too; the model can only reach them as skills.
+  test "no guide is served as a prompt any more" do
+    names = rpc("prompts/list").dig("result", "prompts").map { |p| p["name"] }
 
-    assert_match(/project_id/, result["instructions"])
-    assert_match(/list_companies/, result["instructions"])
-    assert_match(/setup_project/, result["instructions"])
+    assert_empty names & %w[setup_project build_workflow author_step publish_template]
+    assert_equal(-32602, rpc("prompts/get", { name: "setup_project", arguments: {} }).dig("error", "code"))
+  end
+
+  test "the guides cover the flows they are named for" do
+    wf = read_resource("skill://build-workflow/SKILL.md")["text"]
+    assert_match(/create_workflow/, wf)
+    assert_match(/trigger_workflow/, wf)
+
+    step = read_resource("skill://author-step/SKILL.md")["text"]
+    assert_match(/instructions/i, step)
+    assert_match(/depends_on_step_ids/, step)
+
+    setup = read_resource("skill://setup-project/SKILL.md")["text"]
+    assert_match(/create_project/, setup)
+    # The from-scratch path only works because the board can be created here.
+    assert_match(/setup_board/, setup)
+    assert_match(/get_integration_setup_url/, setup)
+  end
+
+  test "the server introduces itself with instructions when a client connects" do
+    instructions = rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {},
+                                       clientInfo: { name: "test-client", version: "1" } }).dig("result", "instructions")
+
+    assert_match(/project_id/, instructions)
+    assert_match(/list_companies/, instructions)
+    # Claude Code cuts instructions at 4,096 characters, and Codex asks that
+    # the first 512 make sense on their own.
+    assert_operator instructions.length, :<=, 4096
+    assert_operator instructions.split("\n\n").first.length, :<=, 512
+
+    # The model can read a resource but has no way to run a prompt.
+    prompts = rpc("prompts/list").dig("result", "prompts").map { |p| p["name"] }
+    named = prompts.select { |name| instructions.include?(name) }
+    assert_empty named, "instructions send the model to prompts it cannot run: #{named.join(', ')}"
+
+    served = rpc("resources/list").dig("result", "resources").map { |r| r["uri"] }
+    pointed = instructions.scan(%r{skill://[^\s`]+})
+    assert_equal SKILL_URIS.sort, pointed.sort
+    assert_empty pointed - served
+  end
+
+  test "the guides are served as skill resources" do
+    listed = rpc("resources/list").dig("result", "resources").index_by { |r| r["uri"] }
+
+    SKILL_URIS.each do |uri|
+      directory = uri[%r{\Askill://([^/]+)/SKILL\.md\z}, 1]
+      assert_equal "text/markdown", listed.dig(uri, "mimeType")
+      assert_equal directory, listed.dig(uri, "name")
+
+      contents = read_resource(uri)
+      assert_equal "text/markdown", contents["mimeType"]
+      assert_equal directory, frontmatter(contents["text"])["name"]
+      assert_equal listed.dig(uri, "description"), frontmatter(contents["text"])["description"]
+    end
+  end
+
+  # A host checks every file it loads against the manifest (SEP-2640), so a
+  # digest taken from anything but the bytes `resources/read` serves makes
+  # the skill unloadable.
+  test "skills/list describes exactly the bytes resources/read serves" do
+    skills = rpc("skills/list").dig("result", "skills")
+    assert_equal SKILL_URIS.sort, skills.map { |s| s["uri"] }.sort
+
+    skills.each do |skill|
+      text = read_resource(skill["uri"])["text"]
+      file = skill["resources"].sole
+
+      assert_equal skill["uri"], file["uri"]
+      assert_equal "sha256:#{Digest::SHA256.hexdigest(text)}", file["digest"]
+      assert_equal text.bytesize, file["size"]
+      assert_equal frontmatter(text), skill["frontmatter"]
+    end
+  end
+
+  test "skills/get answers for every served skill and refuses an unknown one" do
+    listed = rpc("skills/list").dig("result", "skills").index_by { |s| s["uri"] }
+
+    SKILL_URIS.each do |uri|
+      assert_equal listed[uri], rpc("skills/get", { uri: uri }).dig("result", "skill")
+    end
+
+    %w[skill://unknown/SKILL.md aixle://reference/system].each do |uri|
+      assert_equal(-32602, rpc("skills/get", { uri: uri }).dig("error", "code"), uri)
+    end
+  end
+
+  test "the skills extension is declared to a modern client" do
+    capabilities = modern_rpc("server/discover").dig("result", "capabilities")
+
+    assert_equal({}, capabilities.dig("extensions", "io.modelcontextprotocol/skills"))
+    assert_includes capabilities.keys, "resources"
   end
 
   # ── the legacy `initialize` handshake ──
@@ -272,7 +355,8 @@ class PersonalMCPTest < ActionDispatch::IntegrationTest
     # `resultType` (SEP-2322) required on every result and `ttlMs`/`cacheScope`
     # (SEP-2549) required on the cacheable ones. Unstamped, every list response
     # failed the client's schema check and the server exposed 0 tools.
-    { "tools/list" => "tools", "prompts/list" => "prompts", "resources/list" => "resources" }
+    { "tools/list" => "tools", "prompts/list" => "prompts", "resources/list" => "resources",
+      "skills/list" => "skills" }
       .each do |method, key|
       result = modern_rpc(method)["result"]
 
@@ -303,7 +387,7 @@ class PersonalMCPTest < ActionDispatch::IntegrationTest
 
   test "the platform reference is served as a resource" do
     listed = rpc("resources/list").dig("result", "resources")
-    assert_equal [ "aixle://reference/system" ], listed.map { |r| r["uri"] }
+    assert_equal SKILL_URIS + [ "aixle://reference/system" ], listed.map { |r| r["uri"] }
 
     contents = rpc("resources/read", { uri: "aixle://reference/system" }).dig("result", "contents").first
     assert_equal "text/markdown", contents["mimeType"]

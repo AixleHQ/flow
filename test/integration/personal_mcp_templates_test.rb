@@ -79,13 +79,14 @@ class PersonalMCPTemplatesTest < ActionDispatch::IntegrationTest
     assert_match(/X-Org holds a literal value/, text(refused))
   end
 
-  test "the publish_template prompt names the repository and the validator" do
+  test "the publish-template skill names the repository and the validator" do
     post "/mcp",
-         params: { jsonrpc: "2.0", id: 1, method: "prompts/get", params: { name: "publish_template" } }.to_json,
+         params: { jsonrpc: "2.0", id: 1, method: "resources/read",
+                   params: { uri: "skill://publish-template/SKILL.md" } }.to_json,
          headers: { "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream",
                     "Authorization" => "Bearer #{@token}" }
 
-    guide = response.parsed_body.dig("result", "messages", 0, "content", "text")
+    guide = response.parsed_body.dig("result", "contents", 0, "text")
     assert_match(%r{AixleHQ/flow-templates}, guide)
     assert_match(/bin\/validate/, guide)
   end
