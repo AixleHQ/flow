@@ -75,10 +75,14 @@ module Runners
       end
 
       # One runner's health from its type's check (DESIGN.md §2.5), applied under the
-      # runner's lock. Answers whether the runner's status or reason changed.
+      # runner's lock, to the row as it is then: a runner disabled or revoked meanwhile
+      # is left as it is. Answers whether the runner's status or reason changed; the
+      # runner given is read again.
       def check_runner!(runner, now: Time.current)
         health = Adapter.for(runner).check_health(runner, now: now)
-        runner.with_lock { apply_health(runner, health) }
+        changed = Runner.transaction { apply_health(Infrastructure::Store::Locks.runner_for_update!(runner.id), health) }
+        runner.reload
+        changed
       end
 
       # Moves the runner to the status the check found, when it differs. A runner that is

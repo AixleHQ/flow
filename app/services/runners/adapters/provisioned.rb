@@ -81,8 +81,7 @@ module Runners
             raise Infrastructure::Credentials::Refused.new("invalid_registration", row.errors.full_messages.to_sentence)
           end
 
-          environments.apply!(row, :finish_build) if row.may_finish_build?
-          row
+          row.may_finish_build? ? environments.apply!(row, :finish_build) : row
         end
       end
 
@@ -120,6 +119,7 @@ module Runners
 
       # Answers `:ready` or `:pending`, or raises Errors::ProvisionError.
       def advance!(environment, now: Time.current)
+        Infrastructure::Store::Transactions.none_open!("#{self.class.name}#advance!")
         environment = RunnerEnvironment.find(environment.id)
 
         case environment.state.to_s
@@ -133,6 +133,7 @@ module Runners
       # A provisioned environment is not reused: it begins its teardown, which the
       # caller then runs (`teardown!`). Does not count the session's outcome.
       def release!(environment, session, _context)
+        Infrastructure::Store::Transactions.none_open!("#{self.class.name}#release!")
         environments.locked(environment, holder: session) do |locked|
           environments.apply!(locked, :begin_teardown) if locked.may_begin_teardown?
         end
@@ -150,6 +151,7 @@ module Runners
       # cleanup will never run begins its teardown. Answers `:released`, or
       # `:untouched` when it no longer qualifies.
       def settle_abandoned!(environment_id)
+        Infrastructure::Store::Transactions.none_open!("#{self.class.name}#settle_abandoned!")
         environment = RunnerEnvironment.held_by_abandoned_session.find_by(id: environment_id)
         return :untouched if environment.nil?
 

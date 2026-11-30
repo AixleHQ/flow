@@ -168,6 +168,7 @@ module Runners
       # the machine is heard again. A machine heard throughout the reset's deadline
       # that still did not answer is failed.
       def release!(environment, session, context)
+        Infrastructure::Store::Transactions.none_open!("Adapters::Manual#release!")
         if !context.failed && session.runner.reuse_policy == "reuse"
           scrub = lifecycle_op(environment, session, context, "env.scrub", { "image" => context.scrub_image })
           return Infrastructure::Store::Environments.free!(environment, session) if scrub.ok?
@@ -229,6 +230,7 @@ module Runners
       # after all), or nothing is to be done now. The reset's wake follows the
       # transaction that created it.
       def settle_abandoned!(environment_id)
+        Infrastructure::Store::Transactions.none_open!("Adapters::Manual#settle_abandoned!")
         sent = nil
         outcome = RunnerEnvironment.transaction do
           environment = RunnerEnvironment.held_by_abandoned_session.lock.find_by(id: environment_id)

@@ -21,11 +21,6 @@ class Runners::Infrastructure::CredentialsTest < ActiveSupport::TestCase
     assert_equal credential, Runners::Infrastructure::Credentials::Tokens.usable(token, kind: :registration)
   end
 
-  test "registration tokens are minted for manual and coder runners only" do
-    error = assert_raises(ArgumentError) { Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(create(:runner, :kubernetes)) }
-    assert_match(/manual and coder/, error.message)
-  end
-
   # == a token bound to an environment (runner-coder.md §8.1) ==
 
   test "a coder runner's token is bound to one environment of the runner in provisioning, and expires in an hour" do
@@ -42,15 +37,12 @@ class Runners::Infrastructure::CredentialsTest < ActiveSupport::TestCase
     end
   end
 
-  test "a coder runner's token needs an environment, and a manual runner's takes none" do
-    assert_raises(ArgumentError) { Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(create(:runner, :coder)) }
-    assert_raises(ArgumentError) do
-      Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(create(:runner_environment, :allocated))
-    end
+  test "a bound token is minted for a row in provisioning only: a manual machine's row is never one" do
+    assert_raises(ArgumentError) { Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(@environment) }
     assert_empty RunnerCredential.where(kind: :registration)
   end
 
-  test "one token is minted per environment, once, and only for an allocated environment of the runner in provisioning" do
+  test "one token is minted per environment, once, and only for an environment of the runner in provisioning" do
     coder = create(:runner, :coder)
     environment = create(:runner_environment, :allocated, runner: coder)
     Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
@@ -59,8 +51,8 @@ class Runners::Infrastructure::CredentialsTest < ActiveSupport::TestCase
 
     other_runner = create(:runner_environment, :allocated)
     booting = create(:runner_environment, :allocated, runner: coder, state: "booting")
-    manual_origin = create(:runner_environment, runner: coder, state: "provisioning")
-    [ other_runner, booting, manual_origin ].each do |refused|
+    idle = create(:runner_environment, :allocated, runner: coder, state: "idle")
+    [ other_runner, booting, idle ].each do |refused|
       assert_raises(ArgumentError, refused.state) { Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(refused) }
     end
     assert_equal 1, RunnerCredential.where(kind: :registration).count
