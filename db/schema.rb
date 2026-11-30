@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_133649) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_140630) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1250,6 +1250,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_133649) do
     t.string "request_uuid"
     t.string "user_agent"
     t.datetime "created_at", null: false
+    t.bigint "company_id"
+    t.index ["company_id", "created_at"], name: "index_operator_actions_on_company_id_and_created_at"
     t.index ["created_at"], name: "index_operator_actions_on_created_at"
     t.index ["operator_id", "created_at"], name: "index_operator_actions_on_operator_id_and_created_at"
     t.index ["subject_type", "subject_id"], name: "index_operator_actions_on_subject_type_and_subject_id"
