@@ -132,7 +132,7 @@ module Coder
     end
 
     test "a retry for a holder that holds a workspace hands it over on an unknown verdict" do
-      stub_list([ workspace("aixle-prod-1", "u1") ])
+      stub_workspace("aixle-prod-1")
       @locks.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: @holder)
       health = FakeHealthCheck.new({}, default: :unknown)
 
