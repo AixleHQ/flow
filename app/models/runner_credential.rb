@@ -2,7 +2,7 @@
 
 # A token the runner gateway accepts (docs/design/agent-runtimes/DESIGN.md
 # §2.3, §9.2). Only the SHA-256 digest is stored: the token itself is returned
-# once, by Runners::Credentials, and never kept.
+# once, by Runners::Infrastructure::Credentials::Tokens, and never kept.
 #
 # `registration` is a single-use `manual` registration token; once used it
 # names the environment it created. `access` and `refresh` are an

@@ -20,14 +20,14 @@ module RunnerRegistrationTokens
   # X-Forwarded-Host: the live token is sent to it by `configure`. The runner
   # gateway answers on the same host (/runner/v1).
   def render_registration_token(runner)
-    registration = Runners::MachineRegistration.issue!(runner, gateway_url: gateway_url, created_by: current_user)
+    registration = Runners::Interface.issue_token!(runner, gateway_url: gateway_url, created_by: current_user)
     response.headers["Cache-Control"] = "no-store"
     render json: RunnerRegistrationResource.new(registration).to_h, status: :created
-  rescue Runners::Credentials::Refused => e
+  rescue Runners::Infrastructure::Credentials::Refused => e
     render json: { error: e.message, code: e.reason }, status: REFUSAL_STATUS.fetch(e.reason)
   end
 
   def gateway_url
-    Runners::MachineRegistration.gateway_url
+    Runners::Interface.gateway_url
   end
 end

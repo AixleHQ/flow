@@ -133,7 +133,7 @@ class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
 
     case step["given"]
     when "registration_token"
-      define(step["as"], Runners::Credentials.mint_registration!(@runner), where)
+      define(step["as"], Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), where)
     when "registered_machine"
       register_machine(step["as"], step.fetch("name", step["as"]), where)
     when "session_on_machine"
@@ -145,14 +145,14 @@ class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
     when "op_enqueued"
       enqueue_op(step, where)
     when "runner_revoked"
-      @runner.revoke!
+      Runners::Core::Registration.revoke_runner!(@runner)
     when "flag_off", "flag_on"
       flag_override.update!(enabled: step["given"] == "flag_on")
     when "tunnel_on"
       # The platform offers the interactive tunnel: a relay is configured (a ticket key) and
       # the check-in tells runners to connect (a mode), Settings.runners.relay.
       Settings.runners.relay.stubs(:ticket_key).returns("a-ticket-key-of-32-characters-xx")
-      Runners::TunnelTicket.stubs(:mode).returns(Runners::TunnelTicket::MODES.first)
+      Runners::Infrastructure::Relay::TunnelTicket.stubs(:mode).returns(Runners::Infrastructure::Relay::TunnelTicket::MODES.first)
     when "time_passes"
       raise FixtureError, "#{where}: `seconds` must be a positive integer" unless step["seconds"].is_a?(Integer) && step["seconds"].positive?
 
@@ -169,14 +169,14 @@ class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
     committed = Settings.runners.release.to_h.deep_stringify_keys
     pins = committed.merge("min_version" => step["min_version"], "recommended_version" => step["recommended_version"],
                            "binaries" => step.fetch("binaries", {}))
-    Runners::Release.stubs(:pins).returns(Runners::Release.parse(pins))
-  rescue Runners::Release::InvalidPins => e
+    Runners::Infrastructure::Gateway::Release.stubs(:pins).returns(Runners::Infrastructure::Gateway::Release.parse(pins))
+  rescue Runners::Infrastructure::Gateway::Release::InvalidPins => e
     raise FixtureError, "#{where}: #{e.message}"
   end
 
   def register_machine(as, name, where)
-    credential = Runners::Credentials.usable(Runners::Credentials.mint_registration!(@runner), kind: :registration)
-    result = Runners::Registration.register!(credential, name: name, os: "linux", arch: "amd64", facts: {},
+    credential = Runners::Infrastructure::Credentials::Tokens.usable(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner), kind: :registration)
+    result = Runners::Core::Registration.register!(credential, name: name, os: "linux", arch: "amd64", facts: {},
                                                          auto_update: true,
                                                          runner_version: RUNNER_VERSION, protocol_version: PROTOCOL_VERSION)
     define("#{as}.access_token", result.pair.access_token, where)
@@ -206,18 +206,18 @@ class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
   # The platform's endpoint of a proxy route answers with this status and
   # JSON body (WebMock stands in for it).
   def upstream_answers(step, where)
-    route = Runners::Proxy.route(step["route"])
+    route = Runners::Infrastructure::Gateway::Proxy.route(step["route"])
     raise FixtureError, "#{where}: #{step['route'].inspect} is not a proxy route" if route.nil?
     raise FixtureError, "#{where}: `status` must be an integer" unless step["status"].is_a?(Integer)
 
-    base = Runners::Proxy.upstream_url(route, "", nil).to_s
+    base = Runners::Infrastructure::Gateway::Proxy.upstream_url(route, "", nil).to_s
     stub_request(:any, /\A#{Regexp.escape(base)}/)
       .to_return(status: step["status"], body: step.key?("body") ? step["body"].to_json : "",
                  headers: { "Content-Type" => "application/json" })
   end
 
   # The platform enqueues an op only while its session holds the machine
-  # (Runners::Operations.enqueue!), so the op's session, or for an environment
+  # (Runners::Infrastructure::Operations::Queue.enqueue!), so the op's session, or for an environment
   # op whichever session of the machine is at hand, is made its holder first,
   # as Runners::Machines would have.
   def enqueue_op(step, where)
@@ -231,7 +231,7 @@ class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
     end
     RunnerEnvironment.where(current_session_id: session.id).where.not(id: environment.id).update_all(current_session_id: nil)
     environment.update!(current_session_id: session.id)
-    operation = Runners::Operations.enqueue!(environment, op: step["op"], payload: step["payload"], session: session,
+    operation = Runners::Infrastructure::Operations::Queue.enqueue!(environment, op: step["op"], payload: step["payload"], session: session,
                                                           deadline_at: OP_DEADLINE.from_now.change(usec: 0))
     define("#{step['as']}.id", operation.id, where)
     define("#{step['as']}.sequence", operation.sequence, where)

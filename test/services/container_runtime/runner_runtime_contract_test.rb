@@ -9,7 +9,7 @@ require "test_helper"
 #
 # What answers each side: DockerRuntime talks to the Docker Engine API, which
 # FakeDockerEngine serves over WebMock from the machine; RunnerRuntime puts its
-# ops on the machine's real queue (Runners::Operations), and FakeHostRunner
+# ops on the machine's real queue (Runners::Infrastructure::Operations::Queue), and FakeHostRunner
 # answers them from the same machine with the results PROTOCOL.md §6
 # specifies. That is where the two models differ, and where the strategy code
 # could see a difference. The Go runner's own handling of each op is tested

@@ -42,7 +42,7 @@ class TerminalSession < ApplicationRecord
   # `suspended` and `restored` end the container as the others do: nothing runs and
   # no slot is held. A suspended session only waits for a person (Sessions::Suspension).
   TERMINAL_STATES = %w[finished failed cancelled suspended restored].freeze
-  # The metadata key that marks a session failed by Runners::ContactLoss.
+  # The metadata key that marks a session failed by Runners::Interface.scan_contact!.
   CONTACT_LOST_KEY = "contact_lost_at"
   private_constant :CONTACT_LOST_KEY
   # A launch that has run its course: the container is up and the session is
@@ -132,7 +132,7 @@ class TerminalSession < ApplicationRecord
   # create a per-company (billed) agent credential — see SessionCompany.
   belongs_to :company, optional: true
   belongs_to :configured_agent, class_name: "Agent", optional: true
-  # The runner machine the session runs on, assigned by Runners::Allocator when
+  # The runner machine the session runs on, assigned by Runners::Core::Allocation when
   # its first runtime phase needs one (DESIGN.md §2.4). Kept after the session,
   # as the record of where it ran.
   belongs_to :runner_environment, optional: true
@@ -362,17 +362,28 @@ class TerminalSession < ApplicationRecord
     runner_id.present?
   end
 
+  # The session runs on one environment of a runner: it has a runner and it was given
+  # an environment of it.
+  def on_runner_environment?
+    on_runner? && runner_environment.present?
+  end
+
+  # Its environment is one the platform is still building (`provisioning`, `booting`).
+  def runner_environment_being_built?
+    on_runner_environment? && runner_environment.being_built?
+  end
+
   def workflow_step?
     self.class.workflow_step_type?(session_type)
   end
 
-  # Failed because its runner's machine stopped answering (Runners::ContactLoss).
+  # Failed because its runner's machine stopped answering (Runners::Interface.scan_contact!).
   # Its machine is not given back until it is heard again.
   def contact_lost?
     metadata.is_a?(Hash) && metadata.key?(CONTACT_LOST_KEY)
   end
 
-  # Marks the session as lost to silence, before it is failed (Runners::ContactLoss).
+  # Marks the session as lost to silence, before it is failed (Runners::Interface.scan_contact!).
   def mark_contact_lost!(at)
     merge_jsonb!(:metadata, CONTACT_LOST_KEY => at.iso8601)
   end

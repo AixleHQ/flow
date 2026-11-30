@@ -145,7 +145,7 @@ class RunnerEnvironmentTest < ActiveSupport::TestCase
     now = Time.current
     machine = create(:runner_environment, runner: @runner, last_heartbeat_at: now - 5.minutes)
     session = create(:runner_session, :holding, environment: machine)
-    operation = Runners::Operations.enqueue!(machine.reload, op: "exec", payload: { "cmd" => "true" }, session: session,
+    operation = Runners::Infrastructure::Operations::Queue.enqueue!(machine.reload, op: "exec", payload: { "cmd" => "true" }, session: session,
                                                              deadline_at: now + 10.minutes)
     operation.update!(state: :delivered, delivered_at: now - 4.minutes)
 
@@ -158,7 +158,7 @@ class RunnerEnvironmentTest < ActiveSupport::TestCase
   test "display_state: failed and gone machines show as such, however recently they were heard" do
     gone = create(:runner_environment, runner: @runner, state: :gone)
     failed = create(:runner_environment, runner: @runner)
-    Runners::Allocator.fail!(failed, "env.reset failed")
+    Runners::Adapters::Manual.new.fail!(failed, "env.reset failed")
 
     assert_equal "gone", gone.display_state
     assert_equal "failed", failed.reload.display_state

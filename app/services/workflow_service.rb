@@ -74,7 +74,7 @@ class WorkflowService
       run.errors.add(:workflow, "has been deleted") if workflow.deleted?
       return run if run.errors.any?
 
-      if runner_picked && (error = Runners::Selection.error(runner_id, project: project))
+      if runner_picked && (error = Runners::Interface.selection_error(runner_id, project: project))
         run.errors.add(:base, error)
         return run
       end
@@ -139,7 +139,7 @@ class WorkflowService
     # success — the execution this run needs already exists.
     #
     # A run on a runner is checked here, so every launch path and the relay pass
-    # through Runners::Resolver before anything executes (DESIGN.md §3.4).
+    # through Runners::Core::Selection before anything executes (DESIGN.md §3.4).
     def dispatch!(run)
       return if fail_on_team_unavailable(run)
       return if fail_on_runner_refusal(run)
@@ -390,9 +390,9 @@ class WorkflowService
     def fail_on_runner_refusal(run)
       return false if run.runner_id.nil?
 
-      Runners::Resolver.resolve!(run)
+      Runners::Interface.resolve_selection!(run)
       false
-    rescue Runners::Resolver::Refused => e
+    rescue Runners::Errors::Refused => e
       failed = run.with_lock do
         next false unless run.pending?
 

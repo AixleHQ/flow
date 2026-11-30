@@ -259,7 +259,7 @@ class RunnerGatewayProxyTest < ActionDispatch::IntegrationTest
 
   def registered_pair(name)
     post "/runner/v1/register", params: REGISTRATION.merge(name: name),
-                                headers: { "Authorization" => "Bearer #{Runners::Credentials.mint_registration!(@runner)}",
+                                headers: { "Authorization" => "Bearer #{Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)}",
                                            "X-Aixle-Runner-Protocol" => "1", "X-Aixle-Runner-Version" => "1.4.0" },
                                 as: :json
     assert_response :created

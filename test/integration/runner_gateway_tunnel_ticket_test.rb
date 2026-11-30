@@ -17,12 +17,12 @@ class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
     @project = create(:project, :standalone, company: @company)
     FeatureFlag.find_or_create_by!(key: "external_runners").overrides.create!(company: @company, enabled: true, reason: "test")
     post "/runner/v1/register", params: { name: "build-01", os: "linux", arch: "amd64", facts: {} },
-                                headers: headers_for(Runners::Credentials.mint_registration!(@runner)), as: :json
+                                headers: headers_for(Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(@runner)), as: :json
     assert_response :created
     @pair = response.parsed_body
     @environment = RunnerEnvironment.sole
     Settings.runners.relay.stubs(:ticket_key).returns(KEY)
-    Runners::TunnelTicket.stubs(:mode).returns("session")
+    Runners::Infrastructure::Relay::TunnelTicket.stubs(:mode).returns("session")
   end
 
   test "a machine that holds a session gets a ticket for it, and nothing is cached" do
@@ -87,7 +87,7 @@ class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
     assert_equal "runners_disabled", response.parsed_body["error"]
 
     FeatureFlag.find_by!(key: "external_runners").overrides.sole.update!(enabled: true)
-    @runner.revoke!
+    Runners::Core::Registration.revoke_runner!(@runner)
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["access_token"])
     assert_response :unauthorized
     assert_equal "invalid_token", response.parsed_body["error"]
@@ -104,7 +104,7 @@ class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
   end
 
   test "a platform that has the key and tells runners nothing about the tunnel still answers a ticket to one that asks" do
-    Runners::TunnelTicket.stubs(:mode).returns("")
+    Runners::Infrastructure::Relay::TunnelTicket.stubs(:mode).returns("")
     hold_session
 
     post "/runner/v1/tunnel-ticket", headers: headers_for(@pair["access_token"])
@@ -118,7 +118,7 @@ class RunnerGatewayTunnelTicketTest < ActionDispatch::IntegrationTest
     assert_equal({ "mode" => "session", "path" => "/runner/v1/tunnel" }, response.parsed_body.dig("config", "tunnel"))
     assert_equal Settings.runners.upload_limit, response.parsed_body.dig("config", "upload_max_bytes")
 
-    Runners::TunnelTicket.stubs(:mode).returns("")
+    Runners::Infrastructure::Relay::TunnelTicket.stubs(:mode).returns("")
     post "/runner/v1/check-in", params: { os: "linux", arch: "amd64", facts: {} }, headers: headers_for(@pair["access_token"]), as: :json
     assert_equal({ "upload_max_bytes" => Settings.runners.upload_limit }, response.parsed_body["config"])
   end

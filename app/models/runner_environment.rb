@@ -5,7 +5,7 @@
 # through the runner gateway (§5.2), which creates the row `registered`;
 # unregistering marks it `gone`. A machine whose `env.reset` failed after a
 # session, whose check-in reported missing prerequisites or whose refresh token
-# was reused (Runners::Credentials.rotate!) is `failed` (Runners::Allocator.fail!),
+# was reused (Runners::Interface.refresh!) is `failed` (`Adapter#fail!`),
 # with the reason in `state_reason`, and takes no session. `failed` is final:
 # its credentials stop working, and it leaves by a Revoke (`gone`) and is
 # registered again with Add machine. A session's outcome never fails a machine.
@@ -13,22 +13,22 @@
 # arm (`provisioning`, `booting`, `idle`, `tearing_down`) is for environments the
 # platform creates, `origin: allocated` (runner-coder.md §6).
 #
-# `current_session` is the session that holds the machine (Runners::Allocator):
+# `current_session` is the session that holds the machine (Runners::Core::Allocation):
 # an in-service machine (`registered` or `idle`) without one is free. It is
 # cleared once the machine has been reset after the session, and when it fails
 # or is torn down.
 #
 # `last_heartbeat_at` is the last time the platform heard from the machine
-# (Runners::Liveness.record!): its polls, and its heartbeats while it runs an
+# (Runners::Interface.record_liveness!): its polls, and its heartbeats while it runs an
 # op (§6.7). An in-service machine heard within ONLINE_WINDOW is online; any
-# other is offline and takes no new session (Runners::Allocator).
+# other is offline and takes no new session (Runners::Core::Allocation).
 #
 # `first_seen_ip` is the address the machine registered from, recorded once, and
 # `created_by` the user who minted its registration token ("Add machine"). A
 # machine registered before they were recorded has neither (§12.2).
 #
 # `auto_update` is false for a machine configured with `aixle-runner configure
-# --no-auto-update`: it is never offered an update (Runners::Release.update_for,
+# --no-auto-update`: it is never offered an update (Runners::Interface.update_for,
 # §14.4).
 class RunnerEnvironment < ApplicationRecord
   extend Enumerize
@@ -69,9 +69,9 @@ class RunnerEnvironment < ApplicationRecord
   scope :not_heard_since, ->(time) { where(last_heartbeat_at: nil).or(where(arel_table[:last_heartbeat_at].lteq(time))) }
 
   before_validation { self.company_id ||= runner&.company_id }
-  # A session taking or leaving the machine is told to the relay (runner-relay.md §8.1).
-  # Writes that skip callbacks (`update_all`) send it themselves.
-  after_save :signal_relay_machine_session, if: :saved_change_to_current_session_id?
+  # A session taking or leaving the machine is told to the relay (runner-relay.md §8.1)
+  # by the method that changes the hold, after its transaction, not by a callback
+  # (runner-layers.md §7.1).
 
   validates :key, presence: true
   validates :origin, presence: true
@@ -82,9 +82,19 @@ class RunnerEnvironment < ApplicationRecord
   validate :facts_is_an_object
   validate :company_matches_runner, if: -> { runner && company_id }
 
+  # The environment the session holds now, or nil.
+  def self.held_by(session)
+    find_by(current_session_id: session.id)
+  end
+
   # Holds a session. A `registered` machine that is not busy is free.
   def busy?
     current_session_id.present?
+  end
+
+  # How the environment is named for people: its display name, else its key.
+  def label
+    display_name.presence || key
   end
 
   # The machine left for good by a Revoke on the runner page, not by
@@ -140,10 +150,6 @@ class RunnerEnvironment < ApplicationRecord
   end
 
   private
-
-  def signal_relay_machine_session
-    Runners::RelaySignals.machine_session(id, current_session_id)
-  end
 
   def facts_is_an_object
     errors.add(:facts, "must be an object") unless facts.is_a?(Hash)

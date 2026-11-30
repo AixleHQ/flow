@@ -2,7 +2,7 @@
 
 module ContainerRuntime
   # The host runner of one or more `manual` machines, in the test process: it
-  # answers every op Runners::Operations.enqueue! puts on a machine's queue, the
+  # answers every op Runners::Infrastructure::Operations::Queue.enqueue! puts on a machine's queue, the
   # moment it is enqueued, with the result runner/protocol/PROTOCOL.md §6
   # specifies for it, against an in-memory machine (FakeMachine). That is the
   # boundary ContainerRuntime::RunnerRuntime talks to: the queue and the op
@@ -77,7 +77,7 @@ module ContainerRuntime
       result = @overrides[operation.op]&.call(payload, session_id) || run(operation.op, payload, session_id)
       return if result == :none
 
-      Runners::Operations.record_result!(operation, **result.symbolize_keys)
+      Runners::Infrastructure::Operations::Queue.record_result!(operation, **result.symbolize_keys)
     end
 
     def run(op, payload, session_id)

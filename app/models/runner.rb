@@ -9,11 +9,8 @@ class Runner < ApplicationRecord
 
   # §2.7, §7.1. `reuse`: a scrub after every session. `reset`: a reset after
   # every session, on the same machine. `fresh`: a new machine or workspace per
-  # session. `manual` takes the first two; `kubernetes` and `coder` take
-  # `fresh` only (runner-coder.md §7.1): a pod or a workspace per session and
-  # nothing else.
-  DEFAULT_REUSE_POLICY = { "manual" => "reuse", "coder" => "fresh", "kubernetes" => "fresh" }.freeze
-
+  # session. Which a type takes, and the default, are data of the type
+  # (Runners::Infrastructure::ConfigSchema.record_rules).
   enumerize :runner_type, in: %i[manual coder kubernetes], predicates: true
   enumerize :reuse_policy, in: %i[reuse reset fresh]
 
@@ -34,14 +31,6 @@ class Runner < ApplicationRecord
   has_many :credentials, class_name: "RunnerCredential", inverse_of: :runner
 
   before_validation :default_reuse_policy
-  # §9.3: a revoke (and so a soft delete) revokes every credential of the
-  # runner in its own transaction, after the status UPDATE has locked the
-  # runner's row. Issuers lock that row first (Runners::Credentials.lock_live_runner!),
-  # so no pair issued concurrently survives the revocation.
-  after_save :revoke_credentials, if: -> { saved_change_to_status?(to: "revoked") }
-  # §9.3: and its sessions end once that has committed, since failing a session
-  # takes locks of its own and wakes workflows.
-  after_save :end_sessions, if: -> { saved_change_to_status?(to: "revoked") }
 
   validates :created_by, presence: true, on: :create
   validates :name, presence: true
@@ -49,15 +38,10 @@ class Runner < ApplicationRecord
   validates :reuse_policy, presence: true
   validates :max_concurrency, presence: true, numericality: { only_integer: true, greater_than: 0 }
   validates :max_environments, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
-  validates :max_environments, absence: true, if: :manual?
-  validates :reuse_policy, inclusion: { in: %w[fresh], message: "must be fresh on a kubernetes runner" }, if: :kubernetes?
-  validates :reuse_policy, inclusion: { in: %w[fresh], message: "must be fresh on a coder runner" }, if: :coder?
-  validates :reuse_policy, inclusion: { in: %w[reuse reset], message: "must be reuse or reset on a manual runner" }, if: :manual?
-  validates :integration, presence: true, if: :coder?
-  validates :integration, absence: true, unless: :coder?
+  validate :matches_type_rules, if: -> { type_rules }
   validate :name_unique_in_scope, if: -> { name.present? && company_id.present? && deleted_at.nil? }
   validate :project_belongs_to_same_company, if: -> { project_id.present? }
-  validate :integration_usable, if: -> { coder? && integration.present? }
+  validate :integration_usable, if: -> { type_rules&.integration && integration.present? }
   # The integration is chosen when the runner is created: its environments and
   # their holds belong to it (runner-coder.md §7.1). To use another one, create a new runner.
   validate :integration_unchanged, on: :update
@@ -70,11 +54,13 @@ class Runner < ApplicationRecord
   # The company's own runners, visible to every project: not a project's.
   scope :company_level, -> { where(project_id: nil) }
   # Not disabled, revoked or deleted: the runners whose health is checked
-  # (Runners::HealthCheck).
+  # (Runners::Interface.check_health!).
   scope :live, -> { not_deleted.where(status: RunnerStateMachine::HEALTH_STATES.map(&:to_s)) }
   # Neither revoked nor deleted: the runners a machine may still talk to.
   # `retired?` is the same question for one record.
   scope :not_retired, -> { not_deleted.where.not(status: "revoked") }
+  # Revoked or deleted: `retired?` for a query.
+  scope :retired, -> { where(status: "revoked").or(where.not(deleted_at: nil)) }
   # Never seen, or last seen before `time`.
   scope :not_seen_since, ->(time) { where(last_seen_at: nil).or(where(arel_table[:last_seen_at].lt(time))) }
   # What a picker offers: the company's runners and the project's own, live
@@ -89,30 +75,36 @@ class Runner < ApplicationRecord
     project ? "#{company.name}/#{project.name}" : company.name
   end
 
-  # A `manual` runner's machines busy/total (§11): busy holds a session, total
-  # is every machine not `gone`, `failed` ones included. Counted
-  # over the loaded machines, so a list loads them with `includes(:environments)`.
-  # Nil for another type.
-  def machine_counts
-    return unless manual?
-
-    live = environments.reject(&:gone?)
-    { busy: live.count(&:busy?), total: live.size }
+  # How many environments of the runner may exist at once (not counting `gone` ones):
+  # `max_environments`, or `max_concurrency` when that is not set.
+  def environment_limit
+    max_environments || max_concurrency
   end
 
   private
 
-  def revoke_credentials
-    now = Time.current
-    credentials.unrevoked.update_all(revoked_at: now, updated_at: now)
-  end
-
-  def end_sessions
-    ActiveRecord.after_all_transactions_commit { Runners::Revocation.end_sessions!(self) }
+  def type_rules
+    Runners::Infrastructure::ConfigSchema.record_rules(runner_type)
   end
 
   def default_reuse_policy
-    self.reuse_policy ||= DEFAULT_REUSE_POLICY[runner_type.to_s]
+    self.reuse_policy ||= type_rules&.default_reuse_policy
+  end
+
+  # The type's rules for the runner's own columns (ConfigSchema.record_rules): the
+  # values of `reuse_policy`, and whether `max_environments` and an `integration` are
+  # there. Data, so no type is named here.
+  def matches_type_rules
+    rules = type_rules
+    unless rules.reuse_policies.include?(reuse_policy)
+      errors.add(:reuse_policy, "must be #{rules.reuse_policies.join(' or ')} on a #{runner_type} runner")
+    end
+    errors.add(:max_environments, :present) if max_environments && !rules.max_environments
+    if rules.integration
+      errors.add(:integration, :blank) if integration.blank?
+    elsif integration.present?
+      errors.add(:integration, :present)
+    end
   end
 
   # The unique index compares lower(name) within (company, project or none),
@@ -149,9 +141,9 @@ class Runner < ApplicationRecord
     will_save_change_to_config? || will_save_change_to_runner_type?
   end
 
-  # The schema and the type's rules (Runners::ConfigSchema), pure checks of
+  # The schema and the type's rules (Runners::Infrastructure::ConfigSchema), pure checks of
   # the config hash: a model validation does no IO and calls no service.
   def config_matches_schema
-    Runners::ConfigSchema.errors(config, runner_type).each { |message| errors.add(:config, message) }
+    Runners::Infrastructure::ConfigSchema.errors(config, runner_type).each { |message| errors.add(:config, message) }
   end
 end

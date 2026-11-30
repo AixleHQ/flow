@@ -42,7 +42,7 @@ class UsageStatisticsServiceTest < ActiveSupport::TestCase
   end
 
   # A runner session's agent exports through the machine's callback proxy
-  # (Runners::Proxy, route `otel`). The proxy forwards the batch to otlp-ingest,
+  # (Runners::Infrastructure::Gateway::Proxy, route `otel`). The proxy forwards the batch to otlp-ingest,
   # which posts it here, so the batch reaches the service as it does for a hosted
   # session: the token and key the adapter put in OTEL_RESOURCE_ATTRIBUTES.
   test "process records cost and tokens for a runner session's batch" do

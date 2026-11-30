@@ -33,13 +33,13 @@ Core pattern: **PhaseActivity → ContainerService → Strategy → Runtime**
 |---------|---------|----------|
 | `DockerRuntime` | docker-api gem; `Docker::Container` | Local development (the default) |
 | `KubernetesRuntime` | kubeclient + websocket; Pods + Services + IngressRoutes | Production |
-| `RunnerRuntime` | Ops queued to the session's external runner machine (`Runners::Operations`) | Sessions on a company's or project's own runner |
+| `RunnerRuntime` | Ops queued to the session's external runner machine (`Runners::Infrastructure::Operations`) | Sessions on a company's or project's own runner |
 
 `ContainerRuntime.for_session` picks the runtime per session: `RunnerRuntime` for a session on a runner, otherwise the hosted runtime from `Settings.container_runtime` (`CONTAINER_RUNTIME`: `kubernetes` or `k8s` selects Kubernetes, anything else Docker).
 
 The hosted runtimes' `exec` return `[stdout, stderr, exit_code]`, with stdout and stderr as arrays of strings (Kubernetes splits its output into lines; Docker returns the daemon's chunks). `exec!` is the variant for callers that must tell "the container is gone" from "the command failed": it raises `ContainerRuntime::ContainerUnreachableError` instead of reporting exit code 1, on Kubernetes when the pod cannot be reached and on Docker when the daemon does not know the container. `RunnerRuntime#exec!` raises it too when the runner reports the container gone.
 
-The layers a session start goes through (activity, `ContainerService`, strategy, runtime, and for a runner `Runners::Machines` and the runner adapter), where per-type differences live, and the behaviour every runtime and runner type guarantees are in [Runtime and Runner Adapter Layers](./runtime-layers.md).
+The layers a session start goes through (activity, `ContainerService`, strategy, runtime, and for a runner the core, the adapters and the infrastructure of `app/services/runners`), where per-type differences live, and the behaviour every runtime and runner type guarantees are in [Runtime and Runner Adapter Layers](./runtime-layers.md).
 
 ### Agent Adapters
 

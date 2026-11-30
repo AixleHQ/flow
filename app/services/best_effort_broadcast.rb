@@ -3,7 +3,7 @@
 # A broadcast on Action Cable's pub/sub (Redis) whose loss the caller can live
 # with: a failed publish is logged and swallowed, never raised. Use it where a
 # later read recovers what the message would have told (a poll that reads its
-# queue again, a reconcile pass), as Runners::Operations and Runners::RelaySignals
+# queue again, a reconcile pass), as Runners::Infrastructure::Operations::Queue and Runners::Infrastructure::Relay::Signals
 # do. Deferring the publish until the surrounding transaction has committed
 # stays the caller's call (`ActiveRecord.after_all_transactions_commit`).
 #

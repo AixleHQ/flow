@@ -35,7 +35,7 @@ class RunnerTest < ActiveSupport::TestCase
     assert build(:runner, company: @company, created_by: @user, project: @project, name: "Build box").valid?
     assert build(:runner, company: create(:company), name: "Build box").valid?
 
-    create(:runner, company: @company, created_by: @user, project: @project, name: "Project box").soft_delete!
+    Runners::Core::Registration.delete_runner!(create(:runner, company: @company, created_by: @user, project: @project, name: "Project box"))
     assert build(:runner, company: @company, created_by: @user, project: @project, name: "project box").valid?
   end
 
@@ -197,12 +197,12 @@ class RunnerTest < ActiveSupport::TestCase
     deleted = create(:runner, :manual, company: @company, created_by: @user)
     Runner.where(id: [ revoked.id, deleted.id ]).update_all(config: stale)
     [ revoked, deleted ].each(&:reload)
-    assert_not Runners::ConfigSchema.errors(revoked.config, "manual").empty?
+    assert_not Runners::Infrastructure::ConfigSchema.errors(revoked.config, "manual").empty?
 
     revoked.disable!
     revoked.enable!
-    revoked.revoke!
-    deleted.soft_delete!
+    Runners::Core::Registration.revoke_runner!(revoked)
+    Runners::Core::Registration.delete_runner!(deleted)
 
     assert revoked.reload.revoked?
     assert deleted.reload.deleted?
@@ -213,7 +213,7 @@ class RunnerTest < ActiveSupport::TestCase
     assert_not build(:runner).retired?
     assert_not create(:runner, :manual, company: @company, created_by: @user).tap(&:disable!).retired?
     assert create(:runner, :manual, company: @company, created_by: @user).tap(&:revoke!).retired?
-    assert create(:runner, :manual, company: @company, created_by: @user).tap(&:soft_delete!).retired?
+    assert create(:runner, :manual, company: @company, created_by: @user).tap { |r| Runners::Core::Registration.delete_runner!(r) }.retired?
     assert Runner.new(deleted_at: Time.current).retired?
   end
 
@@ -222,7 +222,7 @@ class RunnerTest < ActiveSupport::TestCase
   test "TenantScope owns the company's company-level runners and the project's own, deleted ones included" do
     own = create(:runner, company: @company, created_by: @user, project: @project)
     company_runner = create(:runner, company: @company, created_by: @user)
-    deleted = create(:runner, company: @company, created_by: @user, project: @project).tap(&:soft_delete!)
+    deleted = create(:runner, company: @company, created_by: @user, project: @project).tap { |r| Runners::Core::Registration.delete_runner!(r) }
     other_project = create(:runner, company: @company, created_by: @user, project: create(:project, company: @company, owner: @user))
     foreign = create(:runner, company: create(:company))
 
@@ -243,8 +243,8 @@ class RunnerTest < ActiveSupport::TestCase
     create(:runner, company: @company, created_by: @user, project: create(:project, company: @company, owner: @user))
     create(:runner, company: create(:company))
     create(:runner, :project_runner, company: create(:company))
-    create(:runner, company: @company, created_by: @user).soft_delete!
-    create(:runner, company: @company, created_by: @user, project: @project).soft_delete!
+    Runners::Core::Registration.delete_runner!(create(:runner, company: @company, created_by: @user))
+    Runners::Core::Registration.delete_runner!(create(:runner, company: @company, created_by: @user, project: @project))
 
     assert_equal [ own.id, company_runner.id ].sort, Runner.visible_for_project(@project).pluck(:id).sort
   end
@@ -277,7 +277,7 @@ class RunnerTest < ActiveSupport::TestCase
 
   test "an integration a runner uses, deleted or not, is not destroyed" do
     runner = create(:runner, :coder, company: @company, created_by: @user)
-    runner.soft_delete!
+    Runners::Core::Registration.delete_runner!(runner)
     integration = runner.integration
 
     assert_not integration.destroy
@@ -292,17 +292,17 @@ class RunnerTest < ActiveSupport::TestCase
     create(:runner_session, :holding, environment: busy)
     create(:runner_environment, runner: runner)
     failed = create(:runner_environment, runner: runner)
-    Runners::Allocator.fail!(failed, "boom")
+    Runners::Adapters::Manual.new.fail!(failed, "boom")
     create(:runner_environment, runner: runner, state: :gone)
 
     counts = Runner.includes(:environments).where(id: [ runner.id, other.id ]).index_by(&:id)
 
-    assert_equal({ busy: 1, total: 3 }, counts[runner.id].machine_counts)
-    assert_equal({ busy: 0, total: 0 }, counts[other.id].machine_counts)
+    assert_equal({ busy: 1, total: 3 }, Runners::Core::Management.machine_counts(counts[runner.id]))
+    assert_equal({ busy: 0, total: 0 }, Runners::Core::Management.machine_counts(counts[other.id]))
   end
 
-  test "machine_counts is nil for a runner that is not manual" do
-    assert_nil build(:runner, :kubernetes).machine_counts
+  test "machine_counts is nil for a runner whose type has no adapter" do
+    assert_nil Runners::Core::Management.machine_counts(build(:runner, :kubernetes))
   end
 
   test "not_seen_since holds the runners never seen or last seen before the time" do
@@ -318,9 +318,17 @@ class RunnerTest < ActiveSupport::TestCase
 
   test "the database accepts a runner with a deleted runner's name" do
     deleted = create(:runner, company: @company, created_by: @user)
-    deleted.soft_delete!
+    Runners::Core::Registration.delete_runner!(deleted)
     runner = create(:runner, company: @company, created_by: @user)
 
     assert_nothing_raised { Runner.where(id: runner.id).update_all(name: deleted.name) }
+  end
+
+  test "environment_limit is max_environments, or max_concurrency when that is not set" do
+    manual = build(:runner, company: @company, created_by: @user, max_concurrency: 3, max_environments: nil)
+    limited = build(:runner, company: @company, created_by: @user, max_concurrency: 3, max_environments: 5)
+
+    assert_equal 3, manual.environment_limit
+    assert_equal 5, limited.environment_limit
   end
 end

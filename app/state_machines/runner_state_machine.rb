@@ -47,16 +47,6 @@ module RunnerStateMachine
     end
   end
 
-  # Deleting is a soft delete that revokes in the same write, so a deleted
-  # runner is revoked in the data and not only in reads.
-  def soft_delete!
-    transaction do
-      revoke unless revoked?
-      self.deleted_at = Time.current
-      save!
-    end
-  end
-
   def deleted?
     deleted_at.present?
   end

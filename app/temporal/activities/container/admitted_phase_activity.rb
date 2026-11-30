@@ -15,7 +15,7 @@ module Activities
       # stay usable instead of needing an operator. Every client we speak to
       # raises its own error class on the wire — Kubeclient::HttpError,
       # Docker::Error::*, Errno, OpenSSL, Timeout — so none of these can be a
-      # half-sent RPC. Runners::Machines::NoMachine is raised by
+      # half-sent RPC. Runners::Errors::NoEnvironment is raised by
       # RunnerRuntime#create_container's machine acquisition, before this
       # attempt sends any runner op: a machine unregistered or failed after the
       # launch resolved its runner. A replayed create whose first attempt was
@@ -24,7 +24,7 @@ module Activities
       # AD-5's default: unknown means the slot is held.
       NEVER_DISPATCHED = [
         ActiveRecord::ActiveRecordError, NoMethodError, NameError, ArgumentError, TypeError, KeyError,
-        Runners::Machines::NoMachine
+        Runners::Errors::NoEnvironment
       ].freeze
 
       def run(input)

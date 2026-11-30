@@ -783,6 +783,24 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_not create(:terminal_session, :agent_session, user: @user, project: @project).waiting_for_runner_machine?
   end
 
+  test "on_runner_environment? is a runner and an environment of it, and runner_environment_being_built? reads the environment's state" do
+    environment = create(:runner_environment, state: "booting")
+    on_environment = create(:runner_session, environment: environment)
+    waiting = create(:runner_session, environment: environment, runner_environment: nil)
+    off_runner = create(:terminal_session, :agent_session, user: @user, project: @project)
+
+    assert on_environment.on_runner_environment?
+    assert_not waiting.on_runner_environment?
+    assert_not off_runner.on_runner_environment?
+
+    assert on_environment.runner_environment_being_built?
+    assert_not waiting.runner_environment_being_built?
+    assert_not off_runner.runner_environment_being_built?
+
+    environment.update_columns(state: "idle")
+    assert_not on_environment.reload.runner_environment_being_built?
+  end
+
   private
 
   def admission_waiting_for(reason)
