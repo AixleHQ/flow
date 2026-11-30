@@ -341,8 +341,8 @@ Slack), then fill in:
   the run, so the decision is taken once.
 
 **Report back in the thread**, **Subject** and **Runs as** work as for a
-message trigger. With **Subject** set to the existing task, the run is about
-the card of the run that posted the buttons.
+message trigger. Over the API or MCP, `subject_policy: existing_task` makes the
+run about the card of the run that posted the buttons.
 
 A click reaches only the project whose run posted the message. A trigger in
 another project, or in another company sharing the channel, never sees it.
