@@ -13,7 +13,7 @@ module InternalTools
     #
     #   1. an authorized, active project session
     #   2. repository tools: the local id must be in session.repositories
-    #   3. build tools: an EXPLICIT integration_id, in the session's integration set — never "the first Azure
+    #   3. build tools: an EXPLICIT integration_id, the connection of a repository attached to the session — never "the first Azure
     #      connection in the project", which would silently pick a target
     #   4. the connection, its installation binding and its capability profile
     #   5. every fetched entity re-checked against that scope before it is
@@ -57,8 +57,8 @@ module InternalTools
 
         verify_project_ownership!(integration)
         unless session.integrations.exists?(integration.id)
-          raise AzureDevops::NotAuthorized, "Azure DevOps connection #{integration.id} is not attached to this session. " \
-                                            "#{attached_connections_hint}"
+          raise AzureDevops::NotAuthorized, "Azure DevOps connection #{integration.id} has no repository attached to this " \
+                                            "session. #{attached_connections_hint}"
         end
 
         integration
@@ -66,7 +66,7 @@ module InternalTools
 
       def attached_connections_hint
         ids = eligible_integrations.pluck(:id)
-        ids.any? ? "Attached: #{ids.join(', ')}." : "No Azure DevOps connection is attached to this session."
+        ids.any? ? "Connections here: #{ids.join(', ')}." : "No Azure DevOps repository is attached to this session."
       end
 
       # Which of the connection's Azure projects this call is for.

@@ -13,8 +13,8 @@ class SessionIntegrationsTest < ActiveSupport::TestCase
     @coder = create(:integration, :coder, :active, company: @company, project: @project, connected_by: @user)
   end
 
-  test "only Coder, Slack, Teams and Azure DevOps can be attached" do
-    assert_equal %w[coder slack teams azure_devops], Integration::ATTACHABLE_PROVIDERS
+  test "only Coder, Slack and Teams can be attached" do
+    assert_equal %w[coder slack teams], Integration::ATTACHABLE_PROVIDERS
     assert_equal [ @coder ], Integration.attachable.where(company: @company).to_a
   end
 
@@ -48,10 +48,13 @@ class SessionIntegrationsTest < ActiveSupport::TestCase
 
   test "a provider that is reached some other way is refused" do
     github = create(:integration, :github_pat, :active, company: @company, project: @project)
+    azure = create(:integration, :azure_devops, :active, company: @company, project: @project)
 
-    error = assert_raises(ActiveRecord::RecordInvalid) { @step.update!(integration_ids: [ github.id ]) }
-    assert_match(/cannot be attached/, error.message)
-    assert_raises(ActiveRecord::RecordInvalid) { @workflow.merge_config!("base_integration_ids" => [ github.id ]) }
+    [ github, azure ].each do |integration|
+      error = assert_raises(ActiveRecord::RecordInvalid) { @step.update!(integration_ids: [ integration.id ]) }
+      assert_match(/cannot be attached/, error.message)
+      assert_raises(ActiveRecord::RecordInvalid) { @workflow.merge_config!("base_integration_ids" => [ integration.id ]) }
+    end
   end
 
   test "a system workflow holds no integrations" do

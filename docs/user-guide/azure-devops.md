@@ -181,6 +181,10 @@ linking a pull request to a work item, and the two build tools. Attach either
 group to a workflow or a step: neither the connection nor an attached repository
 grants them. Both still refuse a repository that is not attached to the session.
 
+The connection itself is not in a workflow's **Integrations** list: a session
+reaches it through its repositories, so the build tools see the connections of
+the Azure repositories attached to the session.
+
 ## Azure Boards
 
 Each Azure project a connection covers becomes a **tracker** on the project's

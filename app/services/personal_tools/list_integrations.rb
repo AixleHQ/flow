@@ -7,7 +7,7 @@ module PersonalTools
   class ListIntegrations < Base
     tool do
       display_name "List Integrations"
-      description "List the integrations a workflow or a step can attach: Coder, Slack, Teams and Azure DevOps " \
+      description "List the integrations a workflow or a step can attach: Coder, Slack and Teams " \
                   "integrations of the project and of its company, with id, name, provider, scope and status. " \
                   "Attach them with integration_ids on a step or base_integration_ids on a workflow; a session " \
                   "gets only the integrations attached to it. Integrations are connected on the project's " \

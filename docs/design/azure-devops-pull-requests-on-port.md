@@ -54,9 +54,18 @@ the blocking policies), `azure_devops_list_builds` and `azure_devops_list_connec
    pull-request tools is refused for Azure, as for any host without a user identity.
 6. **The Azure operation ledger is left as history.** Its four writes now go through
    `PullRequestOperation`; `AzureDevopsOperation` keeps its rows and has no new writer.
+7. **An Azure DevOps connection is not attachable.** With the pull requests on the port, only
+   `azure_devops_list_builds` and `azure_devops_list_connections` take a connection, and they
+   take the connection of a repository attached to the session, which is in the session's
+   set already ([session-integrations.md](./session-integrations.md) §3). `azure_devops` leaves
+   `Integration::ATTACHABLE_PROVIDERS`, the backfill and the new-session defaults; the
+   migration `DetachAzureDevopsIntegrations` removes the links made before. Builds of a
+   connection with no repository in the session, such as a pipeline building a GitHub
+   repository, are out of reach.
 
 ## 4. Release
 
 Before the deploy, step instructions that name a removed tool are edited to name its
 replacement as well (both work: the new name after the deploy, the old one before). After
-it, nothing is left to run: the migration moves the attachments in the same deploy.
+it, nothing is left to run: the migrations move the tool attachments and remove the Azure
+DevOps integration links in the same deploy.

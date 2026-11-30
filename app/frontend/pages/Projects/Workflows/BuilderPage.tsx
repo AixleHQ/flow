@@ -77,7 +77,7 @@ interface Props {
   configItems?: ConfigItemPicker[];
   /** Roles of the project's AWS integration; empty without one. */
   awsOidcRoles?: AwsOidcRolePicker[];
-  /** Coder, Slack, Teams and Azure DevOps integrations a workflow or a step can attach. */
+  /** Coder, Slack and Teams integrations a workflow or a step can attach. */
   integrations?: IntegrationPicker[];
   agentModels?: AgentModelsEntry[];
   runners?: RunnerSummary[];

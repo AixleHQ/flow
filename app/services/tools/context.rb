@@ -66,8 +66,12 @@ module Tools
       return nil if session.nil? || company.nil? || provider.blank?
       return nil if connected?(provider) || !project_connected?(provider)
 
-      "The #{provider} integration is not attached to this session. " \
+      remedy = if Integration::ATTACHABLE_PROVIDERS.include?(provider.to_s) || provider.to_s == Chat::CAPABILITY
         "Attach it to the workflow, the step or the session."
+      else
+        "Attach one of its repositories to the workflow, the step or the session."
+      end
+      "The #{provider} integration is not attached to this session. #{remedy}"
     end
 
     private
