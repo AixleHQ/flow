@@ -180,7 +180,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     admission = session.session_admission.reload
     @host_runner.operations.clear
 
-    assert Runners::Core::Registration.end_registration!(@machine)
+    assert Runners::Core::Registration.end_registration!(@machine, ended_by: RunnerEnvironmentStateMachine::REVOKED)
 
     session.reload
     assert_equal "failed", session.state
@@ -201,7 +201,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     run_phases(waiting, %w[pull_image])
     assert_equal({ "capacity_wait" => true }, run_phase(waiting, "create_container"))
 
-    Runners::Core::Registration.end_registration!(@machine)
+    Runners::Core::Registration.end_registration!(@machine, ended_by: RunnerEnvironmentStateMachine::REVOKED)
     run_phase(first, "cleanup")
     other = create(:runner_environment, runner: @runner, key: "aixle-r#{@runner.id}-ffff0000")
     ContainerRuntime::FakeHostRunner.new(other).tap do |host|
@@ -219,11 +219,11 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     Runners::Adapters::Manual.new.fail!(failed, "boom")
     idle = @machine
 
-    assert Runners::Core::Registration.end_registration!(failed)
-    assert Runners::Core::Registration.end_registration!(idle)
+    assert Runners::Core::Registration.end_registration!(failed, ended_by: RunnerEnvironmentStateMachine::REVOKED)
+    assert Runners::Core::Registration.end_registration!(idle, ended_by: RunnerEnvironmentStateMachine::REVOKED)
 
     assert_equal %w[gone gone], [ failed.reload.state, idle.reload.state ]
-    assert_not Runners::Core::Registration.end_registration!(idle), "a machine that is gone has nothing left to revoke"
+    assert_not Runners::Core::Registration.end_registration!(idle, ended_by: RunnerEnvironmentStateMachine::REVOKED), "a machine that is gone has nothing left to revoke"
   end
 
   test "revoking a runner fails the session running on it and ends the one waiting for a machine" do
@@ -251,7 +251,7 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
     run_phases(finished, %w[pull_image create_container start_container exec])
     finished.update_columns(state: "finished", error_message: nil)
 
-    Runners::Core::Registration.end_registration!(@machine)
+    Runners::Core::Registration.end_registration!(@machine, ended_by: RunnerEnvironmentStateMachine::REVOKED)
 
     assert_equal [ "finished", nil ], [ finished.reload.state, finished.error_message ]
 

@@ -24,17 +24,17 @@ class Runners::Infrastructure::Operations::QueueTest < ActiveSupport::TestCase
     assert_equal [ @environment.runner_id, @environment.company_id ], [ first.runner_id, first.company_id ]
   end
 
-  test "an enqueue wakes the environment's polls once its transaction commits" do
-    RunnerOperation.transaction do
-      enqueue
-      assert_empty @pubsub.broadcasts(channel(@environment)), "nothing is published before the commit"
-    end
+  test "an enqueue only inserts the op: its caller wakes the environment's polls after the commit" do
+    operation = RunnerOperation.transaction { enqueue }
+    assert_empty @pubsub.broadcasts(channel(@environment)), "the enqueue publishes nothing itself"
+
+    Runners::Infrastructure::Operations::Queue.wake(operation)
 
     assert_equal [ { "type" => "op_enqueued", "sequence" => 1 } ],
                  @pubsub.broadcasts(channel(@environment)).map { |message| JSON.parse(message) }
   end
 
-  test "a rolled-back enqueue wakes nothing" do
+  test "a rolled-back enqueue leaves nothing to wake" do
     RunnerOperation.transaction do
       enqueue
       raise ActiveRecord::Rollback
@@ -42,6 +42,23 @@ class Runners::Infrastructure::Operations::QueueTest < ActiveSupport::TestCase
 
     assert_empty @pubsub.broadcasts(channel(@environment))
     assert_equal 0, RunnerOperation.count
+  end
+
+  test "Run.call enqueues, wakes, waits and answers the outcome, and refuses to run inside a transaction" do
+    session = holder
+    Runners::Infrastructure::Operations::Queue.stubs(:await).returns(stub(state: "completed", result: { "data" => {} }))
+
+    outcome = Runners::Infrastructure::Operations::Run.call(@environment, session, op: "env.reset", payload: {},
+                                                                                   deadline_at: 1.minute.from_now)
+
+    assert outcome.ok?
+    assert_equal [ { "type" => "op_enqueued", "sequence" => 1 } ],
+                 @pubsub.broadcasts(channel(@environment)).map { |message| JSON.parse(message) }
+    RunnerOperation.transaction do
+      assert_raises(Runners::Errors::InTransaction) do
+        Runners::Infrastructure::Operations::Run.call(@environment, session, op: "env.reset", payload: {}, deadline_at: 1.minute.from_now)
+      end
+    end
   end
 
   test "the sequence stays unique within an environment" do

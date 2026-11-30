@@ -112,7 +112,7 @@ class Runners::Infrastructure::Relay::SignalsTest < ActiveSupport::TestCase
   end
 
   test "a Revoke of a machine sends machine_revoked" do
-    assert Runners::Core::Registration.end_registration!(@machine)
+    assert Runners::Core::Registration.end_registration!(@machine, ended_by: RunnerEnvironmentStateMachine::REVOKED)
 
     assert_equal [ { "type" => "machine_revoked", "environment_id" => @machine.id } ], signals
   end

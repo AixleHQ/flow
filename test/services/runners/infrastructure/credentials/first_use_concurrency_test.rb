@@ -18,6 +18,12 @@ class Runners::Infrastructure::Credentials::FirstUseConcurrencyTest < ActiveSupp
   LOCK_WAIT_TIMEOUT = 10 # seconds
 
   setup do
+    # Each race is ordered by holding one side's transaction open around a core
+    # method, which refuses to run inside one because of its IO after the commit
+    # (runner-layers.md §7.1 rule 3). The guard is lifted here: the order of the locks
+    # is what these tests prove, and the method's work commits with the test's
+    # transaction.
+    Runners::Infrastructure::Store::Transactions.stubs(:none_open!)
     @user = create(:user, :with_company)
     @company = @user.companies.first
     @runner = create(:runner, :manual, company: @company, created_by: @user)

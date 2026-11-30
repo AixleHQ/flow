@@ -92,7 +92,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
     ).environment
 
     Runners::Core::Registration.end_registration!(left)
-    assert Runners::Core::Registration.end_registration!(revoked)
+    assert Runners::Core::Registration.end_registration!(revoked, ended_by: RunnerEnvironmentStateMachine::REVOKED)
 
     assert_equal "unregistered", left.reload.state_reason
     assert_equal "revoked", revoked.reload.state_reason
@@ -109,7 +109,14 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
                                    kind: :registration)
   end
 
-  def allocated(**attributes) = create(:runner_environment, :allocated, external_id: "ws-1", **attributes)
+  # A row the platform made belongs to a provisioned type: its adapter (the test's)
+  # locks and fills it (runner-layers.md §5.2).
+  def allocated(**attributes)
+    fake_adapter
+    create(:runner_environment, :allocated, external_id: "ws-1", **attributes)
+  end
+
+  def fake_adapter = (@fake_adapter ||= with_fake_provisioned_adapter)
 
   test "a bound token fills the row the platform made, records what the machine reports, and moves it to booting" do
     environment = allocated
@@ -181,7 +188,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
     environment = register.environment
     Runners::Core::Registration.revoke_runner!(@runner)
 
-    assert_not Runners::Core::Registration.end_registration!(environment.reload), "the runner's revoke already ended it"
+    assert_not Runners::Core::Registration.end_registration!(environment.reload, ended_by: RunnerEnvironmentStateMachine::REVOKED), "the runner's revoke already ended it"
     assert_equal "revoked", environment.state_reason
     assert environment.gone?
   end
@@ -191,7 +198,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
     session = create(:runner_session, environment: environment, runner_environment: nil)
     Runners::Core::Allocation.acquire!(session)
 
-    assert Runners::Core::Registration.end_registration!(environment)
+    assert Runners::Core::Registration.end_registration!(environment, ended_by: RunnerEnvironmentStateMachine::REVOKED)
 
     assert environment.reload.gone?
     assert_nil environment.current_session_id
@@ -200,13 +207,13 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
   end
 
   test "a per-environment Revoke of an allocated environment ends its credentials and its live session, and tears it down" do
-    adapter = with_fake_provisioned_adapter
+    adapter = fake_adapter
     environment = allocated(state: "idle", last_heartbeat_at: Time.current)
     pair = Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment)
     session = create(:runner_session, environment: environment, runner_environment: nil)
     Runners::Core::Allocation.acquire!(session)
 
-    assert Runners::Core::Registration.end_registration!(environment)
+    assert Runners::Core::Registration.end_registration!(environment, ended_by: RunnerEnvironmentStateMachine::REVOKED)
 
     assert_equal "gone", environment.reload.state, "torn down by its adapter"
     assert_nil Runners::Infrastructure::Credentials::Tokens.usable(pair.access_token, kind: :access)
@@ -235,7 +242,7 @@ class Runners::Core::RegistrationTest < ActiveSupport::TestCase
   end
 
   test "a runner's Revoke ends the environments of a provisioned runner too, and a gone workspace is left alone" do
-    with_fake_provisioned_adapter
+    fake_adapter
     coder = create(:runner, :coder)
     live = create(:runner_environment, :allocated, runner: coder, state: "idle", last_heartbeat_at: Time.current)
     session = create(:runner_session, environment: live, runner_environment: nil)
