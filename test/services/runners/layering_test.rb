@@ -33,7 +33,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
   test "the infrastructure calls neither the core nor an adapter" do
     offenders = scan("#{ROOT}/infrastructure") { |code| code.match?(/\bCore::|\bAdapters::|\bAdapter\.for\b/) }
 
-    assert_empty offenders, message("Infrastructure code references a layer above it", offenders)
+    assert_empty offenders, layer_message("Infrastructure code references a layer above it", offenders)
   end
 
   test "an adapter calls no core module and no runtime" do
@@ -42,7 +42,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
         code.gsub(/Coder::(Core|Holder)\b/, "").match?(/\bCoder::/)
     end
 
-    assert_empty offenders, message("An adapter references a layer above it", offenders)
+    assert_empty offenders, layer_message("An adapter references a layer above it", offenders)
   end
 
   test "a core module calls no other core module" do
@@ -54,7 +54,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
       end
     end
 
-    assert_empty offenders, message("A core module references another one: what two share goes down to the infrastructure", offenders)
+    assert_empty offenders, layer_message("A core module references another one: what two share goes down to the infrastructure", offenders)
   end
 
   test "no code outside an adapter decides by runner type" do
@@ -64,7 +64,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
                        .reject { |line| line.start_with?("#{ROOT}/adapters/") }
                        .reject { |line| TYPE_CHECK_ALLOWLIST.key?(line.split(":").first) }
 
-    assert_empty offenders, message("Code outside adapters/ checks a runner type", offenders)
+    assert_empty offenders, layer_message("Code outside adapters/ checks a runner type", offenders)
   end
 
   test "no runner code schedules work in a hook" do
@@ -74,7 +74,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
                app/state_machines/runner_environment_state_machine.rb]
     offenders = files.flat_map { |path| scan(path) { |code| code.match?(hooks) || code.match?(/\bafter_save\b/) } }
 
-    assert_empty offenders, message("Runner code schedules work in a hook: run the step after the transaction instead", offenders)
+    assert_empty offenders, layer_message("Runner code schedules work in a hook: run the step after the transaction instead", offenders)
   end
 
   test "relay signals are published by the core and the adapters only" do
@@ -82,14 +82,14 @@ class Runners::LayeringTest < ActiveSupport::TestCase
                 .reject { |line| line.start_with?("#{ROOT}/core/", "#{ROOT}/adapters/") }
                 .reject { |line| SIGNAL_ALLOWLIST.key?(line.split(":").first) }
 
-    assert_empty offenders, message("A relay signal is published outside the core and the adapters", offenders)
+    assert_empty offenders, layer_message("A relay signal is published outside the core and the adapters", offenders)
   end
 
   test "only Store::Locks locks a runner row" do
     offenders = scan(ROOT) { |code| code.match?(/\bRunner\.lock\b|\brunner\.(?:lock!|with_lock)\b/) }
                 .reject { |line| line.start_with?("#{ROOT}/infrastructure/store/locks.rb") }
 
-    assert_empty offenders, message("A runner row is locked outside Infrastructure::Store::Locks", offenders)
+    assert_empty offenders, layer_message("A runner row is locked outside Infrastructure::Store::Locks", offenders)
   end
 
   test "the scan sees what it looks for" do
@@ -120,7 +120,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
 
   def relative(path) = Pathname(path).relative_path_from(Rails.root).to_s
 
-  def message(what, offenders)
+  def layer_message(what, offenders)
     "#{what} (docs/design/agent-runtimes/runner-layers.md §3, §7, §10):\n#{offenders.join("\n")}"
   end
 end

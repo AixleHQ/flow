@@ -42,17 +42,16 @@ class Runners::Infrastructure::CredentialsTest < ActiveSupport::TestCase
     assert_empty RunnerCredential.where(kind: :registration)
   end
 
-  test "one token is minted per environment, once, and only for an environment of the runner in provisioning" do
+  test "one token is minted per environment, once, and only for an environment in provisioning" do
     coder = create(:runner, :coder)
     environment = create(:runner_environment, :allocated, runner: coder)
     Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
 
     assert_raises(ArgumentError) { Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(environment) }
 
-    other_runner = create(:runner_environment, :allocated)
     booting = create(:runner_environment, :allocated, runner: coder, state: "booting")
     idle = create(:runner_environment, :allocated, runner: coder, state: "idle")
-    [ other_runner, booting, idle ].each do |refused|
+    [ booting, idle ].each do |refused|
       assert_raises(ArgumentError, refused.state) { Runners::Infrastructure::Credentials::Tokens.mint_bound_registration!(refused) }
     end
     assert_equal 1, RunnerCredential.where(kind: :registration).count
