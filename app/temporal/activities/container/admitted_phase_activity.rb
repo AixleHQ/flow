@@ -77,7 +77,8 @@ module Activities
         end
         # The phase failed for a reason of its own: the wait's message goes, and
         # the failure is the session's.
-        admission.update!(last_error: nil) if admission.wait_reason.in?(SessionAdmission::LAUNCH_WAITS)
+        admission.clear_wait_error
+        admission.save!
         record_failed_operation(operation, e)
         raise TemporalExceptions.non_retryable(e, benign: expected_phase_failure?(admission, e.original_error))
       rescue SessionAdmissionService::Stopped, SessionAdmissionService::UncertainOperation => e
