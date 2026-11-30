@@ -189,15 +189,18 @@ module ContainerRuntime
       handle = resolve_handle(id)
       tar_io = build_tar_stream(path, content.to_s, mode: mode, uid: uid, gid: gid)
       cmd = [ "/bin/sh", "-c", "tar -xf - -C /" ]
-      _stdout, _stderr, exit_code = exec_via_websocket(
+      _stdout, stderr, exit_code = exec_via_websocket(
         handle,
         cmd,
         stdin_io: tar_io,
         binary: true,
         close_stdin_on_eof: true
       )
+      return true if exit_code.to_i.zero?
 
-      exit_code.to_i.zero?
+      Rails.logger.warn("[KubernetesRuntime] write_file #{path} into #{handle.namespace}/#{handle.pod_name} " \
+                        "exited #{exit_code}: #{stderr.to_s.scrub.strip.truncate(300)}")
+      false
     rescue StandardError => e
       raise if Temporalio::Error.canceled?(e)
 

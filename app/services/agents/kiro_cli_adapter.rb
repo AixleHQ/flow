@@ -1017,8 +1017,11 @@ module Agents
     end
 
     # A refused refresh token is permanent — the sweep should stop retrying and make the
-    # user log in again — while anything else is worth another sweep.
+    # user log in again — while anything else is worth another sweep. The social endpoint
+    # refuses a revoked login with a bare 401 `{"message":"Bad credentials"}` (prod,
+    # 2026-11-23), naming no exception type, so the status code counts as well.
     PERMANENT_REFRESH_ERRORS = %w[InvalidGrantException UnauthorizedClientException ExpiredTokenException].freeze
+    PERMANENT_REFRESH_STATUSES = %w[400 401].freeze
 
     def post_json(uri, payload)
       request = Net::HTTP::Post.new(uri)
@@ -1031,7 +1034,8 @@ module Agents
       return { status: :ok, body: JSON.parse(response.body) } if response.is_a?(Net::HTTPSuccess)
 
       body = response.body.to_s
-      permanent = PERMANENT_REFRESH_ERRORS.any? { |marker| body.include?(marker) } || response.code == "400"
+      permanent = PERMANENT_REFRESH_ERRORS.any? { |marker| body.include?(marker) } ||
+                  PERMANENT_REFRESH_STATUSES.include?(response.code)
       { status: :error, detail: "#{response.code}: #{body.truncate(200)}", permanent: permanent }
     end
 

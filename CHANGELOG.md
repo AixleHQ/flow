@@ -25,6 +25,8 @@ governance, community health — carry none.
 - **Tasks**: the task title and its status chips sit above the tabs in the task drawer and on the task page, so the title shows on every tab. The copy of the title in the drawer's top bar is gone.
 - **Tasks**: a task's Details are read-only until you press a pencil icon, so text can be selected and copied without opening a field. The title and the description each have their own pencil, which turns into a green check to save and a red cross to cancel, so each can be edited and saved separately. The properties have no pencil: each one saves as soon as it is changed. In Activity, an edit names the fields it changed, and **Show changes** opens their old and new values.
 
+- **Admin**: saving a company whose limit is now below what its projects reserve shows a warning: the limit is saved, but its projects without a reservation cannot start a session until the reservations are lowered to fit.
+
 ### Removed
 - Runners: **Return to service** on a failed machine, and the rule that failed a machine after 3 failed sessions in a row. A machine now fails only for its own failure (a reset that fails, missing prerequisites on the host, a refresh token used twice); a failed session no longer takes it out of rotation, and a stale session's machine is reset instead of failed. A **Failed** machine stays so: revoke it and register the host again with **Add machine**. Its credentials stop working. A machine that was **Resetting** at the update becomes **Failed**.
 - **Tasks**: the **Upload new** button in a card's Assets tab. The drop zone remains: drop files on it, or click it to select several files.
@@ -36,6 +38,7 @@ governance, community health — carry none.
   pull the new agent images.
 - **Assets**: the file drop zone, in the Assets upload dialog and on a card's Assets tab, can be reached with Tab and opens the file picker with Enter or Space.
 - **Tasks**: pressing `n` or `/` while a task's drawer is open, with the cursor outside a field, no longer opens Create task over it or jumps to the board search.
+- **Profile**: a Kiro login made with GitHub or Google that Kiro has revoked now asks its owner to sign in again at once. Kiro's `401` answer was retried as a passing failure for three sweeps first.
 - **Sessions & Runs**: a Kiro session's cost is what the CLI recorded for that session, including sessions Kiro runs on its `GenerateAssistantResponse` API. Those were priced from the account's credit counter, which counts every other session on the account too, so agents that shared one Kiro login were each charged for all of them. After the upgrade a background job prices the sessions already recorded that way again from their stored transcripts.
 
 ## [1.20.0] - 2026-11-26

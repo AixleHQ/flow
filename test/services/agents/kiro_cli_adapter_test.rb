@@ -1166,6 +1166,20 @@ module Agents
       refute @adapter.refresh!(credential)[:permanent]
     end
 
+    # What the social endpoint answers for a revoked login: no exception type, just 401.
+    # Retried as a blip, it was reported as our failure instead of asking for a sign-in.
+    test "a social login the endpoint answers with 401 is permanent" do
+      credential = credential_for(refreshable_credentials(key: "kirocli:social:token"))
+      stub_request(:post, Agents::KiroCliAdapter::SOCIAL_REFRESH_URL)
+        .to_return(status: 401, body: { message: "Bad credentials" }.to_json)
+
+      result = @adapter.refresh!(credential)
+
+      assert_equal :error, result[:status]
+      assert result[:permanent]
+      assert_equal "401: {\"message\":\"Bad credentials\"}", result[:detail]
+    end
+
     # The sweep passes a margin so it only spends a round trip on tokens that are
     # actually close to dying.
     test "a token still far from expiry is left alone" do
