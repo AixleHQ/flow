@@ -73,14 +73,14 @@ module SessionToolStats
         ) VALUES (
           :terminal_session_id, :step_run_id, 'platform', :tool_name,
           1, :failures, :duration_ms,
-          NOW(), NOW(), NOW(), NOW()
+          CAST(:now AS timestamp), CAST(:now AS timestamp), CAST(:now AS timestamp), CAST(:now AS timestamp)
         )
         ON CONFLICT (terminal_session_id, source, tool_name) DO UPDATE SET
           calls = session_tool_stats.calls + 1,
           failures = session_tool_stats.failures + EXCLUDED.failures,
           duration_ms = session_tool_stats.duration_ms + EXCLUDED.duration_ms,
-          last_called_at = NOW(),
-          updated_at = NOW()
+          last_called_at = EXCLUDED.last_called_at,
+          updated_at = EXCLUDED.updated_at
       SQL
     end
 
@@ -90,7 +90,8 @@ module SessionToolStats
         step_run_id: @terminal_session.owning_step_run&.id,
         tool_name: @tool_name,
         failures: @outcome == :failed ? 1 : 0,
-        duration_ms: @duration_ms
+        duration_ms: @duration_ms,
+        now: Time.current.utc
       }
     end
   end

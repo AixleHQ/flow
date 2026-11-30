@@ -1494,7 +1494,7 @@ describe('Projects/Board/BoardPage', () => {
   });
 
   it('lists the tools the agents used in the Analytics tab, in total and per workflow step', async () => {
-    const tools = [{ toolName: 'tracker_get_issue', calls: 3, failures: 1, durationMs: 2500 }];
+    const tools = [{ toolName: 'tracker_get_issue', calls: 3, failures: 1, durationMs: 2400 }];
     renderAuthedPage(<BoardPage />, {
       props: {
         ...populatedProps,

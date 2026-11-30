@@ -221,10 +221,10 @@ class McpControllerTest < ActionDispatch::IntegrationTest
   test "tools/call counts each call, and the counters equal the calls made" do
     attach_platform_tool("list_sub_steps")
 
-    bodies = Array.new(3) { rpc("tools/call", { name: "list_sub_steps", arguments: {} }) }
+    3.times { rpc("tools/call", { name: "list_sub_steps", arguments: {} }) }
 
-    failed = bodies.count { |b| b.dig("result", "isError") }
-    assert_equal [ 3, failed ], [ tool_stat("list_sub_steps").calls, tool_stat("list_sub_steps").failures ]
+    # Without a workflow context the tool answers with a non-zero exit code: a failure each time.
+    assert_equal [ 3, 3 ], [ tool_stat("list_sub_steps").calls, tool_stat("list_sub_steps").failures ]
   end
 
   test "a call to an entitled-but-disconnected tool is counted as a failure" do
