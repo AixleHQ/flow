@@ -9,7 +9,7 @@ module Coder
       @company     = create(:company)
       @user        = create(:user, :admin, company: @company)
       @integration = create(:integration, :coder, :active, company: @company, connected_by: @user)
-      @service     = Coder::WorkspaceService.new(@integration)
+      @service     = Coder::Infrastructure::WorkspaceService.new(@integration)
       @base        = @integration.coder_url
     end
 
@@ -64,7 +64,7 @@ module Coder
 
     test "list raises OperationError on non-200" do
       stub_request(:get, "#{@base}/api/v2/workspaces").to_return(status: 500)
-      assert_raises(Coder::WorkspaceService::OperationError) { @service.list }
+      assert_raises(Coder::Errors::OperationError) { @service.list }
     end
 
     test "start returns the build hash" do
@@ -102,7 +102,7 @@ module Coder
     test "delete raises OperationError when the build is refused" do
       stub_request(:post, "#{@base}/api/v2/workspaces/u1/builds").to_return(status: 409)
 
-      err = assert_raises(Coder::WorkspaceService::OperationError) { @service.delete("u1") }
+      err = assert_raises(Coder::Errors::OperationError) { @service.delete("u1") }
       assert_match(/build \(delete\) failed/, err.message)
     end
 
@@ -117,7 +117,7 @@ module Coder
         id: "build-1", job: { status: "failed", error: "terraform apply: InsufficientInstanceCapacity" }
       })
 
-      err = assert_raises(Coder::WorkspaceService::OperationError) do
+      err = assert_raises(Coder::Errors::OperationError) do
         @service.await_build("build-1", timeout: 1, interval: 0)
       end
       assert_equal "build build-1 failed: status=failed — terraform apply: InsufficientInstanceCapacity", err.message
@@ -128,7 +128,7 @@ module Coder
       stub_post("/api/v2/users/#{@integration.coder_user_id}/workspaces",
                 { message: "Unable to create workspace.", detail: "rejected token #{token}" }, status: 400)
 
-      err = assert_raises(Coder::WorkspaceService::OperationError) do
+      err = assert_raises(Coder::Errors::OperationError) do
         @service.create_workspace(name: "aixle-prod-1", template_id: "tpl-1")
       end
 
@@ -141,9 +141,94 @@ module Coder
         Faraday::ConnectionFailed.new("kaboom #{@integration.credentials_data['session_token']}")
       )
 
-      err = assert_raises(Coder::WorkspaceService::OperationError) { @service.list }
+      err = assert_raises(Coder::Errors::OperationError) { @service.list }
       assert_match(/\[REDACTED\]/, err.message)
       assert_no_match(/#{Regexp.escape(@integration.credentials_data['session_token'])}/, err.message)
+    end
+
+    test "status reads one workspace by name" do
+      request = stub_get("/api/v2/users/me/workspace/aixle-prod-1", {
+        id: "u1", name: "aixle-prod-1",
+        latest_build: { id: "b1", transition: "start", job: { status: "succeeded" },
+                        resources: [ { agents: [ { status: "connected" } ] } ] }
+      })
+
+      status = @service.status("aixle-prod-1")
+
+      assert status.running?
+      assert status.connected?
+      assert_requested request, times: 1
+    end
+
+    test "status of a workspace Coder does not know, or has deleted, is deleted" do
+      stub_get("/api/v2/users/me/workspace/gone-1", { message: "Not found" }, status: 404)
+      stub_get("/api/v2/users/me/workspace/gone-2", { message: "Workspace was deleted" }, status: 410)
+
+      assert @service.status("gone-1").deleted?
+      assert @service.status("gone-2").deleted?
+    end
+
+    test "status raises OperationError on any other failure, without the token" do
+      stub_get("/api/v2/users/me/workspace/aixle-prod-1", { message: "boom" }, status: 500)
+
+      error = assert_raises(Coder::Errors::OperationError) { @service.status("aixle-prod-1") }
+      assert_match(/workspace status failed/, error.message)
+    end
+
+    test "ensure_started_async starts a stopped workspace and does not wait" do
+      request = stub_post("/api/v2/workspaces/u1/builds", { id: "build-1", job: { status: "pending" } })
+      workspace = { "id" => "u1", "latest_build" => { "transition" => "stop", "job" => { "status" => "succeeded" } } }
+
+      build = @service.ensure_started_async(workspace)
+
+      assert_equal "build-1", build["id"]
+      assert_requested request, times: 1
+    end
+
+    test "ensure_started_async returns the start build already in flight instead of starting again" do
+      workspace = { "id" => "u1",
+                    "latest_build" => { "id" => "build-7", "transition" => "start", "job" => { "status" => "running" } } }
+
+      assert_equal({ "id" => "build-7" }, @service.ensure_started_async(workspace))
+      assert_not_requested :post, %r{/builds}
+    end
+
+    test "ensure_started_async returns nil for a running workspace" do
+      workspace = { "id" => "u1", "latest_build" => { "transition" => "start", "job" => { "status" => "succeeded" } } }
+
+      assert_nil @service.ensure_started_async(workspace)
+      assert_not_requested :post, %r{/builds}
+    end
+
+    test "a refusal for quota raises QuotaError, which is an OperationError" do
+      stub_get("/api/v2/templates", [ { id: "t1", name: "pool" } ])
+      stub_post("/api/v2/users/#{@integration.coder_user_id}/workspaces",
+                { message: "Quota exceeded", detail: "workspace quota is used up" }, status: 403)
+
+      error = assert_raises(Coder::Errors::QuotaError) do
+        @service.create_workspace(name: "aixle-prod-9", template_name: "pool")
+      end
+
+      assert_kind_of Coder::Errors::OperationError, error
+      assert_match(/Quota exceeded/, error.message)
+    end
+
+    test "a refusal for quota on a start build raises QuotaError" do
+      stub_post("/api/v2/workspaces/u1/builds", { message: "Over quota" }, status: 429)
+
+      assert_raises(Coder::Errors::QuotaError) { @service.start("u1") }
+    end
+
+    test "a refusal that does not mention quota stays an OperationError" do
+      stub_get("/api/v2/templates", [ { id: "t1", name: "pool" } ])
+      stub_post("/api/v2/users/#{@integration.coder_user_id}/workspaces",
+                { message: "Missing required parameter", detail: "region" }, status: 403)
+
+      error = assert_raises(Coder::Errors::OperationError) do
+        @service.create_workspace(name: "aixle-prod-9", template_name: "pool")
+      end
+
+      assert_not_kind_of Coder::Errors::QuotaError, error
     end
   end
 end

@@ -31,7 +31,7 @@ module Coder
       def start(workspace_id)
         @started_ids << workspace_id
         if @failing_start_ids.include?(workspace_id)
-          raise Coder::WorkspaceService::OperationError,
+          raise Coder::Errors::OperationError,
                 "build (start) failed: HTTP 500 spot capacity unavailable"
         end
 
@@ -43,8 +43,19 @@ module Coder
         { "job" => { "status" => "succeeded" } }
       end
 
+      # The real `WorkspaceService#ensure_started_async` decides from the
+      # workspace's last build; this stand-in does the same over `start`.
+      def ensure_started_async(workspace, **)
+        build = workspace["latest_build"] || {}
+        job   = build.dig("job", "status").to_s
+        return nil if build["transition"] == "start" && job == "succeeded"
+        return { "id" => build["id"] } if build["transition"] == "start" && %w[pending running].include?(job) && build["id"].present?
+
+        start(workspace["id"])
+      end
+
       def create_workspace(name:, template_name: nil, template_id: nil)
-        raise Coder::WorkspaceService::OperationError, @create_failure if @create_failure
+        raise Coder::Errors::OperationError, @create_failure if @create_failure
 
         @created || {
           "id"           => "new-#{name}",
@@ -54,7 +65,7 @@ module Coder
       end
     end
 
-    # Stands in for Coder::HealthCheck's active tier (its own decision logic is
+    # Stands in for Coder::Infrastructure::HealthCheck's active tier (its own decision logic is
     # covered in health_check_test). Verdicts are keyed by workspace name;
     # anything unlisted comes back with the default.
     class FakeHealthCheck
@@ -69,7 +80,7 @@ module Coder
       def probe(workspace_name:)
         @probed << workspace_name
         state = @verdicts.fetch(workspace_name, @default)
-        Coder::HealthCheck::Result.new(
+        Coder::Infrastructure::HealthCheck::Result.new(
           state:  state,
           reason: "fake #{state}",
           load:   @verdicts.dig(:loads, workspace_name)
@@ -85,15 +96,15 @@ module Coder
       @session     = OpenStruct.new(id: "sess-1")
     end
 
-    def build_allocator(workspace_service:, lock_service: Coder::LockService.new(@integration),
+    def build_allocator(workspace_service:, lock_service: Coder::Infrastructure::LockService.new(@integration),
                         health_check: FakeHealthCheck.new, quarantine_service: nil)
-      Coder::Allocator.new(
+      Coder::Core::Allocator.new(
         integration:        @integration,
-        terminal_session:   @session,
+        holder:             Coder::Holder.session(@session.id),
         workspace_service:  workspace_service,
         lock_service:       lock_service,
         health_check:       health_check,
-        quarantine_service: quarantine_service || Coder::QuarantineService.new(@integration)
+        quarantine_service: quarantine_service || Coder::Infrastructure::QuarantineService.new(@integration)
       )
     end
 
@@ -171,8 +182,8 @@ module Coder
           "latest_build" => { "transition" => "start", "job" => { "status" => "succeeded" } } }
       ])
 
-      Coder::LockService.new(@integration).acquire(
-        workspace_name: "aixle-prod-1", workspace_id: "u1", terminal_session_id: "sess-OTHER"
+      Coder::Infrastructure::LockService.new(@integration).acquire(
+        workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.session("sess-OTHER")
       )
 
       allocator = build_allocator(workspace_service: ws)
@@ -188,8 +199,8 @@ module Coder
       ])
 
       @integration.update!(settings: @integration.settings.merge("default_template" => "tpl-x"))
-      Coder::LockService.new(@integration).acquire(
-        workspace_name: "aixle-prod-1", workspace_id: "u1", terminal_session_id: "sess-OTHER"
+      Coder::Infrastructure::LockService.new(@integration).acquire(
+        workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.session("sess-OTHER")
       )
 
       allocator = build_allocator(workspace_service: ws)
@@ -222,7 +233,7 @@ module Coder
       ws = FakeWorkspaceService.new(workspaces: [])
       @integration.update!(settings: (@integration.settings || {}).merge("default_template" => nil))
 
-      error = assert_raises(Coder::Allocator::ExhaustedError) do
+      error = assert_raises(Coder::Errors::ExhaustedError) do
         build_allocator(workspace_service: ws).allocate
       end
       assert_match(/the token's Coder account owns no workspaces matching prefix "aixle-prod"/, error.message)
@@ -242,7 +253,7 @@ module Coder
       assert_nil @integration.integration_data.find_by(key: "coder:workspace_lock:alice-dev")
 
       ws.workspaces = [ theirs ]
-      error = assert_raises(Coder::Allocator::ExhaustedError) do
+      error = assert_raises(Coder::Errors::ExhaustedError) do
         build_allocator(workspace_service: ws).allocate
       end
       assert_match(/\Athe token's Coder account owns no workspaces; /, error.message)
@@ -255,11 +266,11 @@ module Coder
         workspaces:     [ running("aixle-prod-1", "u1") ],
         create_failure: "create_workspace failed: create_workspace failed: HTTP 403 — Forbidden."
       )
-      Coder::LockService.new(@integration).acquire(
-        workspace_name: "aixle-prod-1", workspace_id: "u1", terminal_session_id: "sess-OTHER"
+      Coder::Infrastructure::LockService.new(@integration).acquire(
+        workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.session("sess-OTHER")
       )
 
-      error = assert_raises(Coder::Allocator::ExhaustedError) do
+      error = assert_raises(Coder::Errors::ExhaustedError) do
         build_allocator(workspace_service: ws).allocate
       end
 
@@ -276,11 +287,11 @@ module Coder
         { "id" => "u2", "name" => "aixle-prod-2",
           "latest_build" => { "transition" => "start", "job" => { "status" => "succeeded" } } }
       ])
-      lock_service = Coder::LockService.new(@integration)
-      lock_service.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", terminal_session_id: "sess-OTHER")
-      lock_service.acquire(workspace_name: "aixle-prod-2", workspace_id: "u2", terminal_session_id: "sess-OTHER")
+      lock_service = Coder::Infrastructure::LockService.new(@integration)
+      lock_service.acquire(workspace_name: "aixle-prod-1", workspace_id: "u1", holder: Coder::Holder.session("sess-OTHER"))
+      lock_service.acquire(workspace_name: "aixle-prod-2", workspace_id: "u2", holder: Coder::Holder.session("sess-OTHER"))
 
-      error = assert_raises(Coder::Allocator::ExhaustedError) do
+      error = assert_raises(Coder::Errors::ExhaustedError) do
         build_allocator(workspace_service: ws).allocate
       end
       assert_match(/none of the 2 workspaces in the pool could be allocated/, error.message)
@@ -296,7 +307,7 @@ module Coder
         failing_start_ids: [ "u1" ]
       )
 
-      error = assert_raises(Coder::Allocator::ExhaustedError) do
+      error = assert_raises(Coder::Errors::ExhaustedError) do
         build_allocator(workspace_service: ws).allocate
       end
       assert_match(/1 failed to start: aixle-prod-1 \(build \(start\) failed: HTTP 500 spot capacity unavailable\)/,
@@ -323,14 +334,14 @@ module Coder
       result = build_allocator(workspace_service: ws, health_check: health).allocate
 
       assert_equal "aixle-prod-2", result[:workspace_name]
-      assert Coder::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
+      assert Coder::Infrastructure::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
       assert_nil @integration.integration_data.find_by(key: "coder:workspace_lock:aixle-prod-1"),
                  "a workspace that failed its probe must not stay locked"
     end
 
     test "skips a quarantined workspace without probing it" do
       ws = FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1"), running("aixle-prod-2", "u2") ])
-      Coder::QuarantineService.new(@integration).quarantine(workspace_name: "aixle-prod-1", reason: "load 84")
+      Coder::Infrastructure::QuarantineService.new(@integration).quarantine(workspace_name: "aixle-prod-1", reason: "load 84")
       health = FakeHealthCheck.new
 
       result = build_allocator(workspace_service: ws, health_check: health).allocate
@@ -374,8 +385,8 @@ module Coder
 
       assert_equal "aixle-prod-2", result[:workspace_name], "expected the lower-load box"
       assert_match(/no healthy workspace was available/, result[:health_warning])
-      assert Coder::LockService.new(@integration).held_by_session?(
-        workspace_name: "aixle-prod-2", terminal_session_id: @session.id
+      assert Coder::Infrastructure::LockService.new(@integration).held_by?(
+        workspace_name: "aixle-prod-2", holder: Coder::Holder.session(@session.id)
       )
     end
 
@@ -387,7 +398,7 @@ module Coder
 
       assert_equal "aixle-prod-1", result[:workspace_name]
       assert_nil result[:health_warning]
-      assert_not Coder::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
+      assert_not Coder::Infrastructure::QuarantineService.new(@integration).quarantined?(workspace_name: "aixle-prod-1")
     end
 
     test "prefers creating a workspace over reusing an unhealthy one" do
@@ -403,7 +414,7 @@ module Coder
 
     test "a successful probe clears a stale quarantine row" do
       ws = FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1") ])
-      quarantine = Coder::QuarantineService.new(@integration)
+      quarantine = Coder::Infrastructure::QuarantineService.new(@integration)
       quarantine.quarantine(workspace_name: "aixle-prod-1", reason: "old", minutes: -1)
 
       build_allocator(workspace_service: ws).allocate
@@ -415,20 +426,20 @@ module Coder
     test "ExhaustedError explains the unhealthy candidates it could not fall back to" do
       ws = FakeWorkspaceService.new(workspaces: [ running("aixle-prod-1", "u1") ])
       health = FakeHealthCheck.new({ "aixle-prod-1" => :sick })
-      lock_service = Coder::LockService.new(@integration)
+      lock_service = Coder::Infrastructure::LockService.new(@integration)
 
       allocator = build_allocator(workspace_service: ws, health_check: health, lock_service: lock_service)
 
       # The probe releases the lock; another session grabs it before the
       # fallback can, so there is genuinely nothing left to hand over.
       lock_service.define_singleton_method(:acquire) do |**kwargs|
-        raise Coder::LockService::LockNotAcquired, "taken" if @seen_once
+        raise Coder::Errors::LockNotAcquired, "taken" if @seen_once
 
         @seen_once = true
         super(**kwargs)
       end
 
-      error = assert_raises(Coder::Allocator::ExhaustedError) { allocator.allocate }
+      error = assert_raises(Coder::Errors::ExhaustedError) { allocator.allocate }
       assert_match(/unhealthy and unlockable: aixle-prod-1/, error.message)
     end
 

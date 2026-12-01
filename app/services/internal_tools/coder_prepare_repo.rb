@@ -43,7 +43,7 @@ module InternalTools
                          "sha, so a test run cannot report green for the wrong revision. Resolved in that order " \
                          "(branch, tag, commit) and checked out with --force, discarding local edits. Omit to " \
                          "leave the clone on the repository's default branch. A ref that exists nowhere on " \
-                         "origin fails the job with exit_code #{Coder::RepoBootstrap::REF_NOT_FOUND_EXIT_CODE}."
+                         "origin fails the job with exit_code #{Coder::Errors::REF_NOT_FOUND_EXIT_CODE}."
           }
         }
       })
@@ -57,29 +57,21 @@ module InternalTools
       workspace_name = params[:workspace_name].to_s
       return error("workspace_name is required") if workspace_name.empty?
 
-      lock_service = Coder::LockService.new(coder_integration)
-      unless lock_service.held_by_session?(workspace_name: workspace_name, terminal_session_id: session.id)
-        return error("session does not hold the lock for workspace #{workspace_name}")
-      end
-
-      lock_service.touch(workspace_name: workspace_name, terminal_session_id: session.id)
-
-      repository = resolve_repository
-      return error(no_repository_message) if repository.nil?
-
-      started = Coder::RepoBootstrap.new(coder_integration).prepare(
+      started = Coder::Interface.prepare_repo!(
+        integration:    coder_integration,
+        holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,
-        repository:     repository,
         session:        session,
         path:           params[:path].presence,
         ref:            params[:ref].presence
-      )
+      ) { resolve_repository }
+      return error(no_repository_message) if started.nil?
 
       success(started.merge(next_step: next_step_for(started)).to_json)
-    rescue Concerns::CoderResolver::NotConfiguredError => e
+    rescue Concerns::CoderResolver::NotConfiguredError, Coder::Errors::OperationError => e
       error(e.message)
-    rescue Coder::RepoBootstrap::Error,
-           Coder::SshRunner::CommandError,
+    rescue Coder::Errors::RepoBootstrapError,
+           Coder::Errors::CommandError,
            Github::TokenService::ConfigurationError,
            Github::TokenService::AuthenticationError => e
       error("coder_prepare_repo: #{e.message}")
@@ -94,7 +86,7 @@ module InternalTools
       return base if started[:ref].blank?
 
       "#{base}. Its `result` reports head_sha (the commit #{started[:ref]} resolved to), ref_type and worktree; " \
-        "exit_code #{Coder::RepoBootstrap::REF_NOT_FOUND_EXIT_CODE} means the ref does not exist on origin"
+        "exit_code #{Coder::Errors::REF_NOT_FOUND_EXIT_CODE} means the ref does not exist on origin"
     end
 
     def repositories
