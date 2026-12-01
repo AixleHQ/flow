@@ -27,11 +27,12 @@ class Integration < ApplicationRecord
   belongs_to :azure_devops_installation, optional: true
   # App mode only: the Forge installation whose pushed token this connection uses.
   belongs_to :bitbucket_installation, optional: true
-  # The keys from runners are restrictive until the Coder adapter decides what
-  # disconnecting does to its runners (DESIGN.md §15 task 17). Until then a
-  # removal is refused with a model error, not an InvalidForeignKey. Declared
-  # before the dependents below, so the refusal comes before they are destroyed.
-  has_many :runners, dependent: :restrict_with_error
+  # A runner that is not deleted keeps its integration: the removal is refused with a
+  # model error, not an InvalidForeignKey. Declared before the dependents below, so the
+  # refusal comes before they are destroyed. A deleted runner does not: see
+  # `release_deleted_runners` (docs/design/agent-runtimes/runner-coder.md §12).
+  has_many :runners, -> { not_deleted }, dependent: :restrict_with_error
+  before_destroy :release_deleted_runners, if: :coder?
   has_many :repositories, dependent: :destroy
   has_many :aws_oidc_roles, dependent: :destroy
   # Each GitLab repository has a hook in GitLab that would outlive it. Collected
@@ -372,6 +373,28 @@ class Integration < ApplicationRecord
   end
 
   private
+
+  # The removal clears the reference of the deleted runners, whose rows are kept for their
+  # sessions' history, one row at a time (`Runner#release_integration!`). It is refused while
+  # one of them has an environment that is not `gone`, or a `gone` one that still has a hold
+  # (a workspace locked late): the teardown and the sweep delete the workspace through this
+  # integration.
+  def release_deleted_runners
+    deleted = Runner.deleted.where(integration_id: id)
+    # A `gone` environment can still have a hold: an allocate that was in flight when it ended
+    # locks its workspace late, and the reconciler's sweep deletes that workspace through this
+    # integration. The hold rows go with the integration, so the removal waits for the sweep.
+    environments = RunnerEnvironment.where(runner_id: deleted.select(:id))
+    waiting = environments.not_gone.or(environments.where(id: Coder::Interface.environment_holder_ids(self)))
+    if waiting.exists?
+      names = deleted.where(id: waiting.select(:runner_id)).order(:name).pluck(:name)
+      errors.add(:base, "Deleted #{'runner'.pluralize(names.size)} #{names.map { |name| "\"#{name}\"" }.to_sentence} " \
+                        "still #{names.one? ? 'has' : 'have'} environments that are not removed yet. Their workspaces are deleted " \
+                        "through this integration: try again once they are gone.")
+      throw :abort
+    end
+    deleted.find_each(&:release_integration!)
+  end
 
   # One AWS OIDC integration per project, and never company-wide: its issuer names
   # one project (docs/design/aws-oidc-integration.md §5.1).

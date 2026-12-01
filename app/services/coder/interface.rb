@@ -26,6 +26,9 @@ module Coder
     def delete(integration:, holder:) = Core::Allocator.new(integration: integration, holder: holder).delete
     def workspace_status(integration:, holder:, workspace_name:) = Core::Allocator.new(integration: integration, holder: holder).workspace_status(workspace_name)
 
+    # The ids of the environment holders that hold a workspace through the integration.
+    def environment_holder_ids(integration) = Infrastructure::LockService.new(integration).environment_holder_ids
+
     # -- What a holder does on a workspace it holds (Core::Commands) ------------------
 
     def exec!(...) = Core::Commands.exec!(...)
