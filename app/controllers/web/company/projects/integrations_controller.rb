@@ -109,9 +109,8 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
                          alert: "Only a company admin can remove a company-wide integration"
     end
 
-    # A Coder integration that runners provision through is kept
-    # (`dependent: :restrict_with_error`) until task 17 of the runners design
-    # decides what disconnecting does to them.
+    # A Coder integration is kept while a runner that is not deleted uses it, and while
+    # a deleted runner still has an environment that is not gone (Integration).
     unless integration.destroy
       return redirect_to company_project_integrations_path(current_project),
                          alert: integration.errors.full_messages.to_sentence

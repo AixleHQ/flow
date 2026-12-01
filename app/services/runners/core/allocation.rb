@@ -16,6 +16,7 @@ module Runners
     #   Runners::Core::Allocation.stop_first?(environment)                           # whether the cleanup sends `container.stop`
     #   Runners::Core::Allocation.sweep_abandoned!                                   # environments of sessions whose cleanup will never run
     #   Runners::Core::Allocation.scan_contact!(session)                              # the dead-container scan's contact check
+    #   Runners::Core::Allocation.reconcile!                                          # the minutely pass over the environments the platform made
     #
     # An environment is held through runner_environments.current_session_id, set
     # under the environment's row lock, with a unique index, so two sessions never
@@ -36,6 +37,9 @@ module Runners
     # credentials.
     module Allocation
       CONTACT_LOST_MESSAGE = "Runner environment lost contact for 15 minutes."
+      # A `gone` environment is looked at for a hold left on its machine (a workspace locked
+      # by an allocate that was still in flight when it ended) for this long.
+      SWEEP_WINDOW = 1.day
 
       module_function
 
@@ -148,6 +152,67 @@ module Runners
         adapter.let_go!(session) if session.runner.retired?
         :failed
       end
+
+      # The minutely pass over the environments the platform made (runner-coder.md §11),
+      # which no session advances any more. Each step is idempotent, and one that raises is
+      # logged and does not stop the others:
+      #
+      # 1. an environment past its build timeout whose session no longer retries fails
+      #    (`Adapter#advance!` applies the timeout rule);
+      # 2. a `failed` one begins its teardown (`Adapter#fail!`);
+      # 3. a `tearing_down` one is deleted again (`Adapter#teardown!`, which ends it when the
+      #    machine is gone);
+      # 4. a `gone` one is asked once more, for a hold left on its machine, which the adapter
+      #    deletes before it lets the hold go.
+      #
+      # Steps 3 and 4 start or retry at most `Settings.runners.max_teardowns_per_run`
+      # deletions, shared. The teardown a session's own cleanup starts is not counted, and
+      # an answer of `:gone` for a `gone` one (nothing held) costs nothing.
+      #
+      # Answers how many of each were done.
+      def reconcile!(now: Time.current)
+        Infrastructure::Store::Transactions.none_open!("Core::Allocation.reconcile!")
+        counts = { timed_out: 0, failed: 0, retried: 0, swept: 0, errors: 0 }
+        budget = Settings.runners.max_teardowns_per_run.to_i
+
+        each_reconciled(RunnerEnvironment.platform_made.build_overdue(now).without_live_holder, counts) do |environment, adapter|
+          adapter.advance!(environment, now: now)
+        rescue Errors::ProvisionError
+          counts[:timed_out] += 1
+        end
+        each_reconciled(RunnerEnvironment.platform_made.failed, counts) do |environment, adapter|
+          adapter.fail!(environment, environment.state_reason)
+          counts[:failed] += 1
+        end
+        each_reconciled(RunnerEnvironment.platform_made.tearing_down.order(:updated_at, :id), counts, until_spent: -> { budget <= 0 }) do |environment, adapter|
+          budget -= 1
+          # The one attempted longest ago goes first, so a delete Coder keeps refusing cannot starve the others.
+          environment.touch
+          adapter.teardown!(environment)
+          counts[:retried] += 1
+        end
+        swept = RunnerEnvironment.platform_made.gone.where(RunnerEnvironment.arel_table[:updated_at].gteq(now - SWEEP_WINDOW))
+        each_reconciled(swept, counts, until_spent: -> { budget <= 0 }) do |environment, adapter|
+          next if adapter.teardown!(environment) == :gone
+
+          budget -= 1
+          counts[:swept] += 1
+        end
+        counts
+      end
+
+      def each_reconciled(scope, counts, until_spent: -> { false })
+        scope.includes(:runner).to_a.each do |environment|
+          break if until_spent.call
+
+          yield environment, Adapter.for(environment.runner)
+        rescue StandardError => e
+          counts[:errors] += 1
+          Rails.logger.error("[Runners::Core::Allocation] reconcile of environment #{environment.id}: #{e.class}: #{e.message}")
+          Sentry.capture_exception(e, extra: { runner_environment_id: environment.id })
+        end
+      end
+      private_class_method :each_reconciled
 
       # -- The start path's steps ---------------------------------------------------
 
