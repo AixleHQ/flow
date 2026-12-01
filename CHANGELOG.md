@@ -31,6 +31,24 @@ governance, community health — carry none.
 
 ### Added
 - **Tasks**: the **Analytics** tab of a board task has a **Tools** section: the platform tools its agents called, with calls, failures and duration, in total and for each workflow and step. Only calls from this release on are counted, and only the tool name and the counts are kept, never the arguments or the result.
+
+### Changed
+- Runners: the platform now recommends `aixle-runner` 0.6.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.6.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.6.1) by their SHA-256. It fixes two volume bugs: after a Docker restart the runner no longer reports `volume_not_owned` and drops the workspace and cache volumes ([#915](https://github.com/AixleHQ/flow/pull/915)), and a machine that unregisters itself removes its workspace and cache volumes ([#918](https://github.com/AixleHQ/flow/pull/918)). Machines update themselves unless they opted out; the Docker variant does not update itself.
+- **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.
+- **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
+- **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
+- **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
+
+### Removed
+- **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
+
+### Fixed
+- **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
+- **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
+
+## [1.22.0] - 2026-12-01
+
+### Added
 - **Sign-in & onboarding**: the hosted product publishes its list of subprocessors at `/legal/subprocessors`, the page Section 7.3 of the Data Processing Addendum points to. It is public, listed on `/legal` and linked from the legal pages' footer.
 - **Profile**: the personal MCP server serves its four guides (setting up a project, building a workflow, writing a step, publishing a template) as skills, `skill://setup-project/SKILL.md` and so on, which your agent loads when a task calls for one. Claude Code also lists them as commands (`/flow:setup-project`), and Codex reads them as resources. The server's instructions point the agent at these skills rather than at prompts, which it cannot run.
 - **Profile**: three personal MCP commands that fetch live data with your access before your agent starts: `debug_run` loads a run's steps, errors and the failing step's log and asks why it failed (`/flow:debug_run 4821` in Claude Code), `review_workflow` loads a workflow and its validation and asks for a review, with changes proposed as a draft, and `my_tasks` lists the board tasks assigned to you and asks what to pick up next. Codex does not show prompts, so the commands are not available there.

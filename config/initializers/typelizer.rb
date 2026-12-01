@@ -89,7 +89,8 @@ module TypelizerModelPlugin
 end
 
 Typelizer.configure do |config|
-  config.output_dir = Rails.root.join("app/frontend/types/generated")
+  # bin/typelizer-check generates into a scratch directory to compare with the committed files.
+  config.output_dir = Pathname.new(ENV.fetch("TYPELIZER_OUTPUT_DIR") { Rails.root.join("app/frontend/types/generated") })
   config.types_import_path = "@/types/generated"
   config.null_strategy = :nullable
   config.comments = true

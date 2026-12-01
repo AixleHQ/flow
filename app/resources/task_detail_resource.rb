@@ -49,19 +49,8 @@ class TaskDetailResource < BoardTaskResource
   end
 
   # The pull requests linked to this task: the ones agents opened through the
-  # pull_request_* tools and the ones a trigger reached. Links without a
-  # repository and number are skipped. A state is left out: the platform
-  # does not track one.
-  typelize "Array<{ id: number; repository: string | null; number: string | null; title: string | null; url: string | null; key: string | null; openedBy: string; workflowName: string | null }>"
-  attribute :pull_requests do |task|
-    task.external_resources.where(kind: ExternalResource::PULL_REQUEST).order(:created_at, :id).filter_map do |link|
-      data = link.data.to_h
-      # Links a trigger wrote before repository and number were stored have nothing to show.
-      next if data["repository"].blank? || data["number"].blank?
-
-      { id: link.id, repository: data["repository"], number: data["number"], title: data["title"], url: link.url,
-        key: link.key, opened_by: data["opened_by"].presence || PullRequests::TaskLink::TRIGGER,
-        workflow_name: data["workflow_name"] }
-    end
-  end
+  # pull_request_* tools and the ones a trigger reached. A state is left out: the
+  # platform does not track one.
+  many :pull_requests, resource: ExternalResourceResource,
+                       source: proc { external_resources.listed_pull_requests.order(:created_at, :id) }
 end
