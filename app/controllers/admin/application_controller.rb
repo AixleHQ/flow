@@ -51,6 +51,14 @@ module Admin
       params[:per_page] || 20
     end
 
+    # An operator has no page in /admin (Admin::UsersController#scoped_resource), so
+    # a field naming one shows their name instead of a link to a missing page.
+    def authorized_action?(resource, action)
+      return false if resource.is_a?(User) && resource.super_admin?
+
+      super
+    end
+
     # administrate-field-jsonb edits a jsonb column as JSON text, and a String
     # assigned to a jsonb column is stored as a JSON string rather than parsed: an
     # object became a string of itself on the first save, and every later save

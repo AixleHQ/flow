@@ -4,7 +4,7 @@ A **trigger** answers one question: *when should a workflow run start?* A **gate
 answers the opposite: *what must hold before a started run is allowed to proceed?*
 Triggers start runs; gates defer them. Aixle
 Flow funnels every source — a card moving columns, a timer, a Slack message,
-an inbound webhook, a manual click — through one pipeline:
+an email, an inbound webhook, a manual click — through one pipeline:
 
 ```
 event  →  normalize  →  dedup  →  match a trigger  →  start a WorkflowRun
@@ -37,11 +37,12 @@ shared path (`WorkflowService.start`). A `trigger_dispatches` ledger records
 | **Inbound webhook** | an external system POSTs to the endpoint | the workflow's Triggers, or the project's Triggers page |
 | **Task tracker event** | an issue is created, moves to a status (a column on the tracker's board), is assigned, or gets a comment | the workflow's Triggers, the project's Triggers page, or *Connect a board column* on the Trackers page |
 | **Pull request event** | a review is submitted, or a comment is added, on a pull request of a connected repository | the workflow's Triggers, or the project's Triggers page ([below](#pull-request-events)) |
+| **Email** | an email reaches the address Flow gives the trigger, from a sender it lets in | the workflow's Triggers, or the project's Triggers page ([Email triggers](email-triggers.md)) |
 
 Column binding and manual are **board-native** — the task already exists.
 A column binding in `auto` mode starts its run unattended, so like the off-board
 triggers it needs auto-run on every step of its workflow.
-Schedule, chat, webhook, tracker and pull request events originate **off the board** and must therefore
+Schedule, chat, webhook, tracker, pull request and email events originate **off the board** and must therefore
 answer "what task, if any, is this run about?" — that is [`subject_policy`](#subjectpolicy).
 
 > **tip** A column starts at most one workflow (see [Board](/docs/board)). Every trigger belongs to a workflow, so a workflow declares how it launches — like `on:` in CI.
@@ -52,23 +53,24 @@ answer "what task, if any, is this run about?" — that is [`subject_policy`](#s
 every workflow in the project in one place. Each card shows:
 
 - what it waits for — the column, the chat and its filter, the tracker and the
-  status, the schedule, or the webhook's verification;
+  status, the schedule, the webhook's verification, or the email address;
 - the workflow it starts, which opens that workflow's **Triggers** tab;
 - who it runs as, and whether it is switched off.
 
 Filter by **source** — board column, chat (narrowed to the messenger, such as
-Slack), task tracker, pull request, schedule, webhook, custom event — and by
-**workflow**.
+Slack), task tracker, pull request, schedule, webhook, email, custom event — and
+by **workflow**.
 
 People who can write to the project add, edit, switch off and delete triggers
 there with the same form as the workflow's Triggers tab; a new trigger asks
 which workflow it starts, and an existing one keeps its workflow. **Trigger
 type** lists every kind. One the project cannot use yet is greyed out and says
 what to set up, and where: **Chat message** needs Slack or Microsoft Teams
-connected, **Task tracker event** a tracker that is not detached, and **Pull
-request** a repository on GitHub, GitLab, Bitbucket or Azure DevOps. A
+connected, **Task tracker event** a tracker that is not detached, **Pull
+request** a repository on GitHub, GitLab, Bitbucket or Azure DevOps, and
+**Email** an installation whose operator has set up inbound email. A
 board-column trigger has no off switch: delete it to stop it. Deleting a webhook trigger also
-turns off its URL. Viewers see the list only.
+turns off its URL, and deleting an email trigger removes its address. Viewers see the list only.
 
 A workflow can also be started by hand — the run button on a board task, **Run**
 on the workflow, or an agent through the MCP tools. Those starts have no trigger,
@@ -77,10 +79,10 @@ so they do not appear on the page.
 ## Who a trigger runs as
 
 Every trigger records its **creator** — whoever added it, not whoever later
-caused the event (the Slack sender, the webhook caller, the person who moved the
-card). The Triggers tab shows that name on the card and in the add/edit panel.
+caused the event (the Slack sender, the webhook caller, the email's sender, the
+person who moved the card). The Triggers tab shows that name on the card and in the add/edit panel.
 
-Off-board runs (schedule / Slack / webhook) belong to the creator — or to the
+Off-board runs (schedule / Slack / webhook / email) belong to the creator — or to the
 member or team the trigger was later pointed at (below) — and use *their*
 agent credentials, because nobody is at the keyboard when they fire. A trigger
 with no creator therefore cannot start one — it is skipped, and the card says so.
@@ -98,7 +100,7 @@ one.
 ### Changing who an off-board trigger runs as
 
 A company admin or the project's owner can point an existing schedule, chat,
-webhook or task tracker trigger at another project member: open it, pick the
+webhook, task tracker or email trigger at another project member: open it, pick the
 member under **Runs as**, and save. From the next run on, the trigger's runs
 belong to that member and use their agent and its limits — so when one person's
 agent hits its usage limit, switching the trigger to someone else keeps it
@@ -154,7 +156,7 @@ policy** — the single field that decides the run's board context:
 | `existing_task` | attaches to the task from context | an existing card | column binding, manual |
 | `none` | runs with no card | nothing (`board_task_id` is null) | a scheduled background job |
 | `create_task` | creates a card first, then runs on it | a fresh card | a schedule/Slack/webhook that should appear on the board |
-| `find_or_create_task` | reuses the card linked to the tracker issue or pull request, or creates and links one | the issue's or pull request's card | every tracker event about one issue landing on one card |
+| `find_or_create_task` | reuses the card linked to the tracker issue, pull request or email thread, or creates and links one | the issue's, pull request's or thread's card | every tracker event about one issue, or every email of one thread, landing on one card |
 
 A scheduled trigger therefore **starts a workflow, not a task** by default
 (`subject_policy: none`) — a project-level run you'll find under Workflow Runs,
@@ -171,12 +173,16 @@ matching events:
 ```
 Slack:   text contains "ship it"   (in the trigger's channel)
 Webhook: ref = refs/heads/main AND   repository.name = my-app
+Email:   email.subject contains "invoice"
 ```
 
 Filters are stored as `filter_predicate`. Each condition compares one field of
 the event data with an operator — `eq`, `ne`, `contains`, `not_contains`,
 `starts_with`, `ends_with`, `gt`, `gte`, `lt`, `lte`, `present`, `blank`, `in`,
 `includes` or `regex` — and the conditions are AND-ed.
+
+An email trigger's filter sees the email's subject, sender, `+tag` and flags,
+not its text: the fields are listed on [Email triggers](email-triggers.md#filters).
 
 > **info** A chat trigger listens in exactly one channel, chosen from the channels connected to your company, and its filter cannot name a channel or any other place. A channel is connected by posting a one-time code in it. How, and what a text condition is compared with, is on the [Slack](/docs/slack) and [Microsoft Teams](/docs/teams) pages.
 
@@ -379,7 +385,8 @@ body. Slack endpoints also answer the `url_verification` handshake automatically
 ## Idempotency & guards
 
 - **Ingestion dedup** — a re-delivered webhook (same delivery id) is accepted
-  with `2xx` but processed once (`received_webhooks` unique index).
+  with `2xx` but processed once (`received_webhooks` unique index). An email
+  delivered twice to one address (same `Message-ID`) is taken once.
 - **Dispatch dedup** — the `trigger_dispatches` ledger suppresses a duplicate
   launch for the same `(event, trigger)`.
 - **Cooldown** — `cooldown_seconds` is a minimum gap between two runs of one
@@ -413,7 +420,7 @@ recovers from a crash, so a restart never drops a trigger.
 | Table | Role |
 | ----- | ---- |
 | `trigger_events` | the normalized event envelope + audit/replay log; also the transactional **outbox** (`relay_state`) |
-| `trigger_bindings` | off-board standing triggers (schedule / Slack / webhook) |
+| `trigger_bindings` | off-board standing triggers (schedule / Slack / webhook / email) |
 | `trigger_dispatches` | audit + idempotency ledger (`event → trigger → run`) |
 | `webhook_endpoints` | a registered inbound source (slug, provider, verification, secret) |
 | `received_webhooks` | raw inbound deliveries + idempotency store |

@@ -39,6 +39,22 @@ class PersonalMCPTriggersTest < ActionDispatch::IntegrationTest
                              event_type: "chat.message", **attrs)
   end
 
+  test "create_workflow_trigger gives an email trigger its address and sender settings" do
+    body = call_tool("create_workflow_trigger", { project_id: @project.id, workflow_id: @workflow.id, kind: "email",
+                                                  name: "Intake", subject_column_id: @column.id,
+                                                  email: { sender_policy: "members" } })
+
+    assert_not error?(body), text(body)
+    trigger = payload(body)
+    assert_equal [ "email", "find_or_create_task" ], trigger.values_at("kind", "subject_policy")
+    assert_match(/\A[a-z2-7]{16}@in\.flow\.test\z/, trigger.dig("email_inbox", "address"))
+
+    updated = call_tool("update_workflow_trigger", { project_id: @project.id, workflow_id: @workflow.id, kind: "email",
+                                                     trigger_id: trigger["id"], email: { sender_policy: "anyone", sender_name: "Desk" } })
+    assert_not error?(updated), text(updated)
+    assert_equal [ "anyone", "Desk" ], payload(updated)["email_inbox"].values_at("sender_policy", "sender_name")
+  end
+
   test "list_workflow_triggers reports column and event triggers together" do
     column_trigger!
     event_trigger!(name: "standup")

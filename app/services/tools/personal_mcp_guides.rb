@@ -449,7 +449,7 @@ module Tools
             `mcp_server_ids`, `depends_on_step_ids`, and the workflow's `base_*`
             lists): an update REPLACES the list, so read the current value first.
           - The off-board trigger kinds (chat, schedule, webhook, event, tracker,
-            pull_request) fire with nobody watching, so every step must have
+            pull_request, email) fire with nobody watching, so every step must have
             `allow_non_interactive` set.
             A trigger whose workflow still has a human-gated step is rejected on
             save, and the error names the steps.
@@ -509,7 +509,7 @@ module Tools
           - `depends_on_step_ids` builds the DAG: a step runs after every step it
             depends on. A step can't be deleted while others depend on it.
           - `allow_non_interactive` lets the step run unattended. Every step needs it
-            before a chat / schedule / webhook / tracker / pull_request trigger can be attached to
+            before a chat / schedule / webhook / tracker / pull_request / email trigger can be attached to
             the workflow.
           - Each of those id lists is REPLACED wholesale by an update — read the
             current value with `get_workflow_step` before changing one.

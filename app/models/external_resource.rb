@@ -7,6 +7,7 @@
 class ExternalResource < ApplicationRecord
   TRACKER_ISSUE = "tracker_issue"
   PULL_REQUEST = "pull_request"
+  EMAIL_THREAD = "email_thread"
 
   belongs_to :board_task
 

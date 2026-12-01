@@ -26,6 +26,7 @@ module Tools
       Entry.new(tag: :board, label: "Board management", ui_visible: true),
       Entry.new(tag: :tracker, label: "Task trackers", ui_visible: true),
       Entry.new(tag: :chat, label: "Chat (Slack and Teams)", ui_visible: true),
+      Entry.new(tag: :email, label: "Email", ui_visible: true),
       Entry.new(tag: :coder, label: "Coder", ui_visible: true),
       Entry.new(tag: :github_identity, label: "GitHub as a user", ui_visible: true),
       Entry.new(tag: :gitlab_identity, label: "GitLab as a user", ui_visible: true),

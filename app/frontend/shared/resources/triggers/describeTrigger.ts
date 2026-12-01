@@ -15,6 +15,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   pull_request: 'Pull request',
   schedule: 'Schedule',
   webhook: 'Webhook',
+  email: 'Email',
   event: 'Custom event',
 };
 
@@ -69,6 +70,7 @@ export function triggerTitle(t: Trigger): string {
   }
   if (source === 'pull_request') return pullRequestTitle(t);
   if (source === 'event') return `Event ${t.event_type}`;
+  if (source === 'email') return 'Incoming email';
   return 'Incoming webhook';
 }
 
@@ -113,7 +115,7 @@ function pullRequestTitle(t: Trigger): string {
 // Off-board triggers fire unattended, so the run belongs to — and uses the
 // credentials of — whoever added the trigger. A column trigger's run belongs to
 // the person the card puts on it, so its creator is shown as provenance only.
-const OFF_BOARD_SOURCES = new Set(['chat', 'schedule', 'webhook', 'event', 'tracker', 'pull_request']);
+const OFF_BOARD_SOURCES = new Set(['chat', 'schedule', 'webhook', 'email', 'event', 'tracker', 'pull_request']);
 
 export function creatorLabel(t: Trigger): string {
   const name = t.created_by?.name;
@@ -167,6 +169,10 @@ export function triggerMeta(
   }
   if (source === 'chat') {
     return `${chatLabel(t)} · ${t.chat_channel ? channelName(t.chat_channel) : 'no channel'}`;
+  }
+  if (source === 'email') {
+    const address = t.email_inbox?.address ?? 'no address';
+    return t.email_inbox?.replies_paused ? `${address} · replies paused` : address;
   }
   const pred = t.filter_predicate ?? {};
   const keys = Object.keys(pred);

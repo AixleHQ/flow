@@ -123,10 +123,16 @@ describe('Projects/Sessions/SessionsRunsPage', () => {
     expect(screen.getByText('Refactor onboarding status chips')).toBeInTheDocument();
     expect(screen.getByText('Weekly GA report')).toBeInTheDocument();
     // The kind is stated on the row rather than left to the reader to infer;
-    // the sub-line reads "#id · kind [· n/m steps]".
+    // the sub-line reads "#id · kind [· n/m sessions]".
     expect(screen.getByText(/#2009.*Standalone session/)).toBeInTheDocument();
-    expect(screen.getByText(/#1443.*Run.*1\/1 steps/)).toBeInTheDocument();
+    expect(screen.getByText(/#1443.*Run.*1\/1 session/)).toBeInTheDocument();
     expect(screen.getByText('2 entries')).toBeInTheDocument();
+  });
+
+  it('labels the run counter as sessions', () => {
+    renderWith(seed({ entries: [buildRunEntry({ stepsCompleted: 2, stepsTotal: 3 })] }));
+
+    expect(screen.getByText(/#1443.*Run.*2\/3 sessions/)).toBeInTheDocument();
   });
 
   it("keeps a run's sessions folded under it until the row is expanded", async () => {

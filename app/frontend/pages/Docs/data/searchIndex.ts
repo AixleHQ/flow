@@ -208,7 +208,13 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'triggers-and-gates',
     title: 'Triggers and Gates',
     section: 'User guide',
-    desc: "How workflows start and pause: triggers (column, manual, schedule, chat, webhook, tracker) vs gates (CI checks); the project's Triggers page; subject_policy; the webhook start API.",
+    desc: "How workflows start and pause: triggers (column, manual, schedule, chat, webhook, tracker, pull request, email) vs gates (CI checks); the project's Triggers page; subject_policy; the webhook start API.",
+  },
+  {
+    slug: 'email-triggers',
+    title: 'Email triggers',
+    section: 'User guide',
+    desc: 'Start a workflow by sending an email to the address Flow gives a trigger: who can send and authenticated senders, filters, one card per thread, what the run receives, replies with email_reply and email_read_thread, failure emails, Recent emails and why an email was dropped, limits, and receiving email on a self-hosted installation.',
   },
   {
     slug: 'integrations',

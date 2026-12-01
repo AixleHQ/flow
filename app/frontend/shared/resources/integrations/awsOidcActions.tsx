@@ -115,7 +115,7 @@ export const confirmAwsOidcRoleDelete = (projectId: number, role: AwsOidcRole) =
     title: 'Delete role',
     children: (
       <Text size="sm">
-        Delete <b>{role.name}</b>? Workflows and steps that use it lose it. The role in AWS is not changed.
+        Delete <b>{role.name}</b>? Workflows and sessions that use it lose it. The role in AWS is not changed.
       </Text>
     ),
     labels: { confirm: 'Delete', cancel: 'Cancel' },

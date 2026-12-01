@@ -77,6 +77,18 @@ workflows:
       - name: session_scan_dead_containers_activity
         task_queue: aixle_ruby
 
+  - name: inbound_email_workflow
+    owner: aixle_ruby
+    activities:
+      - name: email_triggers_drain_inbound_activity
+        task_queue: aixle_ruby
+
+  - name: email_retention_workflow
+    owner: aixle_ruby
+    activities:
+      - name: email_triggers_sweep_activity
+        task_queue: aixle_ruby
+
   - name: dismissed_asset_cleanup_workflow
     owner: aixle_ruby
     activities:
