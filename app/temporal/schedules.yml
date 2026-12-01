@@ -74,8 +74,12 @@ schedules:
   # Each live runner's health status from its machines (Runners::Interface.check_health!,
   # DESIGN.md §2.5): connected, degraded or unreachable, with the reason. Every
   # minute, so the status may lag a machine's state by up to a minute. It
-  # reads the machines' last heartbeat and calls nothing outbound. Nothing
-  # else sets the status, and a launch's refusal does not read it.
+  # reads the machines' last heartbeat; a `coder` runner's check asks Coder to verify its
+  # integration's token, at most every five minutes. Nothing else sets the status, and a
+  # launch's refusal does not read it. The same run then reconciles the environments the
+  # platform made (Runners::Interface.reconcile!): it fails one that outlived its build
+  # timeout under a session that no longer retries, begins the teardown of a failed one,
+  # retries the deletion of one that is `tearing_down` and sweeps the holds of `gone` ones.
   # SKIP overlap: a slow pass must not be joined by the next one applying the
   # same statuses.
   - workflow: runner_health_check_workflow

@@ -523,5 +523,5 @@ The source column names the decision by its content: "Alex" is a review decision
 - **The `host` execution mode** (row 20), Kubernetes (row 19) and the relay rows 24 to 27: out of scope, as the task says.
 - **To check in 17d on staging:** the quota error's status and body (in general terms: no workspace names, ids or hostnames), and the workspace-status fields of `GET /workspaces/{id}` for a stopped and a reclaimed workspace.
 - **To check in 17c:** the dead-container scan's selection (a never-heard booting environment is not silent, §15), and that `machine-install.sh` runs on a fresh VM with no earlier service.
-- **To check in 17d:** that the container-workflow worker image has the `coder` CLI.
+- **Checked in 17d:** the container-workflow worker image has the `coder` CLI: it is the application image (`Dockerfile`, `CODER_CLI_VERSION`), which the Temporal worker runs, and `Coder::Infrastructure::SshRunner` runs it from there.
 - **To check in 17d on staging:** the template's Docker daemon, disk and image pruning (DESIGN.md §12.5's three questions).

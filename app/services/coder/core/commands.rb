@@ -18,14 +18,20 @@ module Coder
       class << self
         # Runs `command` on the workspace and returns the runner's result hash
         # (`exit_code`, `stdout`, `stderr`, `truncated`, ...). With `detach: true`
-        # it starts the command detached and returns the job handle.
-        def exec!(integration:, holder:, workspace_name:, command:, timeout: nil, detach: false)
+        # it starts the command detached and returns the job handle. `stdin_data` is
+        # written to the command's standard input (a script a runner pipes to `sh`); a
+        # detached command takes its input from the job's own channel, so the two do not
+        # combine.
+        def exec!(integration:, holder:, workspace_name:, command:, timeout: nil, detach: false, stdin_data: nil)
+          raise ArgumentError, "a detached command takes no stdin_data" if detach && stdin_data
           hold!(integration, holder, workspace_name)
 
           runner = Coder::Infrastructure::SshRunner.new(integration)
           return runner.exec_detached(workspace_name: workspace_name, command: command) if detach
 
-          runner.exec(workspace_name: workspace_name, command: command, timeout: timeout)
+          options = { workspace_name: workspace_name, command: command, timeout: timeout }
+          options[:stdin_data] = stdin_data if stdin_data
+          runner.exec(**options)
         end
 
         # The state of a detached job started by `exec!`.

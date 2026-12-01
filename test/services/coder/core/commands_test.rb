@@ -66,6 +66,19 @@ module Coder
       assert_equal [ [ :exec, { workspace_name: "ws-1", command: "true", timeout: 5 } ] ], @runner.calls
     end
 
+    test "exec! passes the standard input to the command, and refuses it for a detached one" do
+      hold
+
+      with_runner do
+        Coder::Core::Commands.exec!(integration: @integration, holder: @holder, workspace_name: "ws-1", command: "sh -s", stdin_data: "echo hi")
+        assert_raises(ArgumentError) do
+          Coder::Core::Commands.exec!(integration: @integration, holder: @holder, workspace_name: "ws-1", command: "sh", detach: true, stdin_data: "x")
+        end
+      end
+
+      assert_equal [ [ :exec, { workspace_name: "ws-1", command: "sh -s", timeout: nil, stdin_data: "echo hi" } ] ], @runner.calls
+    end
+
     test "exec! with detach starts the command detached" do
       hold
 

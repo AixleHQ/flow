@@ -737,6 +737,17 @@ runners:
   # integration hands over a machine (`boot_started_at`), not before: a session
   # waiting for the integration's capacity waits with no time limit.
   bootstrap_timeout: 900
+  # How long the install of `aixle-runner` on a workspace the platform made may run,
+  # in seconds (runner-coder.md §8.2). It is well under the container phase's 300 s
+  # `start_to_close_timeout`, so the outcome is known before the activity can be cut
+  # off. A call that outlives it fails the environment: there is no second install.
+  install_timeout: 120
+  # How many workspace deletions the reconciler (Runners::Interface.reconcile!) may
+  # start or retry in one pass, for its own retries and its sweep of the holds of
+  # `gone` environments (runner-coder.md §11). The deletion a session's own cleanup
+  # starts is not counted. A provider outage that fails every build at once must not
+  # empty a pool in a single sweep.
+  max_teardowns_per_run: 3
   # The cap on an op of a sweep that reads every session in turn (the dead
   # container, quota and no-output scans), in seconds: a machine that does not
   # answer reads as unknown, never as dead or idle, and costs the sweep no more.

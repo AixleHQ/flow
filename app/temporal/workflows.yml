@@ -118,6 +118,8 @@ workflows:
     activities:
       - name: runner_health_check_activity
         task_queue: aixle_ruby
+      - name: runner_health_reconcile_activity
+        task_queue: aixle_ruby
 
   - name: membership_invitation_reminder_workflow
     owner: aixle_ruby
