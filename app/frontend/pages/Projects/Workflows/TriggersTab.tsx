@@ -6,6 +6,7 @@ import {
   IconClock,
   IconColumns,
   IconGitPullRequest,
+  IconMail,
   IconMessage,
   IconTicket,
   IconWebhook,
@@ -33,6 +34,7 @@ const KIND_ICONS: Record<TriggerKind, typeof IconBolt> = {
   schedule: IconClock,
   chat: IconMessage,
   webhook: IconWebhook,
+  email: IconMail,
   tracker: IconTicket,
   pull_request: IconGitPullRequest,
 };
@@ -44,6 +46,8 @@ interface TriggersTabProps {
   trackers?: TrackerOption[];
   repositories?: TriggerRepository[];
   chatProviders?: ChatProviderOption[];
+  emailTriggersAvailable?: boolean;
+  projectName?: string | null;
   readOnly: boolean;
 }
 
@@ -54,6 +58,8 @@ export function TriggersTab({
   trackers = [],
   repositories = [],
   chatProviders = [],
+  emailTriggersAvailable = false,
+  projectName = null,
   readOnly,
 }: TriggersTabProps) {
   const [triggers, setTriggers] = useState<Trigger[]>([]);
@@ -152,6 +158,7 @@ export function TriggersTab({
   };
 
   const isEmpty = !loading && triggers.length === 0;
+  const kindOptions = triggerKindOptions(projectId, { trackers, repositories, chatProviders, emailTriggersAvailable });
 
   return (
     <div style={{ position: 'relative', display: 'flex', height: '100%' }}>
@@ -170,8 +177,8 @@ export function TriggersTab({
           Triggers <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>— how this workflow launches</span>
         </div>
         <div style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 20 }}>
-          Any enabled trigger can start a run. Off-board triggers (Slack, webhook, tracker, pull request) decide what
-          task the run is about via <strong style={{ color: 'var(--text-2)' }}>subject</strong>.
+          Any enabled trigger can start a run. Off-board triggers (Slack, webhook, email, tracker, pull request) decide
+          what task the run is about via <strong style={{ color: 'var(--text-2)' }}>subject</strong>.
         </div>
 
         {loading ? (
@@ -205,7 +212,7 @@ export function TriggersTab({
             </div>
             {!readOnly && (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, textAlign: 'left' }}>
-                {triggerKindOptions(projectId, { trackers, repositories, chatProviders }).map((opt) => {
+                {kindOptions.map((opt) => {
                   const Icon = KIND_ICONS[opt.kind];
                   const blocked = opt.blocker !== null;
                   return (
@@ -262,11 +269,17 @@ export function TriggersTab({
                         </div>
                         {opt.blocker && (
                           <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 6, lineHeight: 1.5 }}>
-                            {opt.blocker.action} on the{' '}
-                            <Anchor component={Link} href={opt.blocker.href} fz={12}>
-                              {opt.blocker.page}
-                            </Anchor>{' '}
-                            page.
+                            {opt.blocker.page && opt.blocker.href ? (
+                              <>
+                                {opt.blocker.action} on the{' '}
+                                <Anchor component={Link} href={opt.blocker.href} fz={12}>
+                                  {opt.blocker.page}
+                                </Anchor>{' '}
+                                page.
+                              </>
+                            ) : (
+                              opt.blocker.action
+                            )}
                           </div>
                         )}
                       </div>
@@ -299,6 +312,8 @@ export function TriggersTab({
           trackers={trackers}
           repositories={repositories}
           chatProviders={chatProviders}
+          emailTriggersAvailable={emailTriggersAvailable}
+          projectName={projectName}
           runAs={runAs}
           editing={editingTrigger}
           defaultKind={defaultKind}

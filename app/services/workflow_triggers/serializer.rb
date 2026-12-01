@@ -5,7 +5,7 @@ module WorkflowTriggers
   # MCP and the project's Triggers page all describe the same trigger the same
   # way. Two record kinds behind one shape:
   #   column                                      → ColumnWorkflowBinding
-  #   chat / schedule / webhook / event / tracker / pull_request → TriggerBinding
+  #   chat / schedule / webhook / event / tracker / pull_request / email → TriggerBinding
   class Serializer
     def self.kind(event_type)
       case event_type
@@ -14,6 +14,7 @@ module WorkflowTriggers
       when /\Awebhook\./ then "webhook"
       when /\Atracker\./ then "tracker"
       when /\Apull_request\./ then "pull_request"
+      when TriggerBinding::EMAIL_EVENT_TYPE then "email"
       else "event"
       end
     end
@@ -60,7 +61,7 @@ module WorkflowTriggers
       {
         id: binding.id,
         kind: self.class.kind(binding.event_type),
-        # What starts the run, for grouping: board, chat, schedule, webhook, tracker, pull_request or event.
+        # What starts the run, for grouping: board, chat, schedule, webhook, tracker, pull_request, email or event.
         source: self.class.kind(binding.event_type),
         chat_provider: binding.chat_provider,
         # The one channel a chat trigger listens to; nil means it needs one.
@@ -83,11 +84,20 @@ module WorkflowTriggers
         copy_attachments: binding.copy_attachments,
         verification_strategy: endpoint&.verification_strategy&.to_s,
         webhook_url: endpoint && self.class.webhook_url(endpoint.slug),
+        email_inbox: binding.email? ? email_inbox(binding.email_inbox) : nil,
         created_by: creator(binding.created_by),
         run_as_team: binding.run_as_team && { id: binding.run_as_team.id, name: binding.run_as_team.name },
         enabled: binding.enabled,
         **workflow(binding.workflow)
       }
+    end
+
+    def email_inbox(inbox)
+      return nil unless inbox
+
+      { id: inbox.id, address: inbox.address, sender_policy: inbox.sender_policy.to_s,
+        allowed_senders: Array(inbox.allowed_senders), sender_name: inbox.sender_name,
+        replies_paused: inbox.replies_paused? }
     end
 
     private

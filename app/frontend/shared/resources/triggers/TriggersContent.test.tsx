@@ -5,6 +5,7 @@ import { buildChatChannel } from 'test/factories/chatChannel';
 import {
   buildChatActionTrigger,
   buildChatTrigger,
+  buildEmailTrigger,
   buildPullRequestTrigger,
   buildTriggerRepository,
 } from 'test/factories/trigger';
@@ -164,6 +165,42 @@ describe('TriggersContent', () => {
 
     expect(screen.getAllByRole('article')).toHaveLength(1);
     expect(screen.getByText('1 of 4')).toBeInTheDocument();
+  });
+
+  it('files email triggers under Email, with the address each listens on', async () => {
+    const intake = buildEmailTrigger({
+      workflow_id: 3,
+      workflow_name: 'Intake',
+      created_by: { id: 1, name: 'Ida Ferris' },
+    });
+    installFetch([...triggers, intake]);
+    render();
+
+    const card = await screen.findByRole('article', { name: 'Deck review' });
+    expect(within(card).getByText('k7f3q9m2xa4tb8wd@in.flow.example.com')).toBeInTheDocument();
+    expect(within(card).getByText('Runs as Ida Ferris')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Filter by source' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Email' }));
+
+    expect(screen.getAllByRole('article').map((a) => a.getAttribute('aria-label'))).toEqual(['Deck review']);
+    expect(screen.getByText('1 of 4')).toBeInTheDocument();
+  });
+
+  it('offers an email trigger in the form once the deployment receives email', async () => {
+    installFetch();
+    renderPage(
+      <TriggersContent projectId={7} workflows={workflows} columns={[]} trackers={[]} emailTriggersAvailable />,
+    );
+    await screen.findByRole('article', { name: 'Task enters "Backlog"' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add trigger' }));
+    await userEvent.click(screen.getByDisplayValue('Task enters column'));
+    await userEvent.click(await screen.findByRole('option', { name: 'Email' }));
+
+    expect(
+      screen.getByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
+    ).toBeInTheDocument();
   });
 
   it('switches a trigger off through its own workflow, and has no switch on a column trigger', async () => {

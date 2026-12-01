@@ -87,6 +87,7 @@ class FullyWiredUserScenario
     create(:trigger_event, actor: @user, event_type: "webhook.deploy", source: "webhook", project: @project,
                            company: @company)
     WebhookEndpoint.create_for_trigger!(project: @project, created_by: @user)
+    create(:email_inbox, project: @project, created_by: @user)
     TemplateInstall.create!(project: @project, installed_by: @user, namespace: "aixle", slug: "starter", version: 1,
                             commit_sha: "abc123", package_digest: "digest", idempotency_key: "install-1")
 

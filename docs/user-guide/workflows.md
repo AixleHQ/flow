@@ -141,8 +141,9 @@ A `WorkflowRun` can be triggered by:
 - a column binding (auto or manual),
 - the **Run workflow** button on a task,
 - the workflow's "Run" button outside the board,
-- a schedule, a Slack or Teams message, an inbound webhook, an event in a
-  connected tracker, or a review or comment on a pull request,
+- a schedule, a Slack or Teams message, an email to the trigger's address, an
+  inbound webhook, an event in a connected tracker, or a review or comment on a
+  pull request,
 - the API (`POST /company/:company_slug/projects/:project_id/workflow_runs`).
 
 > All of these flow through one event pipeline, and each off-board trigger carries a `subject_policy` deciding whether the run gets a board task. See [Triggers and Gates](triggers-and-gates.md) for the full model — including why a CI **gate** is not a trigger.

@@ -40,55 +40,19 @@ module PullRequests
     # going would work the same branch at the same time — whichever of the
     # workflow's triggers it came through: one review reaches a review trigger
     # and, with its line comments, a comment trigger. What is skipped here is
-    # taken up when the run ends (FollowUpRun). Locks the workflow and pull
-    # request, so two events arriving together agree on which one starts.
+    # taken up when the run ends (FollowUpRun).
     def run_in_progress?(binding, event)
       return false unless binding&.pull_request_event? && event?(event)
 
-      lock_runs!(binding.workflow_id, event.subject)
-      active_runs(binding.workflow_id, event.subject).exists?
+      Triggers::SubjectRuns.in_progress?(workflow_id: binding.workflow_id, source: EventPipeline::SOURCE, subject: event.subject)
     end
 
     # The events skipped while `run` worked on the pull request, as one more run
     # for the latest of them: the run may have read the pull request before they
     # arrived. Returns the dispatch to fire, or nil.
     def follow_up_dispatch(run, subject)
-      ActiveRecord::Base.transaction do
-        lock_runs!(run.workflow_id, subject)
-        next if active_runs(run.workflow_id, subject).exists?
-
-        skipped = skipped_while(run, subject).order(:updated_at, :id).to_a
-        latest = skipped.pop
-        next unless latest
-
-        skipped.each { |dispatch| dispatch.update!(detail: { "reason" => COALESCED, "into" => latest.id }) }
-        latest.update!(status: "matched", detail: { "follows_run" => run.id, "events" => skipped.size + 1 })
-        latest
-      end
-    end
-
-    def active_runs(workflow_id, subject)
-      TriggerDispatch.joins(:trigger_event, :workflow_run)
-                     .where(status: "started", trigger_events: { subject: subject, source: EventPipeline::SOURCE },
-                            workflow_runs: { workflow_id: workflow_id })
-                     .merge(WorkflowRun.active)
-    end
-
-    # Skipped once the run's first session started (else since it was created).
-    # What arrived before, the agent reads with the rest of the pull request: a
-    # review and its line comments land within a second, and a follow-up run for
-    # them would only repeat the work. A dispatch skipped again after a follow-up
-    # lost a race is re-stamped, so the run that beat it takes it up.
-    def skipped_while(run, subject)
-      TriggerDispatch.joins(:trigger_event, :trigger_binding)
-                     .where(status: "skipped", trigger_events: { subject: subject, source: EventPipeline::SOURCE },
-                            trigger_bindings: { workflow_id: run.workflow_id })
-                     .where("trigger_dispatches.detail ->> 'reason' = ?", SKIP_IN_PROGRESS)
-                     .where(trigger_dispatches: { updated_at: (run.execution_started_at || run.created_at).. })
-    end
-
-    def lock_runs!(workflow_id, subject)
-      advisory_lock!("pull-request-runs:#{workflow_id}:#{subject}")
+      Triggers::SubjectRuns.follow_up_dispatch(run, source: EventPipeline::SOURCE, subject: subject,
+                                                    skip_reason: SKIP_IN_PROGRESS, coalesced: COALESCED)
     end
 
     # The active task in the binding's project this pull request is about: one

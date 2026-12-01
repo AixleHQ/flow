@@ -89,6 +89,7 @@ interface Props {
   // Not `repositories`: that deferred prop is the step pickers' list.
   triggerRepositories?: TriggerRepository[];
   chatProviders?: ChatProviderOption[];
+  emailTriggersAvailable?: boolean;
   /** Data-flow issues of the saved workflow; absent from a server that predates the check. */
   issues?: WorkflowIssue[];
   draft?: OpenDraft | null;
@@ -130,6 +131,7 @@ const BuilderPage = () => {
     trackers,
     triggerRepositories,
     chatProviders,
+    emailTriggersAvailable,
     issues: initialIssues,
     draft: openDraft = null,
     draftOf = null,
@@ -751,6 +753,8 @@ const BuilderPage = () => {
               trackers={trackers ?? []}
               repositories={triggerRepositories ?? []}
               chatProviders={chatProviders ?? []}
+              emailTriggersAvailable={emailTriggersAvailable ?? false}
+              projectName={project.name}
               readOnly={readOnly}
             />
           )}

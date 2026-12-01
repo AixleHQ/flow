@@ -39,8 +39,8 @@ class Web::DocsController < Web::ApplicationController
              agent-capabilities repositories ai-builder
              people-and-access project-teams signing-in secrets templates analytics company-workspace examples
              user-guide prompt-guide quick-start agents runtimes runners tools mcp board workflows
-             triggers-and-gates integrations github gitlab bitbucket azure-devops jira linear youtrack trackers slack teams coder
-             aws
+             triggers-and-gates email-triggers integrations github gitlab bitbucket azure-devops jira linear youtrack
+             trackers slack teams coder aws
              configuration configuring-sso reference cli-ref
              api-guide config-schema user-guide-outline changelog-product-areas].freeze
 
