@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-01
+
 ### Added
 - **Sign-in & onboarding**: the hosted product publishes its list of subprocessors at `/legal/subprocessors`, the page Section 7.3 of the Data Processing Addendum points to. It is public, listed on `/legal` and linked from the legal pages' footer.
 - **Profile**: the personal MCP server serves its four guides (setting up a project, building a workflow, writing a step, publishing a template) as skills, `skill://setup-project/SKILL.md` and so on, which your agent loads when a task calls for one. Claude Code also lists them as commands (`/flow:setup-project`), and Codex reads them as resources. The server's instructions point the agent at these skills rather than at prompts, which it cannot run.
@@ -1927,7 +1929,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.21.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.22.0...develop
+[1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/AixleHQ/flow/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/AixleHQ/flow/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/AixleHQ/flow/compare/v1.18.0...v1.19.0
