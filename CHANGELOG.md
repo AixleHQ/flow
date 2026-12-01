@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Tasks**: the **Analytics** tab of a board task has a **Tools** section: the platform tools its agents called, with calls, failures and duration, in total and for each workflow and step. Only calls from this release on are counted, and only the tool name and the counts are kept, never the arguments or the result.
+
 ### Changed
 - Runners: the platform now recommends `aixle-runner` 0.6.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.6.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.6.1) by their SHA-256. It fixes two volume bugs: after a Docker restart the runner no longer reports `volume_not_owned` and drops the workspace and cache volumes ([#915](https://github.com/AixleHQ/flow/pull/915)), and a machine that unregisters itself removes its workspace and cache volumes ([#918](https://github.com/AixleHQ/flow/pull/918)). Machines update themselves unless they opted out; the Docker variant does not update itself.
 - **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.

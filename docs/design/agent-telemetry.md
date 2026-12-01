@@ -10,6 +10,9 @@ to `POST /api/v1/internal/usage_statistics`. There each batch must prove its ses
 the `terminal_session_token` resource attribute plus `terminal_session_key`
 (`UsageStatistics::SessionKey`) — before anything is read.
 
+This stream carries no tool count. The calls to the platform's own tools are counted at
+the MCP endpoint instead (`SessionToolStats::Recorder`, `docs/design/session-tool-usage-analytics.md`).
+
 A runner session reaches the same collector through its runner's callback proxy: its OTLP
 endpoint is the proxy's `otel` route on 127.0.0.1 (`Runners::Proxy`, `v1/` logs, metrics
 and traces), which checks no key, so the session key in the batch is the only proof, as for
