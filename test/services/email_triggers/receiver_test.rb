@@ -13,7 +13,7 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
     @project = create(:project, company: company, owner: @user)
     @workflow = create(:workflow, scope: @project)
     @column = create(:board_column, board: create(:board, project: @project))
-    @inbox = create(:email_inbox, project: @project, created_by: @user, address_prefix: "deck review")
+    @inbox = create(:email_inbox, project: @project, created_by: @user)
     @binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
                                         event_type: "email.received", email_inbox: @inbox,
                                         subject_policy: "find_or_create_task", subject_column: @column)
@@ -91,7 +91,7 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
 
   test "what the guards stop is recorded with its reason and starts nothing" do
     WorkflowService.expects(:enqueue).never
-    own = create(:email_inbox, project: @project, address_prefix: "other")
+    own = create(:email_inbox, project: @project)
     cases = {
       "spam" => [ raw_email(to: @inbox.address), PASSING.merge("spam" => "FAIL") ],
       "virus" => [ raw_email(to: @inbox.address), PASSING.merge("virus" => "FAIL") ],

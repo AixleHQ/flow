@@ -51,7 +51,7 @@ export const buildTriggerRepository = (overrides: Partial<TriggerRepository> = {
 
 export const buildEmailInbox = (overrides: Partial<EmailInbox> = {}): EmailInbox => ({
   id: 12,
-  address: 'deck-review-k7f3q9m2xa@in.flow.example.com',
+  address: 'k7f3q9m2xa4tb8wd@in.flow.example.com',
   sender_policy: 'anyone',
   allowed_senders: [],
   sender_name: null,
@@ -79,7 +79,7 @@ export const buildTriggerEmail = (overrides: Partial<TriggerEmail> = {}): Trigge
   id: 301,
   direction: 'in',
   from: 'alice@example.com',
-  to: ['deck-review-k7f3q9m2xa@in.flow.example.com'],
+  to: ['k7f3q9m2xa4tb8wd@in.flow.example.com'],
   subject: 'Review the Q3 deck',
   status: 'accepted',
   drop_reason: null,

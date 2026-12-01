@@ -2,18 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { buildTriggerEmail } from 'test/factories/trigger';
 
-import { addressPrefixError, emailFilterPredicate, emailOutcome, isSenderEntry } from './emailTrigger';
+import { emailFilterPredicate, emailOutcome, isSenderEntry } from './emailTrigger';
 
 describe('emailTrigger', () => {
-  it('takes a prefix of up to 24 lowercase letters, digits and dashes, or none', () => {
-    expect(addressPrefixError('')).toBeNull();
-    expect(addressPrefixError('q3-deck-review')).toBeNull();
-    expect(addressPrefixError('a'.repeat(24))).toBeNull();
-    expect(addressPrefixError('a'.repeat(25))).toBe('Use up to 24 lowercase letters, digits and dashes');
-    expect(addressPrefixError('deck review')).not.toBeNull();
-    expect(addressPrefixError('Deck')).not.toBeNull();
-  });
-
   it('takes an address or an @domain as a sender', () => {
     expect(isSenderEntry('alice@example.com')).toBe(true);
     expect(isSenderEntry('@example.com')).toBe(true);

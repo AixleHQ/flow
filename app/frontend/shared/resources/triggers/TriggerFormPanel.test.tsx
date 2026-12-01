@@ -1774,7 +1774,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
   describe('email kind', () => {
     const triggerPath = '/api/v1/projects/7/workflows/3/triggers/51';
     const emailsPath = `${triggerPath}/emails`;
-    const address = 'deck-review-k7f3q9m2xa@in.flow.example.com';
+    const address = 'k7f3q9m2xa4tb8wd@in.flow.example.com';
 
     it('is listed but cannot be picked while the deployment receives no email, and says who can set it up', async () => {
       const { unmount } = renderPage(<TriggerFormPanel {...baseProps()} />);
@@ -1791,7 +1791,9 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       await userEvent.click(screen.getByDisplayValue('Task enters column'));
       await userEvent.click(await screen.findByRole('option', { name: 'Email' }));
 
-      expect(screen.getByRole('textbox', { name: 'Address prefix' })).toBeInTheDocument();
+      expect(
+        screen.getByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
+      ).toBeInTheDocument();
       expect(screen.getByText('Runs as')).toBeInTheDocument();
     });
 
@@ -1807,7 +1809,9 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       expect(
         screen.getByText('Anyone who has the address can run this workflow and talk to its agent.'),
       ).toBeInTheDocument();
-      expect(screen.getByText('A random part is added, e.g. deck-review-k7f3q9m2xa@…')).toBeInTheDocument();
+      expect(
+        screen.getByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
+      ).toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Sender name for replies' })).toHaveAttribute('placeholder', 'Apollo');
       expect(screen.getByRole('combobox', { name: 'Card' })).toHaveValue('One card per email thread');
       expect(screen.getByRole('checkbox', { name: 'Report failures by email' })).toBeChecked();
@@ -1839,7 +1843,6 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
         'Project name',
       );
       await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Deck review');
-      await userEvent.type(screen.getByRole('textbox', { name: 'Address prefix' }), 'deck-review');
       await userEvent.click(screen.getByRole('radio', { name: 'Only these addresses and domains' }));
       await userEvent.type(
         screen.getByRole('combobox', { name: 'Allowed senders' }),
@@ -1862,7 +1865,6 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
         subject_title_template: 'Deck review request',
         status_reporting: 'failures',
         email: {
-          address_prefix: 'deck-review',
           sender_policy: 'list',
           allowed_senders: ['alice@example.com', '@partner.test'],
           sender_name: 'Design team',
@@ -1878,15 +1880,10 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       expect(onSaved).toHaveBeenCalled();
     });
 
-    it('checks the address prefix and the sender list before saving', async () => {
+    it('checks the sender list before saving', async () => {
       const fetchSpy = installFetch();
       renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'email', emailTriggersAvailable: true })} />);
       const save = screen.getByRole('button', { name: 'Add trigger' });
-
-      await userEvent.type(screen.getByRole('textbox', { name: 'Address prefix' }), 'Deck_Review');
-      expect(screen.getByText('Use up to 24 lowercase letters, digits and dashes')).toBeInTheDocument();
-      expect(save).toBeDisabled();
-      await userEvent.clear(screen.getByRole('textbox', { name: 'Address prefix' }));
       expect(save).toBeEnabled();
 
       await userEvent.click(screen.getByRole('radio', { name: 'Only these addresses and domains' }));
@@ -1942,7 +1939,9 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
 
       expect(await screen.findByText('No emails yet. Send one to the address above.')).toBeInTheDocument();
       expect(screen.getByText(address)).toBeInTheDocument();
-      expect(screen.queryByRole('textbox', { name: 'Address prefix' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
+      ).not.toBeInTheDocument();
       expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Deck review');
       expect(screen.getByRole('radio', { name: 'Only these addresses and domains' })).toBeChecked();
       expect(screen.getByRole('textbox', { name: 'Sender name for replies' })).toHaveValue('Design team');

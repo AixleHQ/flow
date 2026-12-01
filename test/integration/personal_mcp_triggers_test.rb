@@ -42,12 +42,12 @@ class PersonalMCPTriggersTest < ActionDispatch::IntegrationTest
   test "create_workflow_trigger gives an email trigger its address and sender settings" do
     body = call_tool("create_workflow_trigger", { project_id: @project.id, workflow_id: @workflow.id, kind: "email",
                                                   name: "Intake", subject_column_id: @column.id,
-                                                  email: { address_prefix: "intake", sender_policy: "members" } })
+                                                  email: { sender_policy: "members" } })
 
     assert_not error?(body), text(body)
     trigger = payload(body)
     assert_equal [ "email", "find_or_create_task" ], trigger.values_at("kind", "subject_policy")
-    assert_match(/\Aintake-[a-z2-7]{10}@in\.flow\.test\z/, trigger.dig("email_inbox", "address"))
+    assert_match(/\A[a-z2-7]{16}@in\.flow\.test\z/, trigger.dig("email_inbox", "address"))
 
     updated = call_tool("update_workflow_trigger", { project_id: @project.id, workflow_id: @workflow.id, kind: "email",
                                                      trigger_id: trigger["id"], email: { sender_policy: "anyone", sender_name: "Desk" } })

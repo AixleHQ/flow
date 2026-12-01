@@ -24,8 +24,7 @@ receive email. Its operator turns it on: see
 
 1. On the workflow's **Triggers** tab, or on the project's **Triggers** page,
    add a trigger and choose **Email** under **Trigger type**.
-2. Name the trigger. The address starts with the **Address prefix**: leave it
-   blank to take it from the name. It can be set only when the trigger is created.
+2. Name the trigger. Flow generates the address itself when you save.
 3. Choose **Who can send**. **Anyone** is the default.
 4. Add a filter if only some emails should start a run (see [Filters](#filters)).
 5. Under **Card**, choose **One card per email thread** (the default), with its
@@ -44,23 +43,22 @@ auto-run on every step of its workflow. Over MCP and the API its kind is
 An address looks like this:
 
 ```
-deck-review-k7f3q9m2xa@in.flow.aixle.com
+k7f3q9m2xa4tb8wd@in.flow.aixle.com
 ```
 
-- `deck-review` is the readable prefix, taken from the trigger's name: lowercase
-  letters, digits and hyphens, 24 characters at most.
-- `k7f3q9m2xa` is 10 random characters. Nobody can guess them, so the address
-  works like a key.
+- `k7f3q9m2xa4tb8wd` is 16 random characters that Flow generates and that no
+  other trigger has. Nobody can guess them, so the address works like a key.
+  You can't choose them.
 - `in.flow.aixle.com` is the domain of Aixle's hosted service. Another
   installation uses the domain its operator set up.
 
 Upper and lower case make no difference.
 
 **Tags.** Anything after a `+` reaches the same trigger and is passed on as
-`email.tag`: `deck-review-k7f3q9m2xa+urgent@in.flow.aixle.com` has the tag
+`email.tag`: `k7f3q9m2xa4tb8wd+urgent@in.flow.aixle.com` has the tag
 `urgent`. One address can then feed different filters.
 
-**Change address** gives the trigger a new random part. The old address stops
+**Change address** gives the trigger a new random address. The old address stops
 at once, with no grace period: emails to it, replies in old threads included,
 are dropped and reach no trigger. Use it when the address has leaked, and give
 the new one to the people who send. Deleting the trigger removes its address

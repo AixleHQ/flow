@@ -175,7 +175,9 @@ describe('Projects/Workflows/TriggersTab', () => {
 
     await userEvent.click(screen.getByText('Email'));
 
-    expect(await screen.findByRole('textbox', { name: 'Address prefix' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('Flow generates the address when the trigger is saved: random, so nobody can guess it.'),
+    ).toBeInTheDocument();
   });
 
   it('opens no form from a trigger kind the project cannot use yet', async () => {
@@ -486,7 +488,7 @@ describe('Projects/Workflows/TriggersTab', () => {
     renderPage(<TriggersTab {...baseProps()} />);
 
     const named = await screen.findByRole('article', { name: 'Deck review' });
-    expect(within(named).getByText('deck-review-k7f3q9m2xa@in.flow.example.com')).toBeInTheDocument();
+    expect(within(named).getByText('k7f3q9m2xa4tb8wd@in.flow.example.com')).toBeInTheDocument();
     expect(within(named).getByText('EMAIL.RECEIVED')).toBeInTheDocument();
     expect(within(named).getByText('Runs as Ida Ferris')).toBeInTheDocument();
     const unnamed = screen.getByRole('article', { name: 'Incoming email' });

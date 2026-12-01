@@ -3,7 +3,6 @@ import type { EmailSenderPolicy, Trigger, TriggerEmail } from './types';
 
 export interface EmailTriggerValue {
   name: string;
-  addressPrefix: string;
   senderPolicy: EmailSenderPolicy;
   allowedSenders: string[];
   senderName: string;
@@ -46,16 +45,8 @@ export function emailFilterPredicate(condition: TriggerCondition): Record<string
   return { [field]: condition.op === 'eq' ? value : { op: condition.op, value } };
 }
 
-const PREFIX_MAX_LENGTH = 24;
-const PREFIX_PATTERN = /^[a-z0-9-]+$/;
 const ADDRESS_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const DOMAIN_PATTERN = /^@[^@\s]+\.[^@\s]+$/;
-
-export function addressPrefixError(prefix: string): string | null {
-  const value = prefix.trim();
-  if (!value || (value.length <= PREFIX_MAX_LENGTH && PREFIX_PATTERN.test(value))) return null;
-  return `Use up to ${PREFIX_MAX_LENGTH} lowercase letters, digits and dashes`;
-}
 
 export const isSenderEntry = (entry: string) => ADDRESS_PATTERN.test(entry) || DOMAIN_PATTERN.test(entry);
 
@@ -71,7 +62,6 @@ export function emailValueFromTrigger(trigger: Trigger | null, defaultColumnId: 
   const inbox = trigger?.email_inbox;
   return {
     name: trigger?.name ?? '',
-    addressPrefix: '',
     senderPolicy: inbox?.sender_policy ?? 'anyone',
     allowedSenders: inbox?.allowed_senders ?? [],
     senderName: inbox?.sender_name ?? '',
@@ -101,7 +91,6 @@ export function emailTriggerPayload(value: EmailTriggerValue, isEdit: boolean): 
   } else {
     if (name) payload.name = name;
     if (senderName) email.sender_name = senderName;
-    if (value.addressPrefix.trim()) email.address_prefix = value.addressPrefix.trim();
   }
   if (value.subjectPolicy !== 'none') {
     payload.subject_column_id = value.subjectColumnId;
