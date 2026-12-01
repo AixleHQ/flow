@@ -13,8 +13,13 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-01
+
 ### Added
 - **Tasks**: the **Analytics** tab of a board task has a **Tools** section: the platform tools its agents called, with calls, failures and duration, in total and for each workflow and step. Only calls from this release on are counted, and only the tool name and the counts are kept, never the arguments or the result.
+- **Tasks**: a board task lists the pull requests its agents opened with `pull_request_create` in a **Pull requests** section of its side panel, each with its repository and number, title, link and the workflow it came from, next to those a pull request trigger linked to it. Pull requests agents opened before this release are linked to their tasks by a migration.
+- **Triggers & gates**: a workflow can start from an email. An **Email** trigger gets its own random, unguessable address on `in.flow.aixle.com`; each email thread gets one card, the run gets the email in `/workspace/assets/email.json` and its attachments as input assets, and a step given the new `email_reply` and `email_read_thread` tools answers in the thread. **Who can send** is anyone, the project's members, or a list of addresses and domains (only senders that pass DMARC count), and **Recent emails** shows what each email started or why it was dropped.
+- **Triggers & gates**: for operators, email triggers stay greyed out until `INBOUND_EMAIL_DOMAIN` is set, with mail arriving through Amazon SES (`INBOUND_EMAIL_QUEUE_URL`, `INBOUND_EMAIL_BUCKET`) or posted by your own mail server to `/webhooks/email/raw` (`INBOUND_EMAIL_INGRESS=raw`, `INBOUND_EMAIL_RAW_TOKEN`, `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`). Replies go through `MAILER_*` unless `EMAIL_REPLY_SMTP_*` is set. See `docs/reference/configuration.md`.
 
 ### Changed
 - Runners: the platform now recommends `aixle-runner` 0.6.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.6.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.6.1) by their SHA-256. It fixes two volume bugs: after a Docker restart the runner no longer reports `volume_not_owned` and drops the workspace and cache volumes ([#915](https://github.com/AixleHQ/flow/pull/915)), and a machine that unregisters itself removes its workspace and cache volumes ([#918](https://github.com/AixleHQ/flow/pull/918)). Machines update themselves unless they opted out; the Docker variant does not update itself.
@@ -29,6 +34,7 @@ governance, community health — carry none.
 ### Fixed
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
+- **Sessions & Runs**: a session that waited for a free machine on a runner no longer keeps showing "Waiting for a free machine on runner …" once it runs, or after it is cancelled or stopped while waiting. A real launch error is still shown.
 
 ## [1.22.0] - 2026-12-01
 
@@ -38,8 +44,6 @@ governance, community health — carry none.
 - **Profile**: three personal MCP commands that fetch live data with your access before your agent starts: `debug_run` loads a run's steps, errors and the failing step's log and asks why it failed (`/flow:debug_run 4821` in Claude Code), `review_workflow` loads a workflow and its validation and asks for a review, with changes proposed as a draft, and `my_tasks` lists the board tasks assigned to you and asks what to pick up next. Codex does not show prompts, so the commands are not available there.
 - **Admin**: every change an operator makes in `/admin` is recorded — what they created, changed, deleted or started (impersonations included), the fields a change touched (passwords, tokens and other secrets masked), and their sign-ins, refused ones included. Opening a page that shows a customer's data — a terminal session, a session log, tool results, credentials, config items, assets — is recorded too, and so is downloading a file from one; other pages only looked at are not. **Operator actions** in `/admin` lists it with the company each action concerns, has filters for operator, company, days and text, and is linked from each operator's and company's page. What an operator does in the app while impersonating someone is not recorded there; the impersonation itself is, and each request made while impersonating names the operator in the request log (`impersonator=`).
 - **Tasks**: a workflow step can archive a board task, or unarchive it, with the new `board_archive_task` tool. Like the other board tools it must be attached to the step or its workflow; the board's activity feed shows the archive as the agent's.
-- **Triggers & gates**: a workflow can start from an email. An **Email** trigger gets its own random, unguessable address on `in.flow.aixle.com`; each email thread gets one card, the run gets the email in `/workspace/assets/email.json` and its attachments as input assets, and a step given the new `email_reply` and `email_read_thread` tools answers in the thread. **Who can send** is anyone, the project's members, or a list of addresses and domains (only senders that pass DMARC count), and **Recent emails** shows what each email started or why it was dropped.
-- **Triggers & gates**: for operators, email triggers stay greyed out until `INBOUND_EMAIL_DOMAIN` is set, with mail arriving through Amazon SES (`INBOUND_EMAIL_QUEUE_URL`, `INBOUND_EMAIL_BUCKET`) or posted by your own mail server to `/webhooks/email/raw` (`INBOUND_EMAIL_INGRESS=raw`, `INBOUND_EMAIL_RAW_TOKEN`, `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`). Replies go through `MAILER_*` unless `EMAIL_REPLY_SMTP_*` is set. See `docs/reference/configuration.md`.
 
 ### Changed
 - **Admin**: signing in to `/admin` takes a 6-digit code from an authenticator app as well as the password, and operators sign in at `/admin/login` only: `/login` refuses them like an unknown address. An operator's codes are set up by another operator on the operator's page in `/admin` (**Authentication codes**). Operator sessions and impersonations open at the upgrade end. **After upgrading, set up the codes of the first operator from the console**, since nobody can sign in to `/admin` before that: `bin/rails admin:totp EMAIL=<operator address>`; it prints a QR code to scan. See `docs/operations/operator-accounts.md`.
@@ -1948,7 +1952,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.22.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.23.0...develop
+[1.23.0]: https://github.com/AixleHQ/flow/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/AixleHQ/flow/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/AixleHQ/flow/compare/v1.19.0...v1.20.0
