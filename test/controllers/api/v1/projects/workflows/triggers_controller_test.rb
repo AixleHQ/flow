@@ -438,13 +438,13 @@ module Api
           test "an email trigger gets its own address and the sender settings it was given" do
             post :create, params: { project_id: @project.id, workflow_id: @workflow.id, trigger: {
               kind: "email", name: "Deck intake", subject_column_id: @column.id,
-              email: { address_prefix: "decks", sender_policy: "list", allowed_senders: [ "@example.com" ], sender_name: "Deals" }
+              email: { sender_policy: "list", allowed_senders: [ "@example.com" ], sender_name: "Deals" }
             } }, as: :json
 
             assert_response :created
             assert_equal [ "email", "email", "find_or_create_task" ], json.values_at("kind", "source", "subject_policy")
             inbox = json["email_inbox"]
-            assert_match(/\Adecks-[a-z2-7]{10}@in\.flow\.test\z/, inbox["address"])
+            assert_match(/\A[a-z2-7]{16}@in\.flow\.test\z/, inbox["address"])
             assert_equal [ "list", [ "@example.com" ], "Deals", false ],
                          inbox.values_at("sender_policy", "allowed_senders", "sender_name", "replies_paused")
             assert_equal @user, EmailInbox.sole.created_by
@@ -461,7 +461,7 @@ module Api
           end
 
           test "an email trigger's senders change by edit, its address only by changing it" do
-            inbox = create(:email_inbox, project: @project, address_prefix: "decks")
+            inbox = create(:email_inbox, project: @project)
             binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
                                                event_type: "email.received", email_inbox: inbox)
             old = inbox.address
@@ -474,7 +474,7 @@ module Api
             post :rotate_email_address, params: { project_id: @project.id, workflow_id: @workflow.id, id: binding.id }, as: :json
             assert_response :success
             assert_not_equal old, json.dig("email_inbox", "address")
-            assert_match(/\Adecks-/, json.dig("email_inbox", "address"))
+            assert_match(/\A[a-z2-7]{16}@/, json.dig("email_inbox", "address"))
           end
 
           test "paused replies resume, and recent emails list what reached the address newest first" do

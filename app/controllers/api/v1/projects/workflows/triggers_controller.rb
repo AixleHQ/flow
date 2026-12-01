@@ -151,7 +151,7 @@ module Api
 
             trigger_binding_params.to_h.merge(trigger.permit(:event_type, :chat_provider, :verification_strategy, :secret).to_h)
                                   .merge(run_as_team_id: run_as_team_id)
-                                  .merge(email: trigger.fetch(:email, {}).permit(:address_prefix, :sender_policy, :sender_name,
+                                  .merge(email: trigger.fetch(:email, {}).permit(:sender_policy, :sender_name,
                                                                                   allowed_senders: []).to_h)
           end
 

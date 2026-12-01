@@ -14,7 +14,7 @@ module WorkflowTriggers
   # reconciles onto Temporal after commit) propagate to the caller.
   class Creator
     KINDS = %w[column chat schedule webhook event tracker pull_request email].freeze
-    EMAIL_KEYS = %i[address_prefix sender_policy allowed_senders sender_name].freeze
+    EMAIL_KEYS = %i[sender_policy allowed_senders sender_name].freeze
 
     BoardMissingError = Class.new(StandardError)
     UnsupportedKindError = Class.new(StandardError)
@@ -31,7 +31,7 @@ module WorkflowTriggers
     # @param attributes [Hash] the trigger's fields; column triggers read
     #   board_column_id / trigger_mode / cooldown_seconds, webhooks also read
     #   verification_strategy / secret, kind=event reads event_type, kind=email
-    #   reads `email` (address_prefix / sender_policy / allowed_senders / sender_name).
+    #   reads `email` (sender_policy / allowed_senders / sender_name).
     def initialize(project:, workflow:, user:, kind:, attributes: {})
       @project = project
       @workflow = workflow
@@ -86,11 +86,7 @@ module WorkflowTriggers
 
       ActiveRecord::Base.transaction do
         settings = @attributes[:email].to_h.symbolize_keys.slice(*EMAIL_KEYS)
-        inbox = @project.email_inboxes.create!(
-          settings.except(:address_prefix).merge(
-            created_by: @user, address_prefix: settings[:address_prefix].presence || @attributes[:name].presence || @workflow.name
-          )
-        )
+        inbox = @project.email_inboxes.create!(settings.merge(created_by: @user))
         Result.new(kind: "email", trigger: create_binding!(TriggerBinding::EMAIL_EVENT_TYPE, email_inbox: inbox))
       end
     end

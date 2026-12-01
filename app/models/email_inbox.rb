@@ -1,13 +1,12 @@
 # frozen_string_literal: true
 
 # An address an email trigger listens on: `<local_part>@<inbound domain>`
-# (docs/design/email-triggers.md §5.1). The random half of the local part is
-# the capability; changing the address issues a new one and the old stops at once.
+# (docs/design/email-triggers.md §5.1). The local part is random and is the
+# capability; changing the address issues a new one and the old stops at once.
 class EmailInbox < ApplicationRecord
   extend Enumerize
 
-  PREFIX_MAX = 24
-  RANDOM_LENGTH = 10
+  RANDOM_LENGTH = 16
   RANDOM_ALPHABET = [ *"a".."z", *"2".."7" ].freeze
   LOCAL_PART = /\A[a-z0-9]+(?:-[a-z0-9]+)*\z/
   MAX_ALLOWED_SENDERS = 200
@@ -20,15 +19,12 @@ class EmailInbox < ApplicationRecord
 
   enumerize :sender_policy, in: %i[anyone members list], default: :anyone, predicates: { prefix: true }
 
-  validates :local_part, presence: true, uniqueness: true, length: { maximum: PREFIX_MAX + RANDOM_LENGTH + 1 },
-                         format: { with: LOCAL_PART }
+  validates :local_part, presence: true, uniqueness: true, length: { maximum: 64 }, format: { with: LOCAL_PART }
   validates :sender_name, length: { maximum: 100 }
   validate :allowed_senders_well_formed
 
   before_validation :normalize_allowed_senders
   before_validation :assign_local_part, on: :create
-
-  attr_writer :address_prefix
 
   def self.find_by_address(address)
     local, domain = address.to_s.strip.downcase.split("@", 2)
@@ -43,20 +39,12 @@ class EmailInbox < ApplicationRecord
     local.include?("+") ? local.split("+", 2).last.presence : nil
   end
 
-  def self.prefix_from(text)
-    text.to_s.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-+|-+\z/, "")[0, PREFIX_MAX].to_s.sub(/-+\z/, "")
-  end
-
   def address
     "#{local_part}@#{EmailTriggers::Config.domain}"
   end
 
-  def prefix
-    local_part.to_s.sub(/-?[a-z2-7]{#{RANDOM_LENGTH}}\z/o, "")
-  end
-
   def rotate_address!
-    update!(local_part: self.class.generate_local_part(prefix))
+    update!(local_part: self.class.unused_local_part)
   end
 
   def replies_paused?
@@ -85,20 +73,17 @@ class EmailInbox < ApplicationRecord
     end
   end
 
-  def self.generate_local_part(prefix)
-    random = Array.new(RANDOM_LENGTH) { RANDOM_ALPHABET[SecureRandom.random_number(RANDOM_ALPHABET.size)] }.join
-    [ prefix_from(prefix).presence, random ].compact.join("-")
+  def self.unused_local_part
+    loop do
+      candidate = Array.new(RANDOM_LENGTH) { RANDOM_ALPHABET[SecureRandom.random_number(RANDOM_ALPHABET.size)] }.join
+      break candidate unless exists?(local_part: candidate)
+    end
   end
 
   private
 
   def assign_local_part
-    return if local_part.present?
-
-    self.local_part = loop do
-      candidate = self.class.generate_local_part(@address_prefix)
-      break candidate unless self.class.exists?(local_part: candidate)
-    end
+    self.local_part = self.class.unused_local_part if local_part.blank?
   end
 
   def listed?(address)

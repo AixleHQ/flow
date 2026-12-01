@@ -1,13 +1,7 @@
 import { Checkbox, Radio, Select, Stack, TagsInput, TextInput } from '@mantine/core';
 import type { ReactNode } from 'react';
 
-import {
-  addressPrefixError,
-  allowedSendersError,
-  EMAIL_CARD_OPTIONS,
-  SENDER_POLICY_OPTIONS,
-  type EmailTriggerValue,
-} from './emailTrigger';
+import { allowedSendersError, EMAIL_CARD_OPTIONS, SENDER_POLICY_OPTIONS, type EmailTriggerValue } from './emailTrigger';
 import type { EmailSenderPolicy } from './types';
 
 const inputStyles = {
@@ -63,16 +57,7 @@ export function EmailTriggerFields({ value, onChange, columns, isEdit, submitted
         address
       ) : (
         <div style={{ marginBottom: 12 }}>
-          <FieldLabel>Address prefix</FieldLabel>
-          <TextInput
-            aria-label="Address prefix"
-            placeholder="Taken from the name if left blank"
-            value={value.addressPrefix}
-            onChange={(e) => set({ addressPrefix: e.currentTarget.value })}
-            error={addressPrefixError(value.addressPrefix)}
-            styles={inputStyles}
-          />
-          <Hint>A random part is added, e.g. deck-review-k7f3q9m2xa@…</Hint>
+          <Hint>Flow generates the address when the trigger is saved: random, so nobody can guess it.</Hint>
         </div>
       )}
 

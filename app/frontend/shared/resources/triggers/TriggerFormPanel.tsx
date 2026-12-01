@@ -41,7 +41,6 @@ import { ConditionFields } from './ConditionFields';
 import { CHAT_PROVIDER_LABELS } from './describeTrigger';
 import { EmailAddressField, RecentEmails } from './EmailInbox';
 import {
-  addressPrefixError,
   allowedSendersError,
   EMAIL_FILTER_FIELDS,
   emailFilterPredicate,
@@ -288,9 +287,7 @@ export function TriggerFormPanel({
   const buttonClick = kind === 'chat' && chatEvent === CHAT_ACTION_EVENT;
   const actionIdMissing = buttonClick && !chatAction.actionId.trim();
   const slackMissing = buttonClick && !isEdit && !chatProviders.some((p) => p.key === 'slack');
-  const emailInvalid =
-    kind === 'email' &&
-    Boolean((!isEdit && addressPrefixError(emailValue.addressPrefix)) || allowedSendersError(emailValue, false));
+  const emailInvalid = kind === 'email' && Boolean(allowedSendersError(emailValue, false));
   const emailSendersMissing = kind === 'email' && Boolean(allowedSendersError(emailValue, true));
   const cannotSubmit = (kind === 'schedule' && !cronDesc.ok) || slackMissing || emailInvalid;
 

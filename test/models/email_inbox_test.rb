@@ -9,24 +9,24 @@ class EmailInboxTest < ActiveSupport::TestCase
     @project = create(:project, company: company, owner: @user)
   end
 
-  test "an address is a readable prefix and ten random characters on the inbound domain" do
-    inbox = create(:email_inbox, project: @project, address_prefix: "Deck Review: Q3!")
+  test "an address is sixteen random characters on the inbound domain, different for every inbox" do
+    inbox = create(:email_inbox, project: @project)
 
-    assert_match(/\Adeck-review-q3-[a-z2-7]{10}@in\.flow\.test\z/, inbox.address)
-    assert_equal "deck-review-q3", inbox.prefix
+    assert_match(/\A[a-z2-7]{16}@in\.flow\.test\z/, inbox.address)
+    assert_not_equal inbox.local_part, create(:email_inbox, project: @project).local_part
     assert_equal inbox, EmailInbox.find_by_address(inbox.address.sub("@", "+urgent@").upcase)
     assert_equal "urgent", EmailInbox.tag_of(inbox.address.sub("@", "+urgent@"))
     assert_nil EmailInbox.find_by_address(inbox.address.sub("in.flow.test", "elsewhere.test"))
   end
 
-  test "changing the address keeps the prefix and retires the old one at once" do
-    inbox = create(:email_inbox, project: @project, address_prefix: "intake")
+  test "changing the address retires the old one at once" do
+    inbox = create(:email_inbox, project: @project)
     old = inbox.address
 
     inbox.rotate_address!
 
+    assert_match(/\A[a-z2-7]{16}@/, inbox.address)
     assert_not_equal old, inbox.address
-    assert_equal "intake", inbox.prefix
     assert_nil EmailInbox.find_by_address(old)
   end
 

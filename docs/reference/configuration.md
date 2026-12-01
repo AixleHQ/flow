@@ -516,7 +516,7 @@ domain to Flow, exactly as it arrived:
 POST https://<host>/webhooks/email/raw
 Authorization: Bearer <INBOUND_EMAIL_RAW_TOKEN>
 Content-Type: message/rfc822
-X-Envelope-To: deck-review-k7f3q9m2xa@in.flow.example.com
+X-Envelope-To: k7f3q9m2xa4tb8wd@in.flow.example.com
 
 <the message>
 ```

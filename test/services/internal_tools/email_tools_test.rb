@@ -11,7 +11,7 @@ class InternalTools::EmailToolsTest < ActiveSupport::TestCase
     company = create(:company)
     @user = create(:user, company: company)
     @project = create(:project, company: company, owner: @user, name: "Deals")
-    @inbox = create(:email_inbox, project: @project, address_prefix: "deals")
+    @inbox = create(:email_inbox, project: @project)
     @email = create(:email_message, email_inbox: @inbox, message_id: "root@example.com", from_address: "ada@example.com",
                                     to_addresses: [ @inbox.address, "bob@example.com" ], cc_addresses: [ "cy@example.com" ],
                                     subject: "Review the deck")
