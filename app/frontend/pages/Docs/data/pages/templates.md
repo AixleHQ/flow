@@ -53,8 +53,10 @@ own:
   MCP servers page.
 - **Triggers** — every trigger is installed **inactive**, so nothing fires
   before the setup is done. Press **Activate** when you are ready. A trigger that
-  runs unattended (schedule, Slack, webhook) still needs auto-run enabled on
-  every step, and the checklist tells you which steps are missing it.
+  runs unattended (schedule, Slack, webhook, email) still needs auto-run enabled on
+  every step, and the checklist tells you which steps are missing it. An email
+  trigger gets a new address of its own. Its sender list is not copied: a trigger
+  that only listed senders comes in as **Project members**.
 
 You can come back to the checklist at any time; items completed elsewhere are
 ticked off the next time you open it.

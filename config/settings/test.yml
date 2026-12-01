@@ -47,3 +47,12 @@ feature_flags:
 # enqueued.
 runners:
   op_poll_interval: 0
+
+# Email triggers are on in the suite; tests of the unconfigured path clear the domain.
+inbound_email:
+  domain: "in.flow.test"
+  ingress: "ses"
+  queue_url: "https://sqs.us-east-1.amazonaws.com/111122223333/inbound-email-test"
+  bucket: "inbound-email-test"
+  raw_token: "raw-ingress-test-token"
+  trusted_authserv_id: "mx.flow.test"

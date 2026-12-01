@@ -226,7 +226,7 @@ export function BaseResourcesTab({
                 supersededByInherit: false,
                 emptyHint: workflow.inheritAllProjectResources
                   ? 'All project repositories — select to narrow'
-                  : 'None added — steps get code only from their own selection',
+                  : 'None added — sessions get code only from their own selection',
               },
             ] as const
           ).map(({ label, placeholder, data, value, onChange, isEmpty, supersededByInherit, emptyHint }) => (
@@ -266,7 +266,7 @@ export function BaseResourcesTab({
             <Field
               label="AWS roles"
               isEmpty={baseAwsOidcRoleIds.length === 0}
-              emptyHint="None added — steps can attach their own"
+              emptyHint="None added — sessions can attach their own"
             >
               <MultiSelect
                 data={awsOidcRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountId})` }))}
@@ -293,7 +293,7 @@ export function BaseResourcesTab({
             <Field
               label="Integrations"
               isEmpty={baseIntegrationIds.length === 0}
-              emptyHint="None added — steps can attach their own"
+              emptyHint="None added — sessions can attach their own"
             >
               <MultiSelect
                 data={integrations.map((i) => ({ value: String(i.id), label: integrationLabel(i) }))}

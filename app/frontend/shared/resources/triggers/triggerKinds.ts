@@ -7,15 +7,17 @@ import {
 import { isAttached, type TrackerOption } from './trackerTrigger';
 import type { ChatProviderOption, TriggerRepository } from './types';
 
-export type TriggerKind = 'column' | 'schedule' | 'chat' | 'webhook' | 'tracker' | 'pull_request';
+export type TriggerKind = 'column' | 'schedule' | 'chat' | 'webhook' | 'email' | 'tracker' | 'pull_request';
 
+// No page when the fix is a deployment setting, which no page in the app changes.
 export interface TriggerKindBlocker {
   action: string;
-  page: string;
-  href: string;
+  page?: string;
+  href?: string;
 }
 
-export const blockerText = (blocker: TriggerKindBlocker) => `${blocker.action} on the ${blocker.page} page.`;
+export const blockerText = (blocker: TriggerKindBlocker) =>
+  blocker.page ? `${blocker.action} on the ${blocker.page} page.` : blocker.action;
 
 export interface TriggerKindOption {
   kind: TriggerKind;
@@ -28,13 +30,14 @@ interface ProjectSources {
   trackers: TrackerOption[];
   repositories: TriggerRepository[];
   chatProviders: ChatProviderOption[];
+  emailTriggersAvailable?: boolean;
 }
 
 // Every kind is listed, so people see what a trigger can listen to; the ones the project
 // cannot use yet carry what to connect, and where.
 export function triggerKindOptions(
   projectId: number,
-  { trackers, repositories, chatProviders }: ProjectSources,
+  { trackers, repositories, chatProviders, emailTriggersAvailable = false }: ProjectSources,
 ): TriggerKindOption[] {
   return [
     {
@@ -62,6 +65,16 @@ export function triggerKindOptions(
       label: 'Incoming webhook',
       description: 'When an authenticated request arrives',
       blocker: null,
+    },
+    {
+      kind: 'email',
+      label: 'Email',
+      description: "When an email arrives at the trigger's address",
+      blocker: emailTriggersAvailable
+        ? null
+        : {
+            action: 'Inbound email is not set up on this deployment. Ask your operator to set INBOUND_EMAIL_DOMAIN.',
+          },
     },
     {
       kind: 'tracker',

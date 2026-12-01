@@ -5,6 +5,7 @@ import {
   IconClock,
   IconColumns,
   IconGitPullRequest,
+  IconMail,
   IconMessage,
   IconPencil,
   IconPlus,
@@ -26,6 +27,7 @@ const SOURCE_ICONS: Record<string, typeof IconBolt> = {
   schedule: IconClock,
   chat: IconMessage,
   webhook: IconWebhook,
+  email: IconMail,
   tracker: IconTicket,
   pull_request: IconGitPullRequest,
 };
@@ -46,6 +48,7 @@ const SOURCE_BADGES: Record<string, string> = {
   board: 'BOARD.COLUMN_CHANGED',
   schedule: 'SCHEDULE.CRON',
   webhook: 'WEBHOOK.RECEIVED',
+  email: 'EMAIL.RECEIVED',
 };
 
 const iconButton = {

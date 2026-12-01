@@ -30,18 +30,15 @@ module InternalTools
     # helps nobody.
     MAX_VALUE_BYTES = 8_192
 
-    SECRET_NOTE = "This is a SECRET. It is visible to anyone who can watch this session's live " \
-                  "terminal, and to the cluster's log stack if it is printed. Use it in place — do " \
-                  "not echo it, do not write it to a file in the workspace, and do not paste it into " \
-                  "a commit, an asset or a comment."
-
     tool do
       display_name "Get Config Item"
       description "Read the value of a secret or environment variable that has been attached to this " \
                   "session (project Secrets & Variables). Call this instead of asking a human to paste " \
                   "a credential, and instead of hardcoding one. Only items attached to this session are " \
                   "readable — the context file lists which, by name. Secrets are returned in plain text: " \
-                  "use the value directly in the command or request that needs it, and never print it."
+                  "use the value only inside the command or request that needs it, and never print it " \
+                  "or post it anywhere — not in a comment, a task, a pull request, an issue, a chat " \
+                  "message, a commit or a file. Refer to a secret by its name."
       tags :resources
       inject_when :config_items_attached
       user_attachable false
@@ -108,8 +105,21 @@ module InternalTools
         description: item.description.presence,
         value: value
       }.compact.tap do |h|
-        h[:note] = SECRET_NOTE if item.secret?
+        h[:note] = secret_note(item) if item.secret?
       end
+    end
+
+    # Agents did post fetched values into board comments, where they sit in plain text and
+    # reach the next session's context before its log masking knows them. A general "do not
+    # paste it" was not enough, so every place an agent writes to is named, with the name
+    # to write instead.
+    def secret_note(item)
+      "This is a SECRET. Use the value only inside the command or request that authenticates " \
+        "with it. NEVER write it anywhere else: not in a board task comment or description, a " \
+        "pull request or its comments, an issue or tracker comment, a chat message, a commit, a " \
+        "file in the workspace, an asset, a step output, or the terminal. When you need to mention " \
+        "it, write its name, `#{item.name}`, never the value. Anything you post is stored in plain " \
+        "text, shown to everyone with access to the project, and cannot be taken back."
     end
 
     # Names are project-public (the picker shows them), so naming what IS

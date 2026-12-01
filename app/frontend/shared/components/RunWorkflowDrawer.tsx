@@ -75,8 +75,8 @@ const API_MODE_MAP: Record<ExecutionMode, string> = {
 
 const MODE_OPTIONS = [
   { value: 'automatic' as const, title: 'Fully automatic', description: 'Runs end-to-end' },
-  { value: 'interactive' as const, title: 'Interactive', description: 'Approve each step' },
-  { value: 'custom' as const, title: 'Custom', description: 'Pick per step' },
+  { value: 'interactive' as const, title: 'Interactive', description: 'Approve each session' },
+  { value: 'custom' as const, title: 'Custom', description: 'Pick per session' },
 ];
 
 const SHOWN_STEP_NAMES = 3;
@@ -352,8 +352,8 @@ export function RunWorkflowDrawer({
             {modelOptions.length > 0 && (
               <Select
                 label="Fallback model"
-                description="Used for steps without a preferred model"
-                placeholder="Default (per-step or credential)"
+                description="Used for sessions without a preferred model"
+                placeholder="Default (per-session or credential)"
                 value={requestedModel}
                 onChange={setRequestedModel}
                 data={modelOptions}

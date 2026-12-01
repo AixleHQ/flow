@@ -25,6 +25,19 @@ schedules:
     cron: "*/15 * * * *"
     enabled: true
 
+  # Received email and reply delivery events from SES (docs/design/email-triggers.md
+  # §5.2). Each run long-polls the queue, so a drain may outlast a minute: skip.
+  - workflow: inbound_email_workflow
+    cron: "* * * * *"
+    overlap: skip
+    enabled: true
+
+  # Deletes the email journal past its 90 days.
+  - workflow: email_retention_workflow
+    cron: "50 3 * * *"
+    enabled: true
+    overlap: skip
+
   - workflow: dismissed_asset_cleanup_workflow
     cron: "0 3 * * *"
     enabled: true

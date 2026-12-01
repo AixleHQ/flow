@@ -24,6 +24,8 @@ class TriggerBinding < ApplicationRecord
   # chat.message and chat.action only: the one channel the trigger listens to. It must be
   # connected to the trigger's company (docs/design/shared-chat-workspaces.md §9).
   belongs_to :chat_conversation, optional: true
+  # email.received only: the address the trigger listens on (docs/design/email-triggers.md).
+  belongs_to :email_inbox, optional: true
   # What the API and MCP call it: a connected chat channel.
   alias_attribute :chat_channel_id, :chat_conversation_id
 
@@ -53,6 +55,7 @@ class TriggerBinding < ApplicationRecord
   RUN_EVENT_PREFIX = "workflow_run."
   RUN_EVENT_SOURCE = "aixle.workflow_run"
   SCHEDULE_EVENT_TYPE = "schedule.fired"
+  EMAIL_EVENT_TYPE = "email.received"
 
   # Where a chat message came from. The trigger's channel says that, so its
   # conditions may not.
@@ -84,6 +87,8 @@ class TriggerBinding < ApplicationRecord
   validate :pull_request_event_type_known, if: :pull_request_event?
   validate :repository_in_project, if: -> { repository_id.present? && will_save_change_to_repository_id? }
   validates :repository_id, absence: { message: "is only for pull-request triggers" }, unless: :pull_request_event?
+  validate :email_inbox_in_project, if: :email?
+  validates :email_inbox_id, absence: { message: "is only for email triggers" }, unless: :email?
   validate :tracker_binding_not_duplicated, if: -> {
     tracker_event? && (new_record? || will_save_change_to_filter_predicate? || will_save_change_to_project_tracker_id?)
   }
@@ -100,10 +105,12 @@ class TriggerBinding < ApplicationRecord
     next none if event.event_type.to_s.start_with?(PULL_REQUEST_EVENT_PREFIX) && event.source != PullRequests::EventPipeline::SOURCE
     next none if event.event_type.to_s.start_with?(RUN_EVENT_PREFIX) && event.source != RUN_EVENT_SOURCE
     next none if Chat.event?(event) && Chat.provider_for(event).nil?
+    next none if event.event_type.to_s == EMAIL_EVENT_TYPE && event.source != EmailTriggers::TriggerSupport::SOURCE
 
     rel = active.where(event_type: event.event_type)
                 .joins(:workflow).merge(Workflow.active)
     rel = rel.merge(listening_in(event)) if Chat.event?(event)
+    rel = rel.where(email_inbox_id: event.data.to_h.dig("email", "inbox_id")) if event.event_type.to_s == EMAIL_EVENT_TYPE
     if event.project_id
       rel.where(project_id: event.project_id)
     elsif event.company_id
@@ -130,6 +137,8 @@ class TriggerBinding < ApplicationRecord
   # A webhook trigger's endpoint is found by its event type, not by a key, so
   # nothing else turns it off: removing the trigger would leave its URL live.
   after_destroy_commit :disable_webhook_endpoint, if: :webhook?
+  # The address is the trigger's own; nothing else would ever turn it off.
+  after_destroy_commit :destroy_unused_email_inbox, if: :email?
 
   def schedule?
     event_type == SCHEDULE_EVENT_TYPE
@@ -259,6 +268,10 @@ class TriggerBinding < ApplicationRecord
     event_type.to_s.start_with?(TRACKER_EVENT_PREFIX)
   end
 
+  def email?
+    event_type == EMAIL_EVENT_TYPE
+  end
+
   def pull_request_event?
     event_type.to_s.start_with?(PULL_REQUEST_EVENT_PREFIX)
   end
@@ -314,6 +327,16 @@ class TriggerBinding < ApplicationRecord
 
     WebhookEndpoint.where(project_id: project_id).where("config ->> 'event_type' = ?", event_type)
                    .update_all(enabled: false, updated_at: Time.current)
+  end
+
+  def email_inbox_in_project
+    errors.add(:email_inbox, "is required") if email_inbox.nil?
+    errors.add(:email_inbox, "must be an address of this project") if email_inbox && email_inbox.project_id != project_id
+  end
+
+  def destroy_unused_email_inbox
+    inbox = EmailInbox.find_by(id: email_inbox_id)
+    inbox.destroy if inbox && !inbox.trigger_bindings.exists?
   end
 
   def normalize_chat_trigger

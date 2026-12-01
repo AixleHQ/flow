@@ -11,6 +11,7 @@ class SessionContextConstructor
     ContextBuilders::TrackerContext,
     ContextBuilders::PullRequestContext,
     ContextBuilders::WebhookContext,
+    ContextBuilders::EmailContext,
     ContextBuilders::BoardContext,
     ContextBuilders::Tools,
     ContextBuilders::Resources,

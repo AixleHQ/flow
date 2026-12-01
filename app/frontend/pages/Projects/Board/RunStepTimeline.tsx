@@ -53,7 +53,7 @@ export function RunStepTimeline({ steps }: { steps: RunStep[] }) {
       })}
       {steps.length > 3 && (
         <Button variant="subtle" size="xs" mt={8} onClick={() => setShowAllSteps((s) => !s)}>
-          {showAllSteps ? 'Show fewer steps' : `Show all ${steps.length} steps`}
+          {showAllSteps ? 'Show fewer sessions' : `Show all ${steps.length} sessions`}
         </Button>
       )}
     </Box>

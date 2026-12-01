@@ -163,6 +163,11 @@ export function webhookIngressPath(slug: ScalarType, options?: object): string {
   return "/" + "webhooks" + "/" + "in" + "/" + slug + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["slug","format"]);
 }
 
+/** /webhooks/email/raw(.:format) */
+export function emailRawWebhookPath(options?: object): string {
+  return "/" + "webhooks" + "/" + "email" + "/" + "raw" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
 /** /webhooks/trackers/app/jira(.:format) */
 export function trackerAppWebhookPath(options?: object): string {
   return "/" + "webhooks" + "/" + "trackers" + "/" + "app" + "/" + "jira" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -613,6 +618,21 @@ export function apiV1ProjectWorkflowStepPath(project_id: ScalarType, workflow_id
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "steps" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","id","format"]);
 }
 
+/** /api/v1/projects/:project_id/workflows/:workflow_id/triggers/:id/rotate_email_address(.:format) */
+export function rotateEmailAddressApiV1ProjectWorkflowTriggerPath(project_id: ScalarType, workflow_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "triggers" + "/" + id + "/" + "rotate_email_address" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","id","format"]);
+}
+
+/** /api/v1/projects/:project_id/workflows/:workflow_id/triggers/:id/resume_email_replies(.:format) */
+export function resumeEmailRepliesApiV1ProjectWorkflowTriggerPath(project_id: ScalarType, workflow_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "triggers" + "/" + id + "/" + "resume_email_replies" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","id","format"]);
+}
+
+/** /api/v1/projects/:project_id/workflows/:workflow_id/triggers/:id/emails(.:format) */
+export function emailsApiV1ProjectWorkflowTriggerPath(project_id: ScalarType, workflow_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "triggers" + "/" + id + "/" + "emails" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","id","format"]);
+}
+
 /** /api/v1/projects/:project_id/workflows/:workflow_id/triggers(.:format) */
 export function apiV1ProjectWorkflowTriggersPath(project_id: ScalarType, workflow_id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "triggers" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","format"]);
@@ -856,11 +876,6 @@ export function signOutEverywhereAdminUserPath(id: ScalarType, options?: object)
 /** /admin/users/:id/permanent_destroy(.:format) */
 export function permanentDestroyAdminUserPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "users" + "/" + id + "/" + "permanent_destroy" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
-}
-
-/** /admin/users/:id/totp(.:format) */
-export function totpAdminUserPath(id: ScalarType, options?: object): string {
-  return "/" + "admin" + "/" + "users" + "/" + id + "/" + "totp" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
 /** /admin/users(.:format) */

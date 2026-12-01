@@ -3,10 +3,9 @@
 module Auth
   # A super admin's authentication codes, the second key /admin asks for (AD-19).
   #
-  # Operators do not enrol themselves: another operator sets the codes up in /admin,
-  # and the first operator of an installation, who has nobody to do it for them, gets
-  # them from `bin/rails admin:totp`. The secret is live at once, with no confirming
-  # code, because whoever sets it up hands it to its owner.
+  # Operators do not enrol themselves: the console sets the codes up
+  # (docs/operations/operator-accounts.md). The secret is live at once, with no
+  # confirming code, because whoever sets it up hands it to its owner.
   module OperatorTotp
     class NotAnOperator < StandardError; end
 

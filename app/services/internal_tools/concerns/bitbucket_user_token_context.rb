@@ -17,8 +17,7 @@ module InternalTools
 
       SCOPES = %w[account email repository repository:write pullrequest pullrequest:write].freeze
       GIT_USERNAME = "x-token-auth"
-      NOTE = "Use the token only in the command that needs it. Do not echo it, write it to a file, or paste it " \
-             "anywhere. Ask again when it expires, or when Bitbucket refuses it with 401. The token is not limited " \
+      NOTE = "#{UserTokenContext::NEVER_POST} Ask again when it expires, or when Bitbucket refuses it with 401. The token is not limited " \
              "to these repositories: it can do whatever this person can on Bitbucket, so use it for these " \
              "repositories only. Prefer git over HTTPS to the REST API: REST calls with it spend this person's own " \
              "Bitbucket request quota."

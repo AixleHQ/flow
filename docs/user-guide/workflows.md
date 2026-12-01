@@ -4,10 +4,11 @@ A Workflow is a DAG of Steps that together accomplish a business
 process — a code review, a feature spec, a bug triage. Each Step is one
 agent session in one container.
 
-> The workflow builder names these levels differently from the API: a
-> **Step** on this page is a **session** in the builder, and a **SubStep** is a
-> **step** in the builder. The API, the MCP tools (`create_workflow_step`,
-> `create_sub_step`) and the field names below keep `step` and `sub_step`.
+> The app names these levels differently from the API: a **Step** on
+> this page is a **session** everywhere in the app (the workflow builder, runs,
+> session lists, run options), and a **SubStep** is a **step**. The API, the
+> MCP tools (`create_workflow_step`, `create_sub_step`) and the field names below
+> keep `step` and `sub_step`.
 
 ## Anatomy of a Workflow
 
@@ -141,8 +142,9 @@ A `WorkflowRun` can be triggered by:
 - a column binding (auto or manual),
 - the **Run workflow** button on a task,
 - the workflow's "Run" button outside the board,
-- a schedule, a Slack or Teams message, an inbound webhook, an event in a
-  connected tracker, or a review or comment on a pull request,
+- a schedule, a Slack or Teams message, an email to the trigger's address, an
+  inbound webhook, an event in a connected tracker, or a review or comment on a
+  pull request,
 - the API (`POST /company/:company_slug/projects/:project_id/workflow_runs`).
 
 > All of these flow through one event pipeline, and each off-board trigger carries a `subject_policy` deciding whether the run gets a board task. See [Triggers and Gates](triggers-and-gates.md) for the full model — including why a CI **gate** is not a trigger.
