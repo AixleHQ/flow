@@ -415,6 +415,12 @@ module Templates
       entry["cron"] = binding.schedule_config["cron"] if kind == "schedule"
       entry["timezone"] = binding.schedule_config["timezone"].presence if kind == "schedule"
       entry["subject_column"] = @keys["columns"][binding.subject_column_id] if binding.subject_column_id && @include_board
+      if kind == "email"
+        # A sender list names this team's people, so an installer starts from its own members.
+        policy = binding.email_inbox&.sender_policy.to_s
+        entry["sender_policy"] = policy == "list" ? "members" : policy.presence
+        @notes << "Email trigger #{binding.name || binding.id}: its address and sender list are not exported; the installer gets a new address."
+      end
       if kind == "webhook"
         endpoint = WebhookEndpoint.where(project: @project).find { |e| e.config["event_type"] == binding.event_type }
         entry["verification_strategy"] = endpoint&.verification_strategy.to_s.presence

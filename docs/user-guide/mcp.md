@@ -177,7 +177,8 @@ text — notes, a log, JSON — goes straight into `attach_task_asset`'s
 
 A workflow built this way can be wired up end to end: `create_workflow_trigger`
 attaches a board column, a Slack or Teams message, a cron schedule, an
-inbound webhook, a tracker event or a pull request event, so the workflow
+inbound webhook, a tracker event, a pull request event or an email (kind
+`email`, which gets its own address), so the workflow
 launches on its own rather than only on a button. When a run misbehaves,
 `get_step_run` returns that step's error, retry history and
 container-session diagnostics — the same detail the run page shows.

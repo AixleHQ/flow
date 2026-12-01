@@ -16,14 +16,16 @@ module PersonalTools
                   "tracker.issue.assigned or tracker.comment.created; project_tracker_id picks one tracker, " \
                   "none means any), a review or comment on a pull request of a connected repository " \
                   "(pull_request: event_type pull_request.review.submitted or pull_request.comment.created; " \
-                  "repository_id picks one repository, none means any), or a custom platform event (event). " \
-                  "IMPORTANT: the off-board kinds (chat, schedule, webhook, event, tracker, pull_request) fire " \
+                  "repository_id picks one repository, none means any), an email to an address the trigger gets " \
+                  "(email, with optional `email` settings), or a custom platform event (event). " \
+                  "IMPORTANT: the off-board kinds (chat, schedule, webhook, event, tracker, pull_request, email) fire " \
                   "unattended, so EVERY step of the workflow must have auto-run (allow_non_interactive) enabled — " \
                   "otherwise this call is rejected and the error names the steps still waiting on a " \
                   "human. A column trigger in auto mode fires unattended too and has the same rule; " \
                   "one in manual mode puts a person on the button and does not. " \
                   "kind=webhook also provisions an inbound endpoint and returns webhook_url and " \
-                  "webhook_secret; the secret is shown only in this response."
+                  "webhook_secret; the secret is shown only in this response. kind=email returns the trigger's " \
+                  "address in email_inbox.address."
       audience :user
       tags :workflows
       param :project_id, type: :integer, description: "Project id.", required: true
@@ -99,6 +101,11 @@ module PersonalTools
       param :lock_buttons, type: :boolean,
                            description: "chat.action: after the first click that starts a run, replace that button " \
                                         "block with who chose what, so the decision is taken once. Defaults to true."
+      param :email, type: :object,
+                    description: "kind=email: {\"address_prefix\": \"deck-review\" (lowercase letters, digits, dashes; a random " \
+                                 "part is added), \"sender_policy\": \"anyone\" | \"members\" | \"list\", \"allowed_senders\": " \
+                                 "[\"alice@example.com\", \"@example.com\"], \"sender_name\": \"name replies are sent as\"}. " \
+                                 "Only senders whose mail passes DMARC count for members and list."
       param :run_as_team_id, type: :integer,
                              description: "Off-board kinds: the project team (from list_project_teams) whose members run the " \
                                           "trigger, one picked per run by the team's strategy. Company admins and " \
@@ -148,7 +155,8 @@ module PersonalTools
         chat_provider: params[:chat_provider],
         verification_strategy: params[:verification_strategy],
         secret: params[:secret],
-        run_as_team_id: params[:run_as_team_id]
+        run_as_team_id: params[:run_as_team_id],
+        email: object_param(:email)
       )
     end
 

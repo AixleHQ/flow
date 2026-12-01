@@ -3,8 +3,14 @@ import { notifications } from '@mantine/notifications';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildChatTrigger, buildPullRequestTrigger, buildTriggerRepository } from 'test/factories/trigger';
-import { renderPage, screen, userEvent, waitFor } from 'test/renderPage';
+import {
+  buildChatTrigger,
+  buildEmailInbox,
+  buildEmailTrigger,
+  buildPullRequestTrigger,
+  buildTriggerRepository,
+} from 'test/factories/trigger';
+import { renderPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import { type Trigger, TriggersTab } from './TriggersTab';
 
@@ -150,6 +156,26 @@ describe('Projects/Workflows/TriggersTab', () => {
       'href',
       '/company/projects/7/repositories',
     );
+  });
+
+  it('shows the email kind as blocked until the deployment receives email, naming the setting but no page', async () => {
+    installFetch({ triggers: [] });
+
+    const { unmount } = renderPage(<TriggersTab {...baseProps()} />);
+
+    const blocked = (await screen.findByText('Email')).closest('[aria-disabled]');
+    expect(blocked).toHaveTextContent(
+      'Inbound email is not set up on this deployment. Ask your operator to set INBOUND_EMAIL_DOMAIN.',
+    );
+    expect(blocked).not.toHaveTextContent(/on the .* page/);
+    unmount();
+
+    renderPage(<TriggersTab {...baseProps({ emailTriggersAvailable: true })} />);
+    await screen.findByText('Add your first trigger');
+
+    await userEvent.click(screen.getByText('Email'));
+
+    expect(await screen.findByRole('textbox', { name: 'Address prefix' })).toBeInTheDocument();
   });
 
   it('opens no form from a trigger kind the project cannot use yet', async () => {
@@ -443,6 +469,28 @@ describe('Projects/Workflows/TriggersTab', () => {
     expect(screen.getByText('Any repository · chains from other workflows')).toBeInTheDocument();
     expect(screen.getByText('Review submitted')).toBeInTheDocument();
     expect(screen.getByText('Repository #99 · ignores Aixle changes')).toBeInTheDocument();
+  });
+
+  it('shows the address of an email trigger, and when its replies are paused', async () => {
+    installFetch({
+      triggers: [
+        buildEmailTrigger({ created_by: { id: 6, name: 'Ida Ferris' } }),
+        buildEmailTrigger({
+          id: 52,
+          name: null,
+          email_inbox: buildEmailInbox({ address: 'intake-a2b3c4d5e6@in.flow.example.com', replies_paused: true }),
+        }),
+      ],
+    });
+
+    renderPage(<TriggersTab {...baseProps()} />);
+
+    const named = await screen.findByRole('article', { name: 'Deck review' });
+    expect(within(named).getByText('deck-review-k7f3q9m2xa@in.flow.example.com')).toBeInTheDocument();
+    expect(within(named).getByText('EMAIL.RECEIVED')).toBeInTheDocument();
+    expect(within(named).getByText('Runs as Ida Ferris')).toBeInTheDocument();
+    const unnamed = screen.getByRole('article', { name: 'Incoming email' });
+    expect(within(unnamed).getByText('intake-a2b3c4d5e6@in.flow.example.com · replies paused')).toBeInTheDocument();
   });
 
   it('marks a tracker trigger whose tracker is detached as not firing', async () => {

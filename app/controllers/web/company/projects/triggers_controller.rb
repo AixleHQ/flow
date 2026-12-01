@@ -18,7 +18,8 @@ class Web::Company::Projects::TriggersController < Web::Company::Projects::Appli
           mentions_recognized: t.recognizes_mentions? }
       },
       chat_providers: Chat.trigger_options(current_project),
-      trigger_repositories: PullRequests.trigger_repositories(current_project)
+      trigger_repositories: PullRequests.trigger_repositories(current_project),
+      email_triggers_available: EmailTriggers::Config.configured?
     }
   end
 end

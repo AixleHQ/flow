@@ -34,6 +34,8 @@ interface Props {
   trackers: TrackerOption[];
   repositories?: TriggerRepository[];
   chatProviders?: ChatProviderOption[];
+  emailTriggersAvailable?: boolean;
+  projectName?: string | null;
 }
 
 const ALL = 'all';
@@ -62,6 +64,8 @@ export function TriggersContent({
   trackers,
   repositories = [],
   chatProviders = [],
+  emailTriggersAvailable = false,
+  projectName = null,
 }: Props) {
   const { canExecute } = useProjectPermissions();
   const readOnly = !canExecute;
@@ -158,7 +162,7 @@ export function TriggersContent({
     <Box>
       <PageHeader
         title="Triggers"
-        subtitle="Every way a workflow of this project starts: board columns, chat, task trackers, pull requests, schedules and webhooks"
+        subtitle="Every way a workflow of this project starts: board columns, chat, task trackers, pull requests, schedules, webhooks and email"
         actions={addButton}
       />
 
@@ -237,6 +241,8 @@ export function TriggersContent({
           trackers={trackers}
           repositories={repositories}
           chatProviders={chatProviders}
+          emailTriggersAvailable={emailTriggersAvailable}
+          projectName={projectName}
           runAs={runAs}
           editing={panel.editing}
           defaultKind="column"
