@@ -10,8 +10,7 @@ module InternalTools
       include UserTokenContext
 
       PERMISSIONS = { "contents" => "write", "pull_requests" => "write" }.freeze
-      NOTE = "Use the token only in the command that needs it. Do not echo it, write it to a file, or paste it " \
-             "anywhere. Ask again when it expires."
+      NOTE = "#{UserTokenContext::NEVER_POST} Ask again when it expires."
       UNAVAILABLE = "Connecting GitHub accounts is not configured on this installation."
       NO_REPOSITORIES = "This session has no GitHub repositories connected through the GitHub App."
 

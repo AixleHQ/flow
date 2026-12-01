@@ -30,6 +30,7 @@ class Project < ApplicationRecord
   has_many :runners, dependent: :destroy
   has_many :integrations, dependent: :destroy
   has_many :project_trackers, dependent: :destroy
+  has_many :email_inboxes, dependent: :destroy
   # Board must be destroyed before workflows: Workflow#check_column_bindings aborts
   # while ColumnWorkflowBindings exist, and column_transitions.workflow_run_id is RESTRICT.
   has_one :board, dependent: :destroy

@@ -88,5 +88,5 @@ touches customers.
 ## Starting it automatically
 
 Binding it to a board column is the common case, but a workflow can also start
-on a schedule, from a Slack message, or from an incoming webhook. That is the
+on a schedule, from a Slack message, from an email, or from an incoming webhook. That is the
 subject of [Triggers & gates](/docs/starting-work).

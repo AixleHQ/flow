@@ -37,7 +37,18 @@ import {
   type ChatEvent,
 } from './chatActionTrigger';
 import { ChatActionTriggerFields } from './ChatActionTriggerFields';
+import { ConditionFields } from './ConditionFields';
 import { CHAT_PROVIDER_LABELS } from './describeTrigger';
+import { EmailAddressField, RecentEmails } from './EmailInbox';
+import {
+  allowedSendersError,
+  EMAIL_FILTER_FIELDS,
+  emailFilterPredicate,
+  emailTriggerPayload,
+  emailValueFromTrigger,
+  type EmailTriggerValue,
+} from './emailTrigger';
+import { EmailTriggerFields } from './EmailTriggerFields';
 import {
   pullRequestTriggerPayload,
   pullRequestValueFromTrigger,
@@ -51,11 +62,13 @@ import {
   type TrackerTriggerValue,
 } from './trackerTrigger';
 import { TrackerTriggerFields } from './TrackerTriggerFields';
+import { conditionFromPredicate, conditionPredicate, EMPTY_CONDITION } from './triggerCondition';
 import classes from './TriggerFormPanel.module.css';
 import { blockerText, type TriggerKind, triggerKindOptions } from './triggerKinds';
 import type {
   ChatConversationOption,
   ChatProviderOption,
+  EmailInbox,
   RunAsOptions,
   RunAsTeam,
   Trigger,
@@ -76,6 +89,9 @@ interface TriggerFormPanelProps {
   repositories?: TriggerRepository[];
   // Messengers the company has connected, with the channels connected to the company in each.
   chatProviders?: ChatProviderOption[];
+  emailTriggersAvailable?: boolean;
+  // Suggested as the name replies are sent from.
+  projectName?: string | null;
   editing: Trigger | null;
   runAs?: RunAsOptions | null;
   defaultKind: string;
@@ -86,7 +102,7 @@ interface TriggerFormPanelProps {
 // Off-board triggers fire unattended: the run belongs to whoever added the
 // trigger and uses their credentials. A column trigger's run belongs to the
 // person the card puts on it, so its creator is provenance, not identity.
-const OFF_BOARD_KINDS: TriggerKind[] = ['chat', 'webhook', 'schedule', 'tracker', 'pull_request'];
+const OFF_BOARD_KINDS: TriggerKind[] = ['chat', 'webhook', 'email', 'schedule', 'tracker', 'pull_request'];
 
 function describeCron(expr: string): { ok: boolean; text: string } {
   const value = expr.trim();
@@ -161,17 +177,6 @@ function buildWebhookCurl(url: string, secret: string | undefined, verification:
   );
 }
 
-function webhookFilterFromPredicate(pred: Record<string, unknown>): { field: string; op: string; value: string } {
-  const field = Object.keys(pred)[0];
-  if (!field) return { field: '', op: 'eq', value: '' };
-  const raw = pred[field];
-  if (raw && typeof raw === 'object') {
-    const r = raw as { op?: string; value?: unknown };
-    return { field, op: r.op ?? 'eq', value: r.value == null ? '' : String(r.value) };
-  }
-  return { field, op: 'eq', value: raw == null ? '' : String(raw) };
-}
-
 export function TriggerFormPanel({
   projectId,
   workflowId: fixedWorkflowId,
@@ -180,6 +185,8 @@ export function TriggerFormPanel({
   trackers = [],
   repositories = [],
   chatProviders = [],
+  emailTriggersAvailable = false,
+  projectName = null,
   editing,
   runAs = null,
   defaultKind,
@@ -190,7 +197,8 @@ export function TriggerFormPanel({
   const isEdit = Boolean(editing);
   const editPred = editing?.filter_predicate ?? {};
   const editChat = editing && editing.kind === 'chat' ? chatFilterFromPredicate(editPred) : null;
-  const editWebhook = editing?.kind === 'webhook' ? webhookFilterFromPredicate(editPred) : null;
+  const editCondition =
+    editing?.kind === 'webhook' || editing?.kind === 'email' ? conditionFromPredicate(editPred) : EMPTY_CONDITION;
 
   const [kind, setKind] = useState<TriggerKind>((editing?.kind ?? defaultKind) as TriggerKind);
   const [pickedWorkflowId, setPickedWorkflowId] = useState<string | null>(
@@ -202,6 +210,7 @@ export function TriggerFormPanel({
   // Set after a webhook is created: keeps the panel open on a success view showing
   // the request URL, secret, and a ready-to-run example cURL.
   const [created, setCreated] = useState<{ url: string; secret: string; verification: string } | null>(null);
+  const [createdAddress, setCreatedAddress] = useState<string | null>(null);
 
   const [columnId, setColumnId] = useState<string | null>(
     editing?.board_column_id?.toString() ??
@@ -235,9 +244,7 @@ export function TriggerFormPanel({
 
   const [verification, setVerification] = useState('shared_token');
   const [secret, setSecret] = useState('');
-  const [condField, setCondField] = useState(editWebhook?.field ?? '');
-  const [condOp, setCondOp] = useState(editWebhook?.op ?? 'eq');
-  const [condValue, setCondValue] = useState(editWebhook?.value ?? '');
+  const [condition, setCondition] = useState(editCondition);
 
   const [cron, setCron] = useState(editing?.schedule_config?.cron ?? '0 9 * * 1-5');
   const [timezone, setTimezone] = useState(editing?.schedule_config?.timezone ?? 'UTC');
@@ -253,6 +260,11 @@ export function TriggerFormPanel({
   const [pullRequestValue, setPullRequestValue] = useState<PullRequestTriggerValue>(() =>
     pullRequestValueFromTrigger(editing?.kind === 'pull_request' ? editing : null, columns[0]?.id?.toString() ?? null),
   );
+  const [emailValue, setEmailValue] = useState<EmailTriggerValue>(() =>
+    emailValueFromTrigger(editing?.kind === 'email' ? editing : null, columns[0]?.id?.toString() ?? null),
+  );
+  const [inbox, setInbox] = useState<EmailInbox | null>(editing?.email_inbox ?? null);
+  const [inboxChanged, setInboxChanged] = useState(false);
 
   const columnData = columns.map((c) => ({ value: c.id.toString(), label: c.name }));
   const columnBindingData = columns.map((c) => ({
@@ -275,7 +287,9 @@ export function TriggerFormPanel({
   const buttonClick = kind === 'chat' && chatEvent === CHAT_ACTION_EVENT;
   const actionIdMissing = buttonClick && !chatAction.actionId.trim();
   const slackMissing = buttonClick && !isEdit && !chatProviders.some((p) => p.key === 'slack');
-  const cannotSubmit = (kind === 'schedule' && !cronDesc.ok) || slackMissing;
+  const emailInvalid = kind === 'email' && Boolean(allowedSendersError(emailValue, false));
+  const emailSendersMissing = kind === 'email' && Boolean(allowedSendersError(emailValue, true));
+  const cannotSubmit = (kind === 'schedule' && !cronDesc.ok) || slackMissing || emailInvalid;
 
   const channelConnected = (channel: ChatChannel) => {
     setExtraChannels((prev) => [...prev.filter((c) => c.id !== channel.id), conversationOption(channel)]);
@@ -288,7 +302,7 @@ export function TriggerFormPanel({
       return;
     }
     setSubmitted(true);
-    if (channelMissing || actionIdMissing) return;
+    if (channelMissing || actionIdMissing || emailSendersMissing) return;
     setSaving(true);
     setError(null);
     const trigger: Record<string, unknown> = isEdit ? {} : { kind };
@@ -303,6 +317,10 @@ export function TriggerFormPanel({
     } else if (kind === 'pull_request') {
       Object.assign(trigger, pullRequestTriggerPayload(pullRequestValue, isEdit));
       if (isEdit) trigger.enabled = enabled;
+    } else if (kind === 'email') {
+      Object.assign(trigger, emailTriggerPayload(emailValue, isEdit));
+      trigger.filter_predicate = emailFilterPredicate(condition);
+      trigger.enabled = enabled;
     } else {
       const filter: Record<string, unknown> = {};
       if (kind === 'chat') {
@@ -325,9 +343,7 @@ export function TriggerFormPanel({
           trigger.verification_strategy = verification;
           if (secret.trim()) trigger.secret = secret.trim();
         }
-        if (condField.trim()) {
-          filter[condField.trim()] = condOp === 'eq' ? condValue : { op: condOp, value: condValue };
-        }
+        Object.assign(filter, conditionPredicate(condition));
       } else if (kind === 'schedule') {
         trigger.schedule_config = { cron: cron.trim(), timezone: timezone.trim() || 'UTC' };
       }
@@ -379,6 +395,13 @@ export function TriggerFormPanel({
           return;
         }
       }
+      if (!isEdit && kind === 'email') {
+        const data = await res.json().catch(() => ({}));
+        if (data.email_inbox?.address) {
+          setCreatedAddress(data.email_inbox.address);
+          return;
+        }
+      }
       onSaved();
     } finally {
       setSaving(false);
@@ -400,12 +423,11 @@ export function TriggerFormPanel({
     chatCooldown,
     buttonClick,
     actionIdMissing,
+    emailSendersMissing,
     chatAction,
     verification,
     secret,
-    condField,
-    condOp,
-    condValue,
+    condition,
     cron,
     timezone,
     subjectPolicy,
@@ -413,6 +435,7 @@ export function TriggerFormPanel({
     subjectTitleTemplate,
     trackerValue,
     pullRequestValue,
+    emailValue,
     canPickRunAs,
     runAsId,
     projectId,
@@ -420,9 +443,9 @@ export function TriggerFormPanel({
     onSaved,
   ]);
 
-  // Once a webhook has been created the trigger already exists on the server, so
-  // explicitly dismissing the panel via ✕ or Done must still refresh the list.
-  const dismiss = created ? onSaved : onClose;
+  // Once a webhook or an email trigger has been created, or an address changed, the server
+  // already holds it, so dismissing the panel via ✕ or Done must still refresh the list.
+  const dismiss = created || createdAddress || inboxChanged ? onSaved : onClose;
 
   const values = JSON.stringify({
     kind,
@@ -441,9 +464,7 @@ export function TriggerFormPanel({
     chatAction,
     verification,
     secret,
-    condField,
-    condOp,
-    condValue,
+    condition,
     cron,
     timezone,
     subjectPolicy,
@@ -451,11 +472,12 @@ export function TriggerFormPanel({
     subjectTitleTemplate,
     trackerValue,
     pullRequestValue,
+    emailValue,
     runAsId,
   });
   const [initialValues] = useState(values);
   const requestClose = useUnsavedChanges({
-    dirty: values !== initialValues && !created,
+    dirty: values !== initialValues && !created && !createdAddress,
     saving,
     onClose: dismiss,
   });
@@ -481,7 +503,7 @@ export function TriggerFormPanel({
     runsAsCreator,
   });
 
-  const kindChoices = triggerKindOptions(projectId, { trackers, repositories, chatProviders });
+  const kindChoices = triggerKindOptions(projectId, { trackers, repositories, chatProviders, emailTriggersAvailable });
   const kindOptions = kindChoices.map((o) => ({ value: o.kind, label: o.label, disabled: Boolean(o.blocker) }));
 
   return (
@@ -556,6 +578,8 @@ export function TriggerFormPanel({
 
         {created ? (
           <WebhookCreatedView created={created} onDone={onSaved} />
+        ) : createdAddress ? (
+          <EmailCreatedView address={createdAddress} onDone={onSaved} />
         ) : (
           <>
             {/* Body */}
@@ -1277,90 +1301,12 @@ export function TriggerFormPanel({
                       </div>
                     </div>
                   )}
-                  <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--app-text-secondary)', marginBottom: 8 }}>
-                    Only when (optional)
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px 1fr', gap: 10, marginBottom: 12 }}>
-                    <div>
-                      <label
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 500,
-                          color: 'var(--app-text-primary)',
-                          display: 'block',
-                          marginBottom: 5,
-                        }}
-                      >
-                        Field
-                      </label>
-                      <TextInput
-                        placeholder="ref"
-                        value={condField}
-                        onChange={(e) => setCondField(e.currentTarget.value)}
-                        styles={{
-                          input: {
-                            background: 'var(--app-bg-paper)',
-                            border: '1px solid var(--app-border-default)',
-                            borderRadius: 5,
-                            fontSize: 13,
-                          },
-                        }}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 500,
-                          color: 'var(--app-text-primary)',
-                          display: 'block',
-                          marginBottom: 5,
-                        }}
-                      >
-                        Op
-                      </label>
-                      <Select
-                        data={['eq', 'ne', 'contains', 'starts_with', 'ends_with'].map((o) => ({ value: o, label: o }))}
-                        value={condOp}
-                        onChange={(v) => setCondOp(v ?? 'eq')}
-                        allowDeselect={false}
-                        styles={{
-                          input: {
-                            background: 'var(--app-bg-paper)',
-                            border: '1px solid var(--app-border-default)',
-                            borderRadius: 5,
-                            fontSize: 13,
-                          },
-                        }}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 500,
-                          color: 'var(--app-text-primary)',
-                          display: 'block',
-                          marginBottom: 5,
-                        }}
-                      >
-                        Value
-                      </label>
-                      <TextInput
-                        placeholder="refs/heads/main"
-                        value={condValue}
-                        onChange={(e) => setCondValue(e.currentTarget.value)}
-                        styles={{
-                          input: {
-                            background: 'var(--app-bg-paper)',
-                            border: '1px solid var(--app-border-default)',
-                            borderRadius: 5,
-                            fontSize: 13,
-                          },
-                        }}
-                      />
-                    </div>
-                  </div>
+                  <ConditionFields
+                    value={condition}
+                    onChange={setCondition}
+                    fieldPlaceholder="ref"
+                    valuePlaceholder="refs/heads/main"
+                  />
                   <div style={{ marginBottom: 12 }}>
                     <label
                       style={{
@@ -1447,6 +1393,40 @@ export function TriggerFormPanel({
                 </>
               )}
 
+              {kind === 'email' && (
+                <>
+                  <EmailTriggerFields
+                    value={emailValue}
+                    onChange={setEmailValue}
+                    columns={columnData}
+                    isEdit={isEdit}
+                    submitted={submitted}
+                    projectName={projectName}
+                    address={
+                      editing && workflowId ? (
+                        <EmailAddressField
+                          projectId={projectId}
+                          workflowId={workflowId}
+                          triggerId={editing.id}
+                          inbox={inbox}
+                          onInboxChange={(changed) => {
+                            setInbox(changed);
+                            setInboxChanged(true);
+                          }}
+                        />
+                      ) : null
+                    }
+                  />
+                  <ConditionFields
+                    value={condition}
+                    onChange={setCondition}
+                    fieldPlaceholder="email.subject"
+                    valuePlaceholder="invoice"
+                    fieldSuggestions={EMAIL_FILTER_FIELDS}
+                  />
+                </>
+              )}
+
               {/* Enabled toggle for edit mode (non-column) */}
               {isEdit && kind !== 'column' && (
                 <div style={{ borderTop: '1px solid var(--app-border-default)', paddingTop: 12, marginTop: 4 }}>
@@ -1460,6 +1440,10 @@ export function TriggerFormPanel({
                     arrives in the meantime is not run when you turn it back on.
                   </div>
                 </div>
+              )}
+
+              {kind === 'email' && editing && workflowId !== null && (
+                <RecentEmails projectId={projectId} workflowId={workflowId} triggerId={editing.id} />
               )}
 
               {error && <div style={{ fontSize: 12, color: 'var(--mantine-color-red-6)', marginTop: 8 }}>{error}</div>}
@@ -1626,6 +1610,50 @@ function WebhookCreatedView({
         <div style={{ fontSize: 12, color: 'var(--app-text-secondary)' }}>
           Runs the workflow as you — the trigger&apos;s creator.
         </div>
+      </div>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'flex-end',
+          gap: 10,
+          padding: '16px 24px',
+          borderTop: '1px solid var(--app-border-default)',
+          flexShrink: 0,
+        }}
+      >
+        <button
+          onClick={onDone}
+          style={{
+            background: 'var(--app-primary)',
+            border: 'none',
+            borderRadius: 6,
+            padding: '8px 16px',
+            fontSize: 13,
+            fontWeight: 600,
+            color: 'var(--app-on-primary)',
+            cursor: 'pointer',
+            fontFamily: 'inherit',
+          }}
+        >
+          Done
+        </button>
+      </div>
+    </>
+  );
+}
+
+function EmailCreatedView({ address, onDone }: { address: string; onDone: () => void }) {
+  return (
+    <>
+      <div style={{ flex: 1, overflowY: 'auto', padding: 24 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--app-text-primary)', marginBottom: 4 }}>
+          Email trigger created
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--app-text-secondary)', marginBottom: 16, lineHeight: 1.5 }}>
+          An email to this address starts the workflow. Edit the trigger to change the address or see the emails that
+          reached it.
+        </div>
+        <CopyRow label="Address" value={address} />
       </div>
       <div
         style={{

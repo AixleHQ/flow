@@ -56,7 +56,7 @@ const OPENABLE_STATES = new Set([
 
 const SESSION_TYPE_LABEL: Record<string, string> = {
   agent_session: 'Standalone session',
-  workflow_step: 'Workflow step',
+  workflow_step: 'Workflow session',
 };
 
 const MAX_NAME_LENGTH = 80;

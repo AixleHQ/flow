@@ -295,7 +295,7 @@ export function SessionShowContent({ session: s, cableStream, context: ctx, work
   ];
 
   const label = workflowContext
-    ? `Step ${workflowContext.stepPosition ?? '?'} of ${workflowContext.stepsTotal} · Workflow step`
+    ? `Session ${workflowContext.stepPosition ?? '?'} of ${workflowContext.stepsTotal} · Workflow session`
     : 'Standalone session';
 
   // Finish is owner-only at the API (`current_user.terminal_sessions`), so

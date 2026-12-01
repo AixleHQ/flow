@@ -156,7 +156,7 @@ describe('Projects/Sessions/ShowPage', () => {
       'href',
       '/company/projects/7/workflow_runs/1443',
     );
-    expect(screen.getByText('Step 1 of 1 · Workflow step')).toBeInTheDocument();
+    expect(screen.getByText('Session 1 of 1 · Workflow session')).toBeInTheDocument();
   });
 
   it('offers a new session from a finished one', async () => {

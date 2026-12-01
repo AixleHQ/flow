@@ -49,6 +49,7 @@ session authenticate their caller themselves:
 | `/integrations/youtrack/pairings`, `/pairings/:id`, `/pairings/:id/complete` | The Aixle Flow YouTrack app, during Connect | The first `POST` starts a pairing and returns its secret; the other two calls send that secret in `Authorization: Bearer`. |
 | `/scim/Users`, `/scim/Users/:id` | A company's identity provider (SCIM 2.0) | A per-company SCIM bearer token, which also decides the company. |
 | `POST /webhooks/in/:slug` | Any configured source | The endpoint's own verification strategy, checked on the raw body. |
+| `POST /webhooks/email/raw` | A self-hosted installation's own mail server, delivering email for email triggers | `INBOUND_EMAIL_RAW_TOKEN` in `Authorization: Bearer`. |
 | `GET /api/v1/internal/ws_auth` | Traefik ForwardAuth, before it proxies a container's terminal, IDE, or file view | A signed-in viewer: the session cookie on the app's host, or a short-lived container ticket on a sandbox host. The viewer must be allowed to reach the session, only the session's owner gets the writable terminal and the IDE, and the session must be `ready`. |
 | `POST /api/v1/internal/usage_statistics` | The OTLP ingest relay, forwarding agent telemetry | Each batch names its session in the `terminal_session_token` resource attribute and proves it with `terminal_session_key`, a key the app derives from that session and recomputes on arrival. |
 | `/mcp`, `/action_mcp` | Agent sessions; people's own agents | A session's MCP key, a personal MCP token (`amcp_…`), or an OAuth access token an app holds for a person (`aoat_…`), in `X-Session-Key` or `Authorization: Bearer`. Without one, the answer names the authorization server in `WWW-Authenticate`. |
@@ -85,6 +86,10 @@ Triggers hang off the same path: `GET`/`POST
 trigger runs as a person (`run_as_user_id`) or a project team
 (`run_as_team_id`; `null` clears it) — set by the project owner or a company
 admin — and each trigger returns its `run_as_team`.
+An email trigger (`kind: email`) returns its address as `email_inbox`, and has
+three more routes: `POST .../triggers/:id/rotate_email_address` (**Change
+address**), `POST .../triggers/:id/resume_email_replies` (**Resume replies**)
+and `GET .../triggers/:id/emails` (**Recent emails**).
 A chat trigger names its one channel as
 `chat_channel_id`, a channel connected to the project's company:
 
@@ -247,6 +252,7 @@ identify themselves with a Client ID Metadata Document URL or register at
 | `POST /webhooks/trackers/:endpoint_token`, `/app/jira`, `/app/linear` | Tracker events from Jira, Linear, YouTrack and GitLab issues. |
 | `POST /webhooks/bitbucket/forge/*`         | The Bitbucket Forge app: install lifecycle, events, heartbeat, and its page in Bitbucket workspace settings. |
 | `POST /webhooks/in/:slug`                  | Generic inbound webhooks that fire workflow triggers.          |
+| `POST /webhooks/email/raw`                 | Raw MIME email (`message/rfc822`) from a self-hosted mail server, for email triggers. |
 
 See [Integrations](../user-guide/integrations.md) for how to wire these
 up.

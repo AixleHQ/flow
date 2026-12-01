@@ -114,14 +114,14 @@ describe('diffSnapshots', () => {
     });
     expect(changes[1]).toMatchObject({
       kind: 'collection',
-      label: 'Steps',
+      label: 'Sessions',
       items: [
         {
           label: 'Test',
           status: 'changed',
           changes: [
             { kind: 'refs', label: 'Depends on', removed: [{ name: 'Build' }] },
-            { kind: 'collection', label: 'Sub-steps', items: [{ label: 'lint', status: 'removed' }] },
+            { kind: 'collection', label: 'Steps', items: [{ label: 'lint', status: 'removed' }] },
           ],
         },
         { label: 'Deploy', status: 'added' },
@@ -138,7 +138,7 @@ describe('diffSnapshots', () => {
     expect(changes).toEqual([
       {
         kind: 'collection',
-        label: 'Steps',
+        label: 'Sessions',
         items: [
           { label: 'B', status: 'moved', changes: [] },
           { label: 'A', status: 'moved', changes: [] },
@@ -174,7 +174,7 @@ describe('diffSnapshots', () => {
 
     expect(steps).toEqual({
       kind: 'collection',
-      label: 'Steps',
+      label: 'Sessions',
       items: [
         {
           label: 'Deploy',

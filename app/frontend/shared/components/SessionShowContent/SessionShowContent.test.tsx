@@ -299,7 +299,7 @@ describe('SessionShowContent', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Post to Slack' })).toBeInTheDocument();
-    expect(screen.getByText('Step 2 of 2 · Workflow step')).toBeInTheDocument();
+    expect(screen.getByText('Session 2 of 2 · Workflow session')).toBeInTheDocument();
     // The run sits between the list and the session in the breadcrumb.
     expect(screen.getByRole('link', { name: 'Release notes digest · Run #1702' })).toHaveAttribute(
       'href',
