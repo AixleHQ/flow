@@ -9,20 +9,21 @@
 # Needs the migrated database schema, like the generator itself.
 
 committed=app/frontend/types/generated
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/typelizer.XXXXXX") || exit 1
-trap 'rm -rf "$scratch"' EXIT
+# One work directory holds the generated types, the log and the diff; the trap removes it.
+work=$(mktemp -d "${TMPDIR:-/tmp}/typelizer.XXXXXX") || exit 1
+trap 'rm -rf "$work"' EXIT
+scratch=$work/generated
+log=$work/generate.log
+diff_file=$work/types.diff
+mkdir "$scratch" || exit 1
 
-TYPELIZER=true TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate > "$scratch.log" 2>&1 || {
-  cat "$scratch.log" >&2
-  rm -f "$scratch.log"
+TYPELIZER=true TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate > "$log" 2>&1 || {
+  cat "$log" >&2
   echo "typelizer:generate failed; the generated types could not be checked." >&2
   exit 1
 }
 
-rm -f "$scratch.log"
-
-if diff -ru "$committed" "$scratch" > "$scratch.diff"; then
-  rm -f "$scratch.diff"
+if diff -ru "$committed" "$scratch" > "$diff_file"; then
   echo "Generated TypeScript types are up to date."
   exit 0
 fi
@@ -35,6 +36,5 @@ echo "" >&2
 echo "Run the generator in the web container and commit the result:" >&2
 echo "  docker compose exec -T web bin/rails typelizer:generate" >&2
 echo "" >&2
-sed -e "s#$scratch#generated#g" "$scratch.diff" | head -200 >&2
-rm -f "$scratch.diff"
+sed -e "s#$scratch#generated#g" "$diff_file" | head -200 >&2
 exit 1
