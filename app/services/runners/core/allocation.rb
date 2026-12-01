@@ -184,8 +184,10 @@ module Runners
           adapter.fail!(environment, environment.state_reason)
           counts[:failed] += 1
         end
-        each_reconciled(RunnerEnvironment.platform_made.tearing_down.order(Arel.sql("RANDOM()")), counts, until_spent: -> { budget <= 0 }) do |environment, adapter|
+        each_reconciled(RunnerEnvironment.platform_made.tearing_down.order(:updated_at, :id), counts, until_spent: -> { budget <= 0 }) do |environment, adapter|
           budget -= 1
+          # The one attempted longest ago goes first, so a delete Coder keeps refusing cannot starve the others.
+          environment.touch
           adapter.teardown!(environment)
           counts[:retried] += 1
         end

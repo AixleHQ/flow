@@ -42,7 +42,9 @@ class IntegrationCoderRemovalTest < ActiveSupport::TestCase
   end
 
   test "a runner that is not deleted still needs an integration, and a deleted one does not" do
-    assert_raises(ActiveRecord::StatementInvalid) { @runner.update_columns(integration_id: nil) }
+    assert_raises(ActiveRecord::StatementInvalid) do
+      Runner.transaction(requires_new: true) { @runner.update_columns(integration_id: nil) }
+    end
     @runner.update_columns(deleted_at: Time.current)
 
     assert_nothing_raised { @runner.update_columns(integration_id: nil) }
