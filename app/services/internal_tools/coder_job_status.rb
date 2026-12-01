@@ -57,7 +57,7 @@ module InternalTools
       return error("workspace_name is required") if workspace_name.empty?
       return error("job_id is required") if job_id.empty?
 
-      status = Coder::Core::Commands.job_status(
+      status = Coder::Interface.job_status(
         integration:    coder_integration,
         holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,

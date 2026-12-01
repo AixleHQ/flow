@@ -238,6 +238,12 @@ module Coder
         :pending
       end
 
+      # One read: the `Coder::Infrastructure::WorkspaceStatus` of a workspace of
+      # the integration. A workspace Coder does not know is `deleted`.
+      def workspace_status(workspace_name)
+        @workspace_service.status(workspace_name)
+      end
+
       private
 
       def acquire_lock(ws_name, ws_id, note:, acquired_by:)

@@ -34,10 +34,11 @@ module InternalTools
       # DD-13: only the lock holder may release. The ownership check lives in
       # the delete statement itself, so a lock that expired and was reclaimed
       # by another session between check and delete cannot be dropped here.
-      released = Coder::Core::Allocator.new(
-        integration: coder_integration,
-        holder:      Coder::Holder.session(session.id)
-      ).release(workspace_name: workspace_name)
+      released = Coder::Interface.release(
+        integration:    coder_integration,
+        holder:         Coder::Holder.session(session.id),
+        workspace_name: workspace_name
+      )
 
       success({
         workspace_name: workspace_name,

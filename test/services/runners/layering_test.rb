@@ -49,7 +49,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
   test "an adapter calls no core module and no runtime" do
     offenders = scan("#{ROOT}/adapters") do |code|
       code.match?(/\bCore::|\bRunnerRuntime\b|ContainerRuntime\.for_session/) ||
-        code.gsub(/Coder::(Core|Holder)\b/, "").match?(/\bCoder::/)
+        code.gsub(/Coder::(Interface|Holder|Errors)\b/, "").match?(/\bCoder::/)
     end
 
     assert_empty offenders, layer_message("An adapter references a layer above it", offenders)

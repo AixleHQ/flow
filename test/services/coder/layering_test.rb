@@ -4,33 +4,33 @@ require "test_helper"
 
 # The layers of app/services/coder (docs/design/agent-runtimes/runner-layers.md §11),
 # checked by reading the source with comments and string literals stripped: entry points
-# call the core, the core calls the infrastructure, and the infrastructure calls nothing
-# above it. Nothing in the Coder services knows runners, and no work is scheduled in a hook.
+# call `Coder::Interface`, which delegates to the core, the core calls the infrastructure,
+# and the infrastructure calls nothing above it. Nothing in the Coder services knows runners, and no work is scheduled in a hook.
 #
 # It is a source scan, so it is a heuristic: a constant reached through a variable is
 # not seen. Code review is the second guard.
 class Coder::LayeringTest < ActiveSupport::TestCase
   ROOT = "app/services/coder"
-  CORE_MODULES = %w[Allocator Commands DeadWorkspaceReaper IntegrationService PoolRules].freeze
+  CORE_MODULES = %w[Allocator Commands DeadWorkspaceReaper IntegrationService].freeze
   ERROR_CLASSES = %w[
     OperationError QuotaError ExhaustedError ConfigurationError AuthenticationError
-    LockNotAcquired CommandError RepoBootstrapError
+    LockNotAcquired CommandError RepoBootstrapError IntegrationConfigurationError IntegrationConnectionError
   ].freeze
   # A class of the same name that is not one of Coder::Errors, with its reason.
-  SAME_NAME_ALLOWLIST = {
-    # The connect form's own refusal (a setting on a non-Coder integration, a bad TTL),
-    # which the integrations controller maps; not the token error of Coder::Errors.
-    "app/services/coder/core/integration_service.rb" => "IntegrationService::ConfigurationError"
-  }.freeze
+  # Empty: the connect form's errors are `Coder::Errors::IntegrationConfigurationError`
+  # and `IntegrationConnectionError`.
+  SAME_NAME_ALLOWLIST = {}.freeze
 
-  # What code outside the Coder services may name: the core, the holder and the errors.
-  PUBLIC_SURFACE = %w[Core Holder Errors].freeze
+  # What code outside the Coder services may name: the interface, the holder and the errors.
+  PUBLIC_SURFACE = %w[Interface Holder Errors].freeze
   # Where the entry points live. Anything else outside ROOT is not scanned.
   ENTRY_POINT_PATHS = %w[app lib config].freeze
   # Files outside ROOT that may name something else in `Coder`, each with its reason.
   # Empty: a name that is only an unrelated namespace (`Activities::Coder`, the jobs'
   # `Coder` module) is not a reference to the services and does not match.
   OUTSIDE_ALLOWLIST = {}.freeze
+  # A line of the interface: a method that is one call into the core or the infrastructure.
+  INTERFACE_LINE = /\A(?:module (?:Coder|Interface)|module_function|end|def \w+[?!]?(?:\([^)]*\))? = (?:Core|Infrastructure)::[\w:]+(?:\.\w+[?!]?)?(?:\([^)]*\))?(?:\.\w+[?!]?(?:\([^)]*\))?)?(?: \{[^}]*\})?)\z/
   # `Coder::` followed by anything but the public surface. A `Coder` that follows another
   # namespace (`Activities::Coder`) is that namespace's own, not the services.
   OUTSIDE_REFERENCE = /(?<![A-Za-z]::)\bCoder::(?!(?:#{PUBLIC_SURFACE.join('|')})\b)[A-Z]\w*/
@@ -73,7 +73,7 @@ class Coder::LayeringTest < ActiveSupport::TestCase
     assert_empty offenders, layer_message("An error class of Coder::Errors is defined outside errors.rb", offenders)
   end
 
-  test "outside the Coder services only Coder::Core, Coder::Holder and Coder::Errors are named" do
+  test "outside the Coder services only Coder::Interface, Coder::Holder and Coder::Errors are named" do
     offenders = ENTRY_POINT_PATHS.flat_map do |dir|
       Rails.root.glob("#{dir}/**/*.{rb,rake}").flat_map do |file|
         path = relative(file)
@@ -83,7 +83,15 @@ class Coder::LayeringTest < ActiveSupport::TestCase
       end
     end
 
-    assert_empty offenders, layer_message("Code outside the Coder services names something other than Core, Holder and Errors", offenders)
+    assert_empty offenders, layer_message("Code outside the Coder services names something other than Interface, Holder and Errors", offenders)
+  end
+
+  test "the interface only delegates" do
+    offenders = lines(Rails.root.join("#{ROOT}/interface.rb")).filter_map do |number, code|
+      "#{ROOT}/interface.rb:#{number}: #{code.strip}" unless code.strip.match?(INTERFACE_LINE)
+    end
+
+    assert_empty offenders, layer_message("The interface holds something other than one-line delegations", offenders)
   end
 
   test "the scan sees what it looks for" do
@@ -91,7 +99,12 @@ class Coder::LayeringTest < ActiveSupport::TestCase
     assert_no_match(/\bCore\b/, strip(%(log("Coder::Core::Allocator") # Core::Allocator)))
     assert_match(OUTSIDE_REFERENCE, strip("x = Coder::Infrastructure::Pool"))
     assert_match(OUTSIDE_REFERENCE, strip("x = ::Coder::Infrastructure::Pool"))
-    assert_no_match(OUTSIDE_REFERENCE, strip("x = ::Coder::Core::PoolRules; Coder::Holder; Coder::Errors::X"))
+    assert_match(OUTSIDE_REFERENCE, strip("x = Coder::Core::Allocator"))
+    assert_no_match(OUTSIDE_REFERENCE, strip("x = ::Coder::Interface; Coder::Holder; Coder::Errors::X"))
+    assert_match(INTERFACE_LINE, strip("def delete(integration:, holder:) = Core::Allocator.new(integration: integration, holder: holder).delete"))
+    assert_match(INTERFACE_LINE, strip("def exec!(...) = Core::Commands.exec!(...)"))
+    assert_no_match(INTERFACE_LINE, strip("def exec!(...) = Core::Commands.exec!(...) if x"))
+    assert_no_match(INTERFACE_LINE, strip("def exec!(...) = helper(...)"))
     assert_no_match(OUTSIDE_REFERENCE, strip("x = Activities::Coder::ReapDeadWorkspacesActivity"))
   end
 

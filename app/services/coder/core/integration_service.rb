@@ -11,19 +11,6 @@ module Coder
     # token Coder refuses, or cannot be asked about, is never saved. A default
     # template and a machine prefix are required (#294).
     class IntegrationService
-      class ConfigurationError < StandardError; end
-
-      # `code`: "validation_failed", "not_authorized" (Coder refused the token),
-      # or "unreachable" (Coder could not be asked).
-      class ConnectionError < StandardError
-        attr_reader :code
-
-        def initialize(message, code:)
-          super(message)
-          @code = code
-        end
-      end
-
       REJECTED = "Coder no longer accepts this connection's session token. Replace the token."
 
       def initialize(company:, connected_by:, project: nil)
@@ -36,7 +23,7 @@ module Coder
         url = normalize_url(coder_url)
         token = session_token.to_s.strip
         ttl = parse_positive_int(lock_ttl_minutes) ||
-              raise(ConnectionError.new("Lock TTL minutes is required", code: "validation_failed"))
+              raise(Coder::Errors::IntegrationConnectionError.new("Lock TTL minutes is required", code: "validation_failed"))
         require_pool_settings!(default_template, machine_prefix)
         info = verify!(url, token)
         require_known_template!(default_template, template_names(url, token))
@@ -62,18 +49,18 @@ module Coder
 
       # The same list for a connected integration, read with its stored token (the settings form).
       def templates_of(integration)
-        raise ConfigurationError, "Only Coder integrations have templates" unless integration.coder?
+        raise Coder::Errors::IntegrationConfigurationError, "Only Coder integrations have templates" unless integration.coder?
 
         stored = Coder::Infrastructure::TokenService.new(integration)
         template_names(stored.coder_url, stored.session_token)
       rescue Coder::Errors::ConfigurationError
-        raise ConnectionError.new("The stored session token cannot be read. Renew the token first.", code: "not_authorized")
+        raise Coder::Errors::IntegrationConnectionError.new("The stored session token cannot be read. Renew the token first.", code: "not_authorized")
       end
 
       # Renew token: the new token has to work against the integration's own URL. The
       # integration keeps its id, which runners and attachments refer to.
       def replace_token(integration, session_token:)
-        raise ConfigurationError, "Only Coder integrations have a session token" unless integration.coder?
+        raise Coder::Errors::IntegrationConfigurationError, "Only Coder integrations have a session token" unless integration.coder?
 
         token = session_token.to_s.strip
         info = verify!(integration.coder_url.to_s, token)
@@ -97,7 +84,7 @@ module Coder
       rescue Coder::Errors::ConfigurationError
         mark_rejected(integration)
         { status: :error, error: "not_authorized", message: REJECTED }
-      rescue ConnectionError => e
+      rescue Coder::Errors::IntegrationConnectionError => e
         { status: :error, error: e.code, message: e.message }
       end
 
@@ -109,10 +96,10 @@ module Coder
       # lock TTL has no sane "unset" (the allocator would silently fall back to its
       # own default).
       def update_settings(integration:, default_template: nil, machine_prefix: nil, lock_ttl_minutes: nil)
-        raise ConfigurationError, "Only Coder integrations have editable settings" unless integration.coder?
+        raise Coder::Errors::IntegrationConfigurationError, "Only Coder integrations have editable settings" unless integration.coder?
 
         ttl_value = parse_positive_int(lock_ttl_minutes)
-        raise ConfigurationError, "Lock TTL minutes must be a positive number" if ttl_value.nil?
+        raise Coder::Errors::IntegrationConfigurationError, "Lock TTL minutes must be a positive number" if ttl_value.nil?
 
         require_pool_settings!(default_template, machine_prefix)
         stored = Coder::Infrastructure::TokenService.new(integration)
@@ -127,7 +114,7 @@ module Coder
         )
         integration
       rescue Coder::Errors::ConfigurationError
-        raise ConnectionError.new("The stored session token cannot be read. Renew the token first.", code: "not_authorized")
+        raise Coder::Errors::IntegrationConnectionError.new("The stored session token cannot be read. Renew the token first.", code: "not_authorized")
       end
 
       private
@@ -143,13 +130,13 @@ module Coder
         candidate.credentials_data = { "coder_url" => url, "session_token" => token }
         Coder::Infrastructure::TokenService.new(candidate).verify_token
       rescue Coder::Errors::AuthenticationError => e
-        raise ConnectionError.new(e.message, code: e.rejected? ? "not_authorized" : "unreachable")
+        raise Coder::Errors::IntegrationConnectionError.new(e.message, code: e.rejected? ? "not_authorized" : "unreachable")
       end
 
       def check_connection_input!(url, token)
         url_errors = UrlSafetyValidator.errors_for(url, trusted_hosts_override: UrlSafetyValidator.configured_trusted_hosts)
-        raise ConnectionError.new("Coder URL #{url_errors.first}", code: "validation_failed") if url_errors.any?
-        raise ConnectionError.new("Enter a Coder session token", code: "validation_failed") if token.blank?
+        raise Coder::Errors::IntegrationConnectionError.new("Coder URL #{url_errors.first}", code: "validation_failed") if url_errors.any?
+        raise Coder::Errors::IntegrationConnectionError.new("Enter a Coder session token", code: "validation_failed") if token.blank?
       end
 
       # The names of the templates this token can see, sorted. Coder's refusal and Coder being
@@ -157,20 +144,20 @@ module Coder
       def template_names(url, token)
         Coder::Infrastructure::Api.list_templates(coder_url: url, session_token: token).filter_map { |t| t["name"].presence }.sort
       rescue Coder::Infrastructure::Api::HTTPError => e
-        raise ConnectionError.new("Coder did not list its templates (HTTP #{e.status})",
+        raise Coder::Errors::IntegrationConnectionError.new("Coder did not list its templates (HTTP #{e.status})",
                                   code: [ 401, 403 ].include?(e.status) ? "not_authorized" : "unreachable")
       rescue Coder::Infrastructure::Api::ApiError
-        raise ConnectionError.new("Coder could not be reached to list its templates", code: "unreachable")
+        raise Coder::Errors::IntegrationConnectionError.new("Coder could not be reached to list its templates", code: "unreachable")
       end
 
       # Both are required on connect and on every settings save (#294).
       def require_pool_settings!(default_template, machine_prefix)
         if default_template.to_s.strip.empty?
-          raise ConnectionError.new("Default template is required", code: "validation_failed")
+          raise Coder::Errors::IntegrationConnectionError.new("Default template is required", code: "validation_failed")
         end
         return if Coder::Infrastructure::Pool.valid_prefix?(machine_prefix.to_s.strip)
 
-        raise ConnectionError.new(
+        raise Coder::Errors::IntegrationConnectionError.new(
           "Machine prefix is required: lowercase letters, digits and hyphens, no leading or trailing hyphen, " \
           "at most #{Coder::Infrastructure::Pool::MAX_PREFIX_LENGTH} characters", code: "validation_failed"
         )
@@ -179,7 +166,7 @@ module Coder
       def require_known_template!(default_template, names)
         return if names.include?(default_template.to_s.strip)
 
-        raise ConnectionError.new("Default template #{default_template.to_s.strip.inspect} is not one of the templates " \
+        raise Coder::Errors::IntegrationConnectionError.new("Default template #{default_template.to_s.strip.inspect} is not one of the templates " \
                                   "this token can see", code: "validation_failed")
       end
 

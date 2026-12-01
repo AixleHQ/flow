@@ -528,20 +528,23 @@ After the rework `rg 'runner_type|manual\?|coder\?|origin_(allocated|registered)
 
 ```
  L1  Entry points      InternalTools::Coder* (the coder_* tools) · Activities::Coder::ReapDeadWorkspacesActivity, SweepExpiredLocksActivity (and the legacy jobs that call them)
-                       · the integrations controller · IntegrationCleanupService · Runners::Adapters::Coder (17d, through its seam)
+                       · the integrations controller · IntegrationCleanupService · coder.rake · Runners::Adapters::Coder (17d, through its seam)
       │ call
+ --  Coder::Interface  the one public module: one delegation per method, no logic, no state
+      │ delegates
  L2  Core              Coder::Core::Allocator · Coder::Core::Commands (new) · Coder::Core::DeadWorkspaceReaper · Coder::Core::IntegrationService
       │ call
  L4  Infrastructure    Coder::Infrastructure::{WorkspaceService, LockService, QuarantineService, HealthCheck, SshRunner, TokenService, RepoBootstrap, Api, Pool, WorkspaceStatus}
 ```
 
-Same call rule: a core module calls the infrastructure, never another core module; infrastructure never calls core. `Coder::Holder` (the `Data` value `LockService::Holder` today: `session(id)` or `environment(id)`) moves to the top of the namespace as `Coder::Holder`, because it is the one value both consumers pass in. **`Coder::Errors` does the same for the errors a consumer may have to handle** (§11.4): `OperationError`, `QuotaError < OperationError` (today `WorkspaceService::OperationError` and `QuotaError`) and `ExhaustedError` (today `Allocator::ExhaustedError`). They are defined at the top of the namespace, so infrastructure raises them and core raises and rescues them without either layer owning them, as `Runners::Errors` is for `Runners`.
+Same call rule: code outside `app/services/coder` calls `Coder::Interface` and nothing else of the layers; a core module calls the infrastructure, never another core module; infrastructure never calls core. `Coder::Holder` (the `Data` value `LockService::Holder` today: `session(id)` or `environment(id)`) moves to the top of the namespace as `Coder::Holder`, because it is the one value both consumers pass in. **`Coder::Errors` does the same for the errors a consumer may have to handle** (§11.4): `OperationError`, `QuotaError < OperationError` (today `WorkspaceService::OperationError` and `QuotaError`) and `ExhaustedError` (today `Allocator::ExhaustedError`). They are defined at the top of the namespace, so infrastructure raises them and core raises and rescues them without either layer owning them, as `Runners::Errors` is for `Runners`.
 
 ### 11.1 Where each file sits
 
 | File (PR #919) | Layer, new name | Note |
 |---|---|---|
-| (new) `holder.rb`, `errors.rb` | top of the namespace: `Coder::Holder`, `Coder::Errors` | the two public constants of the Coder services, with `Core::*` (§11.4) |
+| (new) `interface.rb` | `Coder::Interface` | the one public module: one-line delegations to `Core::*`, and to the pure or read-only `Infrastructure::Pool` and `WorkspaceService#list` for the pool rules (the former `Core::PoolRules`, folded in) |
+| (new) `holder.rb`, `errors.rb` | top of the namespace: `Coder::Holder`, `Coder::Errors` | the two public constants of the Coder services, with `Interface` (§11.4). `Errors` also holds the connect form's `IntegrationConfigurationError` and `IntegrationConnectionError` (were `IntegrationService::ConfigurationError` and `ConnectionError`) |
 | `allocator.rb` | L2 `Coder::Core::Allocator` | `allocate`, `delete(holder:)`; gains `release(workspace_name:)` and `.release_all_for_session(session)` as thin wrappers (§11.3) |
 | (inside the tools) | L2 `Coder::Core::Commands` | `exec!`, `job_status`, `prepare_repo!`: the hold check, `touch` and the call that `coder_ssh_exec`, `coder_job_status` and `coder_prepare_repo` each repeat |
 | `dead_workspace_reaper.rb` | L2 `Coder::Core::DeadWorkspaceReaper` | `reap_all`, called by the activity |
@@ -551,16 +554,18 @@ Same call rule: a core module calls the infrastructure, never another core modul
 ### 11.2 The call graph of each entry point
 
 ```
-coder_allocate_machine   → Coder::Core::Allocator.new(integration:, holder: Holder.session(id)).allocate
-coder_release_machine    → Coder::Core::Allocator#release(workspace_name:)                       (wraps LockService#release_owned)
-coder_ssh_exec           → Coder::Core::Commands.exec!(integration:, holder:, workspace_name:, …)    (hold check, touch, SshRunner)
-coder_job_status         → Coder::Core::Commands.job_status(…)
-coder_prepare_repo       → Coder::Core::Commands.prepare_repo!(…)                              (hold check, touch, RepoBootstrap)
-ReapDeadWorkspacesActivity → Coder::Core::DeadWorkspaceReaper.reap_all → WorkspaceService, HealthCheck, SshRunner, LockService
-SweepExpiredLocksActivity  → Coder::Core::Allocator.sweep_expired_locks!                           (was IntegrationData…delete_all in the activity; wraps LockService)
-IntegrationCleanupService  → Coder::Core::Allocator.release_all_for_session(session)               (was LockService.release_all_for_session)
-IntegrationsController     → Coder::Core::IntegrationService
-Runners::Adapters::Coder   → Adapters::Coder::Workspaces (the seam, §11.4) → Coder::Core::Allocator | Commands | IntegrationService
+Every line goes through Coder::Interface, which delegates to the module after the arrow.
+coder_allocate_machine   → Interface.allocate(integration:, holder: Holder.session(id), …) → Core::Allocator.new(…).allocate
+coder_release_machine    → Interface.release(integration:, holder:, workspace_name:) → Core::Allocator#release   (wraps LockService#release_owned)
+coder_ssh_exec           → Interface.exec!(integration:, holder:, workspace_name:, …) → Core::Commands.exec!    (hold check, touch, SshRunner)
+coder_job_status         → Interface.job_status(…) → Core::Commands.job_status
+coder_prepare_repo       → Interface.prepare_repo!(…) → Core::Commands.prepare_repo!                          (hold check, touch, RepoBootstrap)
+ReapDeadWorkspacesActivity → Interface.reap_dead_workspaces → Core::DeadWorkspaceReaper.reap_all → WorkspaceService, HealthCheck, SshRunner, LockService
+SweepExpiredLocksActivity  → Interface.sweep_expired_locks! → Core::Allocator.sweep_expired_locks!         (wraps LockService)
+IntegrationCleanupService  → Interface.release_all_for_session(session) → Core::Allocator.release_all_for_session
+IntegrationsController     → Interface.integration_service(…) → Core::IntegrationService; Interface.suggest_prefix
+coder.rake                 → Interface.valid_prefix?, .max_prefix_length, .own_workspaces, .prefix_matches?    (Infrastructure::Pool, WorkspaceService#list: read-only)
+Runners::Adapters::Coder   → Adapters::Coder::Workspaces (the seam, §11.4) → Interface.allocate | .delete | .workspace_status | .exec! | .integration_service
 ```
 
 ### 11.3 The two consumers of `Coder::Core::Allocator`
@@ -574,15 +579,16 @@ The tools keep their blocking mode and the session holder; the adapter uses the 
 
 ### 11.4 What 17d's adapter calls, and through which seam
 
-`Runners::Adapters::Coder` calls only these, through **one seam class**, `Adapters::Coder::Workspaces.new(integration:)`, built from the runner's `integration` and passed to the adapter as a dependency (a test passes a recording one, as `Coder::HealthCheck` is passed `SshRunner` today). It holds no state between calls. The adapter references nothing else under `Coder::`. **The public surface of the Coder services is `Coder::Core::*`, `Coder::Holder` and `Coder::Errors`** (the layering test of §12.5 checks that these three are the only `Coder::` constants named under `adapters/`; the allowlist in `adapters/` is the same shape as `OUTSIDE_ALLOWLIST`). The errors the adapter maps are part of that surface: before this round §11.4 mapped `WorkspaceService::OperationError` and `QuotaError`, which are infrastructure classes the seam rule did not allow.
+`Runners::Adapters::Coder` calls only these, through **one seam class**, `Adapters::Coder::Workspaces.new(integration:)`, built from the runner's `integration` and passed to the adapter as a dependency (a test passes a recording one, as `Coder::HealthCheck` is passed `SshRunner` today). It holds no state between calls. The adapter references nothing else under `Coder::`. **The public surface of the Coder services is `Coder::Interface`, `Coder::Holder` and `Coder::Errors`** (the layering test of §12.5 checks that these three are the only `Coder::` constants named under `adapters/`; the allowlist in `adapters/` is the same shape as `OUTSIDE_ALLOWLIST`). The errors the adapter maps are part of that surface: before this round §11.4 mapped `WorkspaceService::OperationError` and `QuotaError`, which are infrastructure classes the seam rule did not allow.
 
 | Call | Used for | Returns / raises, mapped by the adapter |
 |---|---|---|
 | `Coder::Holder.environment(environment.id)` | the holder of the explicit hold | a value |
-| `Coder::Core::Allocator.new(integration:, holder:).allocate(wait: false)` | `provision`, `prepare` | `Result(:ready \| :pending, workspace, message)`; `Coder::Errors::ExhaustedError` → `ContainerRuntime::CapacityError` (`Reasons::CAPACITY`); `Coder::Errors::OperationError`, `QuotaError` → `Errors::ProvisionError` with Coder's message. Any other Coder error is not mapped: it propagates as an unexpected failure |
-| `Coder::Core::Allocator#delete(holder:)` | `teardown!` | `:pending`, `:gone` |
-| `Coder::Core::Commands.exec!(integration:, holder:, workspace_name:, …)` | the checks and the install in `inject_bootstrap` | output and exit code |
-| `Coder::Core::IntegrationService#test` | `check_health` | the integration's own result |
+| `Coder::Interface.allocate(integration:, holder:, wait: false)` | `provision`, `prepare` | `Result(:ready \| :pending, workspace, message)`; `Coder::Errors::ExhaustedError` → `ContainerRuntime::CapacityError` (`Reasons::CAPACITY`); `Coder::Errors::OperationError`, `QuotaError` → `Errors::ProvisionError` with Coder's message. Any other Coder error is not mapped: it propagates as an unexpected failure |
+| `Coder::Interface.delete(integration:, holder:)` | `teardown!` | `:pending`, `:gone` |
+| `Coder::Interface.exec!(integration:, holder:, workspace_name:, …)` | the checks and the install in `inject_bootstrap` | output and exit code |
+| `Coder::Interface.integration_service(…).test(integration)` | `check_health` |
+| `Coder::Interface.workspace_status(integration:, holder:, workspace_name:)` | reading a workspace's build and agent state | a `Coder::Infrastructure::WorkspaceStatus`, used through its predicates; the adapter does not name its class | the integration's own result |
 
 Rules: the Coder services raise their own errors (`Coder::Errors`) and know nothing of `Runners::Errors`; mapping is the adapter's. The adapter does its Coder IO **outside** `Environments.locked` (it is in `advance!` and `teardown!`, which are *outside* methods, §7.2) and saves each result under it. Lock rows of the integration (`integration_data`) are the integration's: the runner never writes them, it identifies its hold by `Holder.environment(id)`, which is the only coupling, by id. The hosted tools, the reaper and the sweep do not call `Runners`.
 

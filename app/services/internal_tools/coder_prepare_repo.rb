@@ -57,7 +57,7 @@ module InternalTools
       workspace_name = params[:workspace_name].to_s
       return error("workspace_name is required") if workspace_name.empty?
 
-      started = Coder::Core::Commands.prepare_repo!(
+      started = Coder::Interface.prepare_repo!(
         integration:    coder_integration,
         holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,

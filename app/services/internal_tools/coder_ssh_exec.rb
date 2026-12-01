@@ -59,7 +59,7 @@ module InternalTools
       return error("workspace_name is required") if workspace_name.empty?
       return error("command is required") if command.empty?
 
-      result = Coder::Core::Commands.exec!(
+      result = Coder::Interface.exec!(
         integration:    coder_integration,
         holder:         Coder::Holder.session(session.id),
         workspace_name: workspace_name,

@@ -19,7 +19,7 @@ module Activities
   module Coder
     class ReapDeadWorkspacesActivity < ::Activities::Base
       def run(_input = nil)
-        totals = ::Coder::Core::DeadWorkspaceReaper.reap_all
+        totals = ::Coder::Interface.reap_dead_workspaces
 
         log(:info, "checked #{totals[:checked]} workspaces across #{totals[:integrations]} " \
                    "integrations: deleted #{totals[:deleted]}, marked #{totals[:marked]}, " \

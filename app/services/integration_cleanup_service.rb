@@ -9,7 +9,7 @@
 # entry pointing at the provider's release class method.
 class IntegrationCleanupService
   PROVIDER_HOOKS = [
-    ->(session) { Coder::Core::Allocator.release_all_for_session(session) }
+    ->(session) { Coder::Interface.release_all_for_session(session) }
   ].freeze
 
   def self.release_session_locks!(session)
