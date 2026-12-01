@@ -64,7 +64,7 @@ class FakeCoder
   end
 
   def install!
-    stub_request(:get, %r{\A#{Regexp.escape(@base)}/api/v2/workspaces\?q=}).to_return { json(workspaces: @workspaces.values) }
+    stub_request(:get, %r{\A#{Regexp.escape(@base)}/api/v2/workspaces\?q=}).to_return { json({ workspaces: @workspaces.values }) }
     stub_request(:get, "#{@base}/api/v2/templates").to_return { json([ { id: "t1", name: "pool" } ]) }
     stub_request(:get, %r{\A#{Regexp.escape(@base)}/api/v2/users/me/workspace/}).to_return do |request|
       workspace = @workspaces[File.basename(request.uri.path)]
