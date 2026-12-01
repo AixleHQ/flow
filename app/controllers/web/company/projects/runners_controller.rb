@@ -16,8 +16,9 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
 
   def index
     render inertia: "Projects/Runners/RunnersPage", props: {
-      runners: visible_runners.includes(:created_by, :environments).order(:name).map { |runner| RunnerResource.new(runner).to_h },
+      runners: visible_runners.includes(:created_by, :environments, :integration).order(:name).map { |runner| RunnerResource.new(runner).to_h },
       runner_types: Runners::Interface.runner_types,
+      integrations: coder_integrations,
       can_manage: runners_policy.create?
     }
   end
@@ -28,6 +29,7 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
     render inertia: "Projects/Runners/RunnerPage", props: {
       runner: RunnerResource.new(runner).to_h,
       machines: machines_prop(runner),
+      environments: environments_prop(runner),
       runner_types: Runners::Interface.runner_types,
       can_manage: runners_policy.update? && runner.project_id == current_project.id
     }
@@ -103,6 +105,13 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
   # What the page manages: the project's own only.
   def own_runners
     current_project.runners.not_deleted
+  end
+
+  # The Coder integrations a project's own runner may be created on: the project's and the
+  # company-wide ones (DESIGN.md §2.6).
+  def coder_integrations
+    Integration.coder_for_runner(company: current_company, project: current_project)
+               .map { |integration| IntegrationPickerResource.new(integration).to_h }
   end
 
   def runners_policy

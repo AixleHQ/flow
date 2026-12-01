@@ -14,8 +14,9 @@ class Web::Company::RunnersController < Web::Company::ApplicationController
 
   def index
     render inertia: "Company/Settings/RunnersPage", props: {
-      runners: company_runners.includes(:created_by, :environments).order(:name).map { |runner| RunnerResource.new(runner).to_h },
+      runners: company_runners.includes(:created_by, :environments, :integration).order(:name).map { |runner| RunnerResource.new(runner).to_h },
       runner_types: Runners::Interface.runner_types,
+      integrations: coder_integrations,
       can_manage: runners_policy.create?
     }
   end
@@ -26,6 +27,7 @@ class Web::Company::RunnersController < Web::Company::ApplicationController
     render inertia: "Company/Settings/RunnerPage", props: {
       runner: RunnerResource.new(runner).to_h,
       machines: machines_prop(runner),
+      environments: environments_prop(runner),
       runner_types: Runners::Interface.runner_types,
       can_manage: runners_policy.update?
     }
@@ -95,6 +97,11 @@ class Web::Company::RunnersController < Web::Company::ApplicationController
   # This page's own runners, which are all it lists and all it manages.
   def company_runners
     current_company.runners.not_deleted.company_level
+  end
+
+  # The Coder integrations a company runner may be created on: company-wide ones (DESIGN.md §2.6).
+  def coder_integrations
+    Integration.coder_for_runner(company: current_company).map { |integration| IntegrationPickerResource.new(integration).to_h }
   end
 
   def runners_policy

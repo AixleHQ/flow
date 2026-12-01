@@ -17,6 +17,19 @@ class IntegrationCoderRemovalTest < ActiveSupport::TestCase
     assert Integration.exists?(@integration.id)
   end
 
+  test "the refusal names the runners that use it" do
+    create(:runner, :coder, company: @company, created_by: @user, integration: @integration, name: "Edge")
+    create(:runner, :coder, company: @company, created_by: @user, integration: @integration, name: "Gone", deleted_at: Time.current)
+
+    assert_not @integration.destroy
+    assert_match(/\ARunners "Cloud" and "Edge" use this integration\. Delete them first/, @integration.errors.full_messages.to_sentence)
+
+    Runner.find_by!(name: "Edge").update!(deleted_at: Time.current)
+    integration = Integration.find(@integration.id)
+    assert_not integration.destroy
+    assert_match(/\ARunner "Cloud" uses this integration\. Delete it first/, integration.errors.full_messages.to_sentence)
+  end
+
   test "once its runner is deleted and the environment is gone, it is removed and the deleted runner keeps its row without it" do
     coder = FakeCoder.new(@integration)
     coder.add("pool-1")

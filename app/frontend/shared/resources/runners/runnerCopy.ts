@@ -88,7 +88,11 @@ export const RUNNER_TYPE_COPY: Record<string, { title: string; description: stri
     title: 'Manual',
     description: 'A machine you operate. You install aixle-runner on it, and sessions run in containers there.',
   },
-  coder: { title: 'Coder', description: 'Workspaces provisioned from a Coder template.' },
+  coder: {
+    title: 'Coder',
+    description:
+      'Workspaces from a Coder integration. A new workspace for every session, deleted after it. Needs an active Coder integration.',
+  },
   kubernetes: { title: 'Kubernetes', description: 'A pod per session in your cluster.' },
 };
 
@@ -104,17 +108,13 @@ export const REUSE_POLICY_COPY: Partial<Record<Runner['runnerType'], Partial<Rec
         'A reset after every session. The workspace and cache volumes are wiped, so every session clones its repositories again. Pulled images stay, and so does the machine.',
     },
     kubernetes: { fresh: 'A new pod for every session.' },
-    coder: {
-      reuse: 'The workspace is kept, with its pulled image, repository clones and cache mounts.',
-      reset: 'The workspace and cache volumes are wiped after every session. Container mode only.',
-      fresh: 'A new workspace is created for every session and destroyed after it.',
-    },
+    coder: { fresh: 'A workspace for every session, deleted after it.' },
   };
 
 /** The values the runner form offers for a type; `kubernetes` has one. */
 export const REUSE_POLICIES: Record<Runner['runnerType'], Runner['reusePolicy'][]> = {
   manual: ['reuse', 'reset'],
-  coder: ['reuse', 'reset', 'fresh'],
+  coder: ['fresh'],
   kubernetes: ['fresh'],
 };
 
@@ -133,7 +133,7 @@ export const SCRUB_NOTES: string[] = [
 /** The type's own default when the runner does not set one (Runner::DEFAULT_REUSE_POLICY). */
 export const DEFAULT_REUSE_POLICY: Record<Runner['runnerType'], Runner['reusePolicy']> = {
   manual: 'reuse',
-  coder: 'reuse',
+  coder: 'fresh',
   kubernetes: 'fresh',
 };
 
@@ -147,3 +147,13 @@ export function runnerUnusableReason(runner: RunnerSummary): string | null {
   if (runner.status === 'disabled') return `Runner "${runner.name}" is disabled.`;
   return null;
 }
+
+/** What the runner form says on the Coder integration select (runner-coder.md §12). */
+export const CODER_INTEGRATION_NOTES: string[] = [
+  'The integration’s workspace pool and quota are shared with whatever else uses it, such as agents that run commands in Coder workspaces.',
+  'A fresh runner takes free workspaces of the pool and deletes them after each session.',
+  'Workspaces come from the integration’s default template.',
+];
+
+/** A `coder` runner takes one reuse policy; the form says so instead of asking. */
+export const CODER_FRESH_ONLY = 'Coder runners are fresh only: every session gets its own workspace, and it is deleted afterwards.';

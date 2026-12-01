@@ -68,7 +68,7 @@ class Web::Company::RunnersControllerTest < ActionDispatch::IntegrationTest
     assert_inertia_props do |props|
       props[:runners].pluck(:id) == [ @runner.id ] && !props[:runners].pluck(:id).include?(project_runner.id) &&
         props[:runners].first[:runnerType] == "manual" &&
-        props[:runnerTypes].pluck(:runnerType) == %w[manual] &&
+        props[:runnerTypes].pluck(:runnerType) == %w[manual coder] &&
         props[:runnerTypes].first[:configSchema][:properties].key?(:auto_update) &&
         props[:canManage] == true
     end
@@ -133,13 +133,11 @@ class Web::Company::RunnersControllerTest < ActionDispatch::IntegrationTest
     assert_equal @admin, runner.created_by
   end
 
-  test "coder and kubernetes runners are refused as not available yet" do
+  test "a kubernetes runner is refused as not available yet" do
     sign_in_as(@admin)
 
     assert_no_difference -> { Runner.count } do
       post company_settings_runners_path, params: runner_params(runner_type: "kubernetes", config: { namespace: "aixle" }), as: :json
-      assert_includes Array(session["inertia_errors"][:runner_type]), "is not available yet"
-      post company_settings_runners_path, params: runner_params(runner_type: "coder"), as: :json
       assert_includes Array(session["inertia_errors"][:runner_type]), "is not available yet"
     end
   end

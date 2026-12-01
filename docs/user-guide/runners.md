@@ -10,11 +10,113 @@ admin or the project's owner manages the project's own.
 Runners are behind the `external_runners` feature flag: without it the pages
 do not exist for your company.
 
-This page covers adding machines to a `manual` runner and reading the
+This page covers `coder` runners, whose machines are workspaces of a Coder
+integration, then adding machines to a `manual` runner and reading the
 machines list on its page, what the runner's status means, what a session shows
 while it waits for a free machine, the reuse policy and what a failed machine needs, what
 you take on with a `manual` machine, what it reaches outbound and its known
 limits, and interactive sessions.
+
+---
+
+## Coder runners
+
+A `coder` runner does not use machines you register. Its machines are
+**workspaces of a Coder integration**: for each session the platform asks the
+integration for a free workspace of its pool, or has it create a new one from
+its default template, installs `aixle-runner` on it, and runs the session
+there. Connect the Coder integration first (see **Connecting Coder**); a
+`coder` runner needs an active one.
+
+### Creating one
+
+On the Runners page choose **New runner → Coder**. The type is offered when
+there is an active Coder integration the runner may use: a project's own runner
+can use a Coder integration of its project or one of the company; a company
+runner can use a company-wide one only.
+
+1. **Coder integration.** Pick the one the runner takes its workspaces from.
+   It is chosen once: the runner's page shows it read-only, and to use another
+   integration you create a new runner. Editing the integration's token or
+   settings is still done on the Integrations page.
+2. **Container options.** The same `container` settings as a `manual` runner.
+3. **Limits.** **Max concurrency**, and **Max environments**: how many
+   workspaces the runner may hold at once (empty means the same as max
+   concurrency).
+
+There is no reuse choice: a `coder` runner is **fresh** only. Every session
+gets a workspace of its own and sees nothing of earlier runner sessions.
+
+When you press **Create runner** the platform checks the runner's
+configuration and its integration at once, so the page opens on Connected, or
+on the reason it is not.
+
+### What it shares, and what it deletes
+
+- **The pool and the quota are the integration's.** The runner shares them with
+  whatever else uses that integration: agents that use the `coder_*` tools take
+  workspaces from the same pool.
+- **A fresh runner takes free workspaces of the pool and deletes them.** On an
+  integration that hosted sessions also use, a workspace that is free when the
+  runner asks may be one an agent would have borrowed, and it is deleted after
+  the runner's session. Keeping the runner's integration apart from the
+  agents' is your job: connect a second Coder integration (with its own
+  machine name prefix) for the runner.
+- **Workspaces come from the integration's default template.** The runner has
+  no template, version or parameter of its own.
+- **Workspaces are deleted** after each session, for an environment that
+  breaks, when you Revoke an environment or the runner, and when you delete the
+  runner.
+
+### What the workspace must be
+
+- **A virtual machine**, not a container or a pod. The platform checks before
+  it installs the runner and fails the session with the reason when the
+  workspace is a container.
+- **Root or passwordless `sudo`**: the runner is installed as a system service.
+- **systemd**, and **Docker**: sessions run in containers, as on a `manual`
+  machine.
+- **Autostop off, or longer than a session.** If the template stops the
+  workspace while a session runs, the session fails. Turn the template's
+  autostop off, or set it longer than your longest session.
+
+### Egress
+
+The workspace connects out, and the platform never connects in. It needs the
+same egress as a `manual` machine (see **What the machine reaches outbound**),
+and the platform host on port 443 so that `aixle-runner` can check in.
+
+### The Environments section
+
+On a `coder` runner's page the **Machines** section is **Environments**. Each
+row shows the environment's key, its state with the reason, the session it
+holds (a link), when it was last heard, the version of `aixle-runner` on it and
+a link to the workspace in Coder.
+
+| State | What it means |
+| --- | --- |
+| Provisioning | The integration is creating or starting the workspace and the runner is being installed. |
+| Booting | The runner is installed and has not checked in yet. |
+| Idle | Checked in, with no session. |
+| Busy | Running a session. |
+| Failed | The environment broke (a failed check, install or check-in). The reason says why. Its workspace is deleted. |
+| Tearing down | The workspace is being deleted. |
+| Gone | The workspace is deleted. |
+
+Two actions, both of which delete the workspace:
+
+- **Rebuild** replaces an environment that holds no session. The next session
+  gets a new workspace.
+- **Revoke** ends the environment for good, and the session it holds.
+
+The runners list shows **environments busy/total**: the environments that are
+not Gone.
+
+### Removing the integration
+
+An integration that a runner uses cannot be removed. The message names the
+runners. Delete them first: a deleted runner's workspaces are deleted through
+the integration, so the removal also waits until they are gone.
 
 ---
 

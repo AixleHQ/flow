@@ -45,10 +45,15 @@ module Runners
       # Saves the runner with its type's capabilities. False, with the reasons on the
       # runner, for a type that is not available yet or a name already taken.
       def save(runner)
-        raise Adapter::UnavailableType, "#{runner.runner_type} runners are not available yet" if runner.new_record? && !Adapter.released?(runner.runner_type)
+        raise Adapter::UnavailableType, "#{runner.runner_type} runners are not available yet" if runner.new_record? && !Adapter.available?(runner.runner_type)
 
-        runner.capabilities = Adapter.for(runner).capabilities(runner).to_h
-        runner.save
+        capabilities = Adapter.for(runner).capabilities(runner)
+        runner.capabilities = capabilities.to_h
+        created = runner.new_record?
+        return false unless runner.save
+
+        check_created!(runner) if created && capabilities.provisionable
+        true
       rescue Adapter::UnavailableType
         runner.validate
         runner.errors.add(:runner_type, "is not available yet") if runner.runner_type.present?
@@ -57,6 +62,18 @@ module Runners
         runner.errors.add(:name, :taken)
         false
       end
+
+      # The first health check of a runner whose environments the platform makes, run as the
+      # runner is created (runner-coder.md §12): its integration is checked at once, so the
+      # page opens on `connected`, or on the reason it is not, and not on `pending`. A check
+      # that fails is logged and left to the schedule: the runner is saved either way.
+      def check_created!(runner)
+        check_runner!(runner)
+      rescue StandardError => e
+        Rails.logger.error("[Runners::Core::Management] first health check of runner #{runner.id}: #{e.class}: #{e.message}")
+        Sentry.capture_exception(e, extra: { runner_id: runner.id })
+      end
+      private_class_method :check_created!
 
       # -- The health check -------------------------------------------------------------
 
@@ -118,6 +135,22 @@ module Runners
         Adapter.for(runner).listed_environments(runner)
       rescue Adapter::UnavailableType
         RunnerEnvironment.none
+      end
+
+      # Rebuild on the runner page (runner-coder.md §12): the environment's teardown begins
+      # through its adapter, then the workspace is deleted. Answers whether a teardown began:
+      # false for an environment that is already `tearing_down` or `gone`. Raises
+      # Errors::UnsupportedOperation for a type that cannot rebuild, and for an environment
+      # that holds a session.
+      def rebuild!(environment)
+        Infrastructure::Store::Transactions.none_open!("Core::Management.rebuild!")
+        return false if RunnerEnvironment.gone.or(RunnerEnvironment.tearing_down).exists?(environment.id)
+
+        adapter = Adapter.for(environment.runner)
+        held_before = Infrastructure::Store::Environments.holder_id(environment)
+        adapter.rebuild!(environment)
+        adapter.finish_leaving!(environment, held_before)
+        true
       end
 
       # `{ busy:, total: }` of the runner's environments, or nil for a type that has none

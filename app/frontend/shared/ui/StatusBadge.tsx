@@ -26,6 +26,9 @@ const STATE_TONES: Record<string, StatusTone> = {
   running: 'running',
   in_progress: 'running',
   starting: 'running',
+  provisioning: 'running',
+  booting: 'running',
+  busy: 'running',
   finishing: 'running',
   // waiting on something
   pending: 'info',
@@ -39,6 +42,7 @@ const STATE_TONES: Record<string, StatusTone> = {
   suspended: 'warning',
   degraded: 'warning',
   offline: 'warning',
+  tearing_down: 'warning',
   // broken
   failed: 'danger',
   error: 'danger',

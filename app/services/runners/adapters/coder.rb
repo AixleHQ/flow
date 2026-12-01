@@ -89,7 +89,7 @@ module Runners
       end
 
       def listed_environments(runner)
-        runner.environments.includes(:created_by).order(:id)
+        runner.environments.includes(:current_session, runner: :integration).order(:id)
       end
 
       # Busy and total over the environments that are not `gone`, `failed` and
