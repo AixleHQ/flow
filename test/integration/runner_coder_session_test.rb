@@ -28,6 +28,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
     @previous_probe = Settings.coder.health_probe_enabled
     Settings.coder.health_probe_enabled = false
     @host_runners = []
+    @hosts = {}
   end
 
   teardown do
@@ -43,7 +44,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
     assert_equal({ "capacity_wait" => true }, run_phase(session, "create_container"))
     admission = session.session_admission.reload
     assert_equal "runner_provisioning", admission.wait_reason
-    environment = RunnerEnvironment.where(runner: @runner).sole
+    environment = machine
     assert_equal "provisioning", environment.state
     assert_equal @coder.created.sole, environment.external_id
 
@@ -53,7 +54,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
     assert_equal 1, @ssh.installs.size
 
     check_in(environment)
-    host = host_runner(environment)
+    host = @hosts.fetch(environment.id)
     run_phases(session, %w[create_container start_container])
 
     assert_equal environment.id, session.reload.runner_environment_id
@@ -90,7 +91,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
   test "a session cancelled while its workspace is building has it deleted, and its environment ends gone" do
     session = launch
     run_phases(session, %w[pull_image create_container])
-    environment = RunnerEnvironment.where(runner: @runner).sole
+    environment = machine
 
     Sessions::Lifecycle.cancel(session)
     run_phase(session, "cleanup")
@@ -106,7 +107,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
   test "a session cancelled while the runner is booting has its workspace deleted" do
     session = launch
     run_phases(session, %w[pull_image create_container])
-    environment = RunnerEnvironment.where(runner: @runner).sole
+    environment = machine
     @coder.finish_build(environment.external_id)
     run_phase(session, "create_container")
     assert_equal "booting", environment.reload.state
@@ -122,7 +123,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
   test "a workspace locked by an allocate that was in flight when the session was cancelled is deleted by the sweep, not released to the pool" do
     session = launch
     run_phases(session, %w[pull_image create_container])
-    environment = RunnerEnvironment.where(runner: @runner).sole
+    environment = machine
     Sessions::Lifecycle.cancel(session)
     run_phase(session, "cleanup")
     @coder.finish_delete(environment.external_id)
@@ -145,7 +146,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
   test "a workspace that is not ready within the build timeout fails the session with a diagnosis and is deleted" do
     session = launch
     run_phases(session, %w[pull_image create_container])
-    environment = RunnerEnvironment.where(runner: @runner).sole
+    environment = machine
 
     travel_to 16.minutes.from_now do
       error = assert_raises(Temporalio::Error::ApplicationError) { run_phase(session, "create_container") }
@@ -163,12 +164,11 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
   test "a silent environment fails its session after the grace, and its cleanup tears it down" do
     session = launch
     run_phases(session, %w[pull_image create_container])
-    environment = RunnerEnvironment.where(runner: @runner).sole
+    environment = machine
     @coder.finish_build(environment.external_id)
     run_phase(session, "create_container")
     check_in(environment)
     environment.update_columns(last_heartbeat_at: Time.current)
-    host_runner(environment)
     run_phases(session, %w[create_container start_container])
     environment.update_columns(last_heartbeat_at: 20.minutes.ago)
 
@@ -184,7 +184,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
   test "a machine being deleted holds no admission slot, but counts toward the runner's environments until it is gone" do
     first = launch
     run_phases(first, %w[pull_image create_container])
-    first_environment = RunnerEnvironment.where(runner: @runner).sole
+    first_environment = machine
     second = launch
     run_phases(second, %w[pull_image create_container])
 
@@ -208,7 +208,7 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
   test "a runner that is revoked deletes the workspaces of its environments" do
     session = launch
     run_phases(session, %w[pull_image create_container])
-    environment = RunnerEnvironment.where(runner: @runner).sole
+    environment = machine
 
     Runners::Interface.revoke_runner!(@runner)
 
@@ -260,7 +260,11 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
     assert_equal "idle", environment.reload.state
   end
 
-  def host_runner(environment)
-    ContainerRuntime::FakeHostRunner.new(environment).tap { |host| @host_runners << host }
+  # The environment the runner's only session made, with the host runner that answers the ops
+  # sent to it, as `aixle-runner` on the workspace would.
+  def machine
+    environment = RunnerEnvironment.where(runner: @runner).sole
+    @hosts[environment.id] ||= ContainerRuntime::FakeHostRunner.new(environment).tap { |host| @host_runners << host }
+    environment
   end
 end
