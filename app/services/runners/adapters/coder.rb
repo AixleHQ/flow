@@ -249,7 +249,7 @@ module Runners
         else "unreachable"
         end
         outcome = { "checked_at" => now.iso8601, "result" => result, "message" => answer[:message].to_s.truncate(REASON_LIMIT) }
-        runner.update_columns(health: outcome) if result != "not_authorized"
+        runner.record_health!(outcome) if result != "not_authorized"
         outcome
       end
 

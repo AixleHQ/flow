@@ -375,11 +375,17 @@ class Integration < ApplicationRecord
   private
 
   # The removal clears the reference of the deleted runners, whose rows are kept for their
-  # sessions' history. It is refused while one of them has an environment that is not
-  # `gone`: the teardown deletes its workspace through this integration.
+  # sessions' history, one row at a time (`Runner#release_integration!`). It is refused while
+  # one of them has an environment that is not `gone`, or a `gone` one that still has a hold
+  # (a workspace locked late): the teardown and the sweep delete the workspace through this
+  # integration.
   def release_deleted_runners
     deleted = Runner.deleted.where(integration_id: id)
-    waiting = RunnerEnvironment.not_gone.where(runner_id: deleted.select(:id))
+    # A `gone` environment can still have a hold: an allocate that was in flight when it ended
+    # locks its workspace late, and the reconciler's sweep deletes that workspace through this
+    # integration. The hold rows go with the integration, so the removal waits for the sweep.
+    environments = RunnerEnvironment.where(runner_id: deleted.select(:id))
+    waiting = environments.not_gone.or(environments.where(id: Coder::Interface.environment_holder_ids(self)))
     if waiting.exists?
       names = deleted.where(id: waiting.select(:runner_id)).order(:name).pluck(:name)
       errors.add(:base, "Deleted #{'runner'.pluralize(names.size)} #{names.map { |name| "\"#{name}\"" }.to_sentence} " \
@@ -387,7 +393,7 @@ class Integration < ApplicationRecord
                         "through this integration: try again once they are gone.")
       throw :abort
     end
-    deleted.update_all(integration_id: nil)
+    deleted.find_each(&:release_integration!)
   end
 
   # One AWS OIDC integration per project, and never company-wide: its issuer names

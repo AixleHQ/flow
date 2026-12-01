@@ -34,6 +34,46 @@ class IntegrationCoderRemovalTest < ActiveSupport::TestCase
     assert_not_nil @runner.deleted_at
   end
 
+  test "a gone environment that still has a hold keeps the integration until the hold is released" do
+    coder = FakeCoder.new(@integration)
+    coder.add("pool-1")
+    environment = create(:runner_environment, :allocated, runner: @runner, external_id: "pool-1", state: "gone")
+    holder = Coder::Holder.environment(environment.id)
+    locks = Coder::Infrastructure::LockService.new(@integration)
+    locks.acquire(workspace_name: "pool-1", workspace_id: "id-pool-1", holder: holder)
+    Runners::Interface.delete_runner!(@runner)
+
+    assert_not @integration.reload.destroy
+    assert_match(/"Cloud" still has environments/, @integration.errors.full_messages.to_sentence)
+    assert Integration.exists?(@integration.id)
+
+    locks.release_owned(workspace_name: "pool-1", holder: holder)
+
+    assert @integration.reload.destroy
+    assert_nil @runner.reload.integration_id
+  end
+
+  test "a hold of another integration's environment does not keep this one" do
+    other = create(:integration, :coder, :active, company: @company, connected_by: @user, name: "Other")
+    other_runner = create(:runner, :coder, company: @company, created_by: @user, integration: other, name: "Elsewhere")
+    environment = create(:runner_environment, :allocated, runner: other_runner, external_id: "pool-9", state: "gone")
+    Coder::Infrastructure::LockService.new(other)
+                                      .acquire(workspace_name: "pool-9", workspace_id: "id-pool-9", holder: Coder::Holder.environment(environment.id))
+    Runners::Interface.delete_runner!(@runner)
+
+    assert @integration.reload.destroy
+  end
+
+  test "a deleted runner can have its integration cleared and a live one cannot" do
+    assert_raises(ArgumentError) { @runner.release_integration! }
+
+    Runners::Interface.delete_runner!(@runner)
+    @runner.reload.release_integration!
+
+    assert_nil @runner.reload.integration_id
+    assert_not @runner.update(integration: @integration), "it cannot be set again"
+  end
+
   test "a deleted runner with no environment does not keep the integration" do
     Runners::Interface.delete_runner!(@runner)
 
