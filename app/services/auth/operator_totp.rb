@@ -5,8 +5,8 @@ module Auth
   #
   # Operators do not enrol themselves: another operator sets the codes up in /admin,
   # and the first operator of an installation, who has nobody to do it for them, gets
-  # them from `bin/rails admin:totp`. The secret is live at once, with no confirming
-  # code, because whoever sets it up hands it to its owner.
+  # them from the console (docs/operations/operator-accounts.md). The secret is live at
+  # once, with no confirming code, because whoever sets it up hands it to its owner.
   module OperatorTotp
     class NotAnOperator < StandardError; end
 

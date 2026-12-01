@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Removed
+- **Admin**: `bin/rails admin:totp`. Set up the codes of an installation's first operator, or of the last operator who lost their device, from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
+
 ## [1.22.0] - 2026-12-01
 
 ### Added
