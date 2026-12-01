@@ -23,7 +23,7 @@ governance, community health — carry none.
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
 
 ### Fixed
-- The `flow-web` image ships the Coder CLI v2.34.19, which fixes five advisories in v2.34.5
+- **Integrations**: the `flow-web` image ships the Coder CLI v2.34.19, which fixes five advisories in v2.34.5
   (among them GHSA-w4m3-qhx8-c649 and GHSA-6g9g-vmp7-r45p, a session-token leak in
   `coder open app`). Self-hosted installations: rebuild the image or upgrade to this release.
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
