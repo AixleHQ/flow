@@ -1,5 +1,7 @@
+import type IntegrationPicker from '@/types/generated/IntegrationPicker';
 import type Runner from '@/types/generated/Runner';
 import type RunnerBadge from '@/types/generated/RunnerBadge';
+import type RunnerEnvironment from '@/types/generated/RunnerEnvironment';
 import type RunnerSummary from '@/types/generated/RunnerSummary';
 
 import type { JsonSchema, RunnerTypeOption } from 'shared/resources/runners/runnerConfig';
@@ -27,6 +29,7 @@ export const buildRunner = (overrides: Partial<Runner> = {}): Runner => ({
   capabilities: { provisionable: false, rebuildable: false },
   createdByName: 'Ada',
   machines: null,
+  integration: null,
   ...overrides,
 });
 
@@ -119,3 +122,67 @@ export const buildRunnerTypeOption = (overrides: Partial<RunnerTypeOption> = {})
   capabilities: { provisionable: false, rebuildable: false },
   ...overrides,
 });
+
+// Runners::ConfigSchema.for_type('coder'): the container options only (runner-coder.md §7.1).
+export const CODER_CONFIG_SCHEMA: JsonSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    container: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        image_override: { type: 'string', minLength: 1 },
+        network: { enum: ['bridge', 'host'], default: 'bridge' },
+      },
+    },
+  },
+};
+
+export const buildCoderTypeOption = (overrides: Partial<RunnerTypeOption> = {}): RunnerTypeOption => ({
+  runnerType: 'coder',
+  configSchema: CODER_CONFIG_SCHEMA,
+  capabilities: { provisionable: true, rebuildable: true },
+  ...overrides,
+});
+
+export const buildIntegration = (overrides: Partial<IntegrationPicker> = {}): IntegrationPicker => ({
+  id: 7,
+  name: 'Coder (svc)',
+  provider: 'coder',
+  status: 'active',
+  host: 'coder.example.com',
+  companyWide: false,
+  ...overrides,
+});
+
+// An environment of a `coder` runner as the page lists it (RunnerEnvironmentResource).
+export const buildRunnerEnvironment = (overrides: Partial<RunnerEnvironment> = {}): RunnerEnvironment => ({
+  id: 11,
+  key: 'coder-ab12cd34',
+  stateReason: null,
+  runnerVersion: '0.2.0',
+  lastHeartbeatAt: '2026-12-01T10:00:00Z',
+  createdAt: '2026-12-01T09:00:00Z',
+  state: 'idle',
+  busy: false,
+  sessionId: null,
+  sessionProjectId: null,
+  workspaceUrl: 'https://coder.example.com/@svc/pool-ab12cd34',
+  ...overrides,
+});
+
+// A coder runner, on its integration.
+export const buildCoderRunner = (overrides: Partial<Runner> = {}): Runner =>
+  buildRunner({
+    id: 9,
+    name: 'cloud-farm',
+    runnerType: 'coder',
+    reusePolicy: 'fresh',
+    status: 'connected',
+    integrationId: 7,
+    integration: buildIntegration(),
+    capabilities: { provisionable: true, rebuildable: true },
+    machines: { busy: 1, total: 2 },
+    ...overrides,
+  });

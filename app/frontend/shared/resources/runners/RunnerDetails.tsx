@@ -18,7 +18,7 @@ import {
 import { IconAlertTriangle, IconArrowLeft } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 
-import type { Runner, RunnerMachine } from '@/types/generated';
+import type { Runner, RunnerEnvironment, RunnerMachine } from '@/types/generated';
 
 import { formatDateTime } from 'shared/lib/formatDate';
 import { PageHeader } from 'shared/ui/PageHeader';
@@ -27,6 +27,7 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 import { AddMachine } from './AddMachine';
 import { accessWideners, humanize, setKeys, type RunnerPaths, type RunnerTypeOption } from './runnerConfig';
 import { DEFAULT_REUSE_POLICY, lastSeen, REUSE_POLICY_COPY, runnerTypeTitle, SCRUB_NOTES } from './runnerCopy';
+import { RunnerEnvironments } from './RunnerEnvironments';
 import { RunnerFormModal } from './RunnerFormModal';
 import { RunnerMachines } from './RunnerMachines';
 
@@ -34,6 +35,8 @@ interface RunnerDetailsProps {
   runner: Runner;
   /** The runner's machines, read-only; empty for a runner that is not `manual`. */
   machines: RunnerMachine[];
+  /** The runner's environments, read-only; empty for a runner whose machines an operator registers. */
+  environments: RunnerEnvironment[];
   runnerTypes: RunnerTypeOption[];
   canManage: boolean;
   paths: RunnerPaths;
@@ -71,7 +74,15 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function RunnerDetails({ runner, machines, runnerTypes, canManage, paths, backLabel }: RunnerDetailsProps) {
+export function RunnerDetails({
+  runner,
+  machines,
+  environments,
+  runnerTypes,
+  canManage,
+  paths,
+  backLabel,
+}: RunnerDetailsProps) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState<Confirming>(null);
   const [busy, setBusy] = useState(false);
@@ -160,6 +171,9 @@ export function RunnerDetails({ runner, machines, runnerTypes, canManage, paths,
             {runner.statusReason ? `: ${runner.statusReason}` : ''}
           </Fact>
           <Fact label="Scope">{runner.scope === 'company' ? 'Company' : 'This project'}</Fact>
+          {runner.runnerType === 'coder' && (
+            <Fact label="Coder integration">{runner.integration?.name ?? 'Removed'}</Fact>
+          )}
           <Fact label="Created by">{runner.createdByName ?? 'Deleted user'}</Fact>
           <Fact label="Created">{formatDateTime(runner.createdAt)}</Fact>
           <Fact label="Last seen">{lastSeen(runner)}</Fact>
@@ -173,6 +187,18 @@ export function RunnerDetails({ runner, machines, runnerTypes, canManage, paths,
             runner={runner}
             paths={paths}
             canManage={canManage && runner.status !== 'revoked'}
+          />
+        </Section>
+      )}
+
+      {runner.runnerType === 'coder' && (
+        <Section title="Environments">
+          <RunnerEnvironments
+            environments={environments ?? []}
+            runner={runner}
+            paths={paths}
+            canManage={canManage && runner.status !== 'revoked'}
+            rebuildable={runner.capabilities.rebuildable}
           />
         </Section>
       )}
@@ -286,6 +312,7 @@ export function RunnerDetails({ runner, machines, runnerTypes, canManage, paths,
           {confirming === 'delete'
             ? `${runner.name} is revoked and removed from the list. Workflows and past sessions keep its name.`
             : `${runner.name} stops accepting sessions for good. A revoked runner cannot be enabled again.`}
+          {runner.runnerType === 'coder' && ' Its workspaces are deleted.'}
         </Text>
         <Group justify="flex-end">
           <Button variant="default" onClick={() => setConfirming(null)} disabled={busy}>

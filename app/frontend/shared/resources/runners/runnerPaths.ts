@@ -7,6 +7,8 @@ import {
   disableCompanySettingsRunnerPath,
   enableCompanyProjectRunnerPath,
   enableCompanySettingsRunnerPath,
+  rebuildCompanyProjectRunnerMachinePath,
+  rebuildCompanySettingsRunnerMachinePath,
   registrationTokenCompanyProjectRunnerPath,
   registrationTokenCompanySettingsRunnerPath,
   revokeCompanyProjectRunnerMachinePath,
@@ -25,6 +27,7 @@ export const companyRunnerPaths = (): RunnerPaths => ({
   revoke: (id) => revokeCompanySettingsRunnerPath(id),
   registrationToken: (id) => registrationTokenCompanySettingsRunnerPath(id),
   revokeMachine: (id, machineId) => revokeCompanySettingsRunnerMachinePath(id, machineId),
+  rebuildMachine: (id, machineId) => rebuildCompanySettingsRunnerMachinePath(id, machineId),
 });
 
 export const projectRunnerPaths = (projectId: number): RunnerPaths => ({
@@ -35,4 +38,5 @@ export const projectRunnerPaths = (projectId: number): RunnerPaths => ({
   revoke: (id) => revokeCompanyProjectRunnerPath(projectId, id),
   registrationToken: (id) => registrationTokenCompanyProjectRunnerPath(projectId, id),
   revokeMachine: (id, machineId) => revokeCompanyProjectRunnerMachinePath(projectId, id, machineId),
+  rebuildMachine: (id, machineId) => rebuildCompanyProjectRunnerMachinePath(projectId, id, machineId),
 });

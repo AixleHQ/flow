@@ -4,9 +4,7 @@ module Runners
   # The interface of the third layer (docs/design/agent-runtimes/runner-layers.md §5):
   # what is specific to one runner type. `Adapter.for(runner)` is the registry. One
   # class per type under `adapters/<type>`; a type without an adapter cannot be
-  # created: kubernetes arrives with phase 6. A type with an adapter that is not
-  # released yet (UNRELEASED_TYPES) runs sessions and checks like any other, but is
-  # not offered and cannot be created through `Core::Management.save`.
+  # created: kubernetes arrives with phase 6.
   #
   # Adapters call only downward: the infrastructure (Infrastructure::*), the models
   # and other domain services outside Runners. They never call a core module
@@ -39,10 +37,6 @@ module Runners
 
     REGISTRY = { "manual" => "Runners::Adapters::Manual", "coder" => "Runners::Adapters::Coder" }.freeze
 
-    # Types whose adapter exists and that nobody can create yet (runner-coder.md §12):
-    # the one place creation is refused, removed when the type is released (17e).
-    UNRELEASED_TYPES = %w[coder].freeze
-
     class << self
       def for(runner) = for_type(runner.runner_type)
 
@@ -53,9 +47,9 @@ module Runners
         name.constantize.new
       end
 
-      def available_types = REGISTRY.keys - UNRELEASED_TYPES
+      def available_types = REGISTRY.keys
 
-      def released?(type) = available_types.include?(type.to_s)
+      def available?(type) = REGISTRY.key?(type.to_s)
 
       def type = raise(NotImplementedError)
       def config_schema = Infrastructure::ConfigSchema.for_type(type)

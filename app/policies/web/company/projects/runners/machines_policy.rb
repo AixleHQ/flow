@@ -7,7 +7,7 @@ module Web
         # A machine of a project's own runner: the policy that guards the
         # runner's update and revoke (docs/design/agent-runtimes/DESIGN.md §3.2).
         class MachinesPolicy < Web::Company::Projects::RunnersPolicy
-          # Revoke is the runner's own rule (`revoke?`).
+          # Revoke and Rebuild are the runner's own rules (`revoke?`, `rebuild?`).
         end
       end
     end

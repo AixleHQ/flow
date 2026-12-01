@@ -163,7 +163,7 @@ class Web::Company::Projects::RunnersControllerTest < ActionDispatch::Integratio
     assert_not other.reload.deleted?
   end
 
-  test "coder and kubernetes runners are refused as not available yet" do
+  test "a kubernetes runner is refused as not available yet" do
     sign_in_as(@owner)
 
     assert_no_difference -> { Runner.count } do

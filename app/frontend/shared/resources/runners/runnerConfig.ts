@@ -42,6 +42,8 @@ export interface RunnerPaths {
   registrationToken: (id: number) => string;
   /** POST: Revoke one machine, which ends the session it holds (§9.3). */
   revokeMachine: (id: number, machineId: number) => string;
+  /** POST: Rebuild one environment of a runner whose environments the platform makes: its workspace is deleted. */
+  rebuildMachine: (id: number, machineId: number) => string;
 }
 
 export const schemaTypes = (schema: JsonSchema): string[] =>

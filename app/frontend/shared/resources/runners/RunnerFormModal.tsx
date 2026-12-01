@@ -1,10 +1,22 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { Alert, Button, Group, Modal, NumberInput, Radio, Stack, Stepper, Text, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  Group,
+  Modal,
+  NumberInput,
+  Radio,
+  Select,
+  Stack,
+  Stepper,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { Runner } from '@/types/generated';
+import type { IntegrationPicker, Runner } from '@/types/generated';
 
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 
@@ -23,6 +35,8 @@ import {
   type RunnerTypeOption,
 } from './runnerConfig';
 import {
+  CODER_FRESH_ONLY,
+  CODER_INTEGRATION_NOTES,
   DEFAULT_REUSE_POLICY,
   REUSE_POLICIES,
   REUSE_POLICY_COPY,
@@ -50,6 +64,7 @@ const NO_ERRORS: FormErrors = { fields: {}, general: [] };
 const ATTRIBUTE_STEPS: { attribute: string; camel: string; step: Step }[] = [
   { attribute: 'runner_type', camel: 'runnerType', step: 'type' },
   { attribute: 'reuse_policy', camel: 'reusePolicy', step: 'config' },
+  { attribute: 'integration', camel: 'integration', step: 'config' },
   { attribute: 'name', camel: 'name', step: 'limits' },
   { attribute: 'max_concurrency', camel: 'maxConcurrency', step: 'limits' },
   { attribute: 'max_environments', camel: 'maxEnvironments', step: 'limits' },
@@ -62,6 +77,8 @@ interface RunnerFormModalProps {
   paths: RunnerPaths;
   /** The runner to edit. Without one the form creates a runner, starting from the type. */
   runner?: Runner | null;
+  /** The Coder integrations a runner of this scope may be created on (DESIGN.md §2.6). */
+  integrations?: IntegrationPicker[];
 }
 
 interface Draft {
@@ -71,6 +88,8 @@ interface Draft {
   maxConcurrency: number | '';
   maxEnvironments: number | '';
   reusePolicy: Runner['reusePolicy'] | null;
+  /** A `coder` runner's integration, chosen on create and never changed (runner-coder.md §7.1). */
+  integrationId: number | null;
 }
 
 const draftFor = (runner?: Runner | null): Draft => ({
@@ -81,9 +100,21 @@ const draftFor = (runner?: Runner | null): Draft => ({
   maxEnvironments: runner?.maxEnvironments ?? '',
   // On create an untouched policy is not sent: the server defaults it by type.
   reusePolicy: runner?.reusePolicy ?? null,
+  integrationId: runner?.integrationId ?? null,
 });
 
-export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner }: RunnerFormModalProps) {
+const USES_INTEGRATION = 'coder';
+const integrationLabel = (integration: IntegrationPicker) =>
+  `${integration.name}${integration.host ? ` (${integration.host})` : ''}${integration.companyWide ? ', company-wide' : ''}`;
+
+export function RunnerFormModal({
+  opened,
+  onClose,
+  runnerTypes,
+  paths,
+  runner,
+  integrations = [],
+}: RunnerFormModalProps) {
   const editing = !!runner;
   const steps: Step[] = editing ? ['config', 'limits'] : ['type', 'config', 'limits'];
   const [active, setActive] = useState(0);
@@ -105,6 +136,11 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner }:
   const option = runnerTypes.find((t) => t.runnerType === draft.runnerType);
   const schema = useMemo(() => option?.configSchema ?? {}, [option]);
   const provisionable = option?.capabilities.provisionable ?? false;
+  const usesIntegration = draft.runnerType === USES_INTEGRATION;
+  // A type that needs an integration is offered where there is one to choose (runner-coder.md §12).
+  const offeredTypes = runnerTypes.filter((t) => t.runnerType !== USES_INTEGRATION || integrations.length > 0);
+  const integrationHidden = !editing && offeredTypes.length < runnerTypes.length;
+  const integration = integrations.find((candidate) => candidate.id === draft.integrationId);
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFor(runner));
   const requestClose = useUnsavedChanges({ opened, dirty, saving: submitting, onClose });
 
@@ -154,6 +190,8 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner }:
         fields[pathKey(ACKNOWLEDGED_MOUNTS_PATH)] = [`Acknowledge every writable host mount: ${missing.join(', ')}`];
       }
     }
+    if (!editing && usesIntegration && draft.integrationId === null)
+      fields.integration = ['Choose a Coder integration'];
     if (draft.name.trim() === '') fields.name = ['Name is required'];
     if (draft.maxConcurrency === '') fields.max_concurrency = ['Max concurrency is required'];
     return { fields, general: [] };
@@ -173,6 +211,7 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner }:
       config: configForSubmit(draft.config, schema) as Record<string, FormDataConvertible>,
     };
     if (!editing) body.runner_type = draft.runnerType;
+    if (!editing && usesIntegration) body.integration_id = draft.integrationId;
     if (draft.reusePolicy) body.reuse_policy = draft.reusePolicy;
 
     const options = {
@@ -191,6 +230,7 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner }:
   };
 
   const reuseCopy = draft.runnerType ? REUSE_POLICY_COPY[draft.runnerType as Runner['runnerType']] : undefined;
+  const reusePolicies = REUSE_POLICIES[draft.runnerType as Runner['runnerType']] ?? [];
   const defaultReuse = draft.runnerType ? DEFAULT_REUSE_POLICY[draft.runnerType as Runner['runnerType']] : undefined;
   const isLast = active === steps.length - 1;
   const canAdvance = step !== 'type' || !!option;
@@ -227,10 +267,18 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner }:
             description="Where sessions on this runner run."
             value={draft.runnerType}
             error={fieldError('runner_type')}
-            onChange={(value) => update({ runnerType: value, config: {}, reusePolicy: null })}
+            onChange={(value) =>
+              update({
+                runnerType: value,
+                config: {},
+                reusePolicy: null,
+                // The only integration there is does not need choosing.
+                integrationId: value === USES_INTEGRATION && integrations.length === 1 ? integrations[0].id : null,
+              })
+            }
           >
             <Stack gap="xs" mt="xs">
-              {runnerTypes.map((type) => (
+              {offeredTypes.map((type) => (
                 <Radio.Card
                   key={type.runnerType}
                   value={type.runnerType}
@@ -254,34 +302,79 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner }:
                 </Radio.Card>
               ))}
             </Stack>
+            {integrationHidden && (
+              <Text fz="sm" c="dimmed">
+                Coder runners need an active Coder integration for this scope. Connect one on the project’s Integrations
+                page first.
+              </Text>
+            )}
           </Radio.Group>
         )}
 
         {step === 'config' && option && (
           <Stack gap="lg">
+            {usesIntegration && (
+              <Stack gap="xs">
+                {editing ? (
+                  <TextInput
+                    label="Coder integration"
+                    description="Chosen when the runner was created. To use another integration, create a new runner."
+                    value={runner?.integration?.name ?? ''}
+                    readOnly
+                  />
+                ) : (
+                  <Select
+                    label="Coder integration"
+                    description="The Coder connection this runner takes its workspaces from. It cannot be changed afterwards."
+                    placeholder="Choose an integration"
+                    required
+                    data={integrations.map((candidate) => ({
+                      value: String(candidate.id),
+                      label: integrationLabel(candidate),
+                    }))}
+                    value={integration ? String(integration.id) : null}
+                    error={fieldError('integration')}
+                    onChange={(value) => update({ integrationId: value ? Number(value) : null })}
+                  />
+                )}
+                <Stack gap={2}>
+                  {CODER_INTEGRATION_NOTES.map((note) => (
+                    <Text key={note} fz="xs" c="dimmed">
+                      {note}
+                    </Text>
+                  ))}
+                </Stack>
+              </Stack>
+            )}
             <SchemaFields
               schema={schema}
               config={draft.config}
               onChange={(config) => update({ config })}
               errors={errors.fields}
             />
-            <Radio.Group
-              label="Reuse policy"
-              value={draft.reusePolicy ?? defaultReuse ?? null}
-              error={fieldError('reuse_policy')}
-              onChange={(value) => update({ reusePolicy: value as Runner['reusePolicy'] })}
-            >
-              <Stack gap="xs" mt="xs">
-                {(REUSE_POLICIES[draft.runnerType as Runner['runnerType']] ?? []).map((policy) => (
-                  <Radio
-                    key={policy}
-                    value={policy}
-                    label={policy === defaultReuse ? `${humanize(policy)} (default)` : humanize(policy)}
-                    description={reuseCopy?.[policy]}
-                  />
-                ))}
-              </Stack>
-            </Radio.Group>
+            {usesIntegration ? (
+              <Text fz="sm" c={fieldError('reuse_policy') ? 'red' : undefined}>
+                {fieldError('reuse_policy') ?? CODER_FRESH_ONLY}
+              </Text>
+            ) : (
+              <Radio.Group
+                label="Reuse policy"
+                value={draft.reusePolicy ?? defaultReuse ?? null}
+                error={fieldError('reuse_policy')}
+                onChange={(value) => update({ reusePolicy: value as Runner['reusePolicy'] })}
+              >
+                <Stack gap="xs" mt="xs">
+                  {reusePolicies.map((policy) => (
+                    <Radio
+                      key={policy}
+                      value={policy}
+                      label={policy === defaultReuse ? `${humanize(policy)} (default)` : humanize(policy)}
+                      description={reuseCopy?.[policy]}
+                    />
+                  ))}
+                </Stack>
+              </Radio.Group>
+            )}
             {draft.runnerType === 'manual' && (
               <Alert variant="light" color="blue" title="What a scrub keeps">
                 <Stack gap={4}>

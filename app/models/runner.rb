@@ -76,6 +76,12 @@ class Runner < ApplicationRecord
     project ? "#{company.name}/#{project.name}" : company.name
   end
 
+  # The platform makes this runner's environments (`coder`), as against a `manual` runner's
+  # machines, which an operator registers: the runner page lists Environments, not Machines.
+  def provisioned?
+    capabilities.to_h["provisionable"] == true
+  end
+
   # How many environments of the runner may exist at once (not counting `gone` ones):
   # `max_environments`, or `max_concurrency` when that is not set.
   def environment_limit

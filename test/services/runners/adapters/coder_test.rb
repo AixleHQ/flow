@@ -229,6 +229,51 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
     assert_equal "gone", @environment.reload.state
   end
 
+  # == rebuild (runner-coder.md §12) ==
+
+  test "rebuild begins the teardown of a failed environment and of an idle one that holds no session" do
+    @adapter.fail!(@environment, "its own failure")
+    @adapter.rebuild!(@environment)
+    assert_equal "tearing_down", @environment.reload.state
+
+    idle = create(:runner_environment, :allocated, runner: @runner, state: "idle")
+    @adapter.rebuild!(idle)
+    assert_equal "tearing_down", idle.reload.state
+  end
+
+  test "rebuild refuses an environment that holds a session, which Revoke ends" do
+    idle = create(:runner_environment, :allocated, runner: @runner, state: "idle")
+    create(:runner_session, :holding, environment: idle)
+
+    error = assert_raises(Runners::Errors::UnsupportedOperation) { @adapter.rebuild!(idle) }
+
+    assert_match(/holds a session/, error.message)
+    assert_equal "idle", idle.reload.state
+    assert idle.busy?
+  end
+
+  test "the core's rebuild deletes the workspace, and does nothing for an environment that is being deleted or gone" do
+    @coder.add("pool-1")
+    @environment.update!(external_id: "pool-1", state: "idle")
+    Coder::Infrastructure::LockService.new(@integration).acquire(workspace_name: "pool-1", workspace_id: "id-pool-1", holder: hold)
+
+    assert Runners::Interface.rebuild!(@environment)
+    assert_equal [ "pool-1" ], @coder.deleted
+    assert_equal "tearing_down", @environment.reload.state
+
+    assert_not Runners::Interface.rebuild!(@environment)
+    assert_equal [ "pool-1" ], @coder.deleted
+    @environment.update_columns(state: "gone")
+    assert_not Runners::Interface.rebuild!(@environment)
+  end
+
+  test "the core's rebuild is refused for a manual machine" do
+    machine = create(:runner_environment)
+
+    assert_raises(Runners::Errors::UnsupportedOperation) { Runners::Interface.rebuild!(machine) }
+    assert_equal "registered", machine.reload.state
+  end
+
   # == check_health ==
 
   def verify_stub(status: 200)

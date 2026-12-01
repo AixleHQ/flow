@@ -1933,6 +1933,11 @@ export function revokeCompanySettingsRunnerMachinePath(settings_runner_id: Scala
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "runners" + "/" + settings_runner_id + "/" + "machines" + "/" + id + "/" + "revoke" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","settings_runner_id","id","format"]);
 }
 
+/** /company/:company_slug/settings/runners/:settings_runner_id/machines/:id/rebuild(.:format) */
+export function rebuildCompanySettingsRunnerMachinePath(settings_runner_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "runners" + "/" + settings_runner_id + "/" + "machines" + "/" + id + "/" + "rebuild" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","settings_runner_id","id","format"]);
+}
+
 /** /company/:company_slug/settings/runners(.:format) */
 export function companySettingsRunnersPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "runners" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
@@ -2396,6 +2401,11 @@ export function registrationTokenCompanyProjectRunnerPath(project_id: ScalarType
 /** /company/:company_slug/projects/:project_id/runners/:runner_id/machines/:id/revoke(.:format) */
 export function revokeCompanyProjectRunnerMachinePath(project_id: ScalarType, runner_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "runners" + "/" + runner_id + "/" + "machines" + "/" + id + "/" + "revoke" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","runner_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/runners/:runner_id/machines/:id/rebuild(.:format) */
+export function rebuildCompanyProjectRunnerMachinePath(project_id: ScalarType, runner_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "runners" + "/" + runner_id + "/" + "machines" + "/" + id + "/" + "rebuild" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","runner_id","id","format"]);
 }
 
 /** /company/:company_slug/projects/:project_id/runners(.:format) */
