@@ -36,7 +36,7 @@ Versions are not repeated here: they live in `.ruby-version`, `Gemfile.lock`,
 
 **Authorization:** Pundit policies. Auto-matched to controllers via `AuthorizationConcern#dynamic_authorize!`. Policy hierarchy mirrors controller namespace hierarchy. `deny_read_only_mutation!` backs the policies up by refusing writes from read-only members.
 
-**Roles:** per company, on `CompanyMembership`: `admin`, `employee`, `viewer` (read-only). The platform super admin is the `super_admin` flag on `User`, seeded by `db/seeds.rb` and managed from `/admin`; super admins hold no memberships.
+**Roles:** per company, on `CompanyMembership`: `admin`, `employee`, `viewer` (read-only). The platform super admin is the `super_admin` flag on `User`, seeded by `db/seeds.rb` and added and removed only from the console (`Auth::OperatorAccounts`, see [operator accounts](../operations/operator-accounts.md)), never in `/admin`, which does not show them; super admins hold no memberships.
 
 **Multi-tenancy auth:** a user can belong to several companies. Company pages and the company API name their company in the path (`/company/<slug>/…`, `/api/v1/company/<slug>/…`), and that company is the request's company (`AuthConcern#current_membership`); a slug the user has no active membership in is answered 404. Only a path without a slug falls back to the session's last company (the company switcher's choice), then the last company the user used, then the oldest membership. Either way the membership is re-checked against active memberships on every request. Project access (`Project#accessible_by?`): the project's owner, a company admin, or a project collaborator, each with an active membership in the project's company.
 

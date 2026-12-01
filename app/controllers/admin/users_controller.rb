@@ -2,12 +2,17 @@
 
 module Admin
   class UsersController < Admin::ApplicationController
-    TOTP_SHOWN_FOR = :admin_totp_shown_for
-
     def authorized_action?(resource, action)
       return false if action.to_sym == :destroy && resource.is_a?(User) && resource.deleted?
 
       super
+    end
+
+    # Operators are added, changed and removed from the console only
+    # (docs/operations/operator-accounts.md): an operator who could edit another
+    # one here could reset their password and codes and take the account over.
+    def scoped_resource
+      super.non_operators
     end
 
     def resource_params
@@ -19,30 +24,22 @@ module Admin
       params_hash
     end
 
+    # Soft delete instead of a hard destroy: board activities (and other
+    # historical records) referencing this user must be preserved, and a real
+    # DELETE would violate the FK on board_activities.actor_id.
     def destroy
-      if requested_resource.super_admin?
-        redirect_to admin_users_path, alert: "Cannot delete super admin user"
-      else
-        # Soft delete instead of a hard destroy: board activities (and other
-        # historical records) referencing this user must be preserved, and a real
-        # DELETE would violate the FK on board_activities.actor_id.
-        requested_resource.soft_delete!
-        redirect_to(
-          after_resource_destroyed_path(requested_resource),
-          notice: "User was successfully deleted."
-        )
-      end
+      requested_resource.soft_delete!
+      redirect_to(
+        after_resource_destroyed_path(requested_resource),
+        notice: "User was successfully deleted."
+      )
     end
 
     # Irreversible hard delete, distinct from the soft-delete #destroy above.
-    # Guarded three ways: super-admin accounts are refused, the admin must type
-    # the exact email to confirm, and the view adds a data-turbo-confirm prompt.
+    # The admin must type the exact email to confirm, and the view adds a
+    # data-turbo-confirm prompt.
     def permanent_destroy
       user = requested_resource
-
-      if user.super_admin?
-        return redirect_to admin_users_path, alert: "Cannot permanently delete a super admin user"
-      end
 
       if params[:confirm_email].to_s.strip.casecmp?(user.email)
         Users::PermanentDeletionService.call(user: user, actor: true_user)
@@ -89,29 +86,6 @@ module Admin
       audit!(impersonated, "impersonate_stop", "#{true_user.email} stopped impersonating #{impersonated.email}")
       stop_impersonating_user
       redirect_to admin_users_path
-    end
-
-    # Only an operator's codes are set up here: anyone else's are their own to set
-    # up, and setting them for someone else would let /admin take over a customer's
-    # second factor.
-    def provision_totp
-      user = requested_resource
-      return redirect_to(admin_user_path(user), alert: "Only a super admin's codes are set up here.") unless user.super_admin?
-
-      Auth::OperatorTotp.provision!(user, actor: true_user, remote_address: request.remote_ip, request_uuid: request.uuid)
-      session[TOTP_SHOWN_FOR] = user.id
-      redirect_to totp_admin_user_path(user)
-    end
-
-    # The secret is shown on the one visit right after it was set up and never again,
-    # so it stays out of the redirect and out of the browser's cache.
-    def totp
-      user = requested_resource
-      return redirect_to(admin_user_path(user)) unless session.delete(TOTP_SHOWN_FOR) == user.id && user.totp_enabled?
-
-      response.headers["Cache-Control"] = "no-store"
-      uri = user.totp_provisioning_uri(issuer: Settings.project_name)
-      render :totp, locals: { user:, secret: user.totp_secret, qr_code: Auth::QrCode.data_uri(uri) }
     end
 
     private

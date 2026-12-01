@@ -127,15 +127,6 @@ module Admin
       assert_includes @response.body, @user.email
     end
 
-    test "should not destroy super_admin user" do
-      assert_no_difference("User.count") do
-        delete :destroy, params: { id: @super_admin.id }
-      end
-
-      assert_not @super_admin.reload.deleted?
-      assert_redirected_to admin_users_path
-    end
-
     test "permanent_destroy with matching email removes the users row" do
       target = create(:user, :with_company)
       email = target.email
@@ -165,15 +156,6 @@ module Admin
 
       assert User.exists?(@user.id)
       assert_redirected_to admin_user_path(@user)
-    end
-
-    test "permanent_destroy refuses a super admin" do
-      assert_no_difference("User.count") do
-        delete :permanent_destroy, params: { id: @super_admin.id, confirm_email: @super_admin.email }
-      end
-
-      assert User.exists?(@super_admin.id)
-      assert_redirected_to admin_users_path
     end
 
     test "permanent_destroy writes an audit record" do

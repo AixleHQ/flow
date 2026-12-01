@@ -363,8 +363,6 @@ namespace :admin do
       post :restore
       delete :sign_out_everywhere
       delete :permanent_destroy
-      post :totp, action: :provision_totp
-      get :totp
     end
   end
   resources :companies do
