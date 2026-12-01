@@ -47,4 +47,10 @@ class TaskDetailResource < BoardTaskResource
       { provider: link.provider, key: link.key || link.external_id, url: link.url }
     end
   end
+
+  # The pull requests linked to this task: the ones agents opened through the
+  # pull_request_* tools and the ones a trigger reached. A state is left out: the
+  # platform does not track one.
+  many :pull_requests, resource: ExternalResourceResource,
+                       source: proc { external_resources.listed_pull_requests.order(:created_at, :id) }
 end

@@ -106,4 +106,22 @@ class PullRequests::TriggerSupportTest < ActiveSupport::TestCase
     link = task.external_resources.sole
     assert_equal [ ExternalResource::PULL_REQUEST, "acme/api#12" ], [ link.kind, link.data["key"] ]
   end
+
+  test "a pull request an agent opened and linked is the one a trigger event finds, once" do
+    task = create(:board_task, board: @column.board, board_column: @column, title: "Retries")
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user, board_task: task)
+    pull_request = PullRequests::PullRequest.new(number: 12, url: "https://github.com/acme/api/pull/12", title: "Add retries",
+                                                 description: nil, state: "open", draft: false, source_branch: "f",
+                                                 target_branch: "main", head_sha: nil, author: nil, reviewers: [],
+                                                 mergeable: nil, created_at: nil, updated_at: nil)
+    PullRequests::TaskLink.record(repository: @repository, pull_request: pull_request, workflow_run: run)
+    PullRequests::TaskLink.record(repository: @repository, pull_request: pull_request, workflow_run: run)
+    binding = pr_binding(subject_policy: "existing_task")
+    event = publish("r-1")
+
+    assert_equal task, PullRequests::TriggerSupport.linked_task(binding, event)
+    PullRequests::TriggerSupport.link!(task, binding, event)
+
+    assert_equal 1, task.external_resources.count
+  end
 end

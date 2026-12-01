@@ -43,6 +43,7 @@ import {
   IconLink,
   IconListDetails,
   IconMessage,
+  IconGitPullRequest,
   IconPencil,
   IconPlayerPlay,
   IconSend,
@@ -1161,6 +1162,43 @@ export function TaskDetailSidebar({
                 <Text key={`${issue.provider}:${issue.key}`} size="sm">
                   {label}
                 </Text>
+              );
+            })}
+          </Stack>
+        </Box>
+      )}
+
+      {task.pullRequests && task.pullRequests.length > 0 && (
+        <Box>
+          <Group gap={6} mb={4}>
+            <ThemeIcon size={18} variant="light" color="violet" radius="xl">
+              <IconGitPullRequest size={12} />
+            </ThemeIcon>
+            <Text size="xs" c="dimmed" fw={600} tt="uppercase">
+              Pull requests ({task.pullRequests.length})
+            </Text>
+          </Group>
+          <Stack gap={6}>
+            {task.pullRequests.map((pr) => {
+              const name = pr.repository && pr.number ? `${pr.repository}#${pr.number}` : (pr.key ?? pr.number);
+              const label = [name, pr.title].filter(Boolean).join(' · ');
+              const how =
+                pr.openedBy === 'agent'
+                  ? `Opened by an agent${pr.workflowName ? ` in ${pr.workflowName}` : ''}`
+                  : `Linked by a trigger${pr.workflowName ? ` of ${pr.workflowName}` : ''}`;
+              return (
+                <Box key={pr.id}>
+                  {pr.url ? (
+                    <Text component="a" href={pr.url} target="_blank" rel="noopener noreferrer" size="sm">
+                      {label}
+                    </Text>
+                  ) : (
+                    <Text size="sm">{label}</Text>
+                  )}
+                  <Text size="xs" c="dimmed">
+                    {how}
+                  </Text>
+                </Box>
               );
             })}
           </Stack>
