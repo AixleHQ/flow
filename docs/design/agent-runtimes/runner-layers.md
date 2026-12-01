@@ -587,8 +587,8 @@ The tools keep their blocking mode and the session holder; the adapter uses the 
 | `Coder::Interface.allocate(integration:, holder:, wait: false)` | `provision`, `prepare` | `Result(:ready \| :pending, workspace, message)`; `Coder::Errors::ExhaustedError` → `ContainerRuntime::CapacityError` (`Reasons::CAPACITY`); `Coder::Errors::OperationError`, `QuotaError` → `Errors::ProvisionError` with Coder's message. Any other Coder error is not mapped: it propagates as an unexpected failure |
 | `Coder::Interface.delete(integration:, holder:)` | `teardown!` | `:pending`, `:gone` |
 | `Coder::Interface.exec!(integration:, holder:, workspace_name:, …)` | the checks and the install in `inject_bootstrap` | output and exit code |
-| `Coder::Interface.integration_service(…).test(integration)` | `check_health` |
-| `Coder::Interface.workspace_status(integration:, holder:, workspace_name:)` | reading a workspace's build and agent state | a `Coder::Infrastructure::WorkspaceStatus`, used through its predicates; the adapter does not name its class | the integration's own result |
+| `Coder::Interface.integration_service(…).test(integration)` | `check_health` | the integration's own result |
+| `Coder::Interface.workspace_status(integration:, holder:, workspace_name:)` | reading a workspace's build and agent state | a `Coder::Infrastructure::WorkspaceStatus`, used through its predicates; the adapter does not name its class |
 
 Rules: the Coder services raise their own errors (`Coder::Errors`) and know nothing of `Runners::Errors`; mapping is the adapter's. The adapter does its Coder IO **outside** `Environments.locked` (it is in `advance!` and `teardown!`, which are *outside* methods, §7.2) and saves each result under it. Lock rows of the integration (`integration_data`) are the integration's: the runner never writes them, it identifies its hold by `Holder.environment(id)`, which is the only coupling, by id. The hosted tools, the reaper and the sweep do not call `Runners`.
 
