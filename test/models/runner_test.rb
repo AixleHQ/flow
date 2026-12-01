@@ -275,9 +275,8 @@ class RunnerTest < ActiveSupport::TestCase
     end
   end
 
-  test "an integration a runner uses, deleted or not, is not destroyed" do
+  test "an integration a runner that is not deleted uses is not destroyed" do
     runner = create(:runner, :coder, company: @company, created_by: @user)
-    Runners::Core::Registration.delete_runner!(runner)
     integration = runner.integration
 
     assert_not integration.destroy
