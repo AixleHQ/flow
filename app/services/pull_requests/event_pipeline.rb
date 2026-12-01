@@ -53,6 +53,19 @@ module PullRequests
       repository.external_id.presence || repository.full_name.to_s.downcase
     end
 
+    # How a pull request is identified as a board task's external resource, shared by
+    # the triggers and by the link made when an agent opens one.
+    def self.external_resource(repository, number, url)
+      provider = repository.integration&.provider.to_s
+      instance = begin
+        URI.parse(repository.clone_url.to_s).host.presence || provider
+      rescue URI::InvalidURIError
+        provider
+      end
+      { "provider" => provider, "instance" => instance, "external_id" => "#{repository_key(repository)}##{number}",
+        "key" => "#{repository.full_name}##{number}", "url" => url }.compact
+    end
+
     private
 
     def publish(repository, event)
@@ -78,11 +91,7 @@ module PullRequests
         "actor" => event.actor.transform_keys(&:to_s).merge("is_me" => origin.present?),
         "origin" => origin,
         "text" => text,
-        "external_resource" => {
-          "provider" => provider(repository), "instance" => instance(repository),
-          "external_id" => "#{self.class.repository_key(repository)}##{event.number}",
-          "key" => "#{repository.full_name}##{event.number}", "url" => event.url
-        }.compact
+        "external_resource" => self.class.external_resource(repository, event.number, event.url)
       }
       data.merge(event.review? ? review_data(event, text) : comment_data(repository, event, text)).compact
     end
@@ -187,12 +196,6 @@ module PullRequests
     end
 
     def provider(repository) = repository.integration&.provider.to_s
-
-    def instance(repository)
-      URI.parse(repository.clone_url.to_s).host.presence || provider(repository)
-    rescue URI::InvalidURIError
-      provider(repository)
-    end
 
     # Postgres refuses a NUL in jsonb text.
     def bounded(text)
