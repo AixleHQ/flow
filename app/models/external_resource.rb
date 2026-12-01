@@ -15,6 +15,11 @@ class ExternalResource < ApplicationRecord
   validates :external_id, uniqueness: { scope: %i[board_task_id kind provider instance] }
 
   scope :tracker_issues, -> { where(kind: TRACKER_ISSUE) }
+  # The pull requests a task lists: only links that know their repository and number.
+  # Links a trigger wrote before those were stored have nothing to show.
+  scope :listed_pull_requests, -> {
+    where(kind: PULL_REQUEST).where("COALESCE(data->>'repository', '') <> '' AND COALESCE(data->>'number', '') <> ''")
+  }
   scope :identifying, ->(provider:, instance:, external_id:, kind: TRACKER_ISSUE) {
     where(kind: kind, provider: provider.to_s, instance: instance.to_s, external_id: external_id.to_s)
   }

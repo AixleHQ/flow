@@ -313,6 +313,65 @@ class InternalTools::PullRequestToolsTest < ActiveSupport::TestCase
     assert_match(/no GitHub, GitLab, Bitbucket or Azure DevOps repository/, json(result)["message"])
   end
 
+  # == linking to the run's board task ==
+
+  def task_session
+    board = create(:board, project: @project)
+    column = create(:board_column, board: board, name: "Doing", position: 1)
+    @task = create(:board_task, board: board, board_column: column)
+    workflow = create(:workflow, scope: @project, name: "Implement")
+    run = create(:workflow_run, :running, workflow: workflow, project: @project, user: @user, board_task: @task)
+    step_run = create(:step_run, :running, workflow_run: run, step: create(:step, workflow: workflow))
+    session = create(:terminal_session, :running, user: @user, project: @project, step_run: step_run)
+    session.repositories << @repository
+    session
+  end
+
+  test "create links the pull request to the board task of the run" do
+    session = task_session
+
+    body = json(run_tool(InternalTools::PullRequestCreate, { source_branch: "feature/login", title: "Add login" }, session: session))
+
+    link = @task.external_resources.sole
+    assert_equal ExternalResource::PULL_REQUEST, link.kind
+    identity = PullRequests::EventPipeline.external_resource(@repository, body.dig("pull_request", "number"), nil)
+    assert_equal [ identity["provider"], identity["instance"], identity["external_id"] ],
+                 [ link.provider, link.instance, link.external_id ]
+    assert_equal [ "agent", "Implement", "Add login", "group/app" ],
+                 link.data.values_at("opened_by", "workflow_name", "title", "repository")
+    assert_equal body.dig("pull_request", "url"), link.url
+  end
+
+  test "opening it again, or an existing one, leaves one link" do
+    session = task_session
+    params = { source_branch: "feature/login", title: "Add login" }
+
+    run_tool(InternalTools::PullRequestCreate, params, session: session)
+    run_tool(InternalTools::PullRequestCreate, params.merge(operation_key: "again"), session: session)
+
+    assert_equal 1, @task.external_resources.count
+  end
+
+  test "a pull request found by create, not opened by it, leaves the task's links as they were" do
+    session = task_session
+    params = { source_branch: "feature/login", title: "Add login" }
+    run_tool(InternalTools::PullRequestCreate, params, session: session)
+    link = @task.external_resources.sole
+    link.update!(data: link.data.merge("opened_by" => "trigger", "workflow_name" => "Other"))
+    before = link.reload.attributes
+
+    body = json(run_tool(InternalTools::PullRequestCreate, params.merge(operation_key: "again"), session: session))
+
+    assert body["existing"]
+    assert_equal [ before ], @task.external_resources.map(&:attributes)
+  end
+
+  test "create in a session without a board task links nothing" do
+    run_tool(InternalTools::PullRequestCreate, { source_branch: "feature/login", title: "Add login" })
+
+    assert_equal 0, ExternalResource.count
+  end
+
   private
 
   def tracker_session(key)

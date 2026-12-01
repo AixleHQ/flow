@@ -1,5 +1,5 @@
 # Application Management
-.PHONY: deps db-prepare db-reset check check_all be_check_all fe_check_all lint_check_all system_check_all rails_check_all vitest_check_all coverage_merge be_check fe_check lint fix secret-scan typescript test rails-test fe-test worker-boot rubocop rubocop-fix eslint eslint-fix fsd fsd-fix db_restore brakeman license-report license-report-ruby license-report-js default setup git-hooks up down reset worker shell build-web build-otlp-ingest build-agents restore-dump help
+.PHONY: deps db-prepare db-reset check check_all be_check_all fe_check_all lint_check_all typelizer-check system_check_all rails_check_all vitest_check_all coverage_merge be_check fe_check lint fix secret-scan typescript test rails-test fe-test worker-boot rubocop rubocop-fix eslint eslint-fix fsd fsd-fix db_restore brakeman license-report license-report-ruby license-report-js default setup git-hooks up down reset worker shell build-web build-otlp-ingest build-agents restore-dump help
 
 DOCKER_COMPOSE ?= docker compose
 
@@ -124,6 +124,7 @@ BRAKEMAN     = bin/run-check brakeman bundle exec brakeman -q -z --no-pager --sk
 ESLINT       = bin/run-check eslint yarn lint
 TYPESCRIPT   = bin/run-check typescript yarn tsc
 FSD          = bin/run-check fsd yarn fsd
+TYPELIZER    = bin/run-check typelizer bin/typelizer-check
 WATCHER_TEST = bin/run-check watcher-test node --test docker/base/watcher/test/*.test.js
 FE_TEST      = bin/run-check fe-test $(FE_TEST_CMD)
 
@@ -244,11 +245,11 @@ check_all:
 	$(run_fe_checks)
 	$(summarize_checks)
 
-# CI's lint job: every static check at once, no database.
+# CI's lint job: every static check at once. Only typelizer needs the migrated database.
 lint_check_all:
 	@rm -rf $(CHECK_RESULTS) && mkdir -p $(CHECK_RESULTS)
-	@echo "Running rubocop, brakeman, eslint, typescript, fsd, watcher-test in parallel..."
-	@$(RUBOCOP) & $(BRAKEMAN) & $(ESLINT) & $(TYPESCRIPT) & $(FSD) & $(WATCHER_TEST) & wait
+	@echo "Running rubocop, brakeman, eslint, typescript, fsd, typelizer, watcher-test in parallel..."
+	@$(RUBOCOP) & $(BRAKEMAN) & $(ESLINT) & $(TYPESCRIPT) & $(FSD) & $(TYPELIZER) & $(WATCHER_TEST) & wait
 	$(summarize_checks)
 
 # CI's system job: the boot checks and the system suite.
@@ -294,7 +295,11 @@ be_check: rails-test rubocop brakeman
 fe_check: eslint typescript fsd fe-test
 
 # Run all linters
-lint: eslint rubocop brakeman typescript
+lint: eslint rubocop brakeman typescript typelizer-check
+
+# Fail when app/frontend/types/generated is not what the generator writes now (needs the database)
+typelizer-check:
+	bin/typelizer-check
 
 # Autocorrect what the linters can fix themselves
 fix: rubocop-fix eslint-fix fsd-fix
@@ -451,7 +456,7 @@ help:
 	@echo "  make db-reset               - Reset database (drop, create, migrate, seed)"
 	@echo "  make check                  - The gate: every check CI runs, nothing autocorrected (= check_all)"
 	@echo "  make check_all              - Run all checks in parallel, summarize failures at the end"
-	@echo "  make lint                   - Run all linters (rubocop, eslint, brakeman, tsc), no autocorrect"
+	@echo "  make lint                   - Run all linters (rubocop, eslint, brakeman, tsc, typelizer-check), no autocorrect"
 	@echo "  make fix                    - Autocorrect: rubocop -a, eslint --fix, steiger --fix"
 	@echo "  make test                   - Run all tests"
 	@echo "  make rails-test             - Run Rails tests"
@@ -463,6 +468,7 @@ help:
 	@echo "  make fsd                    - Run the Feature-Sliced Design check (steiger)"
 	@echo "  make fsd-fix                - Run the Feature-Sliced Design check with auto-correction"
 	@echo "  make typescript             - Run TypeScript compiler check"
+	@echo "  make typelizer-check        - Fail when the generated TypeScript types are out of date"
 	@echo "  make brakeman               - Run Brakeman security analysis"
 	@echo "  make license-report         - Generate Ruby and npm license reports"
 	@echo "  make license-report-ruby    - Generate Ruby gem license report"

@@ -13,8 +13,14 @@ name: Runner Release
 # which an application PR edits with the digests of this run's checksums.txt
 # (docs/operations/releasing.md, "Releasing the runner").
 #
-# Run by hand (workflow_dispatch), it is a dry run: it builds and checks the
-# binaries and the image, and pushes and releases nothing.
+# Run by hand (workflow_dispatch), or started through the API with a
+# `runner-release-dry-run` repository_dispatch, it is a dry run: it builds and
+# checks the binaries and the image, and pushes and releases nothing. The API path
+# is the Release step's (docs/operations/releasing.md): the agents' GitHub App may
+# send a repository_dispatch (Contents: write) but not a workflow_dispatch
+# (Actions: write). Its client_payload carries the `version` to stamp and the
+# `sha` of the develop commit to build, the commit the release then tags.
+run-name: Runner Release ${{ github.event.client_payload.version || inputs.version || github.ref_name }}
 on:
   push:
     tags:
@@ -25,6 +31,8 @@ on:
         description: The version the dry run stamps into the binaries, e.g. 0.1.0-dryrun.1
         required: true
         default: 0.0.0-dryrun
+  repository_dispatch:
+    types: [runner-release-dry-run]
 
 permissions:
   contents: read
@@ -55,12 +63,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The develop commit a repository_dispatch dry run names; empty otherwise.
+          ref: ${{ github.event.client_payload.sha }}
 
       - name: Resolve Version
         id: version
         env:
           EVENT: ${{ github.event_name }}
-          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_VERSION: ${{ inputs.version || github.event.client_payload.version }}
         run: |
           set -euo pipefail
           # Strict SemVer 2.0, the grammar the gateway requires (runner/protocol/PROTOCOL.md §1).
@@ -83,6 +93,13 @@ jobs:
             if ! [[ "$version" =~ $semver ]]; then
               echo "::error::${version} is not a semantic version without a v prefix."
               exit 1
+            fi
+            if [ "$EVENT" = "repository_dispatch" ]; then
+              git fetch --no-tags origin +refs/heads/develop:refs/remotes/origin/develop
+              if ! git merge-base --is-ancestor HEAD origin/develop; then
+                echo "::error::the dry run's sha is not on develop; runner releases are tagged from develop."
+                exit 1
+              fi
             fi
           fi
           prerelease=false
@@ -158,6 +175,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.client_payload.sha }}
 
       - name: Fetch The Binaries
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

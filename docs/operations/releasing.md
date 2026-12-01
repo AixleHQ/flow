@@ -89,11 +89,31 @@ A runner release is a `runner-vX.Y.Z` tag on `develop`, and nothing else publish
 application `vX.Y.Z` tag never builds a runner, and a `runner-v*` tag runs neither `images.yml`
 nor `release.yml`.
 
+A person can do the steps below by hand. On Aixle's own board, a separate task tagged
+`runner-release` that names the version does them in its Release step: the dry run, the tag, the
+wait for the release run, and the pin PR, which it merges once its CI passes. No other task tags
+a runner release, even when it changes `runner/`.
+
 1. **Dry run.** Run `Runner Release` (`.github/workflows/runner-release.yml`) by hand from the
    Actions tab with a version such as `0.2.0-dryrun.1`. It runs the Go checks, builds both
    binaries, writes `checksums.txt`, checks that the binaries are static and report that
    version, and builds the image for both platforms, and it pushes and releases nothing.
-2. **Tag** the commit on `develop`, as a person, for the same reason as above:
+
+   The same dry run starts from a `runner-release-dry-run` repository dispatch that names the
+   `develop` commit to build. This is the Release step's path: the agents' GitHub App cannot send
+   a `workflow_dispatch` (that needs the Actions: write permission), but it can send a
+   `repository_dispatch` (Contents: write).
+
+   ```bash
+   git fetch origin develop
+   gh api repos/AixleHQ/flow/dispatches -f event_type=runner-release-dry-run \
+     -f "client_payload[version]=X.Y.Z-dryrun.1" -f "client_payload[sha]=$(git rev-parse origin/develop)"
+   ```
+
+   The run is named `Runner Release X.Y.Z-dryrun.1`. Tag the commit it built.
+2. **Tag** the commit on `develop`. The tag is pushed by a person or by the Release step, never
+   from a workflow: a tag pushed with a workflow's `GITHUB_TOKEN` starts nothing, while one pushed
+   by a person or by a GitHub App starts the release run.
 
    ```bash
    git fetch origin develop
