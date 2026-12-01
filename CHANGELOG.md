@@ -13,6 +13,21 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+- **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.
+- **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
+- **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
+- **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
+
+### Removed
+- **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
+
+### Fixed
+- **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
+- **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
+
+## [1.22.0] - 2026-12-01
+
 ### Added
 - **Tasks**: the **Analytics** tab of a board task has a **Tools** section: the platform tools its agents called, with calls, failures and duration, in total and for each workflow and step. Only calls from this release on are counted, and only the tool name and the counts are kept, never the arguments or the result.
 - **Sign-in & onboarding**: the hosted product publishes its list of subprocessors at `/legal/subprocessors`, the page Section 7.3 of the Data Processing Addendum points to. It is public, listed on `/legal` and linked from the legal pages' footer.
@@ -1956,7 +1971,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.21.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.22.0...develop
+[1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/AixleHQ/flow/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/AixleHQ/flow/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/AixleHQ/flow/compare/v1.18.0...v1.19.0

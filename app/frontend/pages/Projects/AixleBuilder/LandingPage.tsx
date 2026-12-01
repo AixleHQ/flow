@@ -122,7 +122,7 @@ const LandingPage = () => {
           </Text>
           <Text size="sm" c="dimmed" maw={480}>
             AI-powered workflow automation builder. Describe what you want to automate and the AI will create workflows,
-            steps, tools, and board configurations for you.
+            sessions, tools, and board configurations for you.
           </Text>
 
           <Stack gap="sm" mt="md" w="100%" maw={420}>

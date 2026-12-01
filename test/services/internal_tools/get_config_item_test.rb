@@ -49,7 +49,9 @@ class InternalTools::GetConfigItemTest < ActiveSupport::TestCase
     payload = JSON.parse(result[:stdout])
     assert_equal "sk_live_abc123", payload["value"]
     assert_equal "secret", payload["item_type"]
-    assert_match(/do not echo it/, payload["note"])
+    assert_match(/NEVER write it anywhere else/, payload["note"])
+    assert_match(/board task comment/, payload["note"])
+    assert_includes payload["note"], "write its name, `STRIPE_KEY`, never the value"
   end
 
   test "matches the name case-insensitively" do

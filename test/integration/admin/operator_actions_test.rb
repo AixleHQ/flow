@@ -107,7 +107,7 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
       patch admin_company_path(company), params: { company: { display_name: "Earlier" } }
     end
     patch admin_company_path(company), params: { company: { display_name: "Later" } }
-    patch admin_user_path(@operator), params: { user: { name: "Not a company record" } }
+    patch admin_user_path(create(:user)), params: { user: { name: "Not a company record" } }
 
     get admin_operator_actions_path(company_id: company.id, from: Date.current.iso8601)
 
@@ -191,11 +191,5 @@ class Admin::OperatorActionsTest < ActionDispatch::IntegrationTest
     get admin_company_path(company)
 
     assert_select "a[href=?]", admin_operator_actions_path(company_id: company.id), text: "Operator actions"
-  end
-
-  test "an operator's page links to what they did" do
-    get admin_user_path(@operator)
-
-    assert_select "a[href=?]", admin_operator_actions_path(operator_id: @operator.id), text: "Show their actions"
   end
 end

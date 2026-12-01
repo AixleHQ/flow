@@ -4,7 +4,7 @@
 Renders per-row actions for the users index: Edit, Destroy/Restore, and
 Impersonate. Replaces Administrate's stock `_collection_item_actions` so we
 can swap Destroy for Restore on soft-deleted rows and hide Impersonate for
-deleted / super-admin users. The matching header cell is added in
+deleted users. The matching header cell is added in
 `_collection_header_actions`.
 %>
 
@@ -40,7 +40,7 @@ deleted / super-admin users. The matching header cell is added in
 
 <% if action_name == "index" %>
   <td class="cell-label--action-button">
-    <% unless resource.super_admin? || resource.deleted? %>
+    <% unless resource.deleted? %>
       <% if current_user.id == resource.id %>
         <%= button_to(
           t("administrate.actions.stop_impersonate"),

@@ -72,7 +72,7 @@ Every session's context is assembled by an ordered chain of builders:
 10. **BoardContext** *(runs about a board task)* — task details.
 11. **Tools** — the shell tools, the MCP servers, and the names of the available tools. Each runtime gets a tool's description and parameters from the MCP server itself.
 12. **Resources** — repositories, input assets, skills.
-13. **ConfigItems** *(when config items are attached)* — the names of the secrets and variables the agent may read with `get_config_item`.
+13. **ConfigItems** *(when config items are attached)* — the names of the secrets and variables the agent may read with `get_config_item`, and, when a secret is attached, the rule that a secret's value is never posted anywhere: the agent writes the secret's name instead.
 14. **BmadMethod** *(if enabled)* — BMAD methodology framework.
 15. **OutputRules** — output formatting expectations.
 16. **SessionCompletion** *(automatic sessions only)* — the session ends only when the agent calls `finish_session` or `fail_session`.
