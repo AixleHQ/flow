@@ -522,6 +522,7 @@ The source column names the decision by its content: "Alex" is a review decision
 - **A runner-level template or parameters.** Removed by decision. If a customer needs two templates, they use two integrations, which #298 makes possible.
 - **A company-wide Coder integration** created from the UI, which a company runner on Coder would need (DESIGN.md §2.6). Deferred by #295.
 - **The `host` execution mode** (row 20), Kubernetes (row 19) and the relay rows 24 to 27: out of scope, as the task says.
+- **The sweep of `gone` holds has a one-day window and no order.** A hold whose delete Coder refuses for longer than a day is no longer swept, and the sweep shares `max_teardowns_per_run` with the `tearing_down` retries. Cut when a provider outage longer than a day, or a backlog of stuck holds, turns out to happen. Then the sweep runs until the hold is proven gone, with a retry marker or a reserved share of the budget.
 - **To check in 17d on staging:** the quota error's status and body (in general terms: no workspace names, ids or hostnames), and the workspace-status fields of `GET /workspaces/{id}` for a stopped and a reclaimed workspace.
 - **To check in 17c:** the dead-container scan's selection (a never-heard booting environment is not silent, §15), and that `machine-install.sh` runs on a fresh VM with no earlier service.
 - **Checked in 17d:** the container-workflow worker image has the `coder` CLI: it is the application image (`Dockerfile`, `CODER_CLI_VERSION`), which the Temporal worker runs, and `Coder::Infrastructure::SshRunner` runs it from there.

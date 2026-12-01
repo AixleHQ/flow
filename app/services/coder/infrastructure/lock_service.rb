@@ -188,6 +188,18 @@ module Coder
         )
       end
 
+      # Of every environment holder's hold on this integration, expired or not, the ids of
+      # the environments that hold one. Lets a caller refuse to drop the integration (and
+      # with it these rows) while a workspace may still be locked for an environment.
+      def environment_holder_ids
+        key = Coder::Holder.environment(0).value_key
+        @integration.integration_data
+                    .with_key_prefix(LOCK_KEY_PREFIX)
+                    .where("value ->> ? IS NOT NULL", key)
+                    .pluck(Arel.sql("value ->> #{ActiveRecord::Base.connection.quote(key)}"))
+                    .map(&:to_i)
+      end
+
       private
 
       def owned_by?(row, holder)

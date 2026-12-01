@@ -38,7 +38,9 @@ module Runners
     module Allocation
       CONTACT_LOST_MESSAGE = "Runner environment lost contact for 15 minutes."
       # A `gone` environment is looked at for a hold left on its machine (a workspace locked
-      # by an allocate that was still in flight when it ended) for this long.
+      # by an allocate that was still in flight when it ended) for this long. The sweep is
+      # bounded by this one day and is not ordered: a hold whose delete Coder refuses for
+      # longer than a day is no longer swept (runner-coder.md §17).
       SWEEP_WINDOW = 1.day
 
       module_function

@@ -13,41 +13,33 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
-### Changed
-- Runners: the platform now recommends `aixle-runner` 0.6.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.6.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.6.1) by their SHA-256. It fixes two volume bugs: after a Docker restart the runner no longer reports `volume_not_owned` and drops the workspace and cache volumes ([#915](https://github.com/AixleHQ/flow/pull/915)), and a machine that unregisters itself removes its workspace and cache volumes ([#918](https://github.com/AixleHQ/flow/pull/918)). Machines update themselves unless they opted out; the Docker variant does not update itself.
-- **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.
-- **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
-- **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
-- **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
-
-### Removed
-- **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
-
-### Fixed
-- **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
-- **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
-
-## [1.22.0] - 2026-12-01
-
-### Added
-- **Tasks**: the **Analytics** tab of a board task has a **Tools** section: the platform tools its agents called, with calls, failures and duration, in total and for each workflow and step. Only calls from this release on are counted, and only the tool name and the counts are kept, never the arguments or the result.
-
-### Changed
-- Runners: the platform now recommends `aixle-runner` 0.6.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.6.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.6.1) by their SHA-256. It fixes two volume bugs: after a Docker restart the runner no longer reports `volume_not_owned` and drops the workspace and cache volumes ([#915](https://github.com/AixleHQ/flow/pull/915)), and a machine that unregisters itself removes its workspace and cache volumes ([#918](https://github.com/AixleHQ/flow/pull/918)). Machines update themselves unless they opted out; the Docker variant does not update itself.
-- **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.
-- **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
-- **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
-- **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
-
-### Removed
-- **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
-
 ### Fixed
 - **Integrations**: the `flow-web` image ships the Coder CLI v2.34.19, which fixes five advisories in v2.34.5
   (among them GHSA-w4m3-qhx8-c649 and GHSA-6g9g-vmp7-r45p, a session-token leak in
   `coder open app`). Self-hosted installations: rebuild the image or upgrade to this release.
+
+## [1.23.0] - 2026-12-01
+
+### Added
+- **Tasks**: the **Analytics** tab of a board task has a **Tools** section: the platform tools its agents called, with calls, failures and duration, in total and for each workflow and step. Only calls from this release on are counted, and only the tool name and the counts are kept, never the arguments or the result.
+- **Tasks**: a board task lists the pull requests its agents opened with `pull_request_create` in a **Pull requests** section of its side panel, each with its repository and number, title, link and the workflow it came from, next to those a pull request trigger linked to it. Pull requests agents opened before this release are linked to their tasks by a migration.
+- **Triggers & gates**: a workflow can start from an email. An **Email** trigger gets its own random, unguessable address on `in.flow.aixle.com`; each email thread gets one card, the run gets the email in `/workspace/assets/email.json` and its attachments as input assets, and a step given the new `email_reply` and `email_read_thread` tools answers in the thread. **Who can send** is anyone, the project's members, or a list of addresses and domains (only senders that pass DMARC count), and **Recent emails** shows what each email started or why it was dropped.
+- **Triggers & gates**: for operators, email triggers stay greyed out until `INBOUND_EMAIL_DOMAIN` is set, with mail arriving through Amazon SES (`INBOUND_EMAIL_QUEUE_URL`, `INBOUND_EMAIL_BUCKET`) or posted by your own mail server to `/webhooks/email/raw` (`INBOUND_EMAIL_INGRESS=raw`, `INBOUND_EMAIL_RAW_TOKEN`, `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`). Replies go through `MAILER_*` unless `EMAIL_REPLY_SMTP_*` is set. See `docs/reference/configuration.md`.
+
+### Changed
+- Runners: the platform now recommends `aixle-runner` 0.6.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.6.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.6.1) by their SHA-256. It fixes two volume bugs: after a Docker restart the runner no longer reports `volume_not_owned` and drops the workspace and cache volumes ([#915](https://github.com/AixleHQ/flow/pull/915)), and a machine that unregisters itself removes its workspace and cache volumes ([#918](https://github.com/AixleHQ/flow/pull/918)). Machines update themselves unless they opted out; the Docker variant does not update itself.
+- **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.
+- **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
+- **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
+- **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
+
+### Removed
+- **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
+
+### Fixed
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
+- **Sessions & Runs**: a session that waited for a free machine on a runner no longer keeps showing "Waiting for a free machine on runner …" once it runs, or after it is cancelled or stopped while waiting. A real launch error is still shown.
 
 ## [1.22.0] - 2026-12-01
 
@@ -57,8 +49,6 @@ governance, community health — carry none.
 - **Profile**: three personal MCP commands that fetch live data with your access before your agent starts: `debug_run` loads a run's steps, errors and the failing step's log and asks why it failed (`/flow:debug_run 4821` in Claude Code), `review_workflow` loads a workflow and its validation and asks for a review, with changes proposed as a draft, and `my_tasks` lists the board tasks assigned to you and asks what to pick up next. Codex does not show prompts, so the commands are not available there.
 - **Admin**: every change an operator makes in `/admin` is recorded — what they created, changed, deleted or started (impersonations included), the fields a change touched (passwords, tokens and other secrets masked), and their sign-ins, refused ones included. Opening a page that shows a customer's data — a terminal session, a session log, tool results, credentials, config items, assets — is recorded too, and so is downloading a file from one; other pages only looked at are not. **Operator actions** in `/admin` lists it with the company each action concerns, has filters for operator, company, days and text, and is linked from each operator's and company's page. What an operator does in the app while impersonating someone is not recorded there; the impersonation itself is, and each request made while impersonating names the operator in the request log (`impersonator=`).
 - **Tasks**: a workflow step can archive a board task, or unarchive it, with the new `board_archive_task` tool. Like the other board tools it must be attached to the step or its workflow; the board's activity feed shows the archive as the agent's.
-- **Triggers & gates**: a workflow can start from an email. An **Email** trigger gets its own random, unguessable address on `in.flow.aixle.com`; each email thread gets one card, the run gets the email in `/workspace/assets/email.json` and its attachments as input assets, and a step given the new `email_reply` and `email_read_thread` tools answers in the thread. **Who can send** is anyone, the project's members, or a list of addresses and domains (only senders that pass DMARC count), and **Recent emails** shows what each email started or why it was dropped.
-- **Triggers & gates**: for operators, email triggers stay greyed out until `INBOUND_EMAIL_DOMAIN` is set, with mail arriving through Amazon SES (`INBOUND_EMAIL_QUEUE_URL`, `INBOUND_EMAIL_BUCKET`) or posted by your own mail server to `/webhooks/email/raw` (`INBOUND_EMAIL_INGRESS=raw`, `INBOUND_EMAIL_RAW_TOKEN`, `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`). Replies go through `MAILER_*` unless `EMAIL_REPLY_SMTP_*` is set. See `docs/reference/configuration.md`.
 
 ### Changed
 - **Admin**: signing in to `/admin` takes a 6-digit code from an authenticator app as well as the password, and operators sign in at `/admin/login` only: `/login` refuses them like an unknown address. An operator's codes are set up by another operator on the operator's page in `/admin` (**Authentication codes**). Operator sessions and impersonations open at the upgrade end. **After upgrading, set up the codes of the first operator from the console**, since nobody can sign in to `/admin` before that: `bin/rails admin:totp EMAIL=<operator address>`; it prints a QR code to scan. See `docs/operations/operator-accounts.md`.
@@ -71,7 +61,6 @@ governance, community health — carry none.
 - **Integrations**: ten Azure DevOps pull request tools, replaced by the `pull_request_*` tools: `azure_devops_list_pull_requests`, `azure_devops_get_pull_request`, `azure_devops_get_pull_request_changes`, `azure_devops_create_pull_request`, `azure_devops_update_pull_request`, `azure_devops_list_pull_request_threads`, `azure_devops_create_pull_request_thread`, `azure_devops_reply_pull_request_thread`, `azure_devops_complete_pull_request` and `azure_devops_vote_pull_request`. The votes "approve with suggestions" and "reject" are no longer offered.
 
 ### Fixed
-- **Sessions & Runs**: the counter under a workflow run's name reads `2/3 sessions` instead of `2/3 steps`, since it counts sessions.
 - **Aixle Builder**: a builder session opens with the agent asking what you want to automate, instead of an empty prompt.
 - **Sessions & Runs**: an interactive session's terminal opens on the agent, without the shell command that launched it above.
 - **Settings**: deleting a project deletes its sessions too, with their logs and recordings. A running session is stopped, and the sessions go in a daily cleanup once their containers are gone. Before, the sessions stayed with no project and no way to delete them; a migration marks those, and every other session with no project except logins, for the same cleanup.
@@ -92,7 +81,6 @@ governance, community health — carry none.
 - **Integrations**: Azure DevOps pull requests are read, opened, commented on, reviewed and merged with the same `pull_request_*` tools as on GitHub, GitLab and Bitbucket, so a workflow written for one code host runs on the others. On Azure a review is the connection's vote, a comment id is `<thread>/<comment>`, and checks are the pull request's branch policies. Reviewers, branch policies in detail, resolving a thread, linking a work item and builds stay in the Azure DevOps tools. The ten `azure_devops_*` tools the `pull_request_*` tools replace still work, stay attached where they are, and are deprecated: a later release replaces them, so step instructions and skills that name one should name its replacement. An Azure DevOps connection is no longer offered in a workflow's, a step's or a new session's integrations: a session reaches it through its repositories, and connections attached before stay.
 - **Workflows**: **an interactive or API session that passes no `integration_ids` has no integrations**, and a Coder, Slack, Teams or Azure DevOps tool is served only when its integration is in the session's set. A migration attaches to each existing workflow the integrations it reached before (the project's Coder and every Slack and Teams install the project sees) and gives the running, queued and suspended sessions the same, so existing workflows keep working. After the rollout, run `bin/rails integrations:backfill_sessions SINCE=<release start>` once to cover sessions that old pods started during it. An integration connected after the deploy is not usable by existing workflows until it is attached. `POST /api/v1/terminal_sessions` takes `integration_ids`.
 - **Workflows**: a session gets a tool only when its workflow, its step or the session itself attached it. A connected integration, an attached repository or a tracker trigger no longer grants tools, and a session with no custom tool no longer gets every custom tool of the project. Only `finish_session`, `fail_session`, `list_sub_steps` and `mark_sub_step` stay automatic for every session (plus `read_tool_result` and `get_config_item` next to the tools that need them). `finish_session` and `fail_session` now work in interactive sessions. The Azure DevOps tools and `refresh_github_token` can be attached, and the tool picker has an Azure DevOps section. A migration attaches the tools each existing workflow step used to receive, so existing workflows keep working; workflows created through the builder, the API, the MCP tools or a template install must attach their tools, and sessions running at deploy lose the tools that were injected.
-- **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
 - **Tasks**: the task title and its status chips sit above the tabs in the task drawer and on the task page, so the title shows on every tab. The copy of the title in the drawer's top bar is gone.
 - **Tasks**: a task's Details are read-only until you press a pencil icon, so text can be selected and copied without opening a field. The title and the description each have their own pencil, which turns into a green check to save and a red cross to cancel, so each can be edited and saved separately. The properties have no pencil: each one saves as soon as it is changed. In Activity, an edit names the fields it changed, and **Show changes** opens their old and new values.
 - **Admin**: saving a company whose limit is now below what its projects reserve shows a warning: the limit is saved, but its projects without a reservation cannot start a session until the reservations are lowered to fit.
@@ -138,12 +126,6 @@ governance, community health — carry none.
 ## [1.19.0] - 2026-11-25
 
 ### Added
-- **Integrations**: Azure DevOps can be connected through your own Microsoft Entra app.
-  Register an app in your directory, add a federated credential that trusts Flow, and
-  an Azure DevOps administrator runs a generated script once. No secret, certificate or
-  personal access token is stored, Aixle never receives an administrator credential,
-  and deleting the credential or the app stops Flow from signing in (a token already issued lasts up to about an hour). Operators enable it by
-  setting `AZURE_DEVOPS_FEDERATION_SIGNING_KEY`.
 - **Integrations**: the `pull_request_*` tools can act as a person. Pass `user_id` to `pull_request_create`,
   `_update`, `_add_comment`, `_review` or `_merge` and the pull request, comment, review or merge is that
   member's own, under the same conditions as `github_user_token_for` (a connected account and the consent for
@@ -361,8 +343,6 @@ governance, community health — carry none.
 - **Sessions & Runs**: automatic Antigravity CLI steps run in its terminal UI, like
   interactive ones, so the live terminal shows the conversation and a turn that ends
   without `finish_session` gets the usual reminder.
-- **Profile**: the consent switches on **Connected accounts** now refuse a request that names
-  no switch, an unknown field, or a value that is not true or false, for every provider.
 - **Sign-in & onboarding**: onboarding asks which area of the company you work in —
   Engineering, Product Management, Design, QA, Marketing, Operations, Finance / Accounting,
   Executive Leadership or Other — instead of a software-delivery role. Earlier answers move to
@@ -692,16 +672,6 @@ governance, community health — carry none.
   account status, account type, billing method and creation date; each opens as
   a menu from its button. The filters and the name search also narrow the total
   row and the tiles, all but People and Projects.
-- **Integrations**: you can connect your own GitHub account under Profile →
-  Connected accounts and allow agents to act as you, per project. An agent given
-  `github_user_token` gets a token limited to the session's repositories, plus
-  the identity to commit with, so it can push and open pull requests in your
-  name. Self-hosted: add `/oauth/callback` as a Redirect URI on the GitHub App,
-  opt in to user-to-server token expiration, and set `GITHUB_APP_CLIENT_ID` and
-  `GITHUB_APP_CLIENT_SECRET`. The installation check (a new installation connects
-  only for a user who can see it) now has its own setting,
-  `GITHUB_APP_VERIFY_INSTALLATION_OWNER`, off by default: a deployment that relied
-  on the client credentials for that check must set it to `true`.
 - **Integrations**: Coder's `coder_prepare_repo` clones GitLab, Bitbucket and
   Azure DevOps repositories onto a workspace, not only GitHub and public ones.
   A personal access token from those connections is handed to the workspace
@@ -822,12 +792,6 @@ governance, community health — carry none.
 ## [1.11.0] - 2026-11-09
 
 ### Added
-- **Integrations**: Azure DevOps can be connected through your own Microsoft Entra app.
-  Register an app in your directory, add a federated credential that trusts Flow, and
-  an Azure DevOps administrator runs a generated script once. No secret, certificate or
-  personal access token is stored, Aixle never receives an administrator credential,
-  and deleting the credential or the app stops Flow from signing in (a token already issued lasts up to about an hour). Operators enable it by
-  setting `AZURE_DEVOPS_FEDERATION_SIGNING_KEY`.
 - **Triggers & gates**: a company admin or the project owner can change who an
   existing schedule, chat, webhook or task tracker trigger runs as, picking any
   project member or company admin with an agent connected. The next run uses
@@ -1993,7 +1957,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.22.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.23.0...develop
+[1.23.0]: https://github.com/AixleHQ/flow/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/AixleHQ/flow/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/AixleHQ/flow/compare/v1.19.0...v1.20.0
