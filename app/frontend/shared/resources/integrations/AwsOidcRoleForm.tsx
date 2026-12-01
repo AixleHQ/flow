@@ -64,7 +64,7 @@ export function AwsOidcRoleForm({ projectId, role, onDone }: Props) {
           <TextInput
             inputWrapperOrder={HINT_BELOW}
             label="Name"
-            description="The AWS profile name steps use. Lowercase letters, digits and dashes."
+            description="The AWS profile name sessions use. Lowercase letters, digits and dashes."
             placeholder="prod-diagnose"
             value={name}
             onChange={(e) => setName(e.currentTarget.value)}

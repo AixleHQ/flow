@@ -95,7 +95,7 @@ describe('Projects/AixleBuilder/SessionPage', () => {
 
     const workflow = await screen.findByText('Triage Inbound');
     expect(workflow).toBeInTheDocument();
-    expect(screen.getByText('4 steps')).toBeInTheDocument();
+    expect(screen.getByText('4 sessions')).toBeInTheDocument();
   });
 
   it('renders the ended state with navigation buttons for a finished session', async () => {

@@ -22,7 +22,7 @@ governance, community health — carry none.
 
 ### Fixed
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
-- **Sessions & Runs**: the counter under a workflow run's name reads `2/3 sessions` instead of `2/3 steps`, since it counts sessions.
+- **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
 
 ## [1.22.0] - 2026-12-01
 

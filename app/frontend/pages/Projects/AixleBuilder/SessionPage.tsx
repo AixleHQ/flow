@@ -270,7 +270,7 @@ const SessionPage = () => {
                 {w.name}
               </Text>
               <Badge size="xs" variant="outline">
-                {w.stepsCount} steps
+                {w.stepsCount} {w.stepsCount === 1 ? 'session' : 'sessions'}
               </Badge>
             </Group>
             {w.description && (

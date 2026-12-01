@@ -4,10 +4,11 @@ A Workflow is a DAG of Steps that together accomplish a business
 process — a code review, a feature spec, a bug triage. Each Step is one
 agent session in one container.
 
-> **info** The workflow builder names these levels differently from the API: a
-> **Step** on this page is a **session** in the builder, and a **SubStep** is a
-> **step** in the builder. The API, the MCP tools (`create_workflow_step`,
-> `create_sub_step`) and the field names below keep `step` and `sub_step`.
+> **info** The app names these levels differently from the API: a **Step** on
+> this page is a **session** everywhere in the app (the workflow builder, runs,
+> session lists, run options), and a **SubStep** is a **step**. The API, the
+> MCP tools (`create_workflow_step`, `create_sub_step`) and the field names below
+> keep `step` and `sub_step`.
 
 ## Anatomy of a Workflow
 

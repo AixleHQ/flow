@@ -1460,7 +1460,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       const fetchSpy = installFetch();
       renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'tracker', trackers })} />);
 
-      expect(screen.getByText(/People see them on the card, and every step's agent finds them/)).toBeInTheDocument();
+      expect(screen.getByText(/People see them on the card, and every session's agent finds them/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('switch', { name: 'Copy issue files to the task' }));
       await userEvent.click(screen.getByRole('button', { name: 'Add trigger' }));
 
