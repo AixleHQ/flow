@@ -35,12 +35,12 @@ class FakeCoder
 
   def add(name, transition: "start", job: "succeeded", agent: "connected")
     @workspaces[name] = { "id" => "id-#{name}", "name" => name,
-                          "latest_build" => build(transition, job, agent) }
+                          "latest_build" => new_build(transition, job, agent) }
   end
 
   def finish_build(name)
     workspace = @workspaces.fetch(name)
-    workspace["latest_build"] = build("start", "succeeded", "connected")
+    workspace["latest_build"] = new_build("start", "succeeded", "connected")
   end
 
   def finish_delete(name)
@@ -57,7 +57,7 @@ class FakeCoder
 
   private
 
-  def build(transition, job, agent)
+  def new_build(transition, job, agent)
     @sequence += 1
     { "id" => "build-#{@sequence}", "transition" => transition, "job" => { "status" => job },
       "resources" => agent ? [ { "agents" => [ { "status" => agent } ] } ] : [] }
@@ -89,7 +89,7 @@ class FakeCoder
     return { status: 404, body: "{}", headers: JSON_HEADERS } unless workspace
 
     @deleted << workspace["name"] if transition == "delete"
-    workspace["latest_build"] = build(transition, "running", nil)
+    workspace["latest_build"] = new_build(transition, "running", nil)
     json(workspace["latest_build"], status: 201)
   end
 
