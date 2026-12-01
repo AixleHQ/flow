@@ -24,6 +24,9 @@ governance, community health — carry none.
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
 
 ### Fixed
+- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
+  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
+  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
 
