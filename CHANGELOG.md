@@ -16,6 +16,8 @@ governance, community health — carry none.
 ### Changed
 - **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.
 - **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
+- **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
+- **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
 
 ### Removed
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.

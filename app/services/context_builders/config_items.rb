@@ -33,6 +33,8 @@ module ContextBuilders
       lines << "Call the `get_config_item` tool with a name below to read its value. " \
                "Never ask a person to paste one of these, and never hardcode a credential " \
                "into a workflow, a commit or a file."
+      secret = attached_items.find(&:secret?)
+      lines.concat(secret_rule(secret)) if secret
       lines << ""
       lines << "| Name | Type | Description |"
       lines << "|---|---|---|"
@@ -40,15 +42,28 @@ module ContextBuilders
         lines << "| `#{item.name}` | #{item.item_type} | #{item.description.presence || '—'} |"
       end
 
-      if attached_items.any?(&:secret?)
-        lines << ""
-        lines << "Items marked **secret** are credentials. Use the value directly in the command or " \
-                 "request that needs it; do not echo it to the terminal, do not write it into a file " \
-                 "in the workspace, and do not include it in a commit, an asset or a comment. " \
-                 "Anything printed in this session is visible to whoever can watch the session."
-      end
-
       lines.join("\n")
+    end
+
+    # Ahead of the table, not after it: agents that had this as a closing paragraph still
+    # posted fetched values into board comments.
+    def secret_rule(example)
+      [
+        "",
+        "### A secret's value never leaves the command that uses it",
+        "",
+        "Items marked **secret** are live credentials. Use a secret's value only inside the " \
+        "command, request or tool call that authenticates with it. NEVER write it anywhere else:",
+        "",
+        "- not in a board task comment or a task description;",
+        "- not in a pull request, a review, an issue or a tracker comment;",
+        "- not in a chat message, a commit, a file in the workspace, an asset or a step output;",
+        "- not in the terminal: do not echo it or print a variable that holds it.",
+        "",
+        "To refer to a secret in a report, a comment or a summary, write its name " \
+        "(\"signed in with `#{example.name}`\"), never the value. Anything you post is stored in " \
+        "plain text, shown to everyone with access to the project, and cannot be taken back."
+      ]
     end
   end
 end

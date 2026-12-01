@@ -17,8 +17,7 @@ module InternalTools
       include UserTokenContext
 
       SCOPES = %w[api].freeze
-      NOTE = "Use the token only in the command that needs it. Do not echo it, write it to a file, or paste it " \
-             "anywhere. Ask again when it expires, or when GitLab refuses it with 401. The token is not limited to these repositories: it can do " \
+      NOTE = "#{UserTokenContext::NEVER_POST} Ask again when it expires, or when GitLab refuses it with 401. The token is not limited to these repositories: it can do " \
              "whatever this person can on GitLab, so use it for these repositories only."
       UNAVAILABLE = "Connecting GitLab accounts is not configured on this installation."
       NO_REPOSITORIES = "This session has no GitLab repositories on an active GitLab connection."
