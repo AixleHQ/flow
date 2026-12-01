@@ -63,14 +63,17 @@ class Web::Company::Projects::RunnersCoderTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "an update that changes the integration is refused" do
+  test "an update does not change the integration, and the model refuses a change" do
     runner = create(:runner, :coder, company: @company, project: @project, created_by: @owner, integration: @own_integration)
     sign_in_as(@owner)
 
-    patch company_project_runner_path(@project, runner), params: { runner: { integration_id: @shared_integration.id } }, as: :json
+    patch company_project_runner_path(@project, runner),
+          params: { runner: { name: "Renamed", integration_id: @shared_integration.id } }, as: :json
 
-    assert_equal @own_integration, runner.reload.integration
-    assert_predicate Array(session["inertia_errors"][:integration]), :any?
+    assert_equal [ "Renamed", @own_integration ], [ runner.reload.name, runner.integration ]
+    runner.integration = @shared_integration
+    assert_not runner.valid?
+    assert_includes runner.errors[:integration], "cannot be changed after the runner is created"
   end
 
   test "the owner rebuilds and revokes an environment, and a collaborator cannot" do

@@ -26,7 +26,7 @@ module RunnerMachineReturn
   # What a revoke leaves to do: nothing for an environment the platform made (its workspace is
   # deleted), the machine's cleanup for one an operator registered.
   def revoked_notice(machine, name)
-    return "#{name} is revoked. Its workspace is deleted." if machine.origin_allocated?
+    return "#{name} is revoked. Its workspace is deleted." if machine.runner.provisioned?
 
     "#{name} is revoked. Its credentials stopped working; remove what is left on the machine yourself."
   end

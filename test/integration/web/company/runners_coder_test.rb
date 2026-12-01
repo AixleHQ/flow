@@ -91,18 +91,18 @@ class Web::Company::RunnersCoderTest < ActionDispatch::IntegrationTest
     assert_includes Array(session["inertia_errors"][:reuse_policy]), "must be fresh on a coder runner"
   end
 
-  test "an update that changes the integration is refused, and the other fields still save" do
+  test "an update does not change the integration: it is not a field of the update, and the model refuses a change" do
     other = create(:integration, :coder, :active, company: @company, connected_by: @admin, name: "Other")
     runner = create(:runner, :coder, company: @company, created_by: @admin, integration: @integration, name: "Cloud")
     sign_in_as(@admin)
 
     patch company_settings_runner_path(runner), params: { runner: { name: "Renamed", integration_id: other.id } }, as: :json
-    assert_equal @integration, runner.reload.integration
-    assert_equal "Cloud", runner.name
 
-    patch company_settings_runner_path(runner), params: { runner: { name: "Renamed" } }, as: :json
     assert_equal "Renamed", runner.reload.name
     assert_equal @integration, runner.integration
+    runner.integration = other
+    assert_not runner.valid?
+    assert_includes runner.errors[:integration], "cannot be changed after the runner is created"
   end
 
   test "the page lists a coder runner's environments with the session, the workspace and the integration" do
