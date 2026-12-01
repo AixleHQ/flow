@@ -207,7 +207,7 @@ the admin page shows the flag as locked by `CODER_REAP_ENABLED`.
 - **The `coder` CLI.** Flow runs `coder ssh` from its own app containers, not
   from the agent containers, so the app containers need a network path to
   Coder. The Flow image ships the CLI for its own architecture, amd64 or arm64
-  (build argument `CODER_CLI_VERSION`, default `v2.34.5`). An image built
+  (build argument `CODER_CLI_VERSION`, default `v2.34.19`). An image built
   without it cannot run commands on workspaces.
 - **Private Coder deployments.** Flow refuses a Coder URL that is, or resolves
   to, a private or internal address. It sends API calls to the host's public
