@@ -47,7 +47,7 @@ export const AIXLE_CHANGE_OPTIONS: { value: AixleChanges; label: string }[] = [
 
 export const COPY_ATTACHMENTS_LABEL = 'Copy issue files to the task';
 export const COPY_ATTACHMENTS_HINT =
-  "When a run starts, copy the files attached to the issue onto the Aixle task. People see them on the card, and every step's agent finds them in its workspace. Leave this off if agents only need some of the files — they can fetch those themselves — or if issue files must not be stored outside the tracker. Files over 50 MB and files visible only to some people in the tracker are never copied.";
+  "When a run starts, copy the files attached to the issue onto the Aixle task. People see them on the card, and every session's agent finds them in its workspace. Leave this off if agents only need some of the files — they can fetch those themselves — or if issue files must not be stored outside the tracker. Files over 50 MB and files visible only to some people in the tracker are never copied.";
 
 export const SUBJECT_OPTIONS = [
   { value: 'find_or_create_task', label: "The issue's task — create it the first time" },

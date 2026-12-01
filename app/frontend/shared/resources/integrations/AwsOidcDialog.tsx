@@ -219,7 +219,7 @@ function ActivitySection({ projectId, connection }: { projectId: number; connect
             <Table.Tr>
               <Table.Th>When</Table.Th>
               <Table.Th>Role</Table.Th>
-              <Table.Th>Workflow and step</Table.Th>
+              <Table.Th>Workflow and session</Table.Th>
               <Table.Th>Run</Table.Th>
               <Table.Th>User</Table.Th>
             </Table.Tr>
@@ -282,7 +282,7 @@ export function AwsOidcDialog({ opened, onClose, projectId, awsOidc }: Props) {
           {connection.status !== 'active' && (
             <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Disconnected">
               <Stack gap="xs" align="flex-start">
-                <Text size="sm">AWS refuses every token from this project, so steps that use these roles fail.</Text>
+                <Text size="sm">AWS refuses every token from this project, so sessions that use these roles fail.</Text>
                 {canManage && (
                   <Button size="xs" variant="light" onClick={() => connectAwsOidc(projectId)}>
                     Reconnect

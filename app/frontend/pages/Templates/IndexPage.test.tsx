@@ -40,7 +40,7 @@ describe('Templates/IndexPage', () => {
       'href',
       '/templates/acme/dev-team-sdlc',
     );
-    expect(screen.getByText('4 columns · 1 agent · 1 workflow · 2 steps')).toBeInTheDocument();
+    expect(screen.getByText('4 columns · 1 agent · 1 workflow · 2 sessions')).toBeInTheDocument();
     expect(screen.getByText('Needs github, 1 repository, 1 secret')).toBeInTheDocument();
     expect(screen.getByText('Nothing to connect')).toBeInTheDocument();
   });
