@@ -126,7 +126,7 @@ module Runners
         check_workspace!(workspaces, environment)
         script = install_script
         token = Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
-        install!(workspaces, environment, token, script)
+        run_install!(workspaces, environment, token, script)
       end
 
       # Deletes the workspace the environment holds, through the integration, and ends
@@ -188,7 +188,7 @@ module Runners
                                                       digests: digests)
       end
 
-      def install!(workspaces, environment, token, script)
+      def run_install!(workspaces, environment, token, script)
         name = environment.external_id
         arguments = "--token #{Shellwords.escape(token)} --name #{Shellwords.escape(name)}"
         command = "if [ \"$(id -u)\" -eq 0 ]; then sh -s -- #{arguments}; else sudo -n sh -s -- #{arguments}; fi"
