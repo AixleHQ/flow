@@ -13,7 +13,7 @@ module Activities
   module Coder
     class SweepExpiredLocksActivity < ::Activities::Base
       def run(_input = nil)
-        deleted = ::Coder::Core::Allocator.sweep_expired_locks!
+        deleted = ::Coder::Interface.sweep_expired_locks!
 
         log(:info, "swept #{deleted} expired Coder lock rows")
         { deleted: deleted }

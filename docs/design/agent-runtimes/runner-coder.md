@@ -75,6 +75,8 @@ The hosted pool is a set of workspaces that the platform leases to terminal sess
 
 All of this is 17b. It is a task of its own because it changes what the agents' `coder_*` tools use in production, so its staging check includes an agent session that uses `coder_*` as before (§14).
 
+**Where the names below live.** The class names in §4 are the ones of the first design (`Coder::Allocator`, `Coder::LockService::Holder`). As built, the services are in layers ([`runner-layers.md`](runner-layers.md) §11): `Coder::Core::Allocator`, `Coder::Holder`, `Coder::Errors`, and `Coder::Infrastructure::*`. **Every caller outside `app/services/coder` goes through `Coder::Interface`**, which delegates to the core, and never names `Core` or `Infrastructure`. The adapter of 17d calls `Coder::Interface.allocate(…, wait: false)`, `.delete`, `.workspace_status` and `.exec!`.
+
 ### 4.1 Who holds a lock
 
 `Coder::LockService::Holder = Data.define(:kind, :id)`, with `Holder.session(id)` and `Holder.environment(id)`. The row's `value` keeps `terminal_session_id` for a session holder, so every row written before this change stays valid, and gains `runner_environment_id` for an environment holder. `acquire`, `touch`, `release_owned`, `held_by?` and `release_for_session` take `holder:` where they take `terminal_session_id:` now, and one private method builds the `value ->> '<key>' = ?` predicate. The Coder tools and `Coder::Allocator` pass `Holder.session(session.id)`. `release_all_for_session` and its `IntegrationCleanupService` hook stay, and release session holders only, so ending a terminal session never releases a runner's workspace. A new `held_by(holder:)` returns the workspace a holder holds, which makes `allocate` idempotent for it (§4.3).

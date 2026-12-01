@@ -9,15 +9,15 @@ namespace :coder do
       label = "integration #{integration.id} (#{integration.name})"
 
       puts "#{label}: no machine prefix (legacy), the pool is every workspace the token sees" if prefix.empty?
-      if prefix.present? && !Coder::Core::PoolRules.valid_prefix?(prefix)
+      if prefix.present? && !Coder::Interface.valid_prefix?(prefix)
         puts "#{label}: prefix #{prefix.inspect} breaks the rule (lowercase [0-9a-z-], no leading or trailing hyphen, " \
-             "at most #{Coder::Core::PoolRules::MAX_PREFIX_LENGTH} characters)"
+             "at most #{Coder::Interface.max_prefix_length} characters)"
       end
       puts "#{label}: no default template" if integration.coder_default_template.blank?
       next if prefix.empty?
 
       begin
-        workspaces = Coder::Core::PoolRules.own_workspaces(integration)
+        workspaces = Coder::Interface.own_workspaces(integration)
       rescue Coder::Errors::OperationError, Coder::Errors::AuthenticationError,
              Coder::Errors::ConfigurationError => e
         puts "#{label}: workspaces could not be listed (#{e.class.name.demodulize})"
@@ -26,7 +26,7 @@ namespace :coder do
 
       workspaces.each do |workspace|
         name = workspace["name"].to_s
-        next unless name.start_with?(prefix) && !Coder::Core::PoolRules.matches?(prefix, name)
+        next unless name.start_with?(prefix) && !Coder::Interface.prefix_matches?(prefix, name)
 
         puts "#{label}: workspace #{name.inspect} matches start_with?(#{prefix.inspect}) but not the pool pattern " \
              "and would leave the pool"

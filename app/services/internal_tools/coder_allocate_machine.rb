@@ -39,10 +39,9 @@ module InternalTools
     def execute
       require_coder!
 
-      result = Coder::Core::Allocator.new(
-        integration:      coder_integration,
-        holder:           Coder::Holder.session(session.id)
-      ).allocate(
+      result = Coder::Interface.allocate(
+        integration: coder_integration,
+        holder:      Coder::Holder.session(session.id),
         note:        params[:note],
         acquired_by: acquired_by_label,
         exclude:     Array(params[:exclude])

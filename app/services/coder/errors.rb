@@ -37,6 +37,23 @@ module Coder
     # The workspace is held by another holder, or not by this one.
     class LockNotAcquired < StandardError; end
 
+    # The connect form or the settings form refused an input: a setting on an
+    # integration that is not a Coder one, or a lock TTL that is not a number.
+    # Not the token error above: the integrations controller maps it to a message.
+    class IntegrationConfigurationError < StandardError; end
+
+    # The connect form could not accept the connection. `code` is "validation_failed",
+    # "not_authorized" (Coder refused the token) or "unreachable" (Coder could not be
+    # asked).
+    class IntegrationConnectionError < StandardError
+      attr_reader :code
+
+      def initialize(message, code:)
+        super(message)
+        @code = code
+      end
+    end
+
     # A command or a job could not be started or read on the workspace over SSH.
     class CommandError < StandardError; end
 

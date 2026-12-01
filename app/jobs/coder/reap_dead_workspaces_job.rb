@@ -14,7 +14,7 @@ module Coder
     queue_as :low
 
     def perform
-      totals = Coder::Core::DeadWorkspaceReaper.reap_all
+      totals = Coder::Interface.reap_dead_workspaces
       Rails.logger.info(
         "[Coder::ReapDeadWorkspacesJob] checked #{totals[:checked]} workspaces across " \
         "#{totals[:integrations]} integrations: deleted #{totals[:deleted]}, marked #{totals[:marked]}"

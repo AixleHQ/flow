@@ -74,7 +74,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     )
 
     redirect_to company_project_integrations_path(current_project), notice: "Integration settings saved"
-  rescue Coder::Core::IntegrationService::ConfigurationError, Coder::Core::IntegrationService::ConnectionError => e
+  rescue Coder::Errors::IntegrationConfigurationError, Coder::Errors::IntegrationConnectionError => e
     redirect_to company_project_integrations_path(current_project), alert: e.message
   end
 
@@ -82,7 +82,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   def coder_template_list
     integration = Integration.for_project(current_project).where(provider: :coder).find(params[:id])
     render json: { templates: coder_service.templates_of(integration) }
-  rescue Coder::Core::IntegrationService::ConnectionError => e
+  rescue Coder::Errors::IntegrationConnectionError => e
     render json: { error: e.code, message: e.message }, status: :unprocessable_content
   end
 
@@ -90,8 +90,8 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   # saved yet, so the form sends the URL and the token it just collected.
   def coder_templates
     names = coder_service.templates(coder_url: params[:coder_url].to_s, session_token: params[:session_token].to_s)
-    render json: { templates: names, suggestedPrefix: Coder::Core::PoolRules.suggest_prefix(current_project.name) }
-  rescue Coder::Core::IntegrationService::ConnectionError => e
+    render json: { templates: names, suggestedPrefix: Coder::Interface.suggest_prefix(current_project.name) }
+  rescue Coder::Errors::IntegrationConnectionError => e
     render json: { error: e.code, message: e.message }, status: :unprocessable_content
   end
 
@@ -129,14 +129,15 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       "azure_devops" => AzureDevops::IntegrationService, "jira" => Jira::IntegrationService,
       "linear" => Linear::IntegrationService, "youtrack" => Youtrack::IntegrationService,
       "github" => Github::IntegrationService, "gitlab" => Gitlab::IntegrationService,
-      "bitbucket" => Bitbucket::IntegrationService, "coder" => Coder::Core::IntegrationService
+      "bitbucket" => Bitbucket::IntegrationService
     }[integration.provider.to_s]
-    unless service_class
+    build_service = integration.coder? ? Coder::Interface.method(:integration_service) : service_class&.method(:new)
+    unless build_service
       return redirect_to company_project_integrations_path(current_project),
                          alert: "This integration has no connection test"
     end
 
-    result = service_class.new(company: current_company, connected_by: current_user, project: current_project)
+    result = build_service.call(company: current_company, connected_by: current_user, project: current_project)
                           .test(integration)
 
     if result[:status] == :active
@@ -659,14 +660,14 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       lock_ttl_minutes: params[:lock_ttl_minutes].presence
     )
     redirect_to company_project_integrations_path(current_project), notice: "#{integration.name} connected"
-  rescue Coder::Core::IntegrationService::ConnectionError => e
+  rescue Coder::Errors::IntegrationConnectionError => e
     redirect_to company_project_integrations_path(current_project), inertia: { errors: { coder: e.message } }
   end
 
   def replace_coder_token(integration)
     integration = coder_service.replace_token(integration, session_token: params[:session_token].to_s)
     redirect_to company_project_integrations_path(current_project), notice: "Token replaced on #{integration.name}"
-  rescue Coder::Core::IntegrationService::ConnectionError => e
+  rescue Coder::Errors::IntegrationConnectionError => e
     redirect_to company_project_integrations_path(current_project), inertia: { errors: { session_token: e.message } }
   end
 
@@ -675,7 +676,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   end
 
   def coder_service
-    Coder::Core::IntegrationService.new(company: current_company, connected_by: current_user, project: current_project)
+    Coder::Interface.integration_service(company: current_company, connected_by: current_user, project: current_project)
   end
 
   def github_service
