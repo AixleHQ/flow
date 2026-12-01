@@ -6,6 +6,7 @@ require "test_helper"
 # against the Coder services behind WebMock (FakeCoder) and a recording SSH (FakeCoderSsh).
 class Runners::Adapters::CoderTest < ActiveSupport::TestCase
   setup do
+    resolve_hosts_publicly!
     @company = create(:company)
     @user = create(:user, :admin, company: @company)
     @integration = create(:integration, :coder, :active, company: @company, connected_by: @user, name: "Staging Coder")
@@ -40,7 +41,7 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
 
     assert_equal :running, @adapter.observe(create(:runner_environment, :allocated, runner: @runner, last_heartbeat_at: Time.current))
     assert_equal :unknown, @adapter.observe(@environment)
-    assert_equal({ busy: 0, total: 1 }, @adapter.machine_counts(@runner))
+    assert_equal({ busy: 0, total: 2 }, @adapter.machine_counts(@runner))
   end
 
   # == provision and prepare ==

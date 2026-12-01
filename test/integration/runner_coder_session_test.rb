@@ -9,6 +9,7 @@ require "test_helper"
 # registers by checking the environment in.
 class RunnerCoderSessionTest < ActiveSupport::TestCase
   setup do
+    resolve_hosts_publicly!
     @company = create(:company, email_domain: "test.com")
     @user = create(:user, :admin, company: @company)
     @project = create(:project, company: @company, owner: @user)

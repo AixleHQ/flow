@@ -6,6 +6,7 @@ require "test_helper"
 # test per row, with a `coder` runner whose Coder is FakeCoder behind WebMock.
 class Runners::Core::ReconcileTest < ActiveSupport::TestCase
   setup do
+    resolve_hosts_publicly!
     @company = create(:company)
     @user = create(:user, :admin, company: @company)
     @integration = create(:integration, :coder, :active, company: @company, connected_by: @user)

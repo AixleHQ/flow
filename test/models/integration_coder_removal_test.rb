@@ -5,6 +5,7 @@ require "test_helper"
 # Removing a Coder integration that runners used (docs/design/agent-runtimes/runner-coder.md §12).
 class IntegrationCoderRemovalTest < ActiveSupport::TestCase
   setup do
+    resolve_hosts_publicly!
     @company = create(:company)
     @user = create(:user, :admin, company: @company)
     @integration = create(:integration, :coder, :active, company: @company, connected_by: @user)
