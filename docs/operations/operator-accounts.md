@@ -34,20 +34,23 @@ Each setup is recorded in the audit trail.
 ## The first operator of an installation
 
 The seeds create one operator from `SUPER_ADMIN_EMAIL` and `ADMIN_PASSWORD`, without codes, and
-nobody can set them up in `/admin` yet. Set them up from the console of the `web` container:
+nobody can set them up in `/admin` yet. Set them up from the console, in a container of the
+`web` image:
 
 ```bash
-bin/rails admin:totp EMAIL=admin@operator.example
+bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "admin@operator.example"))'
 ```
 
-It prints the QR code and the `otpauth://` URI with the key. In development:
-`docker compose exec web bin/rails admin:totp EMAIL=<SUPER_ADMIN_EMAIL>`.
+It prints the `otpauth://` URI, which carries the key, and records the setup in the audit trail.
+Add it to the authenticator app: paste the URI, or type the key from its `secret=` parameter.
+In development, run the same command with `docker compose exec web` in front and the
+`SUPER_ADMIN_EMAIL` address.
 
 ## Lost device
 
 Another operator clicks **Replace authentication codes** on the person's page in `/admin` and
-hands over the new ones. The old codes stop working. With no other operator left, use
-`bin/rails admin:totp` as for the first operator.
+hands over the new ones. The old codes stop working. With no other operator left, set them up
+from the console as for the first operator.
 
 ## What /admin records
 
