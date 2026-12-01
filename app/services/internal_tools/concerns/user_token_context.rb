@@ -25,6 +25,13 @@ module InternalTools
     module UserTokenContext
       extend ActiveSupport::Concern
 
+      # Every place an agent writes to, named: a general "do not paste it anywhere" did not
+      # keep agents from posting fetched secrets into board comments.
+      NEVER_POST = "Use the token only in the command that needs it. NEVER write it anywhere else: not in a " \
+                   "board task comment or description, a pull request or its comments, an issue or tracker " \
+                   "comment, a chat message, a commit, a file in the workspace, an asset, a step output, or " \
+                   "the terminal. Anything you post is stored in plain text, shown to everyone with access to " \
+                   "the project, and cannot be taken back."
       NO_USER = "This session has no user, so there is no one to act as."
       NO_PROJECT = "This session has no project."
 
