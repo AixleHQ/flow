@@ -18,6 +18,9 @@ governance, community health — carry none.
   (among them GHSA-w4m3-qhx8-c649 and GHSA-6g9g-vmp7-r45p, a session-token leak in
   `coder open app`). Self-hosted installations: rebuild the image or upgrade to this release.
 
+### Removed
+- **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
+
 ## [1.23.0] - 2026-12-01
 
 ### Added
