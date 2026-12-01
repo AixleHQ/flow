@@ -211,6 +211,7 @@ module ContainerStrategies
       assert_equal "claude_code", labels["aixle.agent_type"]
       assert_equal @user.id.to_s, labels["aixle.user_id"]
       assert_equal @session.id.to_s, labels["aixle.session_id"]
+      assert_equal Settings.docker.agent_network, labels["aixle.agent_network"]
     end
 
     test "builds Traefik labels for routing" do

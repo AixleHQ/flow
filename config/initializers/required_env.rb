@@ -5,14 +5,15 @@
 # default/empty keys that could silently corrupt encrypted data, or storing uploads
 # in a bucket named "fake" (config/settings.yml's fallback).
 unless Rails.env.local?
-  %w[
+  required = %w[
     RAILS_SECRET_KEY_BASE
     CREDENTIALS_SECRET_KEY
     CONFIG_ITEMS_SECRET_KEY
     INTEGRATIONS_SECRET_KEY
     OAUTH_SECRET_KEY
-    AWS_S3_BUCKET
-  ].each do |var|
+  ]
+  required << "AWS_S3_BUCKET" unless Settings.storage.backend == "file_system"
+  required.each do |var|
     raise "Required environment variable #{var} is not set" if ENV[var].blank?
   end
 

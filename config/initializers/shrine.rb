@@ -14,7 +14,7 @@ module ShrineSetup
     case env.to_sym
     when :development then file_system!
     when :test then memory!
-    else s3!
+    else Settings.storage.backend == "file_system" ? file_system! : s3!
     end
     common_plugins!
   end
@@ -39,7 +39,9 @@ module ShrineSetup
       access_key_id: Settings.aws.access_key_id,
       secret_access_key: Settings.aws.secret_access_key,
       bucket: Settings.aws.bucket,
-      region: Settings.aws.region
+      region: Settings.aws.region,
+      endpoint: Settings.aws.endpoint.presence,
+      force_path_style: Settings.aws.force_path_style || nil
     }.compact
     Shrine.storages = {
       cache: Shrine::Storage::S3.new(prefix: "cache", **options),

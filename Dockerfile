@@ -102,6 +102,11 @@ RUN RAILS_SECRET_KEY_BASE=secret \
     bin/rails assets:precompile && \
     rm -rf node_modules tmp/cache
 
+# Upload directories of STORAGE_BACKEND=file_system. A named volume mounted on a path the
+# image already has takes that path's owner; on a missing one it is root's, and the app
+# user cannot write uploads (deploy/compose/compose.yml).
+RUN mkdir -p public/cache public/store
+
 FROM base AS production
 
 COPY --from=production-build /usr/local/bundle /usr/local/bundle

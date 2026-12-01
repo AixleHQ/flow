@@ -189,7 +189,8 @@ namespace :api, defaults: { format: :json } do
     resources :assets, only: [] do
       collection do
         get :presign
-        # Dev/test stand-in for S3. @uppy/aws-s3 v6 uploads with a raw PUT, so the object
+        # S3 stand-in where storage cannot sign uploads (development, test, STORAGE_BACKEND=file_system).
+        # @uppy/aws-s3 v6 uploads with a raw PUT, so the object
         # key has to travel in the path: the plugin derives the file's uploadURL from the
         # presigned URL minus its query string, and the frontend reads the cache id back
         # out of that path. `format: false` keeps Rails from treating a trailing `.json`

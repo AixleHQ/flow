@@ -44,7 +44,7 @@ or workflows required.
 
 | Status | Item                                                                                  |
 | :----: | ------------------------------------------------------------------------------------- |
-| ⬜     | **One-command setup** — `docker compose up` boots web + worker + Temporal in one shot |
+| ✅     | **One-command setup** — `install.sh` starts the published images with Docker Compose ([self-hosting](docs/operations/self-hosting.md)) |
 | ⬜     | **5 built-in workflow templates** — Code Review, Feature Spec → PR, Bug Triage, Test Generation, Security Scan |
 | ⬜     | **Redesigned onboarding** — 5 steps to a first agent run, no docs needed              |
 | ⬜     | **Workflow Marketplace v0** — browse and fork community-contributed templates         |

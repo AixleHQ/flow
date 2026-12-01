@@ -41,28 +41,21 @@ It is the only open platform we know of that combines:
 
 ## Quickstart
 
-Three commands to a working app on `http://localhost:4000`.
+One command on a machine with Docker, from the published images:
 
 ```bash
-git clone https://github.com/AixleHQ/flow.git && cd flow
-cp .env.example .env.development   # fill in OAuth secrets if you want SSO
-make setup                          # builds containers, installs deps, seeds DB
+curl -fsSL https://raw.githubusercontent.com/AixleHQ/flow/develop/install.sh | sh
 ```
 
-Then start everything in one terminal:
+Open `http://localhost:8080` and sign in with the email and password it prints. The
+install, a domain with TLS, backups and upgrades are in
+[docs/operations/self-hosting.md](docs/operations/self-hosting.md).
 
-```bash
-make up       # web, worker, db, redis, traefik, temporal
-```
+The worker controls Docker on that machine to start one container per agent run, which
+is root on the host: run it on a machine or VM dedicated to it.
 
-Open `http://localhost:4000` and sign in.
-
-> **5-minute setup is on the roadmap.** Right now `make setup` builds
-> agent images which takes longer the first time. See
-> [`ROADMAP.md`](ROADMAP.md) for the planned `docker compose up`
-> single-command flow.
-
-Need more detail? See [docs/quickstart.md](docs/quickstart.md).
+Working on Flow itself? [docs/quickstart.md](docs/quickstart.md) builds the development
+stack from source (`make setup && make up`).
 
 ## Documentation
 

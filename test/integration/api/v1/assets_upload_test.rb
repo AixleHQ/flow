@@ -107,11 +107,11 @@ class Api::V1::AssetsUploadTest < ActionDispatch::IntegrationTest
     assert_equal "host", URI.decode_www_form(url.query).to_h["X-Amz-SignedHeaders"]
   end
 
-  test "upload is not reachable in a non-local environment" do
-    Rails.env.stubs(:local?).returns(false)
-
-    put "/api/v1/assets/upload/cache/#{SecureRandom.hex(30)}.txt",
-        params: "x", headers: { "CONTENT_TYPE" => "text/plain" }
+  test "upload is not reachable where cache storage signs its own uploads" do
+    with_s3_cache_storage do
+      put "/api/v1/assets/upload/cache/#{SecureRandom.hex(30)}.txt",
+          params: "x", headers: { "CONTENT_TYPE" => "text/plain" }
+    end
 
     assert_response :not_found
   end

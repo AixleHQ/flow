@@ -1,0 +1,217 @@
+# Aixle Flow on one host, from the published images: no checkout, no local build.
+# install.sh writes the .env this file reads; docs/self-hosting.md is the guide.
+#
+#   docker compose up -d      → http://localhost:8080
+#
+# The worker mounts the Docker socket to start one container per agent run, which is
+# root on this host. Run it on a machine or VM dedicated to it (docs/self-hosting.md).
+name: aixle-flow
+
+x-flow-env: &flow-env
+  RAILS_ENV: production
+  RAILS_LOG_TO_STDOUT: "true"
+  DEPLOYMENT_MODE: self_hosted
+  STORAGE_BACKEND: file_system
+  DOMAIN: ${FLOW_DOMAIN:-localhost:8080}
+  PROTOCOL: ${FLOW_PROTOCOL:-http}
+  TRAEFIK_HTTP_BASE: ${FLOW_PROTOCOL:-http}://${FLOW_DOMAIN:-localhost:8080}
+  INTERNAL_BASE_URL: http://mcp:4002
+  CONTAINER_ASSET_HOST: web:4000
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_USERNAME: flow
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?run install.sh, or set POSTGRES_PASSWORD in .env}
+  DB_NAME: flow
+  REDIS_URL: redis://redis:6379/1
+  TEMPORAL_HOST: temporal
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otlp-ingest:4318
+  DOCKER_NETWORK: aixle-flow_default
+  DOCKER_AGENT_NETWORK: aixle-flow_agents
+  RAILS_SECRET_KEY_BASE: ${RAILS_SECRET_KEY_BASE:?run install.sh, or set it in .env}
+  CREDENTIALS_SECRET_KEY: ${CREDENTIALS_SECRET_KEY:?run install.sh, or set it in .env}
+  CONFIG_ITEMS_SECRET_KEY: ${CONFIG_ITEMS_SECRET_KEY:?run install.sh, or set it in .env}
+  INTEGRATIONS_SECRET_KEY: ${INTEGRATIONS_SECRET_KEY:?run install.sh, or set it in .env}
+  OAUTH_SECRET_KEY: ${OAUTH_SECRET_KEY:?run install.sh, or set it in .env}
+  RUNNERS_SECRET_KEY: ${RUNNERS_SECRET_KEY:-}
+  FLOW_ADMIN_EMAIL: ${FLOW_ADMIN_EMAIL:-admin@flow.local}
+  FLOW_ADMIN_PASSWORD: ${FLOW_ADMIN_PASSWORD:-}
+
+x-flow: &flow
+  image: ${FLOW_WEB_IMAGE:-ghcr.io/aixlehq/flow-web}:${FLOW_VERSION:-latest}
+  environment: *flow-env
+  restart: unless-stopped
+
+x-uploads: &uploads
+  - uploads_cache:/app/public/cache
+  - uploads_store:/app/public/store
+
+services:
+  # Migrations, the featured catalog and, on the first start only, the first company
+  # and admin. Prints the admin's password once: `docker compose logs migrate`.
+  migrate:
+    <<: *flow
+    restart: "no"
+    command: ["bin/rails", "db:prepare", "catalog:featured:load", "self_hosted:bootstrap"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *flow
+    volumes: *uploads
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      otlp-ingest: { condition: service_started }
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4000/up || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    networks: [default, agents]
+
+  # The MCP server agents call back into (INTERNAL_BASE_URL).
+  mcp:
+    <<: *flow
+    command: ["bundle", "exec", "puma", "-C", "config/puma_mcp.rb"]
+    volumes: *uploads
+    depends_on:
+      web: { condition: service_healthy }
+    networks: [default, agents]
+
+  worker:
+    <<: *flow
+    command: ["bin/temporal_worker"]
+    environment:
+      <<: *flow-env
+      TEMPORAL_ENABLED: "true"
+    # The image runs as an unprivileged user; this group owns the socket on the host.
+    group_add: ["${DOCKER_GID:-0}"]
+    volumes:
+      - uploads_cache:/app/public/cache
+      - uploads_store:/app/public/store
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      web: { condition: service_healthy }
+      temporal: { condition: service_healthy }
+    stop_grace_period: 20m
+
+  temporal:
+    image: temporalio/auto-setup:1.29.7
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_USER: flow
+      POSTGRES_PWD: ${POSTGRES_PASSWORD}
+      POSTGRES_SEEDS: db
+      LOG_LEVEL: error
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "temporal operator cluster health --address $(hostname -i):7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+    restart: unless-stopped
+
+  db:
+    image: postgres:15.20-alpine
+    command: postgres -c max_locks_per_transaction=256
+    environment:
+      POSTGRES_USER: flow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: flow
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flow -d flow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.2-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  otlp-ingest:
+    image: ${FLOW_OTLP_IMAGE:-ghcr.io/aixlehq/flow-otlp-ingest}:${FLOW_VERSION:-latest}
+    networks: [default, agents]
+    restart: unless-stopped
+
+  # The only published port. Routes the app, and the /t/… terminals of agent containers
+  # by the labels each one carries.
+  traefik:
+    image: traefik:v3.7.20
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=aixle-flow_agents
+      # Only this installation's agent containers. The socket shows Traefik every container on
+      # the host, and another stack's labels would otherwise route through this port.
+      - --providers.docker.constraints=Label(`aixle.agent_network`,`aixle-flow_agents`)
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --entrypoints.web.address=:80
+    ports:
+      - "${FLOW_BIND:-127.0.0.1}:${FLOW_PORT:-8080}:80"
+    environment:
+      FLOW_ORIGIN: ${FLOW_PROTOCOL:-http}://${FLOW_DOMAIN:-localhost:8080}
+    configs:
+      - source: traefik_dynamic
+        target: /etc/traefik/dynamic.yml
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [default, agents]
+    restart: unless-stopped
+
+# The self-hosted twin of docker/traefik/dynamic.yml: the same middleware names, which
+# agent containers' labels refer to, with the app behind one origin instead of two ports.
+configs:
+  traefik_dynamic:
+    content: |
+      http:
+        middlewares:
+          terminal-auth:
+            forwardAuth:
+              address: "http://web:4000/api/v1/internal/ws_auth"
+              authResponseHeadersRegex: "^(X-.*|Cookie|Authorization)$$"
+              addAuthCookiesToResponse:
+                - aixle_container
+              trustForwardHeader: false
+          terminal-cors:
+            headers:
+              accessControlAllowOriginList:
+                - '{{ env "FLOW_ORIGIN" }}'
+              accessControlAllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+              accessControlAllowHeaders: [Content-Type, Authorization, X-Requested-With, Cookie]
+              accessControlAllowCredentials: true
+        routers:
+          flow-web:
+            rule: "PathPrefix(`/`)"
+            priority: 1
+            service: flow-web
+        services:
+          flow-web:
+            loadBalancer:
+              servers:
+                - url: "http://web:4000"
+
+volumes:
+  pg_data: {}
+  redis_data: {}
+  uploads_cache: {}
+  uploads_store: {}
+
+networks:
+  default:
+    name: aixle-flow_default
+  agents:
+    name: aixle-flow_agents

@@ -15,6 +15,7 @@ project_name: Aixle
 <% internal_base = ENV["INTERNAL_BASE_URL"] || "http://web:#{mcp_port}" %>
 <% otel_base     = ENV["OTEL_EXPORTER_OTLP_ENDPOINT"] || "http://otlp-ingest:4318" %>
 <% traefik_http  = ENV["TRAEFIK_HTTP_BASE"] || "http://localhost" %>
+<% app_protocol  = ENV["PROTOCOL"] || "https" %>
 
 domain: <%= app_domain %>
 # Blank unless a deployment serves assets from somewhere else: an empty value
@@ -23,7 +24,7 @@ domain: <%= app_domain %>
 # ENV, so `|| default` never fired there anyway — an empty string is truthy.
 asset_host: <%= ENV['ASSET_HOST'].to_s.strip %>
 container_asset_host: <%= ENV['CONTAINER_ASSET_HOST'] || "web:#{app_port}" %>
-protocol: <%= ENV['PROTOCOL'] || "https" %>
+protocol: <%= app_protocol %>
 
 google_oauth:
   client_id: <%= ENV['GOOGLE_CLIENT_ID'] %>
@@ -61,6 +62,11 @@ app:
   # host, the in-cluster service names agent containers and Traefik's ForwardAuth
   # dial), and only the deployment knows them all.
   allowed_hosts: <%= ENV['ALLOWED_HOSTS'].to_s.split(',').map(&:strip).reject(&:empty?).to_json %>
+  # Production only (config/environments/production.rb). Both follow PROTOCOL unless set:
+  # a self-hosted trial on plain http (http://<lan-ip>:8080) needs them off, or the
+  # Secure session cookie is dropped and sign-in silently fails.
+  assume_ssl: <%= ENV.fetch('ASSUME_SSL') { (app_protocol == 'https').to_s } == 'true' %>
+  force_ssl: <%= ENV.fetch('FORCE_SSL') { (app_protocol == 'https').to_s } == 'true' %>
 
 sentry:
   rails_dsn: <%= ENV['SENTRY_RAILS_DSN'] %>
@@ -152,6 +158,14 @@ aws:
   secret_access_key: <%= ENV['AWS_SECRET_ACCESS_KEY']%>
   bucket:            <%= ENV['AWS_S3_BUCKET'] || 'fake' %>
   region:            <%= ENV['AWS_DEFAULT_REGION'] || 'fake' %>
+  # An S3-compatible service other than AWS (MinIO, Cloudflare R2, Backblaze B2).
+  endpoint:          <%= ENV['AWS_S3_ENDPOINT'] %>
+  force_path_style:  <%= ENV['AWS_S3_FORCE_PATH_STYLE'] == 'true' %>
+
+# Where uploads are kept outside development and test: `s3`, or `file_system` for a
+# single-host install, which keeps them under public/ and serves them from there.
+storage:
+  backend: <%= ENV['STORAGE_BACKEND'] || 's3' %>
 
 mcp:
   # The URL agent containers reach over the docker network / cluster DNS.

@@ -23,6 +23,8 @@ code from reading the environment behind this file's back.
 | `APP_VERSION`           | no         | `unknown`        | Version string shown in the UI and used as the Sentry release. Set as a build arg by the Dockerfile. |
 | `DOMAIN`                | no         | `localhost:4000` | Public host the app is reachable at. Also the mailer's domain. |
 | `PROTOCOL`              | no         | `https`          | `http` or `https` (development and test default to `http`).   |
+| `ASSUME_SSL`            | no         | `true` when `PROTOCOL` is `https` | Production: treat every request as arriving over TLS from a terminating proxy. |
+| `FORCE_SSL`             | no         | `true` when `PROTOCOL` is `https` | Production: redirect http to https, send Strict-Transport-Security and mark cookies Secure. Off on a plain-http install, where a Secure session cookie would be dropped and sign-in would fail. |
 | `ASSET_HOST`            | no         | blank (Rails serves assets) | Host static assets are served from; also becomes the frontend build's asset host. |
 | `CONTAINER_ASSET_HOST`  | no         | `web:4000`       | Host an agent container uses to fetch and upload assets.      |
 | `CSP_ENFORCE`           | no         | `false`          | `true` enforces the full Content-Security-Policy; otherwise it is sent report-only (violations go to Sentry's security endpoint when `SENTRY_FRONTEND_DSN` is set). `base-uri`, `object-src` and `frame-ancestors` are enforced either way. |
@@ -595,14 +597,17 @@ regardless.
 | `FEEDBACK_BOARD_PROJECT_ID`   | no       | unset   | Project whose board gets a card per message, tagged `feedback`. Set together with `FEEDBACK_BOARD_COLUMN_ID`. |
 | `FEEDBACK_BOARD_COLUMN_ID`    | no       | unset   | The column of that project's board the cards are created in. A column of another board fails each delivery rather than guessing. |
 
-## Storage (S3)
+## Storage
 
 | Variable                | Required | Default | Purpose                                         |
 | ----------------------- | -------- | ------- | ----------------------------------------------- |
+| `STORAGE_BACKEND`       | no       | `s3`    | Where uploads are kept in a deployed environment: `s3`, or `file_system` for a single-host install, which keeps them under `public/cache` and `public/store` and serves them from `/store/…` without a sign-in (the self-hosted compose stack, [operations/self-hosting.md](../operations/self-hosting.md)). Development always uses the file system and test memory. |
 | `AWS_ACCESS_KEY_ID`     | no       | unset   | S3-compatible access key.                       |
 | `AWS_SECRET_ACCESS_KEY` | no       | unset   | S3 secret.                                      |
 | `AWS_DEFAULT_REGION`    | no       | `fake`  | S3 region.                                      |
-| `AWS_S3_BUCKET`         | yes (deployed) | `fake` (development, test) | Bucket used for uploads and asset storage. A deployed environment refuses to boot without it. |
+| `AWS_S3_BUCKET`         | yes (deployed, `s3`) | `fake` (development, test) | Bucket used for uploads and asset storage. A deployed environment with `STORAGE_BACKEND=s3` refuses to boot without it. |
+| `AWS_S3_ENDPOINT`       | no       | unset (AWS) | Endpoint of an S3-compatible service: MinIO, Cloudflare R2, Backblaze B2. |
+| `AWS_S3_FORCE_PATH_STYLE` | no     | `false` | `true` addresses the bucket in the path (`<endpoint>/<bucket>/…`), which MinIO needs. |
 
 ## Observability
 

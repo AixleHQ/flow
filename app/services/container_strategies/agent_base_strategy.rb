@@ -277,13 +277,17 @@ module ContainerStrategies
       session.merge_jsonb!(:metadata, "vscode_token" => token, UsageStatistics::SessionKey::LAUNCH_MARKER => 1)
     end
 
+    # `aixle.agent_network` names the installation: a Traefik that shares its Docker host with
+    # other stacks routes only the containers carrying its own network (the
+    # `providers.docker.constraints` of deploy/compose/compose.yml), not their labels' routes.
     def base_labels
       {
         "aixle.session_type" => session_type,
         "aixle.agent_type" => input[:agent_type],
         "aixle.user_id" => input[:user_id].to_s,
         "aixle.session_id" => input[:session_id].to_s,
-        "aixle.ttyd_port" => "7681"
+        "aixle.ttyd_port" => "7681",
+        "aixle.agent_network" => Settings.docker.agent_network
       }
     end
 

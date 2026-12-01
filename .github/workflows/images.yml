@@ -85,10 +85,17 @@ jobs:
   web:
     name: Build Web
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The arm64 half builds gems and assets under emulation.
+    timeout-minutes: 90
     needs: version
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Runs the arm64 half of the build (RUN steps execute under emulation).
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -124,6 +131,9 @@ jobs:
           context: .
           # The deployable image; the default (last) stage is the development one.
           target: production
+          # arm64 for the self-hosted compose stack on Apple Silicon and ARM servers
+          # (deploy/compose/compose.yml); Kubernetes production pulls the amd64 half.
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -132,8 +142,8 @@ jobs:
           build-args: |
             APP_VERSION=${{ needs.version.outputs.app_version }}
             AGENT_IMAGE_TAG=${{ needs.version.outputs.tag }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
 
   otlp-ingest:
     name: Build OTLP Ingest
@@ -142,6 +152,12 @@ jobs:
     needs: version
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Runs the arm64 half of the build (RUN steps execute under emulation).
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -176,11 +192,12 @@ jobs:
         with:
           context: ./docker/otlp-ingest
           file: ./docker/otlp-ingest/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=otlp-ingest
+          cache-to: type=gha,mode=max,scope=otlp-ingest
 
   # The build context is the repository root: runner-relay/go.mod requires the runner module's
   # runner/protocol/tunnel package through `replace => ../runner`.

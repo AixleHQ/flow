@@ -3,10 +3,11 @@
 module Api
   module V1
     class AssetsController < ApplicationController
-      # The dev/test S3 stand-in: @uppy/aws-s3 PUTs the bytes with no CSRF header,
+      # The S3 stand-in where storage cannot sign uploads (development, test, and the
+      # file_system backend): @uppy/aws-s3 PUTs the bytes with no CSRF header,
       # exactly as it would to S3. The key it writes to was minted by #presign.
       skip_before_action :verify_authenticity_token, only: :upload
-      # An id minted by #presign, optionally carrying the original file's extension. The dev/test
+      # An id minted by #presign, optionally carrying the original file's extension. The stand-in
       # upload endpoint accepts nothing else, so a caller cannot steer a write out of `cache/`.
       CACHE_KEY_PATTERN = %r{\Acache/\h{60}(\.[a-z0-9]{1,16})?\z}
 
@@ -22,11 +23,10 @@ module Api
         render json: { method: "PUT", url: presigned_put_url(upload), key: upload.key }
       end
 
-      # @summary Upload a file to temporary cache storage (development/test only)
+      # @summary Upload a file to temporary cache storage (where storage cannot sign uploads)
       def upload
-        # Belt and braces: this action writes client bytes straight into storage, so it stays
-        # unreachable outside dev/test regardless of how :cache happens to be configured.
-        return head :not_found unless Rails.env.local?
+        # Where :cache signs its own uploads (S3), the browser PUTs there and never here.
+        return head :not_found if cache_storage.respond_to?(:presign)
 
         key = request.path_parameters[:key].to_s
         return head :bad_request unless CACHE_KEY_PATTERN.match?(key)
