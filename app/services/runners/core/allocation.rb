@@ -163,7 +163,7 @@ module Runners
       # 3. a `tearing_down` one is deleted again (`Adapter#teardown!`, which ends it when the
       #    machine is gone);
       # 4. a `gone` one is asked once more, for a hold left on its machine, which the adapter
-      #    deletes before it lets the hold go.
+      #    deletes before it lets the hold go (not one whose runner has no integration left).
       #
       # Steps 3 and 4 start or retry at most `Settings.runners.max_teardowns_per_run`
       # deletions, shared. The teardown a session's own cleanup starts is not counted, and
@@ -191,7 +191,9 @@ module Runners
           adapter.teardown!(environment)
           counts[:retried] += 1
         end
+        # A runner whose integration was removed has no hold the adapter could delete: skip it.
         swept = RunnerEnvironment.platform_made.gone.where(RunnerEnvironment.arel_table[:updated_at].gteq(now - SWEEP_WINDOW))
+                                 .where(runner_id: Runner.where.not(integration_id: nil).select(:id))
         each_reconciled(swept, counts, until_spent: -> { budget <= 0 }) do |environment, adapter|
           next if adapter.teardown!(environment) == :gone
 
