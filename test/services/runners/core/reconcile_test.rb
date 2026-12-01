@@ -120,6 +120,19 @@ class Runners::Core::ReconcileTest < ActiveSupport::TestCase
     assert_not_requested :post, %r{/builds}
   end
 
+  test "a gone environment of a deleted runner whose integration was removed is not swept, and raises nothing" do
+    row = create(:runner_environment, :allocated, runner: @runner, state: "gone", external_id: nil)
+    @runner.update!(deleted_at: Time.current)
+    @integration.destroy!
+    assert_nil @runner.reload.integration_id
+    assert_equal "gone", row.reload.state
+
+    counts = reconcile
+
+    assert_equal 0, counts[:errors]
+    assert_equal 0, counts[:swept]
+  end
+
   test "a manual machine that failed is left as it is" do
     manual = create(:runner, :manual, company: @company, created_by: @user)
     machine = create(:runner_environment, runner: manual, state: "failed", state_reason: "reset failed")
