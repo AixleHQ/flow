@@ -78,37 +78,35 @@ export function EmailAddressField({ projectId, workflowId, triggerId, inbox, onI
     <div style={{ marginBottom: 12 }}>
       <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--app-text-primary)', marginBottom: 5 }}>Address</div>
       {inbox ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div>
           <div
             style={{
-              flex: 1,
-              minWidth: 0,
-              fontSize: 12,
+              fontSize: 13,
               fontFamily: 'var(--app-font-mono)',
-              color: 'var(--app-text-secondary)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              color: 'var(--app-text-primary)',
+              overflowWrap: 'anywhere',
+              marginBottom: 6,
             }}
-            title={inbox.address}
           >
             {inbox.address}
           </div>
-          <CopyButton value={inbox.address}>
-            {({ copied, copy }) => (
-              <Button
-                size="compact-xs"
-                variant="light"
-                onClick={copy}
-                leftSection={copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
-              >
-                {copied ? 'Copied' : 'Copy'}
-              </Button>
-            )}
-          </CopyButton>
-          <Button size="compact-xs" variant="subtle" onClick={changeAddress}>
-            Change address
-          </Button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CopyButton value={inbox.address}>
+              {({ copied, copy }) => (
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  onClick={copy}
+                  leftSection={copied ? <IconCheck size={12} /> : <IconCopy size={12} />}
+                >
+                  {copied ? 'Copied' : 'Copy'}
+                </Button>
+              )}
+            </CopyButton>
+            <Button size="compact-xs" variant="subtle" onClick={changeAddress}>
+              Change address
+            </Button>
+          </div>
         </div>
       ) : (
         <div style={{ fontSize: 12, color: 'var(--app-text-tertiary)' }}>This trigger has no address.</div>
