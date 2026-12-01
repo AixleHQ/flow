@@ -36,7 +36,7 @@ const STATE_CONFIG: Record<string, { label: string }> = {
 
 const SESSION_TYPE_LABELS: Record<string, string> = {
   agent_session: 'Standalone',
-  workflow_step: 'Workflow step',
+  workflow_step: 'Workflow session',
   auth_setup: 'Auth setup',
   tool_setup: 'Tool setup',
 };

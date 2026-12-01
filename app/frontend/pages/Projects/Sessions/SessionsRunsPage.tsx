@@ -551,7 +551,7 @@ function EntryRow({
             {isRun && (
               <>
                 <span className={classes.nameSubSep}>·</span>
-                {entry.stepsCompleted}/{entry.stepsTotal} steps
+                {entry.stepsCompleted}/{entry.stepsTotal} {entry.stepsTotal === 1 ? 'session' : 'sessions'}
               </>
             )}
             {task && (

@@ -79,7 +79,7 @@ be for anyone.
   show who a run went to: *Planner → Anna*. The board's **Assignee** filter
   takes a team.
 - **Triggers.** A trigger that does not start from a card — schedule, chat,
-  webhook, task tracker, event — can run as a team: pick the team under
+  webhook, task tracker, email, event — can run as a team: pick the team under
   **Runs as**. A column trigger's run follows the card, so a card assigned
   to a team goes to the team. See [Triggers & gates](/docs/starting-work).
 - **Agents.** A workflow can hand a card to a team itself: `board_list_members`

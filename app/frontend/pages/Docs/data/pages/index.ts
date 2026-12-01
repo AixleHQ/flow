@@ -16,6 +16,7 @@ import companyWorkspace from './company-workspace.md?raw';
 import configSchema from './config-schema.md?raw';
 import configuration from './configuration.md?raw';
 import configuringSso from './configuring-sso.md?raw';
+import emailTriggers from './email-triggers.md?raw';
 import examples from './examples.md?raw';
 import gettingStarted from './getting-started.md?raw';
 import github from './github.md?raw';
@@ -295,6 +296,12 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     section: 'User guide',
     content: triggersAndGates,
     toc: extractToc(triggersAndGates),
+  },
+  'email-triggers': {
+    title: 'Email triggers',
+    section: 'User guide',
+    content: emailTriggers,
+    toc: extractToc(emailTriggers),
   },
   integrations: {
     title: 'Integrations',

@@ -94,7 +94,7 @@ const STEP: FieldSpec[] = [
   { kind: 'scalar', key: 'max_retries', label: 'Max retries' },
   { kind: 'scalar', key: 'allow_non_interactive', label: 'Allow non-interactive' },
   { kind: 'scalar', key: 'bmad_enabled', label: 'BMAD' },
-  { kind: 'collection', key: 'sub_steps', label: 'Sub-steps', itemKey: 'id', itemLabel: 'name', fields: SUB_STEP },
+  { kind: 'collection', key: 'sub_steps', label: 'Steps', itemKey: 'id', itemLabel: 'name', fields: SUB_STEP },
 ];
 
 const WORKFLOW: FieldSpec[] = [
@@ -110,7 +110,7 @@ const WORKFLOW: FieldSpec[] = [
   { kind: 'refs', key: 'config.base_aws_oidc_role_ids', label: 'Workflow AWS roles', model: 'AwsOidcRole' },
   { kind: 'refs', key: 'config.base_integration_ids', label: 'Workflow integrations', model: 'Integration' },
   { kind: 'refs', key: 'config.base_asset_ids', label: 'Workflow assets', model: 'Asset' },
-  { kind: 'collection', key: 'steps', label: 'Steps', itemKey: 'id', itemLabel: 'name', fields: STEP },
+  { kind: 'collection', key: 'steps', label: 'Sessions', itemKey: 'id', itemLabel: 'name', fields: STEP },
 ];
 
 export const VERSION_SCHEMAS: Record<VersionableType, FieldSpec[]> = {

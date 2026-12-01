@@ -33,7 +33,7 @@ export function AwsOidcTrustPolicyPanel({ connection }: { connection: AwsOidcCon
     <Stack gap="sm">
       <Text size="sm" c="dimmed">
         Paste this as the role&apos;s trust policy in AWS. It trusts this project&apos;s workflows and Verify; which
-        steps get the role is decided by attaching it in the workflow builder.
+        sessions get the role is decided by attaching it in the workflow builder.
       </Text>
       <Group grow align="flex-start">
         <Select
@@ -65,7 +65,7 @@ export function AwsOidcTrustPolicyPanel({ connection }: { connection: AwsOidcCon
       {limit && (
         <MultiSelect
           label="Workflows"
-          placeholder={workflowIds.length ? undefined : 'Pick the workflows whose steps use this role'}
+          placeholder={workflowIds.length ? undefined : 'Pick the workflows whose sessions use this role'}
           data={workflows.map((w) => ({ value: String(w.id), label: w.name }))}
           value={workflowIds}
           onChange={setWorkflowIds}

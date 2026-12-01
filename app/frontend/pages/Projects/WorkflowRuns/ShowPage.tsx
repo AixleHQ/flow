@@ -310,8 +310,8 @@ const WorkflowRunShowPage = () => {
           label: 'Failed at',
           value:
             failedSteps.length > 1
-              ? `${failedSteps.length} steps`
-              : `${failedStep.stepName ?? `Step ${failedStep.stepPosition}`}`,
+              ? `${failedSteps.length} sessions`
+              : `${failedStep.stepName ?? `Session ${failedStep.stepPosition}`}`,
           sans: true,
         }
       : {

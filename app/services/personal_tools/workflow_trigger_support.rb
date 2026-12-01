@@ -5,7 +5,7 @@ module PersonalTools
   # Api::V1::Projects::Workflows::TriggersController — one surface over two
   # record kinds:
   #   column                                      → ColumnWorkflowBinding (card enters a board column)
-  #   chat / schedule / webhook / event / tracker / pull_request → TriggerBinding
+  #   chat / schedule / webhook / event / tracker / pull_request / email → TriggerBinding
   # Both describe a trigger through WorkflowTriggers::Serializer.
   module WorkflowTriggerSupport
     KINDS = WorkflowTriggers::Creator::KINDS

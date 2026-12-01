@@ -129,7 +129,8 @@ Two halves of the same question: what starts a run, and what holds one up.
 
 - **What it is.** **Triggers** are the ways a workflow begins: a task enters a
   bound column, someone runs it by hand, a schedule fires, a Slack message
-  matches, or an external system posts to an incoming webhook. **Gates** are
+  matches, an email reaches the trigger's address, or an external system posts
+  to an incoming webhook. **Gates** are
   checks a card waits on — typically CI — before work moves on.
 - **When to use it.** Triggers: whenever a process should start without anyone
   remembering to press a button. Gates: whenever "the tests must be green"

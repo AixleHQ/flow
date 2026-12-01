@@ -112,6 +112,24 @@ mailer:
   password: <%= ENV['MAILER_PASSWORD'] %>
   authentication: <%= ENV["MAILER_AUTHENTICATION"] || 'plain' %>
 
+# Email triggers (docs/design/email-triggers.md §13). With no domain the Email
+# trigger kind is greyed out and nothing reads the inbound queue.
+inbound_email:
+  domain: <%= ENV['INBOUND_EMAIL_DOMAIN'].to_s.strip.downcase %>
+  ingress: <%= ENV['INBOUND_EMAIL_INGRESS'].presence || 'ses' %>
+  queue_url: <%= ENV['INBOUND_EMAIL_QUEUE_URL'] %>
+  bucket: <%= ENV['INBOUND_EMAIL_BUCKET'] %>
+  raw_token: <%= ENV['INBOUND_EMAIL_RAW_TOKEN'] %>
+  trusted_authserv_id: <%= ENV['INBOUND_EMAIL_TRUSTED_AUTHSERV_ID'] %>
+
+# SMTP for agents' email replies. Unset, replies go through `mailer` above.
+email_reply:
+  address: <%= ENV['EMAIL_REPLY_SMTP_ADDRESS'] %>
+  port: <%= ENV['EMAIL_REPLY_SMTP_PORT'] %>
+  user_name: <%= ENV['EMAIL_REPLY_SMTP_USERNAME'] %>
+  password: <%= ENV['EMAIL_REPLY_SMTP_PASSWORD'] %>
+  configuration_set: <%= ENV['EMAIL_REPLY_CONFIGURATION_SET'] %>
+
 redis:
   url: <%= ENV['REDIS_URL'] || 'redis://redis:6379/1'%>
 

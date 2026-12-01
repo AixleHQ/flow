@@ -46,6 +46,7 @@ class InternalTools::GithubUserTokenTest < ActiveSupport::TestCase
     assert_equal [ "AixleHQ/flow" ], token["repositories"]
     assert_equal({ "contents" => "write", "pull_requests" => "write" }, token["permissions"])
     assert_equal [ "flow" ], @fake.calls_to(:scoped_token).sole[:repositories]
+    assert_match(/NEVER write it anywhere else: not in a board task comment/, payload["note"])
   end
 
   test "sends the stored user token to GitHub, never to the agent" do

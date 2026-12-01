@@ -8,7 +8,7 @@ Aixle Flow turns AI coding agents into a team workflow. Every run, whatever
 started it, takes the same path:
 
 ```
- card enters a column · schedule · Slack/Teams · webhook · tracker
+ card enters a column · schedule · Slack/Teams · email · webhook · tracker
                                │ event
                                ▼
       trigger, or Run ── gates may hold it ──► workflow run ──► steps (a DAG)
@@ -17,7 +17,7 @@ started it, takes the same path:
   container ◄── session queue ◄── agent session: persona × runtime × credential
       │
       └──► status, files and cost go back to the source — card, tracker issue,
-           chat thread — and into Assets, Sessions & Runs and Analytics
+           chat or email thread — and into Assets, Sessions & Runs and Analytics
 ```
 
 Read in any order:
@@ -26,6 +26,7 @@ Read in any order:
 - **[Workflows](workflows.md)** — DAG steps, retries, approval gates, parallel runs.
 - **[Token-efficient workflows](token-efficient-workflows.md)** — proportional spec-first delivery, focused context and measuring cost per accepted task.
 - **[Triggers and gates](triggers-and-gates.md)** — every way a run starts, who it runs as, and the CI gates that hold one back.
+- **[Email triggers](email-triggers.md)** — a workflow started by an email to the trigger's own address, and the agent replying in the thread.
 - **[Prompt guide](prompt-guide.md)** — writing session instructions an agent can run.
 - **[Agents](agents.md)** — personas, the container, and how session context is built.
 - **[Runtimes](runtimes.md)** — the eight LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI), their images, credentials, and cost tracking.
@@ -52,7 +53,7 @@ they connected, and their usage.
 **Triggers start runs.** A workflow declares how it launches. A card entering a
 bound column is one way. The others are **Run** on a task or a workflow (or an
 agent calling the MCP tools), a cron schedule, a Slack or Teams message, an
-inbound webhook, an event in a connected tracker (Jira, Linear, YouTrack,
+email to the trigger's address, an inbound webhook, an event in a connected tracker (Jira, Linear, YouTrack,
 Azure Boards, GitHub Projects or GitLab issues), a review or comment on a pull
 request, and a run that stopped on its owner's agent quota. A run that does not start from a card is about
 no card, an existing one, or a card it creates. **Gates defer runs:** a card waiting on CI — a
@@ -80,5 +81,6 @@ under their name. Before its container starts, a session can wait in the
 
 **Results go back where the run came from.** A card shows the run's status,
 comments and files. A chat thread gets a status card that follows the run; a
-tracker issue gets a comment if the run fails. Deliverables are kept in
+tracker issue gets a comment if the run fails; an email thread gets the agent's
+reply, and the sender a short note if the run fails. Deliverables are kept in
 Assets; the full log, tokens and cost in Sessions & Runs and Analytics.

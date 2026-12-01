@@ -107,7 +107,7 @@ const IndexPage = () => {
                     </Text>
                   )}
                   <Text size="xs" c="dimmed">
-                    {wf.stepsCount} steps
+                    {wf.stepsCount} {wf.stepsCount === 1 ? 'session' : 'sessions'}
                   </Text>
                   <Group gap="xs" mt="auto">
                     {wf.publishedByName && (

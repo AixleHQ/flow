@@ -3,6 +3,8 @@
 require "test_helper"
 
 class CompanyMembershipTest < ActiveSupport::TestCase
+  include ActionCable::TestHelper
+
   setup do
     @company = create(:company)
     @user = create(:user)
@@ -275,11 +277,9 @@ class CompanyMembershipTest < ActiveSupport::TestCase
   test "revoking a membership disconnects the user's cable connections" do
     membership = create(:company_membership, user: @user, company: @company)
 
-    remote = mock("remote_connections")
-    remote.expects(:where).with(current_user: @user).returns(stub(disconnect: true))
-    ActionCable.server.stubs(:remote_connections).returns(remote)
-
-    assert membership.revoke!
+    assert_broadcast_on("action_cable/#{@user.to_gid_param}", type: "disconnect", reconnect: true) do
+      assert membership.revoke!
+    end
   end
 
   # === invitation token ===

@@ -6,7 +6,8 @@
 # §17): one enqueue point on run transitions, one job per reporter, each
 # reporter acting on the run's current state.
 module Triggers
-  ORIGIN_REPORTERS = %w[Trackers::RunStatusReporter Chat::RunStatusReporter PullRequests::FollowUpRun].freeze
+  ORIGIN_REPORTERS = %w[Trackers::RunStatusReporter Chat::RunStatusReporter PullRequests::FollowUpRun
+                        EmailTriggers::RunStatusReporter EmailTriggers::FollowUpRun].freeze
 
   def self.origin_reporters
     ORIGIN_REPORTERS.map(&:constantize)

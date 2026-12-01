@@ -21,7 +21,10 @@ are encrypted at rest. Their values reach:
 - Custom Tool execution
 - The agent, only when it asks: its context names the items it may read, and
   the `get_config_item` tool returns a value. No value is put in the agent's
-  environment.
+  environment. The agent is told to use a secret's value only in the command
+  that needs it and never to post it: not in a board comment or task, a pull
+  request, an issue, a chat message, a commit or a file. It refers to a secret
+  by its name instead.
 
 This is where you put things like a third-party API key that an MCP
 server needs to call. **Never** put these in `.env` files — they belong

@@ -127,7 +127,7 @@ Agent, Tool, Workflow, MCPServer, Skill, Asset, ConfigItem and Repository carry 
 /mcp, /action_mcp     MCP server (containers are configured with /action_mcp): session keys, personal MCP tokens and MCP OAuth access tokens
 /mcp-oauth/...        OAuth authorization server for the personal MCP server (token, register, revoke; authorize in the web app); metadata at /.well-known/oauth-*
 /cable                Action Cable (Inertia Cable streams)
-/webhooks/...         GitHub, GitLab, Bitbucket Forge, Azure DevOps, Slack, Teams, Stripe, trackers (/webhooks/trackers/...), and the generic /webhooks/in/:slug
+/webhooks/...         GitHub, GitLab, Bitbucket Forge, Azure DevOps, Slack, Teams, Stripe, trackers (/webhooks/trackers/...), raw email from a self-hosted mail server (/webhooks/email/raw), and the generic /webhooks/in/:slug
 /admin/               Administrate panel (super admins; they sign in at /admin/login)
 /docs                 In-app documentation portal
 ```

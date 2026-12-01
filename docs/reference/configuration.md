@@ -453,6 +453,128 @@ owner's pairing code; each connection then gets its own secret, stored encrypted
 | `MAILER_PASSWORD`       | no       | unset   | SMTP password.                       |
 | `MAILER_AUTHENTICATION` | no       | `plain` | SMTP auth mechanism.                 |
 
+## Inbound email
+
+Email triggers (`docs/user-guide/email-triggers.md`) need a domain to receive on
+and one way for mail to reach Flow: Amazon SES, or your own mail server posting
+each message. Without `INBOUND_EMAIL_DOMAIN` the **Email** trigger type is
+greyed out and nothing reads the inbound queue. Agents' replies and failure
+emails go out over SMTP.
+
+| Variable                            | Required | Default | Purpose |
+| ----------------------------------- | -------- | ------- | ------- |
+| `INBOUND_EMAIL_DOMAIN`              | no       | unset   | The domain trigger addresses live on, such as `in.flow.example.com`. Its MX record points at the ingress below. Unset, the Email trigger type is greyed out. |
+| `INBOUND_EMAIL_INGRESS`             | no       | `ses`   | How mail reaches Flow: `ses` (Amazon SES, through S3 and an SQS queue) or `raw` (your mail server posts each message to `/webhooks/email/raw`). |
+| `INBOUND_EMAIL_QUEUE_URL`           | no       | unset   | `ses`: the SQS queue SES's notifications arrive in. Flow takes the region from the URL and reads the bucket in the same region. |
+| `INBOUND_EMAIL_BUCKET`              | no       | unset   | `ses`: the S3 bucket SES stores each message in. |
+| `INBOUND_EMAIL_RAW_TOKEN`           | no       | unset   | `raw`: the token your mail server sends as `Authorization: Bearer`. Unset, `/webhooks/email/raw` answers 404. |
+| `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID` | no       | unset   | `raw`: the authserv-id your own mail server writes in its `Authentication-Results` header, the only such header Flow believes. Unset, no sender is authenticated. |
+| `EMAIL_REPLY_SMTP_ADDRESS`          | no       | unset   | SMTP server for agents' replies and failure emails. Unset, they go through the `MAILER_*` server, and the three below are not read. |
+| `EMAIL_REPLY_SMTP_PORT`             | no       | unset   | Its port. |
+| `EMAIL_REPLY_SMTP_USERNAME`         | no       | unset   | Its username. |
+| `EMAIL_REPLY_SMTP_PASSWORD`         | no       | unset   | Its password. |
+| `EMAIL_REPLY_CONFIGURATION_SET`     | no       | unset   | An SES configuration set named on every reply (`X-SES-CONFIGURATION-SET`). Its events tell Flow which replies bounced or were marked as spam. |
+
+### Receiving through Amazon SES
+
+1. Verify the domain as an SES identity in a region that receives email, and
+   point the domain's MX record at it: `10 inbound-smtp.<region>.amazonaws.com`.
+2. Create the bucket for the messages: private, encrypted, with a bucket policy
+   that lets `ses.amazonaws.com` write to it for your account only
+   (`aws:SourceAccount`, `aws:SourceArn`), and a lifecycle rule that deletes
+   messages after 30 days.
+3. Create an SNS topic, and an SQS queue subscribed to it with raw message
+   delivery on. Give the queue a dead-letter queue.
+4. Add a receipt rule for the domain with spam and virus scanning on, and an S3
+   action that stores each message in the bucket and notifies the topic. Only
+   one receipt rule set can be active per account and region, so deployments
+   that share an account add their rules to the same set.
+5. Set `INBOUND_EMAIL_INGRESS=ses`, `INBOUND_EMAIL_QUEUE_URL` and
+   `INBOUND_EMAIL_BUCKET`. The app reads both with the AWS identity it runs
+   under, which needs `sqs:ReceiveMessage`, `sqs:DeleteMessage` and
+   `sqs:ChangeMessageVisibility` on the queue and `s3:GetObject` on the bucket.
+
+Each notification carries SES's spam, virus, SPF, DKIM and DMARC verdicts, so
+senders are authenticated with no further setting.
+
+To learn which replies bounced or were marked as spam, Flow needs SES's events
+for them: send replies through SES, and set `EMAIL_REPLY_CONFIGURATION_SET` to a
+configuration set whose event destination (bounce, complaint, delivery) is an
+SNS topic subscribed to the same queue. Without those events, replies are never
+paused for bounces or complaints.
+
+### Receiving raw MIME from your own mail server
+
+With `INBOUND_EMAIL_INGRESS=raw`, your mail server posts each message for the
+domain to Flow, exactly as it arrived:
+
+```
+POST https://<host>/webhooks/email/raw
+Authorization: Bearer <INBOUND_EMAIL_RAW_TOKEN>
+Content-Type: message/rfc822
+X-Envelope-To: k7f3q9m2xa4tb8wd@in.flow.example.com
+
+<the message>
+```
+
+`X-Envelope-To` holds the envelope recipients, comma-separated. Without it Flow
+reads the recipients from the `To` and `Cc` headers, which miss Bcc. Flow
+answers `202` once the message is stored, `401` for a wrong token, `413` above
+40 MB, and `404` unless `INBOUND_EMAIL_DOMAIN`, `INBOUND_EMAIL_RAW_TOKEN` and
+`INBOUND_EMAIL_INGRESS=raw` are all set.
+
+With Postfix, a `pipe` transport hands each message to curl:
+
+```
+# main.cf
+relay_domains = in.flow.example.com
+transport_maps = hash:/etc/postfix/transport
+flow_destination_recipient_limit = 1
+message_size_limit = 41943040
+
+# /etc/postfix/transport (then run: postmap /etc/postfix/transport)
+in.flow.example.com  flow:
+
+# master.cf
+flow  unix  -  n  n  -  -  pipe
+  flags=R user=flowmail argv=/usr/local/bin/flow-email ${recipient}
+```
+
+```sh
+#!/bin/sh
+# /usr/local/bin/flow-email. Exit 75 (EX_TEMPFAIL) makes Postfix keep the message and retry.
+curl --silent --show-error --fail --max-time 60 \
+  -H "Authorization: Bearer $(cat /etc/flow-email/token)" \
+  -H "Content-Type: message/rfc822" \
+  -H "X-Envelope-To: $1" \
+  --data-binary @- \
+  https://flow.example.com/webhooks/email/raw || exit 75
+```
+
+`flow_destination_recipient_limit = 1` runs the script once per recipient, and
+`flags=R` adds the `Return-Path` header Flow uses to recognize bounces.
+
+**Authenticated senders.** Flow believes an `Authentication-Results` header only
+when its authserv-id equals `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`. Have your
+server check DKIM and DMARC (OpenDKIM and OpenDMARC, or rspamd) and add that
+header, and have it remove any header with the same authserv-id that arrives
+with the mail: a sender could otherwise write one. Without a trusted header no
+sender is authenticated: triggers open to **Anyone** still run, but a sender
+list lets nobody in, and no reply or failure email is sent.
+
+Flow scans nothing itself on this path: drops for spam or a virus come only from
+SES's verdicts. Filter on your server before posting.
+
+### Replies
+
+A reply is sent from the trigger's address, so the SMTP server has to be allowed
+to send for `INBOUND_EMAIL_DOMAIN`: with SES, a verified identity for that
+domain in the sending region; elsewhere, SPF and DKIM for it. An installation
+with one SMTP server sets no `EMAIL_REPLY_*` and sends replies through
+`MAILER_*`. A separate account, such as another SES region, keeps complaints
+about agents' replies from pausing or suppressing the installation's own mail:
+sign-in codes and invitations.
+
 ## In-app feedback
 
 **Send feedback** in the user menu delivers each message to every destination

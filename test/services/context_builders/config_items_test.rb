@@ -47,14 +47,24 @@ class ContextBuilders::ConfigItemsTest < ActiveSupport::TestCase
     assert_not_includes section.content, "https://api.test"
   end
 
-  test "adds the handling warning only when a secret is attached" do
+  test "adds the never-post rule only when a secret is attached" do
     @session.config_items << create(:config_item, :variable, scope: @project, name: "API_BASE")
 
-    assert_not_includes build_section.content, "do not echo it"
+    assert_not_includes build_section.content, "NEVER write it anywhere else"
 
     @session.config_items << create(:config_item, :secret, scope: @project, name: "STRIPE_KEY")
 
-    assert_includes build_section.content, "do not echo it"
+    assert_includes build_section.content, "NEVER write it anywhere else"
+  end
+
+  test "puts the never-post rule ahead of the table and names a secret to write instead" do
+    @session.config_items << create(:config_item, :secret, scope: @project, name: "STRIPE_KEY")
+
+    content = build_section.content
+
+    assert_operator content.index("NEVER write it anywhere else"), :<, content.index("| Name | Type |")
+    assert_includes content, "board task comment"
+    assert_includes content, "\"signed in with `STRIPE_KEY`\""
   end
 
   test "resolves items attached through the workflow and step cascade" do

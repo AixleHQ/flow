@@ -200,9 +200,9 @@ describe('Company/Sessions/Index', () => {
     const table = screen.getByRole('table');
     expect(within(table).getByText('Refactor onboarding chips')).toBeInTheDocument();
     expect(within(table).getByText(/#101.*Standalone session/)).toBeInTheDocument();
-    // Promptless session falls back to the generic title, and a step reads "Workflow step".
+    // Promptless session falls back to the generic title, and a workflow session reads "Workflow session".
     expect(within(table).getByText('Interactive session')).toBeInTheDocument();
-    expect(within(table).getByText(/#202.*Workflow step/)).toBeInTheDocument();
+    expect(within(table).getByText(/#202.*Workflow session/)).toBeInTheDocument();
 
     expect(within(table).getByText('Claude Code')).toBeInTheDocument();
     expect(within(table).getByText('Codex')).toBeInTheDocument();
