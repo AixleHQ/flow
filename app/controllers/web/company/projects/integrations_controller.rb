@@ -125,13 +125,12 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   # operation: repair keeps the integration id and its repository attachments.
   def test_connection
     integration = Integration.for_project(current_project).find(params[:id])
-    service_class = {
-      "azure_devops" => AzureDevops::IntegrationService, "jira" => Jira::IntegrationService,
-      "linear" => Linear::IntegrationService, "youtrack" => Youtrack::IntegrationService,
-      "github" => Github::IntegrationService, "gitlab" => Gitlab::IntegrationService,
-      "bitbucket" => Bitbucket::IntegrationService
+    build_service = {
+      "azure_devops" => AzureDevops::IntegrationService.method(:new), "jira" => Jira::IntegrationService.method(:new),
+      "linear" => Linear::IntegrationService.method(:new), "youtrack" => Youtrack::IntegrationService.method(:new),
+      "github" => Github::IntegrationService.method(:new), "gitlab" => Gitlab::IntegrationService.method(:new),
+      "bitbucket" => Bitbucket::IntegrationService.method(:new), "coder" => Coder::Interface.method(:integration_service)
     }[integration.provider.to_s]
-    build_service = integration.coder? ? Coder::Interface.method(:integration_service) : service_class&.method(:new)
     unless build_service
       return redirect_to company_project_integrations_path(current_project),
                          alert: "This integration has no connection test"
