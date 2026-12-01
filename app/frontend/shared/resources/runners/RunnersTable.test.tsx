@@ -19,7 +19,9 @@ describe('RunnersTable', () => {
   });
 
   it('lists a coder runner with its type, status and environments busy/total', () => {
-    renderAuthedPage(<RunnersTable runners={[buildCoderRunner({ machines: { busy: 2, total: 4 } })]} pathFor={pathFor} />);
+    renderAuthedPage(
+      <RunnersTable runners={[buildCoderRunner({ machines: { busy: 2, total: 4 } })]} pathFor={pathFor} />,
+    );
 
     expect(screen.getByRole('columnheader', { name: 'Environments busy/total' })).toBeInTheDocument();
     const row = screen.getByRole('row', { name: /cloud-farm/ });

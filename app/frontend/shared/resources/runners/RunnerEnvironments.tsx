@@ -151,7 +151,11 @@ export function RunnerEnvironments({ environments, runner, paths, canManage, reb
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap">
                       {rebuildable && !environment.busy && state !== 'gone' && state !== 'tearing_down' && (
-                        <Button size="xs" variant="default" onClick={() => setConfirming({ action: 'rebuild', environment })}>
+                        <Button
+                          size="xs"
+                          variant="default"
+                          onClick={() => setConfirming({ action: 'rebuild', environment })}
+                        >
                           Rebuild
                         </Button>
                       )}

@@ -156,4 +156,5 @@ export const CODER_INTEGRATION_NOTES: string[] = [
 ];
 
 /** A `coder` runner takes one reuse policy; the form says so instead of asking. */
-export const CODER_FRESH_ONLY = 'Coder runners are fresh only: every session gets its own workspace, and it is deleted afterwards.';
+export const CODER_FRESH_ONLY =
+  'Coder runners are fresh only: every session gets its own workspace, and it is deleted afterwards.';

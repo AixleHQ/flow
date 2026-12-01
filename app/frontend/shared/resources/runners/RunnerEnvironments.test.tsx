@@ -57,7 +57,9 @@ describe('RunnerEnvironments', () => {
     expect(within(rows[2]).getByText('Connected, no session')).toBeInTheDocument();
     expect(within(rows[3]).getByText('Busy')).toBeInTheDocument();
     expect(within(rows[4]).getByText('Failed')).toBeInTheDocument();
-    expect(within(rows[4]).getByText('The workspace has no systemd, which the runner service needs')).toBeInTheDocument();
+    expect(
+      within(rows[4]).getByText('The workspace has no systemd, which the runner service needs'),
+    ).toBeInTheDocument();
     expect(within(rows[5]).getByText('Tearing down')).toBeInTheDocument();
     expect(within(rows[5]).getByText('revoked')).toBeInTheDocument();
     expect(within(rows[6]).getByText('Gone')).toBeInTheDocument();
@@ -66,7 +68,14 @@ describe('RunnerEnvironments', () => {
   it('links the session that an environment holds and the workspace in Coder, and shows the version', () => {
     renderEnvironments([
       buildRunnerEnvironment({ state: 'idle', busy: true, sessionId: 31, sessionProjectId: 4 }),
-      buildRunnerEnvironment({ id: 12, key: 'coder-ee', state: 'idle', busy: true, sessionId: 32, sessionProjectId: null }),
+      buildRunnerEnvironment({
+        id: 12,
+        key: 'coder-ee',
+        state: 'idle',
+        busy: true,
+        sessionId: 32,
+        sessionProjectId: null,
+      }),
       buildRunnerEnvironment({ id: 13, key: 'coder-ff', workspaceUrl: null, runnerVersion: null }),
     ]);
 
@@ -98,7 +107,11 @@ describe('RunnerEnvironments', () => {
     ]);
 
     const rows = screen.getAllByRole('row').slice(1);
-    const actions = rows.map((row) => within(row).queryAllByRole('button').map((button) => button.textContent));
+    const actions = rows.map((row) =>
+      within(row)
+        .queryAllByRole('button')
+        .map((button) => button.textContent),
+    );
     expect(actions).toEqual([['Rebuild', 'Revoke'], ['Revoke'], ['Rebuild', 'Revoke'], ['Revoke'], []]);
   });
 
@@ -112,25 +125,36 @@ describe('RunnerEnvironments', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('posts Rebuild once confirmed, and Revoke once confirmed', async () => {
+  it('posts Rebuild once confirmed', async () => {
     vi.useRealTimers();
     renderEnvironments([buildRunnerEnvironment({ id: 3 })]);
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Rebuild' }));
-    expect(await screen.findByText(/its workspace is deleted, and the next session gets a new one/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/its workspace is deleted, and the next session gets a new one/),
+    ).toBeInTheDocument();
     expect(router.post).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rebuild' }));
-    expect(router.post).toHaveBeenLastCalledWith(
+
+    expect(router.post).toHaveBeenCalledWith(
       '/company/settings/runners/9/machines/3/rebuild',
       {},
       expect.objectContaining({ preserveScroll: true }),
     );
+  });
+
+  it('posts Revoke once confirmed', async () => {
+    vi.useRealTimers();
+    renderEnvironments([buildRunnerEnvironment({ id: 3 })]);
+    const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Revoke' }));
     expect(await screen.findByText(/The session it holds, if any, ends now/)).toBeInTheDocument();
+    expect(router.post).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Revoke' }));
-    expect(router.post).toHaveBeenLastCalledWith(
+
+    expect(router.post).toHaveBeenCalledWith(
       '/company/settings/runners/9/machines/3/revoke',
       {},
       expect.objectContaining({ preserveScroll: true }),

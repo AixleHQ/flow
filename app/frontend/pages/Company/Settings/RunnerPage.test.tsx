@@ -189,7 +189,14 @@ describe('Company/Settings/RunnerPage for a coder runner', () => {
     renderCoder({
       environments: [
         buildRunnerEnvironment({ id: 1, key: 'coder-00000001', state: 'idle' }),
-        buildRunnerEnvironment({ id: 2, key: 'coder-00000002', state: 'idle', busy: true, sessionId: 12, sessionProjectId: 3 }),
+        buildRunnerEnvironment({
+          id: 2,
+          key: 'coder-00000002',
+          state: 'idle',
+          busy: true,
+          sessionId: 12,
+          sessionProjectId: 3,
+        }),
         buildRunnerEnvironment({ id: 3, key: 'coder-00000003', state: 'failed', stateReason: 'No systemd' }),
       ],
     });
@@ -204,12 +211,12 @@ describe('Company/Settings/RunnerPage for a coder runner', () => {
     expect(within(environments).getAllByRole('button', { name: 'Revoke' })).toHaveLength(3);
 
     await user.click(within(rows[2]).getByRole('button', { name: 'Rebuild' }));
-    await user.click(within(await screen.findByRole('dialog', { name: 'Rebuild environment' })).getByRole('button', { name: 'Rebuild' }));
-    expect(router.post).toHaveBeenCalledWith(
-      '/company/settings/runners/9/machines/3/rebuild',
-      {},
-      expect.anything(),
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Rebuild environment' })).getByRole('button', {
+        name: 'Rebuild',
+      }),
     );
+    expect(router.post).toHaveBeenCalledWith('/company/settings/runners/9/machines/3/rebuild', {}, expect.anything());
   });
 
   it('says that revoking the runner deletes its workspaces', async () => {

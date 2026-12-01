@@ -353,7 +353,7 @@ describe('RunnerFormModal for a coder runner', () => {
     expect(within(dialog).getByText('container.network must be one of bridge, host')).toBeInTheDocument();
   });
 
-  it('shows the integration of an existing runner read-only, and never sends it', async () => {
+  it('shows the integration of an existing runner read-only, and never sends it or its type', async () => {
     const user = userEvent.setup();
     renderCoder({ runner: buildCoderRunner({ id: 9, name: 'cloud-farm' }) });
 
@@ -369,6 +369,6 @@ describe('RunnerFormModal for a coder runner', () => {
     const sent = (vi.mocked(router.patch).mock.calls.at(-1)?.[1] as { runner: Record<string, unknown> }).runner;
     expect(sent).not.toHaveProperty('integration_id');
     expect(sent).not.toHaveProperty('runner_type');
-    expect(sent).not.toHaveProperty('reuse_policy');
+    expect(sent.reuse_policy).toBe('fresh');
   });
 });

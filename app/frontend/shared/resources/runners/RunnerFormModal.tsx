@@ -1,6 +1,18 @@
 import type { FormDataConvertible } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
-import { Alert, Button, Group, Modal, NumberInput, Radio, Select, Stack, Stepper, Text, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  Group,
+  Modal,
+  NumberInput,
+  Radio,
+  Select,
+  Stack,
+  Stepper,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { IconAlertCircle } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -95,7 +107,14 @@ const USES_INTEGRATION = 'coder';
 const integrationLabel = (integration: IntegrationPicker) =>
   `${integration.name}${integration.host ? ` (${integration.host})` : ''}${integration.companyWide ? ', company-wide' : ''}`;
 
-export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner, integrations = [] }: RunnerFormModalProps) {
+export function RunnerFormModal({
+  opened,
+  onClose,
+  runnerTypes,
+  paths,
+  runner,
+  integrations = [],
+}: RunnerFormModalProps) {
   const editing = !!runner;
   const steps: Step[] = editing ? ['config', 'limits'] : ['type', 'config', 'limits'];
   const [active, setActive] = useState(0);
@@ -171,7 +190,8 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner, i
         fields[pathKey(ACKNOWLEDGED_MOUNTS_PATH)] = [`Acknowledge every writable host mount: ${missing.join(', ')}`];
       }
     }
-    if (!editing && usesIntegration && draft.integrationId === null) fields.integration = ['Choose a Coder integration'];
+    if (!editing && usesIntegration && draft.integrationId === null)
+      fields.integration = ['Choose a Coder integration'];
     if (draft.name.trim() === '') fields.name = ['Name is required'];
     if (draft.maxConcurrency === '') fields.max_concurrency = ['Max concurrency is required'];
     return { fields, general: [] };
@@ -308,7 +328,10 @@ export function RunnerFormModal({ opened, onClose, runnerTypes, paths, runner, i
                     description="The Coder connection this runner takes its workspaces from. It cannot be changed afterwards."
                     placeholder="Choose an integration"
                     required
-                    data={integrations.map((candidate) => ({ value: String(candidate.id), label: integrationLabel(candidate) }))}
+                    data={integrations.map((candidate) => ({
+                      value: String(candidate.id),
+                      label: integrationLabel(candidate),
+                    }))}
                     value={integration ? String(integration.id) : null}
                     error={fieldError('integration')}
                     onChange={(value) => update({ integrationId: value ? Number(value) : null })}
