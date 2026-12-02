@@ -4,9 +4,9 @@
 # (docs/design/session-integrations.md §7), so the gates that read a session's integration
 # set take nothing away from them.
 #
-# The service Integrations::Backfill follows the same rules. This migration keeps its own
-# SQL: it loads no app class, so a later change to a model cannot change what it does.
-# It has no automated test; it is checked by hand (design §9).
+# This is the only backfill: it ran once at the deploy, and no service or rake task reruns it
+# (design §7). It keeps its own SQL: it loads no app class, so a later change to a model cannot
+# change what it does. It has no automated test; it is checked by hand (design §9).
 #
 # Idempotent: a link or a row that exists is not added again. Prints one summary line.
 class BackfillSessionIntegrations < ActiveRecord::Migration[8.1]
