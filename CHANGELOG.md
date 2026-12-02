@@ -18,9 +18,22 @@ governance, community health — carry none.
 - **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
 - **Workflows**: trackers are chosen per session. A workflow (its **Base resources** tab) and a workflow step can attach trackers (the builder's **Trackers** list, `tracker_ids` and `base_tracker_ids` over the API and MCP, the new `list_trackers` MCP tool), and a new session picks them in its form, which preselects the project's primary tracker only. A session gets only the trackers in its set: the ones attached, plus the tracker that started the run. The `tracker_*` tools and `tracker_list` work only with that set, and a handle outside it is refused as "not attached to this session". The primary tracker is the default only when it is in the set, and read-only stays a property of the tracker.
 - **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
-- **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search and filters in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
+- **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search, filters and sort in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
 
 ### Changed
+- **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.334, Codex 0.173.0,
+  Cursor CLI 2026.12.02-5c6ebdc, Grok 1.0.98, Antigravity CLI 1.5.22, Kiro CLI 3.8.1
+  and Copilot CLI 1.0.119. Cursor CLI and Grok logins stay plain bearer tokens: both
+  CLIs can now bind a login to a key on the login machine when their vendor switches it
+  on, and such a login could not be refreshed in a session. More quota stops fail the
+  step with the CLI's own message instead of waiting for the no-output watchdog: a Codex
+  API key, project or organization spend limit and an empty workspace, a Grok plan's
+  credit limit or spending cap, a Kiro hourly, daily or weekly limit, and an empty
+  prepaid wallet in Antigravity CLI. A Cursor session back at its sign-in screen, and
+  a refused Grok API key, are reported as a failed login. Antigravity CLI loads
+  `finish_session` up front, so an automatic run can end itself without loading the
+  tool first. Gemini CLI stays at 0.60.0: 0.72.0 still stops `--yolo` at a prompt when
+  the agent edits a build file or runs a workspace script.
 - **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
 
 ### Fixed

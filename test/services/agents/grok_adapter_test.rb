@@ -113,6 +113,7 @@ module Agents
       assert_match(/\[folder_trust\]\nenabled = false/, toml)
       assert_match(/auto_update = false/, toml)
       assert_match(/telemetry = false/, toml)
+      assert_match(/login_dpop = false\nlogin_dpop_upgrade = false/, toml)
       refute_match(/\[models\]/, toml)
     end
 

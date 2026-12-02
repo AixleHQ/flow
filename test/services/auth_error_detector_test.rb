@@ -59,6 +59,11 @@ class AuthErrorDetectorTest < ActiveSupport::TestCase
     assert AuthErrorDetector.detect("Error: Classic Personal Access Tokens (ghp_) are not supported by Copilot.").auth_error?
   end
 
+  test "detects Cursor back at its sign-in screen and a refused API key" do
+    assert AuthErrorDetector.detect("Cursor Agent v2026.12.02-5c6ebdc\n\nPress any key to log in...").auth_error?
+    assert AuthErrorDetector.detect("Bad request (400): invalid-argument: Incorrect API key provided: xai-****").auth_error?
+  end
+
   test "detects a dead Gemini API key" do
     assert AuthErrorDetector.detect("API key not valid. Please pass a valid API key.").auth_error?
   end
