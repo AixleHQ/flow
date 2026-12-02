@@ -815,7 +815,7 @@ scope module: :web, defaults: { format: :html } do
           # (§9.3).
           resources :machines, only: [], controller: "runners/machines" do
             post :revoke, on: :member
-              end
+          end
         end
         resources :tools, only: %i[index create update destroy]
         resources :mcp_servers, only: %i[index create update destroy] do
