@@ -445,7 +445,14 @@ export const IntegrationsContent = ({
         onConfirm: () => {
           router.delete(`${basePath}/${integration.id}`, {
             preserveScroll: true,
-            onSuccess: () => notifications.show({ message: 'Integration removed', color: 'green' }),
+            // A refusal (an integration a runner still uses, say) is a redirect with an alert, which
+            // the layout shows: the integration stays, so there is no success toast.
+            onSuccess: (page) => {
+              const flash = (page.props as { flash?: { alert?: unknown } }).flash;
+              if (typeof flash?.alert !== 'string') {
+                notifications.show({ message: 'Integration removed', color: 'green' });
+              }
+            },
             onError: () => notifications.show({ message: 'Failed to remove integration', color: 'red' }),
           });
         },

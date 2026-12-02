@@ -23,7 +23,6 @@ const paths: RunnerPaths = {
   revoke: (id) => `/company/settings/runners/${id}/revoke`,
   registrationToken: (id) => `/company/settings/runners/${id}/registration_token`,
   revokeMachine: (id, machineId) => `/company/settings/runners/${id}/machines/${machineId}/revoke`,
-  rebuildMachine: (id, machineId) => `/company/settings/runners/${id}/machines/${machineId}/rebuild`,
 };
 
 const renderForm = (runner?: ReturnType<typeof buildRunner>) =>
@@ -248,8 +247,14 @@ describe('RunnerFormModal', () => {
 
 describe('RunnerFormModal for a coder runner', () => {
   const integrations = [
-    buildIntegration({ id: 7, name: 'Coder (svc)', host: 'coder.example.com' }),
-    buildIntegration({ id: 8, name: 'Coder (shared)', host: 'coder.example.com', companyWide: true }),
+    buildIntegration({ id: 7, name: 'Coder (svc)', host: 'coder.example.com', machinePrefix: 'svc-runner' }),
+    buildIntegration({
+      id: 8,
+      name: 'Coder (shared)',
+      host: 'coder.example.com',
+      machinePrefix: 'shared-runner',
+      companyWide: true,
+    }),
   ];
 
   const renderCoder = (props: { integrations?: typeof integrations; runner?: ReturnType<typeof buildRunner> } = {}) =>
@@ -298,7 +303,7 @@ describe('RunnerFormModal for a coder runner', () => {
     expect(await within(dialog).findByText('Choose a Coder integration')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
-    await user.click(await screen.findByRole('option', { name: 'Coder (shared) (coder.example.com), company-wide' }));
+    await user.click(await screen.findByRole('option', { name: 'Coder (shared) · shared-runner (coder.example.com), company-wide' }));
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
     await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
 
@@ -312,13 +317,34 @@ describe('RunnerFormModal for a coder runner', () => {
     });
   });
 
+  it('tells integrations of one name apart by their machine prefix, and says when an older one has none', async () => {
+    const user = userEvent.setup();
+    renderCoder({
+      integrations: [
+        buildIntegration({ id: 7, name: 'Coder', host: 'coder.example.com', machinePrefix: 'qa-test-project-runner' }),
+        buildIntegration({ id: 8, name: 'Coder', host: 'coder.example.com', machinePrefix: 'other-runner' }),
+        buildIntegration({ id: 9, name: 'Coder', host: 'coder.example.com', machinePrefix: null }),
+      ],
+    });
+    const dialog = await pickCoder(user);
+
+    await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
+    const labels = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(labels).toEqual([
+      'Coder · qa-test-project-runner (coder.example.com)',
+      'Coder · other-runner (coder.example.com)',
+      'Coder · no prefix (coder.example.com)',
+    ]);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
   it('chooses the only integration there is', async () => {
     const user = userEvent.setup();
     renderCoder({ integrations: [integrations[0]] });
     const dialog = await pickCoder(user);
 
     expect(within(dialog).getByRole('combobox', { name: /^Coder integration/ })).toHaveDisplayValue(
-      'Coder (svc) (coder.example.com)',
+      'Coder (svc) · svc-runner (coder.example.com)',
     );
     await fillLimits(user, dialog, 'cloud');
     await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));

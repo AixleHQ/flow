@@ -14,10 +14,4 @@ class Web::Company::Projects::Runners::MachinesController < Web::Company::Projec
     runner = current_project.runners.not_deleted.find(params[:runner_id])
     redirect_to company_project_runner_path(current_project, runner), **revoke_machine(runner)
   end
-
-  # Rebuild for an environment of a `coder` runner of the project: its workspace is deleted.
-  def rebuild
-    runner = current_project.runners.not_deleted.find(params[:runner_id])
-    redirect_to company_project_runner_path(current_project, runner), **rebuild_machine(runner)
-  end
 end

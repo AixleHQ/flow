@@ -8,6 +8,7 @@ type IntegrationPicker = {
   provider: string;
   status: string;
   host: string | null;
+  machinePrefix: string | null;
   companyWide: boolean;
 }
 

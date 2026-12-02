@@ -159,15 +159,9 @@ module Runners
         :released
       end
 
-      # The environment is replaced: its teardown begins and the caller runs it. One that
-      # holds a session is not replaced from under it: Revoke ends the session first.
+      # The environment is replaced: its teardown begins and the caller runs it.
       def rebuild!(environment)
         environments.locked(environment) do |locked|
-          if locked.busy?
-            raise Errors::UnsupportedOperation,
-                  "Environment \"#{locked.label}\" holds a session. Revoke it to end the session and delete the workspace."
-          end
-
           environments.apply!(locked, :begin_teardown) if locked.may_begin_teardown?
         end
       end

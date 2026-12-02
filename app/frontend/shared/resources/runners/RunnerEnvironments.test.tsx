@@ -10,14 +10,13 @@ import type { RunnerPaths } from './runnerConfig';
 import { ENVIRONMENTS_REFRESH_MS, RunnerEnvironments } from './RunnerEnvironments';
 
 const runner = { id: 9 };
-const paths: Pick<RunnerPaths, 'revokeMachine' | 'rebuildMachine'> = {
+const paths: Pick<RunnerPaths, 'revokeMachine'> = {
   revokeMachine: (id, machineId) => `/company/settings/runners/${id}/machines/${machineId}/revoke`,
-  rebuildMachine: (id, machineId) => `/company/settings/runners/${id}/machines/${machineId}/rebuild`,
 };
 
 const renderEnvironments = (
   environments: ReturnType<typeof buildRunnerEnvironment>[],
-  props: { canManage?: boolean; rebuildable?: boolean } = {},
+  props: { canManage?: boolean } = {},
 ) =>
   renderAuthedPage(
     <RunnerEnvironments
@@ -25,7 +24,6 @@ const renderEnvironments = (
       runner={runner}
       paths={paths}
       canManage={props.canManage ?? true}
-      rebuildable={props.rebuildable ?? true}
     />,
   );
 
@@ -97,7 +95,7 @@ describe('RunnerEnvironments', () => {
     expect(within(rows[2]).getAllByText('—')).toHaveLength(2);
   });
 
-  it('offers Rebuild on an environment with no session, and Revoke on every one that is not gone', () => {
+  it('offers Revoke, and no Rebuild, on every environment that is not gone', () => {
     renderEnvironments([
       buildRunnerEnvironment({ id: 1, state: 'idle' }),
       buildRunnerEnvironment({ id: 2, state: 'idle', busy: true, sessionId: 5 }),
@@ -112,36 +110,12 @@ describe('RunnerEnvironments', () => {
         .queryAllByRole('button')
         .map((button) => button.textContent),
     );
-    expect(actions).toEqual([['Rebuild', 'Revoke'], ['Revoke'], ['Rebuild', 'Revoke'], ['Revoke'], []]);
+    expect(actions).toEqual([['Revoke'], ['Revoke'], ['Revoke'], ['Revoke'], []]);
   });
 
-  it('has no Rebuild for a type that cannot rebuild, and no action for someone who cannot manage the runner', () => {
-    const { unmount } = renderEnvironments([buildRunnerEnvironment()], { rebuildable: false });
-    expect(screen.queryByRole('button', { name: 'Rebuild' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Revoke' })).toBeInTheDocument();
-    unmount();
-
+  it('has no action for someone who cannot manage the runner', () => {
     renderEnvironments([buildRunnerEnvironment()], { canManage: false });
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
-
-  it('posts Rebuild once confirmed', async () => {
-    vi.useRealTimers();
-    renderEnvironments([buildRunnerEnvironment({ id: 3 })]);
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Rebuild' }));
-    expect(
-      await screen.findByText(/its workspace is deleted, and the next session gets a new one/),
-    ).toBeInTheDocument();
-    expect(router.post).not.toHaveBeenCalled();
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rebuild' }));
-
-    expect(router.post).toHaveBeenCalledWith(
-      '/company/settings/runners/9/machines/3/rebuild',
-      {},
-      expect.objectContaining({ preserveScroll: true }),
-    );
   });
 
   it('posts Revoke once confirmed', async () => {

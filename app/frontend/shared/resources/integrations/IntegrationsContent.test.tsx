@@ -687,6 +687,42 @@ describe('IntegrationsContent', () => {
     );
   });
 
+  describe('after a remove', () => {
+    type DeleteOptions = { onSuccess?: (page: { props: Record<string, unknown> }) => void };
+
+    async function confirmRemove(): Promise<DeleteOptions | undefined> {
+      renderPage(
+        <IntegrationsContent
+          title="Company Integrations"
+          basePath="/company/integrations"
+          integrations={[makeIntegration({ id: 7, name: 'Acme Coder' })]}
+        />,
+        { props: settingsProps },
+      );
+      await userEvent.click(screen.getByRole('button', { name: /Remove/i }));
+      const confirmDialog = await screen.findByRole('dialog', { name: /Remove Integration/i });
+      await userEvent.click(within(confirmDialog).getByRole('button', { name: 'Remove' }));
+      await waitFor(() => expect(router.delete).toHaveBeenCalled());
+      return vi.mocked(router.delete).mock.lastCall?.[1] as DeleteOptions | undefined;
+    }
+
+    it('shows the success toast once the integration is removed', async () => {
+      const options = await confirmRemove();
+      act(() => options?.onSuccess?.({ props: { flash: { notice: 'Integration removed' } } }));
+
+      expect(await screen.findByText('Integration removed')).toBeInTheDocument();
+    });
+
+    it('shows no success toast when the removal is refused', async () => {
+      const options = await confirmRemove();
+      act(() =>
+        options?.onSuccess?.({ props: { flash: { alert: 'Integration is used by runners: r2, r2b' } } }),
+      );
+
+      expect(screen.queryByText('Integration removed')).not.toBeInTheDocument();
+    });
+  });
+
   describe('GitHub connect navigation', () => {
     // window.location is read-only in jsdom; swap it for a plain object so we can
     // observe handleConnectGithub's assignment to location.href.

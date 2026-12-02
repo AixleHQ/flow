@@ -14,12 +14,6 @@ class Web::Company::Runners::MachinesController < Web::Company::ApplicationContr
     redirect_to company_settings_runner_path(runner), **revoke_machine(runner)
   end
 
-  # Rebuild for an environment of a `coder` runner: its workspace is deleted.
-  def rebuild
-    runner = company_runners.find(params[:settings_runner_id])
-    redirect_to company_settings_runner_path(runner), **rebuild_machine(runner)
-  end
-
   private
 
   def company_runners

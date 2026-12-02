@@ -18,8 +18,6 @@ module Web
       def disable? = admin?
       def enable? = admin?
       def revoke? = admin?
-      # Rebuild of one environment of a runner whose environments the platform makes.
-      def rebuild? = admin?
       # "Add machine": a registration token lets a machine join the runner.
       def registration_token? = admin?
     end

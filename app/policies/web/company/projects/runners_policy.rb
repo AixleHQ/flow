@@ -24,8 +24,6 @@ module Web
         def disable? = manage?
         def enable? = manage?
         def revoke? = manage?
-        # Rebuild of one environment of a runner whose environments the platform makes.
-        def rebuild? = manage?
         # "Add machine": a registration token lets a machine join the runner.
         def registration_token? = manage?
 

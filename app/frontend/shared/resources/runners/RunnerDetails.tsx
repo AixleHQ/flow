@@ -198,7 +198,6 @@ export function RunnerDetails({
             runner={runner}
             paths={paths}
             canManage={canManage && runner.status !== 'revoked'}
-            rebuildable={runner.capabilities.rebuildable}
           />
         </Section>
       )}
