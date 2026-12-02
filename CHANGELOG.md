@@ -17,9 +17,22 @@ governance, community health — carry none.
 - **Workflows**: trackers are chosen per session. A workflow (its **Base resources** tab) and a workflow step can attach trackers (the builder's **Trackers** list, `tracker_ids` and `base_tracker_ids` over the API and MCP, the new `list_trackers` MCP tool), and a new session picks them in its form, which preselects the project's primary tracker only. A session gets only the trackers in its set: the ones attached, plus the tracker that started the run. The `tracker_*` tools and `tracker_list` work only with that set, and a handle outside it is refused as "not attached to this session". The primary tracker is the default only when it is in the set, and read-only stays a property of the tracker.
 - **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
 - **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search and filters in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
+- **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search, filters and sort in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
+- **Sign-in & onboarding**: behind the `product_tour` flag, new members land on a Getting started page after
+  onboarding (connect an agent, take the product tour, browse templates, build with AI or set up Personal
+  MCP) until they finish or skip their tour. The tour installs the Hello Flow starter template, switches on
+  its trigger and runs it from the board: the member adds a card named after a company, drags it to
+  Researching and follows the run to the one-page profile. Viewers get a short tour of projects, the board
+  and Sessions & Runs. Until an agent is connected the tour, Browse templates and Build with AI wait
+  for one; Personal MCP does not. Closing a tour step pauses the tour: **Continue tour** on Getting
+  started or **Continue product tour** in the user menu picks it up at the same step, and **I'll
+  explore on my own** on Getting started turns it down for good. **Start product tour** in the user
+  menu starts it again. Members who finished onboarding before this release count as having seen the tour.
+- **Docs**: the app links the documentation portal: a **Docs** link in the footer of every page, next to the legal links (also on installations that publish no legal pages), and a **Docs** item in the **Library** group of the All Projects sidebar. Both open `/docs` in a new tab.
 
 ### Changed
 - **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
+- **Aixle Builder**: **Build with AI** in the sidebar is disabled, with "Connect an agent first", until you have connected an agent of your own.
 
 ### Removed
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
@@ -41,6 +54,7 @@ governance, community health — carry none.
 - **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
 - **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
 - **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
+- Local development: the Docker Compose `temporal` service is now the Temporal CLI dev server (`temporalio/temporal` 1.10.1), which keeps its data in the `temporal_data` volume instead of the `temporal` databases in PostgreSQL, because `temporalio/auto-setup` is no longer published. Port 7233, the `default` namespace and the Temporal UI are unchanged. Workflow history from before the switch is not carried over; the worker recreates the schedules on start. The old `temporal` and `temporal_visibility` databases can be dropped.
 
 ### Removed
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.

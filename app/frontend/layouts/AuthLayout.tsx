@@ -1,9 +1,10 @@
 import { usePage } from '@inertiajs/react';
-import { Box, Text } from '@mantine/core';
+import { Anchor, Box, Group, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 
+import { docsPath } from 'shared/routes';
 import {
   AppSidebar,
   BrandLockup,
@@ -108,7 +109,18 @@ export function AuthLayout({ children, projectId: propProjectId, noPadding }: Au
                 </Text>
                 <BrandLockup size="xs" />
               </span>
-              <LegalLinks />
+              <Group gap="md" justify="center">
+                <Anchor
+                  href={docsPath()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  size="xs"
+                  c="var(--app-text-tertiary)"
+                >
+                  Docs
+                </Anchor>
+                <LegalLinks />
+              </Group>
             </Box>
           )}
         </Box>
