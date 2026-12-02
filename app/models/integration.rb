@@ -28,10 +28,11 @@ class Integration < ApplicationRecord
   # App mode only: the Forge installation whose pushed token this connection uses.
   belongs_to :bitbucket_installation, optional: true
   # A runner that is not deleted keeps its integration: the removal is refused with a
-  # model error, not an InvalidForeignKey. Declared before the dependents below, so the
-  # refusal comes before they are destroyed. A deleted runner does not: see
-  # `release_deleted_runners` (docs/design/agent-runtimes/runner-coder.md §12).
-  has_many :runners, -> { not_deleted }, dependent: :restrict_with_error
+  # model error that names the runners, not an InvalidForeignKey. Declared before the
+  # dependents below, so the refusal comes before they are destroyed. A deleted runner does
+  # not: see `release_deleted_runners` (docs/design/agent-runtimes/runner-coder.md §12).
+  has_many :runners, -> { not_deleted }
+  before_destroy :refuse_while_runners_use_it, if: :coder?
   before_destroy :release_deleted_runners, if: :coder?
   has_many :repositories, dependent: :destroy
   has_many :aws_oidc_roles, dependent: :destroy
@@ -91,6 +92,13 @@ class Integration < ApplicationRecord
   scope :attachable_for_project, ->(project) { visible_for_project(project).attachable.order(:provider, :id) }
   scope :visible_for_project, ->(project) {
     where(company_id: project.company_id, project_id: nil).or(where(project_id: project.id))
+  }
+  # What a runner's form offers (DESIGN.md §2.6): the active Coder integrations a runner of this
+  # scope may use. A company runner (no `project`) takes a company-wide one only; a project's own
+  # runner, a company-wide one or its own project's.
+  scope :coder_for_runner, ->(company:, project: nil) {
+    scope = project ? visible_for_project(project) : for_company(company).company_wide
+    scope.where(provider: :coder).active.order(:name, :id)
   }
 
   # A GitHub PAT connection has no installation to match on, so the project
@@ -320,6 +328,16 @@ class Integration < ApplicationRecord
     settings&.dig("lock_ttl_minutes")&.to_i
   end
 
+  # Where a person opens the workspace in Coder, or nil when the integration does not know the
+  # Coder user's name (settings written before it was recorded) or its URL is not a web address.
+  def coder_workspace_url(workspace_name)
+    username = settings&.dig("coder_username")
+    base = credentials_data_for_display["coder_url"].to_s.chomp("/")
+    return nil if workspace_name.blank? || username.blank? || !base.match?(%r{\Ahttps?://}i)
+
+    "#{base}/@#{ERB::Util.url_encode(username)}/#{ERB::Util.url_encode(workspace_name)}"
+  end
+
   # The host of the Coder URL, to tell two integrations with alike names apart. Nothing else of
   # the URL, which may carry a path or a port a user typed.
   def coder_host
@@ -373,6 +391,18 @@ class Integration < ApplicationRecord
   end
 
   private
+
+  # The runners that are not deleted name this integration for their environments, and the
+  # removal would leave them with none: it is refused, with their names.
+  def refuse_while_runners_use_it
+    names = runners.order(:name).pluck(:name)
+    return if names.empty?
+
+    errors.add(:base, "#{'Runner'.pluralize(names.size)} #{names.map { |name| "\"#{name}\"" }.to_sentence} " \
+                      "#{names.one? ? 'uses' : 'use'} this integration. Delete #{names.one? ? 'it' : 'them'} first: " \
+                      "a runner cannot change its integration.")
+    throw :abort
+  end
 
   # The removal clears the reference of the deleted runners, whose rows are kept for their
   # sessions' history, one row at a time (`Runner#release_integration!`). It is refused while

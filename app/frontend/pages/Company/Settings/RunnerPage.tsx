@@ -1,6 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
 
-import type { Runner, RunnerMachine } from '@/types/generated';
+import type { Runner, RunnerEnvironment, RunnerMachine } from '@/types/generated';
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
@@ -14,12 +14,13 @@ import { SettingsTabs } from './SettingsTabs';
 interface PageProps extends SharedProps {
   runner: Runner;
   machines: RunnerMachine[];
+  environments: RunnerEnvironment[];
   runnerTypes: RunnerTypeOption[];
   canManage: boolean;
 }
 
 export default function RunnerPage() {
-  const { runner, machines, runnerTypes, canManage, currentUser } = usePage<PageProps>().props;
+  const { runner, machines, environments, runnerTypes, canManage, currentUser } = usePage<PageProps>().props;
   const externalRunners = useFeatureFlag('externalRunners');
 
   if (!externalRunners) return <AuthLayout>{null}</AuthLayout>;
@@ -31,6 +32,7 @@ export default function RunnerPage() {
         <RunnerDetails
           runner={runner}
           machines={machines}
+          environments={environments}
           runnerTypes={runnerTypes}
           canManage={canManage}
           paths={companyRunnerPaths()}

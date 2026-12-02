@@ -100,6 +100,14 @@ class RunnerEnvironment < ApplicationRecord
     current_session_id.present?
   end
 
+  # Where a person opens the environment's workspace in Coder, or nil: the environment has
+  # none yet or no more, or its integration cannot say.
+  def workspace_url
+    return nil if external_id.blank? || gone?
+
+    runner.integration&.coder_workspace_url(external_id)
+  end
+
   # How the environment is named for people: its display name, else its key.
   def label
     display_name.presence || key

@@ -2,7 +2,13 @@ import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
 import { describe, expect, it } from 'vitest';
 
-import { buildRunner, buildRunnerTypeOption } from 'test/factories/runner';
+import {
+  buildCoderRunner,
+  buildCoderTypeOption,
+  buildRunner,
+  buildRunnerEnvironment,
+  buildRunnerTypeOption,
+} from 'test/factories/runner';
 import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
 
 import RunnerPage from './RunnerPage';
@@ -147,5 +153,78 @@ describe('Company/Settings/RunnerPage', () => {
 
     render({ runner: buildRunner({ id: 5, name: 'gpu-box', status: 'revoked' }) });
     expect(screen.queryByRole('button', { name: 'Add machine' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Company/Settings/RunnerPage for a coder runner', () => {
+  const coder = buildCoderRunner({ id: 9, name: 'cloud-farm', maxEnvironments: 3 });
+
+  const renderCoder = (props: Record<string, unknown> = {}) =>
+    renderAuthedPage(<RunnerPage />, {
+      props: {
+        runner: coder,
+        machines: [],
+        environments: [],
+        runnerTypes: [buildRunnerTypeOption(), buildCoderTypeOption()],
+        canManage: true,
+        features: { externalRunners: true },
+        ...props,
+      },
+    });
+
+  it('shows the integration, a fresh runner, and Environments in place of Machines', () => {
+    renderCoder();
+
+    expect(screen.getByText('Coder integration')).toBeInTheDocument();
+    expect(screen.getByText('Coder (svc)')).toBeInTheDocument();
+    expect(screen.getByText('Fresh (default)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Environments' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Machines' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add machine' })).not.toBeInTheDocument();
+    expect(screen.queryByText('What a scrub keeps')).not.toBeInTheDocument();
+  });
+
+  it('lists each environment with its state, and offers Revoke, which deletes the workspace', async () => {
+    const user = userEvent.setup();
+    renderCoder({
+      environments: [
+        buildRunnerEnvironment({ id: 1, key: 'coder-00000001', state: 'idle' }),
+        buildRunnerEnvironment({
+          id: 2,
+          key: 'coder-00000002',
+          state: 'idle',
+          busy: true,
+          sessionId: 12,
+          sessionProjectId: 3,
+        }),
+        buildRunnerEnvironment({ id: 3, key: 'coder-00000003', state: 'failed', stateReason: 'No systemd' }),
+      ],
+    });
+
+    const environments = screen.getByRole('table', { name: 'Environments' });
+    const rows = within(environments).getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('Idle')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Busy')).toBeInTheDocument();
+    expect(within(rows[1]).getByRole('link', { name: 'Session 12' })).toBeInTheDocument();
+    expect(within(rows[2]).getByText('No systemd')).toBeInTheDocument();
+    expect(within(environments).queryByRole('button', { name: 'Rebuild' })).not.toBeInTheDocument();
+    expect(within(environments).getAllByRole('button', { name: 'Revoke' })).toHaveLength(3);
+
+    await user.click(within(rows[2]).getByRole('button', { name: 'Revoke' }));
+    await user.click(
+      within(await screen.findByRole('dialog', { name: 'Revoke environment' })).getByRole('button', {
+        name: 'Revoke',
+      }),
+    );
+    expect(router.post).toHaveBeenCalledWith('/company/settings/runners/9/machines/3/revoke', {}, expect.anything());
+  });
+
+  it('says that revoking the runner deletes its workspaces', async () => {
+    const user = userEvent.setup();
+    renderCoder();
+
+    await user.click(screen.getByRole('button', { name: 'Revoke' }));
+
+    expect(await screen.findByText(/Its workspaces are deleted\./)).toBeInTheDocument();
   });
 });

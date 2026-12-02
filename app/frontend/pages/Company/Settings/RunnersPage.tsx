@@ -3,7 +3,7 @@ import { Button, Group, Stack, Text } from '@mantine/core';
 import { IconPlus, IconServer } from '@tabler/icons-react';
 import { useState } from 'react';
 
-import type { Runner } from '@/types/generated';
+import type { IntegrationPicker, Runner } from '@/types/generated';
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
@@ -19,11 +19,12 @@ import { SettingsTabs } from './SettingsTabs';
 interface PageProps extends SharedProps {
   runners: Runner[];
   runnerTypes: RunnerTypeOption[];
+  integrations: IntegrationPicker[];
   canManage: boolean;
 }
 
 export default function RunnersPage() {
-  const { runners, runnerTypes, canManage, currentUser } = usePage<PageProps>().props;
+  const { runners, runnerTypes, integrations, canManage, currentUser } = usePage<PageProps>().props;
   const externalRunners = useFeatureFlag('externalRunners');
   const [creating, setCreating] = useState(false);
   const paths = companyRunnerPaths();
@@ -62,7 +63,13 @@ export default function RunnersPage() {
       </SettingsTabs>
 
       {canManage && (
-        <RunnerFormModal opened={creating} onClose={() => setCreating(false)} runnerTypes={runnerTypes} paths={paths} />
+        <RunnerFormModal
+          opened={creating}
+          onClose={() => setCreating(false)}
+          runnerTypes={runnerTypes}
+          paths={paths}
+          integrations={integrations}
+        />
       )}
     </AuthLayout>
   );
