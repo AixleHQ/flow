@@ -46,6 +46,7 @@ module Activities
         board = create(:board, project: @project)
         task = create(:board_task, board: board, board_column: create(:board_column, board: board))
         @run.update!(runner: runner, board_task: task)
+        @step_run.update!(runner: runner)
         runner.disable!
 
         error = with_feature(:external_runners, true, company: @company) do

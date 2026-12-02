@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Workflows**: a session of a workflow can run on its own runner. Pick a **Runner** in the session's editor in the workflow builder, to run one session on a machine in your network and the others hosted. A runner on a session beats the one picked when a run starts. Each session of a run page shows where it ran, and a retry runs on the same runner. Needs external runners enabled for the company.
+
 ### Fixed
 - **Integrations**: the `flow-web` image ships the Coder CLI v2.34.19, which fixes five advisories in v2.34.5
   (among them GHSA-w4m3-qhx8-c649 and GHSA-6g9g-vmp7-r45p, a session-token leak in

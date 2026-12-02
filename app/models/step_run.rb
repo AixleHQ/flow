@@ -2,6 +2,9 @@
 
 class StepRun < ApplicationRecord
   extend Enumerize
+  # The runner this step run launches on, frozen when it is created (DESIGN.md §3.3):
+  # the step's own runner, else the run's. Null is hosted.
+  include RunnerReference
 
   belongs_to :workflow_run, counter_cache: true
   belongs_to :step
@@ -33,8 +36,27 @@ class StepRun < ApplicationRecord
   # tell an agent or a person more than "failed".
   def self.next_attempt!(workflow_run:, step:)
     earlier = workflow_run.step_runs.where(step: step).order(:id).to_a
+    # The retry runs where the attempt before it did, whatever the step names now.
     workflow_run.step_runs.create!(step: step, state: :pending, retry_count: earlier.size,
+                                   runner_id: earlier.empty? ? runner_id_for(workflow_run, step) : earlier.last.runner_id,
                                    error_history: earlier.filter_map(&:history_entry))
+  end
+
+  # Where a step run of this step starts: the step's own runner, else the run's.
+  def self.runner_id_for(workflow_run, step)
+    step.runner_id || workflow_run.runner_id
+  end
+
+  # RunnerReference: the run's own project, the way WorkflowRun reads it.
+  def runner_project = workflow_run&.project
+
+  # The tenant columns the run already holds, so a list that renders the badge loads no project.
+  def runner_tenant_ids = [ workflow_run&.workflow&.company_id, workflow_run&.project_id ]
+
+  # Where the runner of this step run is changed, for a refusal's message: on the
+  # step when the step names it, otherwise on the workflow (or in the launch).
+  def runner_pick_from
+    runner_id.present? && runner_id != workflow_run.runner_id ? "on the step" : "on the workflow"
   end
 
   def history_entry

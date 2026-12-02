@@ -703,6 +703,7 @@ const BuilderPage = () => {
                       awsOidcRoles={awsOidcRoles}
                       integrations={integrations}
                       agentModels={agentModels}
+                      runners={runners}
                       readOnly={readOnly}
                       onFieldChange={(field, value) => updateStepField(selectedSession.id, field, value)}
                       onAssetSpecsChange={(field, specs) => handleAssetSpecsChange(selectedSession.id, field, specs)}

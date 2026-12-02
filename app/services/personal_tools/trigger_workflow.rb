@@ -16,7 +16,8 @@ module PersonalTools
                          "when you retry after a timeout or an error. Up to 255 characters."
       runner = param :runner_id, type: :integer,
                      description: "Runner to run on instead of the workflow's own (null for hosted). Omit it to use " \
-                                  "the workflow's runner. Refused unless external runners are enabled for the company."
+                                  "the workflow's runner. A step that names its own runner still runs there. Refused unless " \
+                                  "external runners are enabled for the company."
       runner["type"] = %w[integer null]
     end
 

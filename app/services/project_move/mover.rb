@@ -134,9 +134,27 @@ module ProjectMove
       EntityVersion.where(versionable_type: "Workflow", versionable_id: workflows.select(:id))
                    .where("snapshot -> 'runner_id' IS NOT NULL")
                    .update_all(Arel.sql("snapshot = snapshot - 'runner_id'"))
+      drop_step_runners_from_versions!(workflows)
       workflows.where.not(runner_id: nil).update_all(runner_id: nil, updated_at: now)
+      # A step that named a runner takes the run's runner, and a step run's frozen runner is history.
+      Step.unscoped.where(workflow_id: workflows.select(:id)).where.not(runner_id: nil).update_all(runner_id: nil, updated_at: now)
+      StepRun.where(workflow_run_id: WorkflowRun.where(project_id: @project.id).select(:id))
+             .where.not(runner_id: nil).update_all(runner_id: nil, updated_at: now)
       WorkflowRun.where(project_id: @project.id).where.not(runner_id: nil).update_all(runner_id: nil, updated_at: now)
       TerminalSession.where(project_id: @project.id).where.not(runner_id: nil).update_all(runner_id: nil, updated_at: now)
+    end
+
+    # The steps of the workflows' versions name runners too (the key is absent for a step on
+    # the run's runner), so the same strip as the workflow's own key reaches into each step.
+    def drop_step_runners_from_versions!(workflows)
+      EntityVersion.where(versionable_type: "Workflow", versionable_id: workflows.select(:id))
+                   .where("jsonb_typeof(snapshot -> 'steps') = 'array'")
+                   .where("EXISTS (SELECT 1 FROM jsonb_array_elements(snapshot -> 'steps') AS step WHERE step -> 'runner_id' IS NOT NULL)")
+                   .update_all(Arel.sql(<<~SQL.squish))
+                     snapshot = jsonb_set(snapshot, '{steps}',
+                       (SELECT COALESCE(jsonb_agg(step - 'runner_id'), '[]'::jsonb)
+                          FROM jsonb_array_elements(snapshot -> 'steps') AS step))
+                   SQL
     end
 
     def reparent!(preflight)

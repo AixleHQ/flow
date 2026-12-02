@@ -28,6 +28,11 @@ module PersonalTools
                                   "model are accepted; see the runtime registry for which those are.",
                      enum: AgentRuntime.reasoning_effort_levels + [ nil ]
       effort["type"] = %w[string null]
+      runner = param :runner_id, type: :integer,
+                     description: "Id of the runner this step runs on. Omit or pass null to run on the run's " \
+                                  "runner, which is the workflow's unless the launch picked another. Refused unless " \
+                                  "external runners are enabled for the company."
+      runner["type"] = %w[integer null]
       param :position, type: :integer, description: "0-based position; auto-assigned if omitted."
       param :tool_ids, type: :array,
             description: "Tool ids available in this step. Replaces the whole list — read the current value " \
@@ -94,7 +99,7 @@ module PersonalTools
       param :base_version, type: :integer, description: "The workflow version you read (current_version_number). A newer one means someone else saved since, and the change is refused."
     end
 
-    OPTIONAL = %i[required_agent_runtime preferred_model reasoning_effort tool_ids skill_ids mcp_server_ids
+    OPTIONAL = %i[required_agent_runtime preferred_model reasoning_effort runner_id tool_ids skill_ids mcp_server_ids
                 repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
                 config_item_ids aws_oidc_role_ids integration_ids depends_on_step_ids bmad_enabled allow_non_interactive].freeze
 
@@ -103,6 +108,10 @@ module PersonalTools
       authorize!(project, :update?, policy: Web::Company::Projects::WorkflowsPolicy, project: project)
       workflow = Workflow.editable_for_project(project).find_by(id: params[:workflow_id])
       return error("Workflow not found in this project") unless workflow
+
+      if params.key?(:runner_id) && (refusal = Runners::Interface.step_selection_error(workflow, nil, params[:runner_id]))
+        return error(refusal)
+      end
 
       position = params[:position] || (workflow.steps.maximum(:position).to_i + 1)
       step = nil
@@ -122,7 +131,7 @@ module PersonalTools
               depends_on_step_ids: step.depends_on_step_ids, bmad_enabled: step.bmad_enabled,
               allow_non_interactive: step.allow_non_interactive,
               required_agent_runtime: step.required_agent_runtime, preferred_model: step.preferred_model,
-              reasoning_effort: step.reasoning_effort)
+              reasoning_effort: step.reasoning_effort, runner_id: step.runner_id)
     rescue ActiveRecord::RecordInvalid => e
       error("Failed to create step: #{e.message}")
     end

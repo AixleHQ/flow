@@ -231,6 +231,22 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_equal before, on_runner.reload.snapshot
   end
 
+  test "a step's runner, a step run's frozen runner and the steps' versions lose the source runner" do
+    runner = create(:runner, company: @s.source, name: "Prod VPC")
+    step = create(:step, workflow: @s.workflow, position: 9, runner: runner)
+    step_run = create(:step_run, workflow_run: @s.completed_run, step: step, runner_id: runner.id)
+    @s.workflow.update_column(:current_version_number, @s.entity_version.number)
+    on_runner = Versions.save!(@s.workflow, actor: Versions::Actor.system) { |workflow| workflow.update!(description: "x") }
+    assert(on_runner.snapshot["steps"].any? { |entry| entry["runner_id"] == runner.id })
+
+    move(member_policy: "add")
+
+    assert_nil step.reload.runner_id
+    assert_nil step_run.reload.runner_id
+    assert(on_runner.reload.snapshot["steps"].none? { |entry| entry.key?("runner_id") })
+    assert_equal "x", on_runner.snapshot["description"]
+  end
+
   # Versions.save! locks the workflow row, not the project. The move locks every
   # workflow of the project, archived ones included, right after the project and
   # before it reads the second preflight or strips the versions, so a save cannot

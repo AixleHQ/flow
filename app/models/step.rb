@@ -5,6 +5,7 @@ class Step < ApplicationRecord
   include ProjectOwnedReferences
   include DecodesHtmlEntities
   include ResourceLists
+  include RunnerReference
 
   SUPPORTED_AGENT_RUNTIMES = CompanyMembership::AVAILABLE_AGENTS
   MODEL_ID_FORMAT = /\A[a-z0-9][a-z0-9._:-]*\z/
@@ -103,6 +104,10 @@ class Step < ApplicationRecord
   def self.ransackable_associations(_auth_object = nil)
     %w[workflow agent sub_steps]
   end
+
+  # RunnerReference: a step names a runner of its workflow's project, or of that
+  # project's company. A System workflow has no project, so its steps run hosted.
+  def runner_project = workflow&.runner_project
 
   private
 

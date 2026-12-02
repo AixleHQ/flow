@@ -376,6 +376,30 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_nil step.reload.reasoning_effort
   end
 
+  test "workflow step runner creates, updates, clears and reads back, and is refused without external runners" do
+    runner = create(:runner, company: @company, created_by: @user)
+    args = { project_id: @project.id, workflow_id: @workflow.id }
+
+    refused = with_feature(:external_runners, false, company: @company) do
+      call_tool("create_workflow_step", args.merge(name: "Deploy", runner_id: runner.id))
+    end
+    assert error?(refused)
+    assert_match(/External runners are not enabled/, text(refused))
+
+    with_feature(:external_runners, true, company: @company) do
+      created = payload(call_tool("create_workflow_step", args.merge(name: "Deploy", runner_id: runner.id)))
+      assert_equal runner.id, created["runner_id"]
+      step = Step.find(created["id"])
+
+      other = create(:runner, company: @company, created_by: @user)
+      payload(call_tool("update_workflow_step", args.merge(step_id: step.id, runner_id: other.id)))
+      assert_equal other.id, payload(call_tool("get_workflow_step", args.merge(step_id: step.id)))["runner_id"]
+
+      payload(call_tool("update_workflow_step", args.merge(step_id: step.id, runner_id: nil)))
+      assert_nil step.reload.runner_id
+    end
+  end
+
   test "workflow step reasoning effort the runtime does not take is refused" do
     [ PersonalTools::CreateWorkflowStep, PersonalTools::UpdateWorkflowStep ].each do |tool|
       effort = tool.tool_definition.input_schema.dig("properties", "reasoning_effort")
