@@ -47,10 +47,13 @@ module ContextBuilders
     end
 
     # The tools are served only with a usable tracker in the set (Tools::Context), so this is the
-    # case where the set is empty yet the tools were attached.
+    # case where the set is empty yet the tools were attached. Like the trackers, the tools are read
+    # as the session was started with them (SessionService#attach_resolved_resources), not recomputed
+    # from a config that may have changed since.
     def tracker_tools_without_trackers?
-      tool_ids = SessionConfigResolver.resolve(session)[:tool_ids]
-      tool_ids.present? && Tool.where(id: tool_ids, requires_integration: ::Trackers::CAPABILITY).exists?
+      return @tracker_tools_without_trackers if defined?(@tracker_tools_without_trackers)
+
+      @tracker_tools_without_trackers = session.tools.where(requires_integration: ::Trackers::CAPABILITY).exists?
     end
 
     def cell(text)

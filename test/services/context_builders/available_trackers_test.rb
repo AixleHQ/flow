@@ -55,6 +55,16 @@ class ContextBuilders::AvailableTrackersTest < ActiveSupport::TestCase
     assert_includes builder.build.first.content, "No tracker is attached to this session"
   end
 
+  test "tracker tools the config gained after the session started do not produce the empty-set section" do
+    resolver = ->(*) { raise "the builder must not resolve the session config" }
+
+    SessionConfigResolver.stub(:resolve, resolver) do
+      builder = ContextBuilders::AvailableTrackers.new(@session.reload)
+
+      assert_not builder.applicable?
+    end
+  end
+
   test "never prints credentials or URLs" do
     tracker = create_tracker(handle: "boards")
     @session.trackers << tracker
