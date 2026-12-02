@@ -4,6 +4,7 @@ import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import {
   IconAlertTriangle,
   IconBolt,
+  IconBook,
   IconChartBar,
   IconCheck,
   IconCheckbox,
@@ -78,6 +79,7 @@ import {
   companySessionsPath,
   companyWorkflowCatalogIndexPath,
   dashboardPath,
+  docsPath,
   profilePath,
   templatesPath,
 } from 'shared/routes';
@@ -124,6 +126,8 @@ interface NavItem {
   adminOnly?: boolean;
   /** The product tour's anchor (`data-tour`). */
   tourId?: string;
+  // Opens in a new tab as a plain anchor: an Inertia <Link> intercepts the click and visits in place.
+  external?: boolean;
 }
 
 interface NavGroup {
@@ -208,6 +212,7 @@ const buildCompanyNavGroups = (): NavGroup[] => [
     items: [
       { label: 'Templates', icon: <IconTemplate size={18} />, path: templatesPath(), tourId: 'nav-templates' },
       { label: 'Workflow Catalog', icon: <IconGitMerge size={18} />, path: companyWorkflowCatalogIndexPath() },
+      { label: 'Docs', icon: <IconBook size={18} />, path: docsPath(), external: true },
     ],
   },
   {
@@ -392,15 +397,19 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
             )}
             {!groupCollapsed &&
               visibleItems.map((item, itemIdx) => {
-                const isActive = currentPath === item.path || currentPath.startsWith(item.path + '/');
+                const isActive =
+                  !item.external && (currentPath === item.path || currentPath.startsWith(item.path + '/'));
                 const isOverview = groupIdx === 0 && itemIdx === 0 && !group.label;
+                const LinkEl = item.external ? 'a' : Link;
+                const newTabProps = item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
                 if (collapsed) {
                   const iconEl = <span className={classes.navItemIconCollapsed}>{item.icon}</span>;
                   return (
                     <Tooltip key={item.path} label={item.label} position="right" withArrow>
-                      <Link
+                      <LinkEl
                         href={item.path}
+                        {...newTabProps}
                         onClick={onNavigate}
                         aria-label={item.label}
                         aria-current={isActive ? 'page' : undefined}
@@ -412,15 +421,16 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
                         ].join(' ')}
                       >
                         {iconEl}
-                      </Link>
+                      </LinkEl>
                     </Tooltip>
                   );
                 }
 
                 return (
-                  <Link
+                  <LinkEl
                     key={item.path}
                     href={item.path}
+                    {...newTabProps}
                     onClick={onNavigate}
                     aria-current={isActive ? 'page' : undefined}
                     data-tour={item.tourId}
@@ -431,7 +441,7 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
                   >
                     <span className={classes.navItemIcon}>{item.icon}</span>
                     <span className={classes.navItemLabel}>{item.label}</span>
-                  </Link>
+                  </LinkEl>
                 );
               })}
           </Fragment>

@@ -25,6 +25,7 @@ governance, community health — carry none.
   started or **Continue product tour** in the user menu picks it up at the same step, and **I'll
   explore on my own** on Getting started turns it down for good. **Start product tour** in the user
   menu starts it again. Members who finished onboarding before this release count as having seen the tour.
+- **Docs**: the app links the documentation portal: a **Docs** link in the footer of every page, next to the legal links (also on installations that publish no legal pages), and a **Docs** item in the **Library** group of the All Projects sidebar. Both open `/docs` in a new tab.
 
 ### Changed
 - **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.

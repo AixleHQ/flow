@@ -103,6 +103,36 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Assets' })).toBeInTheDocument();
   });
 
+  it('lists Docs last in the Library group, opening the docs portal in a new tab', () => {
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />);
+
+    const docs = screen.getByRole('link', { name: 'Docs' });
+    expect(docs).toHaveAttribute('href', '/docs');
+    expect(docs).toHaveAttribute('target', '_blank');
+    expect(docs).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(docs).not.toHaveAttribute('aria-current');
+
+    const names = screen.getAllByRole('link').map((link) => link.textContent);
+    expect(names.indexOf('Docs')).toBe(names.indexOf('Workflow Catalog') + 1);
+  });
+
+  it('keeps Docs reachable from the collapsed icon rail', async () => {
+    const user = userEvent.setup();
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />);
+
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+
+    const docs = screen.getByRole('link', { name: 'Docs' });
+    expect(docs).toHaveAttribute('href', '/docs');
+    expect(docs).toHaveAttribute('target', '_blank');
+  });
+
+  it('offers no Docs item in the project navigation', () => {
+    renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
+
+    expect(screen.queryByRole('link', { name: 'Docs' })).not.toBeInTheDocument();
+  });
+
   it('renders project-scoped navigation with project-prefixed hrefs in project context', () => {
     renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
 
