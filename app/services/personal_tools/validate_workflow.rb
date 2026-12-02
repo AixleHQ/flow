@@ -116,8 +116,11 @@ module PersonalTools
     def check_trackers(project, workflow, step, warnings)
       return if (workflow.base_tracker_ids + step.tracker_ids).any?
 
+      # A workflow that inherits every project resource gets the project's tools too.
+      tool_ids = workflow.base_tool_ids + step.tool_ids
+      tool_ids += SessionConfigResolver.project_tool_ids(project) if workflow.inherit_all_project_resources
       tools = TenantScope.owned(Tool, project: project)
-                         .where(source: "code", id: workflow.base_tool_ids + step.tool_ids, requires_integration: Trackers::CAPABILITY)
+                         .where(source: "code", id: tool_ids, requires_integration: Trackers::CAPABILITY)
       return unless tools.exists?
 
       warnings << "Step '#{step.name}' has tracker tools, but no tracker is attached to the workflow or the step " \

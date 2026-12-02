@@ -25,12 +25,12 @@ module Trackers
       default_tracker || ambiguous!(usable)
     end
 
-    # The tracker used when no `tracker` and no issue reference is given: the run's tracker, else the
-    # primary when it is in the set and usable, else the only usable tracker of the set. Nil when
-    # none of them applies. This is what `tracker_list` marks as `default`.
+    # The tracker used when no `tracker` and no issue reference is given: the run's tracker when it
+    # has one (and nil when that one is not usable, as `resolve!` refuses rather than falls back),
+    # else the primary when it is in the set and usable, else the only usable tracker of the set.
+    # Nil when none of them applies. This is what `tracker_list` marks as `default`.
     def default_tracker
-      pinned = pinned_tracker
-      return pinned if pinned&.usable?
+      return usable.find { |t| t.id == pinned_id.to_i } if pinned_id
 
       usable.find(&:primary?) || (usable.one? ? usable.first : nil)
     end

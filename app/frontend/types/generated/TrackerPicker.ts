@@ -12,6 +12,7 @@ type TrackerPicker = {
   access: string;
   status: string;
   hostsRepository: boolean;
+  mentionsRecognized: boolean;
 }
 
 export default TrackerPicker;

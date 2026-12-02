@@ -2,7 +2,8 @@
 
 # What a picker needs to attach a tracker to a workflow, a step or a new session: its handle, the
 # provider and external project it points at, and whether it is the project's primary or
-# read-only (docs/design/session-trackers.md §5.1). Nothing secret: no URL, no credential.
+# read-only (docs/design/session-trackers.md §5.1). Load the list with `ProjectTracker.for_picker`.
+# Nothing secret: no URL, no credential.
 class TrackerPickerResource < ApplicationResource
   typelize :number
   attribute :id do |tracker|
@@ -48,6 +49,13 @@ class TrackerPickerResource < ApplicationResource
   # Azure Boards): the two are separate attachments, and the builder says so (design §6.4).
   typelize :boolean
   attribute :hosts_repository do |tracker|
-    Repository.for_project(tracker.project).where(integration_id: tracker.integration_id).exists?
+    tracker.hosts_repository?
+  end
+
+  # Whether a mention of Aixle in the tracker can be recognized: the triggers' mention filter
+  # needs it (see ProjectTracker#recognizes_mentions?).
+  typelize :boolean
+  attribute :mentions_recognized do |tracker|
+    tracker.recognizes_mentions?
   end
 end

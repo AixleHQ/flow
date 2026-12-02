@@ -128,6 +128,27 @@ class InternalTools::TrackerSessionSetTest < ActiveSupport::TestCase
                  rows.map { |row| row.values_at("handle", "started_this_run", "default") }
   end
 
+  test "a run started by a tracker that is no longer usable has no default, and an implicit call is refused" do
+    legacy = second_tracker
+    attach_trackers(@session, @boards, legacy)
+    @workflow_run.update!(shared_context: { "tracker" => { "project_tracker_id" => legacy.id } })
+    legacy.detach!
+
+    rows = tool_ok(run_tool(InternalTools::TrackerList))["trackers"]
+
+    assert_equal [ false, false ], rows.pluck("default")
+    assert_equal "tracker_unavailable", tool_error(run_tool(InternalTools::TrackerGetIssue, issue: "11"))["error"]
+  end
+
+  test "a run started by a tracker outside the session's set has no default either" do
+    legacy = second_tracker
+    attach_trackers(@session, @boards)
+    @workflow_run.update!(shared_context: { "tracker" => { "project_tracker_id" => legacy.id } })
+
+    assert_equal [ false ], tool_ok(run_tool(InternalTools::TrackerList))["trackers"].pluck("default")
+    assert_equal "tracker_unavailable", tool_error(run_tool(InternalTools::TrackerGetIssue, issue: "11"))["error"]
+  end
+
   test "a detached tracker in the set is not usable" do
     legacy = second_tracker
     attach_trackers(@session, @boards, legacy)

@@ -10,5 +10,6 @@ export const buildTrackerPicker = (overrides: Partial<TrackerPicker> = {}): Trac
   access: 'read_write',
   status: 'active',
   hostsRepository: false,
+  mentionsRecognized: true,
   ...overrides,
 });

@@ -139,7 +139,7 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
       integrations: Integration.attachable_for_project(current_project).map { |i| IntegrationPickerResource.new(i).to_h },
       default_integration_ids: Integrations::Defaults.ids(current_project),
       # Omitted means none (docs/design/session-trackers.md §5.1), and the form preselects the primary tracker only.
-      trackers: ProjectTracker.for_project(current_project).attached.order(:id).map { |t| TrackerPickerResource.new(t).to_h },
+      trackers: ProjectTracker.for_project(current_project).attached.for_picker.order(:id).map { |t| TrackerPickerResource.new(t).to_h },
       default_tracker_ids: Trackers::Defaults.ids(current_project),
       agent_models: current_project_membership&.agent_models_for_props || [],
       configured_agents: current_project_membership&.configured_agents || [],

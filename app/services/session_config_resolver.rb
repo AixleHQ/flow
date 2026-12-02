@@ -11,6 +11,12 @@ class SessionConfigResolver
     new(session).resolve_with_breakdown
   end
 
+  # The tools a workflow that inherits every project resource gets: the one definition, also read
+  # by `validate_workflow`.
+  def self.project_tool_ids(project)
+    Tool.visible_for_project(project).pluck(:id)
+  end
+
   def initialize(session)
     @session = session
   end
@@ -310,7 +316,7 @@ class SessionConfigResolver
   # --- Helpers ---
 
   def project_tool_ids
-    Tool.visible_for_project(project).pluck(:id)
+    self.class.project_tool_ids(project)
   end
 
   def project_skill_ids
