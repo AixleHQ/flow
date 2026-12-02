@@ -28,7 +28,7 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
     else
       # Back to the tab the edit came from: auto-join is saved from Access, the
       # rest from General, and landing on the other one reads as a lost change.
-      redirect_back fallback_location: company_settings_path, notice: "Company settings updated"
+      redirect_back fallback_location: company_settings_path, notice: update_notice
     end
   end
 
@@ -61,20 +61,41 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
     return { capacity: "Only this installation's administrator can change the session limit" } unless settings_policy.manage_capacity?
 
     requested = params[:capacity].to_s.strip
+    before = capacity_limit_record&.max_sessions
 
     if requested.empty?
       return { capacity: UNBOUNDED_REFUSAL } if Deployment.bills_capacity?
 
       capacity_limit_record&.destroy
+      audit_workers_change(before, nil)
       return {}
     end
 
     record = capacity_limit_record ||
              SessionConcurrencyLimit.new(scope_type: "Company", scope_id: current_company.id)
     record.max_sessions = requested
-    return {} if record.save
+    unless record.save
+      return { capacity: record.errors[:max_sessions].to_sentence.presence || record.errors.full_messages.to_sentence }
+    end
 
-    { capacity: record.errors[:max_sessions].to_sentence.presence || record.errors.full_messages.to_sentence }
+    audit_workers_change(before, record.max_sessions)
+    {}
+  end
+
+  def update_notice
+    return "Company settings updated" unless params.key?(:capacity)
+
+    "Workers set to #{params[:capacity].to_s.strip.presence || 'no limit'}"
+  end
+
+  def audit_workers_change(from, to)
+    return if from == to
+
+    Audit.create!(
+      auditable: current_company, action: "workers_changed", audited_changes: { "max_sessions" => [ from, to ] },
+      user: true_user, username: true_user.email, remote_address: request.remote_ip, request_uuid: request.uuid,
+      comment: "#{true_user.email} changed workers from #{from || 'no limit'} to #{to || 'no limit'}"
+    )
   end
 
   def props
@@ -108,7 +129,8 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
       allocations: allocation.breakdown,
       project_default: SessionAdmissionPolicy.scope_default("Project"),
       trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company)),
-      can_manage: settings_policy.manage_capacity?
+      can_manage: settings_policy.manage_capacity?,
+      billed: Deployment.bills_capacity?
     }
   end
 end

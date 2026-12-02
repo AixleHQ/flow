@@ -2,7 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { renderAuthedPage, screen, userEvent, waitFor } from 'test/renderPage';
+import { visitHeld } from 'test/inertiaVisit';
+import { act, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import SettingsPage from './SettingsPage';
 
@@ -24,7 +25,15 @@ const capacity = {
   allocations: [{ name: 'Gateway', maxSessions: 6 }],
   projectDefault: 4,
   canManage: true,
+  billed: false,
 };
+
+const billed = { ...capacity, billed: true };
+
+async function typeWorkers(value: string) {
+  await userEvent.clear(screen.getByLabelText(/Workers/));
+  await userEvent.type(screen.getByLabelText(/Workers/), value);
+}
 
 describe('Company settings page', () => {
   it('reports the capacity and how the projects spent it', () => {
@@ -34,16 +43,95 @@ describe('Company settings page', () => {
     expect(screen.getByText(/Reserved: Gateway 6/)).toBeInTheDocument();
   });
 
-  it('lets a self-hosted admin change the limit', async () => {
+  it('lets a self-hosted admin change the limit without asking', async () => {
     const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
     renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 
-    await userEvent.clear(screen.getByLabelText(/Workers/));
-    await userEvent.type(screen.getByLabelText(/Workers/), '30');
+    await typeWorkers('30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
+
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    expect(patch.mock.calls[0][1]).toEqual({ capacity: '30' });
+  });
+
+  it('settles the worker count once it is saved', async () => {
+    const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
+
+    await typeWorkers('30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    const options = patch.mock.calls[0][2] as { onSuccess?: () => void };
+    act(() => options.onSuccess?.());
+
+    expect(screen.getByRole('button', { name: 'Save workers' })).toBeDisabled();
+  });
+
+  it('asks a billed admin to confirm the new worker count before saving it', async () => {
+    const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+
+    await typeWorkers('30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
+
+    const question = await screen.findByRole('dialog', { name: 'Change workers from 20 to 30?' });
+    expect(within(question).getByText('The number of workers changes your bill.')).toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+
+    await userEvent.click(within(question).getByRole('button', { name: 'Confirm change' }));
+
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    expect(patch.mock.calls[0][1]).toEqual({ capacity: '30' });
+  });
+
+  it('keeps the typed count unsaved when the change is cancelled', async () => {
+    const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+
+    await typeWorkers('30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save workers' }));
+    const question = await screen.findByRole('dialog', { name: 'Change workers from 20 to 30?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+    expect(patch).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Workers/)).toHaveValue('30');
+  });
+
+  it('never saves the worker count with the branding', async () => {
+    const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+
+    await typeWorkers('30');
+    await userEvent.type(screen.getByLabelText(/Display name/), 'Acme');
     await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
-    expect(patch.mock.calls[0][1]).toMatchObject({ capacity: '30' });
+    expect(patch.mock.calls[0][1]).not.toHaveProperty('capacity');
+  });
+
+  it('does not save the worker count on Enter', async () => {
+    const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+
+    await typeWorkers('30{Enter}');
+
+    expect(patch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('offers no Save for a changed worker count when leaving the page', async () => {
+    renderAuthedPage(<SettingsPage />, { props: { company, capacity: billed, canManage: true } });
+
+    await typeWorkers('30');
+    let held = false;
+    act(() => {
+      held = visitHeld('/company/projects');
+    });
+    expect(held).toBe(true);
+
+    const question = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+    expect(within(question).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
   it('shows the trial its one worker, with no number to choose', () => {
