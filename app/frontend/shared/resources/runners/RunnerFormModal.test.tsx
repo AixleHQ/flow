@@ -303,7 +303,9 @@ describe('RunnerFormModal for a coder runner', () => {
     expect(await within(dialog).findByText('Choose a Coder integration')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
-    await user.click(await screen.findByRole('option', { name: 'Coder (shared) · shared-runner (coder.example.com), company-wide' }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Coder (shared) · shared-runner (coder.example.com), company-wide' }),
+    );
     await user.click(within(dialog).getByRole('button', { name: 'Next' }));
     await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
 

@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
+import { notifications } from '@mantine/notifications';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Integration } from '@/types/generated';
@@ -690,6 +691,10 @@ describe('IntegrationsContent', () => {
   describe('after a remove', () => {
     type DeleteOptions = { onSuccess?: (page: { props: Record<string, unknown> }) => void };
 
+    // Mantine's notification store outlives a test: a toast of the one before must not reach the next.
+    beforeEach(() => notifications.clean());
+    afterEach(() => notifications.clean());
+
     async function confirmRemove(): Promise<DeleteOptions | undefined> {
       renderPage(
         <IntegrationsContent
@@ -715,9 +720,7 @@ describe('IntegrationsContent', () => {
 
     it('shows no success toast when the removal is refused', async () => {
       const options = await confirmRemove();
-      act(() =>
-        options?.onSuccess?.({ props: { flash: { alert: 'Integration is used by runners: r2, r2b' } } }),
-      );
+      act(() => options?.onSuccess?.({ props: { flash: { alert: 'Integration is used by runners: r2, r2b' } } }));
 
       expect(screen.queryByText('Integration removed')).not.toBeInTheDocument();
     });

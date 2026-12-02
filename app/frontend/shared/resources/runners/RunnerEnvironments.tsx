@@ -145,12 +145,7 @@ export function RunnerEnvironments({ environments, runner, paths, canManage }: R
                   <Table.Td>
                     <Group gap="xs" wrap="nowrap">
                       {state !== 'gone' && (
-                        <Button
-                          size="xs"
-                          variant="default"
-                          color="red"
-                          onClick={() => setConfirming(environment)}
-                        >
+                        <Button size="xs" variant="default" color="red" onClick={() => setConfirming(environment)}>
                           Revoke
                         </Button>
                       )}
