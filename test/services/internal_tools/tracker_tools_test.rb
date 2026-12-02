@@ -67,7 +67,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
 
     assert_equal "boards", tool_ok(run_tool(InternalTools::TrackerGetIssue, issue: "11"))["tracker"]
     assert_equal "legacy", tool_ok(run_tool(InternalTools::TrackerGetIssue, issue: "11", tracker: legacy.handle))["tracker"]
-    assert_equal "not_found", tool_error(run_tool(InternalTools::TrackerGetIssue, issue: "11", tracker: "nope"))["error"]
+    assert_equal "tracker_not_attached", tool_error(run_tool(InternalTools::TrackerGetIssue, issue: "11", tracker: "nope"))["error"]
   end
 
   test "several trackers and no primary is an error naming them, never the first row" do
