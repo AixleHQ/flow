@@ -10,7 +10,7 @@ module Tools
   class Definition
     ATTRS = %i[name display_name description input_schema tags inject_rules
                requires_integration availability unavailable_message annotations
-               user_attachable handler_class_name audience repository_binding].freeze
+               user_attachable handler_class_name audience repository_binding always_load].freeze
 
     attr_reader(*ATTRS)
 
@@ -22,6 +22,7 @@ module Tools
       @annotations = (@annotations || {}).freeze
       @user_attachable = true if @user_attachable.nil?
       @audience = (@audience || :session).to_sym
+      @always_load = @always_load ? true : false
       freeze
     end
 

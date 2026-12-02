@@ -26,10 +26,11 @@ governance, community health — carry none.
   API key, project or organization spend limit and an empty workspace, a Grok plan's
   credit limit or spending cap, a Kiro hourly, daily or weekly limit, and an empty
   prepaid wallet in Antigravity CLI. A Cursor session back at its sign-in screen, and
-  a refused Grok API key, are reported as a failed login. Antigravity CLI loads
-  `finish_session` up front, so an automatic run can end itself without loading the
-  tool first. Gemini CLI stays at 0.60.0: 0.72.0 still stops `--yolo` at a prompt when
-  the agent edits a build file or runs a workspace script.
+  a refused Grok API key, are reported as a failed login. Claude Code, Codex and
+  Antigravity CLI keep `finish_session` in the agent's tool list even when a project
+  has enough MCP tools for the CLI to hide them behind a tool search, so an automatic
+  run can always end itself. Gemini CLI stays at 0.60.0: 0.72.0 still stops `--yolo`
+  at a prompt when the agent edits a build file or runs a workspace script.
 - **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
 
 ### Removed
