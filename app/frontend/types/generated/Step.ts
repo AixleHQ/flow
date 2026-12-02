@@ -15,6 +15,7 @@ type Step = {
   bmadEnabled: boolean;
   preferredModel: string | null;
   reasoningEffort: string | null;
+  runnerId: number | null;
   createdAt: string;
   updatedAt: string;
   repositoryIds: Array<number>;

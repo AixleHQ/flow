@@ -35,6 +35,11 @@ module PersonalTools
                                   "accepted.",
                      enum: AgentRuntime.reasoning_effort_levels + [ nil ]
       effort["type"] = %w[string null]
+      runner = param :runner_id, type: :integer,
+                     description: "Id of the runner this step runs on. Pass null to run on the run's runner again, " \
+                                  "which is the workflow's unless the launch picked another. Refused unless " \
+                                  "external runners are enabled for the company."
+      runner["type"] = %w[integer null]
       param :tool_ids, type: :array,
             description: "Tool ids available in this step. Replaces the whole list — read the current value " \
                          "with get_workflow_step first.",
@@ -101,7 +106,7 @@ module PersonalTools
     end
 
     UPDATABLE = %i[
-      name instructions agent_id required_agent_runtime preferred_model reasoning_effort tool_ids skill_ids
+      name instructions agent_id required_agent_runtime preferred_model reasoning_effort runner_id tool_ids skill_ids
       mcp_server_ids repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
       config_item_ids aws_oidc_role_ids integration_ids depends_on_step_ids bmad_enabled allow_non_interactive
     ].freeze
@@ -114,6 +119,9 @@ module PersonalTools
 
       attrs = UPDATABLE.each_with_object({}) { |k, h| h[k] = params[k] if params.key?(k) }
       return error("No fields to update") if attrs.empty?
+      if attrs.key?(:runner_id) && (refusal = Runners::Interface.step_selection_error(step, attrs[:runner_id]))
+        return error(refusal)
+      end
 
       Versions.save!(workflow, actor: version_actor, base_version: base_version) { step.update!(attrs) }
       success(id: step.id, name: step.name, updated_fields: attrs.keys.map(&:to_s))

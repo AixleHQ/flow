@@ -79,6 +79,7 @@ const STEP: FieldSpec[] = [
   { kind: 'scalar', key: 'preferred_model', label: 'Model' },
   { kind: 'scalar', key: 'reasoning_effort', label: 'Reasoning effort' },
   { kind: 'scalar', key: 'required_agent_runtime', label: 'Agent runtime' },
+  { kind: 'ref', key: 'runner_id', label: 'Runner', model: 'Runner' },
   { kind: 'refs', key: 'tool_ids', label: 'Tools', model: 'Tool' },
   { kind: 'refs', key: 'skill_ids', label: 'Skills', model: 'Skill' },
   { kind: 'refs', key: 'mcp_server_ids', label: 'MCP servers', model: 'MCPServer' },

@@ -13,7 +13,7 @@ import {
 } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 
-import type { AwsOidcRolePicker, ConfigItemPicker, IntegrationPicker, Step } from '@/types/generated';
+import type { AwsOidcRolePicker, ConfigItemPicker, IntegrationPicker, RunnerSummary, Step } from '@/types/generated';
 
 import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker';
 import { ReasoningEffortSelect } from 'shared/components/ReasoningEffortSelect';
@@ -28,6 +28,7 @@ import classes from './BuilderPage.module.css';
 import { type IssueFix, normalizeSpecName, type WorkflowIssue } from './dataFlow';
 import { IssueList } from './IssueList';
 import { type AvailableInput, REFERENCE_GROUPS } from './referenceCatalog';
+import { StepRunnerField } from './StepRunnerField';
 
 interface NamedItem {
   id: number;
@@ -46,6 +47,7 @@ type SessionStep = Pick<
   | 'requiredAgentRuntime'
   | 'preferredModel'
   | 'reasoningEffort'
+  | 'runnerId'
   | 'allowNonInteractive'
   | 'skipPolicy'
   | 'onFailure'
@@ -210,6 +212,8 @@ interface SessionEditorPanelProps {
   /** The picker shows only when the project has integrations to offer. */
   integrations?: IntegrationPicker[];
   agentModels?: AgentModelsEntry[];
+  /** The runners the project can see, for the step's runner. The field shows only with external runners. */
+  runners?: RunnerSummary[];
   readOnly: boolean;
   onFieldChange: (field: string, value: unknown) => void;
   onAssetSpecsChange: (field: 'inputAssetSpecs' | 'outputAssetSpecs', specs: AssetSpec[]) => void;
@@ -239,6 +243,7 @@ export function SessionEditorPanel({
   awsOidcRoles = [],
   integrations = [],
   agentModels = [],
+  runners = [],
   readOnly,
   onFieldChange,
   onAssetSpecsChange,
@@ -477,6 +482,12 @@ export function SessionEditorPanel({
               />
             </div>
           )}
+          <StepRunnerField
+            runners={runners}
+            runnerId={step.runnerId ?? null}
+            readOnly={readOnly}
+            onChange={(runnerId) => onFieldChange('runnerId', runnerId)}
+          />
         </div>
       </div>
 

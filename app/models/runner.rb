@@ -25,6 +25,8 @@ class Runner < ApplicationRecord
   # references are cleared here rather than blocking that delete.
   has_many :workflows, dependent: :nullify
   has_many :workflow_runs, dependent: :nullify
+  has_many :steps, dependent: :nullify
+  has_many :step_runs, dependent: :nullify
   has_many :terminal_sessions, dependent: :nullify
   # Removed with the runner by their foreign keys' ON DELETE CASCADE.
   has_many :environments, class_name: "RunnerEnvironment", inverse_of: :runner

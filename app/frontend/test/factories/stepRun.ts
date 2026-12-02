@@ -14,6 +14,8 @@ export const buildStepRun = (overrides: Partial<StepRun> = {}): StepRun => ({
   startedAt: null,
   executionStartedAt: null,
   completedAt: null,
+  runnerId: null,
+  runner: null,
   workflowVersionNumber: null,
   allowNonInteractive: false,
   dependsOnStepIds: [],

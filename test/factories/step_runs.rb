@@ -5,6 +5,8 @@ FactoryBot.define do
     workflow_run
     step
     state { "pending" }
+    # Frozen from the run when a step run is created (WorkflowService.enqueue).
+    runner_id { workflow_run&.runner_id }
 
     trait :running do
       state { "running" }
