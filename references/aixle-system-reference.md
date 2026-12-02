@@ -69,6 +69,7 @@ the provider never reported (stale stops blocking). Step agents open gates with
 | `base_config_item_ids` | secrets/variables every step may read |
 | `base_aws_oidc_role_ids` | AWS roles every step may assume (the project's `aws_oidc` integration) |
 | `base_integration_ids` | Coder, Slack, Teams and Azure DevOps integrations every step may act through. Never inherited by `inherit_all_project_resources`; a session gets only the integrations attached to it, plus its repositories' and the one that started the run |
+| `base_tracker_ids` | Trackers (`list_trackers`) the `tracker_*` tools of every step may work with. Never inherited by `inherit_all_project_resources`; a session gets only the trackers attached to it, plus the one that started the run |
 | `inherit_all_project_resources` | fall back to every project tool, skill, MCP server and repository |
 
 Unknown config keys are rejected.
@@ -91,6 +92,7 @@ Unknown config keys are rejected.
 | `config_item_ids` | secrets/variables this step may read |
 | `aws_oidc_role_ids` | AWS roles this step may assume (the project's `aws_oidc` integration) |
 | `integration_ids` | Coder, Slack, Teams and Azure DevOps integrations this step may act through, added to the workflow's `base_integration_ids` |
+| `tracker_ids` | Trackers this step's `tracker_*` tools may work with, added to the workflow's `base_tracker_ids` |
 | `preferred_model` | model id override |
 | `reasoning_effort` | reasoning-effort level for the step's CLI (`low`, `medium`, `high`, …); unset is the CLI's default. Needs an explicit `required_agent_runtime` and `preferred_model` (a level without either is refused; clear it with them), and only a level that runtime takes for that model is accepted |
 | `required_agent_runtime` | pin to one runtime (see §5) |
