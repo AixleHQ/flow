@@ -50,6 +50,11 @@ governance, community health — carry none.
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
 
 ### Fixed
+- **Sessions & Runs**: on Kubernetes, a session no longer fails with "Pod failed to start within 60s"
+  while its node pulls a new agent image for the first time, as after a deploy. Pulling the image has
+  its own budget, `K8S_IMAGE_PULL_TIMEOUT` (240 seconds), and `K8S_READY_TIMEOUT` starts once the
+  container exists. A pod that still fails says why, such as `(ImagePullBackOff: …)`, and an image
+  name that can never be pulled fails at once.
 - **Workflows**: the model pickers offer the Kiro CLI models the account has today, such as Amazon Ergo (`amazon-ergo`), within a day of Kiro adding them and without signing in to Kiro again. They used to list only the models the account had at its last Kiro login or interactive session.
 
 ## [1.23.0] - 2026-12-01
