@@ -718,6 +718,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090001) do
     t.string "onboarding_state", default: "step1", null: false
     t.string "position"
     t.string "preferred_agent_language", default: "en"
+    t.datetime "product_tour_a_finished_at"
+    t.datetime "product_tour_b_finished_at"
     t.datetime "reminded_at"
     t.string "role", default: "employee", null: false
     t.text "selected_agents", default: [], array: true

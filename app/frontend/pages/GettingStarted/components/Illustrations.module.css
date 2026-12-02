@@ -1,0 +1,119 @@
+/* Dark by default; the light block below swaps the few tones the app tokens do not cover. */
+.svg {
+  --il-surface: var(--app-bg-elevated);
+  --il-line: var(--app-border-strong);
+  --il-bar: var(--app-border-default);
+  --il-bar-strong: var(--app-border-strong);
+  --il-accent-bg: var(--app-action-selected);
+  --il-accent-line: color-mix(in srgb, var(--app-primary) 30%, transparent);
+
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+:global([data-mantine-color-scheme='light']) .svg {
+  --il-surface: var(--app-bg-paper);
+  --il-line: var(--app-border-default);
+  --il-bar: var(--app-border-subtle);
+  --il-bar-strong: var(--app-border-default);
+}
+
+.surface {
+  fill: var(--il-surface);
+  stroke: var(--il-line);
+}
+
+.bar {
+  fill: var(--il-bar);
+}
+
+.barStrong {
+  fill: var(--il-bar-strong);
+}
+
+.line {
+  fill: none;
+  stroke: var(--il-line);
+  stroke-width: 1.5;
+}
+
+.dashed {
+  fill: none;
+  stroke: var(--il-line);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.okLine {
+  fill: none;
+  stroke: var(--app-success-border);
+  stroke-width: 1.5;
+}
+
+.okFill {
+  fill: var(--app-success-fg);
+}
+
+.okTick {
+  fill: none;
+  stroke: var(--app-bg-default);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.accent {
+  fill: var(--app-primary);
+}
+
+.accentBox {
+  fill: var(--il-accent-bg);
+  stroke: var(--il-accent-line);
+}
+
+.label {
+  fill: var(--app-text-secondary);
+  font: 500 9px var(--mantine-font-family);
+}
+
+.accentLabel {
+  fill: var(--app-primary-strong);
+  font: 700 11px var(--mantine-font-family);
+  letter-spacing: -0.02em;
+}
+
+.onAccentLabel {
+  fill: var(--app-on-primary);
+  font: 600 8px var(--mantine-font-family);
+}
+
+.tip {
+  fill: var(--app-cta-invert-bg);
+}
+
+.tipLabel {
+  fill: var(--app-cta-invert-fg);
+  font: 600 8px var(--mantine-font-family);
+}
+
+.cursor {
+  fill: var(--app-text-primary);
+  stroke: var(--app-bg-default);
+  stroke-width: 1;
+}
+
+.lock {
+  fill: none;
+  stroke: var(--app-text-tertiary);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.spark {
+  fill: none;
+  stroke: var(--app-on-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}

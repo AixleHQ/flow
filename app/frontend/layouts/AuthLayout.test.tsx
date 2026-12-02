@@ -3,7 +3,7 @@ import { notifications } from '@mantine/notifications';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { buildSharedSettings } from 'test/factories/sharedProps';
-import { renderAuthedPage, screen, waitFor } from 'test/renderPage';
+import { renderAuthedPage, screen, waitFor, within } from 'test/renderPage';
 
 import { AuthLayout } from './AuthLayout';
 
@@ -37,17 +37,26 @@ describe('AuthLayout flash notifications', () => {
 });
 
 describe('AuthLayout footer', () => {
+  const expectDocsLinkInFooter = () => {
+    const docs = within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Docs' });
+    expect(docs).toHaveAttribute('href', '/docs');
+    expect(docs).toHaveAttribute('target', '_blank');
+    expect(docs).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  };
+
   it('links the legal documents where they are published', () => {
     renderAuthedPage(<AuthLayout>{<div>content</div>}</AuthLayout>, {
       props: { settings: buildSharedSettings({ legalPages: true }) },
     });
 
     expect(screen.getByRole('contentinfo')).toContainElement(screen.getByRole('link', { name: 'Terms of Use' }));
+    expectDocsLinkInFooter();
   });
 
-  it('has no legal links where none are published', () => {
+  it('has no legal links where none are published, but still links the docs', () => {
     renderAuthedPage(<AuthLayout>{<div>content</div>}</AuthLayout>);
 
     expect(screen.queryByRole('link', { name: 'Terms of Use' })).not.toBeInTheDocument();
+    expectDocsLinkInFooter();
   });
 });

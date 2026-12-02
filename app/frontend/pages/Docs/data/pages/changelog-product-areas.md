@@ -100,7 +100,7 @@ they name a flow users would recognize.
 
 | Area | What it covers |
 | --- | --- |
-| **Docs** | The in-product documentation, linked from the public site as **Documentation** |
+| **Docs** | The in-product documentation, linked as **Docs** from the public site header, the app footer and the **Library** group of the All Projects sidebar |
 | **Feedback** | **Send feedback** in the user menu: a bug, a feature request or a support question sent to the team that runs the installation |
 
 ## How the pieces fit (for changelog writers)

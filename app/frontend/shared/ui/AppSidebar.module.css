@@ -974,6 +974,21 @@
   background: var(--app-cta-invert-bg-hover);
 }
 
+.aiBannerCta:disabled,
+.aiBannerCta:disabled:hover {
+  border-color: var(--app-border-default);
+  background: var(--app-bg-hover);
+  color: var(--app-text-tertiary);
+  cursor: not-allowed;
+}
+
+.aiBannerIcon:disabled {
+  border-color: var(--app-border-default);
+  background: var(--app-bg-hover);
+  color: var(--app-text-tertiary);
+  cursor: not-allowed;
+}
+
 .aiBannerCap {
   font-size: 11px;
   color: var(--app-text-tertiary);
@@ -991,4 +1006,10 @@
   .userCaret {
     transition: none;
   }
+}
+
+/* Why a user-menu item is disabled, under its label. */
+.menuItemHint {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-tertiary);
 }
