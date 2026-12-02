@@ -3,7 +3,7 @@ import { Alert } from '@mantine/core';
 import type { RunnerSummary } from '@/types/generated';
 
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
-import { RunnerSelect } from 'shared/resources/runners/runnerChoice';
+import { RunnerCredentialNote, RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
 
 interface StepRunnerFieldProps {
@@ -17,7 +17,8 @@ interface StepRunnerFieldProps {
  * The runner one step runs on (DESIGN.md §3.3). Left empty, the step takes the run's runner: the
  * workflow's, or the one picked at launch. A runner the step names always wins over both. One that can
  * no longer be used stays selected and is warned about, as on the workflow: the reference is never
- * cleared, and the step fails at launch with the runner's name (§3.4). Renders nothing without the flag.
+ * cleared, and the step fails at launch with the runner's name (§3.4). Names who operates the selected runner,
+ * since each step sends the launching user's agent credential to its own runner (§9.2). Renders nothing without the flag.
  */
 export function StepRunnerField({ runners, runnerId, readOnly, onChange }: StepRunnerFieldProps) {
   const externalRunners = useFeatureFlag('externalRunners');
@@ -42,6 +43,7 @@ export function StepRunnerField({ runners, runnerId, readOnly, onChange }: StepR
         onChange={onChange}
         disabled={readOnly}
       />
+      <RunnerCredentialNote runner={selected} subject="The agent login of whoever launches this workflow" />
       {unusable && (
         <Alert color="yellow" variant="light" mt="xs" p="xs">
           {unusable} This session fails when it starts until you pick another runner or the runner is usable again.

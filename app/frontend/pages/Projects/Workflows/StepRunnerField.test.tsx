@@ -45,4 +45,26 @@ describe('StepRunnerField', () => {
 
     expect(screen.getByText(/not available to this project/)).toBeInTheDocument();
   });
+
+  it("discloses who operates the step's runner and whose agent login it receives", () => {
+    const operated = [buildRunnerSummary({ id: 4, name: 'Prod VPC', operatedBy: 'Acme IT' })];
+    renderAuthedPage(<StepRunnerField runners={operated} runnerId={4} readOnly={false} onChange={vi.fn()} />, {
+      props: ON,
+    });
+
+    expect(
+      screen.getByText(
+        /The agent login of whoever launches this workflow is used on this runner, which is operated by/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Acme IT')).toBeInTheDocument();
+  });
+
+  it('shows no disclosure for the default runner', () => {
+    renderAuthedPage(<StepRunnerField runners={runners} runnerId={null} readOnly={false} onChange={vi.fn()} />, {
+      props: ON,
+    });
+
+    expect(screen.queryByText(/agent login/)).not.toBeInTheDocument();
+  });
 });
