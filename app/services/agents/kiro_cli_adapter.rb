@@ -548,23 +548,28 @@ module Agents
     # =================================================================
 
     # The catalogue is per account and Kiro's published model list disagrees with it, so
-    # a hard-coded list would be wrong for real users: this asks the account. Whatever
-    # the CLI captured most recently wins, because that is the list the account's own
-    # sessions will actually accept; the API answers for a credential that has no
-    # capture yet. The CLI's JSON is snake_case and the API's camelCase — #model_entry
-    # reads both.
-    #
-    # The CLI's list carries no reasoning effort; the API's does, per model, so the API is
-    # asked for the levels either way, and a model it does not answer for gets none listed
-    # (nil: the registry's rule stands in).
-    def fetch_available_models(credentials, credential: nil)
+    # a hard-coded list would be wrong for real users: this asks the account. The API
+    # answers first: it lists what `--list-models` prints (compared 2026-12-02), the
+    # server is what rejects a model the account lacks, and only the API carries each
+    # model's reasoning effort. The catalogue the CLI captured is only as new as the
+    # credential's last login or interactive session, so it stands in only when the API
+    # is silent, without levels (nil: the registry's rule stands in), and as a fallback
+    # it is cached briefly. The CLI's JSON is snake_case and the API's camelCase —
+    # #model_entry reads both.
+    def fetch_available_models_with_source(credentials, credential: nil)
       body = api_call(credentials, LIST_MODELS_TARGET) || {}
-      api_models = Array(body["models"]).select { |model| model.is_a?(Hash) }
-      levels = api_models.to_h { |model| [ model_id_of(model), catalogue_effort_levels(model) ] }
+      live = Array(body["models"]).select { |model| model.is_a?(Hash) }
+      if live.any?
+        models = live.filter_map { |model| model_entry(model)&.merge(reasoning_effort_levels: catalogue_effort_levels(model)) }
+        return { models: models, source: :api }
+      end
 
-      models = Array(credential&.metadata&.dig(MODELS_METADATA_KEY)).presence || api_models.presence ||
-               [ body["defaultModel"] ].compact
-      models.filter_map { |model| model_entry(model)&.merge(reasoning_effort_levels: levels[model_id_of(model)]) }
+      captured = Array(credential&.metadata&.dig(MODELS_METADATA_KEY)).presence || [ body["defaultModel"] ].compact
+      { models: captured.filter_map { |model| model_entry(model)&.merge(reasoning_effort_levels: nil) }, source: :fallback }
+    end
+
+    def fetch_available_models(credentials, credential: nil)
+      fetch_available_models_with_source(credentials, credential: credential)[:models]
     end
 
     # Facts worth keeping on the credential that a container is the cheapest place to
