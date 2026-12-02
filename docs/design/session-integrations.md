@@ -419,7 +419,7 @@ restores the project-wide gate; the data added by steps 1 to 4 is inert.
   prefix coexist in one scope").
 - Services: `SessionConfigResolver` (workflow + step additive, not inherited, derived repository and origin
   integrations, standalone, breakdown), `SessionService` attach, `CoderResolver` (none / one / many /
-  foreign id / inactive), `Tools::Context` session-aware vs project-wide, 
+  foreign id / inactive), `Tools::Context` session-aware vs project-wide.
 - Restore: a suspended session restored with Coder, Slack and Azure DevOps integrations keeps the set; a
   deleted integration is listed in the restore notice.
 - Backfill (the data migration, by hand): every `not_ended` state
