@@ -113,7 +113,8 @@ func (e *Environment) Reset(ctx context.Context, _ json.RawMessage) protocol.Res
 	}}
 }
 
-// Shutdown is what the machine runner does when it is told to stop: it tears
+// Shutdown is what the machine runner does when it is told to stop and leave
+// (unregister-on-stop). A stop that keeps the registration does not call it. It tears
 // down every session's sidecar and removes the environment's session
 // containers, so that nothing of a stopped runner is left on the machine
 // (add-machine.md §3.1). Like Scrub it selects only by the environment's own
