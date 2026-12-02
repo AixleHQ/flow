@@ -53,7 +53,9 @@ describe('StepRunnerField', () => {
     });
 
     expect(
-      screen.getByText(/The agent login of whoever launches this workflow is used on this runner, which is operated by/),
+      screen.getByText(
+        /The agent login of whoever launches this workflow is used on this runner, which is operated by/,
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Acme IT')).toBeInTheDocument();
   });
