@@ -1,5 +1,5 @@
 # Application Management
-.PHONY: deps db-prepare db-reset check check_all be_check_all fe_check_all lint_check_all typelizer-check system_check_all rails_check_all vitest_check_all coverage_merge be_check fe_check lint fix secret-scan typescript test rails-test fe-test worker-boot rubocop rubocop-fix eslint eslint-fix fsd fsd-fix db_restore brakeman license-report license-report-ruby license-report-js default setup git-hooks up down reset worker shell build-web build-otlp-ingest build-agents restore-dump help
+.PHONY: deps db-prepare db-reset check check_all be_check_all fe_check_all lint_check_all typelizer-check system_check_all rails_check_all vitest_check_all coverage_merge be_check fe_check lint fix secret-scan typescript test rails-test fe-test worker-boot rubocop rubocop-fix eslint eslint-fix fsd fsd-fix db_restore brakeman license-report license-report-ruby license-report-js default setup git-hooks up down reset worker shell build-web build-otlp-ingest build-agents pull-agents restore-dump help
 
 DOCKER_COMPOSE ?= docker compose
 
@@ -405,11 +405,11 @@ git-hooks:
 	@git config core.hooksPath .githooks
 	@echo "core.hooksPath -> .githooks (commits are signed off automatically)"
 
-# First-time setup: build images, install deps, prepare database
+# First-time setup: build images, install deps, prepare database, pull the agent images
 setup: ensure-env git-hooks
 	$(DOCKER_COMPOSE) build
 	$(DOCKER_COMPOSE) run --rm web echo "Setup complete"
-	@make build-agents
+	@make pull-agents || { echo "Pulling the agent images failed; building them instead."; make build-agents; }
 
 # Start all services
 up: ensure-env
@@ -443,10 +443,14 @@ build-otlp-ingest:
 build-agents:
 	bin/build-agent-images
 
+# Pull the published agent images instead (a release's, default the newest in this checkout).
+pull-agents:
+	bin/pull-agent-images $(VERSION)
+
 # Help command
 help:
 	@echo "Available commands:"
-	@echo "  make setup                  - Build images and install all dependencies (first-time setup)"
+	@echo "  make setup                  - Build images, install all dependencies, pull agent images (first-time setup)"
 	@echo "  make up                     - Start all services (web, worker, db, redis, temporal, ...)"
 	@echo "  make down                   - Stop all containers"
 	@echo "  make reset                  - Stop containers and remove volumes (destructive)"
@@ -481,4 +485,5 @@ help:
 	@echo ""
 	@echo "Agent Docker Images:"
 	@echo "  make build-agents           - Build all agent images (core + every runtime in config/agent_runtimes.json)"
+	@echo "  make pull-agents            - Pull the published agent images of a release instead [VERSION=X.Y.Z]"
 	@echo "  make build-otlp-ingest      - Build the OTLP ingest image"
