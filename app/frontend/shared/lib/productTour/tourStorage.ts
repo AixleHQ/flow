@@ -10,6 +10,8 @@ export interface StoredTour {
    * some of those clicks are full page loads (the template page's Install link).
    */
   pendingStepId?: string | null;
+  /** The page the member paused the tour on; resuming goes back there. Absent while the tour runs. */
+  pausedAt?: string | null;
 }
 
 /** The first run the tour started, watched until it ends so the member hears about it. */
@@ -26,10 +28,13 @@ interface Stored {
 
 const STORAGE_KEY = 'product-tour';
 
-// sessionStorage, so a reload resumes the tour and every tab runs its own.
-export function readStoredTour(): Stored {
+// localStorage, so a paused tour survives signing out and back in. Keyed by member and company: the
+// browser may be shared, and a tour belongs to one membership.
+const keyFor = (owner: string | null) => (owner ? `${STORAGE_KEY}:${owner}` : STORAGE_KEY);
+
+export function readStoredTour(owner: string | null): Stored {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(keyFor(owner));
     const parsed = raw ? (JSON.parse(raw) as Partial<Stored>) : {};
     return { tour: parsed.tour ?? null, watched: parsed.watched ?? null };
   } catch {
@@ -37,14 +42,14 @@ export function readStoredTour(): Stored {
   }
 }
 
-export function writeStoredTour(stored: Stored): void {
+export function writeStoredTour(owner: string | null, stored: Stored): void {
   try {
     if (stored.tour || stored.watched) {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      localStorage.setItem(keyFor(owner), JSON.stringify(stored));
     } else {
-      sessionStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(keyFor(owner));
     }
   } catch {
-    // sessionStorage unavailable (private browsing, quota exceeded): the tour still runs in this page
+    // localStorage unavailable (private browsing, quota exceeded): the tour still runs in this page
   }
 }

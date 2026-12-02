@@ -1,6 +1,7 @@
 # Getting started and the product tour
 
-Built 2026-11-25 (#879) behind the `product_tour` release flag (task #51). The starter template it
+Built 2026-11-25 (#879) behind the `product_tour` release flag (task #51). Getting started was redesigned
+and the tour's Skip replaced by a pause on 2026-12-02 (task #358). The starter template it
 relies on, `aixle/hello-flow`, is not yet in `AixleHQ/flow-templates`: until the catalog carries
 it, tour A is hidden everywhere and only viewers get a tour.
 
@@ -34,20 +35,35 @@ onboarding, after sign-in, after a step-up). With the flag on it returns Getting
 not finished the tour for their role. Finishing covers skipping.
 
 **Getting started** (`GettingStarted/GettingStartedPage`, `company_getting_started_path`) is in no
-menu and no sidebar. A member who can write sees four cards:
+menu and no sidebar. Its layout is direction A2 · List of the design in task #358: "Welcome to Flow,
+<first name>", a subtitle for the member's state, then one column of cards, each with a
+theme-aware SVG illustration (`GettingStarted/components/Illustrations.tsx`, drawn with the app's
+colour tokens). A member who can write sees:
 
-1. **Connect your agents** links to Profile; it reads "Connected ✓" once an agent is connected.
-2. **Take the product tour** starts tour A; disabled with "Connect an agent first" until an agent
-   is connected, and absent when Hello Flow is not in the catalog.
-3. **Discover community templates** opens Templates.
-4. **Build your own**: **Build with AI** posts to `getting_started/build_with_ai`, which opens AI
-   Builder in the member's newest project or, with none, creates "New Project" (numbered when the
-   name is taken in the company) first; **Set up Personal MCP** opens the Profile MCP tab.
+- **Start here**
+  1. **Connect an agent** links to Profile (**Connect agent**, the primary action). Once an agent is
+     connected it shows a **Connected** badge and **Manage agents**, and fades until hovered.
+- **Then explore**
+  2. **Take the product tour** starts tour A; absent when Hello Flow is not in the catalog.
+  3. **Browse templates** opens Templates; the primary action when there is no tour.
+  4. **Build your own**: **Build with AI** posts to `getting_started/build_with_ai`, which opens AI
+     Builder in the member's newest project or, with none, creates "New Project" (numbered when the
+     name is taken in the company) first; **Set up Personal MCP** opens the Profile MCP tab.
 
-A viewer sees only the tour card, always enabled, which starts tour B.
+Until an agent is connected the tour, **Browse templates** and **Build with AI** are disabled, with
+"Connect an agent first" beside them and on hover. **Set up Personal MCP** stays open: it needs no
+agent of Flow's. The sidebar's **Build with AI** (`AiBanner` in `AppSidebar`) waits for an agent the same way,
+on every page and whether or not the flag is on.
+
+A viewer sees only the tour card, always enabled, with what the tour covers; it starts tour B. Its
+illustration leaves out the "Run it" tip, since a viewer's tour runs nothing.
+
+At the bottom, **I'll explore on my own** records the tour as finished, so Getting started stops
+showing up, and goes to Projects. It is the one way to turn the tour down for good.
 
 **User menu.** **Start product tour** sits after Send feedback while the flag is on. It starts the
-tour for the member's role from its first step, restarting a running one. For tour A it is
+tour for the member's role from its first step, restarting a running one. While the tour is paused
+it reads **Continue product tour** and resumes it. For tour A it is
 disabled while no agent is connected or Hello Flow is not in the catalog, with the reason under
 the label.
 
@@ -80,18 +96,26 @@ the `withApp` tree is the only one that outlives page visits (layouts remount on
 - `ProductTourProvider` follows the pages with `router.on('navigate')` (it sits above the page
   context, so `usePage` is not available) and takes the boot page from the page JSON. For each step
   it waits for the page, waits up to 5 s for `[data-tour=…]` with a `MutationObserver`, and has the
-  highlighter draw it with **Skip tour** always there.
+  highlighter draw it with the step's place in the tour ("3 of 18") and a close button.
 - A `click` step has no Next button: the highlighted element stays clickable, the rest is blocked,
   and the tour moves on when the click's page arrives (at once when the next step is on the same
-  page, such as Add task opening its drawer). The step it waits for is written to `sessionStorage`
+  page, such as Add task opening its drawer). The step it waits for is written to `localStorage`
   too, because the template page's Install is a plain link and loads a whole page.
 - An `appear` step has no Next button either: the member works inside the highlighted element (types
   a card's title, drags the card) and the tour moves on when a selector first matches, such as a card
   inside the column bound to a trigger. A card being dragged is marked `board-card-dragging`, so the
   tour waits for the drop, not the drag over the column.
-- Progress (`variant`, step, the project and run it picked up) lives in `sessionStorage`, so a
-  reload resumes and each tab is its own. The server only learns the finish.
-- A missing target shows a centred popover with **End tour**, and **Skip this step** where the next
+- Progress (`variant`, step, the project and run it picked up) lives in `localStorage` under
+  `product-tour:<user id>:<company id>`, so a paused tour survives signing out and a shared browser
+  keeps each membership's tour apart. A tour running in two tabs at once shares that record.
+  The server only learns the finish.
+- **Closing a popover pauses the tour; it does not finish it.** Every step used to carry **Skip
+  tour**, which finished the tour and with it Getting started: an exit on every step that members
+  took and could not undo. Now the close button stores the page the step was on and shows "Tour
+  paused" with a link to Getting started. There the tour card offers **Continue tour** (with the
+  step it stopped at) and **Start over**; the user menu offers **Continue product tour**. Turning
+  the tour down for good happens once, on Getting started (**I'll explore on my own**).
+- A missing target shows a centred popover with **Skip this step** where the next
   step can be reached without the click, instead of hanging.
 - Before a step that points into the sidebar, an `product-tour:expand-sidebar` window event makes
   `AppSidebar` expand itself and every group.

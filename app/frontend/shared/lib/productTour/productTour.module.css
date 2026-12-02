@@ -8,6 +8,7 @@
 }
 
 .popover :global(.driver-popover-title) {
+  padding-right: 24px;
   font-size: var(--mantine-font-size-md);
   font-weight: 600;
   font-family: inherit;
@@ -21,6 +22,12 @@
 
 .popover :global(.driver-popover-footer) {
   justify-content: flex-end;
+}
+
+.popover :global(.driver-popover-progress-text) {
+  margin-right: auto;
+  color: var(--app-text-tertiary);
+  font-size: var(--mantine-font-size-xs);
 }
 
 .popover :global(.driver-popover-navigation-btns) {
@@ -42,6 +49,26 @@
 
 .popover :global(.driver-popover-arrow-side-bottom.driver-popover-arrow) {
   border-bottom-color: var(--app-bg-paper);
+}
+
+.closeButton {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--mantine-radius-sm);
+  background: transparent;
+  color: var(--app-text-tertiary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  background: var(--app-bg-hover);
+  color: var(--app-text-primary);
 }
 
 .primaryButton,

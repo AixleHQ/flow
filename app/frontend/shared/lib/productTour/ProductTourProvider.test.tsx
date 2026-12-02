@@ -41,7 +41,7 @@ const navigate = (page: TourPage) => {
 };
 
 const storeTour = (tour: Partial<StoredTour>) =>
-  sessionStorage.setItem(
+  localStorage.setItem(
     'product-tour',
     JSON.stringify({
       tour: { variant: 'a', stepId: 'a1', projectId: null, runId: null, ...tour },
@@ -49,18 +49,24 @@ const storeTour = (tour: Partial<StoredTour>) =>
     }),
   );
 
-const storedTour = () => JSON.parse(sessionStorage.getItem('product-tour') ?? '{}').tour as StoredTour | undefined;
+const storedTour = () => JSON.parse(localStorage.getItem('product-tour') ?? '{}').tour as StoredTour | undefined;
 
 function Starter() {
-  const { start, skip } = useProductTour();
+  const { start, resume, dismiss, paused, active } = useProductTour();
   return (
     <>
       <button type="button" onClick={() => start('a')}>
         start tour
       </button>
-      <button type="button" onClick={skip}>
-        skip tour
+      <button type="button" onClick={resume}>
+        resume tour
       </button>
+      <button type="button" onClick={() => dismiss('a')}>
+        dismiss tour
+      </button>
+      <output aria-label="tour status">
+        {paused ? `paused ${paused.variant} ${paused.step}/${paused.total}` : active ? 'running' : 'idle'}
+      </output>
     </>
   );
 }
@@ -92,8 +98,8 @@ const renderTour = (page: TourPage, targets: string[] = [], options: { targetTim
   );
 
 describe('ProductTourProvider', () => {
-  beforeEach(() => sessionStorage.clear());
-  afterEach(() => sessionStorage.clear());
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
 
   it('starts tour A on the projects page and points at Templates in the sidebar', async () => {
     renderTour(tourPage('Projects/IndexPage'), ['nav-templates']);
@@ -103,7 +109,9 @@ describe('ProductTourProvider', () => {
     expect(router.visit).toHaveBeenCalledWith(companyProjectsPath());
     await waitFor(() => expect(lastShown()).toMatchObject({ title: 'Templates', interactive: true }));
     expect(lastShown()?.primary).toBeUndefined();
-    expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip tour']);
+    expect(lastShown()?.actions).toEqual([]);
+    expect(lastShown()?.progress).toBe('1 of 18');
+    expect(lastShown()?.onClose).toBeInstanceOf(Function);
   });
 
   it('moves past a click step only when the click lands on the target and its page opens', async () => {
@@ -221,36 +229,77 @@ describe('ProductTourProvider', () => {
     await waitFor(() => expect(lastShown()?.title).toBe('What a project is made of'));
   });
 
-  it('offers to skip or end when a target never appears, rather than hanging', async () => {
+  it('offers to skip the step when a target never appears, rather than hanging', async () => {
     storeTour({ stepId: 'a9', projectId: 5 });
 
     renderTour(tourPage('Projects/Workflows/WorkflowsPage'));
 
     await waitFor(() => expect(lastShown()?.title).toBe('Workflows'));
     expect(lastShown()?.element).toBeUndefined();
-    expect(lastShown()?.actions.map((action) => action.label)).toEqual(['End tour', 'Skip this step']);
+    expect(lastShown()?.actions.map((action) => action.label)).toEqual(['Skip this step']);
   });
 
-  it('records the tour as finished when it is skipped', async () => {
-    const fetchSpy = answerFetch({ [`PATCH ${companyProductTourPath()}`]: new Response(null, { status: 204 }) });
+  it('pauses the tour on close without recording it as finished', async () => {
+    const fetchSpy = answerFetch({});
+    window.history.replaceState(null, '', '/templates/aixle/hello-flow?tab=parts');
     storeTour({ stepId: 'a3' });
     renderTour(tourPage('Templates/ShowPage'), ['template-parts']);
     await waitFor(() => expect(lastShown()?.title).toBe('What a project is made of'));
 
-    act(() =>
-      lastShown()
-        ?.actions.find((action) => action.label === 'Skip tour')
-        ?.onClick(),
-    );
+    act(() => lastShown()?.onClose?.());
 
     expect(highlighter.clear).toHaveBeenCalled();
+    expect(storedTour()).toMatchObject({ stepId: 'a3', pausedAt: '/templates/aixle/hello-flow?tab=parts' });
+    expect(screen.getByRole('status', { name: 'tour status' })).toHaveTextContent('paused a 3/18');
+    expect(screen.getByText('Tour paused')).toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows nothing while paused and goes back to the paused page on resume', async () => {
+    storeTour({ stepId: 'a3', pausedAt: '/templates/aixle/hello-flow' });
+    renderTour(tourPage('Templates/ShowPage'), ['template-parts']);
+    expect(screen.getByRole('status', { name: 'tour status' })).toHaveTextContent('paused a 3/18');
+    expect(highlighter.show).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'resume tour' }));
+
+    expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow');
+    expect(storedTour()?.pausedAt).toBeNull();
+    await waitFor(() => expect(lastShown()?.title).toBe('What a project is made of'));
+  });
+
+  it('records the tour as finished when the member dismisses it', async () => {
+    const fetchSpy = answerFetch({ [`PATCH ${companyProductTourPath()}`]: new Response(null, { status: 204 }) });
+    storeTour({ stepId: 'a3', pausedAt: '/templates/aixle/hello-flow' });
+    renderTour(tourPage('GettingStarted/GettingStartedPage'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'dismiss tour' }));
+
     expect(storedTour()).toBeUndefined();
-    await waitFor(() =>
-      expect(fetchSpy).toHaveBeenCalledWith(
-        companyProductTourPath(),
-        expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ variant: 'a' }) }),
-      ),
+    expect(fetchSpy).toHaveBeenCalledWith(
+      companyProductTourPath(),
+      expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ variant: 'a' }) }),
     );
+    await waitFor(() => expect(router.visit).toHaveBeenCalledWith(companyProjectsPath()));
+  });
+
+  it('keeps each member’s tour apart on a shared browser', () => {
+    const owner = (userId: number) => ({
+      currentUser: { id: userId, currentCompany: { id: 3 }, configuredAgents: [] },
+    });
+    localStorage.setItem(
+      'product-tour:1:3',
+      JSON.stringify({
+        tour: { variant: 'a', stepId: 'a3', projectId: null, runId: null, pausedAt: '/x' },
+        watched: null,
+      }),
+    );
+
+    renderTour(tourPage('Projects/IndexPage', owner(2)));
+    expect(screen.getByRole('status', { name: 'tour status' })).toHaveTextContent('idle');
+
+    navigate(tourPage('Projects/IndexPage', owner(1)));
+    expect(screen.getByRole('status', { name: 'tour status' })).toHaveTextContent('paused a 3/18');
   });
 
   it('ends the tour while the run goes on and tells the member when it has finished', async () => {
@@ -272,8 +321,18 @@ describe('ProductTourProvider', () => {
     expect(screen.getByText('Your first run finished')).toBeInTheDocument();
     await userEvent.click(seeResult);
 
-    expect(router.visit).toHaveBeenCalledWith(companyProjectWorkflowRunPath(5, 9));
+    const [url, options] = vi.mocked(router.visit).mock.lastCall ?? [];
+    expect(url).toBe(companyProjectWorkflowRunPath(5, 9));
+    expect(storedTour()?.stepId).toBe('a18');
+
+    const assetsTab = screen.getByRole('button', { name: 'run-assets-tab' });
+    const opened = vi.fn();
+    assetsTab.addEventListener('click', opened);
+    act(() => options?.onSuccess?.(undefined as never));
+
     expect(storedTour()).toMatchObject({ stepId: 'a17', runId: 9 });
+    await waitFor(() => expect(lastShown()?.description).toMatch(/Here is the result/));
+    expect(opened).toHaveBeenCalled();
   });
 
   it('sends the member to the card after a failed run', async () => {

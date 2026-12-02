@@ -1,10 +1,21 @@
 import { router } from '@inertiajs/react';
 import { Anchor } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  type SetStateAction,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { apiFetch } from 'shared/lib/apiFetch';
 import {
+  companyGettingStartedPath,
   companyProductTourPath,
   companyProjectWorkflowRunPath,
   companyProjectsPath,
@@ -20,6 +31,7 @@ import {
   nextStepId,
   RUN_RESULT_STEP,
   stepBody,
+  stepPosition,
   type TourContext,
   type TourStep,
   type TourVariant,
@@ -33,10 +45,21 @@ export interface TourPage {
   props: Record<string, unknown>;
 }
 
+export interface PausedTour {
+  variant: TourVariant;
+  step: number;
+  total: number;
+}
+
 export interface ProductTourApi {
+  /** A tour is on screen: started and not paused. */
   active: boolean;
+  paused: PausedTour | null;
   start: (variant: TourVariant) => void;
-  skip: () => void;
+  /** Takes the member back to the page they paused on and goes on from the same step. */
+  resume: () => void;
+  /** Records the tour as finished without taking it, which also ends Getting started. */
+  dismiss: (variant: TourVariant) => void;
 }
 
 interface RunStatus {
@@ -68,12 +91,34 @@ const firstProjectId = (page: TourPage | null) => {
   return Array.isArray(projects) ? idOf(projects[0]) : null;
 };
 
+// The member and company a stored tour belongs to.
+function ownerOf(page: TourPage | null): string | null {
+  const user = page?.props.currentUser as { id?: unknown; currentCompany?: { id?: unknown } | null } | null | undefined;
+  const companyId = user?.currentCompany?.id;
+  return typeof user?.id === 'number' && typeof companyId === 'number' ? `${user.id}:${companyId}` : null;
+}
+
+interface TourState {
+  owner: string | null;
+  tour: StoredTour | null;
+  watched: WatchedRun | null;
+}
+
+function loadState(page: TourPage | null): TourState {
+  const owner = ownerOf(page);
+  const stored = readStoredTour(owner);
+  if (!stored.tour) return { owner, ...stored };
+  const { pendingStepId, ...resumed } = stored.tour;
+  return { owner, watched: stored.watched, tour: page ? arriveAt(resumed, page, pendingStepId) : resumed };
+}
+
 const tourEnabled = (page: TourPage | null) =>
   Boolean((page?.props.features as { productTour?: boolean } | undefined)?.productTour);
 
 // Takes the pending step once its page is there, and the ids the tour needs from the page. The same
 // object when nothing changed: live pages reload their props, and each reload is a navigate event.
 function arriveAt(tour: StoredTour, page: TourPage, pendingStepId: string | null | undefined): StoredTour {
+  if (tour.pausedAt) return tour;
   const moved =
     pendingStepId && findStep(tour.variant, pendingStepId)?.page === page.component
       ? { ...tour, stepId: pendingStepId }
@@ -109,9 +154,9 @@ async function fetchRunStatus(projectId: number, runId: number): Promise<RunStat
   }
 }
 
-function recordFinished(variant: TourVariant): void {
+async function recordFinished(variant: TourVariant): Promise<void> {
   // A failed write only means Getting started shows up once more after the next sign-in.
-  apiFetch(companyProductTourPath(), {
+  await apiFetch(companyProductTourPath(), {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ variant }),
@@ -140,13 +185,20 @@ export function ProductTourProvider({
   children,
 }: ProductTourProviderProps) {
   const [page, setPage] = useState<TourPage | null>(initialPage);
-  const [tour, setTour] = useState<StoredTour | null>(() => {
-    const stored = readStoredTour().tour;
-    if (!stored) return null;
-    const { pendingStepId, ...resumed } = stored;
-    return initialPage ? arriveAt(resumed, initialPage, pendingStepId) : resumed;
-  });
-  const [watched, setWatched] = useState<WatchedRun | null>(() => readStoredTour().watched);
+  const [state, setState] = useState<TourState>(() => loadState(initialPage));
+  const { owner, tour, watched } = state;
+  const setTour = useCallback(
+    (update: SetStateAction<StoredTour | null>) =>
+      setState((current) => ({
+        ...current,
+        tour: typeof update === 'function' ? update(current.tour) : update,
+      })),
+    [],
+  );
+  const setWatched = useCallback(
+    (update: WatchedRun | null) => setState((current) => ({ ...current, watched: update })),
+    [],
+  );
   const pendingStepRef = useRef<string | null>(null);
   const highlighterRef = useRef<TourHighlighter | null>(injectedHighlighter ?? null);
 
@@ -155,7 +207,7 @@ export function ProductTourProvider({
     return highlighterRef.current;
   }, []);
 
-  useEffect(() => writeStoredTour({ tour, watched }), [tour, watched]);
+  useEffect(() => writeStoredTour(owner, { tour, watched }), [owner, tour, watched]);
 
   useEffect(
     () =>
@@ -163,7 +215,11 @@ export function ProductTourProvider({
         const next: TourPage = { component: event.detail.page.component, props: event.detail.page.props };
         const pendingStepId = pendingStepRef.current;
         pendingStepRef.current = null;
-        setTour((current) => (current ? arriveAt(current, next, pendingStepId) : current));
+        setState((current) => {
+          // Another member signed in, or the member switched company: theirs is a different tour.
+          if (ownerOf(next) !== current.owner) return loadState(next);
+          return current.tour ? { ...current, tour: arriveAt(current.tour, next, pendingStepId) } : current;
+        });
         setPage(next);
       }),
     [],
@@ -175,9 +231,9 @@ export function ProductTourProvider({
     (variant: TourVariant) => {
       highlighter().clear();
       setTour(null);
-      recordFinished(variant);
+      void recordFinished(variant);
     },
-    [highlighter],
+    [highlighter, setTour],
   );
 
   const start = useCallback(
@@ -186,12 +242,56 @@ export function ProductTourProvider({
       setTour({ variant, stepId: firstStepId(variant), projectId: null, runId: null });
       router.visit(companyProjectsPath());
     },
-    [highlighter],
+    [highlighter, setTour],
   );
 
-  const skip = useCallback(() => {
-    if (tour) finish(tour.variant);
-  }, [finish, tour]);
+  const pause = useCallback(
+    (current: StoredTour) => {
+      highlighter().clear();
+      setTour({ ...current, pendingStepId: null, pausedAt: window.location.pathname + window.location.search });
+      notifications.show({
+        id: 'product-tour-paused',
+        title: 'Tour paused',
+        // Long enough to reach the link in it; the default four seconds is not.
+        autoClose: 10_000,
+        message: (
+          <>
+            Pick it up where you left off from{' '}
+            <Anchor
+              component="button"
+              type="button"
+              size="sm"
+              onClick={() => {
+                notifications.hide('product-tour-paused');
+                router.visit(companyGettingStartedPath());
+              }}
+            >
+              Getting started
+            </Anchor>{' '}
+            or the user menu.
+          </>
+        ),
+      });
+    },
+    [highlighter, setTour],
+  );
+
+  const resume = useCallback(() => {
+    if (!tour?.pausedAt) return;
+    const url = tour.pausedAt;
+    notifications.hide('product-tour-paused');
+    setTour({ ...tour, pausedAt: null });
+    router.visit(url);
+  }, [tour, setTour]);
+
+  const dismiss = useCallback(
+    (variant: TourVariant) => {
+      highlighter().clear();
+      setTour(null);
+      void recordFinished(variant).then(() => router.visit(companyProjectsPath()));
+    },
+    [highlighter, setTour],
+  );
 
   const advance = useCallback(
     (step: TourStep, current: StoredTour, ctx: TourContext) => {
@@ -208,7 +308,7 @@ export function ProductTourProvider({
       setTour({ ...current, stepId: nextId });
       if (url) router.visit(url);
     },
-    [finish, highlighter],
+    [finish, highlighter, setTour, setWatched],
   );
 
   const enabled = tourEnabled(page);
@@ -218,7 +318,7 @@ export function ProductTourProvider({
 
   useEffect(() => {
     if (!tour || !component) return;
-    if (!enabled) {
+    if (!enabled || tour.pausedAt) {
       highlighter().clear();
       return;
     }
@@ -233,9 +333,9 @@ export function ProductTourProvider({
     let cancelled = false;
     const aborter = new AbortController();
     let removeClickListener: (() => void) | null = null;
-    const skipAction = { label: 'Skip tour', onClick: () => finish(tour.variant) };
-    const show = (highlight: Omit<Highlight, 'actions'>, actions = [skipAction]) =>
-      highlighter().show({ ...highlight, actions });
+    const { step: number, total } = stepPosition(tour.variant, step.id);
+    const show = (highlight: Omit<Highlight, 'actions' | 'progress' | 'onClose'>, actions: Highlight['actions'] = []) =>
+      highlighter().show({ ...highlight, actions, progress: `${number} of ${total}`, onClose: () => pause(tour) });
 
     const present = async () => {
       let ctx: TourContext = {
@@ -285,10 +385,10 @@ export function ProductTourProvider({
         const nextPage = nextId ? findStep(tour.variant, nextId)?.page : null;
         // Skipping only helps when the next step can be reached from here without the click.
         const canSkip = step.advance !== 'click' || nextPage === 'any' || nextPage === component;
-        show({ title: step.title, description: stepBody(step, ctx), interactive: false }, [
-          { label: 'End tour', onClick: () => finish(tour.variant) },
-          ...(canSkip ? [{ label: 'Skip this step', onClick: () => advance(step, tour, ctx) }] : []),
-        ]);
+        show(
+          { title: step.title, description: stepBody(step, ctx), interactive: false },
+          canSkip ? [{ label: 'Skip this step', onClick: () => advance(step, tour, ctx) }] : [],
+        );
         return;
       }
 
@@ -330,7 +430,7 @@ export function ProductTourProvider({
           // Not state: the step stays on screen until the page changes. Written through for a click
           // that loads a whole new page, which this provider only sees again as its boot page.
           pendingStepRef.current = nextId;
-          writeStoredTour({ tour: { ...tour, pendingStepId: nextId }, watched: readStoredTour().watched });
+          writeStoredTour(owner, { tour: { ...tour, pendingStepId: nextId }, watched: readStoredTour(owner).watched });
         }
       };
       document.addEventListener('click', onClick, true);
@@ -343,18 +443,32 @@ export function ProductTourProvider({
       aborter.abort();
       removeClickListener?.();
     };
-  }, [tour, component, enabled, memberHasAgent, memberFirstProjectId, targetTimeoutMs, highlighter, finish, advance]);
+  }, [
+    tour,
+    owner,
+    component,
+    enabled,
+    memberHasAgent,
+    memberFirstProjectId,
+    targetTimeoutMs,
+    highlighter,
+    finish,
+    advance,
+    pause,
+    setTour,
+  ]);
 
-  const openRunResult = useCallback((run: WatchedRun) => {
-    notifications.hide(`product-tour-run-${run.runId}`);
-    setTour({
-      variant: 'a',
-      stepId: RUN_RESULT_STEP,
-      projectId: run.projectId,
-      runId: run.runId,
-    });
-    router.visit(companyProjectWorkflowRunPath(run.projectId, run.runId));
-  }, []);
+  const openRunResult = useCallback(
+    (run: WatchedRun) => {
+      notifications.hide(`product-tour-run-${run.runId}`);
+      // The toast usually fires on this very run page. Starting the step before the visit lands lets it
+      // open the Assets tab on the page that the visit then remounts back to Sessions.
+      router.visit(companyProjectWorkflowRunPath(run.projectId, run.runId), {
+        onSuccess: () => setTour({ variant: 'a', stepId: RUN_RESULT_STEP, projectId: run.projectId, runId: run.runId }),
+      });
+    },
+    [setTour],
+  );
 
   useEffect(() => {
     if (!watched) return;
@@ -380,14 +494,17 @@ export function ProductTourProvider({
       });
     }, pollIntervalMs);
     return () => window.clearInterval(timer);
-  }, [watched, pollIntervalMs, openRunResult]);
+  }, [watched, pollIntervalMs, openRunResult, setWatched]);
 
-  const api = useMemo<ProductTourApi>(() => ({ active: tour !== null, start, skip }), [tour, start, skip]);
+  const api = useMemo<ProductTourApi>(() => {
+    const paused = tour?.pausedAt ? { variant: tour.variant, ...stepPosition(tour.variant, tour.stepId) } : null;
+    return { active: tour !== null && !paused, paused, start, resume, dismiss };
+  }, [tour, start, resume, dismiss]);
 
   return <ProductTourContext.Provider value={api}>{children}</ProductTourContext.Provider>;
 }
 
-const INACTIVE: ProductTourApi = { active: false, start: () => {}, skip: () => {} };
+const INACTIVE: ProductTourApi = { active: false, paused: null, start: () => {}, resume: () => {}, dismiss: () => {} };
 
 /** The running tour, if any. Outside ProductTourProvider (a component test) nothing starts. */
 export function useProductTour(): ProductTourApi {

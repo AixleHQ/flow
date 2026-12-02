@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 
 import { router } from '@inertiajs/react';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Membership } from '@/types/generated';
@@ -203,7 +204,7 @@ describe('AppSidebar', () => {
 
   it('sends "Build with AI" to the current project\'s builder in project context', async () => {
     const user = userEvent.setup();
-    renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
+    renderWithAgent(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
 
     expect(screen.getByText('Tasks, boards, and workflows — from one prompt.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Build with AI/ }));
@@ -213,7 +214,7 @@ describe('AppSidebar', () => {
 
   it('sends "Build with AI" to the project list when no project is selected', async () => {
     const user = userEvent.setup();
-    renderAuthedPage(<AppSidebar context="company" projects={projects} />);
+    renderWithAgent(<AppSidebar context="company" projects={projects} />);
 
     await user.click(screen.getByRole('button', { name: /Build with AI/ }));
 
@@ -225,7 +226,7 @@ describe('AppSidebar', () => {
 
   it('keeps the builder reachable from the collapsed sidebar', async () => {
     const user = userEvent.setup();
-    renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
+    renderWithAgent(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
 
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
 
@@ -233,6 +234,19 @@ describe('AppSidebar', () => {
     await user.click(screen.getByRole('button', { name: 'AI Builder' }));
 
     expect(router.visit).toHaveBeenCalledWith('/company/projects/7/aixle_builder');
+  });
+
+  it('holds back "Build with AI" until an agent is connected, expanded and collapsed', async () => {
+    const user = userEvent.setup();
+    renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />);
+
+    expect(screen.getByRole('button', { name: /Build with AI/ })).toBeDisabled();
+    expect(screen.getByText('Connect an agent first')).toBeInTheDocument();
+    expect(screen.queryByText('Tasks, boards, and workflows — from one prompt.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+
+    expect(screen.getByRole('button', { name: 'AI Builder' })).toBeDisabled();
   });
 
   it('signs out through the user footer menu', async () => {
@@ -327,14 +341,33 @@ describe('AppSidebar', () => {
       expect(router.visit).toHaveBeenCalledWith(companyProjectsPath());
     });
 
+    it('continues a paused tour from the page it was paused on', async () => {
+      const user = userEvent.setup();
+      localStorage.setItem(
+        'product-tour',
+        JSON.stringify({
+          tour: { variant: 'a', stepId: 'a5', projectId: null, runId: null, pausedAt: '/templates/aixle/hello-flow' },
+          watched: null,
+        }),
+      );
+      renderWithTour(tourUser());
+
+      await user.click(screen.getByRole('button', { name: /Cassia Vega/ }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Continue product tour' }));
+
+      expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow');
+      localStorage.clear();
+    });
+
     it('is disabled and says why while no agent is connected', async () => {
       const user = userEvent.setup();
       renderWithTour(tourUser({ configuredAgents: [] }));
 
       await user.click(screen.getByRole('button', { name: /Cassia Vega/ }));
 
-      expect(await screen.findByRole('menuitem', { name: /Start product tour/ })).toBeDisabled();
-      expect(screen.getByText('Connect an agent first')).toBeInTheDocument();
+      const item = await screen.findByRole('menuitem', { name: /Start product tour/ });
+      expect(item).toBeDisabled();
+      expect(within(item).getByText('Connect an agent first')).toBeInTheDocument();
     });
 
     it('is disabled where the starter template is not in the catalog', async () => {
@@ -642,4 +675,10 @@ function buildUser() {
       },
     ],
   };
+}
+
+function renderWithAgent(ui: ReactElement) {
+  return renderAuthedPage(ui, {
+    props: { currentUser: { ...buildUser(), configuredAgents: ['claude_code' as const] } },
+  });
 }

@@ -293,12 +293,16 @@ function AgentSetupNudge({ collapsed }: { collapsed: boolean }) {
 
 // ─── AI Builder sidebar banner (AC11) ────────────────────────────────────────
 
+const AI_BUILDER_NEEDS_AGENT = 'Connect an agent first';
+
 interface AiBannerProps {
   collapsed: boolean;
   projectId?: string | null;
+  /** AI Builder runs on the member's own agent, so it waits until one is connected. */
+  needsAgent: boolean;
 }
 
-function AiBanner({ collapsed, projectId }: AiBannerProps) {
+function AiBanner({ collapsed, projectId, needsAgent }: AiBannerProps) {
   // The builder is project-scoped (its sessions, assets and tools all hang off a
   // project), so there is no company-level builder route to send a project-less
   // visitor to — company context routes to the project list to pick one first.
@@ -309,8 +313,17 @@ function AiBanner({ collapsed, projectId }: AiBannerProps) {
   if (collapsed) {
     return (
       <div className={classes.aiBannerCollapsed}>
-        <Tooltip label="AI Builder" position="right" withArrow>
-          <UnstyledButton onClick={handleClick} aria-label="AI Builder" className={classes.aiBannerIcon}>
+        <Tooltip
+          label={needsAgent ? `AI Builder: ${AI_BUILDER_NEEDS_AGENT.toLowerCase()}` : 'AI Builder'}
+          position="right"
+          withArrow
+        >
+          <UnstyledButton
+            onClick={handleClick}
+            aria-label="AI Builder"
+            className={classes.aiBannerIcon}
+            disabled={needsAgent}
+          >
             <IconWand size={16} />
           </UnstyledButton>
         </Tooltip>
@@ -321,11 +334,13 @@ function AiBanner({ collapsed, projectId }: AiBannerProps) {
   return (
     <div className={classes.aiBanner}>
       <div className={classes.aiBannerCard}>
-        <button type="button" onClick={handleClick} className={classes.aiBannerCta}>
+        <button type="button" onClick={handleClick} className={classes.aiBannerCta} disabled={needsAgent}>
           <IconSparkles size={13} />
           <span>Build with AI</span>
         </button>
-        <div className={classes.aiBannerCap}>Tasks, boards, and workflows — from one prompt.</div>
+        <div className={classes.aiBannerCap}>
+          {needsAgent ? AI_BUILDER_NEEDS_AGENT : 'Tasks, boards, and workflows — from one prompt.'}
+        </div>
       </div>
     </div>
   );
@@ -671,7 +686,7 @@ interface SidebarUserFooterProps {
   feedbackEnabled: boolean;
   dashboardViewer: boolean;
   /** Absent while the product tour is off; `blockedBy` says why it cannot start yet. */
-  productTour: { start: () => void; blockedBy: string | null } | null;
+  productTour: { start: () => void; blockedBy: string | null; resumable: boolean } | null;
 }
 
 function SidebarUserFooter({
@@ -721,7 +736,7 @@ function SidebarUserFooter({
               onClick={productTour.start}
               disabled={productTour.blockedBy !== null}
             >
-              Start product tour
+              {productTour.resumable ? 'Continue product tour' : 'Start product tour'}
               {productTour.blockedBy && <div className={classes.menuItemHint}>{productTour.blockedBy}</div>}
             </Menu.Item>
           )}
@@ -789,13 +804,15 @@ function SidebarContent({
   }, []);
 
   const productTourEnabled = useFeatureFlag('productTour');
-  const { start: startProductTour } = useProductTour();
+  const { start: startProductTour, resume: resumeProductTour, paused: pausedTour } = useProductTour();
   const tour = currentUser?.productTour ?? null;
+  const resumable = pausedTour?.variant === tour?.variant;
   const productTour =
     productTourEnabled && tour
       ? {
-          start: () => startProductTour(tour.variant),
+          start: resumable ? resumeProductTour : () => startProductTour(tour.variant),
           blockedBy: productTourBlocker(tour, currentUser?.configuredAgents.length ?? 0),
+          resumable,
         }
       : null;
   const toggleGroup = useCallback((label: string) => {
@@ -836,7 +853,11 @@ function SidebarContent({
 
       {currentUser?.needsAgentSetup && <AgentSetupNudge collapsed={collapsed} />}
 
-      <AiBanner collapsed={collapsed} projectId={projectId} />
+      <AiBanner
+        collapsed={collapsed}
+        projectId={projectId}
+        needsAgent={(currentUser?.configuredAgents.length ?? 0) === 0}
+      />
 
       <div className={`${classes.collapseRow} ${collapsed ? classes.collapseRowCollapsed : ''}`}>
         <ColorSchemeToggle className={classes.collapseBtn} tooltipPosition={collapsed ? 'right' : 'top'} />

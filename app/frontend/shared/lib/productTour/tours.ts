@@ -310,3 +310,9 @@ export function nextStepId(variant: TourVariant, step: TourStep, ctx: TourContex
 export function stepBody(step: TourStep, ctx: TourContext): string {
   return typeof step.body === 'function' ? step.body(ctx) : step.body;
 }
+
+/** Where `stepId` sits in its tour, counted from 1. */
+export function stepPosition(variant: TourVariant, stepId: string): { step: number; total: number } {
+  const steps = TOURS[variant];
+  return { step: steps.findIndex((step) => step.id === stepId) + 1, total: steps.length };
+}
