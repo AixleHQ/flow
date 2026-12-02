@@ -226,6 +226,7 @@ class InternalTools::SessionToolsTest < ActiveSupport::TestCase
     theirs = finished_with_log("secret plan\n", project: other_project)
     other = create(:user)
     create(:company_membership, user: other, company: @company, role: :employee)
+    other.update!(share_completed_sessions: false)
     private_one = finished_with_log("private\n", user: other)
 
     [ theirs, private_one ].each do |target|

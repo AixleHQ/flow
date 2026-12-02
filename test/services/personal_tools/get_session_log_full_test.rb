@@ -66,6 +66,7 @@ module PersonalTools
       foreign = create(:terminal_session, :agent_session, :collected, user: outsider, project: foreign_project)
       colleague = create(:user)
       create(:company_membership, user: colleague, company: @company, role: :employee)
+      colleague.update!(share_completed_sessions: false)
       private_one = finished_with_log("private\n", user: colleague)
 
       assert_raises(PersonalTools::Base::NotFoundError) { execute(foreign) }
