@@ -89,6 +89,15 @@ class WorkflowDuplicator
       []
     end
 
+    # A tracker is one external project of one project's connection: it stays only on a copy inside
+    # the same project (docs/design/session-trackers.md §5.1). Another project attaches its own.
+    def map_tracker_ids(ids)
+      return [] if ids.blank?
+      return ids if within_source_project?
+
+      []
+    end
+
     # Human-readable summary of what was NOT copied / needs setup. Returns nil
     # when nothing needs attention, so callers can conditionally surface it.
     def summary

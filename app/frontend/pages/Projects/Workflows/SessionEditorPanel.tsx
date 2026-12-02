@@ -21,6 +21,8 @@ import { ReferenceEditor, type ReferenceItem } from 'shared/components/Reference
 import { ToolPicker } from 'shared/components/ToolPicker';
 import { integrationLabel } from 'shared/lib/integrationLabel';
 import { type ToolGroup } from 'shared/lib/toolPicker';
+import { attachableTrackers, trackerLabel } from 'shared/lib/trackerLabel';
+import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 import { AGENT_SELECT_OPTIONS } from 'shared/ui/agentRuntimes';
 import { InfoHint } from 'shared/ui/InfoHint';
 
@@ -62,6 +64,7 @@ type SessionStep = Pick<
   | 'configItemIds'
   | 'awsOidcRoleIds'
   | 'integrationIds'
+  | 'trackerIds'
   | 'inputAssetSpecs'
   | 'outputAssetSpecs'
 >;
@@ -211,6 +214,8 @@ interface SessionEditorPanelProps {
   awsOidcRoles?: AwsOidcRolePicker[];
   /** The picker shows only when the project has integrations to offer. */
   integrations?: IntegrationPicker[];
+  /** The project's trackers; the picker shows only when it has an attached one. */
+  trackers?: TrackerOption[];
   agentModels?: AgentModelsEntry[];
   /** The runners the project can see, for the step's runner. The field shows only with external runners. */
   runners?: RunnerSummary[];
@@ -242,6 +247,7 @@ export function SessionEditorPanel({
   configItems,
   awsOidcRoles = [],
   integrations = [],
+  trackers = [],
   agentModels = [],
   runners = [],
   readOnly,
@@ -285,6 +291,7 @@ export function SessionEditorPanel({
 
   const toStringArr = (ids: number[]) => (Array.isArray(ids) ? ids : []).map(String);
   const toNumberArr = (vals: string[]) => (Array.isArray(vals) ? vals : []).map(Number);
+  const trackerChoices = attachableTrackers(trackers, step.trackerIds ?? []);
 
   const otherSessions = allSteps.filter((s) => s.id !== step.id);
   const dependencyOptions = otherSessions.map((s) => ({
@@ -621,6 +628,26 @@ export function SessionEditorPanel({
               searchable
               placeholder="None added"
               aria-label="Integrations"
+              styles={{
+                input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
+              }}
+            />
+          </div>
+        )}
+
+        {trackerChoices.length > 0 && (
+          <div className={classes.resGroup}>
+            <div className={classes.resType}>
+              Trackers <span className={classes.resTypeSub}>— what the tracker tools can work with</span>
+            </div>
+            <MultiSelect
+              data={trackerChoices.map((t) => ({ value: String(t.id), label: trackerLabel(t) }))}
+              value={toStringArr(step.trackerIds ?? [])}
+              onChange={(v) => onFieldChange('trackerIds', toNumberArr(v))}
+              disabled={readOnly}
+              searchable
+              placeholder="None added"
+              aria-label="Trackers"
               styles={{
                 input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
               }}

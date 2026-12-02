@@ -702,6 +702,7 @@ const BuilderPage = () => {
                       configItems={configItems}
                       awsOidcRoles={awsOidcRoles}
                       integrations={integrations}
+                      trackers={trackers ?? []}
                       agentModels={agentModels}
                       runners={runners}
                       readOnly={readOnly}
@@ -773,6 +774,7 @@ const BuilderPage = () => {
               configItems={configItems}
               awsOidcRoles={awsOidcRoles}
               integrations={integrations}
+              trackers={trackers ?? []}
               runners={runners}
               readOnly={readOnly}
               onWorkflowChange={updateWorkflowField}

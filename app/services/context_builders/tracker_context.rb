@@ -32,7 +32,7 @@ module ContextBuilders
         "",
         "This run was started because #{issue_label(issue)} in the `#{tracker['handle']}` tracker " \
         "#{EVENT_DESCRIPTIONS.fetch(tracker['event_type'], 'changed')}#{change_suffix}. The `tracker_*` tools act on " \
-        "this tracker unless you pass another `tracker`; read the issue in full with `tracker_get_issue`."
+        "this tracker unless you pass another `tracker` of this session; read the issue in full with `tracker_get_issue`."
       ]
       lines += [ "", "Comment:", "", "> #{tracker.dig('comment', 'text').to_s.gsub("\n", "\n> ")}" ] if tracker.dig("comment", "text").present?
       lines += [ "", files_note ]

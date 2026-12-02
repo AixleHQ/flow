@@ -1,7 +1,20 @@
 # Trackers chosen per session
 
-**Status:** design (task #296), round 2. Builds on [session-integrations.md](./session-integrations.md) (#295, implemented
+**Status:** implemented (task #296), from the design of round 2. Builds on [session-integrations.md](./session-integrations.md) (#295, implemented
 in #298) and [task-tracker-integrations.md](./task-tracker-integrations.md). It is implemented as **one task**; §8 gives the order.
+
+**Departures in the build (#296):**
+
+- The data migration (§7.2) also gives the trackers to a workflow that has `inherit_all_project_resources`: such a workflow
+  is served every tool of its project, the `tracker_*` tools among them, so it uses trackers today without a tool link.
+- A step session whose step has moved on to the session that restored it (a suspended one) is matched to its step run
+  through `metadata.step_run_id` by the migration, so it gets its workflow's set.
+- The builder's picker reuses the `trackers` prop the Triggers tab already had (extended with `externalProject`, `primary`,
+  `access`, `hostsRepository`); only the new-session form gets a `TrackerPicker` resource.
+- The context builder is `ContextBuilders::AvailableTrackers`: a `ContextBuilders::Trackers` class would shadow the
+  `::Trackers` namespace inside `ContextBuilders`.
+- `TenantScope.owned` has a `ProjectTracker` rule (the tenant validator of `TerminalSession#trackers` needs one).
+- Project move changes nothing: a tracker moves with its project, and links to a tracker the move detaches stay inert.
 
 ## 1. Why
 

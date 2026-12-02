@@ -193,7 +193,7 @@ export const TrackersContent = ({
     <Box>
       <PageHeader
         title="Trackers"
-        subtitle="Task trackers agents can read and write, and that can start workflows"
+        subtitle="Task trackers agents can read and write, and that can start workflows. A workflow, a step or a session reaches only the trackers attached to it."
         actions={addButton}
       />
 

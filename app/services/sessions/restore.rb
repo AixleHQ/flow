@@ -19,7 +19,8 @@ module Sessions
     DOWNLOAD_TIMEOUT = 20.minutes.to_i
     RESOURCES = {
       tool_ids: :tools, skill_ids: :skills, mcp_server_ids: :mcp_servers, input_asset_ids: :input_assets,
-      repository_ids: :repositories, config_item_ids: :config_items, integration_ids: :integrations
+      repository_ids: :repositories, config_item_ids: :config_items, integration_ids: :integrations,
+      tracker_ids: :trackers
     }.freeze
 
     # The new session's configuration: the suspended one's, without what has since gone.
@@ -46,6 +47,11 @@ module Sessions
       available_split(session, :integrations).first.map(&:id)
     end
 
+    # The same for trackers: a restored step's session keeps the set the suspended one had.
+    def self.tracker_ids_for(session)
+      available_split(session, :trackers).first.map(&:id)
+    end
+
     def self.available_split(session, association)
       restorable(session, association).partition { |record| available?(record) }
     end
@@ -64,6 +70,7 @@ module Sessions
       return false if record.respond_to?(:archived_at) && record.archived_at.present?
       return false if record.respond_to?(:deleted_at) && record.deleted_at.present?
       return false if record.is_a?(Integration) && !record.active?
+      return false if record.is_a?(ProjectTracker) && record.detached?
 
       true
     end

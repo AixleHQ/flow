@@ -5,7 +5,7 @@ module PersonalTools
     tool do
       display_name "Validate Workflow"
       description "Check a workflow before it runs: every step has instructions, linked agents, " \
-                  "tools, skills, MCP servers, assets, repositories, config items, AWS roles and integrations exist " \
+                  "tools, skills, MCP servers, assets, repositories, config items, AWS roles, integrations and trackers exist " \
                   "and are enabled in this project, dependencies form no cycle, every step allows " \
                   "non-interactive runs when a trigger launches the workflow unattended, every " \
                   "@ reference ({{asset:…}}, {{output:…}}, {{step:…}}, {{mcp:…}}, {{tool:…}}, {{skill:…}}, " \
@@ -27,7 +27,8 @@ module PersonalTools
       repository_ids: ->(project) { Repository.visible_for_project(project) },
       config_item_ids: ->(project) { ConfigItem.visible_for_project(project) },
       aws_oidc_role_ids: ->(project) { AwsOidcRole.for_project(project).where(integrations: { status: "active" }) },
-      integration_ids: ->(project) { TenantScope.owned(Integration, project: project).attachable.active }
+      integration_ids: ->(project) { TenantScope.owned(Integration, project: project).attachable.active },
+      tracker_ids: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached }
     }.freeze
 
     # The providers a tool's `requires_integration` can be met by from an attached integration.
@@ -49,6 +50,7 @@ module PersonalTools
         check_agent(project, step, errors, warnings)
         check_links(project, step, errors)
         check_integrations(project, workflow, step, warnings)
+        check_trackers(project, workflow, step, warnings)
         if unattended.any? && !step.allow_non_interactive
           errors << "Step '#{step.name}' must allow non-interactive runs — the workflow is launched " \
                     "unattended by #{unattended.to_sentence}"
@@ -107,6 +109,19 @@ module PersonalTools
         warnings << "Step '#{step.name}' uses tool #{tool.name}, which needs a #{tool.requires_integration.tr('_', ' ')} " \
                     "integration attached to the workflow or the step (list_integrations)"
       end
+    end
+
+    # The tracker_* tools work only with the trackers of the session's set
+    # (docs/design/session-trackers.md §5.1): warn when a step has the tools and no tracker is attached.
+    def check_trackers(project, workflow, step, warnings)
+      return if (workflow.base_tracker_ids + step.tracker_ids).any?
+
+      tools = TenantScope.owned(Tool, project: project)
+                         .where(source: "code", id: workflow.base_tool_ids + step.tool_ids, requires_integration: Trackers::CAPABILITY)
+      return unless tools.exists?
+
+      warnings << "Step '#{step.name}' has tracker tools, but no tracker is attached to the workflow or the step " \
+                  "(list_trackers): the tools would find no tracker"
     end
 
     def cycle?(steps)

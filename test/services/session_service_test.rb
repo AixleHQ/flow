@@ -637,6 +637,61 @@ class SessionServiceTest < ActiveSupport::TestCase
     restore_checkpoint_storage
   end
 
+  def create_project_tracker(**attributes)
+    integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+    create(:project_tracker, integration: integration, project: @project, **attributes)
+  end
+
+  test "a workflow step's session gets the workflow's and the step's trackers and the tracker that started the run" do
+    mock_temporal_start
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    base = create_project_tracker
+    on_step = create_project_tracker
+    origin = create_project_tracker
+    create_project_tracker
+    workflow = create(:workflow, scope: @project)
+    workflow.merge_config!("base_tracker_ids" => [ base.id ])
+    step = create(:step, workflow: workflow)
+    step.update!(tracker_ids: [ on_step.id ])
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user,
+                                shared_context: { "tracker" => { "project_tracker_id" => origin.id } })
+    step_run = create(:step_run, workflow_run: run, step: step)
+
+    built = SessionService.build_for_workflow_step(step_run: step_run)
+
+    assert_equal [ base.id, on_step.id, origin.id ].sort, built.tracker_ids.sort
+  end
+
+  test "a workflow step's session has no tracker when none is attached, whatever the project has" do
+    mock_temporal_start
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    create_project_tracker(primary: true)
+    workflow = create(:workflow, scope: @project)
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user)
+    step_run = create(:step_run, workflow_run: run, step: create(:step, workflow: workflow))
+
+    assert_empty SessionService.build_for_workflow_step(step_run: step_run).tracker_ids
+  end
+
+  test "restoring a step keeps the suspended session's trackers, whatever the workflow links since" do
+    use_checkpoint_storage
+    mock_temporal_start
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    kept = create_project_tracker
+    later = create_project_tracker
+    gone = create_project_tracker
+    origin, step_run = suspended_step
+    origin.trackers = [ kept, gone ]
+    step_run.workflow_run.workflow.merge_config!("base_tracker_ids" => [ kept.id, later.id ])
+    gone.detach!
+
+    restored = SessionService.restore(session: origin, user: @user)
+
+    assert_equal [ kept.id ], restored.tracker_ids
+  ensure
+    restore_checkpoint_storage
+  end
+
   test "a step its run no longer waits on cannot be restored" do
     use_checkpoint_storage
     origin, step_run = suspended_step

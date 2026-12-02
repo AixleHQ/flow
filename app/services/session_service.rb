@@ -41,7 +41,7 @@ class SessionService
         metadata: metadata.presence,
         **params.slice(:mode, :initial_prompt, :requested_model, :reasoning_effort, :session_config,
                        :tool_ids, :skill_ids, :mcp_server_ids, :input_asset_ids, :repository_ids,
-                       :config_item_ids, :integration_ids, :runner_id, :restored_from_session_id)
+                       :config_item_ids, :integration_ids, :tracker_ids, :runner_id, :restored_from_session_id)
       )
 
       return session if refuse_runner_pick(session, params)
@@ -91,6 +91,7 @@ class SessionService
           built.update!(restored_from_session: origin)
           # The step's links may have changed while the session was suspended; its set did not.
           built.integrations = scoped_integrations(Sessions::Restore.integration_ids_for(origin), built)
+          built.trackers = scoped_trackers(Sessions::Restore.tracker_ids_for(origin), built)
           step_run.update!(state: :running)
         end
       end
@@ -417,6 +418,7 @@ class SessionService
       session.repositories = scoped_resources(Repository, config[:repository_ids], session) if config[:repository_ids].present?
       session.input_assets = scoped_resources(Asset, config[:input_asset_ids], session) if config[:input_asset_ids].present?
       session.integrations = scoped_integrations(config[:integration_ids], session) if config[:integration_ids].present?
+      session.trackers = scoped_trackers(config[:tracker_ids], session) if config[:tracker_ids].present?
     end
 
     # An interactive or API session starts with the integrations it was given. What its
@@ -429,6 +431,13 @@ class SessionService
     # Ownership, not what a picker offers: a company-wide integration stays attachable.
     def scoped_integrations(ids, session)
       TenantScope.owned(Integration, project: session.project, company: SessionCompany.company_for(session)).where(id: ids)
+    end
+
+    # Ownership, not status: the tracker that started a run stays in its set after a detach, and the
+    # tools then refuse it as not usable (docs/design/session-trackers.md §7.3). A session without
+    # a project has no trackers.
+    def scoped_trackers(ids, session)
+      TenantScope.owned(ProjectTracker, project: session.project).where(id: ids)
     end
 
     # Resources resolve against the session's PROJECT company; project-less

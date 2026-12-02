@@ -111,5 +111,32 @@ module PersonalTools
       assert(report["errors"].any? { |e| e.include?(%("Report" reads summary.md from "Collect", which does not run before it)) })
       assert(report["warnings"].any? { |e| e.include?("{{artifact_name}}") })
     end
+
+    test "warns when a step has tracker tools and no tracker is attached, and not once one is" do
+      integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+      tracker = create(:project_tracker, integration: integration, project: @project)
+      tool = Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
+      step = create(:step, workflow: @workflow, name: "Triage", instructions: "Read the issue",
+                           agent: create(:agent, scope: @project), tool_ids: [ tool.id ])
+
+      assert validate["warnings"].any? { |w| w.include?("Step 'Triage' has tracker tools") }
+
+      step.update!(tracker_ids: [ tracker.id ])
+
+      assert validate["warnings"].none? { |w| w.include?("tracker tools") }
+      assert_empty validate["errors"]
+    end
+
+    test "reports a tracker that is detached or not in this project" do
+      integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+      tracker = create(:project_tracker, integration: integration, project: @project)
+      step = create(:step, workflow: @workflow, name: "Triage", instructions: "Run", agent: create(:agent, scope: @project),
+                           tracker_ids: [ tracker.id ])
+      tracker.detach!
+
+      assert_includes validate["errors"],
+                      "Step 'Triage' links tracker #{tracker.id}, which is missing, disabled or not in this project"
+      assert_equal [ tracker.id ], step.reload.tracker_ids
+    end
   end
 end

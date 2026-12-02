@@ -142,12 +142,13 @@ class Step < ApplicationRecord
   STEP_RESOURCES = {
     tool_ids: :tools, skill_ids: :skills, mcp_server_ids: :mcp_servers,
     asset_ids: :assets, repository_ids: :repositories, aws_oidc_role_ids: :aws_oidc_roles,
-    integration_ids: :integrations
+    integration_ids: :integrations, tracker_ids: :trackers
   }.freeze
 
   def resource_ids_belong_to_project
     if workflow&.scope_type == "System"
       errors.add(:integration_ids, "cannot be set on a system workflow") if resource_list_changed?(:integration_ids) && self[:integration_ids].present?
+      errors.add(:tracker_ids, "cannot be set on a system workflow") if resource_list_changed?(:tracker_ids) && self[:tracker_ids].present?
       return
     end
     return unless workflow&.scope_type == "Project"
@@ -161,7 +162,7 @@ class Step < ApplicationRecord
     STEP_RESOURCES.each do |list, kind|
       next unless resource_list_changed?(list)
 
-      validate_owned_ids(workflow.scope, kind, list, linked_ids(list), self[list], lenient: kind != :integrations)
+      validate_owned_ids(workflow.scope, kind, list, linked_ids(list), self[list], lenient: !ProjectOwnedReferences::STRICT_KINDS.include?(kind))
     end
   end
 

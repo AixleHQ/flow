@@ -144,6 +144,43 @@ class Tools::ContextTest < ActiveSupport::TestCase
     assert_nil Tools::Context.for_session(session.reload).attach_message(:coder)
   end
 
+  def create_usable_tracker
+    integration = create(:integration, :azure_devops, :active, company: @company, project: @project, connected_by: @user)
+    create(:project_tracker, integration: integration, project: @project)
+  end
+
+  test "with a session, the tracker capability needs a usable tracker in the session's own set" do
+    tracker = create_usable_tracker
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+
+    assert_not Tools::Context.for_session(session).connected?(Trackers::CAPABILITY)
+    assert Tools::Context.for_project(@project).connected?(Trackers::CAPABILITY)
+
+    session.trackers << tracker
+    assert Tools::Context.for_session(session.reload).connected?(Trackers::CAPABILITY)
+
+    tracker.detach!
+    assert_not Tools::Context.for_session(session.reload).connected?(Trackers::CAPABILITY)
+  end
+
+  test "attach_message for a tracker tool says to attach one when the project has a usable tracker the session lacks" do
+    tracker = create_usable_tracker
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+
+    assert_equal "No tracker is attached to this session. Attach one to the workflow, the step or the session.",
+                 Tools::Context.for_session(session).attach_message(:tracker)
+    assert_nil Tools::Context.for_project(@project).attach_message(:tracker)
+
+    session.trackers << tracker
+    assert_nil Tools::Context.for_session(session.reload).attach_message(:tracker)
+  end
+
+  test "attach_message for a tracker tool is nil when the project has no usable tracker" do
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+
+    assert_nil Tools::Context.for_session(session).attach_message(:tracker)
+  end
+
   test "no company yields an empty provider set without querying" do
     ctx = Tools::Context.new(project: nil, company: nil)
 

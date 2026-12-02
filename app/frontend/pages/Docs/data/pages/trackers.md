@@ -64,8 +64,8 @@ one.
 ### Primary
 
 The primary tracker is where an agent's call goes when it names no tracker and
-nothing else decides — most often, where new issues are filed. A project has at
-most one. **Make primary** on another row moves it. Detaching the primary
+nothing else decides — most often, where new issues are filed — as long as the
+session has it attached. A project has at most one. **Make primary** on another row moves it. Detaching the primary
 leaves the project without one until you choose another.
 
 ### Read-only
@@ -378,7 +378,7 @@ attach the tools a step needs.
 
 | Tool | Does |
 | --- | --- |
-| `tracker_list` | Lists the project's trackers: handle, provider, primary, access, whether each is usable, and which one started this run |
+| `tracker_list` | Lists the trackers attached to the session: handle, provider, primary, access, whether each is usable, which one started this run, and which one is the default |
 | `tracker_describe` | A tracker's statuses with a portable category (todo, in_progress, done, canceled), its issue types and the extra fields that can be set |
 | `tracker_search_issues` | Searches issues by text, status, type, assignee, labels or ids, paginated; Jira also takes JQL in `native_query`, GitHub Projects its project filter syntax, and YouTrack its query language |
 | `tracker_get_issue` | Reads one issue in full, by id, key or URL |
@@ -406,9 +406,35 @@ YouTrack it takes a value of the project's State field, and assignees are
 logins, names or emails of the people its Assignee field offers. The provider
 pages have the rest.
 
+### Which trackers a session may use
+
+A session works only with the trackers **attached** to it, the same way it works only
+with the integrations attached to it. The `tracker_*` tools and `tracker_list` see no
+other tracker of the project. For a workflow step, the set is the workflow's **Trackers**
+list (on its **Base resources** tab) plus the step's own **Trackers** list, and the
+tracker that started the run. A new session picks its trackers in the form, which
+preselects the project's primary tracker only. `inherit_all_project_resources` does not
+add trackers: a tracker is access to an external account, so each one is attached by hand.
+
+- A call that names a tracker outside the session's set fails with "not attached to this
+  session", and `tracker_list` shows what is attached.
+- A run started by a tracker event keeps its tracker: it is in the set without being
+  attached, and the tools act on it unless the call names another.
+- A tracker connected after this feature was released is in no existing workflow until
+  someone attaches it.
+- A read-only tracker stays read-only when attached: the access belongs to the tracker,
+  not to the attachment.
+- A tracker on GitHub, GitLab or Azure Boards and a repository on the same host are
+  separate attachments. Attaching one does not attach the other.
+- Over the API, `POST /api/v1/terminal_sessions` takes `tracker_ids`; **a session created
+  without it has no trackers**, so clients that start sessions with tracker tools must send
+  it. Over MCP, `list_trackers` lists what can be attached, and the workflow and step tools
+  take `base_tracker_ids` and `tracker_ids`.
+
 ### Which tracker a call acts on
 
-Every tool takes an optional `tracker`. The tracker is chosen in this order:
+Every tool takes an optional `tracker`, a tracker of the session's set. The tracker is
+chosen in this order:
 
 1. The `tracker` the call names — a handle or an id.
 2. The tracker that started the run. If it is no longer usable, the call fails
@@ -417,11 +443,12 @@ Every tool takes an optional `tracker`. The tracker is chosen in this order:
    to: a Jira, Linear or YouTrack key such as `APP-12`, a GitHub `owner/repo#12`,
    a GitLab `group/project#12`, or the issue's URL. A GitHub reference names only the organization, so it decides
    only when the project has one tracker on that organization.
-4. The primary tracker; when no usable tracker is primary, the only usable one.
+4. The primary tracker, when it is in the session's set and usable; otherwise the only
+   usable tracker of the set. The project's primary is never used when it is not in the set.
 5. Otherwise the call fails and names the handles to choose from.
 
 A detached tracker is never chosen. A write to a read-only tracker is refused,
-and the error names the primary tracker when that is a different one.
+and the error names the primary tracker when that is in the session's set.
 
 ### Who a write is attributed to
 

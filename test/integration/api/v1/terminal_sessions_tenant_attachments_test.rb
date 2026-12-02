@@ -61,6 +61,39 @@ module Api
         assert_refused(tool_ids: [ create(:tool, scope: @foreign_project).id ])
       end
 
+      def create_project_tracker(project)
+        create(:project_tracker, integration: create(:integration, :azure_devops, :active,
+                                                     company: project.company, project: project))
+      end
+
+      test "refuses another company's tracker" do
+        assert_refused(tracker_ids: [ create_project_tracker(@foreign_project).id ])
+      end
+
+      test "refuses a detached tracker" do
+        tracker = create_project_tracker(@project)
+        tracker.detach!
+
+        assert_no_difference -> { TerminalSession.count } do
+          post_new_session(tracker_ids: [ tracker.id ])
+        end
+        assert_response :unprocessable_entity
+        assert_match(/detached/, response.parsed_body["errors"].join)
+      end
+
+      test "gives the session the project's trackers it names, and none when it names none" do
+        tracker = create_project_tracker(@project)
+        create_project_tracker(@project)
+
+        post_new_session(tracker_ids: [ tracker.id ])
+        assert_response :created
+        assert_equal [ tracker.id ], TerminalSession.find(response.parsed_body["id"]).tracker_ids
+
+        post_new_session
+        assert_response :created
+        assert_empty TerminalSession.find(response.parsed_body["id"]).tracker_ids
+      end
+
       test "accepts the project's own resources, the company's assets and platform tools" do
         repo = create(:repository, scope: @project, integration: create(:integration, company: @company))
         server = create(:mcp_server, scope: @project)

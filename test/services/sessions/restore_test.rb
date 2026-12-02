@@ -150,5 +150,27 @@ module Sessions
 
       assert_equal "claude", Restore.launch_command(plain, @adapter, mode: "interactive", model: nil, effort: nil)
     end
+
+    test "the trackers of the set are carried over" do
+      tracker = create(:project_tracker, integration: create(:integration, :azure_devops, :active,
+                                                             company: @project.company, project: @project))
+      @origin.trackers << tracker
+
+      assert_equal [ tracker.id ], Restore.params_for(@origin)[:tracker_ids]
+      assert_equal [ tracker.id ], Restore.tracker_ids_for(@origin)
+    end
+
+    test "a tracker detached since is listed in the notice, not dropped silently" do
+      tracker = create(:project_tracker, name: "Customer Platform",
+                                         integration: create(:integration, :azure_devops, :active,
+                                                             company: @project.company, project: @project))
+      @origin.trackers << tracker
+      tracker.detach!
+
+      params = Restore.params_for(@origin)
+
+      assert_empty params[:tracker_ids]
+      assert_match(/"Customer Platform" is no longer available/, params[:metadata]["restore"]["notes"].join)
+    end
   end
 end
