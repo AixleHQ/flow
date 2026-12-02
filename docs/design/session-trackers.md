@@ -122,7 +122,7 @@ Same places and same shape as §5.1 of #295:
 - **Personal MCP (Aixle Builder):** `create_workflow`, `update_workflow`, `create_workflow_step`, `update_workflow_step`,
   `get_workflow`, `validate_workflow` take and return `tracker_ids`; a new `list_trackers` personal tool (sibling of
   `list_integrations`) returns id, handle, name, provider, external project, primary, access, status.
-  `validate_workflow` warns when a step has `tracker_*` tools but the workflow has no tracker in its set and no tracker trigger.
+  `validate_workflow` warns when a step has `tracker_*` tools but the workflow has no tracker in its set.
 - **Interactive and API sessions:** `SessionService.create_and_start` and `Api::V1::TerminalSessionsController` accept
   `tracker_ids`. **Omitted means none**, as for integrations. `NewPage.tsx`, `NewSessionDrawer.tsx` get the picker, which
   preselects the project's **primary** tracker only (see §9, decision 6). `RunWorkflowDrawer.tsx` shows the workflow's set read-only.
@@ -215,38 +215,32 @@ A trigger binding for tracker X on workflow W does not need X in W's list: the r
 
 ## 7. Existing workflows and sessions
 
-Same shape as §7 of #295: no fallback in the gates, one idempotent backfill service, a data migration with its own SQL, and a
-second run after the rollout.
+Same shape as §7 of #295: no fallback in the gates and a data migration with its own SQL, run once at the deploy.
 
 ### 7.1 What "the trackers they use today" means
 
 Today a session reaches every non-detached tracker of its project, provided it has tracker tools. So a workflow that
-uses trackers keeps **every attached tracker of its project**. A workflow *uses* trackers when either holds:
+uses trackers keeps **every attached tracker of its project**. A workflow *uses* trackers when a `tracker_*` tool is attached
+to its base list or to any of its steps (the state #290's migration left for every workflow that had tracker tools).
 
-- a `tracker_*` tool is attached to the workflow base list or to any of its steps (the state #290's migration left for every
-  workflow that had tracker tools), or
-- it has a trigger binding whose `event_type` starts with `TriggerBinding::TRACKER_EVENT_PREFIX`, enabled or not.
+A trigger binding does not count. A workflow without tracker tools cannot use a tracker, and a run started by a tracker event
+gets its origin tracker anyway (§6.5). A person narrows a workflow afterwards. A workflow with no tracker tool gets nothing.
 
-Narrowing a workflow to the tracker of its binding would change what it can do today, so the backfill does not do it. A person
-narrows it afterwards. A workflow that uses no tracker tool gets nothing.
+### 7.2 Data migration
 
-### 7.2 Backfill
-
-`Trackers::Backfill` (plain Ruby in `app/services/trackers/`, sibling of `Integrations::Backfill`), run by `lib/tasks/trackers.rake`
-(`trackers:backfill_workflows`, `trackers:backfill_sessions SINCE=<time>`), and a **data migration** that carries its own SQL
-(loads no app class, like `BackfillSessionIntegrations`). It has no automated test and is checked by hand (§9). The service is tested.
+One **data migration** that carries its own SQL and loads no app class (like `BackfillSessionIntegrations`). It runs once, at the
+deploy. There is no `Trackers::Backfill` service, no `trackers:*` rake task and no second run after the rollout: the integrations
+equivalents are being removed as dead code in #317. The migration has no automated test and is checked by hand (§11).
 
 - **Workflows:** for every project workflow that uses trackers (§7.1), add a `workflow_resource_links` row for every
   `project_trackers` row of its project with `status <> 'detached'` (active and error), not already linked. Steps are not touched.
 - **Sessions in scope:** `TerminalSession.not_ended` plus `suspended` (the states `not_started`, `queued`, `running`, `ready`,
   `finishing`, `suspended`), as for integrations. Others get nothing.
-  - workflow sessions: the workflow's set (as backfilled) plus the step's, plus the origin tracker of the run;
+  - workflow sessions: the workflow's set (as migrated) plus the step's, plus the origin tracker of the run;
   - standalone sessions that have a `tracker_*` tool attached (`session_tools`): every non-detached tracker of the project;
   - a session with no tracker tool gets nothing.
-- **Sessions created during the rollout:** `trackers:backfill_sessions SINCE=<release start>` runs again after the rollout,
-  giving every session since then that has no `session_trackers` row the set above. Accepted, as in #295: a session new code
-  created with an explicitly empty set could receive one; the window is minutes.
-- Idempotent: an existing link or row is not added again. Prints one summary line.
+- **Sessions that old code starts during the rollout** get no trackers. Accepted: the window is minutes.
+- Idempotent: an existing link or row is not added again.
 
 ### 7.3 Lifecycle after the cut
 
@@ -265,7 +259,7 @@ narrows it afterwards. A workflow that uses no tracker tool gets nothing.
 
 ### 7.4 Rollback
 
-The data from migration and backfill is inert until the gate changes. Reverting the gate and resolver step (§8, step 5)
+The data from the migration is inert until the gate changes. Reverting the gate and resolver step (§8, step 5)
 restores the project-wide behaviour.
 
 ## 8. Order inside the task
@@ -274,7 +268,7 @@ restores the project-wide behaviour.
 2. **Resolver and session build:** `resolve_tracker_ids` (+ breakdown), origin tracker, removal of the tracker part of
    `origin_integration_ids`, `SessionService` attach, params for standalone and API sessions (omitted = none).
 3. **Attaching end to end:** builder UI, personal MCP, new-session form, `Sessions::Restore`, versions, templates, duplicator, project move.
-4. **Backfill:** `Trackers::Backfill`, data migration, rake tasks, release checklist. Nothing reads the set yet.
+4. **Data migration:** the one migration of §7.2, release checklist. Nothing reads the set yet.
 5. **Gates and tools (the switch):** session-aware `connected_providers` / `attach_message`, `TargetResolver` over the set,
    `tracker_list`, `writable_tracker!` hint. After 3 and 4.
 6. **Agent context:** `ContextBuilders::Trackers`.
@@ -296,13 +290,15 @@ restores the project-wide behaviour.
 8. **Read-only is a property of the tracker, not of the attachment.** Source: `ProjectTracker#access`; a flag per attachment is not asked for.
 9. **Repositories and trackers are separate attachments** in both directions (§6.4). Source: #295 decision 1 (repositories
    already entitle their host's integration; trackers did not go through them) and the task's wording.
-10. **Existing workflows keep every attached tracker of the project if they use trackers** (§7.1). Source: task point 4 and #295 §7 ("what it gets today").
-11. **One implementation task.** Source: the change is the same shape as #298 and §8 orders the risk.
+10. **Existing workflows keep every attached tracker of the project if a `tracker_*` tool is attached to them** (§7.1); trigger bindings do not count. Source: task point 4, #295 §7, Alex's decision on round 2.
+11. **The migration runs once; no service, no rake tasks, no second run.** Source: Alex's decision on round 2; #317.
+12. **One implementation task.** Source: the change is the same shape as #298 and §8 orders the risk.
 
 ## 10. Deferred
 
 - A per-attachment read-only flag, and a per-run override of the set (as #295).
 - Narrowing existing workflows to the tracker of their binding (a person does it).
+- A second backfill run for sessions started by old code during the rollout.
 - Attaching a tracker automatically when a trigger binding is created for it (the origin rule already covers the run).
 - Naming the tracker set in triggers (a binding already names one tracker).
 
@@ -324,11 +320,8 @@ Conventions: `test/models`, `test/services`, `test/integration`, factories `:pro
   `attach_message`. Update `terminal_session_available_tools_test.rb`: a tracker-triggered run is served the tracker tools only if attached,
   and the origin tracker is in `session.trackers`.
 - **Session build and restore:** `SessionService` attach; `Sessions::Restore` keeps the set and lists a detached tracker in the notice.
-- **Backfill service (`Trackers::Backfill`):** a workflow with a tracker tool on a step, one with only a tracker trigger binding, one
-  with neither; two trackers, one detached; idempotent; every `not_ended` state and `suspended` get rows, `finished`, `failed`,
-  `cancelled`, `restored` none; standalone with and without a tracker tool; `SINCE` skips sessions that already have rows.
 - **Data migration:** no automated test. Checked by hand on staging and locally: set up a workflow with a tracker tool and two
-  trackers, a workflow with a tracker trigger only, a workflow with neither, a running and a suspended session; after it, each
+  trackers (one detached), a workflow with a tracker trigger only (gets nothing, still runs on its origin tracker), a workflow with neither, a standalone session with and without a tracker tool, a finished session (gets nothing), a rerun of the migration (no duplicates), a running and a suspended session; after it, each
   has the expected set, a run of the first still calls `tracker_get_issue` on either tracker, and the suspended one restored keeps its set.
 - **Requests (`test/integration`):** workflow aggregates, steps and terminal sessions API accept and return `tracker_ids`; a foreign
   or detached tracker is a 422; omitted `tracker_ids` gives no trackers.
@@ -337,7 +330,7 @@ Conventions: `test/models`, `test/services`, `test/integration`, factories `:pro
 
 ## 12. Edge cases and risks
 
-- **Prompts and skills that call `tracker_*` in a workflow with no tracker attached** fail after the switch. The backfill covers
+- **Prompts and skills that call `tracker_*` in a workflow with no tracker attached** fail after the switch. The migration covers
   every existing workflow that has the tools; `validate_workflow` warns for new ones.
 - **A tracker added after the deploy is invisible to existing workflows** (§7.3). Mitigated by the notice on the Trackers page and the CHANGELOG.
 - **Empty set with tools attached:** the tools are not served and, if called, return `no_tracker`. The agent context says so in the "Available Trackers" section.
@@ -346,6 +339,6 @@ Conventions: `test/models`, `test/services`, `test/integration`, factories `:pro
 - **Provisioning creates several trackers for one Azure connection:** each is attached or not on its own; attaching one of them
   gives no access to its siblings.
 - **Gate cost:** `session.trackers` is one query memoised on `Tools::Context` with the provider set, as in #295.
-- **Migration size:** the backfill inserts one row per (workflow using trackers × tracker); both numbers are small per project.
+- **Migration size:** the migration inserts one row per (workflow using trackers × tracker); both numbers are small per project.
 - **Two code paths for the set:** `Workflow#base_tracker_ids` and the origin are merged only in the resolver; nothing else
   may compute the set.
