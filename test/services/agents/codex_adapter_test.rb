@@ -763,6 +763,19 @@ module Agents
       assert_includes toml, 'url = "https://mcp.example.com"'
     end
 
+    test "mcp_config keeps aixle-tools out of tool search and leaves other servers alone" do
+      aixle = OpenStruct.new(name: "aixle-tools", transport: "streamable-http",
+                             url: "https://flow.example.com/mcp", headers: {})
+      other = OpenStruct.new(name: "ctx", transport: "streamable-http",
+                             url: "https://mcp.example.com", headers: {})
+
+      toml = @adapter.mcp_config([ aixle, other ])["/home/codex/.codex/config.toml"]
+      aixle_section, other_section = toml.split("\n\n")
+
+      assert_includes aixle_section, 'omit_tools_from = ["deferred"]'
+      refute_includes other_section, "omit_tools_from"
+    end
+
     test "mcp_config emits the baked Playwright browsers path for stdio servers (task #340)" do
       # Codex does not forward the container environment to STDIO MCP servers, so the
       # browsers path must be written into config.toml explicitly or the Playwright

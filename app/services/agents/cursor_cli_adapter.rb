@@ -287,8 +287,12 @@ module Agents
       %w[cursor.sh cursor.com]
     end
 
+    # CURSOR_CLI_DPOP_LOGIN=0 overrides the server flag (`cli_dpop_login`, 2026.11.22+) that
+    # binds a login to a key kept in auth.json and rotates the refresh token on every use:
+    # #extract_credentials keeps only the tokens, so the key would not leave the login
+    # container and #perform_refresh! could not sign a refresh.
     def default_env_vars(session, callbacks:)
-      otlp_hook_env(session, callbacks[:otel])
+      { "CURSOR_CLI_DPOP_LOGIN" => "0" }.merge(otlp_hook_env(session, callbacks[:otel]))
     end
 
     # Log files to collect from container after session ends

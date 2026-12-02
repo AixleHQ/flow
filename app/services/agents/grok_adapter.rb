@@ -789,6 +789,9 @@ module Agents
     #   * auto-update off — the image pins the CLI version; a self-update inside a
     #     container would drift from it and be lost on the next start anyway.
     #   * telemetry off — nothing about a customer's session goes to xAI analytics.
+    #   * key-bound login off — 1.0.94+ can bind a login to a key on this machine when a
+    #     server flag says so (`grok_build_login_dpop_sign_in`). The key stays in the login
+    #     container, so neither a session container nor #refresh_entry could refresh it.
     def generate_config_toml(workflow_config)
       model = workflow_config[:model]
       toml = +""
@@ -804,6 +807,8 @@ module Agents
 
         [features]
         telemetry = false
+        login_dpop = false
+        login_dpop_upgrade = false
 
       TOML
       toml << "[models]\ndefault = #{toml_string(model)}\n" if model.present?
