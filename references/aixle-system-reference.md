@@ -88,6 +88,7 @@ Unknown config keys are rejected.
 | `tool_ids`, `skill_ids`, `mcp_server_ids` | capabilities for this step |
 | `asset_ids` | files for this step |
 | `repository_ids` | repositories cloned for this step |
+| `runner_id` | the runner this step runs on; empty means the run's runner: the launch pick, else the workflow's, else hosted |
 | `config_item_ids` | secrets/variables this step may read |
 | `aws_oidc_role_ids` | AWS roles this step may assume (the project's `aws_oidc` integration) |
 | `integration_ids` | Coder, Slack, Teams and Azure DevOps integrations this step may act through, added to the workflow's `base_integration_ids` |
