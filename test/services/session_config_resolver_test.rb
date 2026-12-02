@@ -611,7 +611,8 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
   end
 
   test "an origin tracker of another project is not in the set" do
-    foreign = create_project_tracker(create(:project, company: create(:company)))
+    other_company = create(:company)
+    foreign = create_project_tracker(create(:project, company: other_company, owner: create(:user, company: other_company)))
     session = build_workflow_session(run_shared_context: { "tracker" => { "project_tracker_id" => foreign.id } })
 
     assert_empty SessionConfigResolver.resolve(session)[:tracker_ids]

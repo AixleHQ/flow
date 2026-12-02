@@ -34,7 +34,7 @@ module ContextBuilders
       rows = [ "## Available Trackers", "", "| Handle | Provider | Project | Access | Default |", "|---|---|---|---|---|" ]
       listed.each do |tracker|
         rows << "| #{cell(tracker.handle)} | #{tracker.provider} | #{cell(tracker.external_scope_id)} | " \
-                "#{tracker.access.to_s.tr('_', '-')} | #{tracker == default ? 'yes' : ''} |"
+                "#{tracker.access} | #{tracker == default ? 'yes' : ''} |"
       end
       rows << ""
       rows << "Pass the **handle** as `tracker` to the tracker_* tools."

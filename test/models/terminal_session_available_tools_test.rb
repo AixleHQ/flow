@@ -156,14 +156,15 @@ class TerminalSessionAvailableToolsTest < ActiveSupport::TestCase
     tracker = create(:project_tracker, :primary, integration: integration)
     session = create(:terminal_session, :agent_session, user: @user, project: @project)
     attach(session, "tracker_get_issue")
+    tool = Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
 
-    refute_includes session.reload.available_tools.map(&:name), "tracker_get_issue"
+    assert_not tool.available?(Tools::Context.for_session(session.reload))
 
     session.trackers << tracker
-    assert_includes session.reload.available_tools.map(&:name), "tracker_get_issue"
+    assert tool.available?(Tools::Context.for_session(session.reload))
 
     tracker.detach!
-    refute_includes session.reload.available_tools.map(&:name), "tracker_get_issue"
+    assert_not tool.available?(Tools::Context.for_session(session.reload))
   end
 
   test "a run a tracker event started gets no tracker tool unless it is attached" do

@@ -31,7 +31,7 @@ class ContextBuilders::AvailableTrackersTest < ActiveSupport::TestCase
     assert_equal "available-trackers", section.tag
     assert_includes section.content, "| Handle | Provider | Project | Access | Default |"
     assert_includes section.content, "| boards | azure_devops | #{boards.external_scope_id} | read_write | yes |"
-    assert_includes section.content, "| legacy | azure_devops | #{legacy.external_scope_id} | read-only |  |"
+    assert_includes section.content, "| legacy | azure_devops | #{legacy.external_scope_id} | read_only |  |"
     assert_includes section.content, "Pass the **handle** as `tracker`"
   end
 

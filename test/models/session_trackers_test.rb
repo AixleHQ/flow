@@ -13,6 +13,11 @@ class SessionTrackersTest < ActiveSupport::TestCase
     @tracker = create_tracker(@project, primary: true)
   end
 
+  def foreign_project
+    other = create(:company)
+    create(:project, company: other, owner: create(:user, company: other))
+  end
+
   def create_tracker(project, **attributes)
     integration = create(:integration, :azure_devops, :active, company: project.company, project: project)
     create(:project_tracker, integration: integration, project: project, **attributes)
@@ -29,7 +34,7 @@ class SessionTrackersTest < ActiveSupport::TestCase
 
   test "a tracker of another project or another company is refused on a workflow and a step" do
     sibling = create_tracker(create(:project, company: @company, owner: @user))
-    elsewhere = create_tracker(create(:project, company: create(:company)))
+    elsewhere = create_tracker(foreign_project)
 
     [ sibling, elsewhere ].each do |tracker|
       assert_raises(ActiveRecord::RecordInvalid) { @workflow.merge_config!("base_tracker_ids" => [ tracker.id ]) }
@@ -83,7 +88,7 @@ class SessionTrackersTest < ActiveSupport::TestCase
     session.trackers = [ @tracker ]
     assert session.valid?
 
-    session.trackers = [ create_tracker(create(:project, company: create(:company))) ]
+    session.trackers = [ create_tracker(foreign_project) ]
     assert_not session.valid?
 
     detached = create_tracker(@project)

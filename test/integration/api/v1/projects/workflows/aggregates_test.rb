@@ -277,8 +277,10 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
     Bullet.enable = false
     detached = create_project_tracker
     detached.detach!
+    other_company = create(:company)
     foreign = [ create_project_tracker(create(:project, company: @company, owner: @owner)),
-                create_project_tracker(create(:project, company: create(:company))), detached, 999_999_999 ]
+                create_project_tracker(create(:project, company: other_company, owner: create(:user, company: other_company))),
+                detached, 999_999_999 ]
 
     foreign.each do |tracker|
       id = tracker.respond_to?(:id) ? tracker.id : tracker
