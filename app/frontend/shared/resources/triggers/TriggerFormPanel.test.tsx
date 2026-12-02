@@ -1418,9 +1418,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
   // Tracker kind
   // -------------------------------------------------------------------------
   describe('tracker kind', () => {
-    const trackers: NonNullable<PanelProps['trackers']> = [
-      buildTrackerPicker({ id: 5, handle: 'boards' }),
-    ];
+    const trackers: NonNullable<PanelProps['trackers']> = [buildTrackerPicker({ id: 5, handle: 'boards' })];
 
     it('is listed but cannot be picked until the project has a tracker, and says where to add one', async () => {
       renderPage(<TriggerFormPanel {...baseProps()} />);
@@ -1595,7 +1593,9 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       renderPage(
         <TriggerFormPanel
           {...baseProps({
-            trackers: [buildTrackerPicker({ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' })],
+            trackers: [
+              buildTrackerPicker({ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' }),
+            ],
           })}
         />,
       );

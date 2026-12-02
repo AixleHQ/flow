@@ -435,9 +435,7 @@ describe('Projects/Workflows/TriggersTab', () => {
     });
 
     renderPage(
-      <TriggersTab
-        {...baseProps({ trackers: [buildTrackerPicker({ id: 5, handle: 'boards' })] })}
-      />,
+      <TriggersTab {...baseProps({ trackers: [buildTrackerPicker({ id: 5, handle: 'boards' })] })} />,
     );
 
     expect(await screen.findByText('Issue moves to Ready for AI')).toBeInTheDocument();
@@ -513,7 +511,9 @@ describe('Projects/Workflows/TriggersTab', () => {
     renderPage(
       <TriggersTab
         {...baseProps({
-          trackers: [buildTrackerPicker({ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' })],
+          trackers: [
+            buildTrackerPicker({ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' }),
+          ],
         })}
       />,
     );
