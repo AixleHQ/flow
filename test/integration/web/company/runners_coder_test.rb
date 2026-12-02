@@ -147,50 +147,20 @@ class Web::Company::RunnersCoderTest < ActionDispatch::IntegrationTest
     assert_equal "tearing_down", environment.reload.state
   end
 
-  test "Rebuild deletes the workspace of an environment that holds no session" do
-    runner = create(:runner, :coder, company: @company, created_by: @admin, integration: @integration, name: "Cloud")
-    @coder.add("pool-abc12345")
-    environment = create(:runner_environment, :allocated, runner: runner, state: "idle", external_id: "pool-abc12345")
-    hold_workspace(environment, "pool-abc12345")
-    sign_in_as(@admin)
-
-    post rebuild_company_settings_runner_machine_path(runner, environment)
-
-    assert_match(/being rebuilt/, flash[:notice])
-    assert_includes @coder.deleted, "pool-abc12345"
-    assert_equal "tearing_down", environment.reload.state
-  end
-
-  test "Rebuild refuses an environment that holds a session, and a manual machine" do
-    runner = create(:runner, :coder, company: @company, created_by: @admin, integration: @integration, name: "Cloud")
-    busy = create(:runner_environment, :allocated, runner: runner, state: "idle", external_id: "pool-abc12345")
-    create(:runner_session, :holding, environment: busy)
-    manual = create(:runner_environment, runner: create(:runner, company: @company, created_by: @admin))
-    sign_in_as(@admin)
-
-    post rebuild_company_settings_runner_machine_path(runner, busy)
-    assert_match(/holds a session/, flash[:alert])
-    assert_equal "idle", busy.reload.state
-
-    post rebuild_company_settings_runner_machine_path(manual.runner, manual)
-    assert_match(/cannot be rebuilt/, flash[:alert])
-    assert_equal "registered", manual.reload.state
-  end
-
-  test "only a company admin rebuilds an environment; a project's runner is not found from here" do
+  test "only a company admin revokes an environment; a project's runner is not found from here" do
     runner = create(:runner, :coder, company: @company, created_by: @admin, integration: @integration, name: "Cloud")
     environment = create(:runner_environment, :allocated, runner: runner, state: "failed", state_reason: "boom")
     project_runner = create(:runner, :coder, :project_runner, company: @company, created_by: @admin, integration: @integration)
     other = create(:runner_environment, :allocated, runner: project_runner, state: "failed", state_reason: "boom")
 
     sign_in_as(@owner)
-    post rebuild_company_settings_runner_machine_path(runner, environment)
+    post revoke_company_settings_runner_machine_path(runner, environment)
     assert_response :redirect
     assert_equal AuthorizationMatrix::DENIAL_ALERT, flash[:alert]
     assert_equal "failed", environment.reload.state
 
     sign_in_as(@admin)
-    post rebuild_company_settings_runner_machine_path(project_runner, other)
+    post revoke_company_settings_runner_machine_path(project_runner, other)
     assert_response :not_found
     assert_equal "failed", other.reload.state
   end

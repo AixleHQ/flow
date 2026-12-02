@@ -16,7 +16,6 @@ const paths: RunnerPaths = {
   revoke: (id) => `/company/settings/runners/${id}/revoke`,
   registrationToken: (id) => `/company/settings/runners/${id}/registration_token`,
   revokeMachine: (id, machineId) => `/company/settings/runners/${id}/machines/${machineId}/revoke`,
-  rebuildMachine: (id, machineId) => `/company/settings/runners/${id}/machines/${machineId}/rebuild`,
 };
 
 const registration = {

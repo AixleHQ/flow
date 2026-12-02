@@ -184,7 +184,7 @@ describe('Company/Settings/RunnerPage for a coder runner', () => {
     expect(screen.queryByText('What a scrub keeps')).not.toBeInTheDocument();
   });
 
-  it('lists each environment with its state, and offers the actions that delete the workspace', async () => {
+  it('lists each environment with its state, and offers Revoke, which deletes the workspace', async () => {
     const user = userEvent.setup();
     renderCoder({
       environments: [
@@ -207,16 +207,16 @@ describe('Company/Settings/RunnerPage for a coder runner', () => {
     expect(within(rows[1]).getByText('Busy')).toBeInTheDocument();
     expect(within(rows[1]).getByRole('link', { name: 'Session 12' })).toBeInTheDocument();
     expect(within(rows[2]).getByText('No systemd')).toBeInTheDocument();
-    expect(within(environments).getAllByRole('button', { name: 'Rebuild' })).toHaveLength(2);
+    expect(within(environments).queryByRole('button', { name: 'Rebuild' })).not.toBeInTheDocument();
     expect(within(environments).getAllByRole('button', { name: 'Revoke' })).toHaveLength(3);
 
-    await user.click(within(rows[2]).getByRole('button', { name: 'Rebuild' }));
+    await user.click(within(rows[2]).getByRole('button', { name: 'Revoke' }));
     await user.click(
-      within(await screen.findByRole('dialog', { name: 'Rebuild environment' })).getByRole('button', {
-        name: 'Rebuild',
+      within(await screen.findByRole('dialog', { name: 'Revoke environment' })).getByRole('button', {
+        name: 'Revoke',
       }),
     );
-    expect(router.post).toHaveBeenCalledWith('/company/settings/runners/9/machines/3/rebuild', {}, expect.anything());
+    expect(router.post).toHaveBeenCalledWith('/company/settings/runners/9/machines/3/revoke', {}, expect.anything());
   });
 
   it('says that revoking the runner deletes its workspaces', async () => {

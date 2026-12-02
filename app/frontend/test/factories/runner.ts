@@ -142,7 +142,7 @@ export const CODER_CONFIG_SCHEMA: JsonSchema = {
 export const buildCoderTypeOption = (overrides: Partial<RunnerTypeOption> = {}): RunnerTypeOption => ({
   runnerType: 'coder',
   configSchema: CODER_CONFIG_SCHEMA,
-  capabilities: { provisionable: true, rebuildable: true },
+  capabilities: { provisionable: true, rebuildable: false },
   ...overrides,
 });
 
@@ -152,6 +152,7 @@ export const buildIntegration = (overrides: Partial<IntegrationPicker> = {}): In
   provider: 'coder',
   status: 'active',
   host: 'coder.example.com',
+  machinePrefix: 'svc-runner',
   companyWide: false,
   ...overrides,
 });
@@ -182,7 +183,7 @@ export const buildCoderRunner = (overrides: Partial<Runner> = {}): Runner =>
     status: 'connected',
     integrationId: 7,
     integration: buildIntegration(),
-    capabilities: { provisionable: true, rebuildable: true },
+    capabilities: { provisionable: true, rebuildable: false },
     machines: { busy: 1, total: 2 },
     ...overrides,
   });

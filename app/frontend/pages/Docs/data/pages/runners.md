@@ -103,11 +103,11 @@ a link to the workspace in Coder.
 | Tearing down | The workspace is being deleted. |
 | Gone | The workspace is deleted. |
 
-Two actions, both of which delete the workspace:
-
-- **Rebuild** replaces an environment that holds no session. The next session
-  gets a new workspace.
-- **Revoke** ends the environment for good, and the session it holds.
+One action, **Revoke**, ends the environment for good: it deletes the
+workspace and ends the session the environment holds. A Coder runner has no
+Rebuild. A `fresh` runner makes a new workspace for the next session anyway, and
+Rebuild comes with the `reuse` and `reset` policies, which are not built on Coder
+yet.
 
 The runners list shows **environments busy/total**: the environments that are
 not Gone.

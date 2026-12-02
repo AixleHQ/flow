@@ -137,22 +137,6 @@ module Runners
         RunnerEnvironment.none
       end
 
-      # Rebuild on the runner page (runner-coder.md §12): the environment's teardown begins
-      # through its adapter, then the workspace is deleted. Answers whether a teardown began:
-      # false for an environment that is already `tearing_down` or `gone`. Raises
-      # Errors::UnsupportedOperation for a type that cannot rebuild, and for an environment
-      # that holds a session.
-      def rebuild!(environment)
-        Infrastructure::Store::Transactions.none_open!("Core::Management.rebuild!")
-        return false if RunnerEnvironment.gone.or(RunnerEnvironment.tearing_down).exists?(environment.id)
-
-        adapter = Adapter.for(environment.runner)
-        held_before = Infrastructure::Store::Environments.holder_id(environment)
-        adapter.rebuild!(environment)
-        adapter.finish_leaving!(environment, held_before)
-        true
-      end
-
       # `{ busy:, total: }` of the runner's environments, or nil for a type that has none
       # to count. Counted over the loaded environments, so a list loads them with
       # `includes(:environments)`.

@@ -50,7 +50,7 @@ module Runners
         @workspaces = workspaces || ->(integration) { Workspaces.new(integration: integration) }
       end
 
-      def capabilities(_runner) = Capabilities.new(provisionable: true, rebuildable: true)
+      def capabilities(_runner) = Capabilities.new(provisionable: true, rebuildable: false)
 
       # -- What the type is, and how it is doing ----------------------------------------
 

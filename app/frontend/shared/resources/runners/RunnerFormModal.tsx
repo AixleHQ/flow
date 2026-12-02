@@ -104,8 +104,13 @@ const draftFor = (runner?: Runner | null): Draft => ({
 });
 
 const USES_INTEGRATION = 'coder';
+/**
+ * The choice of integration is permanent after create, so two integrations never read alike: the
+ * name is followed by the machine prefix of the workspaces it makes, or "no prefix" for an older
+ * integration that has none.
+ */
 const integrationLabel = (integration: IntegrationPicker) =>
-  `${integration.name}${integration.host ? ` (${integration.host})` : ''}${integration.companyWide ? ', company-wide' : ''}`;
+  `${integration.name} · ${integration.machinePrefix ?? 'no prefix'}${integration.host ? ` (${integration.host})` : ''}${integration.companyWide ? ', company-wide' : ''}`;
 
 export function RunnerFormModal({
   opened,

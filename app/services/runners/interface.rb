@@ -46,8 +46,6 @@ module Runners
     def check_health!(...) = Core::Management.check_health!(...)
     def machine_counts(runner) = Core::Management.machine_counts(runner)
     def list_environments(runner) = Core::Management.list_environments(runner)
-    # Rebuild of one environment on the runner page. False when it is already being deleted or gone.
-    def rebuild!(environment) = Core::Management.rebuild!(environment)
 
     # -- Machines joining and leaving, and a runner leaving (Core::Registration) ------
 

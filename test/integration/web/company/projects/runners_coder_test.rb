@@ -76,7 +76,7 @@ class Web::Company::Projects::RunnersCoderTest < ActionDispatch::IntegrationTest
     assert_includes runner.errors[:integration], "cannot be changed after the runner is created"
   end
 
-  test "the owner rebuilds and revokes an environment, and a collaborator cannot" do
+  test "the owner revokes an environment, and a collaborator cannot" do
     runner = create(:runner, :coder, company: @company, project: @project, created_by: @owner, integration: @own_integration)
     @coder.add("pool-1")
     @coder.add("pool-2")
@@ -88,24 +88,24 @@ class Web::Company::Projects::RunnersCoderTest < ActionDispatch::IntegrationTest
     end
 
     sign_in_as(@collaborator)
-    post rebuild_company_project_runner_machine_path(@project, runner, first)
+    post revoke_company_project_runner_machine_path(@project, runner, first)
     assert_equal AuthorizationMatrix::DENIAL_ALERT, flash[:alert]
     assert_equal "idle", first.reload.state
 
     sign_in_as(@owner)
-    post rebuild_company_project_runner_machine_path(@project, runner, first)
+    post revoke_company_project_runner_machine_path(@project, runner, first)
     post revoke_company_project_runner_machine_path(@project, runner, second)
 
     assert_equal [ "pool-1", "pool-2" ], @coder.deleted.sort
     assert_equal %w[tearing_down tearing_down], [ first, second ].map { |environment| environment.reload.state }
   end
 
-  test "an environment of a company runner is not rebuilt from a project page" do
+  test "an environment of a company runner is not revoked from a project page" do
     runner = create(:runner, :coder, company: @company, created_by: @admin, integration: @shared_integration)
     environment = create(:runner_environment, :allocated, runner: runner, state: "failed", state_reason: "boom")
     sign_in_as(@owner)
 
-    post rebuild_company_project_runner_machine_path(@project, runner, environment)
+    post revoke_company_project_runner_machine_path(@project, runner, environment)
 
     assert_response :not_found
     assert_equal "failed", environment.reload.state

@@ -673,7 +673,6 @@ scope module: :web, defaults: { format: :html } do
       # A machine belongs to its runner. Revoke: the machine leaves for good (§9.3).
       resources :machines, only: [], controller: "runners/machines" do
         post :revoke, on: :member
-        post :rebuild, on: :member
       end
     end
     # Stopping at the end of the billing period, and taking that back before
@@ -827,8 +826,7 @@ scope module: :web, defaults: { format: :html } do
           # (§9.3).
           resources :machines, only: [], controller: "runners/machines" do
             post :revoke, on: :member
-            post :rebuild, on: :member
-          end
+              end
         end
         resources :tools, only: %i[index create update destroy]
         resources :mcp_servers, only: %i[index create update destroy] do
