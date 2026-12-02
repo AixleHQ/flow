@@ -506,7 +506,7 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
     delete company_project_integration_path(@project, coder)
 
     assert_redirected_to company_project_integrations_path(@project)
-    assert_match(/runners/, flash[:alert])
+    assert_match(/Runner "[^"]+" uses this integration/, flash[:alert])
     assert_nil flash[:notice]
     assert Integration.exists?(coder.id)
   end

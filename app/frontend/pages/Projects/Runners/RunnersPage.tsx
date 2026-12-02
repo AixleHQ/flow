@@ -3,7 +3,7 @@ import { Anchor, Box, Button, Group, Stack, Text, Title } from '@mantine/core';
 import { IconPlus, IconServer } from '@tabler/icons-react';
 import { useState } from 'react';
 
-import type { Project, Runner } from '@/types/generated';
+import type { IntegrationPicker, Project, Runner } from '@/types/generated';
 
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
@@ -22,13 +22,14 @@ interface PageProps {
   /** The project's own runners and the company's; `scope` tells them apart. */
   runners: Runner[];
   runnerTypes: RunnerTypeOption[];
+  integrations: IntegrationPicker[];
   /** May create a project runner: a company admin or the project owner. */
   canManage: boolean;
   [key: string]: unknown;
 }
 
 const RunnersPage = () => {
-  const { project, runners, runnerTypes, canManage } = usePage<PageProps>().props;
+  const { project, runners, runnerTypes, integrations, canManage } = usePage<PageProps>().props;
   const { canManageCompany } = useProjectPermissions();
   const externalRunners = useFeatureFlag('externalRunners');
   const [creating, setCreating] = useState(false);
@@ -93,7 +94,13 @@ const RunnersPage = () => {
       </Stack>
 
       {canManage && (
-        <RunnerFormModal opened={creating} onClose={() => setCreating(false)} runnerTypes={runnerTypes} paths={paths} />
+        <RunnerFormModal
+          opened={creating}
+          onClose={() => setCreating(false)}
+          runnerTypes={runnerTypes}
+          paths={paths}
+          integrations={integrations}
+        />
       )}
     </Box>
   );

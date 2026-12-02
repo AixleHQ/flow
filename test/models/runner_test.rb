@@ -280,8 +280,14 @@ class RunnerTest < ActiveSupport::TestCase
     integration = runner.integration
 
     assert_not integration.destroy
-    assert integration.errors.of_kind?(:base, :"restrict_dependent_destroy.has_many")
+    assert_includes integration.errors.full_messages.to_sentence, %(Runner "#{runner.name}" uses this integration)
     assert Integration.exists?(integration.id)
+  end
+
+  test "a runner whose environments the platform makes is provisioned, a manual one is not" do
+    assert build(:runner, :coder).provisioned?
+    assert_not build(:runner, :manual).provisioned?
+    assert_not Runner.new.provisioned?
   end
 
   test "machine_counts: busy holds a session, total is every machine that is not gone" do

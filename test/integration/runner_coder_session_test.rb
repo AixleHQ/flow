@@ -217,11 +217,14 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
     assert_equal "failed", session.reload.state
   end
 
-  test "creating a coder runner is refused until the type is released, while a session resolves its adapter" do
+  test "a coder runner can be created, and a session resolves its adapter" do
+    stub_request(:get, "#{@integration.coder_url}/api/v2/users/me")
+      .to_return(status: 200, body: { id: "u1", username: "svc", email: "svc@example.com" }.to_json,
+                 headers: { "Content-Type" => "application/json" })
     runner = build(:runner, :coder, company: @company, created_by: @user, integration: @integration, name: "New")
 
-    assert_not Runners::Interface.save_runner(runner)
-    assert_includes runner.errors[:runner_type], "is not available yet"
+    assert Runners::Interface.save_runner(runner)
+    assert_equal "connected", runner.reload.status
     assert_instance_of Runners::Adapters::Coder, Runners::Adapter.for(@runner)
   end
 
