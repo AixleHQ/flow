@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+- **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
+
 ### Removed
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
 

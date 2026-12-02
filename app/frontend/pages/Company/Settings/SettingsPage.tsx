@@ -15,6 +15,7 @@ import {
   TextInput,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconLock, IconPalette, IconUpload } from '@tabler/icons-react';
 import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
@@ -28,12 +29,15 @@ import { companySettingsPath } from 'shared/routes';
 
 import { SettingsTabs } from './SettingsTabs';
 
-const schema = z.object({
+const brandingSchema = z.object({
   displayName: z.string().max(100).optional(),
   primaryColor: z.string().max(32).optional(),
   secondaryColor: z.string().max(32).optional(),
   logo: z.instanceof(File).nullable(),
   removeLogo: z.boolean(),
+});
+
+const workersSchema = z.object({
   // Empty means no limit at all, which is also unbilled. The arithmetic behind a
   // number is the server's to judge.
   capacity: z
@@ -69,6 +73,8 @@ interface Capacity {
   trialWorkers?: number | null;
   /** False in the hosted product: the number we invoice for is not self-serve. */
   canManage: boolean;
+  /** This installation invoices for the number, so changing it asks first. */
+  billed: boolean;
 }
 
 interface Props {
@@ -88,9 +94,8 @@ const SettingsPage = () => {
       secondaryColor: company.secondaryColor,
       logo: null as File | null,
       removeLogo: false,
-      capacity: capacity.maxSessions != null ? String(capacity.maxSessions) : '',
     },
-    validate: zodResolver(schema),
+    validate: zodResolver(brandingSchema),
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -116,17 +121,14 @@ const SettingsPage = () => {
         onFinish: () => resolve(false),
       };
 
-      const payload: Record<string, FormDataConvertible> = {
-        company: {
-          displayName: values.displayName.trim(),
-          primaryColor: values.primaryColor,
-          secondaryColor: values.secondaryColor,
-          removeLogo: values.removeLogo,
-        },
-        // Sent only when this person may set it: the key's presence is what tells
-        // the server a limit was submitted at all, and an empty one clears it.
-        ...(capacity.canManage ? { capacity: values.capacity.trim() } : {}),
-      } as Record<string, FormDataConvertible>;
+      // No `capacity` key: its absence is what tells the server the worker count
+      // was not submitted, so saving branding never touches it.
+      const companyValues: Record<string, FormDataConvertible> = {
+        displayName: values.displayName.trim(),
+        primaryColor: values.primaryColor,
+        secondaryColor: values.secondaryColor,
+        removeLogo: values.removeLogo,
+      };
 
       // A File cannot travel as JSON, so a chosen logo turns the whole save into a
       // multipart POST that Rails reads as the PATCH it is.
@@ -134,15 +136,14 @@ const SettingsPage = () => {
         const fd = new FormData();
         fd.append('_method', 'PATCH');
         fd.append('company[logo]', values.logo);
-        Object.entries(payload.company as Record<string, FormDataConvertible>).forEach(([key, value]) => {
+        Object.entries(companyValues).forEach(([key, value]) => {
           fd.append(`company[${key}]`, String(value));
         });
-        if (capacity.canManage) fd.append('capacity', values.capacity.trim());
         router.post(companySettingsPath(), fd, { ...callbacks, forceFormData: true });
         return;
       }
 
-      router.patch(companySettingsPath(), payload, callbacks);
+      router.patch(companySettingsPath(), { company: companyValues }, callbacks);
     });
 
   useUnsavedChanges({
@@ -151,12 +152,59 @@ const SettingsPage = () => {
     onSave: form.isValid() ? () => handleSubmit(form.getValues()) : undefined,
   });
 
+  const workersForm = useForm({
+    initialValues: { capacity: capacity.maxSessions != null ? String(capacity.maxSessions) : '' },
+    validate: zodResolver(workersSchema),
+  });
+
+  const [isSavingWorkers, setIsSavingWorkers] = useState(false);
+
+  const saveWorkers = (requested: string) => {
+    setIsSavingWorkers(true);
+    router.patch(
+      companySettingsPath(),
+      { capacity: requested },
+      {
+        preserveScroll: true,
+        onSuccess: () => {
+          setIsSavingWorkers(false);
+          workersForm.resetDirty();
+        },
+        onError: () => {
+          setIsSavingWorkers(false);
+          notifications.show({ message: 'Failed to change workers', color: 'red' });
+        },
+      },
+    );
+  };
+
+  const confirmWorkers = () => {
+    if (workersForm.validate().hasErrors) return;
+
+    const requested = workersForm.getValues().capacity.trim();
+    if (!capacity.billed) {
+      saveWorkers(requested);
+      return;
+    }
+
+    modals.openConfirmModal({
+      title: `Change workers from ${capacity.maxSessions ?? 'no limit'} to ${requested || 'no limit'}?`,
+      children: <Text size="sm">The number of workers changes your bill.</Text>,
+      labels: { confirm: 'Confirm change', cancel: 'Cancel' },
+      cancelProps: { 'data-autofocus': true },
+      onConfirm: () => saveWorkers(requested),
+    });
+  };
+
+  // No onSave: leaving the page never changes what the company is billed for.
+  useUnsavedChanges({ dirty: workersForm.isDirty(), saving: isSavingWorkers });
+
   return (
     <AuthLayout>
       <Head title={`Settings — ${company.name}`} />
       <SettingsTabs active="general" companyName={company.name}>
-        <form onSubmit={form.onSubmit(handleSubmit)}>
-          <Stack gap="lg" maw={720}>
+        <Stack gap="lg" maw={720}>
+          <form onSubmit={form.onSubmit(handleSubmit)}>
             <Card withBorder padding="lg">
               <Group gap="xs" mb="md">
                 <IconPalette size={18} />
@@ -217,74 +265,81 @@ const SettingsPage = () => {
                     }}
                   />
                 </Box>
+                {canManage && (
+                  <Group justify="flex-end">
+                    <Button type="submit" loading={isSubmitting} disabled={!form.isDirty()}>
+                      Save Changes
+                    </Button>
+                  </Group>
+                )}
               </Stack>
             </Card>
+          </form>
 
-            <Card withBorder padding="lg">
-              <Group gap="xs" mb="md">
-                <IconAdjustments size={18} />
-                <Text fw={600}>Workers</Text>
-              </Group>
-              <Stack gap="md">
-                {capacity.canManage ? (
-                  <NumberInput
-                    label="Workers"
-                    description={`How many sessions this company may run at once — each worker runs one. Projects reserve workers out of it; those without a reservation share what is left, up to ${capacity.projectDefault} each. ${capacity.minimum > 1 ? `At least ${capacity.minimum} in this installation.` : 'Leave empty for no limit.'}`}
-                    placeholder="No limit"
-                    min={capacity.minimum}
-                    allowDecimal={false}
-                    allowNegative={false}
-                    value={form.values.capacity}
-                    error={form.errors.capacity || pageErrors?.capacity}
-                    onChange={(v) => {
-                      form.setFieldValue('capacity', v === '' || v == null ? '' : String(v));
-                    }}
-                  />
-                ) : (
-                  <Box>
-                    <Text fz="sm" fw={500}>
-                      Workers
+          <Card withBorder padding="lg">
+            <Group gap="xs" mb="md">
+              <IconAdjustments size={18} />
+              <Text fw={600}>Workers</Text>
+            </Group>
+            <Stack gap="md">
+              {capacity.canManage ? (
+                <NumberInput
+                  label="Workers"
+                  description={`How many sessions this company may run at once — each worker runs one. Projects reserve workers out of it; those without a reservation share what is left, up to ${capacity.projectDefault} each. ${capacity.minimum > 1 ? `At least ${capacity.minimum} in this installation.` : 'Leave empty for no limit.'}`}
+                  placeholder="No limit"
+                  min={capacity.minimum}
+                  allowDecimal={false}
+                  allowNegative={false}
+                  value={workersForm.values.capacity}
+                  error={workersForm.errors.capacity || pageErrors?.capacity}
+                  onChange={(v) => {
+                    workersForm.setFieldValue('capacity', v === '' || v == null ? '' : String(v));
+                  }}
+                />
+              ) : (
+                <Box>
+                  <Text fz="sm" fw={500}>
+                    Workers
+                  </Text>
+                  <Group gap={6} mt={4}>
+                    <Text fz="xl" fw={600}>
+                      {capacity.trialWorkers ?? capacity.maxSessions ?? 'No limit'}
                     </Text>
-                    <Group gap={6} mt={4}>
-                      <Text fz="xl" fw={600}>
-                        {capacity.trialWorkers ?? capacity.maxSessions ?? 'No limit'}
-                      </Text>
-                      <IconLock size={14} />
-                      <Text fz="xs" c="dimmed">
-                        {capacity.trialWorkers != null
-                          ? 'one worker until a card is added — then choose how many'
-                          : 'contact us to change this'}
-                      </Text>
-                    </Group>
-                  </Box>
-                )}
-
-                {capacity.maxSessions != null && capacity.trialWorkers == null && (
-                  <Box>
-                    <Divider mb="xs" />
+                    <IconLock size={14} />
                     <Text fz="xs" c="dimmed">
-                      {capacity.reserved} of {capacity.maxSessions} is reserved by projects, leaving{' '}
-                      {capacity.available} shared by every project that has no reservation of its own.
+                      {capacity.trialWorkers != null
+                        ? 'one worker until a card is added — then choose how many'
+                        : 'contact us to change this'}
                     </Text>
-                    {capacity.allocations.length > 0 && (
-                      <Text fz="xs" c="dimmed" mt={4}>
-                        Reserved: {capacity.allocations.map((a) => `${a.name} ${a.maxSessions}`).join(', ')}
-                      </Text>
-                    )}
-                  </Box>
-                )}
-              </Stack>
-            </Card>
+                  </Group>
+                </Box>
+              )}
 
-            {canManage && (
-              <Group justify="flex-end">
-                <Button type="submit" loading={isSubmitting} disabled={!form.isDirty()}>
-                  Save Changes
-                </Button>
-              </Group>
-            )}
-          </Stack>
-        </form>
+              {capacity.maxSessions != null && capacity.trialWorkers == null && (
+                <Box>
+                  <Divider mb="xs" />
+                  <Text fz="xs" c="dimmed">
+                    {capacity.reserved} of {capacity.maxSessions} is reserved by projects, leaving {capacity.available}{' '}
+                    shared by every project that has no reservation of its own.
+                  </Text>
+                  {capacity.allocations.length > 0 && (
+                    <Text fz="xs" c="dimmed" mt={4}>
+                      Reserved: {capacity.allocations.map((a) => `${a.name} ${a.maxSessions}`).join(', ')}
+                    </Text>
+                  )}
+                </Box>
+              )}
+
+              {capacity.canManage && (
+                <Group justify="flex-end">
+                  <Button onClick={confirmWorkers} loading={isSavingWorkers} disabled={!workersForm.isDirty()}>
+                    Save workers
+                  </Button>
+                </Group>
+              )}
+            </Stack>
+          </Card>
+        </Stack>
       </SettingsTabs>
     </AuthLayout>
   );
