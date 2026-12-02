@@ -119,7 +119,7 @@ module PersonalTools
 
       attrs = UPDATABLE.each_with_object({}) { |k, h| h[k] = params[k] if params.key?(k) }
       return error("No fields to update") if attrs.empty?
-      if attrs.key?(:runner_id) && (refusal = Runners::Interface.step_selection_error(step, attrs[:runner_id]))
+      if attrs.key?(:runner_id) && (refusal = Runners::Interface.step_selection_error(workflow, step.runner_id, attrs[:runner_id]))
         return error(refusal)
       end
 

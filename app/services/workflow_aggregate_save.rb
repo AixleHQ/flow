@@ -40,8 +40,7 @@ class WorkflowAggregateSave
     @steps.each do |spec|
       next unless spec.key?("runner_id")
 
-      step = existing[spec["id"].presence&.to_i] || @workflow.steps.new
-      error = Runners::Interface.step_selection_error(step, spec["runner_id"])
+      error = Runners::Interface.step_selection_error(@workflow, existing[spec["id"].presence&.to_i]&.runner_id, spec["runner_id"])
       raise Invalid, "#{spec['name']}: #{error}" if error
     end
   end

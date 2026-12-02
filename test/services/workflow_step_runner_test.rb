@@ -139,13 +139,13 @@ class WorkflowStepRunnerTest < ActiveSupport::TestCase
     foreign = create(:runner)
 
     flagged_off = with_feature(:external_runners, false, company: @company) do
-      Runners::Interface.step_selection_error(@build, @runner.id)
+      Runners::Interface.step_selection_error(@workflow, @build.runner_id, @runner.id)
     end
     unseen = with_feature(:external_runners, true, company: @company) do
-      Runners::Interface.step_selection_error(@build, foreign.id)
+      Runners::Interface.step_selection_error(@workflow, @build.runner_id, foreign.id)
     end
     seen, cleared = with_feature(:external_runners, true, company: @company) do
-      [ Runners::Interface.step_selection_error(@build, @runner.id), Runners::Interface.step_selection_error(@build, nil) ]
+      [ Runners::Interface.step_selection_error(@workflow, @build.runner_id, @runner.id), Runners::Interface.step_selection_error(@workflow, @build.runner_id, nil) ]
     end
 
     assert_equal Runners::Core::Selection::NOT_ENABLED, flagged_off
@@ -158,7 +158,7 @@ class WorkflowStepRunnerTest < ActiveSupport::TestCase
     @build.update!(runner: @runner)
 
     error = with_feature(:external_runners, false, company: @company) do
-      Runners::Interface.step_selection_error(@build, @runner.id)
+      Runners::Interface.step_selection_error(@workflow, @build.runner_id, @runner.id)
     end
 
     assert_nil error

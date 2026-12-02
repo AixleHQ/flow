@@ -67,11 +67,11 @@ module Runners
       # A step's runner is checked like a workflow's, and for the same reason, only when
       # it changes: a step saved with a runner that went away since stays editable. Clearing
       # it (the step then takes the run's runner) is always allowed.
-      def step_error(step, runner_id)
+      def step_error(workflow, current_runner_id, runner_id)
         return if runner_id.blank?
-        return if runner_id.to_i == step.runner_id
+        return if runner_id.to_i == current_runner_id
 
-        project = step.runner_project
+        project = workflow.runner_project
         return "A system workflow runs hosted only." if project.nil?
 
         error(runner_id, project: project)
