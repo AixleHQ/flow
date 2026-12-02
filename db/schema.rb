@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1561,7 +1561,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
     t.index ["id", "company_id"], name: "index_runners_on_id_and_company_id", unique: true
     t.index ["integration_id"], name: "index_runners_on_integration_id"
     t.index ["project_id"], name: "index_runners_on_project_id"
-    t.check_constraint "(runner_type::text = 'coder'::text) = (integration_id IS NOT NULL)", name: "runners_coder_integration"
+    t.check_constraint "runner_type::text = 'coder'::text AND (integration_id IS NOT NULL OR deleted_at IS NOT NULL) OR runner_type::text <> 'coder'::text AND integration_id IS NULL", name: "runners_coder_integration"
     t.check_constraint "max_concurrency > 0", name: "runners_max_concurrency_positive"
     t.check_constraint "max_environments IS NULL OR max_environments > 0", name: "runners_max_environments_positive"
     t.check_constraint "runner_type::text <> 'manual'::text OR max_environments IS NULL", name: "runners_manual_no_pool_size"

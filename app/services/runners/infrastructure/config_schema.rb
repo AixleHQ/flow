@@ -25,7 +25,6 @@ module Runners
       ALL = %w[manual coder kubernetes].freeze
       MACHINE = %w[manual coder].freeze
       ABSOLUTE_PATH = { "type" => "string", "pattern" => "^/" }.freeze
-      UUID = { "type" => "string", "format" => "uuid" }.freeze
 
       def self.key(path, types:, schema:, default: nil, required: false, later: false)
         Key.new(path: path, types: types, schema: schema, default: default, required: required, later: later)
@@ -33,12 +32,6 @@ module Runners
       private_class_method :key
 
       KEYS = [
-        key("template_id", types: %w[coder], required: true, schema: UUID),
-        key("template_version_policy", types: %w[coder], default: "active", schema: { "enum" => %w[active pinned] }),
-        key("template_version_id", types: %w[coder], schema: UUID),
-        key("parameters", types: %w[coder], default: {},
-                          schema: { "type" => "object", "additionalProperties" => { "type" => "string" } }),
-        key("on_release", types: %w[coder], default: "delete", schema: { "enum" => %w[delete stop] }),
         key("namespace", types: %w[kubernetes], required: true,
                          schema: { "type" => "string", "maxLength" => 63, "pattern" => "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" }),
         key("auto_update", types: %w[manual], default: true, schema: { "type" => "boolean" }),
@@ -153,11 +146,6 @@ module Runners
               next if nested.empty?
 
               schema["properties"][group] = object(nested, prefix: "#{group}.")
-            end
-            if type.to_s == "coder"
-              schema["if"] = { "required" => %w[template_version_policy],
-                               "properties" => { "template_version_policy" => { "const" => "pinned" } } }
-              schema["then"] = { "required" => %w[template_version_id] }
             end
           end
         end

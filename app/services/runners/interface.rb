@@ -28,6 +28,7 @@ module Runners
     def stop_first?(environment) = Core::Allocation.stop_first?(environment)
     def sweep_abandoned! = Core::Allocation.sweep_abandoned!
     def scan_contact!(session) = Core::Allocation.scan_contact!(session)
+    def reconcile! = Core::Allocation.reconcile!
 
     # -- Which runner a session or workflow uses (Core::Selection) --------------------
 

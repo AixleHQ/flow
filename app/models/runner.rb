@@ -51,6 +51,7 @@ class Runner < ApplicationRecord
   validate :config_matches_schema, if: -> { runner_type.present? && (new_record? || config_or_type_changing?) }
 
   scope :not_deleted, -> { where(deleted_at: nil) }
+  scope :deleted, -> { where.not(deleted_at: nil) }
   # The company's own runners, visible to every project: not a project's.
   scope :company_level, -> { where(project_id: nil) }
   # Not disabled, revoked or deleted: the runners whose health is checked
@@ -81,6 +82,23 @@ class Runner < ApplicationRecord
     max_environments || max_concurrency
   end
 
+  # The integration's health answer the adapter keeps for a while (`health["checked_at"]`
+  # and `result`), written without a lock and without callbacks: it is a cache of one
+  # column that nothing else reads for a decision, and a lost write is made again by the
+  # next check.
+  def record_health!(outcome)
+    update_columns(health: outcome)
+  end
+
+  # Clears the reference when the integration is removed (docs/design/agent-runtimes/runner-coder.md
+  # §12). Only a deleted runner: its row stays for its sessions' history, and a runner that
+  # is not deleted keeps its integration.
+  def release_integration!
+    raise ArgumentError, "runner #{id} is not deleted" if deleted_at.nil?
+
+    update!(integration: nil)
+  end
+
   private
 
   def type_rules
@@ -101,7 +119,8 @@ class Runner < ApplicationRecord
     end
     errors.add(:max_environments, :present) if max_environments && !rules.max_environments
     if rules.integration
-      errors.add(:integration, :blank) if integration.blank?
+      # A deleted runner's integration may be removed: the runner row is kept for its sessions' history.
+      errors.add(:integration, :blank) if integration.blank? && deleted_at.nil?
     elsif integration.present?
       errors.add(:integration, :present)
     end
@@ -133,8 +152,13 @@ class Runner < ApplicationRecord
     errors.add(:integration, project_id ? "must be company-wide or this project's" : "must be company-wide")
   end
 
+  # The one change allowed is the removal of the integration from a deleted runner
+  # (`release_integration!`).
   def integration_unchanged
-    errors.add(:integration, "cannot be changed after the runner is created") if will_save_change_to_integration_id?
+    return unless will_save_change_to_integration_id?
+    return if deleted_at.present? && integration_id.nil?
+
+    errors.add(:integration, "cannot be changed after the runner is created")
   end
 
   def config_or_type_changing?

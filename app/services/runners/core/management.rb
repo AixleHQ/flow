@@ -45,6 +45,8 @@ module Runners
       # Saves the runner with its type's capabilities. False, with the reasons on the
       # runner, for a type that is not available yet or a name already taken.
       def save(runner)
+        raise Adapter::UnavailableType, "#{runner.runner_type} runners are not available yet" if runner.new_record? && !Adapter.released?(runner.runner_type)
+
         runner.capabilities = Adapter.for(runner).capabilities(runner).to_h
         runner.save
       rescue Adapter::UnavailableType

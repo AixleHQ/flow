@@ -45,7 +45,7 @@ class Runners::Infrastructure::ConfigSchemaTest < ActiveSupport::TestCase
   test "a key of another type is refused with the types it applies to" do
     assert_equal [ "namespace applies only to kubernetes runners" ], errors("namespace" => "aixle")
     assert_equal [ "auto_update applies only to manual runners" ],
-                 errors({ "template_id" => SecureRandom.uuid, "auto_update" => true }, "coder")
+                 errors({ "auto_update" => true }, "coder")
     assert_equal [ "container.docker_socket applies only to manual and coder runners" ],
                  errors({ "namespace" => "aixle", "container" => { "docker_socket" => true } }, "kubernetes")
   end
@@ -109,8 +109,15 @@ class Runners::Infrastructure::ConfigSchemaTest < ActiveSupport::TestCase
     assert_equal "acme/agent:1", Runners::Infrastructure::ConfigSchema.image_reference("acme/agent:1", "codex")
   end
 
+  test "a coder runner has no template, version, parameter or on_release key" do
+    %w[template_id template_version_policy template_version_id parameters on_release].each do |key|
+      assert_equal [ "#{key} is not a known setting" ], errors({ key => "x" }, "coder")
+    end
+    assert_not_includes Runners::Infrastructure::ConfigSchema.for_type("coder").keys, "if"
+  end
+
   test "keys a type requires are required" do
-    assert_equal [ "template_id is required" ], errors({}, "coder")
+    assert_empty errors({}, "coder"), "a coder runner takes its template from its integration"
     assert_equal [ "namespace is required" ], errors({}, "kubernetes")
   end
 
@@ -164,8 +171,7 @@ class Runners::Infrastructure::ConfigSchemaTest < ActiveSupport::TestCase
   test "the type's rules run only once the schema passes, and only for their type" do
     assert_equal [ "container.home_mount.path must be an absolute path" ],
                  manual_rules("home_mount" => { "path" => "home", "writable" => true })
-    coder = { "template_id" => SecureRandom.uuid,
-              "container" => { "extra_mounts" => [ { "source" => "/a", "target" => "/b", "writable" => true } ] } }
+    coder = { "container" => { "extra_mounts" => [ { "source" => "/a", "target" => "/b", "writable" => true } ] } }
     assert_empty errors(coder, "coder"), "a coder runner acknowledges no mounts"
   end
 

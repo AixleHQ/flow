@@ -16,7 +16,6 @@ FactoryBot.define do
     trait :coder do
       runner_type { :coder }
       integration { association(:integration, :coder, company: company) }
-      config { { "template_id" => SecureRandom.uuid } }
     end
 
     trait :kubernetes do
