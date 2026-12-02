@@ -150,7 +150,6 @@ module Sessions
 
       assert_equal "claude", Restore.launch_command(plain, @adapter, mode: "interactive", model: nil, effort: nil)
     end
-  end
 
     test "the trackers of the set are carried over" do
       tracker = create(:project_tracker, integration: create(:integration, :azure_devops, :active,
@@ -173,4 +172,5 @@ module Sessions
       assert_empty params[:tracker_ids]
       assert_match(/"Customer Platform" is no longer available/, params[:metadata]["restore"]["notes"].join)
     end
+  end
 end
