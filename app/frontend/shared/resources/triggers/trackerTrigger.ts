@@ -1,20 +1,9 @@
+import type { TrackerPicker } from '@/types/generated';
+
 import type { Trigger } from './types';
 
-export interface TrackerOption {
-  id: number;
-  handle: string;
-  name: string;
-  provider: string;
-  status?: string;
-  mentionsRecognized?: boolean;
-  /** The external project the tracker points at (Trackers picker of the workflow builder). */
-  externalProject?: string;
-  primary?: boolean;
-  /** `read_write` or `read_only`. */
-  access?: string;
-  /** The tracker's connection also hosts an attached repository: a separate attachment. */
-  hostsRepository?: boolean;
-}
+/** What the pickers get for a tracker: `TrackerPickerResource`. */
+export type TrackerOption = TrackerPicker;
 
 export const isAttached = (tracker: TrackerOption) => tracker.status !== 'detached';
 

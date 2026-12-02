@@ -260,6 +260,38 @@ class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
     assert_nil limit_for(@company)
   end
 
+  test "the page says whether the installation bills for the worker count" do
+    saas!
+    get company_settings_path
+    assert_inertia_props { |props| assert props[:capacity][:billed] }
+
+    self_hosted!
+    get company_settings_path
+    assert_inertia_props { |props| assert_not props[:capacity][:billed] }
+  end
+
+  test "saving the worker count alone records who changed it, from and to" do
+    saas!
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+
+    patch company_settings_path, params: { capacity: "8" }
+
+    assert_equal 8, limit_for(@company)&.max_sessions
+    assert_equal "Workers set to 8", flash[:notice]
+    audit = Audit.find_by!(auditable: @company, action: "workers_changed")
+    assert_equal @user, audit.user
+    assert_equal({ "max_sessions" => [ 4, 8 ] }, audit.audited_changes)
+  end
+
+  test "an unchanged worker count records nothing" do
+    saas!
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+
+    patch company_settings_path, params: { capacity: "4" }
+
+    assert_not Audit.exists?(auditable: @company, action: "workers_changed")
+  end
+
   # An update that does not submit the field must leave the limit alone, or
   # saving a logo would silently exempt the company from billing.
   test "an update without the field leaves the limit untouched" do

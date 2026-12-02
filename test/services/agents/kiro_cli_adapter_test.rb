@@ -799,18 +799,36 @@ module Agents
       assert_empty @adapter.collect_credential_metadata(runtime, runtime.resolve_container("abc123"), credential_without_metadata, :session)
     end
 
-    # The picker reads what the CLI reported, in the CLI's own snake_case.
-    test "fetch_available_models prefers the captured catalogue" do
-      credential = AgentCredential.new(metadata: { "kiro_models" => [
-        { "model_id" => "claude-opus-5", "model_name" => "claude-opus-5", "description" => "Claude Opus 5",
-          "context_window_tokens" => 1_000_000, "rate_multiplier" => 2.2, "rate_unit" => "Credit" }
-      ] })
+    # Task #395: Kiro added Amazon Ergo on 2026-12-01, and a credential whose catalogue the
+    # CLI captured before that never offered it. The API answers camelCase and nests the
+    # context window, so its entry has a different shape than the CLI's.
+    test "fetch_available_models_with_source offers the live catalogue over the one the CLI captured" do
+      stub_request(:post, "https://management.us-east-1.kiro.dev/")
+        .with(headers: { "X-Amz-Target" => Agents::KiroCliAdapter::LIST_MODELS_TARGET })
+        .to_return(status: 200, body: { "defaultModel" => { "modelId" => "auto" }, "models" => [
+          { "modelId" => "claude-opus-5", "modelName" => "Claude Opus 5", "rateMultiplier" => 2.2, "rateUnit" => "Credit" },
+          { "modelId" => "amazon-ergo", "modelName" => "Amazon Ergo",
+            "description" => "Experimental preview of Amazon Ergo 1.0 with 1M context window",
+            "rateMultiplier" => 1.2, "rateUnit" => "Credit", "supportedInputTypes" => [ "TEXT" ],
+            "tokenLimits" => { "maxInputTokens" => 1_000_000, "maxOutputTokens" => 64_000 },
+            "additionalModelRequestFieldsSchema" => { "type" => "object", "properties" => { "reasoning" => {
+              "type" => "object", "properties" => {
+                "summary" => { "type" => "string", "enum" => %w[auto concise detailed], "default" => "auto" },
+                "effort" => { "type" => "string", "enum" => %w[low medium high xhigh max], "default" => "medium" }
+              }
+            } } } }
+        ] }.to_json, headers: { "Content-Type" => "application/json" })
+      credential = AgentCredential.new(metadata: { "kiro_models" => [ { "model_id" => "claude-opus-5" } ] })
 
-      models = @adapter.fetch_available_models({}, credential: credential)
+      result = @adapter.fetch_available_models_with_source(real_state_credentials, credential: credential)
 
-      assert_equal 1, models.size
-      assert_equal "claude-opus-5", models.first[:model_id]
-      assert_equal "2.2x credits · 1000000 input tokens · Claude Opus 5", models.first[:description]
+      assert_equal :api, result[:source]
+      assert_equal %w[claude-opus-5 amazon-ergo], result[:models].pluck(:model_id)
+      ergo = result[:models].last
+      assert_equal "Amazon Ergo", ergo[:display_name]
+      assert_equal "1.2x credits · 1000000 input tokens · Experimental preview of Amazon Ergo 1.0 with 1M context window",
+                   ergo[:description]
+      assert_equal %w[low medium high xhigh max], ergo[:reasoning_effort_levels]
     end
 
     # Task #324: the CLI's list carries no effort, the API's request-field schema does.
@@ -826,33 +844,30 @@ module Agents
           } } },
           { "modelId" => "glm-5" }
         ] }.to_json, headers: { "Content-Type" => "application/json" })
-      credential = AgentCredential.new(metadata: { "kiro_models" => [
-        { "model_id" => "claude-opus-4.6" }, { "model_id" => "grok-4.7" }, { "model_id" => "glm-5" }, { "model_id" => "new-model" }
-      ] })
-
-      models = @adapter.fetch_available_models(real_state_credentials, credential: credential)
-
-      assert_equal({ "claude-opus-4.6" => %w[low medium high max], "grok-4.7" => %w[low medium high xhigh],
-                     "glm-5" => [], "new-model" => nil },
-                   models.to_h { |m| [ m[:model_id], m[:reasoning_effort_levels] ] })
-    end
-
-    # Fallback for a credential captured before the CLI was ever asked. The API answers
-    # camelCase and nests the context window, so the same entry arrives in a different
-    # shape than the CLI's.
-    test "fetch_available_models falls back to the API, reading its camelCase shape" do
-      stub_request(:post, "https://management.us-east-1.kiro.dev/")
-        .with(headers: { "X-Amz-Target" => Agents::KiroCliAdapter::LIST_MODELS_TARGET })
-        .to_return(status: 200, body: { "models" => [
-          { "modelId" => "claude-sonnet-4.5", "modelName" => "claude-sonnet-4.5", "description" => "Sonnet 4.5",
-            "rateMultiplier" => 1.3, "rateUnit" => "Credit", "tokenLimits" => { "maxInputTokens" => 200_000 } }
-        ] }.to_json, headers: { "Content-Type" => "application/json" })
 
       models = @adapter.fetch_available_models(real_state_credentials, credential: nil)
 
-      assert_equal 1, models.size
-      assert_equal "claude-sonnet-4.5", models.first[:model_id]
-      assert_equal "1.3x credits · 200000 input tokens · Sonnet 4.5", models.first[:description]
+      assert_equal({ "claude-opus-4.6" => %w[low medium high max], "grok-4.7" => %w[low medium high xhigh], "glm-5" => [] },
+                   models.to_h { |m| [ m[:model_id], m[:reasoning_effort_levels] ] })
+    end
+
+    # The fallback is cached for an hour instead of a day, so the live list returns soon
+    # after the API does. It carries no levels: the registry's rule stands in.
+    test "fetch_available_models_with_source falls back to the captured catalogue when the API refuses" do
+      stub_request(:post, "https://management.us-east-1.kiro.dev/")
+        .with(headers: { "X-Amz-Target" => Agents::KiroCliAdapter::LIST_MODELS_TARGET })
+        .to_return(status: 403, body: { "message" => "Your subscription does not support this application" }.to_json)
+      credential = AgentCredential.new(metadata: { "kiro_models" => [
+        { "model_id" => "claude-opus-5", "model_name" => "claude-opus-5", "description" => "Claude Opus 5",
+          "context_window_tokens" => 1_000_000, "rate_multiplier" => 2.2, "rate_unit" => "Credit" }
+      ] })
+
+      result = @adapter.fetch_available_models_with_source(real_state_credentials, credential: credential)
+
+      assert_equal :fallback, result[:source]
+      assert_equal [ { model_id: "claude-opus-5", display_name: "claude-opus-5", reasoning_effort_levels: nil,
+                       description: "2.2x credits · 1000000 input tokens · Claude Opus 5" } ],
+                   result[:models]
     end
 
     # Cost is a delta, so without a baseline the very first session reports nothing.

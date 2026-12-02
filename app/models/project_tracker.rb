@@ -37,6 +37,8 @@ class ProjectTracker < ApplicationRecord
   scope :for_project, ->(project) { where(project_id: project.id) }
   # Everything but a tracker someone detached: active, or in error.
   scope :attached, -> { where.not(status: "detached") }
+  # What TrackerPickerResource reads, loaded at once: the connection and the repositories it hosts.
+  scope :for_picker, -> { includes(integration: :repositories) }
   scope :usable, -> { where(status: "active").joins(:integration).merge(Integration.active) }
 
   def self.handle_for(name, taken: [])
@@ -68,6 +70,12 @@ class ProjectTracker < ApplicationRecord
   # only when that account is kept for Aixle (Trackers::Provider#identity).
   def recognizes_mentions?
     tracker_provider.identity.present?
+  end
+
+  # The tracker's connection also hosts an attached repository of this project (GitHub, GitLab,
+  # Azure Boards). The two are separate attachments, and the builder says so.
+  def hosts_repository?
+    integration.repositories.any? { |repository| repository.owned_by_project?(project_id) }
   end
 
   def make_primary!

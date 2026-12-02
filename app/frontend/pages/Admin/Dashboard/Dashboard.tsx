@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
   comparisonRange,
@@ -20,7 +20,7 @@ import {
 import CompanyDetail from './CompanyDetail';
 import classes from './Dashboard.module.css';
 import FilterBar from './FilterBar';
-import { filterRows, isFiltered, NO_FILTERS, type Filters } from './filters';
+import { filterRows, isFiltered, type Filters } from './filters';
 import {
   ACCOUNT_STATUS_LABELS,
   ACCOUNT_TYPE_LABELS,
@@ -33,7 +33,11 @@ import {
 } from './format';
 import Tiles from './Tiles';
 import type { BillingClass, DashboardData, DashboardPaths } from './types';
+import { searchOfView, viewFromSearch } from './urlState';
 import { useTenantP95 } from './useTenantP95';
+
+// Safari refuses history.replaceState past 100 calls in 30 seconds, which typing a search could reach.
+const URL_WRITE_DELAY_MS = 300;
 
 const UNBILLED: BillingClass[] = ['unlimited', 'no_customer'];
 
@@ -268,13 +272,25 @@ export default function Dashboard({
   timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
 }: Props) {
   const today = todayOf(now);
-  const [grain, setGrain] = useState<Grain>('week');
-  const [chosenPeriod, setChosenPeriod] = useState<string | null>(null);
-  const [custom, setCustom] = useState<DayRange>({ start: `${today.slice(0, 7)}-01`, end: today });
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [initial] = useState(() => viewFromSearch(window.location.search, today));
+  const [grain, setGrain] = useState<Grain>(initial.grain);
+  const [chosenPeriod, setChosenPeriod] = useState<string | null>(initial.period);
+  const [custom, setCustom] = useState<DayRange>(initial.custom);
+  const [filters, setFilters] = useState<Filters>(initial.filters);
   const [sort, setSort] = useState<{ key: SortKey; direction: Direction }>({ key: 'name', direction: 'ascending' });
   const [opened, setOpened] = useState<TenantSummary | null>(null);
   const closeDetail = useCallback(() => setOpened(null), []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const search = searchOfView({ grain, period: chosenPeriod, custom, filters });
+      if (search === window.location.search) return;
+      const { pathname, hash } = window.location;
+      // Turbo keeps its restoration id in the entry's state; without it Back no longer restores the page.
+      window.history.replaceState(window.history.state, '', `${pathname}${search}${hash}`);
+    }, URL_WRITE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [grain, chosenPeriod, custom, filters]);
 
   const view = useMemo(() => {
     const lastDataDay = data.days.reduce((last, row) => (row.day > last ? row.day : last), '');

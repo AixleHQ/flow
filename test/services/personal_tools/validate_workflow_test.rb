@@ -127,6 +127,26 @@ module PersonalTools
       assert_empty validate["errors"]
     end
 
+    test "a workflow that inherits every project resource has the tracker tools, so it warns without a tracker" do
+      integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+      tracker = create(:project_tracker, integration: integration, project: @project)
+      Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
+      create(:step, workflow: @workflow, name: "Triage", instructions: "Read the issue", agent: create(:agent, scope: @project))
+      @workflow.merge_config!("inherit_all_project_resources" => true)
+
+      assert validate["warnings"].any? { |w| w.include?("Step 'Triage' has tracker tools") }
+
+      @workflow.merge_config!("base_tracker_ids" => [ tracker.id ])
+
+      assert validate["warnings"].none? { |w| w.include?("tracker tools") }
+    end
+
+    test "a workflow with no tracker tools and no inherit-all does not warn about trackers" do
+      create(:step, workflow: @workflow, name: "Triage", instructions: "Read the issue", agent: create(:agent, scope: @project))
+
+      assert validate["warnings"].none? { |w| w.include?("tracker tools") }
+    end
+
     test "reports a tracker that is detached or not in this project" do
       integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
       tracker = create(:project_tracker, integration: integration, project: @project)
