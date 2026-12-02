@@ -52,6 +52,11 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `board_manage_tags` | Add or remove a tag on a task or comment. |
 | `board_create_gate` | Create a gate on a task, so its column's auto-workflow won't fire until the gate resolves (e.g. `github_checks_completed`). |
 | `board_list_gates` | List a task's gates, with the CI verdict each holds so far. |
+| `board_list_activity` | The board's activity feed: column moves (from and to), comments, archiving, files, Waits and workflow starts and ends, with the actor's type and name. Filter by event types, task number, a `from` / `until` window, the column a `task_moved` went to and the actor type; page with `limit` / `offset`, newest or oldest first. Tag: **Board supervision**. |
+| `board_get_task_analytics` | What the task's **Analytics** tab shows: cost, token and time totals, Waits, the breakdown by workflow, and tool usage by workflow and step. Tag: **Board supervision**. |
+| `board_get_task_runs` | Every workflow run of a task, newest first and paged: workflow, state, start, end, duration, cost, error, and each step run with its retries, error and session id. Tag: **Board supervision**. |
+| `session_list` / `session_log` | List the project's other sessions, and read the tail of one (default 20 lines, up to 2000). Sessions their owner keeps private are hidden. Tag: **Session supervision**. |
+| `session_log_full` | Write a finished session's whole stored log, without ANSI sequences, to `/workspace/session-logs/session-<id>.log` and return the path, size and line count. A session that is still running is refused: read its live tail with `session_log`. Tag: **Session supervision**. |
 | `list_sub_steps` / `mark_sub_step` | Track progress within a step. |
 | `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
 | `read_tool_result` | Fetch the result of an async container tool. |

@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Added
 - **Workflows**: a session of a workflow can run on its own runner. Pick a **Runner** in the session's editor in the workflow builder, to run one session on a machine in your network and the others hosted. A runner on a session beats the one picked when a run starts. Each session of a run page shows where it ran, and a retry runs on the same runner. Needs external runners enabled for the company.
+- **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
 
 ### Fixed
 - **Integrations**: the `flow-web` image ships the Coder CLI v2.34.19, which fixes five advisories in v2.34.5
