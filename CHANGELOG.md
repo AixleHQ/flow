@@ -51,6 +51,9 @@ governance, community health — carry none.
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
 
 ### Fixed
+- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
+  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
+  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
 - **Sessions & Runs**: on Kubernetes, a session no longer fails with "Pod failed to start within 60s"
   while its node pulls a new agent image for the first time, as after a deploy. Pulling the image has
   its own budget, `K8S_IMAGE_PULL_TIMEOUT` (240 seconds), and `K8S_READY_TIMEOUT` starts once the
