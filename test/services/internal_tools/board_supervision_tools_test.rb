@@ -124,6 +124,29 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
     assert_match(/Task #9999 not found/, list_activity(task_number: 9999)[:stderr])
   end
 
+  test "a task is found by number or by id, and naming both is refused" do
+    move(@task, "To Do", "Done", at: 1.hour.ago)
+    move(@other, "To Do", "Done", at: 2.hours.ago)
+
+    by_number = payload(list_activity(task_number: @task.number))["activities"]
+    by_id = payload(list_activity(task_id: @task.id))["activities"]
+    both = list_activity(task_number: @task.number, task_id: @task.id)
+
+    assert_equal [ @task.number ], by_number.map { |row| row["task_number"] }.uniq
+    assert_equal by_number, by_id
+    assert_equal 1, both[:exit_code]
+    assert_match(/Pass task_number or task_id, not both/, both[:stderr])
+  end
+
+  test "an unknown task id is refused, and so is another project's task id" do
+    foreign, = other_project_task
+
+    assert_match(/Task not found on this board/, list_activity(task_id: 0)[:stderr])
+    result = list_activity(task_id: foreign.id)
+    assert_equal 1, result[:exit_code]
+    assert_match(/Task not found on this board/, result[:stderr])
+  end
+
   test "another project's board is never listed, and its task number is not found" do
     foreign, = other_project_task
     move(@task, "To Do", "Done", at: 1.hour.ago)
