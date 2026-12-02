@@ -71,6 +71,10 @@ governance, community health — carry none.
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
 
 ### Fixed
+- **Integrations**: the `flow-web` image ships the Coder CLI v2.34.22 instead of v2.34.5. It carries every
+  security fix Coder has published for the 2.34 line, among them GHSA-6g9g-vmp7-r45p (a session-token leak in
+  `coder open app`) and GHSA-9c6q-59rp-6fcm (an SSH hostname prefix that matches every host in
+  `coder config-ssh`). Self-hosted installations: rebuild the image or upgrade to this release.
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
 - **Sessions & Runs**: a session that waited for a free machine on a runner no longer keeps showing "Waiting for a free machine on runner …" once it runs, or after it is cancelled or stopped while waiting. A real launch error is still shown.

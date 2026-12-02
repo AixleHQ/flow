@@ -27,7 +27,7 @@ RUN apk add --no-cache tzdata bash curl libpq postgresql-client vips yaml gcompa
 # their own Docker images — using it here would mean building coder from
 # source in-tree. Decided that's not worth it just to talk to workspaces over
 # SSH; keeping the official fat binary.
-ARG CODER_CLI_VERSION=v2.34.5
+ARG CODER_CLI_VERSION=v2.34.22
 ARG TARGETARCH
 RUN set -eux; \
     curl -fsSL "https://github.com/coder/coder/releases/download/${CODER_CLI_VERSION}/coder_${CODER_CLI_VERSION#v}_linux_${TARGETARCH}.tar.gz" \
