@@ -44,11 +44,17 @@ governance, community health — carry none.
   at a prompt when the agent edits a build file or runs a workspace script.
 - **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
 - **Aixle Builder**: **Build with AI** in the sidebar is disabled, with "Connect an agent first", until you have connected an agent of your own.
+- Local development: `make setup` pulls the agent images that the newest release in the checkout's history published to GHCR, instead of building them, and builds them only when the pull fails. `make pull-agents` fetches them again (`VERSION=X.Y.Z` for another release). To run changes to the images or their CLI pins made since that release, build from the checkout with `make build-agents`.
 
 ### Removed
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
 
 ### Fixed
+- **Sessions & Runs**: on Kubernetes, a session no longer fails with "Pod failed to start within 60s"
+  while its node pulls a new agent image for the first time, as after a deploy. Pulling the image has
+  its own budget, `K8S_IMAGE_PULL_TIMEOUT` (240 seconds), and `K8S_READY_TIMEOUT` starts once the
+  container exists. A pod that still fails says why, such as `(ImagePullBackOff: …)`, and an image
+  name that can never be pulled fails at once.
 - **Workflows**: the model pickers offer the Kiro CLI models the account has today, such as Amazon Ergo (`amazon-ergo`), within a day of Kiro adding them and without signing in to Kiro again. They used to list only the models the account had at its last Kiro login or interactive session.
 
 ## [1.23.0] - 2026-12-01

@@ -104,7 +104,7 @@ of them names one and the workflow has `inherit_all_project_resources`.
 | Step starts then immediately fails with "no credentials"      | The runtime's credentials aren't configured for the user who triggered the run.             |
 | Agent has no access to the codebase                           | No repository is selected on the step, the workflow, or the run.                            |
 | Agent can't reach an MCP server                               | MCP server credentials missing in **Config Items**, or wrong `transport`.                   |
-| Container hangs in "pulling image"                            | Run `make build-agents` to rebuild the runtime images locally.                              |
+| Container hangs in "pulling image"                            | The runtime image is missing locally. Run `make pull-agents`, or `make build-agents` to build it. |
 | `cost_cents` is `null` on a finished session                  | The runtime didn't emit usage events. Check the session logs in **Admin → Session Logs**.   |
 
 For how to write the instructions a step gives its agent, see the [Prompt guide](prompt-guide.md).
