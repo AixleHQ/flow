@@ -342,7 +342,11 @@ describe('SessionNewForm', () => {
           onStateChange,
         })}
       />,
-      { props: { currentUser: buildSharedUser({ configuredAgents: ['claude_code'], defaultAgentRuntime: 'claude_code' }) } },
+      {
+        props: {
+          currentUser: buildSharedUser({ configuredAgents: ['claude_code'], defaultAgentRuntime: 'claude_code' }),
+        },
+      },
     );
 
     expect(onStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });

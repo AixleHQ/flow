@@ -514,7 +514,9 @@ describe('Projects/Workflows/BuilderPage', () => {
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Trackers' }));
     expect(screen.queryByRole('option', { name: /Old/ })).not.toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('option', { name: 'Customer Platform (boards, azure_devops, primary)' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Customer Platform (boards, azure_devops, primary)' }),
+    );
     const aggregate = await save(bodies);
 
     expect(aggregate.steps[0].trackerIds).toEqual([51]);
@@ -527,13 +529,17 @@ describe('Projects/Workflows/BuilderPage', () => {
     renderAuthedPage(<BuilderPage />, {
       props: projectProps({
         workflow,
-        trackers: [{ id: 51, handle: 'boards', name: 'Customer Platform', provider: 'azure_devops', access: 'read_only' }],
+        trackers: [
+          { id: 51, handle: 'boards', name: 'Customer Platform', provider: 'azure_devops', access: 'read_only' },
+        ],
       }),
     });
 
     await userEvent.click(screen.getByRole('button', { name: /Base Resources/ }));
     await userEvent.click(await screen.findByRole('combobox', { name: 'Trackers' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Customer Platform (boards, azure_devops, read-only)' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Customer Platform (boards, azure_devops, read-only)' }),
+    );
     const aggregate = await save(bodies);
 
     expect(aggregate.config.base_tracker_ids).toEqual([51]);
