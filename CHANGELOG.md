@@ -47,6 +47,9 @@ governance, community health — carry none.
 
 ### Fixed
 - **Tasks**: the live connection that brings board and session updates to an open page can no longer be knocked over or have its messages corrupted by a crafted request from someone who is not signed in (CVE-2026-140016, CVE-2026-140015 in websocket-driver, now 0.9.1). Self-hosted installations: pull the new app image.
+- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
+  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
+  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
 - **Sessions & Runs**: a session that waited for a free machine on a runner no longer keeps showing "Waiting for a free machine on runner …" once it runs, or after it is cancelled or stopped while waiting. A real launch error is still shown.
