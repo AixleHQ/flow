@@ -559,6 +559,71 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
     assert_empty SessionConfigResolver.resolve(session)[:integration_ids]
   end
 
+  # === Trackers: explicit and origin, never inherited (docs/design/session-trackers.md §4.3) ===
+
+  def create_project_tracker(project = @project, **attributes)
+    integration = create(:integration, :azure_devops, :active, company: project.company, project: project)
+    create(:project_tracker, integration: integration, project: project, **attributes)
+  end
+
+  test "workflow session merges the workflow's and the step's trackers, and inherit_all adds none" do
+    base = create_project_tracker
+    step_one = create_project_tracker
+    create_project_tracker
+    session = build_workflow_session(
+      workflow_config: { "inherit_all_project_resources" => true, "base_tracker_ids" => [ base.id ] },
+      step_tracker_ids: [ step_one.id ]
+    )
+
+    assert_equal [ base.id, step_one.id ], SessionConfigResolver.resolve(session)[:tracker_ids]
+    breakdown = SessionConfigResolver.resolve_with_breakdown(session)[:trackers]
+    assert_equal [ base.id, step_one.id ], breakdown[:from_explicit]
+    assert_empty breakdown[:from_origin]
+  end
+
+  test "a session with nothing attached has no trackers, whatever the project has connected" do
+    create_project_tracker(primary: true)
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+
+    assert_empty SessionConfigResolver.resolve(session)[:tracker_ids]
+    assert_empty SessionConfigResolver.resolve(build_workflow_session)[:tracker_ids]
+  end
+
+  test "a standalone session's set is what it was given" do
+    tracker = create_project_tracker
+    create_project_tracker
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+    session.update!(trackers: [ tracker ])
+
+    assert_equal [ tracker.id ], SessionConfigResolver.resolve(session)[:tracker_ids]
+  end
+
+  test "the tracker a run started from is in the set, from the context a tracker event writes" do
+    tracker = create_project_tracker(handle: "boards")
+    event = TriggerEvent.new(source: TriggerBinding::TRACKER_SOURCE, event_type: "tracker.issue.created",
+                             data: { "tracker" => { "id" => tracker.id, "handle" => "boards", "provider" => "azure_devops" },
+                                     "issue" => { "key" => "11" } })
+    context = Trackers::TriggerSupport.run_context(event)
+    session = build_workflow_session(run_shared_context: context)
+
+    assert_equal [ tracker.id ], SessionConfigResolver.resolve(session)[:tracker_ids]
+    assert_equal [ tracker.id ], SessionConfigResolver.resolve_with_breakdown(session)[:trackers][:from_origin]
+  end
+
+  test "an origin tracker of another project is not in the set" do
+    foreign = create_project_tracker(create(:project, company: create(:company)))
+    session = build_workflow_session(run_shared_context: { "tracker" => { "project_tracker_id" => foreign.id } })
+
+    assert_empty SessionConfigResolver.resolve(session)[:tracker_ids]
+  end
+
+  test "the origin tracker's connection is not added to the integration set" do
+    tracker = create_project_tracker
+    session = build_workflow_session(run_shared_context: { "tracker" => { "project_tracker_id" => tracker.id } })
+
+    assert_empty SessionConfigResolver.resolve(session)[:integration_ids]
+  end
+
   # === Story 29.5: Step required_agent_runtime ===
 
   test "step required_agent_runtime overrides everything" do
@@ -884,6 +949,7 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
                              step_config_item_ids: [],
                              step_aws_oidc_role_ids: [],
                              step_integration_ids: [],
+                             step_tracker_ids: [],
                              run_shared_context: {},
                              step_bmad_enabled: false)
     # Scoped to @project, the same project the run and the session belong to —
@@ -900,7 +966,8 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
       required_agent_runtime: step_required_agent_runtime, bmad_enabled: step_bmad_enabled)
     { tool_id: step_tool_ids, skill_id: step_skill_ids, mcp_server_id: step_mcp_server_ids,
       asset_id: step_asset_ids, repository_id: step_repository_ids,
-      aws_oidc_role_id: step_aws_oidc_role_ids, integration_id: step_integration_ids }.each do |column, ids|
+      aws_oidc_role_id: step_aws_oidc_role_ids, integration_id: step_integration_ids,
+      project_tracker_id: step_tracker_ids }.each do |column, ids|
       StepResourceLink.replace!(step, column, ids)
     end
     workflow_run = create(:workflow_run, workflow: workflow, project: @project, user: @user,

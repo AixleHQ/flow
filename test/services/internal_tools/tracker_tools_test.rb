@@ -52,7 +52,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
                              **attributes)
   end
 
-  test "tracker_list shows the project's trackers and which one started the run" do
+  test "tracker_list shows the session's trackers and which one started the run" do
     @workflow_run.update!(shared_context: { "tracker" => { "project_tracker_id" => @tracker.id } })
 
     trackers = tool_ok(run_tool(InternalTools::TrackerList))["trackers"]
@@ -191,6 +191,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
 
   test "the tools are offered only while the project has a usable tracker" do
     tool = Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
+    attach_trackers(@session)
 
     assert_includes Tool.visible_for_project(@project), tool
     assert tool.available?(Tools::Context.for_session(@session))

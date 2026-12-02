@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildIntegrationPicker } from 'test/factories/integrationPicker';
 import { buildRunnerSummary } from 'test/factories/runner';
 import { buildSharedUser } from 'test/factories/sharedProps';
+import { buildTrackerPicker } from 'test/factories/trackerPicker';
 import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import { SessionNewForm, type SessionNewFormProps } from './SessionNewForm';
@@ -290,6 +291,66 @@ describe('SessionNewForm', () => {
     renderAuthedPage(<SessionNewForm {...makeProps({ projectId: 3 })} />, { props: authProps(['claude_code']) });
 
     expect(screen.queryByRole('combobox', { name: 'Integrations' })).not.toBeInTheDocument();
+  });
+
+  it('preselects the default tracker and sends the ones left selected', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ data: { id: 'sess-9' } }),
+    } as Response);
+
+    renderAuthedPage(
+      <SessionNewForm
+        {...makeProps({
+          projectId: 3,
+          trackers: [
+            buildTrackerPicker({ id: 51, handle: 'boards', primary: true }),
+            buildTrackerPicker({ id: 52, handle: 'legacy', name: 'Legacy' }),
+          ],
+          defaultTrackerIds: [51],
+        })}
+      />,
+      { props: authProps(['claude_code']) },
+    );
+
+    await user.click(screen.getByText('Claude Code'));
+    await user.click(screen.getByRole('button', { name: /start session/i }));
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    const [, init] = fetchSpy.mock.calls[0];
+    expect(JSON.parse(init!.body as string).terminalSession.trackerIds).toEqual([51]);
+
+    fetchSpy.mockRestore();
+  });
+
+  it('offers no tracker picker when the project has none, and sends no trackerIds', () => {
+    renderAuthedPage(<SessionNewForm {...makeProps({ projectId: 3 })} />, { props: authProps(['claude_code']) });
+
+    expect(screen.queryByRole('combobox', { name: 'Trackers' })).not.toBeInTheDocument();
+  });
+
+  it('is clean with the primary tracker preselected, and dirty once it is removed', async () => {
+    const user = userEvent.setup();
+    const onStateChange = vi.fn();
+    renderAuthedPage(
+      <SessionNewForm
+        {...makeProps({
+          projectId: 3,
+          trackers: [buildTrackerPicker({ id: 51, handle: 'boards', primary: true })],
+          defaultTrackerIds: [51],
+          onStateChange,
+        })}
+      />,
+      { props: { currentUser: buildSharedUser({ configuredAgents: ['claude_code'], defaultAgentRuntime: 'claude_code' }) } },
+    );
+
+    expect(onStateChange).toHaveBeenLastCalledWith({ dirty: false, saving: false });
+
+    await user.click(screen.getByRole('combobox', { name: 'Trackers' }));
+    await user.click(await screen.findByRole('option', { name: /Customer Platform/ }));
+
+    expect(onStateChange).toHaveBeenLastCalledWith({ dirty: true, saving: false });
   });
 
   it('offers a tool group as a collapsed section whose tools open on demand', async () => {
