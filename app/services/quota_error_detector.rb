@@ -57,7 +57,9 @@ class QuotaErrorDetector
       # Antigravity CLI (Google AI credits), read from the 1.3.1 binary. Not caught by
       # anthropic's "credit balance" pattern: Google writes "credits balance".
       /AI credits balance is too low/i,
-      /You have exhausted your quota on this model/i
+      /You have exhausted your quota on this model/i,
+      # Antigravity CLI 1.5.17+ for a Gemini Enterprise login whose prepaid wallet is empty.
+      /prepaid balance is insufficient/i
     ],
     openai: [
       /You exceeded your current quota/i,
@@ -65,7 +67,12 @@ class QuotaErrorDetector
       /quota_exceeded/i,
       /Quota exceeded. Check your plan and billing details/i,
       # Codex's ChatGPT-plan stop; the CLI prints a typographic apostrophe.
-      /You['’]ve hit your usage limit/i
+      /You['’]ve hit your usage limit/i,
+      # Codex 0.172+ (openai/codex#62329) names the API spend limit that stopped it.
+      /Your API (?:key|project|organization) has reached its spend limit/i,
+      # Codex's TUI for a workspace owner whose workspace ran out.
+      /You['’]ve reached your usage limit/i,
+      /Your workspace is out of credits/i
     ],
     cursor: [
       /reached your normal usage limit/i,
@@ -82,16 +89,16 @@ class QuotaErrorDetector
       /You'?ve hit the rate limit for your plan/i,
       /You hit your (?:weekly|free usage) limit/i,
       /Purchase credits to keep using Grok/i,
-      /reached your free Grok Build usage limit/i
+      /reached your free Grok Build usage limit/i,
+      /You'?ve hit the credit limit for your plan/i,
+      /You'?ve hit your spending cap/i
     ],
     # Kiro meters in credits, and its CLI exits 1 for every failure — a bad flag and an
     # exhausted plan are the same exit code — so the rendered message is the only thing
     # that tells a quota stop apart from a crash.
     kiro: [
-      /reached your monthly usage limit/i,
-      /reached your overage limit/i,
-      /Kiro rate limit reached/i,
-      /Request quota exceeded/i
+      /reached your (?:hourly |daily |weekly |monthly )?usage limit/i,
+      /reached your overage limit/i
     ],
     # Copilot CLI 1.0.108's own limit messages, read from its bundle. A model's rate limit
     # is not here: `continueOnAutoMode` (Agents::CopilotCliAdapter::SETTINGS) switches the

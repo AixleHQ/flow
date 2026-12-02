@@ -36,8 +36,8 @@ RUN set -eux; \
     package="kirocli-${arch}-linux.zip"; \
     channel=https://prod.download.cli.kiro.dev/stable; \
     case "${CLI_VERSION}/$arch" in \
-      3.5.0/x86_64) sha256="7f9bb76921f477125629619450d5942e160942aba9dd8cdc4a66f7678a20c56d" ;; \
-      3.5.0/aarch64) sha256="ed45f387bca9356d1e767022a7cb504c3fbda20d3881c55c7d771877335ceec0" ;; \
+      3.8.1/x86_64) sha256="a51a3d823b9afa3a97a53c8949f0a22d20444f6ae651c1357b694951b951f2c1" ;; \
+      3.8.1/aarch64) sha256="77985abfd3ab1e5ba939b0f035037b5f14ff4a461cf63f476f571a57b5d79498" ;; \
       *) sha256="$(curl -fsSL "$channel/latest/manifest.json" | jq -r --arg v "$CLI_VERSION" --arg f "${CLI_VERSION}/$package" \
            'select(.version == $v) | .packages[] | select(.download == $f) | .sha256')"; \
          [ -n "$sha256" ] || { echo "No checksum for kiro-cli ${CLI_VERSION} on $arch: add it to docker/kiro-cli/Dockerfile" >&2; exit 1; } ;; \

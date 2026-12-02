@@ -12,8 +12,8 @@ RUN set -eux; \
     : "${CLI_VERSION:?pinned in config/agent_runtimes.json; build with make build-agents}"; \
     arch="${TARGETARCH:-amd64}"; [ "$arch" = "amd64" ] && arch=x64; \
     case "${CLI_VERSION}/$arch" in \
-      1.5.13/x64) sha256="7fa9cc6df0d09562693d637c406a86c1b0f52ab3364714b1fd2d79cc6060d4b2" ;; \
-      1.5.13/arm64) sha256="36596ad8038531fd75f0e97b5ba8967a30f2fd67f8d9c61959d2e4761d7b215f" ;; \
+      1.5.22/x64) sha256="20bb40340b92eaa59adac40b4b7afa02da0d10eed87faeac46d89bea009c648b" ;; \
+      1.5.22/arm64) sha256="e30a9c3967d83cbd133db82270f2f594cecf2d69b015d233687c0b9554478df1" ;; \
       *) echo "No checksum for agy ${CLI_VERSION} on $arch: add it to docker/antigravity-cli/Dockerfile" >&2; exit 1 ;; \
     esac; \
     archive=/tmp/agy.tar.gz; \
