@@ -434,9 +434,7 @@ describe('Projects/Workflows/TriggersTab', () => {
       ],
     });
 
-    renderPage(
-      <TriggersTab {...baseProps({ trackers: [buildTrackerPicker({ id: 5, handle: 'boards' })] })} />,
-    );
+    renderPage(<TriggersTab {...baseProps({ trackers: [buildTrackerPicker({ id: 5, handle: 'boards' })] })} />);
 
     expect(await screen.findByText('Issue moves to Ready for AI')).toBeInTheDocument();
     expect(screen.getByText('boards · ignores Aixle changes')).toBeInTheDocument();
