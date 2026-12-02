@@ -35,6 +35,7 @@ repository's matrix still lacked it after that.
 | `app/frontend/shared/ui/agentRuntimes.ts` | Order, labels and copy of `AGENT_RUNTIMES`. Badge colors stay in the frontend. The reasoning-effort select does not read the registry: it offers the `reasoningEffortLevels` the server sent on the selected model option. |
 | `.github/workflows/images.yml` | The `agent-images` build matrix (with each runtime's `platforms`), the `CLI_VERSION` build arg, the canary's newest-release lookup (`bin/agent-cli-latest`), and its update report (`bin/agent-cli-report`). |
 | `bin/build-agent-images` (`make build-agents`) | Local builds, with the same build args. |
+| `bin/pull-agent-images` (`make pull-agents`) | The published images a local stack pulls and tags `aixle/<image>`, and the Dockerfile directories whose changes since that release it reports. |
 | The deployment repository | Its agent image build matrix, read from the release tag it deploys. |
 
 `test/config/agent_runtimes_registry_test.rb` checks what still names runtimes by hand:

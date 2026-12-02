@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Pulls the agent images .github/workflows/images.yml publishes, instead of building
+# them, and tags them with the names a local stack launches (aixle/<image>), so the
+# app's settings stay as they are. Runs on the host: needs docker, git and jq.
+#
+#   bin/pull-agent-images          the newest release tag in this checkout's history
+#   bin/pull-agent-images 1.22.0   that release
+#
+# Tags the images AGENT_IMAGE_TAG (default `latest`), the tag the app launches.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+command -v jq >/dev/null || { echo "ERROR: jq is required (brew install jq / apt-get install jq)" >&2; exit 1; }
+
+registry="ghcr.io/aixlehq/flow-"
+release="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)"
+version="${1:-$release}"
+version="${version#v}"
+version="${version:-latest}"
+tag="${AGENT_IMAGE_TAG:-latest}"
+
+images=(agent-base-core)
+sources=(docker/base config/agent_runtimes.json)
+while IFS=$'\t' read -r image dockerfile; do
+  images+=("$image")
+  sources+=("$(dirname "$dockerfile")")
+done < <(jq -r '.runtimes[] | [.image, .dockerfile] | @tsv' config/agent_runtimes.json)
+
+echo "Pulling ${#images[@]} agent images at ${version} from ${registry}<image>"
+
+pull() {
+  local source="${registry}$1:${version}"
+  if docker pull --quiet "$source" >/dev/null && docker tag "$source" "aixle/$1:${tag}"; then
+    echo "  aixle/$1:${tag} <- ${source}"
+  else
+    echo "  FAILED ${source}" >&2
+    return 1
+  fi
+}
+
+pids=()
+for image in "${images[@]}"; do
+  pull "$image" &
+  pids+=("$!")
+done
+
+fail=0
+for pid in "${pids[@]}"; do wait "$pid" || fail=1; done
+if [ "$fail" -ne 0 ]; then
+  echo "ERROR: at least one agent image could not be pulled at ${version}." >&2
+  echo "       Pull another release (bin/pull-agent-images X.Y.Z) or build them (make build-agents)." >&2
+  exit 1
+fi
+
+# The published images are what that release built: a checkout that changed the
+# images or raised a CLI pin since then runs without those changes until it builds.
+if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null &&
+   ! git diff --quiet "v${version}" -- "${sources[@]}"; then
+  echo "NOTE: the agent images or their CLI pins changed after v${version}; these images do not have" >&2
+  echo "      those changes. make build-agents builds the images from this checkout." >&2
+fi
