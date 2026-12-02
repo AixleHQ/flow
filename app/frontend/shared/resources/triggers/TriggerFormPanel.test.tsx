@@ -9,6 +9,7 @@ import {
   buildChatProviderOption,
 } from 'test/factories/chatChannel';
 import { buildSharedProps, buildSharedUser } from 'test/factories/sharedProps';
+import { buildTrackerPicker } from 'test/factories/trackerPicker';
 import {
   buildChatActionTrigger,
   buildChatTrigger,
@@ -1418,7 +1419,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
   // -------------------------------------------------------------------------
   describe('tracker kind', () => {
     const trackers: NonNullable<PanelProps['trackers']> = [
-      { id: 5, handle: 'boards', name: 'Customer Platform', provider: 'azure_devops' },
+      buildTrackerPicker({ id: 5, handle: 'boards' }),
     ];
 
     it('is listed but cannot be picked until the project has a tracker, and says where to add one', async () => {
@@ -1576,7 +1577,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       };
       const withDetached = [
         ...trackers,
-        { id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' },
+        buildTrackerPicker({ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' }),
       ];
       renderPage(<TriggerFormPanel {...baseProps({ editing, trackers: withDetached })} />);
 
@@ -1594,7 +1595,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       renderPage(
         <TriggerFormPanel
           {...baseProps({
-            trackers: [{ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' }],
+            trackers: [buildTrackerPicker({ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' })],
           })}
         />,
       );

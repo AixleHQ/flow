@@ -3,6 +3,7 @@ import { notifications } from '@mantine/notifications';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { buildTrackerPicker } from 'test/factories/trackerPicker';
 import {
   buildChatTrigger,
   buildEmailInbox,
@@ -435,7 +436,7 @@ describe('Projects/Workflows/TriggersTab', () => {
 
     renderPage(
       <TriggersTab
-        {...baseProps({ trackers: [{ id: 5, handle: 'boards', name: 'Customer Platform', provider: 'azure_devops' }] })}
+        {...baseProps({ trackers: [buildTrackerPicker({ id: 5, handle: 'boards' })] })}
       />,
     );
 
@@ -512,7 +513,7 @@ describe('Projects/Workflows/TriggersTab', () => {
     renderPage(
       <TriggersTab
         {...baseProps({
-          trackers: [{ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' }],
+          trackers: [buildTrackerPicker({ id: 6, handle: 'legacy', name: 'Legacy', provider: 'jira', status: 'detached' })],
         })}
       />,
     );
