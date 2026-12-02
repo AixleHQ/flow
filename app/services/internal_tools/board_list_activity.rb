@@ -11,14 +11,16 @@ module InternalTools
                   "workflow_name and workflow_run_id. Filter by event types, one task, a time window " \
                   "and, for task_moved, the column the task moved to: event_types [\"task_moved\"] with " \
                   "to_column \"Done\" and a from/until window lists the tasks that entered Done in that " \
-                  "period, and task_number alone with order \"oldest\" lists one task's whole life. " \
+                  "period, and a task (task_number or task_id) alone with order \"oldest\" lists one task's " \
+                  "whole life. " \
                   "Newest first by default, paged with limit and offset; has_more says whether another " \
                   "page follows. Scoped to this session's own board."
       tags :board_supervision
       read_only
       param :event_types, type: :array, items: { "type" => "string", "enum" => BoardActivity.event_type.values.map(&:to_s) },
                           description: "Only these event types (default: all)."
-      param :task_number, type: :integer, description: "Only this task's activity (its #N on the board)."
+      param :task_number, type: :integer, description: Tools::TaskLookup::TASK_NUMBER_PARAM
+      param :task_id, type: :integer, description: Tools::TaskLookup::TASK_ID_PARAM
       param :from, type: :string, description: "Only events at or after this time (ISO 8601, e.g. 2026-11-23T00:00:00Z; a bare date means 00:00 UTC)."
       param :until, type: :string, description: "Only events before this time (ISO 8601)."
       param :to_column, type: :string,
@@ -80,9 +82,9 @@ module InternalTools
         scope = scope.where(actor_type: params[:actor_type])
       end
 
-      if params[:task_number].present?
-        task = board.board_tasks.find_by(number: params[:task_number])
-        return [ nil, "Task ##{params[:task_number]} not found on this board" ] unless task
+      if params[:task_number].present? || params[:task_id].present?
+        task = find_task(board.board_tasks)
+        return [ nil, task_not_found ] unless task
 
         scope = scope.where(board_task_id: task.id)
       end
