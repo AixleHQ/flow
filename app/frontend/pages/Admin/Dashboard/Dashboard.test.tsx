@@ -386,11 +386,11 @@ describe('Dashboard', () => {
     expect(screen.getByRole('rowheader', { name: 'Acme' })).toBeInTheDocument();
   });
 
-  it('opens on the period and the filters its URL names', () => {
+  it('opens on the period, the filters and the sort its URL names', () => {
     window.history.replaceState(
       null,
       '',
-      '/admin/dashboard?grain=month&period=2026-09&q=ac&status=active_customer&created_from=2026-03-01',
+      '/admin/dashboard?grain=month&period=2026-09&q=ac&status=active_customer&created_from=2026-03-01&sort=createdAt.desc',
     );
 
     render(<Dashboard paths={paths} data={data} now={now} />);
@@ -401,6 +401,7 @@ describe('Dashboard', () => {
     expect(filter('Account status')).toHaveAccessibleName('Account status: Active Customer');
     expect(filter('Account created')).toHaveAccessibleName('Account created: from Mar 1, 2026');
     expect(screen.getByRole('rowheader', { name: 'Acme' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^Account created/ })).toHaveAttribute('aria-sort', 'descending');
   });
 
   it('opens on the custom range its URL names', () => {
@@ -412,7 +413,7 @@ describe('Dashboard', () => {
     expect(screen.getByLabelText('To')).toHaveValue('2026-10-15');
   });
 
-  it('keeps the period and the filters in the URL, so a reload shows the same view', async () => {
+  it('keeps the period, the filters and the sort in the URL, so a reload shows the same view', async () => {
     const turboState = { turbo: { restorationIdentifier: 'visit-1' } };
     window.history.replaceState(turboState, '', '/admin/dashboard');
     render(<Dashboard paths={paths} data={data} now={now} />);
@@ -421,9 +422,12 @@ describe('Dashboard', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search companies' }), 'glo');
     await userEvent.click(filter('Account type'));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Managed by Aixle' }));
+    await userEvent.click(sortBy('Account created'));
 
     await waitFor(() =>
-      expect(window.location.search).toBe('?grain=custom&start=2026-10-01&end=2026-10-16&q=glo&type=managed'),
+      expect(window.location.search).toBe(
+        '?grain=custom&start=2026-10-01&end=2026-10-16&q=glo&type=managed&sort=createdAt.desc',
+      ),
     );
     expect(window.location.pathname).toBe('/admin/dashboard');
     expect(window.history.state).toEqual(turboState);
@@ -431,7 +435,7 @@ describe('Dashboard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Week' }));
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
 
-    await waitFor(() => expect(window.location.search).toBe('?q=glo'));
+    await waitFor(() => expect(window.location.search).toBe('?q=glo&sort=createdAt.desc'));
   });
 
   it('sorts by a column, and reverses on a second click', async () => {

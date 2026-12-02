@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { NO_FILTERS } from './filters';
-import { defaultCustomRange, searchOfView, viewFromSearch, type DashboardView } from './urlState';
+import { DEFAULT_SORT, defaultCustomRange, searchOfView, viewFromSearch, type DashboardView } from './urlState';
 
 const today = '2026-10-16';
 const DEFAULT_VIEW: DashboardView = {
@@ -9,10 +9,11 @@ const DEFAULT_VIEW: DashboardView = {
   period: null,
   custom: defaultCustomRange(today),
   filters: NO_FILTERS,
+  sort: DEFAULT_SORT,
 };
 
 describe('dashboard URL state', () => {
-  it('reads back every period and filter it writes', () => {
+  it('reads back every period, filter and sort it writes', () => {
     const view: DashboardView = {
       grain: 'month',
       period: '2026-09',
@@ -25,9 +26,17 @@ describe('dashboard URL state', () => {
         createdFrom: '2026-01-01',
         createdTo: '2026-06-30',
       },
+      sort: { key: 'createdAt', direction: 'descending' },
     };
 
     expect(viewFromSearch(searchOfView(view), today)).toEqual(view);
+  });
+
+  it('names the sort by its column and direction', () => {
+    expect(searchOfView({ ...DEFAULT_VIEW, sort: { key: 'p95WaitSeconds', direction: 'descending' } })).toBe(
+      '?sort=p95WaitSeconds.desc',
+    );
+    expect(searchOfView({ ...DEFAULT_VIEW, sort: { key: 'name', direction: 'descending' } })).toBe('?sort=name.desc');
   });
 
   it('names a custom range by its days, not by a period', () => {
@@ -54,5 +63,8 @@ describe('dashboard URL state', () => {
         today,
       ),
     ).toEqual({ ...DEFAULT_VIEW, filters: { ...NO_FILTERS, statuses: ['canceled'] } });
+    for (const sort of ['revenue.desc', 'createdAt', 'createdAt.up', 'name.toString', 'name.__proto__']) {
+      expect(viewFromSearch(`?sort=${sort}`, today).sort).toEqual(DEFAULT_SORT);
+    }
   });
 });

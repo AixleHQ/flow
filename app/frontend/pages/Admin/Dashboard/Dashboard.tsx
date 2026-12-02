@@ -33,16 +33,13 @@ import {
 } from './format';
 import Tiles from './Tiles';
 import type { BillingClass, DashboardData, DashboardPaths } from './types';
-import { searchOfView, viewFromSearch } from './urlState';
+import { searchOfView, viewFromSearch, type Sort, type SortKey } from './urlState';
 import { useTenantP95 } from './useTenantP95';
 
 // Safari refuses history.replaceState past 100 calls in 30 seconds, which typing a search could reach.
 const URL_WRITE_DELAY_MS = 300;
 
 const UNBILLED: BillingClass[] = ['unlimited', 'no_customer'];
-
-type SortKey = 'name' | 'createdAt' | 'accountStatus' | 'accountType' | 'billingMethod' | DeltaField;
-type Direction = 'ascending' | 'descending';
 
 const GRAINS: { grain: Grain; label: string }[] = [
   { grain: 'day', label: 'Day' },
@@ -277,20 +274,20 @@ export default function Dashboard({
   const [chosenPeriod, setChosenPeriod] = useState<string | null>(initial.period);
   const [custom, setCustom] = useState<DayRange>(initial.custom);
   const [filters, setFilters] = useState<Filters>(initial.filters);
-  const [sort, setSort] = useState<{ key: SortKey; direction: Direction }>({ key: 'name', direction: 'ascending' });
+  const [sort, setSort] = useState<Sort>(initial.sort);
   const [opened, setOpened] = useState<TenantSummary | null>(null);
   const closeDetail = useCallback(() => setOpened(null), []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const search = searchOfView({ grain, period: chosenPeriod, custom, filters });
+      const search = searchOfView({ grain, period: chosenPeriod, custom, filters, sort });
       if (search === window.location.search) return;
       const { pathname, hash } = window.location;
       // Turbo keeps its restoration id in the entry's state; without it Back no longer restores the page.
       window.history.replaceState(window.history.state, '', `${pathname}${search}${hash}`);
     }, URL_WRITE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [grain, chosenPeriod, custom, filters]);
+  }, [grain, chosenPeriod, custom, filters, sort]);
 
   const view = useMemo(() => {
     const lastDataDay = data.days.reduce((last, row) => (row.day > last ? row.day : last), '');
