@@ -52,7 +52,10 @@ class Tools::PlumbingTest < ActiveSupport::TestCase
       "non-interactive agent" => create(:terminal_session, :agent_session, user: @user, project: @project,
                                         mode: "non_interactive", initial_prompt: "run"),
       "interactive agent" => create(:terminal_session, :agent_session, user: @user, project: @project)
-    }.each_value { |session| session.repositories << repositories }
+    }.each_value do |session|
+      session.repositories << repositories
+      session.trackers << @tracker
+    end
   end
 
   test "a session that attached nothing gets only the four unconditional tools" do

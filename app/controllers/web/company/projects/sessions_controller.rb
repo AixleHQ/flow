@@ -138,6 +138,9 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
       # §5.1), so the form starts from what the project's workflows get by default.
       integrations: Integration.attachable_for_project(current_project).map { |i| IntegrationPickerResource.new(i).to_h },
       default_integration_ids: Integrations::Defaults.ids(current_project),
+      # Omitted means none (docs/design/session-trackers.md §5.1), and the form preselects the primary tracker only.
+      trackers: ProjectTracker.for_project(current_project).attached.order(:id).map { |t| TrackerPickerResource.new(t).to_h },
+      default_tracker_ids: Trackers::Defaults.ids(current_project),
       agent_models: current_project_membership&.agent_models_for_props || [],
       configured_agents: current_project_membership&.configured_agents || [],
       default_agent_runtime: current_project_membership&.default_agent_runtime,
@@ -161,6 +164,7 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
         name: workflow.name,
         runner_id: workflow.runner_id,
         integration_ids: workflow.base_integration_ids,
+        tracker_ids: workflow.base_tracker_ids,
         steps: workflow.visible_steps.map { |step| StepResource.new(step).to_h }
       }
     end

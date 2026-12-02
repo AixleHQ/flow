@@ -1,7 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import { Box } from '@mantine/core';
 
-import type { IntegrationPicker, Project, RunnerSummary } from '@/types/generated';
+import type { IntegrationPicker, Project, RunnerSummary, TrackerPicker } from '@/types/generated';
 
 import type { AssetPickerItem } from 'shared/components/AssetPicker';
 import { SessionNewForm } from 'shared/components/SessionNewForm';
@@ -37,6 +37,8 @@ interface Props {
   configItems?: ConfigItemOption[];
   integrations?: IntegrationPicker[];
   defaultIntegrationIds?: number[];
+  trackers?: TrackerPicker[];
+  defaultTrackerIds?: number[];
   costHint?: SessionCostHint;
   runners?: RunnerSummary[];
 }
@@ -55,6 +57,8 @@ const ProjectSessionNewPage = () => {
     configItems = [],
     integrations = [],
     defaultIntegrationIds = [],
+    trackers = [],
+    defaultTrackerIds = [],
     costHint,
     runners,
   } = usePage<{ props: Props }>().props as unknown as Props;
@@ -78,6 +82,8 @@ const ProjectSessionNewPage = () => {
           configItems={configItems}
           integrations={integrations}
           defaultIntegrationIds={defaultIntegrationIds}
+          trackers={trackers}
+          defaultTrackerIds={defaultTrackerIds}
           runners={runners}
           onCreatedPath={(sessionId) => companyProjectSessionPath(project.id, sessionId)}
           fallbackPath={companyProjectSessionsPath(project.id)}

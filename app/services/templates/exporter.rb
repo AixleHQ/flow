@@ -138,6 +138,7 @@ module Templates
       steps = workflow.steps.not_deleted.includes(:resource_links).order(:position).to_a
       note_aws_oidc_roles(workflow, steps)
       note_integrations(workflow, steps)
+      note_trackers(workflow, steps)
       step_keys = steps.to_h { |step| [ step.id, key_for("steps:#{workflow.id}", step.id, step.name) ] }
       steps.map do |step|
         where = "workflow #{workflow.name} step #{step.name}"
@@ -182,6 +183,16 @@ module Templates
 
       @notes << "Workflow #{workflow.name} has integrations attached, which are not exported: attach the " \
                 "installing project's own integrations after installing it."
+    end
+
+    # A tracker is one external project of the exporting project's connection, so a package carries
+    # none by value; the installer leaves the list empty (docs/design/session-trackers.md §5.1). The
+    # setup checklist already asks for a tracker through the `tracker_*` tools' requirement.
+    def note_trackers(workflow, steps)
+      return if workflow.base_tracker_ids.empty? && steps.all? { |step| step.tracker_ids.empty? }
+
+      @notes << "Workflow #{workflow.name} has trackers attached, which are not exported: attach the " \
+                "installing project's own trackers after installing it."
     end
 
     # References name rows by id; a package names them by key, which the

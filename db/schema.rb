@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_02_090001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1735,6 +1735,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
     t.index ["terminal_session_id", "tool_id"], name: "index_session_tools_on_terminal_session_id_and_tool_id", unique: true
   end
 
+  create_table "session_trackers", id: false, force: :cascade do |t|
+    t.bigint "project_tracker_id", null: false
+    t.bigint "terminal_session_id", null: false
+    t.index ["project_tracker_id"], name: "index_session_trackers_on_project_tracker_id"
+    t.index ["terminal_session_id", "project_tracker_id"], name: "index_session_trackers_on_pair", unique: true
+  end
+
   create_table "skills", force: :cascade do |t|
     t.datetime "archived_at"
     t.bigint "company_id"
@@ -1897,11 +1904,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
     t.integer "position", null: false
     t.bigint "aws_oidc_role_id"
     t.bigint "integration_id"
+    t.bigint "project_tracker_id"
     t.index ["asset_id"], name: "index_step_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_step_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["config_item_id"], name: "index_step_resource_links_on_config_item_id", where: "(config_item_id IS NOT NULL)"
     t.index ["integration_id"], name: "index_step_resource_links_on_integration_id", where: "(integration_id IS NOT NULL)"
     t.index ["mcp_server_id"], name: "index_step_resource_links_on_mcp_server_id", where: "(mcp_server_id IS NOT NULL)"
+    t.index ["project_tracker_id"], name: "index_step_resource_links_on_project_tracker_id", where: "(project_tracker_id IS NOT NULL)"
     t.index ["repository_id"], name: "index_step_resource_links_on_repository_id", where: "(repository_id IS NOT NULL)"
     t.index ["skill_id"], name: "index_step_resource_links_on_skill_id", where: "(skill_id IS NOT NULL)"
     t.index ["step_id", "asset_id"], name: "index_step_resource_links_on_step_id_and_asset_id", unique: true, where: "(asset_id IS NOT NULL)"
@@ -1909,12 +1918,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
     t.index ["step_id", "config_item_id"], name: "index_step_resource_links_on_step_id_and_config_item_id", unique: true, where: "(config_item_id IS NOT NULL)"
     t.index ["step_id", "integration_id"], name: "index_step_resource_links_on_step_id_and_integration_id", unique: true, where: "(integration_id IS NOT NULL)"
     t.index ["step_id", "mcp_server_id"], name: "index_step_resource_links_on_step_id_and_mcp_server_id", unique: true, where: "(mcp_server_id IS NOT NULL)"
+    t.index ["step_id", "project_tracker_id"], name: "index_step_resource_links_on_step_id_and_project_tracker_id", unique: true, where: "(project_tracker_id IS NOT NULL)"
     t.index ["step_id", "repository_id"], name: "index_step_resource_links_on_step_id_and_repository_id", unique: true, where: "(repository_id IS NOT NULL)"
     t.index ["step_id", "skill_id"], name: "index_step_resource_links_on_step_id_and_skill_id", unique: true, where: "(skill_id IS NOT NULL)"
     t.index ["step_id", "tool_id"], name: "index_step_resource_links_on_step_id_and_tool_id", unique: true, where: "(tool_id IS NOT NULL)"
     t.index ["step_id"], name: "index_step_resource_links_on_step_id"
     t.index ["tool_id"], name: "index_step_resource_links_on_tool_id", where: "(tool_id IS NOT NULL)"
-    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id) = 1", name: "step_resource_links_one_resource"
+    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id) = 1", name: "step_resource_links_one_resource"
   end
 
   create_table "step_runs", force: :cascade do |t|
@@ -2515,11 +2525,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
     t.integer "position", null: false
     t.bigint "aws_oidc_role_id"
     t.bigint "integration_id"
+    t.bigint "project_tracker_id"
     t.index ["asset_id"], name: "index_workflow_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_workflow_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["config_item_id"], name: "index_workflow_resource_links_on_config_item_id", where: "(config_item_id IS NOT NULL)"
     t.index ["integration_id"], name: "index_workflow_resource_links_on_integration_id", where: "(integration_id IS NOT NULL)"
     t.index ["mcp_server_id"], name: "index_workflow_resource_links_on_mcp_server_id", where: "(mcp_server_id IS NOT NULL)"
+    t.index ["project_tracker_id"], name: "index_workflow_resource_links_on_project_tracker_id", where: "(project_tracker_id IS NOT NULL)"
     t.index ["repository_id"], name: "index_workflow_resource_links_on_repository_id", where: "(repository_id IS NOT NULL)"
     t.index ["skill_id"], name: "index_workflow_resource_links_on_skill_id", where: "(skill_id IS NOT NULL)"
     t.index ["tool_id"], name: "index_workflow_resource_links_on_tool_id", where: "(tool_id IS NOT NULL)"
@@ -2528,11 +2540,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
     t.index ["workflow_id", "config_item_id"], name: "idx_on_workflow_id_config_item_id_44574998dd", unique: true, where: "(config_item_id IS NOT NULL)"
     t.index ["workflow_id", "integration_id"], name: "idx_on_workflow_id_integration_id_e8fbb99549", unique: true, where: "(integration_id IS NOT NULL)"
     t.index ["workflow_id", "mcp_server_id"], name: "index_workflow_resource_links_on_workflow_id_and_mcp_server_id", unique: true, where: "(mcp_server_id IS NOT NULL)"
+    t.index ["workflow_id", "project_tracker_id"], name: "idx_on_workflow_id_project_tracker_id_e1f639b897", unique: true, where: "(project_tracker_id IS NOT NULL)"
     t.index ["workflow_id", "repository_id"], name: "index_workflow_resource_links_on_workflow_id_and_repository_id", unique: true, where: "(repository_id IS NOT NULL)"
     t.index ["workflow_id", "skill_id"], name: "index_workflow_resource_links_on_workflow_id_and_skill_id", unique: true, where: "(skill_id IS NOT NULL)"
     t.index ["workflow_id", "tool_id"], name: "index_workflow_resource_links_on_workflow_id_and_tool_id", unique: true, where: "(tool_id IS NOT NULL)"
     t.index ["workflow_id"], name: "index_workflow_resource_links_on_workflow_id"
-    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id) = 1", name: "workflow_resource_links_one_resource"
+    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id) = 1", name: "workflow_resource_links_one_resource"
   end
 
   create_table "workflow_run_assets", force: :cascade do |t|
@@ -2865,6 +2878,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
   add_foreign_key "session_tool_stats", "terminal_sessions", on_delete: :cascade
   add_foreign_key "session_tools", "terminal_sessions", on_delete: :cascade
   add_foreign_key "session_tools", "tools", on_delete: :cascade
+  add_foreign_key "session_trackers", "project_trackers", on_delete: :cascade
+  add_foreign_key "session_trackers", "terminal_sessions", on_delete: :cascade
   add_foreign_key "skills", "companies", on_delete: :cascade, validate: false
   add_foreign_key "skills", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_skills_project_company", on_delete: :cascade, validate: false
   add_foreign_key "skills", "projects", on_delete: :cascade, validate: false
@@ -2879,6 +2894,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
   add_foreign_key "step_resource_links", "config_items", on_delete: :cascade
   add_foreign_key "step_resource_links", "integrations", on_delete: :cascade
   add_foreign_key "step_resource_links", "mcp_servers", on_delete: :cascade
+  add_foreign_key "step_resource_links", "project_trackers", on_delete: :cascade
   add_foreign_key "step_resource_links", "repositories", on_delete: :cascade
   add_foreign_key "step_resource_links", "skills", on_delete: :cascade
   add_foreign_key "step_resource_links", "steps", on_delete: :cascade
@@ -2964,6 +2980,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
   add_foreign_key "workflow_resource_links", "config_items", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "integrations", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "mcp_servers", on_delete: :cascade
+  add_foreign_key "workflow_resource_links", "project_trackers", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "repositories", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "skills", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "tools", on_delete: :cascade

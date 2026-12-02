@@ -29,6 +29,7 @@ class Workflow < ApplicationRecord
   ALLOWED_CONFIG_KEYS = %w[
     base_tool_ids base_skill_ids base_mcp_server_ids
     base_asset_ids base_repository_ids base_config_item_ids base_aws_oidc_role_ids base_integration_ids
+    base_tracker_ids
     inherit_all_project_resources
   ].freeze
 
@@ -256,12 +257,14 @@ class Workflow < ApplicationRecord
   BASE_RESOURCES = {
     "base_tool_ids" => :tools, "base_skill_ids" => :skills, "base_mcp_server_ids" => :mcp_servers,
     "base_asset_ids" => :assets, "base_repository_ids" => :repositories,
-    "base_aws_oidc_role_ids" => :aws_oidc_roles, "base_integration_ids" => :integrations
+    "base_aws_oidc_role_ids" => :aws_oidc_roles, "base_integration_ids" => :integrations,
+    "base_tracker_ids" => :trackers
   }.freeze
 
   def base_resource_ids_belong_to_project
     if scope_type == "System"
       errors.add(:config, "base_integration_ids cannot be set on a system workflow") if base_integration_ids.present?
+      errors.add(:config, "base_tracker_ids cannot be set on a system workflow") if base_tracker_ids.present?
       return
     end
     return unless scope_type == "Project"
@@ -274,8 +277,9 @@ class Workflow < ApplicationRecord
     BASE_RESOURCES.each do |list, kind|
       next unless resource_list_changed?(list)
 
-      # An unknown integration id is refused, not dropped: a list of integrations is access to accounts.
-      validate_owned_ids(scope, kind, :config, linked_ids(list), self[list], label: list, lenient: kind != :integrations)
+      # An unknown integration or tracker id is refused, not dropped: both lists are access to accounts.
+      validate_owned_ids(scope, kind, :config, linked_ids(list), self[list], label: list,
+                         lenient: !ProjectOwnedReferences::STRICT_KINDS.include?(kind))
     end
   end
 

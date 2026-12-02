@@ -31,6 +31,7 @@ type Workflow = {
   baseConfigItemIds: Array<number>;
   baseAwsOidcRoleIds: Array<number>;
   baseIntegrationIds: Array<number>;
+  baseTrackerIds: Array<number>;
 }
 
 export default Workflow;

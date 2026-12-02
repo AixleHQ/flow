@@ -41,6 +41,9 @@ module TenantScope
       project ? rel.or(Runner.where(company_id: company.id, project_id: project.id)) : rel
     when "Skill", "Repository", "ConfigItem", "Agent", "Workflow"
       project ? klass.where(scope_type: "Project", scope_id: project.id) : klass.none
+    when "ProjectTracker"
+      # A tracker belongs to exactly one project. A project-less session has none.
+      project ? ProjectTracker.for_project(project) : ProjectTracker.none
     when "BoardColumn"
       project ? BoardColumn.joins(:board).where(boards: { project_id: project.id }) : BoardColumn.none
     else

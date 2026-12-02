@@ -26,6 +26,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
   end
 
   def run_tool(klass, **params)
+    attach_trackers(@session)
     klass.new(params: params, session: @session).execute
   end
 

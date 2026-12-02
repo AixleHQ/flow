@@ -67,6 +67,11 @@ class StepResource < ApplicationResource
   end
 
   typelize "number[]"
+  attribute :tracker_ids do |step|
+    step.tracker_ids || []
+  end
+
+  typelize "number[]"
   attribute :asset_ids do |step|
     step.asset_ids || []
   end

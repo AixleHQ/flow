@@ -14,8 +14,10 @@ import { ToolPicker } from 'shared/components/ToolPicker';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { integrationLabel } from 'shared/lib/integrationLabel';
 import { type ToolGroup } from 'shared/lib/toolPicker';
+import { attachableTrackers, trackerLabel } from 'shared/lib/trackerLabel';
 import { RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
+import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 
 interface NamedItem {
   id: number;
@@ -33,6 +35,7 @@ type BaseResources = Pick<
   | 'baseConfigItemIds'
   | 'baseAwsOidcRoleIds'
   | 'baseIntegrationIds'
+  | 'baseTrackerIds'
   | 'runnerId'
 >;
 
@@ -49,6 +52,8 @@ interface BaseResourcesTabProps {
   awsOidcRoles?: AwsOidcRolePicker[];
   /** The picker shows only when the project has integrations to offer. */
   integrations?: IntegrationPicker[];
+  /** The project's trackers; the picker shows only when it has an attached one. */
+  trackers?: TrackerOption[];
   runners: RunnerSummary[];
   readOnly: boolean;
   onWorkflowChange: (field: string, value: unknown) => void;
@@ -65,6 +70,7 @@ export function BaseResourcesTab({
   configItems,
   awsOidcRoles = [],
   integrations = [],
+  trackers = [],
   runners,
   readOnly,
   onWorkflowChange,
@@ -88,6 +94,8 @@ export function BaseResourcesTab({
   const baseConfigItemIds = workflow.baseConfigItemIds ?? [];
   const baseAwsOidcRoleIds = workflow.baseAwsOidcRoleIds ?? [];
   const baseIntegrationIds = workflow.baseIntegrationIds ?? [];
+  const baseTrackerIds = workflow.baseTrackerIds ?? [];
+  const trackerChoices = attachableTrackers(trackers, baseTrackerIds);
 
   return (
     <div style={{ overflowY: 'auto', height: '100%', background: 'var(--bg)' }}>
@@ -303,6 +311,38 @@ export function BaseResourcesTab({
                 searchable
                 placeholder="Select integrations…"
                 aria-label="Integrations"
+                styles={{
+                  input: {
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 5,
+                    fontSize: 13,
+                    minHeight: 36,
+                  },
+                }}
+              />
+            </Field>
+          )}
+          {/* Nor does it attach a tracker: the tracker_* tools work only with the trackers listed here (docs/design/session-trackers.md §4.3). */}
+          {trackerChoices.length > 0 && (
+            <Field
+              label="Trackers"
+              isEmpty={baseTrackerIds.length === 0}
+              emptyHint="None added — steps can attach their own"
+            >
+              <MultiSelect
+                data={trackerChoices.map((t) => ({ value: String(t.id), label: trackerLabel(t) }))}
+                value={toStringArr(baseTrackerIds)}
+                onChange={(v) => onWorkflowChange('baseTrackerIds', toNumberArr(v))}
+                disabled={readOnly}
+                searchable
+                placeholder="Select trackers…"
+                aria-label="Trackers"
+                description={
+                  trackerChoices.some((t) => t.hostsRepository)
+                    ? 'A tracker on a code host is separate from that host’s repositories: attach each where it is needed.'
+                    : undefined
+                }
                 styles={{
                   input: {
                     background: 'var(--bg-card)',

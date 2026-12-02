@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 
-import type { IntegrationPicker, RunnerSummary } from '@/types/generated';
+import type { IntegrationPicker, RunnerSummary, TrackerPicker } from '@/types/generated';
 
 import type { AssetPickerItem } from 'shared/components/AssetPicker';
 import { ConfigItemOption } from 'shared/components/SessionNewForm';
@@ -17,6 +17,7 @@ interface WorkflowOption {
   name: string;
   runnerId?: number | null;
   integrationIds?: number[];
+  trackerIds?: number[];
   steps: {
     id: number;
     name: string;
@@ -47,6 +48,10 @@ export interface CreateOptions {
   integrations?: IntegrationPicker[];
   /** What the form preselects: the project's Coder, its chat installs and Azure DevOps connections. */
   defaultIntegrationIds?: number[];
+  /** The project's attached trackers a session can be given. */
+  trackers?: TrackerPicker[];
+  /** What the form preselects: the project's primary tracker only. */
+  defaultTrackerIds?: number[];
   /** Absent from a server that predates runners. */
   runners?: RunnerSummary[];
   costHint?: { avgCostCentsByRuntime: Record<string, number>; monthToDateCents: number };

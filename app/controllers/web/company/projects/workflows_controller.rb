@@ -139,10 +139,8 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
         { id: c.id, name: c.name, bound_workflow_name: c.column_workflow_binding&.workflow&.name }
       } || [],
       # Detached ones too: a trigger keeps the tracker it names through a detach.
-      trackers: ProjectTracker.for_project(current_project).includes(:integration).order(:created_at).map { |t|
-        { id: t.id, handle: t.handle, name: t.name, provider: t.provider, status: t.status,
-          mentions_recognized: t.recognizes_mentions? }
-      },
+      # The same list is the Trackers picker of the builder (docs/design/session-trackers.md §5.1).
+      trackers: tracker_options,
       chat_providers: Chat.trigger_options(current_project),
       trigger_repositories: PullRequests.trigger_repositories(current_project),
       email_triggers_available: EmailTriggers::Config.configured?,
@@ -187,6 +185,15 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
       },
       runners: InertiaRails.defer(group: "resources") { runner_options(including: workflow.owned_runner) }
     }
+  end
+
+  def tracker_options
+    repository_hosts = Repository.for_project(current_project).where.not(integration_id: nil).distinct.pluck(:integration_id).to_set
+    ProjectTracker.for_project(current_project).includes(:integration).order(:created_at).map do |t|
+      { id: t.id, handle: t.handle, name: t.name, provider: t.provider, status: t.status,
+        mentions_recognized: t.recognizes_mentions?, external_project: t.external_scope_id, primary: t.primary,
+        access: t.access.to_s, hosts_repository: repository_hosts.include?(t.integration_id) }
+    end
   end
 
   def integration_options

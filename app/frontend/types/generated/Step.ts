@@ -29,6 +29,7 @@ type Step = {
   configItemIds: Array<number>;
   awsOidcRoleIds: Array<number>;
   integrationIds: Array<number>;
+  trackerIds: Array<number>;
   assetIds: Array<number>;
   subSteps: Array<SubStep>;
 }

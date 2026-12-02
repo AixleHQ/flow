@@ -1,13 +1,16 @@
 # frozen_string_literal: true
 
 module Trackers
-  # Which of a project's trackers a tool call acts on
-  # (docs/design/task-tracker-integrations.md §7.2). Deterministic: row order
-  # never decides, and a run started by a tracker never falls back to another one.
+  # Which of a session's trackers a tool call acts on (docs/design/task-tracker-integrations.md §7.2,
+  # docs/design/session-trackers.md §6.2). It reads only the session's tracker set, never the
+  # project's trackers. Deterministic: row order never decides, a run started by a tracker never
+  # falls back to another one, and the project's primary is used only when it is in the set.
   class TargetResolver
-    def initialize(project:, workflow_run: nil)
+    # `trackers:` is the session's set (`session.trackers`).
+    def initialize(project:, workflow_run: nil, trackers: [])
       @project = project
       @workflow_run = workflow_run
+      @trackers = trackers.to_a.sort_by(&:id)
     end
 
     def resolve!(requested: nil, ref: nil)
@@ -19,20 +22,39 @@ module Trackers
       owner = owner_of(ref)
       return owner if owner
 
-      usable = trackers.select(&:usable?)
-      usable.find(&:primary?) || (usable.one? && usable.first) || ambiguous!(usable)
+      default_tracker || ambiguous!(usable)
+    end
+
+    # The tracker used when no `tracker` and no issue reference is given: the run's tracker, else the
+    # primary when it is in the set and usable, else the only usable tracker of the set. Nil when
+    # none of them applies. This is what `tracker_list` marks as `default`.
+    def default_tracker
+      pinned = pinned_tracker
+      return pinned if pinned&.usable?
+
+      usable.find(&:primary?) || (usable.one? ? usable.first : nil)
     end
 
     private
 
-    def trackers
-      @trackers ||= ProjectTracker.for_project(@project).attached.includes(:integration).order(:id).to_a
+    attr_reader :trackers
+
+    def usable
+      @usable ||= trackers.select(&:usable?)
+    end
+
+    def handles
+      trackers.map(&:handle)
     end
 
     def explicit!(requested)
       value = requested.to_s.strip.downcase
       tracker = trackers.find { |t| t.handle == value || t.id.to_s == value }
-      raise Error.new("No tracker '#{requested}' in this project — tracker_list shows them", code: "not_found") unless tracker
+      unless tracker
+        # Does not say whether another tracker of the project has that handle.
+        raise Error.new("Tracker '#{requested}' is not attached to this session — tracker_list shows the ones that are",
+                        code: "tracker_not_attached", details: { trackers: handles })
+      end
 
       usable!(tracker)
     end
@@ -41,8 +63,12 @@ module Trackers
       @workflow_run&.shared_context.to_h.dig("tracker", "project_tracker_id")
     end
 
+    def pinned_tracker
+      trackers.find { |t| t.id == pinned_id.to_i } if pinned_id
+    end
+
     def pinned!
-      tracker = trackers.find { |t| t.id == pinned_id.to_i }
+      tracker = pinned_tracker
       unless tracker&.usable?
         raise Error.new("The tracker this run was started from is no longer connected", code: "tracker_unavailable")
       end
@@ -53,7 +79,7 @@ module Trackers
     def owner_of(ref)
       return if ref.blank?
 
-      owners = trackers.select { |t| t.usable? && t.tracker_provider.owns_reference?(t.external_scope_id, ref) }
+      owners = usable.select { |t| t.tracker_provider.owns_reference?(t.external_scope_id, ref) }
       owners.first if owners.one?
     end
 
@@ -65,11 +91,11 @@ module Trackers
     end
 
     def ambiguous!(usable)
-      raise Error.new("No tracker is connected to this project", code: "no_tracker") if usable.empty?
+      raise Error.new("No tracker is attached to this session", code: "no_tracker") if usable.empty?
 
-      handles = usable.map(&:handle)
-      raise Error.new("This project has several trackers and none is primary — pass `tracker`: #{handles.join(', ')}",
-                      code: "tracker_required", details: { trackers: handles })
+      names = usable.map(&:handle)
+      raise Error.new("This session has several trackers and none of them is primary — pass `tracker`: #{names.join(', ')}",
+                      code: "tracker_required", details: { trackers: names })
     end
   end
 end

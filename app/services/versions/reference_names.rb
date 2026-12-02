@@ -46,7 +46,7 @@ module Versions
 
     # A runner or an integration id is read through the workflow's tenant (TenantScope's rules),
     # so a version that names another tenant's row shows "#N (deleted)", never its name.
-    TENANT_READ = %w[Runner Integration].freeze
+    TENANT_READ = %w[Runner Integration ProjectTracker].freeze
 
     def scope(model, workflow)
       return model.constantize unless TENANT_READ.include?(model)
@@ -56,7 +56,7 @@ module Versions
     end
 
     def display_name(record)
-      record.try(:picker_name).presence || record.try(:display_name).presence ||
+      record.try(:picker_name).presence || record.try(:handle).presence || record.try(:display_name).presence ||
         record.try(:full_name).presence || record.try(:name).to_s
     end
 

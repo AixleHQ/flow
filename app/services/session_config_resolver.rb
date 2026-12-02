@@ -26,6 +26,7 @@ class SessionConfigResolver
       config_item_ids: resolve_config_item_ids,
       aws_oidc_role_ids: resolve_aws_oidc_role_ids,
       integration_ids: resolve_integration_ids,
+      tracker_ids: resolve_tracker_ids,
       repository_ids: resolve_repository_ids,
       input_asset_ids: resolve_input_asset_ids,
       mode: resolve_mode,
@@ -45,6 +46,7 @@ class SessionConfigResolver
       config_items: config_item_breakdown,
       aws_oidc_roles: aws_oidc_role_breakdown,
       integrations: integration_breakdown,
+      trackers: tracker_breakdown,
       input_assets: build_input_asset_breakdown,
       repositories: build_repository_breakdown,
       mode: resolve_mode,
@@ -97,6 +99,15 @@ class SessionConfigResolver
     (explicit_integration_ids + repository_integration_ids + origin_integration_ids).uniq
   end
 
+  # The session's tracker set (docs/design/session-trackers.md §4.3): what was attached explicitly
+  # (the session itself, or the workflow's base list plus the step's, additive and NOT widened by
+  # `inherit_all_project_resources`) plus the tracker the run was started from. The tracker_* tools
+  # and their gate read the set stored from this, never the project's trackers. This is the only
+  # place that computes the set.
+  def resolve_tracker_ids
+    (explicit_tracker_ids + origin_tracker_ids).uniq
+  end
+
   def mcp_referenced_config_item_ids
     return [] unless project.present?
 
@@ -127,6 +138,30 @@ class SessionConfigResolver
     ((workflow&.base_integration_ids || []) + (step&.integration_ids || [])).uniq
   end
 
+  def explicit_tracker_ids
+    return Array(session.tracker_ids) if standalone_session?
+
+    ((workflow&.base_tracker_ids || []) + (step&.tracker_ids || [])).uniq
+  end
+
+  # The tracker that started the run, as `Trackers::TriggerSupport.run_context` writes it under
+  # `project_tracker_id`. Kept only when it is a tracker of the session's project: the id in a
+  # run's shared_context is not trusted. A run exists only for a workflow session.
+  def origin_tracker_ids
+    return [] unless workflow_run && project
+
+    id = workflow_run.shared_context.to_h.dig("tracker", "project_tracker_id").to_i
+    return [] unless id.positive?
+
+    TenantScope.owned(ProjectTracker, project: project).where(id: id).pluck(:id)
+  end
+
+  def tracker_breakdown
+    explicit = explicit_tracker_ids
+    from_origin = origin_tracker_ids
+    { from_explicit: explicit, from_origin: from_origin, resolved: (explicit + from_origin).uniq }
+  end
+
   # Derived, never attached twice: a repository already names its integration.
   def repository_integration_ids
     ids = resolve_repository_ids
@@ -136,17 +171,13 @@ class SessionConfigResolver
                .where(id: ids).where.not(integration_id: nil).distinct.pluck(:integration_id)
   end
 
-  # The Slack or Teams install that started the run and the integration of the tracker that
-  # did, so a reply to the thread always works.
+  # The Slack or Teams install that started the run, so a reply to the thread always works. The
+  # tracker that started it is in the tracker set (origin_tracker_ids), not here: adding its
+  # connection would widen the provider capabilities of a run that attached neither.
   def origin_integration_ids
     return [] unless workflow_run
 
-    context = workflow_run.shared_context.to_h
-    ids = [ context.dig("chat", "integration_id") ].map(&:to_i).select(&:positive?)
-    tracker_id = context.dig("tracker", "id").to_i
-    if tracker_id.positive? && project
-      ids += ProjectTracker.where(project_id: project.id, id: tracker_id).pluck(:integration_id)
-    end
+    ids = [ workflow_run.shared_context.to_h.dig("chat", "integration_id") ].map(&:to_i).select(&:positive?)
     return [] if ids.empty?
 
     TenantScope.owned(Integration, project: project, company: SessionCompany.company_for(session)).where(id: ids).pluck(:id)
