@@ -300,6 +300,12 @@ module ContainerRuntime
     IMAGE_PULL_HOPELESS = %w[InvalidImageName ErrImageNeverPull].freeze
     IMAGE_PULL_GRACE = 60
 
+    # The main container's waiting reasons while the kubelet pulls its image or runs init
+    # containers. A node's first pull of an agent image (about 2 GB) can take longer than
+    # a pod needs to turn Ready afterwards, so #wait_for_pod_ready gives that time its own
+    # budget (image_pull_timeout) and starts ready_timeout once the container exists.
+    IMAGE_PULLING = %w[ContainerCreating PodInitializing].freeze
+
     # The main container's exit code once it has terminated. A pod that is gone
     # (stopped and deleted mid-wait) answers -1, the way a killed Docker
     # container reports no clean exit.
@@ -731,23 +737,35 @@ module ContainerRuntime
 
     def wait_for_pod_ready(handle)
       start_time = Time.current
-      timeout = ready_timeout
+      created_at = start_time
 
       loop do
         pod = core_client.get_pod(handle.pod_name, handle.namespace)
         return true if pod_ready?(pod)
 
-        elapsed = Time.current - start_time
-        if elapsed > timeout
+        raise_if_image_unpullable(pod, handle)
+        waiting = main_container_status(pod, handle)&.state&.waiting
+        now = Time.current
+        if IMAGE_PULLING.include?(waiting&.reason) || IMAGE_PULL_RETRYING.include?(waiting&.reason)
+          created_at = now
+          if now - start_time > image_pull_timeout
+            raise "Pod failed to start within #{image_pull_timeout}s (#{waiting_summary(waiting)})"
+          end
+        elsif now - created_at > ready_timeout
           conditions = Array(pod.status&.conditions)
           if conditions.any? { |c| c.type == "PodScheduled" && c.reason == "Unschedulable" }
             raise CapacityError, "Waiting for cluster capacity"
           end
-          raise "Pod failed to start within #{timeout}s"
+          detail = waiting&.reason.present? ? " (#{waiting_summary(waiting)})" : ""
+          raise "Pod failed to start within #{ready_timeout}s#{detail}"
         end
 
         sleep ready_interval
       end
+    end
+
+    def waiting_summary(waiting)
+      [ waiting.reason, waiting.message.to_s.truncate(200).presence ].compact.join(": ")
     end
 
     def pod_ready?(pod)
@@ -1467,6 +1485,10 @@ module ContainerRuntime
 
     def ready_timeout
       kube_setting(:ready_timeout).to_i
+    end
+
+    def image_pull_timeout
+      kube_setting(:image_pull_timeout).to_i
     end
 
     def ready_interval

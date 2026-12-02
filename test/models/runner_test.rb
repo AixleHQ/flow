@@ -275,14 +275,19 @@ class RunnerTest < ActiveSupport::TestCase
     end
   end
 
-  test "an integration a runner uses, deleted or not, is not destroyed" do
+  test "an integration a runner that is not deleted uses is not destroyed" do
     runner = create(:runner, :coder, company: @company, created_by: @user)
-    Runners::Core::Registration.delete_runner!(runner)
     integration = runner.integration
 
     assert_not integration.destroy
-    assert integration.errors.of_kind?(:base, :"restrict_dependent_destroy.has_many")
+    assert_includes integration.errors.full_messages.to_sentence, %(Runner "#{runner.name}" uses this integration)
     assert Integration.exists?(integration.id)
+  end
+
+  test "a runner whose environments the platform makes is provisioned, a manual one is not" do
+    assert build(:runner, :coder).provisioned?
+    assert_not build(:runner, :manual).provisioned?
+    assert_not Runner.new.provisioned?
   end
 
   test "machine_counts: busy holds a session, total is every machine that is not gone" do

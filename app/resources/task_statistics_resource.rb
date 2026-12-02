@@ -45,4 +45,21 @@ class TaskStatisticsResource < ApplicationResource
       }
     end
   end
+
+  typelize "{ totals: Array<ToolRow>; workflows: Array<{ workflowId: number; workflowName: string; tools: Array<ToolRow>; steps: Array<{ stepId: number; stepName: string; tools: Array<ToolRow> }> }> }"
+  attribute :tool_usage do |result|
+    usage = result.tool_usage
+    tool_rows = ->(rows) { rows.map { |row| ToolRowResource.new(row).to_h } }
+    {
+      totals: tool_rows.call(usage.totals),
+      workflows: usage.workflows.map do |w|
+        {
+          workflowId: w.workflow_id,
+          workflowName: w.workflow_name,
+          tools: tool_rows.call(w.tools),
+          steps: w.steps.map { |s| { stepId: s.step_id, stepName: s.step_name, tools: tool_rows.call(s.tools) } }
+        }
+      end
+    }
+  end
 end

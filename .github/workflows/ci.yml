@@ -119,8 +119,10 @@ jobs:
     name: Lint
     uses: ./.github/workflows/code-check.yml
     with:
-      # rubocop, brakeman, eslint, tsc, steiger and the watcher's node tests, all at once.
+      # rubocop, brakeman, eslint, tsc, steiger, the typelizer drift check and the watcher's
+      # node tests, all at once. Only the typelizer check reads the database.
       command: lint_check_all
+      needs-db: true
       run-coverage: '0'
       timeout: 20
 

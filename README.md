@@ -46,7 +46,7 @@ Three commands to a working app on `http://localhost:4000`.
 ```bash
 git clone https://github.com/AixleHQ/flow.git && cd flow
 cp .env.example .env.development   # fill in OAuth secrets if you want SSO
-make setup                          # builds containers, installs deps, seeds DB
+make setup                          # builds containers, installs deps, seeds DB, pulls agent images
 ```
 
 Then start everything in one terminal:
@@ -58,7 +58,7 @@ make up       # web, worker, db, redis, traefik, temporal
 Open `http://localhost:4000` and sign in.
 
 > **5-minute setup is on the roadmap.** Right now `make setup` builds
-> agent images which takes longer the first time. See
+> the web image and downloads the agent images, which takes longer the first time. See
 > [`ROADMAP.md`](ROADMAP.md) for the planned `docker compose up`
 > single-command flow.
 

@@ -8,6 +8,7 @@ module InternalTools
       tags :session_lifecycle
       inject_when :any_session
       user_attachable false
+      always_load
       input_schema({
         type: "object",
         required: [],

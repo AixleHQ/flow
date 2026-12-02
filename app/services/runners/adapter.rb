@@ -4,7 +4,7 @@ module Runners
   # The interface of the third layer (docs/design/agent-runtimes/runner-layers.md §5):
   # what is specific to one runner type. `Adapter.for(runner)` is the registry. One
   # class per type under `adapters/<type>`; a type without an adapter cannot be
-  # created: coder arrives with 17d, kubernetes with phase 6.
+  # created: kubernetes arrives with phase 6.
   #
   # Adapters call only downward: the infrastructure (Infrastructure::*), the models
   # and other domain services outside Runners. They never call a core module
@@ -35,7 +35,7 @@ module Runners
     # The methods the base class implements for every type, so a type need not.
     SHARED_METHODS = %i[finish_leaving! let_go!].freeze
 
-    REGISTRY = { "manual" => "Runners::Adapters::Manual" }.freeze
+    REGISTRY = { "manual" => "Runners::Adapters::Manual", "coder" => "Runners::Adapters::Coder" }.freeze
 
     class << self
       def for(runner) = for_type(runner.runner_type)
@@ -48,6 +48,8 @@ module Runners
       end
 
       def available_types = REGISTRY.keys
+
+      def available?(type) = REGISTRY.key?(type.to_s)
 
       def type = raise(NotImplementedError)
       def config_schema = Infrastructure::ConfigSchema.for_type(type)
@@ -128,7 +130,7 @@ module Runners
     # `:ready` or `:pending`, or raises Errors::ProvisionError (the environment
     # failed) or ContainerRuntime::CapacityError (the wait goes on). Called outside
     # the runner's lock and outside a transaction.
-    def advance!(_environment) = raise(NotImplementedError)
+    def advance!(_environment, now: Time.current) = raise(NotImplementedError)
 
     # Whether the session's cleanup waits for an environment that is not heard,
     # because it will be heard again, rather than going on without it.

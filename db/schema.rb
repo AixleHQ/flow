@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_130821) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -715,6 +715,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
     t.string "onboarding_state", default: "step1", null: false
     t.string "position"
     t.string "preferred_agent_language", default: "en"
+    t.datetime "product_tour_a_finished_at"
+    t.datetime "product_tour_b_finished_at"
     t.datetime "reminded_at"
     t.string "role", default: "employee", null: false
     t.text "selected_agents", default: [], array: true
@@ -1561,7 +1563,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
     t.index ["id", "company_id"], name: "index_runners_on_id_and_company_id", unique: true
     t.index ["integration_id"], name: "index_runners_on_integration_id"
     t.index ["project_id"], name: "index_runners_on_project_id"
-    t.check_constraint "(runner_type::text = 'coder'::text) = (integration_id IS NOT NULL)", name: "runners_coder_integration"
+    t.check_constraint "runner_type::text = 'coder'::text AND (integration_id IS NOT NULL OR deleted_at IS NOT NULL) OR runner_type::text <> 'coder'::text AND integration_id IS NULL", name: "runners_coder_integration"
     t.check_constraint "max_concurrency > 0", name: "runners_max_concurrency_positive"
     t.check_constraint "max_environments IS NULL OR max_environments > 0", name: "runners_max_environments_positive"
     t.check_constraint "runner_type::text <> 'manual'::text OR max_environments IS NULL", name: "runners_manual_no_pool_size"
@@ -1711,6 +1713,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
     t.bigint "skill_id", null: false
     t.bigint "terminal_session_id", null: false
     t.index ["terminal_session_id", "skill_id"], name: "index_session_skills_on_terminal_session_id_and_skill_id", unique: true
+  end
+
+  create_table "session_tool_stats", force: :cascade do |t|
+    t.integer "calls", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.bigint "duration_ms", default: 0, null: false
+    t.integer "failures", default: 0, null: false
+    t.datetime "first_called_at", null: false
+    t.datetime "last_called_at", null: false
+    t.string "source", default: "platform", null: false
+    t.bigint "step_run_id"
+    t.bigint "terminal_session_id", null: false
+    t.string "tool_name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["step_run_id"], name: "index_session_tool_stats_on_step_run_id"
+    t.index ["terminal_session_id", "source", "tool_name"], name: "index_session_tool_stats_on_session_source_tool", unique: true
   end
 
   create_table "session_tools", id: false, force: :cascade do |t|
@@ -2845,6 +2863,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_171149) do
   add_foreign_key "session_runtime_operations", "session_admissions"
   add_foreign_key "session_skills", "skills", on_delete: :cascade
   add_foreign_key "session_skills", "terminal_sessions", on_delete: :cascade
+  add_foreign_key "session_tool_stats", "step_runs", on_delete: :nullify
+  add_foreign_key "session_tool_stats", "terminal_sessions", on_delete: :cascade
   add_foreign_key "session_tools", "terminal_sessions", on_delete: :cascade
   add_foreign_key "session_tools", "tools", on_delete: :cascade
   add_foreign_key "skills", "companies", on_delete: :cascade, validate: false

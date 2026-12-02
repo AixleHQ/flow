@@ -194,7 +194,8 @@ class SessionAdmissionService
         # release after confirming absence, which is what makes an unresolved
         # `exec` harmless: it has nothing left to run inside.
         raise UncertainOperation, "Runtime operation unresolved" if admission.session_runtime_operations.pinning.exists?
-        admission.update!(released_at: Time.current, launch_state: "closed", wait_reason: nil)
+        admission.stop_waiting
+        admission.update!(released_at: Time.current, launch_state: "closed")
       end
     end
 
@@ -258,7 +259,8 @@ class SessionAdmissionService
     end
 
     def close_queued!(admission, verdict = "cancelled")
-      admission.update!(released_at: Time.current, launch_state: "closed", wait_reason: nil)
+      admission.stop_waiting
+      admission.update!(released_at: Time.current, launch_state: "closed")
       end_session!(admission.terminal_session, verdict) if verdict
     end
 

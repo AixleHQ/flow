@@ -61,6 +61,14 @@ class RunnerEnvironment < ApplicationRecord
   # Every environment of a runner that is not `gone`: what `max_environments` counts.
   scope :not_gone, -> { where.not(state: "gone") }
   scope :being_built, -> { where(state: BEING_BUILT_STATES) }
+  # The environments the platform made (`origin: allocated`), as against a machine an operator registered.
+  scope :platform_made, -> { where(origin: "allocated") }
+  # Still being built, and past `Settings.runners.bootstrap_timeout` since the integration handed over a machine.
+  scope :build_overdue, ->(now = Time.current) {
+    being_built.where(arel_table[:boot_started_at].lteq(now - Settings.runners.bootstrap_timeout.to_f.seconds))
+  }
+  # Held by no session, or by one that has ended: nothing will advance it any more.
+  scope :without_live_holder, -> { where(current_session_id: nil).or(where(current_session_id: TerminalSession.ended.select(:id))) }
   scope :holding_session, -> { where.not(current_session_id: nil) }
   # Held by a session whose cleanup will never run (TerminalSession.cleanup_abandoned).
   scope :held_by_abandoned_session, -> { where(current_session_id: TerminalSession.cleanup_abandoned.select(:id)) }
@@ -90,6 +98,14 @@ class RunnerEnvironment < ApplicationRecord
   # Holds a session. A `registered` machine that is not busy is free.
   def busy?
     current_session_id.present?
+  end
+
+  # Where a person opens the environment's workspace in Coder, or nil: the environment has
+  # none yet or no more, or its integration cannot say.
+  def workspace_url
+    return nil if external_id.blank? || gone?
+
+    runner.integration&.coder_workspace_url(external_id)
   end
 
   # How the environment is named for people: its display name, else its key.

@@ -4,7 +4,7 @@ module Workflows
   # CoderSweepExpiredLocksWorkflow — hourly housekeeping for expired Coder
   # workspace locks. Wired into `app/temporal/schedules.yml` so the project's
   # existing Temporal cron drives it. Correctness does not depend on the
-  # cadence (DD-7) — the atomic acquire SQL in `Coder::LockService` reclaims
+  # cadence (DD-7) — the atomic acquire SQL in `Coder::Infrastructure::LockService` reclaims
   # expired rows on the fly. The schedule just keeps `integration_data` tidy.
   class CoderSweepExpiredLocksWorkflow < Base
     def run(_input = nil)

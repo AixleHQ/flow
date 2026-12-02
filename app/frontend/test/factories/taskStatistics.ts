@@ -8,5 +8,6 @@ export const buildTaskStatistics = (overrides: Partial<TaskStatistics> = {}): Ta
   timeTotals: { totalDurationSeconds: 95 },
   gateStats: [],
   workflowBreakdowns: [],
+  toolUsage: { totals: [], workflows: [] },
   ...overrides,
 });

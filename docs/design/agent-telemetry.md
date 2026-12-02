@@ -10,6 +10,9 @@ to `POST /api/v1/internal/usage_statistics`. There each batch must prove its ses
 the `terminal_session_token` resource attribute plus `terminal_session_key`
 (`UsageStatistics::SessionKey`) — before anything is read.
 
+This stream carries no tool count. The calls to the platform's own tools are counted at
+the MCP endpoint instead (`SessionToolStats::Recorder`, `docs/design/session-tool-usage-analytics.md`).
+
 A runner session reaches the same collector through its runner's callback proxy: its OTLP
 endpoint is the proxy's `otel` route on 127.0.0.1 (`Runners::Proxy`, `v1/` logs, metrics
 and traces), which checks no key, so the session key in the batch is the only proof, as for
@@ -36,14 +39,14 @@ runner session's is its callback proxy).
 
 | Runtime | Signals | Content switches set | Flow's own usage reads |
 | --- | --- | --- | --- |
-| Claude Code 2.1.329 | logs, metrics, traces (`CLAUDE_CODE_ENHANCED_TELEMETRY_BETA`) | `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES`; `OTEL_METRICS_INCLUDE_{VERSION,ENTRYPOINT,REPOSITORY}` | metrics |
-| Codex 0.171.0 | logs, metrics, traces (`[otel]` exporters) | `log_user_prompt`, `log_agent_responses`, `log_guardian_assessments`, `[otel.tool_result] max_bytes = 65536` | logs (`response.completed`) |
+| Claude Code 2.1.334 | logs, metrics, traces (`CLAUDE_CODE_ENHANCED_TELEMETRY_BETA`) | `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_ASSISTANT_RESPONSES`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`, `OTEL_LOG_RAW_API_BODIES`; `OTEL_METRICS_INCLUDE_{VERSION,ENTRYPOINT,REPOSITORY}` | metrics |
+| Codex 0.173.0 | logs, metrics, traces (`[otel]` exporters) | `log_user_prompt`, `log_agent_responses`, `log_guardian_assessments`, `[otel.tool_result] max_bytes = 65536` | logs (`response.completed`) |
 | Gemini CLI 0.60.0 | logs, metrics, traces (`telemetry.traces`) | `telemetry.logPrompts` | logs |
-| Copilot CLI 1.0.114 | traces, metrics (it has no logs) | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`; `OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT=SPAN_AND_EVENT` in case it is honoured | `chat` spans |
-| Grok 1.0.89 | logs, metrics (`GROK_EXTERNAL_OTEL`) | `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT` | MITM log (no cost in OTLP) |
-| Kiro CLI 3.5.0 | metrics; logs from its hooks (§3) | none exist | credit metrics, MITM fallback |
-| Cursor CLI 2026.11.19 | logs from its hooks (§3) | — | Cursor usage API |
-| Antigravity CLI 1.5.13 | logs from its hooks (§3) | — | conversation transcript |
+| Copilot CLI 1.0.119 | traces, metrics (it has no logs) | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`; `OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT=SPAN_AND_EVENT` in case it is honoured | `chat` spans |
+| Grok 1.0.98 | logs, metrics (`GROK_EXTERNAL_OTEL`) | `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT` | MITM log (no cost in OTLP) |
+| Kiro CLI 3.8.1 | metrics; logs from its hooks (§3) | none exist | credit metrics, MITM fallback |
+| Cursor CLI 2026.12.02 | logs from its hooks (§3) | — | Cursor usage API |
+| Antigravity CLI 1.5.22 | logs from its hooks (§3) | — | conversation transcript |
 
 Notes:
 
@@ -122,7 +125,7 @@ What each runtime's hooks carry:
 | --- | --- | --- | --- |
 | Kiro | `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`, `SessionEnd` | prompt; tool name, input and result | model, tokens, credits (its OTLP metrics) |
 | Cursor | `sessionStart`, `beforeSubmitPrompt`, `preToolUse`, `postToolUse`, `postToolUseFailure`, `afterAgentThought`, `afterAgentResponse`, `stop`, `subagentStart`, `subagentStop`, `preCompact`, `sessionEnd` | prompt; model; tool input, output and duration; reply and thinking; per-turn input, output and cache tokens | cost |
-| Antigravity | `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse`, `Stop` | prompt; model; invocation and step numbers; tool name, arguments and error; why the turn ended | model output, tool result, tokens (its conversation transcript, which Flow reads, has the tokens); event name in the payload (1.5.4) |
+| Antigravity | `SessionStart`, `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse`, `Stop` | prompt; model; invocation and step numbers; tool name, arguments, error and (1.5.22) result; why the turn ended | model output, tokens (its conversation transcript, which Flow reads, has the tokens); event name in the payload (1.5.4) |
 
 Left out on purpose: Cursor's shell, MCP and file events repeat its generic tool events
 (`beforeReadFile` with every file read in full), and an unknown event name makes it drop the

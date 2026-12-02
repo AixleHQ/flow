@@ -13,7 +13,7 @@ class TaskStatisticsService
 
   Result = Struct.new(
     :cost_totals, :token_totals, :time_totals,
-    :gate_stats, :workflow_breakdowns,
+    :gate_stats, :workflow_breakdowns, :tool_usage,
     keyword_init: true
   )
 
@@ -37,7 +37,8 @@ class TaskStatisticsService
         total_duration_seconds: agg[:total_duration_seconds]
       },
       gate_stats:,
-      workflow_breakdowns:
+      workflow_breakdowns:,
+      tool_usage: TaskStatistics::ToolUsage.new(task: @task).call
     )
   end
 

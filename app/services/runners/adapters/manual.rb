@@ -115,7 +115,7 @@ module Runners
       def new_environment(_runner) = nil
 
       # A registered machine is ready.
-      def advance!(_environment) = :ready
+      def advance!(_environment, now: Time.current) = :ready
 
       # A machine is never replaced: it is revoked and added again.
       def rebuild!(_environment)

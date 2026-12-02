@@ -13,22 +13,81 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- `flow-web`, `flow-otlp-ingest` and `flow-runner-relay` are published for `linux/arm64` as well as `linux/amd64`, from the next release, so every image a release publishes runs natively on arm64 hosts (AWS Graviton, Apple silicon) instead of under emulation.
+- **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search, filters and sort in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
+- **Sign-in & onboarding**: behind the `product_tour` flag, new members land on a Getting started page after
+  onboarding (connect an agent, take the product tour, browse templates, build with AI or set up Personal
+  MCP) until they finish or skip their tour. The tour installs the Hello Flow starter template, switches on
+  its trigger and runs it from the board: the member adds a card named after a company, drags it to
+  Researching and follows the run to the one-page profile. Viewers get a short tour of projects, the board
+  and Sessions & Runs. Until an agent is connected the tour, Browse templates and Build with AI wait
+  for one; Personal MCP does not. Closing a tour step pauses the tour: **Continue tour** on Getting
+  started or **Continue product tour** in the user menu picks it up at the same step, and **I'll
+  explore on my own** on Getting started turns it down for good. **Start product tour** in the user
+  menu starts it again. Members who finished onboarding before this release count as having seen the tour.
+- **Docs**: the app links the documentation portal: a **Docs** link in the footer of every page, next to the legal links (also on installations that publish no legal pages), and a **Docs** item in the **Library** group of the All Projects sidebar. Both open `/docs` in a new tab.
+
+### Changed
+- **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.334, Codex 0.173.0,
+  Cursor CLI 2026.12.02-5c6ebdc, Grok 1.0.98, Antigravity CLI 1.5.22, Kiro CLI 3.8.1
+  and Copilot CLI 1.0.119. Cursor CLI and Grok logins stay plain bearer tokens: both
+  CLIs can now bind a login to a key on the login machine when their vendor switches it
+  on, and such a login could not be refreshed in a session. More quota stops fail the
+  step with the CLI's own message instead of waiting for the no-output watchdog: a Codex
+  API key, project or organization spend limit and an empty workspace, a Grok plan's
+  credit limit or spending cap, a Kiro hourly, daily or weekly limit, and an empty
+  prepaid wallet in Antigravity CLI. A Cursor session back at its sign-in screen, and
+  a refused Grok API key, are reported as a failed login. Claude Code, Codex and
+  Antigravity CLI keep `finish_session` in the agent's tool list even when a project
+  has enough MCP tools for the CLI to hide them behind a tool search, so an automatic
+  run can always end itself. Gemini CLI stays at 0.60.0: 0.72.0 still stops `--yolo`
+  at a prompt when the agent edits a build file or runs a workspace script.
+- **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
+- **Aixle Builder**: **Build with AI** in the sidebar is disabled, with "Connect an agent first", until you have connected an agent of your own.
+- Local development: `make setup` pulls the agent images that the newest release in the checkout's history published to GHCR, instead of building them, and builds them only when the pull fails. `make pull-agents` fetches them again (`VERSION=X.Y.Z` for another release). To run changes to the images or their CLI pins made since that release, build from the checkout with `make build-agents`.
+
+### Removed
+- **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
+
+### Fixed
+- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
+  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
+  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
+- **Sessions & Runs**: on Kubernetes, a session no longer fails with "Pod failed to start within 60s"
+  while its node pulls a new agent image for the first time, as after a deploy. Pulling the image has
+  its own budget, `K8S_IMAGE_PULL_TIMEOUT` (240 seconds), and `K8S_READY_TIMEOUT` starts once the
+  container exists. A pod that still fails says why, such as `(ImagePullBackOff: …)`, and an image
+  name that can never be pulled fails at once.
+- **Workflows**: the model pickers offer the Kiro CLI models the account has today, such as Amazon Ergo (`amazon-ergo`), within a day of Kiro adding them and without signing in to Kiro again. They used to list only the models the account had at its last Kiro login or interactive session.
+
+## [1.23.0] - 2026-12-01
+
+### Added
+- **Tasks**: the **Analytics** tab of a board task has a **Tools** section: the platform tools its agents called, with calls, failures and duration, in total and for each workflow and step. Only calls from this release on are counted, and only the tool name and the counts are kept, never the arguments or the result.
+- **Tasks**: a board task lists the pull requests its agents opened with `pull_request_create` in a **Pull requests** section of its side panel, each with its repository and number, title, link and the workflow it came from, next to those a pull request trigger linked to it. Pull requests agents opened before this release are linked to their tasks by a migration.
+- **Triggers & gates**: a workflow can start from an email. An **Email** trigger gets its own random, unguessable address on `in.flow.aixle.com`; each email thread gets one card, the run gets the email in `/workspace/assets/email.json` and its attachments as input assets, and a step given the new `email_reply` and `email_read_thread` tools answers in the thread. **Who can send** is anyone, the project's members, or a list of addresses and domains (only senders that pass DMARC count), and **Recent emails** shows what each email started or why it was dropped.
+- **Triggers & gates**: for operators, email triggers stay greyed out until `INBOUND_EMAIL_DOMAIN` is set, with mail arriving through Amazon SES (`INBOUND_EMAIL_QUEUE_URL`, `INBOUND_EMAIL_BUCKET`) or posted by your own mail server to `/webhooks/email/raw` (`INBOUND_EMAIL_INGRESS=raw`, `INBOUND_EMAIL_RAW_TOKEN`, `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`). Replies go through `MAILER_*` unless `EMAIL_REPLY_SMTP_*` is set. See `docs/reference/configuration.md`.
+
 ### Changed
 - Runners: the platform now recommends `aixle-runner` 0.6.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.6.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.6.1) by their SHA-256. It fixes two volume bugs: after a Docker restart the runner no longer reports `volume_not_owned` and drops the workspace and cache volumes ([#915](https://github.com/AixleHQ/flow/pull/915)), and a machine that unregisters itself removes its workspace and cache volumes ([#918](https://github.com/AixleHQ/flow/pull/918)). Machines update themselves unless they opted out; the Docker variant does not update itself.
 - **Admin**: operators (super admins) are managed from the console only. `/admin` → **Users** no longer lists them or has a **Super admin** box, an operator has no page there, and nobody can change, sign out, impersonate or delete an operator, or set up their authentication codes, from `/admin`. Add one with `bin/rails runner 'a = Auth::OperatorAccounts.add!(email: "<address>", name: "<name>"); puts a.password, a.totp_uri'`, which prints their password and codes once, and remove one with `bin/rails runner 'Auth::OperatorAccounts.remove!(email: "<address>")'`. See `docs/operations/operator-accounts.md`.
 - **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
 - **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
 - **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
+- Local development: the Docker Compose `temporal` service is now the Temporal CLI dev server (`temporalio/temporal` 1.10.1), which keeps its data in the `temporal_data` volume instead of the `temporal` databases in PostgreSQL, because `temporalio/auto-setup` is no longer published. Port 7233, the `default` namespace and the Temporal UI are unchanged. Workflow history from before the switch is not carried over; the worker recreates the schedules on start. The old `temporal` and `temporal_visibility` databases can be dropped.
 
 ### Removed
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
 
 ### Fixed
-- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
-  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
-  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
+- **Integrations**: the `flow-web` image ships the Coder CLI v2.34.22 instead of v2.34.5. It carries every
+  security fix Coder has published for the 2.34 line, among them GHSA-6g9g-vmp7-r45p (a session-token leak in
+  `coder open app`) and GHSA-9c6q-59rp-6fcm (an SSH hostname prefix that matches every host in
+  `coder config-ssh`). Self-hosted installations: rebuild the image or upgrade to this release.
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
+- **Sessions & Runs**: a session that waited for a free machine on a runner no longer keeps showing "Waiting for a free machine on runner …" once it runs, or after it is cancelled or stopped while waiting. A real launch error is still shown.
 
 ## [1.22.0] - 2026-12-01
 
@@ -38,8 +97,6 @@ governance, community health — carry none.
 - **Profile**: three personal MCP commands that fetch live data with your access before your agent starts: `debug_run` loads a run's steps, errors and the failing step's log and asks why it failed (`/flow:debug_run 4821` in Claude Code), `review_workflow` loads a workflow and its validation and asks for a review, with changes proposed as a draft, and `my_tasks` lists the board tasks assigned to you and asks what to pick up next. Codex does not show prompts, so the commands are not available there.
 - **Admin**: every change an operator makes in `/admin` is recorded — what they created, changed, deleted or started (impersonations included), the fields a change touched (passwords, tokens and other secrets masked), and their sign-ins, refused ones included. Opening a page that shows a customer's data — a terminal session, a session log, tool results, credentials, config items, assets — is recorded too, and so is downloading a file from one; other pages only looked at are not. **Operator actions** in `/admin` lists it with the company each action concerns, has filters for operator, company, days and text, and is linked from each operator's and company's page. What an operator does in the app while impersonating someone is not recorded there; the impersonation itself is, and each request made while impersonating names the operator in the request log (`impersonator=`).
 - **Tasks**: a workflow step can archive a board task, or unarchive it, with the new `board_archive_task` tool. Like the other board tools it must be attached to the step or its workflow; the board's activity feed shows the archive as the agent's.
-- **Triggers & gates**: a workflow can start from an email. An **Email** trigger gets its own random, unguessable address on `in.flow.aixle.com`; each email thread gets one card, the run gets the email in `/workspace/assets/email.json` and its attachments as input assets, and a step given the new `email_reply` and `email_read_thread` tools answers in the thread. **Who can send** is anyone, the project's members, or a list of addresses and domains (only senders that pass DMARC count), and **Recent emails** shows what each email started or why it was dropped.
-- **Triggers & gates**: for operators, email triggers stay greyed out until `INBOUND_EMAIL_DOMAIN` is set, with mail arriving through Amazon SES (`INBOUND_EMAIL_QUEUE_URL`, `INBOUND_EMAIL_BUCKET`) or posted by your own mail server to `/webhooks/email/raw` (`INBOUND_EMAIL_INGRESS=raw`, `INBOUND_EMAIL_RAW_TOKEN`, `INBOUND_EMAIL_TRUSTED_AUTHSERV_ID`). Replies go through `MAILER_*` unless `EMAIL_REPLY_SMTP_*` is set. See `docs/reference/configuration.md`.
 
 ### Changed
 - **Admin**: signing in to `/admin` takes a 6-digit code from an authenticator app as well as the password, and operators sign in at `/admin/login` only: `/login` refuses them like an unknown address. An operator's codes are set up by another operator on the operator's page in `/admin` (**Authentication codes**). Operator sessions and impersonations open at the upgrade end. **After upgrading, set up the codes of the first operator from the console**, since nobody can sign in to `/admin` before that: `bin/rails admin:totp EMAIL=<operator address>`; it prints a QR code to scan. See `docs/operations/operator-accounts.md`.
@@ -1948,7 +2005,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.22.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.23.0...develop
+[1.23.0]: https://github.com/AixleHQ/flow/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/AixleHQ/flow/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/AixleHQ/flow/compare/v1.19.0...v1.20.0

@@ -2,7 +2,13 @@ import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildRunner, buildRunnerTypeOption } from 'test/factories/runner';
+import {
+  buildCoderRunner,
+  buildCoderTypeOption,
+  buildIntegration,
+  buildRunner,
+  buildRunnerTypeOption,
+} from 'test/factories/runner';
 import { visitHeld } from 'test/inertiaVisit';
 import { act, renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
 
@@ -236,5 +242,161 @@ describe('RunnerFormModal', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Edit cluster' });
     expect(within(dialog).getByRole('radio', { name: /^Fresh/ })).toBeChecked();
     expect(within(dialog).getByText('A new pod for every session.')).toBeInTheDocument();
+  });
+});
+
+describe('RunnerFormModal for a coder runner', () => {
+  const integrations = [
+    buildIntegration({ id: 7, name: 'Coder (svc)', host: 'coder.example.com', machinePrefix: 'svc-runner' }),
+    buildIntegration({
+      id: 8,
+      name: 'Coder (shared)',
+      host: 'coder.example.com',
+      machinePrefix: 'shared-runner',
+      companyWide: true,
+    }),
+  ];
+
+  const renderCoder = (props: { integrations?: typeof integrations; runner?: ReturnType<typeof buildRunner> } = {}) =>
+    renderAuthedPage(
+      <RunnerFormModal
+        opened
+        onClose={vi.fn()}
+        runnerTypes={[buildRunnerTypeOption(), buildCoderTypeOption()]}
+        paths={paths}
+        integrations={props.integrations ?? integrations}
+        runner={props.runner}
+      />,
+    );
+
+  async function pickCoder(user: ReturnType<typeof userEvent.setup>) {
+    const dialog = await screen.findByRole('dialog', { name: 'New runner' });
+    await user.click(within(dialog).getByRole('radio', { name: 'Coder' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    return dialog;
+  }
+
+  it('offers the integrations, the container options and a line that coder is fresh only, with no reuse choice', async () => {
+    const user = userEvent.setup();
+    renderCoder();
+    const dialog = await pickCoder(user);
+
+    expect(within(dialog).getByRole('combobox', { name: /^Coder integration/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'Give the agent your toolchain' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: /Reuse|Reset|Fresh/ })).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Reuse policy')).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Coder runners are fresh only/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/pool and quota are shared with whatever else uses it/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/takes free workspaces of the pool and deletes them/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Workspaces come from the integration’s default template/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('What a scrub keeps')).not.toBeInTheDocument();
+  });
+
+  it('requires an integration, then sends its id with the runner and no reuse policy', async () => {
+    const user = userEvent.setup();
+    renderCoder();
+    const dialog = await pickCoder(user);
+
+    await fillLimits(user, dialog, 'cloud');
+    await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
+    expect(router.post).not.toHaveBeenCalled();
+    expect(await within(dialog).findByText('Choose a Coder integration')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Coder (shared) · shared-runner (coder.example.com), company-wide' }),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
+
+    expect(sentRunner()).toEqual({
+      name: 'cloud',
+      runner_type: 'coder',
+      integration_id: 8,
+      max_concurrency: 1,
+      max_environments: null,
+      config: {},
+    });
+  });
+
+  it('tells integrations of one name apart by their machine prefix, and says when an older one has none', async () => {
+    const user = userEvent.setup();
+    renderCoder({
+      integrations: [
+        buildIntegration({ id: 7, name: 'Coder', host: 'coder.example.com', machinePrefix: 'qa-test-project-runner' }),
+        buildIntegration({ id: 8, name: 'Coder', host: 'coder.example.com', machinePrefix: 'other-runner' }),
+        buildIntegration({ id: 9, name: 'Coder', host: 'coder.example.com', machinePrefix: null }),
+      ],
+    });
+    const dialog = await pickCoder(user);
+
+    await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
+    const labels = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(labels).toEqual([
+      'Coder · qa-test-project-runner (coder.example.com)',
+      'Coder · other-runner (coder.example.com)',
+      'Coder · no prefix (coder.example.com)',
+    ]);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it('chooses the only integration there is', async () => {
+    const user = userEvent.setup();
+    renderCoder({ integrations: [integrations[0]] });
+    const dialog = await pickCoder(user);
+
+    expect(within(dialog).getByRole('combobox', { name: /^Coder integration/ })).toHaveDisplayValue(
+      'Coder (svc) · svc-runner (coder.example.com)',
+    );
+    await fillLimits(user, dialog, 'cloud');
+    await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
+
+    expect(sentRunner().integration_id).toBe(7);
+  });
+
+  it('is not offered without an integration to choose, and says what it needs', async () => {
+    renderCoder({ integrations: [] });
+
+    const dialog = await screen.findByRole('dialog', { name: 'New runner' });
+    expect(within(dialog).getByRole('radio', { name: 'Manual' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: 'Coder' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/Coder runners need an active Coder integration/)).toBeInTheDocument();
+  });
+
+  it('shows the server’s errors at the integration and the config fields', async () => {
+    vi.mocked(router.post).mockImplementationOnce((...args: unknown[]) => {
+      const options = args[2] as { onError?: (errors: Record<string, unknown>) => void };
+      options.onError?.({
+        integration: ['must be company-wide'],
+        config: ['container.network must be one of bridge, host'],
+      });
+    });
+    const user = userEvent.setup();
+    renderCoder({ integrations: [integrations[0]] });
+    const dialog = await pickCoder(user);
+    await fillLimits(user, dialog, 'cloud');
+    await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
+
+    expect(await within(dialog).findByText('must be company-wide')).toBeInTheDocument();
+    expect(within(dialog).getByText('container.network must be one of bridge, host')).toBeInTheDocument();
+  });
+
+  it('shows the integration of an existing runner read-only, and never sends it or its type', async () => {
+    const user = userEvent.setup();
+    renderCoder({ runner: buildCoderRunner({ id: 9, name: 'cloud-farm' }) });
+
+    const dialog = await screen.findByRole('dialog', { name: 'Edit cloud-farm' });
+    const field = within(dialog).getByRole('textbox', { name: /^Coder integration/ });
+    expect(field).toHaveValue('Coder (svc)');
+    expect(field).toHaveAttribute('readonly');
+    expect(within(dialog).queryByRole('option')).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save runner' }));
+
+    const sent = (vi.mocked(router.patch).mock.calls.at(-1)?.[1] as { runner: Record<string, unknown> }).runner;
+    expect(sent).not.toHaveProperty('integration_id');
+    expect(sent).not.toHaveProperty('runner_type');
+    expect(sent.reuse_policy).toBe('fresh');
   });
 });

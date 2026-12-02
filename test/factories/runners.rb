@@ -16,7 +16,8 @@ FactoryBot.define do
     trait :coder do
       runner_type { :coder }
       integration { association(:integration, :coder, company: company) }
-      config { { "template_id" => SecureRandom.uuid } }
+      # What Runners::Core::Management.save records for the type.
+      capabilities { { "provisionable" => true, "rebuildable" => false } }
     end
 
     trait :kubernetes do

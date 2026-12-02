@@ -1,0 +1,259 @@
+# frozen_string_literal: true
+
+require "shellwords"
+
+module Runners
+  module Adapters
+    # A runner whose environments are Coder workspaces the platform creates through a
+    # Coder integration, installs `aixle-runner` on, and deletes after the session
+    # (`fresh`: docs/design/agent-runtimes/runner-coder.md §7, §8, §9). It supplies the
+    # hooks of Provisioned; everything else is the base's.
+    #
+    # It reaches Coder through one seam, `Coder::Workspaces`, built from the runner's
+    # integration (runner-layers.md §11.4), and maps what Coder raises: a pool with
+    # nothing to give is a wait (`CapacityError`), a refusal or a failed build is a
+    # `ProvisionError` with Coder's message. Inside this namespace `Coder` is this
+    # class: the Coder services are `::Coder`.
+    #
+    # A method that does IO runs outside the environment's lock (`advance!`,
+    # `teardown!` and `check_health` are outside methods, runner-layers.md §7.2), and
+    # each result is saved under it.
+    class Coder < Provisioned
+      # `check_health` asks Coder to verify the integration's token at most this often.
+      HEALTH_TEST_INTERVAL = 5.minutes
+      REASON_LIMIT = 255
+      # The install's output kept in a failure message.
+      OUTPUT_LIMIT = 400
+
+      # What the runner's checks of a workspace exit with (CHECKS_COMMAND), each with the
+      # message the session gets.
+      CHECK_FAILURES = {
+        20 => "This workspace is a container or a pod. Aixle coder runners support virtual-machine workspaces only",
+        21 => "The workspace gives neither root nor passwordless sudo, which the runner service needs",
+        22 => "The workspace has no systemd, which the runner service needs"
+      }.freeze
+
+      # One short command: a container or a pod, then the privilege to install a
+      # service, then systemd (runner-coder.md §8.2). Run through `sh -c`, so the login
+      # shell of the workspace does not matter.
+      CHECKS_COMMAND = <<~SH.strip
+        if [ -f /.dockerenv ] || [ -n "${KUBERNETES_SERVICE_HOST:-}" ] || { command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --container --quiet; }; then exit 20; fi
+        if [ "$(id -u)" -ne 0 ] && ! sudo -n true >/dev/null 2>&1; then exit 21; fi
+        command -v systemctl >/dev/null 2>&1 || exit 22
+        exit 0
+      SH
+
+      def self.type = "coder"
+
+      def initialize(workspaces: nil)
+        super()
+        @workspaces = workspaces || ->(integration) { Workspaces.new(integration: integration) }
+      end
+
+      def capabilities(_runner) = Capabilities.new(provisionable: true, rebuildable: false)
+
+      # -- What the type is, and how it is doing ----------------------------------------
+
+      # The runner's health is the integration's (runner-coder.md §7.3): it is not
+      # `connected` while its integration is inactive or in error, or while Coder does
+      # not accept the integration's token or does not answer. The integration's own
+      # state is read on every run; asking Coder is at most once in HEALTH_TEST_INTERVAL,
+      # and only an answer that holds is kept (a rejected token is the integration's
+      # `error`, which is read each time).
+      def check_health(runner, now: Time.current)
+        integration = runner.integration
+        problem = integration_problem(integration)
+        return health("unreachable", problem) if problem
+
+        outcome = recent_outcome(runner, now) || verify!(runner, integration, now)
+        case outcome["result"]
+        when "active" then health("connected")
+        when "not_authorized" then health("unreachable", integration_problem(integration.reload) || rejected_reason(integration))
+        else health("unreachable", "Coder cannot be reached: #{outcome['message'].presence || 'no answer'}")
+        end
+      end
+
+      # As a `manual` machine's: `:running` while the environment is heard, `:unknown`
+      # after. Nothing here asks Coder, so a stopped workspace is told from a silent
+      # service by the contact-loss grace alone (runner-coder.md §11).
+      def observe(environment, now: Time.current)
+        environment.heard?(now) ? :running : :unknown
+      end
+
+      # An `unreachable` runner takes no session; a `degraded` one does.
+      def launch_refusal(runner, pick_from: nil)
+        return nil unless runner.unreachable?
+
+        reason = runner.status_reason.presence || "its Coder integration cannot be reached."
+        Refusal.new(reason: Reasons::UNREACHABLE, message: "Runner \"#{runner.name}\" is unreachable: #{reason}")
+      end
+
+      def listed_environments(runner)
+        runner.environments.includes(:current_session, runner: :integration).order(:id)
+      end
+
+      # Busy and total over the environments that are not `gone`, `failed` and
+      # `tearing_down` ones included: they hold a place until they are deleted.
+      def machine_counts(runner)
+        live = runner.environments.reject(&:gone?)
+        { busy: live.count(&:busy?), total: live.size }
+      end
+
+      # -- The start path -----------------------------------------------------------
+
+      # The row of an environment this runner makes for a session that finds none free:
+      # `provisioning`, with no machine and no clock until the integration hands one over.
+      def new_environment(_runner)
+        { state: "provisioning", origin: "allocated", key: "coder-#{SecureRandom.hex(4)}" }
+      end
+
+      # Asks the integration for a machine for the environment, and writes its name.
+      def provision(environment)
+        allocate!(environment)
+      end
+
+      # The same ask again: the integration continues the machine it holds for the
+      # environment, which may be another one than the last answer named.
+      def prepare(environment)
+        allocate!(environment)
+      end
+
+      # The runner's checks of the workspace, then the install (runner-coder.md §8.2). The
+      # install runs once: its token is minted after the checks pass, and a step that finds
+      # an unspent token knows an install began (Provisioned#install!).
+      def inject_bootstrap(environment)
+        workspaces = workspaces_for(environment)
+        check_workspace!(workspaces, environment)
+        script = install_script
+        token = Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
+        run_install!(workspaces, environment, token, script)
+      end
+
+      # Deletes the workspace the environment holds, through the integration, and ends
+      # the environment when it is gone: `:gone` or `:pending`. A delete that Coder
+      # refuses, or that cannot be asked, leaves the environment as it is: the
+      # reconciler asks again (runner-coder.md §11).
+      def teardown!(environment)
+        answer = workspaces_for(environment).delete(environment)
+        finish_teardown!(environment) if answer == :gone
+        answer
+      rescue ::Coder::Errors::OperationError, ::Coder::Errors::AuthenticationError, ::Coder::Errors::ConfigurationError => e
+        Rails.logger.warn("[Runners::Adapters::Coder] environment #{environment.id}: delete not done: #{e.class}: #{e.message}")
+        :pending
+      end
+
+      private
+
+      def workspaces_for(environment)
+        @workspaces.call(environment.runner.integration)
+      end
+
+      def allocate!(environment)
+        result = workspaces_for(environment).allocate(environment)
+        name = result.workspace[:workspace_name]
+        record_external_id!(environment, name) if name.present? && name != environment.external_id
+        result.ready? ? :ready : :pending
+      rescue ::Coder::Errors::ExhaustedError => e
+        raise ContainerRuntime::CapacityError.new(e.message, reason: Reasons::CAPACITY)
+      rescue ::Coder::Errors::OperationError => e
+        raise Errors::ProvisionError, e.message
+      end
+
+      def finish_teardown!(environment)
+        environments.locked(environment) do |locked|
+          environments.apply!(locked, :finish_teardown) if locked.tearing_down?
+        end
+      end
+
+      # -- The install --------------------------------------------------------------
+
+      def check_workspace!(workspaces, environment)
+        result = run!(workspaces, environment, "the checks", timeout: Settings.runners.install_timeout,
+                                                             command: "sh -c #{Shellwords.escape(CHECKS_COMMAND)}")
+        code = result[:exit_code].to_i
+        return if code.zero?
+        return fail_with(CHECK_FAILURES.fetch(code)) if CHECK_FAILURES.key?(code)
+
+        fail_with("The checks on workspace #{environment.external_id} could not run (exit #{code}): " \
+                  "#{tail(result[:stderr].presence || result[:stdout])}")
+      end
+
+      def install_script
+        pins = Infrastructure::Gateway::Release.pins
+        version = pins.recommended_version&.to_s
+        digests = version && Infrastructure::Gateway::Release.checksums(version)&.binaries
+        fail_with("The platform recommends no runner version to install.") if digests.blank?
+
+        Infrastructure::Gateway::InstallScript.render(version: version, gateway_url: Infrastructure::Gateway::Platform.gateway_url,
+                                                      digests: digests)
+      end
+
+      def run_install!(workspaces, environment, token, script)
+        name = environment.external_id
+        arguments = "--token #{Shellwords.escape(token)} --name #{Shellwords.escape(name)}"
+        command = "if [ \"$(id -u)\" -eq 0 ]; then sh -s -- #{arguments}; else sudo -n sh -s -- #{arguments}; fi"
+        timeout = Settings.runners.install_timeout.to_i
+        result = run!(workspaces, environment, "the install", timeout: timeout, command: command, stdin_data: script, secret: token,
+                                                              interrupted: "The install on workspace #{name} was interrupted")
+
+        code = result[:exit_code].to_i
+        return if code.zero?
+        fail_with("The install on workspace #{name} did not finish within #{timeout} s") if code == 124
+
+        output = redact(result[:stderr].presence || result[:stdout], token)
+        fail_with("The install on workspace #{name} failed (exit #{code}): #{tail(output)}")
+      end
+
+      # One command on the workspace. A call that cannot be made or is cut off fails the
+      # attempt, with `interrupted` as its message when the caller gives one.
+      def run!(workspaces, environment, what, interrupted: nil, secret: nil, **options)
+        workspaces.exec!(environment, **options)
+      rescue ::Coder::Errors::CommandError, ::Coder::Errors::OperationError, ::Coder::Errors::AuthenticationError,
+             ::Coder::Errors::ConfigurationError => e
+        detail = redact(e.message, secret)
+        fail_with(interrupted ? "#{interrupted}: #{detail}" : "Could not run #{what} on workspace #{environment.external_id}: #{detail}")
+      end
+
+      def fail_with(message) = raise(Errors::ProvisionError, message)
+
+      def redact(text, secret)
+        secret.present? ? text.to_s.gsub(secret, "[redacted]") : text.to_s
+      end
+
+      def tail(text) = text.to_s.strip.lines.last(5).join.strip.truncate(OUTPUT_LIMIT)
+
+      # -- The health check -----------------------------------------------------------
+
+      def integration_problem(integration)
+        return nil if integration.active?
+
+        what = integration.error? ? "in error: #{integration.settings.to_h['error'].presence || 'no reason recorded'}" : "inactive"
+        "Coder integration \"#{integration.name}\" is #{what}. Reconnect it, or pick another runner.".truncate(REASON_LIMIT)
+      end
+
+      def rejected_reason(integration)
+        "Coder integration \"#{integration.name}\" rejected its token. Replace the token.".truncate(REASON_LIMIT)
+      end
+
+      def recent_outcome(runner, now)
+        stamp = runner.health.to_h
+        checked = Time.zone.parse(stamp["checked_at"].to_s)
+        stamp if checked && checked > now - HEALTH_TEST_INTERVAL && stamp["result"].in?(%w[active unreachable])
+      end
+
+      # Asks Coder through the seam; keeps the answer when it holds for a while.
+      def verify!(runner, integration, now)
+        answer = @workspaces.call(integration).test_connection
+        result = if answer[:status] == :active then "active"
+        elsif answer[:error] == "not_authorized" then "not_authorized"
+        else "unreachable"
+        end
+        outcome = { "checked_at" => now.iso8601, "result" => result, "message" => answer[:message].to_s.truncate(REASON_LIMIT) }
+        runner.record_health!(outcome) if result != "not_authorized"
+        outcome
+      end
+
+      def health(status, reason = nil) = Health.new(status: status, reason: reason&.truncate(REASON_LIMIT))
+    end
+  end
+end

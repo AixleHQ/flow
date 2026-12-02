@@ -8,7 +8,8 @@ Builder**.
 ## Before you start
 
 The builder runs on a real agent, so the project needs at least one configured
-runtime — it says so plainly if none is connected. Viewers do not get the start
+runtime — it says so plainly if none is connected. Until you have connected an agent of
+your own, the sidebar's **Build with AI** is disabled and reads "Connect an agent first". Viewers do not get the start
 control, since they cannot execute work in the project.
 
 ## What it can touch

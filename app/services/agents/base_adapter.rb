@@ -1003,10 +1003,9 @@ module Agents
     # collected while a container is still up and merged into the credential's
     # metadata. Default: nothing.
     #
-    # This exists for what a server-side API call cannot answer reliably. Kiro is the
-    # case: which service holds the model catalogue changed between its engine
-    # versions, so the CLI knows the endpoint and we do not, and its `--list-models`
-    # gives the catalogue the user's own subscription actually offers.
+    # This exists for what a server-side API call cannot answer reliably. Kiro keeps
+    # the catalogue its `--list-models` prints, for when Kiro's API does not answer;
+    # Copilot's catalogue is read only from its CLI; Antigravity's quota likewise.
     #
     # Runs on the cleanup path of both the auth and the session strategy, so a freshly
     # connected runtime has the data before its first session, and it stays current

@@ -36,7 +36,7 @@ Lint/UselessConstantScoping:
     - 'app/services/agents/grok_adapter.rb'
     - 'app/services/agents/kiro_cli_adapter.rb'
     - 'app/services/azure_devops/work_item_service.rb'
-    - 'app/services/coder/health_check.rb'
+    - 'app/services/coder/infrastructure/health_check.rb'
     - 'app/services/mcp/connector_catalog_sync.rb'
     - 'app/services/session_context_service.rb'
     - 'app/services/sessions_runs_feed.rb'

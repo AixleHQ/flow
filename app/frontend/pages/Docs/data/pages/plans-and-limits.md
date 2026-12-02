@@ -27,7 +27,8 @@ yours whenever you want it, not only when you happen to use it.
 
 Usage is measured **hourly and time-weighted**: half an hour at one worker and half
 an hour at three is two worker-hours, not three. Raising or lowering your limit
-takes effect immediately, not next month.
+takes effect immediately, not next month. **Save workers** asks you to confirm a new
+number before it is saved.
 
 Your invoice is charged in **whole worker-hours**. A part hour left over at the end
 of a billing period is rounded down and not charged for — we never round a

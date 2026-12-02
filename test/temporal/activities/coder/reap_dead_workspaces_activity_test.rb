@@ -10,7 +10,7 @@ class Activities::Coder::ReapDeadWorkspacesActivityTest < ActiveSupport::TestCas
 
   test "returns the sweep totals" do
     totals = { integrations: 1, checked: 3, marked: 1, cleared: 1, deleted: 1, skipped: 0, errors: 0 }
-    ::Coder::DeadWorkspaceReaper.expects(:reap_all).returns(totals)
+    ::Coder::Core::DeadWorkspaceReaper.expects(:reap_all).returns(totals)
 
     assert_equal totals, run_activity(Activities::Coder::ReapDeadWorkspacesActivity)
   end

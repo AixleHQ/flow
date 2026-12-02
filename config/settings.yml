@@ -500,8 +500,8 @@ coder:
   # allocation, health gating, ssh runner).
   #
   # Template and machine prefix are deliberately NOT here: both are columns on
-  # the integration row and are read straight off it (Coder::Allocator,
-  # Coder::DeadWorkspaceReaper), with no fallback to a setting — so the
+  # the integration row and are read straight off it (Coder::Core::Allocator,
+  # Coder::Core::DeadWorkspaceReaper), with no fallback to a setting — so the
   # deployment-wide defaults that used to sit here were read by nobody.
   #
   # Single total-response budget for `coder_ssh_exec` (DD-15). Picked below
@@ -531,7 +531,7 @@ coder:
   # Log tail returned by `coder_job_status` when the caller does not ask for a
   # specific size.
   job_status_tail_lines:     <%= (ENV['CODER_JOB_STATUS_TAIL_LINES'] || 40).to_i %>
-  # Dead-workspace reaper (`Coder::DeadWorkspaceReaper`). Deletes a workspace
+  # Dead-workspace reaper (`Coder::Core::DeadWorkspaceReaper`). Deletes a workspace
   # only on positive evidence that its agent is gone AND an SSH probe that fails
   # to reach it, seen twice `reap_confirmation_minutes` apart, with no live lock
   # on it. Deletion is irreversible, so `reap_max_deletions_per_run` caps how
@@ -674,6 +674,9 @@ kubernetes:
   service_account_token_path: <%= ENV['K8S_SA_TOKEN_PATH'] || '/var/run/secrets/kubernetes.io/serviceaccount/token' %>
   service_account_ca_path: <%= ENV['K8S_SA_CA_PATH'] || '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt' %>
   ready_timeout: <%= ENV['K8S_READY_TIMEOUT'] || 60 %>
+  # Seconds a pod may spend pulling its image before ready_timeout starts. It must stay
+  # inside the start_container activity's 300 s, which also covers the readiness waits.
+  image_pull_timeout: <%= ENV['K8S_IMAGE_PULL_TIMEOUT'] || 240 %>
   ready_interval: <%= ENV['K8S_READY_INTERVAL'] || 1 %>
 
 # Container Execution Framework (Epic 8)
@@ -737,6 +740,17 @@ runners:
   # integration hands over a machine (`boot_started_at`), not before: a session
   # waiting for the integration's capacity waits with no time limit.
   bootstrap_timeout: 900
+  # How long the install of `aixle-runner` on a workspace the platform made may run,
+  # in seconds (runner-coder.md §8.2). It is well under the container phase's 300 s
+  # `start_to_close_timeout`, so the outcome is known before the activity can be cut
+  # off. A call that outlives it fails the environment: there is no second install.
+  install_timeout: 120
+  # How many workspace deletions the reconciler (Runners::Interface.reconcile!) may
+  # start or retry in one pass, for its own retries and its sweep of the holds of
+  # `gone` environments (runner-coder.md §11). The deletion a session's own cleanup
+  # starts is not counted. A provider outage that fails every build at once must not
+  # empty a pool in a single sweep.
+  max_teardowns_per_run: 3
   # The cap on an op of a sweep that reads every session in turn (the dead
   # container, quota and no-output scans), in seconds: a machine that does not
   # answer reads as unknown, never as dead or idle, and costs the sweep no more.

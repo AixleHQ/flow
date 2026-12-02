@@ -273,7 +273,7 @@ profile) and what the new error message lists when an id is missing or wrong.
   with `session.integrations.where(provider: :coder, status: :active)`, and raises `NotConfiguredError`
   with the candidate list for none / unknown / ambiguous. Each tool schema gains `integration_id`
   (optional when exactly one Coder integration is attached, as in §3). `workspace_name` is only unique inside
-  one integration, so the lock checks (`held_by_session?`, `release_owned`) are already per-integration and
+  one integration, so the lock checks (`held_by?`, `release_owned`) are already per-integration and
   stay so. `Coder::LockService.release_all_for_session` keeps walking every Coder integration of the scope
   (teardown must release whatever the session holds, attached or not).
 - **Azure DevOps:** the build tools' `resolve_integration!` additionally requires the id to be in
@@ -333,29 +333,30 @@ place to extend.
 ## 7. Existing workflows and sessions
 
 No temporary fallback lives in code: `Integrations::Cutover` and the "created before the cutover" rule in the
-gates are dropped. The gates read `session.integrations` and nothing else. Existing data gets its set from
-**one idempotent backfill**, `Integrations::Backfill`, a plain Ruby service in `app/services/integrations/`,
-run by the rake tasks after the rollout (below). The **data migration** does not call app code: it carries
-its own minimal SQL (or migration-local model stubs) for the same rules, so a later change to
-`Integration`, `Workflow` or `Slack::InstallResolver` cannot change what an old migration does. The service
-and the migration follow the rules in this section. The service has automated tests on fixture data; the
-migration has none and is checked by hand (§9).
+gates are dropped. The gates read `session.integrations` and nothing else. Existing data got its set from
+**one idempotent backfill**, which ran **once, in the data migration**, when the release was deployed. The
+migration does not call app code: it carries its own minimal SQL for the rules below, so a later change to
+`Integration`, `Workflow` or `Slack::InstallResolver` cannot change what an old migration does. It has no
+automated test and was checked by hand (§9).
+
+**There was no second run (decision of 2026-12-01).** The design planned a plain Ruby service in
+`app/services/integrations/` and rake tasks to rerun the backfill, and a second session run after the rollout.
+The second run is not needed and was not done, so the service, its test and the rake tasks were removed
+(#317). The text below describes the rules the data migration applied.
 
 - **Workflows.** Every non-system workflow gets what it gets today, regardless of #290 and of whether the
   workflow has that provider's tools:
   - the project's active Coder integration (the company's only if the project has none: the
     `CoderResolver` pick, so behaviour is kept). Before release a project cannot have several active Coder
-    integrations in one scope, but a re-run after more are connected can meet them. Then the backfill
-    attaches only the same pick as before (the earliest by id) and logs the others, which stay available to
-    attach by hand;
+    integrations in one scope, so the migration attaches that one;
   - **every** active Slack and Teams install visible to the project, as `Chat::ChannelAccess.installs`
     (`Integration.active.visible_for_project`) exposes them today, not the single `Slack::InstallResolver`
     pick: the chat tools reach every one of them now, so a workflow keeps what it gets today;
   - every active Azure DevOps connection of the project (build tools reach all of them today).
 
   Nothing is attached for a provider the project has no integration of. Steps are not backfilled (the
-  workflow list is additive). Re-running adds nothing already linked.
-- **Running and suspended sessions.** The scope of both the data migration and `integrations:backfill_sessions`
+  workflow list is additive). The migration adds nothing already linked.
+- **Running and suspended sessions.** The scope of the data migration
   is `TerminalSession.not_ended` **plus `suspended`**: the states `not_started`, `queued`, `running`, `ready`
   and `finishing`, and `suspended`, because a suspended session can be restored and every existing session
   keeps what it has today. The other terminal states (`finished`, `failed`, `cancelled`, `restored`) are
@@ -365,14 +366,9 @@ migration has none and is checked by hand (§9).
   `Sessions::Restore` (§5.1), so a suspended session keeps what it has. Finished, failed, cancelled and
   restored sessions get nothing: nothing reads them.
 - **Sessions created during the rollout.** Between the migration and the last old pod stopping, old code
-  creates sessions without writing the set while new code already gates by it. No code in the gates covers
-  this. The release runs `bin/rails integrations:backfill_sessions SINCE=<release start>` a second time
-  **after the rollout is complete**. It gives every session created since then that has no
-  `session_integrations` row the set of the running-session rule above. Sessions that new code created
-  have rows and are skipped. The one it can get wrong is a session new code created in that window with an
-  explicitly empty set; the window is minutes and the result is a set the user could have chosen, so it is
-  accepted. A tool call in such a session before the second run says "not attached to this session" and
-  works after it. The release checklist in the PR names both steps.
+  could create sessions without writing the set while new code already gates by it. The design planned a
+  second run after the rollout for them. It was not done (see above), and nothing in code covers these
+  sessions.
 - **Behaviour changes for the CHANGELOG:** a new integration connected after the deploy is not usable by
   existing workflows until attached; an API or interactive session that passes no `integration_ids` has no
   integrations; a second Coder account can be connected.
@@ -390,8 +386,7 @@ MCP and the new-session form:
    `SessionService` attach, API/web params for standalone sessions (omitted = none).
 3. **Attaching, end to end:** builder UI, personal MCP (`list_integrations` and the workflow tools),
    new-session form with its preselected default, versions, templates, duplicator, project move.
-4. **Backfill:** `Integrations::Backfill`, the data migration, `integrations:backfill_sessions`, the release
-   checklist (§7). Nothing reads the set yet.
+4. **Backfill:** the data migration (§7). Nothing reads the set yet.
 5. **Agent context:** `ContextBuilders::Integrations`.
 6. **Gates:** session-aware `Tools::Context#connected_providers`; Azure build tools check the set. This is
    the switch that changes behaviour, and it comes after 3 and 4.
@@ -424,15 +419,14 @@ restores the project-wide gate; the data added by steps 1 to 4 is inert.
   prefix coexist in one scope").
 - Services: `SessionConfigResolver` (workflow + step additive, not inherited, derived repository and origin
   integrations, standalone, breakdown), `SessionService` attach, `CoderResolver` (none / one / many /
-  foreign id / inactive), `Tools::Context` session-aware vs project-wide, `Integrations::Backfill` (workflows and running
-  sessions; idempotent; only providers that exist; the second session run skips sessions that have rows).
+  foreign id / inactive), `Tools::Context` session-aware vs project-wide.
 - Restore: a suspended session restored with Coder, Slack and Azure DevOps integrations keeps the set; a
   deleted integration is listed in the restore notice.
-- Backfill (`Integrations::Backfill` and `integrations:backfill_sessions`): every `not_ended` state
+- Backfill (the data migration, by hand): every `not_ended` state
   (`not_started`, `queued`, `running`, `ready`, `finishing`) and `suspended` gets rows; `finished`, `failed`,
   `cancelled` and `restored` get none. Two Slack workspaces and two Teams tenants visible to
   one project: the workflow gets all four. A project with several active Coder integrations gets the one
-  pick and a log line. The service tests run on fixture data. A suspended session gets rows too.
+  pick. A suspended session gets rows too.
 - **The data migration has no automated test**, and no test runs a migration partly or by hand. It is checked
   by hand on staging and on a local setup. **Set up before it:** a workflow in a project with Coder; a workflow
   in a project with two Slack installs; a workflow in a project with Azure DevOps; a queued, a running and a
@@ -465,7 +459,7 @@ restores the project-wide gate; the data added by steps 1 to 4 is inert.
   keeps to one holder.
 - **Legacy Coder rows without template or prefix** keep today's pool until their next settings save (§4.2).
 - **Workspaces leaving the pool** (§4.1): audited before release, never deleted by this change.
-- **Rollout window** (§7): sessions created by old pods get their set from the second backfill run.
+- **Rollout window** (§7): sessions created by old pods get no set; there was no second backfill run (§7).
 - **Runner pools (#284):** `Runner#integration` already names its integration; with two integrations a
   customer can connect one to the runner and attach the other to workflows. Nothing in the runner design
   changes.

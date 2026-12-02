@@ -994,6 +994,81 @@ module ContainerRuntime
       assert_requested :post, KUBE_SERVICES, times: KubernetesRuntime::CREATE_ATTEMPTS
     end
 
+    test "a pod pulling its image waits out the pull before the ready window starts" do
+      Settings.kubernetes.stubs(:ready_timeout).returns(0)
+      Settings.kubernetes.stubs(:image_pull_timeout).returns(60)
+      creating = pod_response(phase: "Pending", waiting: { reason: "ContainerCreating" })
+
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_return(creating, creating, creating, pod_response(ready: true))
+
+        assert @runtime.wait_for_ready(pod_handle)
+      end
+
+      assert_requested :get, KUBE_POD, times: 4
+    end
+
+    test "a pull that outlasts its budget fails with the kubelet's reason" do
+      Settings.kubernetes.stubs(:ready_timeout).returns(60)
+      Settings.kubernetes.stubs(:image_pull_timeout).returns(0)
+
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_return(pod_response(phase: "Pending", waiting: {
+          reason: "ImagePullBackOff", message: 'Back-off pulling image "registry.test/agent:1.2.3"'
+        }))
+
+        error = assert_raises(RuntimeError) { @runtime.wait_for_ready(pod_handle) }
+        assert_equal 'Pod failed to start within 0s (ImagePullBackOff: Back-off pulling image "registry.test/agent:1.2.3")',
+                     error.message
+      end
+    end
+
+    test "an image name that can never resolve fails at once, whatever the pull budget" do
+      Settings.kubernetes.stubs(:ready_timeout).returns(60)
+      Settings.kubernetes.stubs(:image_pull_timeout).returns(240)
+
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_return(pod_response(phase: "Pending", waiting: {
+          reason: "InvalidImageName", message: 'couldn\'t parse image name "registry.test/agent:"'
+        }))
+
+        error = assert_raises(ImagePullError) { @runtime.wait_for_ready(pod_handle) }
+        assert_match(/\AInvalidImageName: /, error.message)
+      end
+
+      assert_requested :get, KUBE_POD, times: 1
+    end
+
+    test "a created container that never turns Ready fails after the ready window and says why" do
+      Settings.kubernetes.stubs(:ready_timeout).returns(0)
+      Settings.kubernetes.stubs(:image_pull_timeout).returns(60)
+
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_return(pod_response(waiting: {
+          reason: "CrashLoopBackOff", message: "back-off 10s restarting failed container"
+        }))
+
+        error = assert_raises(RuntimeError) { @runtime.wait_for_ready(pod_handle) }
+        assert_equal "Pod failed to start within 0s (CrashLoopBackOff: back-off 10s restarting failed container)",
+                     error.message
+      end
+    end
+
+    test "a pod no node can take still waits for capacity" do
+      Settings.kubernetes.stubs(:ready_timeout).returns(0)
+      Settings.kubernetes.stubs(:image_pull_timeout).returns(60)
+
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_return(json_response({
+          kind: "Pod", apiVersion: "v1", metadata: { name: "my-pod", namespace: "default" },
+          status: { phase: "Pending",
+                    conditions: [ { type: "PodScheduled", status: "False", reason: "Unschedulable" } ] }
+        }))
+
+        assert_raises(CapacityError) { @runtime.wait_for_ready(pod_handle) }
+      end
+    end
+
     test "a quota refusal is not retried and still waits for capacity" do
       pods = "#{KUBE_API}/namespaces/#{Settings.kubernetes.namespace}/pods"
 
@@ -1488,6 +1563,19 @@ module ContainerRuntime
 
     KUBE_API = "http://kube.test/api/v1"
     KUBE_SERVICES = "#{KUBE_API}/namespaces/default/services".freeze
+    KUBE_POD = "#{KUBE_API}/namespaces/default/pods/my-pod".freeze
+
+    def pod_response(phase: "Running", ready: false, waiting: nil)
+      state = waiting ? { waiting: waiting } : { running: { startedAt: "2026-12-02T15:00:00Z" } }
+      json_response({
+        kind: "Pod", apiVersion: "v1", metadata: { name: "my-pod", namespace: "default" },
+        status: {
+          phase: phase,
+          conditions: [ { type: "PodScheduled", status: "True" }, { type: "Ready", status: ready ? "True" : "False" } ],
+          containerStatuses: [ { name: "main", ready: ready, state: state } ]
+        }
+      })
+    end
 
     # The runtime's own client against a WebMock'd API server, so a timeout
     # reaches the runtime the way kubeclient really raises it.
