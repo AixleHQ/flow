@@ -1,6 +1,6 @@
 # Trackers chosen per session
 
-**Status:** design (task #296), round 1. Builds on [session-integrations.md](./session-integrations.md) (#295, implemented
+**Status:** design (task #296), round 2. Builds on [session-integrations.md](./session-integrations.md) (#295, implemented
 in #298) and [task-tracker-integrations.md](./task-tracker-integrations.md). It is implemented as **one task**; §8 gives the order.
 
 ## 1. Why
@@ -149,7 +149,7 @@ A new `ContextBuilders::Trackers`, applicable when `session.trackers` is present
 Pass the **handle** as `tracker` to the tracker_* tools.
 ```
 
-It shows no credentials or URLs. `Default` marks the tracker used when no `tracker` is passed (§6.2). The existing
+It shows no credentials or URLs. `Default` marks the tracker used when no `tracker` is passed (§6.2): the primary if it is in the set and usable, else the only usable tracker of the set. The existing
 `ContextBuilders::TrackerContext` ("Triggering issue") is unchanged.
 
 ## 6. Tools and gates
@@ -173,19 +173,20 @@ where `TrackerContext#resolve_tracker!` passes `session.trackers`. Order is unch
    another project tracker with that handle exists.
 2. the run's pinned tracker (`project_tracker_id`). It is always in the set (§4.3). Not usable now: `tracker_unavailable`, as today.
 3. the tracker an issue reference belongs to (`owns_reference?`), among the set's usable trackers.
-4. **the primary:** the project's primary tracker **if it is in the set**.
+4. **the primary:** the project's primary tracker **if it is in the set and usable**. An unusable primary is skipped, as
+   `usable.find(&:primary?)` does today; the resolver then continues with step 5.
 5. the only usable tracker of the set.
 6. otherwise `tracker_required` listing the set's handles. An empty set gives `no_tracker`
    ("No tracker is attached to this session"). The project's primary is never used when it is not in the set, and
    row order never decides.
 
-So "primary" keeps one meaning: a property of the project, honoured when the session may use it. `Default` in §5.2 and in
+So "primary" keeps one meaning: a property of the project, honoured when the session may use it and it is usable. `Default` in §5.2 and in
 `tracker_list` is the result of steps 2, 4, 5 without an issue reference.
 
 ### 6.3 `tracker_list` and read-only
 
 - `tracker_list` returns only the set. Fields stay: handle, provider, name, external_project, primary, access, usable,
-  started_this_run; plus `default` (boolean, §6.2). Its description changes from "the trackers connected to this project" to
+  started_this_run; plus `default` (boolean, §6.2: true for the tracker that steps 2, 4, 5 pick; a primary that is not usable is not the default). Its description changes from "the trackers connected to this project" to
   "attached to this session".
 - **Read-only stays a property of the tracker, not of the attachment.** `ProjectTracker#access` is checked by `writable_tracker!`
   as today. Attaching a read-only tracker gives read tools only, and a session cannot gain write access by attaching it.
@@ -247,6 +248,9 @@ equivalents are being removed as dead code in #317. The migration has no automat
 - **New tracker connected or provisioned after the deploy** (`Trackers::Provisioning`, the Trackers page): not in any existing
   workflow's list until a person attaches it. It is the main behaviour change; the CHANGELOG says so, and the Trackers page tells
   the person that workflows must attach it.
+- **Omitted `tracker_ids` for API clients and saved integrations:** per decision 6, a standalone session created without `tracker_ids`
+  has no trackers, even if it has `tracker_*` tools. Existing API clients and saved integrations that omit the field lose tracker
+  access for new sessions after the deploy. The API docs and the CHANGELOG announce it (§8 step 7). The API response adds no warning.
 - **Detach:** `ProjectTracker#detach!` keeps links and `session_trackers` rows; the tracker is not `usable?`, so tools refuse it
   ("not usable right now"), and the gate ignores it. `reattach!` makes it usable again for the workflows that still link it.
   A hard delete cascades the links.
@@ -273,7 +277,7 @@ restores the project-wide behaviour.
    `tracker_list`, `writable_tracker!` hint. After 3 and 4.
 6. **Agent context:** `ContextBuilders::Trackers`.
 7. **Docs:** `docs/user-guide/trackers.md` and its portal mirror (primary, handle, read-only, attach per workflow), the
-   `workflows` guide, API docs, `task-tracker-integrations.md` §7.2 note, `session-integrations.md` §5.3 and §11 (trackers moved here), CHANGELOG.
+   `workflows` guide, API docs (state that omitted `tracker_ids` means no trackers, so API clients and saved integrations must send it), `task-tracker-integrations.md` §7.2 note, `session-integrations.md` §5.3 and §11 (trackers moved here), CHANGELOG.
 
 ## 9. Decisions and assumptions
 
@@ -312,7 +316,8 @@ Conventions: `test/models`, `test/services`, `test/integration`, factories `:pro
   built by `Trackers::TriggerSupport.run_context` (not a hand-made hash, to catch the key mismatch), origin tracker of another
   project ignored, `origin_integration_ids` no longer holds the tracker's integration, breakdown.
 - **`TargetResolver` and tools** (`test/services/internal_tools/tracker_tools_test.rb`): handle outside the set is refused with
-  `tracker_not_attached` and lists only the set; primary in the set, primary out of the set with two trackers (`tracker_required`),
+  `tracker_not_attached` and lists only the set; primary in the set, primary in the set but not usable with another usable tracker in the set (resolves to that one, and `default` marks it),
+  primary out of the set with two trackers (`tracker_required`),
   one tracker, empty set (`no_tracker`); pinned tracker; issue-URL owner restricted to the set; a read-only tracker in the set
   (read works, write is `read_only`, hint omits a primary outside the set); detached tracker in the set is unusable;
   `tracker_list` returns only the set with `default`.
@@ -333,6 +338,7 @@ Conventions: `test/models`, `test/services`, `test/integration`, factories `:pro
 - **Prompts and skills that call `tracker_*` in a workflow with no tracker attached** fail after the switch. The migration covers
   every existing workflow that has the tools; `validate_workflow` warns for new ones.
 - **A tracker added after the deploy is invisible to existing workflows** (§7.3). Mitigated by the notice on the Trackers page and the CHANGELOG.
+- **API clients and saved integrations that omit `tracker_ids`** start standalone sessions with no trackers after the deploy (§7.3). Mitigated by the API docs and the CHANGELOG, which say so; there is no response warning.
 - **Empty set with tools attached:** the tools are not served and, if called, return `no_tracker`. The agent context says so in the "Available Trackers" section.
 - **Same handle in two projects:** handles are unique per project; the set is per session, so no clash.
 - **Origin tracker later detached:** the run fails its tracker calls with `tracker_unavailable`, as today.
