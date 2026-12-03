@@ -63,8 +63,9 @@ module AzureDevops
 
     def validate_credential!
       return app.validate! unless installation.federated?
+      return if FederationConfig.enabled?
 
-      FederationConfig.signing_key!
+      raise CredentialActionRequired, "Azure DevOps federation is not available on this deployment"
     end
 
     # A cached token is only valid for the credential it was minted under. For a

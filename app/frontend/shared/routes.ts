@@ -98,6 +98,16 @@ export function cloudAwsCredentialsPath(options?: object): string {
   return "/" + "cloud" + "/" + "aws" + "/" + "credentials" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /oidc/azure-devops/.well-known/openid-configuration */
+export function azureDevopsOidcDiscoveryPath(options?: object): string {
+  return "/" + "oidc" + "/" + "azure-devops" + "/" + "." + "well-known" + "/" + "openid-configuration" + $buildOptions(options, []);
+}
+
+/** /oidc/azure-devops/jwks */
+export function azureDevopsOidcJwksPath(options?: object): string {
+  return "/" + "oidc" + "/" + "azure-devops" + "/" + "jwks" + $buildOptions(options, []);
+}
+
 /** /oidc/:issuer_key/.well-known/openid-configuration */
 export function awsOidcDiscoveryPath(issuer_key: ScalarType, options?: object): string {
   return "/" + "oidc" + "/" + issuer_key + "/" + "." + "well-known" + "/" + "openid-configuration" + $buildOptions(options, ["issuer_key"]);

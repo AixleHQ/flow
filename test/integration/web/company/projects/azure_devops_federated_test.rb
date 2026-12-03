@@ -7,7 +7,7 @@ require "test_helper"
 # documentation (R4); none of it has run against a live tenant.
 class Web::Company::Projects::AzureDevopsFederatedTest < ActionDispatch::IntegrationTest
   setup do
-    with_azure_devops_enabled(federation: federation_settings)
+    with_azure_devops_enabled(federation: true)
     @company = create(:company)
     @user = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     @project = create(:project, company: @company, owner: @user)
@@ -47,7 +47,7 @@ class Web::Company::Projects::AzureDevopsFederatedTest < ActionDispatch::Integra
   end
 
   test "the page does not offer it where this deployment cannot be an issuer" do
-    with_azure_devops_enabled
+    Settings.stubs(:protocol).returns("http")
 
     get company_project_integrations_path(@project)
 

@@ -114,7 +114,7 @@ module AzureDevops
     end
 
     test "is not available on a deployment that cannot act as an issuer" do
-      with_azure_devops_enabled
+      Settings.stubs(:protocol).returns("http")
 
       assert_raises(IntegrationUnavailable) { @onboarding.inspect!(organization: "contoso", client_id: @client_id) }
     end

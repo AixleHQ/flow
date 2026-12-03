@@ -11,6 +11,14 @@ mount ActionCable.server => "/cable"
 # rather than a user session — see CloudAuth::SessionKey.
 post "/cloud/aws/credentials", to: "cloud_credentials#create"
 
+# The OpenID Connect issuer customer-owned Entra apps trust for Azure DevOps
+# (docs/design/azure-devops-integration.md §15.1), fetched by Entra without credentials.
+# Drawn before the AWS routes below, which would otherwise take `azure-devops` for an
+# issuer key and answer 404.
+get "/oidc/azure-devops/.well-known/openid-configuration", to: "azure_devops/issuer#discovery", format: false,
+                                                           as: :azure_devops_oidc_discovery
+get "/oidc/azure-devops/jwks", to: "azure_devops/issuer#jwks", format: false, as: :azure_devops_oidc_jwks
+
 # The OpenID Connect issuer of each AWS OIDC integration (docs/design/aws-oidc-integration.md §5.1),
 # fetched by AWS STS without credentials.
 get "/oidc/:issuer_key/.well-known/openid-configuration", to: "aws_oidc/issuer#discovery", format: false,
@@ -23,12 +31,6 @@ get "/oidc/:issuer_key/jwks", to: "aws_oidc/issuer#jwks", format: false, as: :aw
 # see the controller for why. Not an MCP tool and not in any tool list.
 post "/azure/git/credentials", to: "azure_git_credentials#create"
 post "/agents/git/credentials", to: "git_credentials#create"
-
-# This deployment as an OIDC issuer for customer-owned Entra apps (Azure DevOps
-# workload identity federation). Public by design: Entra reads them to verify
-# tokens, and they hold only public keys. 404 unless federation is configured.
-get "/.well-known/openid-configuration", to: "oidc_issuer#configuration"
-get "/.well-known/jwks.json", to: "oidc_issuer#jwks"
 
 # A session archive an agent container puts or fetches where the storage cannot sign
 # its own URLs (Uploads::ContainerTransfer). Authenticated by the token in the query.

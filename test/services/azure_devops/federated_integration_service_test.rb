@@ -9,7 +9,7 @@ module AzureDevops
   # have not run against a live tenant.
   class FederatedIntegrationServiceTest < ActiveSupport::TestCase
     setup do
-      with_azure_devops_enabled(federation: federation_settings)
+      with_azure_devops_enabled(federation: true)
       @company = create(:company)
       @user = create(:user, :admin, company: @company)
       @project_id = SecureRandom.uuid
