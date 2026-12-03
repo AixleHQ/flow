@@ -5,7 +5,7 @@ target runs depends on what it calls:
 
 - **On the host**, from the repo root: everything under *Lifecycle* and
   *Images*, `make restore-dump` and `make secret-scan`. These drive Docker;
-  `make setup` and `make build-agents` also need `jq`.
+  `make setup`, `make build-agents` and `make pull-agents` also need `jq`.
 - **Inside the `web` container**: everything else. These call `bundle`,
   `yarn` and `rails` directly, and those exist only in the container.
 
@@ -19,7 +19,7 @@ docker compose exec -T web make <target>
 
 | Command         | What it does                                                                       |
 | --------------- | ---------------------------------------------------------------------------------- |
-| `make setup`    | One-shot setup: build images, install deps, prepare DB, build agent images.        |
+| `make setup`    | One-shot setup: build images, install deps, prepare DB, pull agent images (built instead when they cannot be pulled). |
 | `make up`       | Start all services (web, worker, db, redis, traefik, temporal).                    |
 | `make down`     | Stop and remove the containers. Volumes stay.                                      |
 | `make reset`    | `docker compose down -v`: also removes the volumes. **Destroys local data.**       |
@@ -76,6 +76,7 @@ docker compose exec -T web make <target>
 | `make build-web`        | Build the web image.                                               |
 | `make build-otlp-ingest`| Build the OpenTelemetry ingest image.                              |
 | `make build-agents`     | Build all eight agent runtime images (`claude_code`, `cursor_cli`, `codex`, `gemini_cli`, `antigravity_cli`, `grok`, `kiro_cli`, `copilot_cli`) plus the shared `agent-base-core`. Agents build in parallel. |
+| `make pull-agents`      | Pull the agent images a release published (`ghcr.io/aixlehq/flow-<image>`) instead, tagged with the local names the app starts (`aixle/<image>`). The release is the newest tag in the checkout's history; `VERSION=X.Y.Z` picks another. Says when the checkout changed the images or their CLI pins since that release. |
 
 ## Help
 

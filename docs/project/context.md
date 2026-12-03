@@ -302,7 +302,7 @@ When adding a new strategy:
 4. Register in `PhaseActivity#resolve_strategy` if new trigger type
 
 When adding a new agent runtime:
-1. Add it to `config/agent_runtimes.json` — the one list of runtimes. `CompanyMembership::AVAILABLE_AGENTS` is read from it (steps, sessions and the container strategy all validate against it), and so are CI's image matrix, `make build-agents` and the frontend list. Fields and the full checklist: `docs/architecture/agent-runtime-registry.md`
+1. Add it to `config/agent_runtimes.json` — the one list of runtimes. `CompanyMembership::AVAILABLE_AGENTS` is read from it (steps, sessions and the container strategy all validate against it), and so are CI's image matrix, `make build-agents`, `make pull-agents` and the frontend list. Fields and the full checklist: `docs/architecture/agent-runtime-registry.md`
 2. Create adapter in `app/services/agents/`
 3. Implement: `config_path`, `home_dir`, `auth_required_keys`, `generate_config`, `extract_credentials`
 4. Register it in `AgentCredentialsService::ADAPTERS` and `ContainerStrategies::AgentBaseStrategy` (`AUTH_COMMANDS`, `SESSION_COMMANDS`)

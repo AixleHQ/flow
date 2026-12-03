@@ -13,11 +13,24 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+- **Triggers & gates**: a run an email or a chat message started no longer tells the agent to answer with `email_reply` or `chat_post_message`, or to read the thread with `email_read_thread` or `chat_read_thread`, when the step does not have that tool. The agent is told instead that nothing it writes reaches the sender or the thread.
+- The `flow-web` image runs Rack 3.2.9, Puma 8.1.4 and jwt 3.3.2. Rack 3.2.9 fixes five
+  advisories (among them GHSA-58mf-c3jj-277p, a multipart upload that ties up the server by
+  naming unknown charsets), and now rejects a multipart request whose `Content-Type` boundary
+  is not a well-formed parameter. Puma 8.1.3 fixes five advisories (among them
+  GHSA-w67v-xw8r-x55m, a request path that slips past a proxy's URL rules), and 8.1.4 answers
+  `400` to a request that carries both `Content-Length` and `Transfer-Encoding`. jwt 3.3.2
+  rejects a token whose `exp` or `nbf` is not a number (GHSA-gp6v-qjfx-hrxc).
+
+## [1.24.0] - 2026-12-03
+
 ### Added
 - **Workflows**: a session of a workflow can run on its own runner. Pick a **Runner** in the session's editor in the workflow builder, to run one session on a machine in your network and the others hosted. A runner on a session beats the one picked when a run starts. Each session of a run page shows where it ran, and a retry runs on the same runner. Needs external runners enabled for the company.
 - **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
 - **Workflows**: trackers are chosen per session. A workflow (its **Base resources** tab) and a workflow step can attach trackers (the builder's **Trackers** list, `tracker_ids` and `base_tracker_ids` over the API and MCP, the new `list_trackers` MCP tool), and a new session picks them in its form, which preselects the project's primary tracker only. A session gets only the trackers in its set: the ones attached, plus the tracker that started the run. The `tracker_*` tools and `tracker_list` work only with that set, and a handle outside it is refused as "not attached to this session". The primary tracker is the default only when it is in the set, and read-only stays a property of the tracker.
 - **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
+- `flow-web`, `flow-otlp-ingest` and `flow-runner-relay` are published for `linux/arm64` as well as `linux/amd64`, so every image a release publishes runs natively on arm64 hosts (AWS Graviton, Apple silicon) instead of under emulation.
 - **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search, filters and sort in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
 - **Sign-in & onboarding**: behind the `product_tour` flag, new members land on a Getting started page after
   onboarding (connect an agent, take the product tour, browse templates, build with AI or set up Personal
@@ -30,6 +43,7 @@ governance, community health — carry none.
   explore on my own** on Getting started turns it down for good. **Start product tour** in the user
   menu starts it again. Members who finished onboarding before this release count as having seen the tour.
 - **Docs**: the app links the documentation portal: a **Docs** link in the footer of every page, next to the legal links (also on installations that publish no legal pages), and a **Docs** item in the **Library** group of the All Projects sidebar. Both open `/docs` in a new tab.
+- Runners: a runner can run its sessions on Coder workspaces. **New runner → Coder** is offered where an active Coder integration is connected to the project or company-wide. For each session the platform takes a free workspace of the integration's pool, or creates one from its default template, installs `aixle-runner` on it, and deletes the workspace after the session. A Coder runner's page lists its workspaces under **Environments**, each with its state, its session and a link to it in Coder, and **Rebuild** or **Revoke** deletes one. A Coder integration that a runner uses cannot be removed; the refusal names the runners.
 
 ### Changed
 - **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.334, Codex 0.173.0,
@@ -48,6 +62,8 @@ governance, community health — carry none.
   at a prompt when the agent edits a build file or runs a workspace script.
 - **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
 - **Aixle Builder**: **Build with AI** in the sidebar is disabled, with "Connect an agent first", until you have connected an agent of your own.
+- Local development: the Docker Compose `temporal` service is now the Temporal CLI dev server (`temporalio/temporal` 1.10.1), which keeps its data in the `temporal_data` volume instead of the `temporal` databases in PostgreSQL, because `temporalio/auto-setup` is no longer published. Port 7233, the `default` namespace and the Temporal UI are unchanged. Workflow history from before the switch is not carried over; the worker recreates the schedules on start. The old `temporal` and `temporal_visibility` databases can be dropped.
+- Local development: `make setup` pulls the agent images that the newest release in the checkout's history published to GHCR, instead of building them, and builds them only when the pull fails. `make pull-agents` fetches them again (`VERSION=X.Y.Z` for another release). To run changes to the images or their CLI pins made since that release, build from the checkout with `make build-agents`.
 
 ### Fixed
 - **Integrations**: the `flow-web` image ships the Coder CLI v2.34.19, which fixes five advisories in v2.34.5
@@ -58,6 +74,22 @@ governance, community health — carry none.
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
 
 ### Fixed
+- **Integrations**: the `flow-web` image ships the Coder CLI v2.34.22 instead of v2.34.5. It carries every
+  security fix Coder has published for the 2.34 line, among them GHSA-6g9g-vmp7-r45p (a session-token leak in
+  `coder open app`) and GHSA-9c6q-59rp-6fcm (an SSH hostname prefix that matches every host in
+  `coder config-ssh`). Self-hosted installations: rebuild the image or upgrade to this release.
+- The `flow-web` image ships websocket-driver 0.9.2, which fixes three advisories in 0.8.2 in the
+  server side of the app's live updates (among them the critical GHSA-pf93-24xc-xgxc). WebSocket
+  handshakes of the draft-75 and draft-76 protocols, which no browser has used since 2012, are now
+  refused.
+- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
+  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
+  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
+- **Sessions & Runs**: on Kubernetes, a session no longer fails with "Pod failed to start within 60s"
+  while its node pulls a new agent image for the first time, as after a deploy. Pulling the image has
+  its own budget, `K8S_IMAGE_PULL_TIMEOUT` (240 seconds), and `K8S_READY_TIMEOUT` starts once the
+  container exists. A pod that still fails says why, such as `(ImagePullBackOff: …)`, and an image
+  name that can never be pulled fails at once.
 - **Workflows**: the model pickers offer the Kiro CLI models the account has today, such as Amazon Ergo (`amazon-ergo`), within a day of Kiro adding them and without signing in to Kiro again. They used to list only the models the account had at its last Kiro login or interactive session.
 
 ## [1.23.0] - 2026-12-01
@@ -74,7 +106,6 @@ governance, community health — carry none.
 - **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
 - **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
 - **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
-- Local development: the Docker Compose `temporal` service is now the Temporal CLI dev server (`temporalio/temporal` 1.10.1), which keeps its data in the `temporal_data` volume instead of the `temporal` databases in PostgreSQL, because `temporalio/auto-setup` is no longer published. Port 7233, the `default` namespace and the Temporal UI are unchanged. Workflow history from before the switch is not carried over; the worker recreates the schedules on start. The old `temporal` and `temporal_visibility` databases can be dropped.
 
 ### Removed
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
@@ -2004,7 +2035,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.23.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.24.0...develop
+[1.24.0]: https://github.com/AixleHQ/flow/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/AixleHQ/flow/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/AixleHQ/flow/compare/v1.20.0...v1.21.0

@@ -692,6 +692,9 @@ kubernetes:
   service_account_token_path: <%= ENV['K8S_SA_TOKEN_PATH'] || '/var/run/secrets/kubernetes.io/serviceaccount/token' %>
   service_account_ca_path: <%= ENV['K8S_SA_CA_PATH'] || '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt' %>
   ready_timeout: <%= ENV['K8S_READY_TIMEOUT'] || 60 %>
+  # Seconds a pod may spend pulling its image before ready_timeout starts. It must stay
+  # inside the start_container activity's 300 s, which also covers the readiness waits.
+  image_pull_timeout: <%= ENV['K8S_IMAGE_PULL_TIMEOUT'] || 240 %>
   ready_interval: <%= ENV['K8S_READY_INTERVAL'] || 1 %>
 
 # Container Execution Framework (Epic 8)
