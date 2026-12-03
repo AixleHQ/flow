@@ -44,6 +44,7 @@ export const buildPullRequestTrigger = (overrides: Partial<Trigger> = {}): Trigg
 export const buildTriggerRepository = (overrides: Partial<TriggerRepository> = {}): TriggerRepository => ({
   id: 8,
   fullName: 'acme/storefront',
+  displayName: overrides.fullName ?? 'acme/storefront',
   provider: 'github',
   mentionsRecognized: true,
   ...overrides,

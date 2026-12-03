@@ -725,7 +725,7 @@ export function SessionShowContent({ session: s, cableStream, context: ctx, work
             <Stack gap={4}>
               {s.failedRepositories.map((repo) => (
                 <Text key={repo.id} size="sm" style={{ wordBreak: 'break-word' }}>
-                  <b>{repo.fullName}</b> — {repo.error}
+                  <b>{repo.displayName}</b> — {repo.error}
                 </Text>
               ))}
               <Text size="xs" c="dimmed">

@@ -158,7 +158,7 @@ export function triggerMeta(
   if (source === 'pull_request') {
     let scope = 'Any repository';
     if (t.repository_id) {
-      scope = repositories.find((r) => r.id === t.repository_id)?.fullName ?? `Repository #${t.repository_id}`;
+      scope = repositories.find((r) => r.id === t.repository_id)?.displayName ?? `Repository #${t.repository_id}`;
     }
     return `${scope} · ${AIXLE_CHANGE_LABELS[t.aixle_changes ?? 'ignore'] ?? t.aixle_changes}`;
   }

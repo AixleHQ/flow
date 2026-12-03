@@ -1,34 +1,22 @@
 import { router } from '@inertiajs/react';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Code,
-  Group,
-  Modal,
-  MultiSelect,
-  PasswordInput,
-  Radio,
-  Stack,
-  Text,
-  TextInput,
-} from '@mantine/core';
+import { Alert, Button, Code, Group, Modal, PasswordInput, Radio, Stack, Text, TextInput } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAlertCircle, IconCheck } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 
-export interface AzureDevopsProject {
-  id: string;
-  name: string;
-}
+import { type AzureConnectionGrant, DEFAULT_AZURE_CAPABILITIES, type Inspection, postJson } from './azureDevops';
+import { AzureCapabilityChecklist, AzureProjectChecklist } from './azureDevopsFields';
 
 export interface AzureDevopsProps {
   enabled: boolean;
   patModeEnabled?: boolean;
   /** Not a secret: it is what a customer runs `az ad sp create --id` with. */
   clientId?: string | null;
+  webhooksEnabled?: boolean;
+  /** Keyed by integration id. */
+  connections?: Record<string, AzureConnectionGrant>;
 }
 
 /** A Microsoft sign-in the server holds, to resume the dialog with after the redirect back. */
@@ -47,55 +35,6 @@ interface Props {
 
 type Proof = 'sign_in' | 'admin_pat';
 
-// Mirrors AzureDevops::IntegrationService::ALL_CAPABILITIES. These are Aixle's
-// operation profile, not Azure's ACLs: unticking one stops the request being
-// sent at all, while Azure independently decides whether the identity may
-// perform the ones that are sent.
-const CAPABILITIES: { value: string; label: string; hint: string }[] = [
-  {
-    value: 'repositories.read',
-    label: 'Clone and push repositories',
-    hint: "Azure's permissions decide what may be pushed",
-  },
-  { value: 'pull_requests.write', label: 'Open and edit pull requests', hint: 'Never completes or merges one' },
-  { value: 'pull_request_threads.write', label: 'Reply in review threads', hint: 'Comment and resolve discussions' },
-  { value: 'work_items.read', label: 'Read work items', hint: 'Azure Boards tasks and comments' },
-  { value: 'work_items.write', label: 'Edit work items', hint: 'Create, update and comment' },
-  { value: 'builds.read', label: 'Read pipeline builds', hint: 'Build results and branch policy status' },
-  {
-    value: 'pull_requests.complete',
-    label: 'Complete pull requests',
-    hint: 'Merging. Branch policies still apply and are never bypassed',
-  },
-];
-
-// Mirrors AzureDevops::IntegrationService::DEFAULT_CAPABILITIES — all of them,
-// merging included. Azure's branch policies decide whether a merge is allowed;
-// this list decides only which requests Aixle sends at all.
-const DEFAULT_CAPABILITIES = CAPABILITIES.map((c) => c.value);
-
-interface Inspection {
-  organization: string;
-  tenantId: string;
-  identity: string | null;
-  alreadyBound: boolean;
-  projects: AzureDevopsProject[];
-}
-
-// These two endpoints answer JSON rather than an Inertia redirect, because the
-// modal keeps its state across the two steps.
-const postJson = async (url: string, body: Record<string, unknown>) => {
-  const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token, Accept: 'application/json' },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || 'Azure DevOps rejected the request');
-  return payload;
-};
-
 export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops, signIn }: Props) => {
   const patAvailable = !!azureDevops.patModeEnabled;
 
@@ -109,7 +48,7 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
   const [patProjectId, setPatProjectId] = useState('');
   const [pat, setPat] = useState('');
 
-  const [capabilities, setCapabilities] = useState<string[]>(DEFAULT_CAPABILITIES);
+  const [capabilities, setCapabilities] = useState<string[]>(DEFAULT_AZURE_CAPABILITIES);
   const [verifying, setVerifying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +62,7 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
     setProjectIds([]);
     setPatProjectId('');
     setPat('');
-    setCapabilities(DEFAULT_CAPABILITIES);
+    setCapabilities(DEFAULT_AZURE_CAPABILITIES);
     setError(null);
   }, []);
 
@@ -141,8 +80,8 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
     projectIds.length > 0 ||
     patProjectId !== '' ||
     pat !== '' ||
-    capabilities.length !== DEFAULT_CAPABILITIES.length ||
-    capabilities.some((c) => !DEFAULT_CAPABILITIES.includes(c));
+    capabilities.length !== DEFAULT_AZURE_CAPABILITIES.length ||
+    capabilities.some((c) => !DEFAULT_AZURE_CAPABILITIES.includes(c));
   const requestClose = useUnsavedChanges({ opened, dirty, saving: loading, onClose: close });
 
   // Step one: prove this company may bind the organization at all, and see what
@@ -364,15 +303,11 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
                       : `Verified${inspection.identity ? ` as ${inspection.identity}` : ''}. Aixle will be added to this organization with a Basic access level.`}
                   </Text>
                 </Alert>
-                <MultiSelect
-                  label="Azure projects"
-                  description="Everything this connection can reach. Repositories, work items and builds outside these projects stay out of reach, and the list cannot be changed later — connect again to cover others."
-                  placeholder={projectIds.length === 0 ? 'Select one or more projects' : undefined}
-                  data={inspection.projects.map((p) => ({ value: p.id, label: p.name }))}
+                <AzureProjectChecklist
+                  projects={inspection.projects}
                   value={projectIds}
                   onChange={setProjectIds}
-                  searchable
-                  clearable
+                  description="Everything this connection can reach. Repositories, work items and builds outside these projects stay out of reach. Projects can be added or removed later with Edit connection on its row."
                 />
               </>
             )}
@@ -409,29 +344,7 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
           </>
         )}
 
-        <Checkbox.Group
-          label="What agents may do"
-          description="Unticking one stops Aixle sending that kind of request at all. Azure still decides separately whether the identity is permitted."
-          value={capabilities}
-          onChange={setCapabilities}
-        >
-          <Stack gap={6} mt="xs">
-            {CAPABILITIES.map((capability) => (
-              <Checkbox
-                key={capability.value}
-                value={capability.value}
-                label={
-                  <span>
-                    {capability.label}{' '}
-                    <Text component="span" fz={12} c="dimmed">
-                      — {capability.hint}
-                    </Text>
-                  </span>
-                }
-              />
-            ))}
-          </Stack>
-        </Checkbox.Group>
+        <AzureCapabilityChecklist value={capabilities} onChange={setCapabilities} />
 
         {error && (
           <Alert color="red" icon={<IconAlertCircle size={16} />}>

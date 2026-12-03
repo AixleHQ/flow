@@ -76,7 +76,22 @@ class Repository < ApplicationRecord
   end
 
   def picker_name
-    full_name
+    display_name
+  end
+
+  # What a person reads. An Azure `full_name` is an identifier carrying the
+  # organization and a discriminator, so these rows read `Repository (Project)`.
+  # Decided by the prefix alone, which only Azure rows can carry
+  # (AZURE_FULL_NAME_FORMAT), so a list does not load each row's integration.
+  def display_name
+    self.class.display_name(full_name)
+  end
+
+  def self.display_name(full_name)
+    return full_name unless full_name.to_s.start_with?(AZURE_FULL_NAME_PREFIX)
+
+    _organization, project, repository = full_name.delete_prefix(AZURE_FULL_NAME_PREFIX).split("/", 3)
+    project.present? && repository.present? ? "#{repository} (#{project})" : full_name
   end
 
   def scope_indicator

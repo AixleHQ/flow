@@ -57,7 +57,7 @@ module PullRequests
       return text.to_i if text.match?(/\A\d+\z/)
       return text[%r{/(\d+)(?:/[^/]*)?/?\z}, 1].to_i if owns_reference?(repository, text)
 
-      raise Error.new("#{ref.inspect} is not a pull request of #{repository.full_name}", code: "validation_failed")
+      raise Error.new("#{ref.inspect} is not a pull request of #{repository.display_name}", code: "validation_failed")
     end
   end
 end

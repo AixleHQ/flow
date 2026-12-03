@@ -14,12 +14,15 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- **Integrations**: an Azure DevOps connection's Azure projects are added and removed in place with **Edit connection** on its row, without connecting again. A project the organization has not approved yet is approved there by an administrator, signing in with Microsoft or with their token; a project that repositories or enabled Boards triggers still use is not removed, and the message names them. The row lists every project the connection covers, the identity it acts as and what agents may do, and the dialog says what Azure granted and whether each project's Service Hooks are in place.
 - **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
 
 ### Changed
+- **Repositories**: an Azure DevOps repository is shown as `Repository (Project)` instead of its `azure_devops:organization/project/repository` identifier, in pickers, triggers, sessions and tool output.
 - **Wrappers**: on Kubernetes with `K8S_AGENTS_NODE_POOL` set, custom tool runs schedule on the agent node pool too, like agent sessions, instead of on the nodes that run the platform.
 
 ### Fixed
+- **Integrations**: an Azure DevOps connection is named after its organization and its project, or the number of projects it covers, instead of the organization and a bare slash (`contoso/`). An existing connection takes the new name at its next **Test connection**.
 - **Integrations**: connecting Azure DevOps projects in an organization that Aixle's application is already in (another company's connection, or an earlier attempt) adds the application to those projects, instead of failing every time with "cannot read the chosen projects yet". When Azure refuses, the dialog shows Azure's reason and how to add the application by hand, and a failed attempt no longer approves the project for the next one.
 - **Sessions & Runs**: the Running status filter no longer lists workflow runs whose row reads Queued (a step waiting for a session slot), and the Queued filter no longer lists a run that has another step still working. Over MCP, `list_workflow_runs` with `state` `running` or `queued` is fixed the same way.
 - **Triggers & gates**: a run an email or a chat message started no longer tells the agent to answer with `email_reply` or `chat_post_message`, or to read the thread with `email_read_thread` or `chat_read_thread`, when the step does not have that tool. The agent is told instead that nothing it writes reaches the sender or the thread.

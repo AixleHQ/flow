@@ -470,7 +470,7 @@ module Templates
       integrations += attached_integration_providers
       repositories = Repository.where(id: @repository_ids.to_a).map do |repository|
         key = @keys["repositories"][repository.id]
-        @notes << "Repository #{key} is named after #{repository.full_name} and keeps this project's purpose text — " \
+        @notes << "Repository #{key} is named after #{repository.display_name} and keeps this project's purpose text — " \
                   "rename the key and rewrite the purpose to describe the role the installer's repository plays."
         { "key" => key, "purpose" => repository.purpose.presence }.compact
       end

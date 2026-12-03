@@ -19,15 +19,17 @@ module AzureDevops
     module_function
 
     # Signs in against the organization's own directory, so an account from
-    # another one is not even offered.
-    def authorize_url(project:, user:, organization:)
+    # another one is not even offered. `integration_id` names the connection
+    # whose dialog the sign-in returns to, when it approves projects for one.
+    def authorize_url(project:, user:, organization:, integration_id: nil)
       tenant = TenantDiscovery.call(organization)
       app = AppConfig.fetch("default")
       app.validate!
       verifier = SecureRandom.urlsafe_base64(48)
       state = ::Oauth::State.encode(
         owner_type: "Project", owner_id: project.id, user_id: user.id, return_to: nil, code_verifier: verifier,
-        provider: PROVIDER, context: { "organization" => tenant.organization, "tenant_id" => tenant.tenant_id }
+        provider: PROVIDER, context: { "organization" => tenant.organization, "tenant_id" => tenant.tenant_id,
+                                       "integration_id" => integration_id }.compact
       )
       query = URI.encode_www_form(
         client_id: app.client_id, response_type: "code", redirect_uri: redirect_uri, response_mode: "query",

@@ -24,6 +24,16 @@ class RepositoryAzureDevopsTest < ActiveSupport::TestCase
     assert repository.valid?, repository.errors.full_messages.to_sentence
   end
 
+  # `full_name` stays the identifier; a person reads the repository and its project.
+  test "an Azure repository is shown as its name and its project, other hosts by full name" do
+    azure = build(:repository, :azure_devops, integration: @integration, scope: @integration.project,
+                                              full_name: "azure_devops:contoso/Customer Platform/api")
+    github = build(:repository, full_name: "acme/api")
+
+    assert_equal [ "api (Customer Platform)", "acme/api" ], [ azure.display_name, github.display_name ]
+    assert_equal "api (Customer Platform)", azure.picker_name
+  end
+
   test "the owner/repo format still holds for every other provider" do
     github = create(:integration, :github, :active)
     repository = build(:repository, integration: github, scope: create(:project, :standalone),

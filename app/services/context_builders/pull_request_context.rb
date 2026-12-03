@@ -69,7 +69,7 @@ module ContextBuilders
       text = "pull request ##{pull_request['number']}"
       text = "#{text} \"#{pull_request['title']}\"" if pull_request["title"].present?
       text = "[#{text}](#{pull_request['url']})" if pull_request["url"].present?
-      "#{text} in `#{repository['full_name']}`"
+      "#{text} in `#{Repository.display_name(repository['full_name'])}`"
     end
 
     def location

@@ -79,7 +79,9 @@ module InternalTools
           candidates.empty? ? "This session has no GitHub, GitLab, Bitbucket or Azure DevOps repository attached" :
                               "repository_id is required — this session holds #{candidates.size} repositories with pull requests",
           code: "repository_required",
-          details: { candidates: candidates.map { |repo| { repository_id: repo.id, full_name: repo.full_name } } }
+          details: { candidates: candidates.map do |repo|
+            { repository_id: repo.id, full_name: repo.full_name, display_name: repo.display_name }
+          end }
         )
       end
 

@@ -205,20 +205,49 @@ linked to it. The `workitem.*` Service Hooks this needs are created the first
 time such a trigger is enabled, through the same permission CI gates use, and
 **Test connection** checks and repairs them like the CI ones.
 
-## Adding Azure projects later
+## What a connection covers and may do
 
-The approved set of Azure projects belongs to the **organization binding**,
-which is the company's boundary, not a per-connection preference. Reaching a
-project outside it needs a token again, for the same reason the first one was
-needed: widening the boundary is the same act as establishing it.
+A connection's row on the Integrations page lists every Azure project it
+covers, whose identity it acts as — the application (**service principal**) or
+the person whose token it holds (**token**) — and what agents may do through it.
+**Edit connection** on the row says what Azure granted: for the application, a
+**Basic** access level in the organization and **Contributor** membership in
+each approved project, with who approved them and when; for a token, that its
+owner's own permissions apply, since Flow cannot read a token's scopes. Under
+each project it says whether that project's Service Hooks are in place.
 
-Paste a token on the connect screen and the full list of projects you can
-administer is offered, already-approved ones included.
+An Azure repository is named after itself and its project, `api (Customer
+Platform)`, in pickers, triggers, sessions and tool output. The organization is
+on the connection's row.
 
-The set selected for a given connection is fixed for that connection's life.
-Adding to it later would silently widen what every attached agent can already
-reach, and removing from it would strand repositories pointing into a project
-the connection no longer covers. Connect again instead.
+## Changing the projects a connection covers
+
+**Edit connection** on the connection's row lists the projects the connection
+can reach, with the ones it covers ticked. Tick or untick projects, adjust
+**What agents may do**, and save: the connection stays, with its repositories,
+triggers and trackers.
+
+- **Adding** a project the organization already approved needs nothing more.
+  A project it has not approved needs an administrator again, for the same
+  reason the first one did: the approved set belongs to the **organization
+  binding**, which is the company's boundary, and widening it is the same act as
+  establishing it. Press **Approve more projects**, then **Sign in with
+  Microsoft** or paste an administrator personal access token. Every project
+  the administrator can see is listed, the ones not yet approved marked **Needs
+  approval**, and the ones you tick are approved when you save. Flow checks that
+  the connection can read each added project before anything changes, gives it a
+  tracker on the **Trackers** page, and creates its Service Hooks. A project
+  added back keeps the tracker it had, detached: **Attach again** there.
+- **Removing** a project is refused while repositories of the connection are in
+  it or an enabled Boards trigger listens to it; the message names them and the
+  workflows that use them. Remove those first. Removing a project deletes its
+  Service Hooks in Azure and detaches its tracker. What the organization approved
+  stays approved, for other connections and for adding it back.
+- A project the connection can no longer read is marked **Not reachable**, and
+  can still be removed.
+- A connection on a **personal access token** has no approved set: it offers
+  every project the token can read, and adding one only checks that the token
+  reads it.
 
 ## What the connection runs as
 
@@ -281,5 +310,7 @@ subscription, report it healthy, and fail every delivery in silence.
 | *"The Git repository … does not exist or you do not have permissions"* | Almost always a **Stakeholder** license, not a missing repository | Raise the identity to Basic |
 | *"Azure did not give the application access to … of the chosen projects"* | Azure refused to add the application to a project you picked, and the message carries its reason — most often that your account cannot manage that project's members | Someone who administers the project adds the application to its **Contributors** group (Project settings → Permissions → Contributors), then connects again |
 | *"cannot read the chosen projects yet"* | Azure accepted the application, and that is not always instant | Connect again in a minute; if it persists, add the application to the project's **Contributors** group as above. No project is approved until the application can actually read it |
+| *"… of the chosen Azure projects is not approved for … yet"* | Saving a project the organization has not approved, without an administrator's proof | **Approve more projects** in **Edit connection**: sign in with Microsoft or paste an administrator token |
+| *"… is still used by repository …"* | Removing a project that repositories or enabled Boards triggers of the connection still use | Remove the named repositories, or disable those triggers, then remove the project |
 | CI gates always close about ten minutes late | Service Hooks were never provisioned | **Test connection**, which is the retry path |
 | A Boards trigger never fires | Its `workitem.*` Service Hooks are missing, refused or on probation | **Test connection** recreates them, or names the ones Azure still refuses |

@@ -79,7 +79,7 @@ module Tools
         activity = {
           "action" => defn.name.to_s,
           "entity_type" => entity_type(defn.name.to_s),
-          "entity_name" => payload["name"] || payload["title"] || payload["full_name"],
+          "entity_name" => payload["name"] || payload["title"] || Repository.display_name(payload["full_name"]),
           "entity_id" => payload["id"],
           "timestamp" => Time.current.iso8601
         }.compact

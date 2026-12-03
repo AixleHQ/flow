@@ -30,6 +30,12 @@ class RepositoryResource < ApplicationResource
     repo.external_id
   end
 
+  # What a person reads (Repository#display_name); `full_name` stays the identifier.
+  typelize :string
+  attribute :display_name do |repo|
+    repo.display_name
+  end
+
   typelize "string | null"
   attribute :provider do |repo|
     repo.provider

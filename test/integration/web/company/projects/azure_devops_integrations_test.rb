@@ -292,6 +292,69 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     assert Repository.exists?(repository.id)
   end
 
+  # In place: the connection keeps its id and repositories, and the edit
+  # dialog's list arrives as the projects to cover.
+  test "a connection's Azure projects are edited in place" do
+    integration = create_connected_integration
+    repository = create(:repository, :azure_devops, integration: integration, scope: @project)
+    added = SecureRandom.uuid
+    @installation.update!(allowed_project_ids: [ @azure_project_id, added ])
+    stub_request(:get, %r{/_apis/projects/#{added}}).to_return(
+      status: 200, headers: { "Content-Type" => "application/json" }, body: { id: added, name: "Payments" }.to_json
+    )
+
+    patch company_project_integration_path(@project, integration),
+          params: { azure_project_ids: [ @azure_project_id, added ], enabled_capabilities: [ "repositories.read" ] }
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_equal "Integration settings saved", flash[:notice]
+    integration.reload
+    assert_equal [ @azure_project_id, added ], integration.azure_project_ids
+    assert_equal [ "repositories.read" ], integration.azure_enabled_capabilities
+    assert Repository.exists?(repository.id)
+  end
+
+  # The dialog stays open and says why, so nothing it holds is lost.
+  test "a refused project edit answers with a validation error and changes nothing" do
+    integration = create_connected_integration
+
+    patch company_project_integration_path(@project, integration),
+          params: { azure_project_ids: [ @azure_project_id, SecureRandom.uuid ], enabled_capabilities: [] }
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_match(/not approved for/, Array(session["inertia_errors"][:azure_project_ids]).to_sentence)
+    integration.reload
+    assert_equal [ @azure_project_id ], integration.azure_project_ids
+    assert_equal AzureDevops::IntegrationService::DEFAULT_CAPABILITIES, integration.azure_enabled_capabilities
+  end
+
+  test "the edit dialog lists the approved projects the application can reach" do
+    integration = create_connected_integration
+    stub_projects_list
+
+    get azure_devops_projects_company_project_integration_path(@project, integration), as: :json
+
+    assert_response :success
+    assert_equal [ { "id" => @azure_project_id, "name" => "Customer Platform" } ], response.parsed_body["projects"]
+  end
+
+  # What Azure granted, as far as Flow recorded it: who approved the
+  # organization, and the state of each Service Hook of a connected project.
+  test "the page carries what each Azure connection was granted" do
+    integration = create_connected_integration
+    create(:azure_devops_subscription, integration: integration, azure_project_id: @azure_project_id,
+                                       status: :error, error_code: "permission_denied")
+
+    get company_project_integrations_path(@project)
+
+    assert_inertia_props do |props|
+      connection = props["azureDevops"]["connections"][integration.id.to_s]
+      assert_equal @installation.approved_by.name, connection["approvedBy"]
+      assert_equal [ { "projectId" => @azure_project_id, "eventType" => "build.complete", "status" => "error",
+                       "errorCode" => "permission_denied" } ], connection["serviceHooks"]
+    end
+  end
+
   private
 
   def create_connected_integration

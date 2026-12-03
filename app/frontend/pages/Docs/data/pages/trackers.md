@@ -36,9 +36,9 @@ You normally do not add trackers by hand. Connecting Azure DevOps, Jira,
 Linear or YouTrack — or picking projects with **GitHub Projects** on a GitHub
 connection, or with **Issue boards** on a GitLab connection — creates one
 tracker for each external project the connection covers, and the project's
-first tracker becomes its primary. A Jira, Linear, YouTrack, GitHub or GitLab
-connection whose projects (Linear: teams) change gets trackers for the new
-ones, and the trackers of those it no longer covers are detached.
+first tracker becomes its primary. An Azure DevOps, Jira, Linear, YouTrack,
+GitHub or GitLab connection whose projects (Linear: teams) change gets trackers
+for the new ones, and the trackers of those it no longer covers are detached.
 
 To get a tracker for another external project, add the project to its
 connection on the **Integrations** page; when there is nothing to add here, the
@@ -85,8 +85,8 @@ A tracker is **usable** when it is not detached and its connection is active.
   **Integrations** page (Test connection, or connect again). Until then agents
   cannot reach the tracker, its events start nothing, and
   **Connect a board column** is not offered.
-- **Detached** — detached by hand, or by a Jira, Linear, YouTrack, GitHub or
-  GitLab connection that no longer covers the project.
+- **Detached** — detached by hand, or by an Azure DevOps, Jira, Linear,
+  YouTrack, GitHub or GitLab connection that no longer covers the project.
 
 ### Detach and attach again
 
