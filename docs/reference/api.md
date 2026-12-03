@@ -139,6 +139,11 @@ POST   /api/v1/terminal_sessions/:id/suspend
 POST   /api/v1/terminal_sessions/:id/restore
 ```
 
+`POST /api/v1/terminal_sessions` takes `integration_ids` and `tracker_ids`. A session gets only
+the integrations and the trackers it is given: **one created without `tracker_ids` has no
+trackers, so its `tracker_*` tools find none.** Clients that start sessions with tracker tools
+must send the ids of the trackers (the project's Trackers page, or `list_trackers` over MCP).
+
 ### Board
 
 ```

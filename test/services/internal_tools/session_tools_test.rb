@@ -135,10 +135,12 @@ class InternalTools::SessionToolsTest < ActiveSupport::TestCase
   end
 
   test "the tail is short by default and capped when a bigger one is asked for" do
-    @runtime.set_terminal_pane(Array.new(500) { |i| "line #{i}" }.join("\n"))
+    @runtime.set_terminal_pane(Array.new(2_500) { |i| "line #{i}" }.join("\n"))
     neighbour = create(:terminal_session, :running, :agent_session, user: @user, project: @project)
 
     assert_equal InternalTools::SessionLog::DEFAULT_LINES, payload(log(neighbour))["log"].lines.size
+    assert_equal 2_000, InternalTools::SessionLog::MAX_LINES
+    assert_equal 1_500, payload(log(neighbour, lines: 1_500))["log"].lines.size
     assert_equal InternalTools::SessionLog::MAX_LINES, payload(log(neighbour, lines: 5_000))["log"].lines.size
   end
 
@@ -168,5 +170,71 @@ class InternalTools::SessionToolsTest < ActiveSupport::TestCase
 
     assert_equal 1, result[:exit_code]
     assert_match(/not found in this project/, result[:stderr])
+  end
+
+  # == session_log_full ==
+
+  def log_full(target, session: @session, **params)
+    InternalTools::SessionLogFull.new(params: { session_id: target.id, **params }, session: session).execute
+  end
+
+  def finished_with_log(content, user: @user, project: @project)
+    finished = create(:terminal_session, :collected, :agent_session, user: user, project: project)
+    create(:session_log, terminal_session: finished, name: "terminal_output.log",
+           file: SessionLogUploader.upload(StringIO.new(content), :store),
+           file_size: content.bytesize, content_type: "text/plain")
+    finished
+  end
+
+  test "session_log_full writes the whole stored log, without ANSI sequences, to the caller's workspace" do
+    lines = Array.new(3_000) { |i| "\e[32mline #{i}\e[0m" }
+    finished = finished_with_log("#{lines.join("\n")}\nlast line\n")
+
+    body = payload(log_full(finished))
+
+    assert_equal "/workspace/session-logs/session-#{finished.id}.log", body["path"]
+    written = @runtime.read_file(nil, body["path"])
+    assert_equal 3_001, body["lines"]
+    assert_equal written.bytesize, body["bytes"]
+    assert_equal 3_001, written.lines.size
+    assert_match(/\Aline 0\n/, written)
+    assert_match(/last line\n\z/, written)
+    assert_not_includes written, "\e["
+  end
+
+  test "session_log_full refuses a session that is still running" do
+    neighbour = create(:terminal_session, :running, :agent_session, user: @user, project: @project)
+
+    result = log_full(neighbour)
+
+    assert_equal 1, result[:exit_code]
+    assert_match(/has not ended/, result[:stderr])
+    assert_match(/session_log/, result[:stderr])
+  end
+
+  test "session_log_full says so when no log was stored" do
+    finished = create(:terminal_session, :collected, :agent_session, user: @user, project: @project)
+
+    result = log_full(finished)
+
+    assert_equal 1, result[:exit_code]
+    assert_match(/No terminal log was captured/, result[:stderr])
+  end
+
+  test "session_log_full does not read a session of another project or a private one" do
+    other_project = create(:project, company: @company, owner: @user)
+    theirs = finished_with_log("secret plan\n", project: other_project)
+    other = create(:user)
+    create(:company_membership, user: other, company: @company, role: :employee)
+    other.update!(share_completed_sessions: false)
+    private_one = finished_with_log("private\n", user: other)
+
+    [ theirs, private_one ].each do |target|
+      result = log_full(target)
+
+      assert_equal 1, result[:exit_code]
+      assert_match(/not found in this project/, result[:stderr])
+    end
+    assert_empty @runtime.written_paths
   end
 end

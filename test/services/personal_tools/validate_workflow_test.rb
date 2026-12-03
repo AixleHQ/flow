@@ -111,5 +111,52 @@ module PersonalTools
       assert(report["errors"].any? { |e| e.include?(%("Report" reads summary.md from "Collect", which does not run before it)) })
       assert(report["warnings"].any? { |e| e.include?("{{artifact_name}}") })
     end
+
+    test "warns when a step has tracker tools and no tracker is attached, and not once one is" do
+      integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+      tracker = create(:project_tracker, integration: integration, project: @project)
+      tool = Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
+      step = create(:step, workflow: @workflow, name: "Triage", instructions: "Read the issue",
+                           agent: create(:agent, scope: @project), tool_ids: [ tool.id ])
+
+      assert validate["warnings"].any? { |w| w.include?("Step 'Triage' has tracker tools") }
+
+      step.update!(tracker_ids: [ tracker.id ])
+
+      assert validate["warnings"].none? { |w| w.include?("tracker tools") }
+      assert_empty validate["errors"]
+    end
+
+    test "a workflow that inherits every project resource has the tracker tools, so it warns without a tracker" do
+      integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+      tracker = create(:project_tracker, integration: integration, project: @project)
+      Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
+      create(:step, workflow: @workflow, name: "Triage", instructions: "Read the issue", agent: create(:agent, scope: @project))
+      @workflow.merge_config!("inherit_all_project_resources" => true)
+
+      assert validate["warnings"].any? { |w| w.include?("Step 'Triage' has tracker tools") }
+
+      @workflow.merge_config!("base_tracker_ids" => [ tracker.id ])
+
+      assert validate["warnings"].none? { |w| w.include?("tracker tools") }
+    end
+
+    test "a workflow with no tracker tools and no inherit-all does not warn about trackers" do
+      create(:step, workflow: @workflow, name: "Triage", instructions: "Read the issue", agent: create(:agent, scope: @project))
+
+      assert validate["warnings"].none? { |w| w.include?("tracker tools") }
+    end
+
+    test "reports a tracker that is detached or not in this project" do
+      integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+      tracker = create(:project_tracker, integration: integration, project: @project)
+      step = create(:step, workflow: @workflow, name: "Triage", instructions: "Run", agent: create(:agent, scope: @project),
+                           tracker_ids: [ tracker.id ])
+      tracker.detach!
+
+      assert_includes validate["errors"],
+                      "Step 'Triage' links tracker #{tracker.id}, which is missing, disabled or not in this project"
+      assert_equal [ tracker.id ], step.reload.tracker_ids
+    end
   end
 end

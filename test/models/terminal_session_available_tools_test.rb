@@ -141,13 +141,30 @@ class TerminalSessionAvailableToolsTest < ActiveSupport::TestCase
 
   test "tracker tools are attached, never served by a connection alone" do
     integration = create(:integration, :azure_devops, :active, company: @company, project: @project, connected_by: @user)
-    create(:project_tracker, :primary, integration: integration)
+    tracker = create(:project_tracker, :primary, integration: integration)
     session = create(:terminal_session, :agent_session, user: @user, project: @project)
+    session.trackers << tracker
 
     refute session.available_tools.map(&:name).any? { |n| n.start_with?("tracker_") }
 
     attach(session, "tracker_get_issue")
     assert_includes session.reload.available_tools.map(&:name), "tracker_get_issue"
+  end
+
+  test "a tracker tool is served only when a usable tracker is in the session's set" do
+    integration = create(:integration, :azure_devops, :active, company: @company, project: @project, connected_by: @user)
+    tracker = create(:project_tracker, :primary, integration: integration)
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+    attach(session, "tracker_get_issue")
+    tool = Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
+
+    assert_not tool.available?(Tools::Context.for_session(session.reload))
+
+    session.trackers << tracker
+    assert tool.available?(Tools::Context.for_session(session.reload))
+
+    tracker.detach!
+    assert_not tool.available?(Tools::Context.for_session(session.reload))
   end
 
   test "a run a tracker event started gets no tracker tool unless it is attached" do
@@ -158,6 +175,7 @@ class TerminalSessionAvailableToolsTest < ActiveSupport::TestCase
                                 shared_context: { "tracker" => { "project_tracker_id" => tracker.id } })
     step_run = create(:step_run, workflow_run: run, step: create(:step, workflow: workflow))
     session = create(:terminal_session, :agent_session, user: @user, project: @project, step_run: step_run)
+    session.trackers << tracker
 
     refute_includes session.available_tools.map(&:name), "tracker_transition_issue"
 

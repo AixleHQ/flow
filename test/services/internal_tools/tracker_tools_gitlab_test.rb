@@ -21,6 +21,7 @@ class InternalTools::TrackerToolsGitlabTest < ActiveSupport::TestCase
   end
 
   def run_tool(klass, **params)
+    attach_trackers(@session)
     result = klass.new(params: params, session: @session).execute
     assert_equal 0, result[:exit_code], result[:stderr].presence || result[:stdout]
     JSON.parse(result[:stdout])
@@ -47,6 +48,7 @@ class InternalTools::TrackerToolsGitlabTest < ActiveSupport::TestCase
   end
 
   test "an issue of another project is refused" do
+    attach_trackers(@session)
     result = InternalTools::TrackerGetIssue.new(params: { issue: "other/repo#3" }, session: @session).execute
 
     assert_equal 1, result[:exit_code]

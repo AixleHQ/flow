@@ -36,6 +36,13 @@ class WorkflowRun < ApplicationRecord
     session_states.include?("queued") && session_states.none? { |state| TerminalSession.live_state?(state) }
   end
 
+  # .parked_on_slot? in SQL, for a list that filters by the state its rows show.
+  def self.waiting_for_slot
+    with_step_session = ->(sessions) { StepRun.joins(:terminal_session).merge(sessions).select(:workflow_run_id) }
+    where(id: with_step_session.call(TerminalSession.queued))
+      .where.not(id: with_step_session.call(TerminalSession.live))
+  end
+
   include WorkflowRunStateMachine
   include CreatedWithinDates
   include RunnerReference

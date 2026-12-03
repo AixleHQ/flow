@@ -24,14 +24,14 @@ class WorkflowStepSync
   SUB_STEP_COLUMNS = (Versions::Snapshots::Workflow::SUB_STEP_FIELDS - %w[id]).freeze
 
   # Ids of rows that still exist, in the given order. A reference to a row that
-  # is gone altogether is dropped; an archived one is kept. Integrations are accounts of one
-  # tenant: with a `project:`, one it does not own (detached by a project move) is dropped too.
+  # is gone altogether is dropped; an archived one is kept. Integrations and trackers are
+  # accounts of one tenant: with a `project:`, one it does not own (detached by a project move) is dropped too.
   def self.existing_ids(model_name, ids, project: nil)
     ids = Array(ids).compact_blank.map(&:to_i)
     return [] if ids.empty?
 
     model = model_name.constantize
-    rows = project && model == Integration ? TenantScope.owned(model, project: project) : model
+    rows = project && [ Integration, ProjectTracker ].include?(model) ? TenantScope.owned(model, project: project) : model
     found = rows.where(id: ids).pluck(:id).to_set
     ids.select { |id| found.include?(id) }
   end

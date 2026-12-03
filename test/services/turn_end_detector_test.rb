@@ -122,6 +122,51 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     refute TurnEndDetector.idle?(draft, agent_type: "antigravity_cli")
   end
 
+  # Cursor CLI 2026.12.02-5c6ebdc TUI at 80x24: its chrome as an automatic session's
+  # terminal log replays it in tmux, the agent's text above it made up.
+  def cursor_pane(name) = file_fixture("terminal_panes/cursor_cli/#{name}.txt").read
+
+  test "a Cursor turn that ended at its follow-up prompt is a turn end" do
+    assert TurnEndDetector.idle?(cursor_pane("turn_ended"), agent_type: "cursor_cli")
+  end
+
+  test "a Cursor turn end with a plan in the chat is a turn end" do
+    with_plan = cursor_pane("turn_ended").sub("→ Add a follow-up", "→ Add a follow-up — /plan to review and build")
+
+    assert TurnEndDetector.idle?(with_plan, agent_type: "cursor_cli")
+  end
+
+  test "a working Cursor is not at a turn end" do
+    refute TurnEndDetector.idle?(cursor_pane("working"), agent_type: "cursor_cli")
+  end
+
+  # The screen a Cursor session shows while its prompt waits for the Flow tools.
+  test "Cursor's prompt before its first turn is not a turn end" do
+    new_chat = cursor_pane("turn_ended").sub("→ Add a follow-up", "→ Plan, search, build anything")
+
+    refute TurnEndDetector.idle?(new_chat, agent_type: "cursor_cli")
+  end
+
+  test "a draft in Cursor's prompt box is not a turn end" do
+    draft = cursor_pane("turn_ended").sub("→ Add a follow-up", "→ also check the README")
+
+    refute TurnEndDetector.idle?(draft, agent_type: "cursor_cli")
+  end
+
+  test "a Cursor turn end does not count once the agent has moved on" do
+    moved_on = cursor_pane("turn_ended") + <<~PANE
+      Aixle: your turn ended, but this automatic session is not finished.
+
+        Continuing: the board tools answer now.
+
+          aixle-tools board_add_comment
+
+       ⠠⠛ Calling  12.1k tokens
+    PANE
+
+    refute TurnEndDetector.idle?(moved_on, agent_type: "cursor_cli")
+  end
+
   test "runtimes without a measured signature are never at a turn end" do
     refute TurnEndDetector.idle?(pane("turn_ended"), agent_type: "claude_code")
     refute TurnEndDetector.idle?(pane("turn_ended"), agent_type: nil)

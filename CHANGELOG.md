@@ -13,10 +13,18 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Workflows**: trackers are chosen per session. A workflow (its **Base resources** tab) and a workflow step can attach trackers (the builder's **Trackers** list, `tracker_ids` and `base_tracker_ids` over the API and MCP, the new `list_trackers` MCP tool), and a new session picks them in its form, which preselects the project's primary tracker only. A session gets only the trackers in its set: the ones attached, plus the tracker that started the run. The `tracker_*` tools and `tracker_list` work only with that set, and a handle outside it is refused as "not attached to this session". The primary tracker is the default only when it is in the set, and read-only stays a property of the tracker.
+- **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
+- **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
+
 ### Changed
 - **Wrappers**: on Kubernetes with `K8S_AGENTS_NODE_POOL` set, custom tool runs schedule on the agent node pool too, like agent sessions, instead of on the nodes that run the platform.
 
 ### Fixed
+- **Integrations**: connecting Azure DevOps projects in an organization that Aixle's application is already in (another company's connection, or an earlier attempt) adds the application to those projects, instead of failing every time with "cannot read the chosen projects yet". When Azure refuses, the dialog shows Azure's reason and how to add the application by hand, and a failed attempt no longer approves the project for the next one.
+- **Sessions & Runs**: the Running status filter no longer lists workflow runs whose row reads Queued (a step waiting for a session slot), and the Queued filter no longer lists a run that has another step still working. Over MCP, `list_workflow_runs` with `state` `running` or `queued` is fixed the same way.
+- **Triggers & gates**: an email trigger's filter compares the email's fields without regard to case, and the subject without `Re:`, `Fwd:` and the like, so the replies of a thread pass the filter its first email passed. A later email of a thread lands on the thread's card as a comment. Recent emails tells an email that started a run (linked, a follow-up run included) from one that joined a running run, one the filter left out and one whose run did not start, where all four read "Accepted". `email.json` lists each attachment's size and content type.
 - **Triggers & gates**: a run an email or a chat message started no longer tells the agent to answer with `email_reply` or `chat_post_message`, or to read the thread with `email_read_thread` or `chat_read_thread`, when the step does not have that tool. The agent is told instead that nothing it writes reaches the sender or the thread.
 - The `flow-web` image runs Rack 3.2.9, Puma 8.1.4 and jwt 3.3.2. Rack 3.2.9 fixes five
   advisories (among them GHSA-58mf-c3jj-277p, a multipart upload that ties up the server by
@@ -25,6 +33,16 @@ governance, community health — carry none.
   GHSA-w67v-xw8r-x55m, a request path that slips past a proxy's URL rules), and 8.1.4 answers
   `400` to a request that carries both `Content-Length` and `Transfer-Encoding`. jwt 3.3.2
   rejects a token whose `exp` or `nbf` is not a number (GHSA-gp6v-qjfx-hrxc).
+- **Sessions & Runs**: a Cursor CLI session gets its task only once it has connected to
+  Flow's tools, so its board, Slack and session tools no longer answer "Tool not found"
+  for the whole turn. A session whose CLI does not connect within the MCP startup timeout
+  (`AGENT_MCP_STARTUP_TIMEOUT_MS`, 90 s) fails at once with a message that says so.
+- **Sessions & Runs**: an automatic Cursor CLI session that ends its turn without
+  `finish_session` is reminded to finish or continue, as Kiro, Copilot CLI and
+  Antigravity CLI sessions are, and fails after the third reminder instead of waiting
+  30 minutes for the no-output watchdog.
+- **Sessions & Runs**: a Cursor CLI agent may chain `rm` with other commands
+  (`rm -f x && curl …`): Cursor refused the whole command, a download included.
 
 ## [1.24.0] - 2026-12-03
 

@@ -49,12 +49,18 @@ module Tools
     # rebinding it defends against cannot present a credential.
     #
     # `serve_subscriptions_listen: false`: see PersonalMCPRequestHandler#call.
+    #
+    # The session's first tools/list is recorded: Cursor's prompt waits for it
+    # (Sessions::ToolsListed).
     def call(request)
+      listing = rpc_method(request) == "tools/list"
       transport = MCP::Server::Transports::StreamableHTTPTransport.new(
         server(remedy_for: disconnected_call_target(request)),
         stateless: true, dns_rebinding_protection: false, serve_subscriptions_listen: false
       )
-      transport.handle_request(request)
+      transport.handle_request(request).tap do |status, _headers, _body|
+        Sessions::ToolsListed.record!(session) if listing && status == 200
+      end
     end
 
     private
@@ -240,6 +246,11 @@ module Tools
           CallExecutor.response_content({ exit_code: 1, stdout: "", stderr: message }), error: true
         )
       end
+    end
+
+    def rpc_method(request)
+      body = parsed_body(request) if request.post?
+      body["method"] if body.is_a?(Hash)
     end
 
     def parsed_body(request)

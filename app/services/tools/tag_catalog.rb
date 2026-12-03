@@ -42,6 +42,9 @@ module Tools
       # rather than the personal server's :sessions, so a user-audience tool can
       # never be resolved into a picker group.
       Entry.new(tag: :session_supervision, label: "Session supervision", ui_visible: true),
+      # Read-only history of the project's board for process reviews: the activity
+      # feed, a task's Analytics and its workflow runs.
+      Entry.new(tag: :board_supervision, label: "Board supervision", ui_visible: true),
       # Umbrella over every messaging tool. The picker groups them as :chat, so
       # this one stays hidden — otherwise every one of them would be offered twice.
       Entry.new(tag: :messaging, label: "Messaging", ui_visible: false),

@@ -101,6 +101,9 @@ module AzureDevops
     def complete!(organization:, project_ids:, admin: nil)
       project_ids = Array(project_ids).map(&:to_s).uniq
       raise ValidationFailed, "Choose at least one Azure project" if project_ids.empty?
+      unless project_ids.all? { |id| id.match?(AzureDevopsInstallation::GUID) }
+        raise ValidationFailed, "Azure projects are named by their GUIDs"
+      end
 
       tenant = TenantDiscovery.call(organization)
       bound = existing_installation(tenant)
@@ -120,15 +123,15 @@ module AzureDevops
 
       OwnershipProof.call(organization: organization, admin: admin)
 
-      installation = build_installation(tenant, project_ids)
+      installation = build_installation(tenant)
 
       # The application's own object id IN THIS TENANT, which is what the
       # entitlement API takes. It arrives in the token Entra just issued —
       # the `oid` claim — so nobody has to find it in the portal and paste it.
       principal_object_id = service_principal_object_id(installation)
 
-      entitle!(organization: organization, admin: admin,
-               principal_object_id: principal_object_id, project_ids: project_ids)
+      refusal = entitle!(organization: organization, admin: admin, installation: installation,
+                         principal_object_id: principal_object_id, project_ids: project_ids)
 
       # Spend the token once more, on a permission rather than on a resource:
       # from here the application can create its own Service Hook subscriptions,
@@ -144,9 +147,14 @@ module AzureDevops
       # Prove it worked using the APPLICATION's credential rather than the
       # user's token. Until this passes, the binding would be a promise about
       # access nobody has demonstrated.
-      confirm_application_access!(installation, project_ids)
+      confirm_application_access!(installation, project_ids, refusal: refusal)
 
-      installation.update!(service_principal_object_id: principal_object_id,
+      # The projects are approved only now. The early return above treats an
+      # approved project as proven, so approving one before Azure confirmed
+      # access let the next attempt connect it with no proof and no access.
+      installation.update!(allowed_project_ids: installation.allowed_project_ids | project_ids,
+                           approved_by: actor, approved_at: installation.approved_at || Time.current,
+                           service_principal_object_id: principal_object_id,
                            status: :active, error_code: nil, last_verified_at: Time.current)
       installation
     end
@@ -180,7 +188,7 @@ module AzureDevops
                                       organization_slug: tenant.organization)
     end
 
-    def build_installation(tenant, project_ids)
+    def build_installation(tenant)
       app = AppConfig.fetch("default")
       app.validate!
 
@@ -189,9 +197,6 @@ module AzureDevops
                                                  organization_slug: tenant.organization)
       installation.client_id = app.client_id
       installation.app_config_key = "default"
-      installation.allowed_project_ids = (installation.allowed_project_ids | project_ids)
-      installation.approved_by = actor
-      installation.approved_at ||= Time.current
       installation.save!
       installation
     end
@@ -216,9 +221,13 @@ module AzureDevops
     # Contributor access to the chosen projects — the same thing an
     # administrator would do by hand under Organization settings → Users.
     #
-    # An application already entitled comes back as a failed operation rather
-    # than an error status, which is the normal case on a re-run.
-    def entitle!(organization:, admin:, principal_object_id:, project_ids:)
+    # Returns nil when Azure applied it, otherwise Azure's reason. Azure refuses
+    # an entitlement with HTTP 200 and `isSuccess: false`, and an application
+    # that is already in the organization (another company's binding, an
+    # earlier attempt, an administrator adding it by hand) is refused that way
+    # and gets none of the project memberships the POST asked for. Those are
+    # added to its existing entitlement instead.
+    def entitle!(organization:, admin:, installation:, principal_object_id:, project_ids:)
       body = {
         accessLevel: { accountLicenseType: BASIC_LICENSE },
         servicePrincipal: { origin: "aad", originId: principal_object_id, subjectKind: "servicePrincipal" },
@@ -227,27 +236,107 @@ module AzureDevops
         end
       }
 
-      response = Faraday.new(url: ENTITLEMENTS_HOST) { |f| transport(f) }
-                        .post("/#{ERB::Util.url_encode(organization)}/_apis/serviceprincipalentitlements") do |req|
-        req.headers["Authorization"] = admin.authorization
-        req.headers["Content-Type"] = "application/json"
-        req.params["api-version"] = ENTITLEMENTS_VERSION
-        req.body = body.to_json
+      response = entitlements_request(:post, organization, "serviceprincipalentitlements",
+                                      admin: admin, body: body, content_type: "application/json")
+
+      if response.status != 200
+        # Same browser-shaped refusal as in OwnershipProof: a redirect or an HTML
+        # body means the token was rejected, not that the request was malformed.
+        if (300..399).cover?(response.status) || response.headers["content-type"].to_s.include?("text/html")
+          raise NotAuthorized, "That #{admin.describe} is not accepted by '#{organization}'"
+        end
+        raise NotAuthorized, "That #{admin.describe} cannot add the application to '#{organization}'" if response.status == 403
+
+        raise Error.new("Azure refused to add the application to the organization (#{response.status})",
+                        code: "entitlement_failed", status: response.status)
       end
 
-      return if response.status == 200
+      result = json_object(response)
+      return nil unless result["isSuccess"] == false || result.dig("operationResult", "isSuccess") == false
 
-      # Same browser-shaped refusal as in OwnershipProof: a redirect or an HTML
-      # body means the token was rejected, not that the request was malformed.
-      if (300..399).cover?(response.status) || response.headers["content-type"].to_s.include?("text/html")
-        raise NotAuthorized, "That #{admin.describe} is not accepted by '#{organization}'"
-      end
-      raise NotAuthorized, "That #{admin.describe} cannot add the application to '#{organization}'" if response.status == 403
+      refusal = azure_errors(result.dig("operationResult", "errors"))
+      @logger.warn("[AzureDevops::Onboarding] Azure refused the entitlement in #{organization}: " \
+                   "#{refusal || 'no reason given'}")
 
-      raise Error.new("Azure refused to add the application to the organization (#{response.status})",
-                      code: "entitlement_failed", status: response.status)
+      member_id = entitlement_id(result) || application_member_id(installation)
+      return refusal || "Azure did not say why" if member_id.nil?
+
+      project_refusal = add_project_entitlements(organization, admin, member_id, project_ids)
+      return nil if project_refusal.nil?
+
+      @logger.warn("[AzureDevops::Onboarding] Azure refused the project memberships in #{organization}: " \
+                   "#{project_refusal}")
+      [ refusal, project_refusal ].compact.uniq.join(" ")
     rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
       raise Error.new("Could not reach Azure DevOps (#{e.class})", code: "azure_unreachable")
+    end
+
+    # The JSON Patch form of the same Contributor memberships, on the
+    # entitlement the application already has. Returns nil when Azure applied
+    # them, otherwise its reason.
+    def add_project_entitlements(organization, admin, member_id, project_ids)
+      operations = project_ids.map do |id|
+        { from: "", op: "add", path: "/projectEntitlements/#{id}",
+          value: { group: { groupType: "projectContributor" }, projectRef: { id: id } } }
+      end
+
+      response = entitlements_request(:patch, organization,
+                                      "serviceprincipalentitlements/#{ERB::Util.url_encode(member_id)}",
+                                      admin: admin, body: operations, content_type: "application/json-patch+json")
+      if response.status == 403
+        return "Your account cannot add members to the chosen projects."
+      end
+      return "Azure answered #{response.status} when adding the application to the chosen projects." if response.status != 200
+
+      result = json_object(response)
+      return nil unless result["isSuccess"] == false
+
+      azure_errors(Array(result["operationResults"]).flat_map { |r| Array(r.is_a?(Hash) ? r["errors"] : nil) }) ||
+        "Azure did not add the application to the chosen projects."
+    end
+
+    # The id the entitlement API knows the application by: its identity id in
+    # this organization, not its Entra object id.
+    def entitlement_id(result)
+      id = result.dig("operationResult", "servicePrincipalId").presence ||
+           result.dig("servicePrincipalEntitlement", "id").presence
+      member_guid(id)
+    end
+
+    # Asked with the application's own credential, which works exactly when the
+    # application is already in the organization — the case that needs it.
+    def application_member_id(installation)
+      member_guid(application_client(installation)
+                    .get("_apis", "connectionData", family: :location).dig("authenticatedUser", "id"))
+    rescue Error
+      nil
+    end
+
+    def member_guid(id)
+      id = id.to_s
+      id if id.match?(AzureDevopsInstallation::GUID) && !id.match?(/\A[0-]+\z/)
+    end
+
+    # Azure's `errors` are `{ key: <code>, value: <message> }` pairs. Trimmed,
+    # because the message reaches the browser.
+    def azure_errors(errors)
+      messages = Array(errors).filter_map { |e| e["value"].presence&.to_s if e.is_a?(Hash) }.uniq
+      messages.join(" ").squish.truncate(400).presence
+    end
+
+    def json_object(response)
+      body = JSON.parse(response.body.to_s)
+      body.is_a?(Hash) ? body : {}
+    rescue JSON::ParserError
+      {}
+    end
+
+    def entitlements_request(method, organization, path, admin:, body:, content_type:)
+      headers = { "Authorization" => admin.authorization, "Content-Type" => content_type }
+      Faraday.new(url: ENTITLEMENTS_HOST) { |f| transport(f) }
+             .run_request(method, "/#{ERB::Util.url_encode(organization)}/_apis/#{path}", body.to_json, headers) do |req|
+        req.params["api-version"] = ENTITLEMENTS_VERSION
+      end
     end
 
     def grant_service_hook_permission(installation, principal_object_id, admin, project_ids)
@@ -262,26 +351,40 @@ module AzureDevops
                    "#{installation.organization_slug}: #{e.code}")
     end
 
-    def confirm_application_access!(installation, project_ids)
+    def confirm_application_access!(installation, project_ids, refusal:)
+      visible, = application_client(installation)
+                 .paginate("_apis", "projects", family: :core, limit: 200, params: { "$top" => 100 })
+      missing = project_ids - visible.map { |p| p["id"] }
+      return if missing.empty?
+
+      by_hand = "an administrator of #{missing.size == 1 ? 'that project' : 'those projects'} can add the " \
+                "Aixle application to the project's Contributors group in Azure DevOps (Project settings → " \
+                "Permissions → Contributors), then connect again."
+
+      if refusal
+        raise Error.new(
+          "Azure did not give the application access to #{missing.size} of the chosen projects: " \
+          "#{refusal.delete_suffix('.')}. Instead, #{by_hand}",
+          code: "entitlement_refused"
+        )
+      end
+
+      # Azure said yes, and entitlement is not instant in every organization.
+      raise Error.new(
+        "The application was added to '#{installation.organization_slug}' but cannot read " \
+        "#{missing.size} of the chosen projects yet. Azure sometimes takes a moment — connect again in a " \
+        "minute. If it still cannot, #{by_hand}",
+        code: "entitlement_not_effective"
+      )
+    end
+
+    def application_client(installation)
       credential = CredentialProvider::Resolved.new(
         integration: nil, installation: installation, mode: :service_principal,
         organization: installation.organization_slug, project_id: nil,
         token_service: AppTokenService.new(installation)
       )
-      client = Client.new(credential: credential, organization: installation.organization_slug)
-
-      visible, = client.paginate("_apis", "projects", family: :core, limit: 200, params: { "$top" => 100 })
-      visible_ids = visible.map { |p| p["id"] }
-      missing = project_ids - visible_ids
-      return if missing.empty?
-
-      # Entitlement is not instant in every organization, and a project the
-      # application still cannot see is a binding that would fail on first use.
-      raise Error.new(
-        "The application was added to '#{installation.organization_slug}' but cannot read " \
-        "#{missing.size} of the chosen projects yet. Azure sometimes takes a moment — try again shortly.",
-        code: "entitlement_not_effective"
-      )
+      Client.new(credential: credential, organization: installation.organization_slug)
     end
 
     def transport(faraday)

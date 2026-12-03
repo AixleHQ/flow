@@ -7,8 +7,9 @@ module InternalTools
     module TrackerContext
       extend ActiveSupport::Concern
 
-      TRACKER_PARAM = "Tracker handle from tracker_list. Optional: defaults to the tracker that started this run, " \
-                      "then to the tracker an issue URL belongs to, then to the project's primary tracker."
+      TRACKER_PARAM = "Tracker handle from tracker_list (only the trackers attached to this session). Optional: " \
+                      "defaults to the tracker that started this run, then to the tracker an issue URL belongs to, " \
+                      "then to the primary tracker if it is attached to this session."
       ISSUE_PARAM = "The issue: its id, key or browser URL."
       OPERATION_KEY_PARAM = "Optional idempotency key. Reusing it for the same request replays the first result " \
                             "instead of writing twice; an identical retry in this session is recognised without one."
@@ -23,18 +24,35 @@ module InternalTools
         error({ error: "conflict", message: e.message }.to_json)
       end
 
+      # The session's own trackers (docs/design/session-trackers.md §3), never the project's: a tool
+      # called from a session with none attached finds no tracker.
+      def session_trackers
+        @session_trackers ||= session ? session.trackers.includes(:integration).order(:id).to_a : []
+      end
+
+      def tracker_resolver
+        Trackers::TargetResolver.new(project: project, workflow_run: workflow_run, trackers: session_trackers)
+      end
+
       def resolve_tracker!(ref: params[:issue])
-        Trackers::TargetResolver.new(project: project, workflow_run: workflow_run)
-                                .resolve!(requested: params[:tracker], ref: ref)
+        tracker_resolver.resolve!(requested: params[:tracker], ref: ref)
       end
 
       def writable_tracker!(ref: params[:issue])
         tracker = resolve_tracker!(ref: ref)
         return tracker if tracker.read_write?
 
-        primary = ProjectTracker.for_project(project).find_by(primary: true)
-        hint = primary && primary != tracker ? " — the primary tracker is '#{primary.handle}'" : ""
-        raise Trackers::Error.new("Tracker '#{tracker.handle}' is read-only#{hint}", code: "read_only")
+        raise Trackers::Error.new("Tracker '#{tracker.handle}' is read-only#{writable_hint(tracker)}", code: "read_only")
+      end
+
+      # Names the primary when it is in the session's set, else the set's other writable trackers.
+      def writable_hint(tracker)
+        others = session_trackers.select { |t| t != tracker && t.writable? }
+        primary = others.find(&:primary)
+        return " — the primary tracker is '#{primary.handle}'" if primary
+        return "" if others.empty?
+
+        " — writable trackers of this session: #{others.map(&:handle).join(', ')}"
       end
 
       def respond(value)

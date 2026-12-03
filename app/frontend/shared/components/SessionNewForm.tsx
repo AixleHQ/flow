@@ -4,7 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconPlayerPlay, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { ConfigItemPicker, IntegrationPicker, RunnerSummary } from '@/types/generated';
+import type { ConfigItemPicker, IntegrationPicker, RunnerSummary, TrackerPicker } from '@/types/generated';
 
 import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker';
 import { ReasoningEffortSelect } from 'shared/components/ReasoningEffortSelect';
@@ -15,6 +15,7 @@ import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { integrationLabel } from 'shared/lib/integrationLabel';
 import { postNavigate } from 'shared/lib/postNavigate';
 import { type ToolGroup } from 'shared/lib/toolPicker';
+import { trackerLabel } from 'shared/lib/trackerLabel';
 import { allowUnload } from 'shared/lib/unsaved-changes/guards';
 import { RunnerCredentialNote, RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
@@ -60,6 +61,10 @@ export interface SessionNewFormProps {
   integrations?: IntegrationPicker[];
   /** Preselected: a session gets no integrations unless it is given some. */
   defaultIntegrationIds?: number[];
+  /** The project's attached trackers the session can be given. */
+  trackers?: TrackerPicker[];
+  /** Preselected: the project's primary tracker only. A session gets no trackers unless it is given some. */
+  defaultTrackerIds?: number[];
   /** The runners the fixed project can see; only read with the externalRunners flag. */
   runners?: RunnerSummary[];
   /** Where to redirect after session creation */
@@ -115,6 +120,8 @@ export const SessionNewForm = ({
   configItems = [],
   integrations = [],
   defaultIntegrationIds = [],
+  trackers = [],
+  defaultTrackerIds = [],
   runners = [],
   onCreatedPath,
   fallbackPath,
@@ -157,6 +164,7 @@ export const SessionNewForm = ({
   const [selectedAssets, setSelectedAssets] = useState<number[]>([]);
   const [selectedConfigItems, setSelectedConfigItems] = useState<string[]>([]);
   const [selectedIntegrations, setSelectedIntegrations] = useState<string[]>(defaultIntegrationIds.map(String));
+  const [selectedTrackers, setSelectedTrackers] = useState<string[]>(defaultTrackerIds.map(String));
   const [runnerId, setRunnerId] = useState<number | null>(null);
 
   const resolvedProjectId = fixedProjectId ? String(fixedProjectId) : projectId;
@@ -234,8 +242,15 @@ export const SessionNewForm = ({
     return current.length !== defaults.length || current.some((id, i) => id !== defaults[i]);
   }, [selectedIntegrations, defaultIntegrationIds]);
 
+  const trackersChanged = useMemo(() => {
+    const current = [...selectedTrackers].sort();
+    const defaults = defaultTrackerIds.map(String).sort();
+    return current.length !== defaults.length || current.some((id, i) => id !== defaults[i]);
+  }, [selectedTrackers, defaultTrackerIds]);
+
   const dirty =
     integrationsChanged ||
+    trackersChanged ||
     projectId !== seed.projectId ||
     agentType !== seed.agentType ||
     mode !== 'interactive' ||
@@ -276,6 +291,7 @@ export const SessionNewForm = ({
             inputAssetIds: selectedAssets.length > 0 ? selectedAssets : undefined,
             configItemIds: selectedConfigItems.length > 0 ? selectedConfigItems.map(Number) : undefined,
             integrationIds: selectedIntegrations.length > 0 ? selectedIntegrations.map(Number) : undefined,
+            trackerIds: selectedTrackers.length > 0 ? selectedTrackers.map(Number) : undefined,
             sessionConfig: bmadEnabled ? { bmadEnabled: true } : {},
             ...(showRunner && runnerId !== null && { runnerId }),
           },
@@ -332,6 +348,7 @@ export const SessionNewForm = ({
     selectedAssets,
     selectedConfigItems,
     selectedIntegrations,
+    selectedTrackers,
     showRunner,
     runnerId,
     onCreatedPath,
@@ -593,6 +610,20 @@ export const SessionNewForm = ({
           data={integrations.map((i) => ({ value: String(i.id), label: integrationLabel(i) }))}
           value={selectedIntegrations}
           onChange={setSelectedIntegrations}
+          searchable
+          clearable
+        />
+      )}
+
+      {trackers.length > 0 && (
+        <MultiSelect
+          label="Trackers"
+          description="Task trackers the tracker tools can work with. A session gets only the trackers chosen here; the primary one is preselected."
+          placeholder="Select trackers..."
+          aria-label="Trackers"
+          data={trackers.map((t) => ({ value: String(t.id), label: trackerLabel(t) }))}
+          value={selectedTrackers}
+          onChange={setSelectedTrackers}
           searchable
           clearable
         />

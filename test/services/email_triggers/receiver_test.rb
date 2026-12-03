@@ -39,13 +39,16 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
     email = started[:shared_context]["email"]
     assert_equal [ @inbox.id, "ada@example.com", true, [ "deck.pdf" ] ],
                  [ email["inbox_id"], email.dig("from", "address"), email["authenticated"], email["attachment_names"] ]
+    assert_equal [ { "name" => "deck.pdf", "size" => 13, "content_type" => "application/pdf" } ], email["attachments"]
+    assert_empty task.task_comments, "the first email is the card's description"
     asset = Asset.find(started[:input_asset_ids].sole)
     assert_equal [ "deck.pdf", "email", "%PDF-1.4 deck" ], [ asset.name, asset.folder, asset.latest_version.file.read ]
     assert_equal "email", asset.latest_version.source
     assert ExternalResource.exists?(board_task: task, kind: ExternalResource::EMAIL_THREAD, external_id: message.thread_key)
   end
 
-  test "a reply in the thread lands on the same card" do
+  test "a reply in the thread lands on the same card, as a comment, through a filter on the first email's subject" do
+    @binding.update!(filter_predicate: { "email.subject" => { "op" => "eq", "value" => "Review the deck" } })
     finished = run_for.tap { |run| run.update_columns(state: "completed") }
     WorkflowService.stubs(:enqueue).returns(finished)
     first = receive_email(raw_email(to: @inbox.address, message_id: "root@example.com"), recipients: @inbox.address).sole
@@ -53,14 +56,16 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
 
     started = nil
     WorkflowService.expects(:enqueue).once.with { |args| started = args }.returns(run_for(card))
-    reply = raw_email(to: @inbox.address, subject: "Re: Review the deck", message_id: "reply@example.com",
-                      in_reply_to: "root@example.com", references: "root@example.com")
+    reply = raw_email(to: @inbox.address, subject: "RE: review the deck", body: "Done, see my notes.",
+                      message_id: "reply@example.com", in_reply_to: "root@example.com", references: "root@example.com")
     second = receive_email(reply, recipients: @inbox.address).sole
 
     assert_equal first.thread_key, second.thread_key
     assert_equal card, started[:task]
     assert started[:shared_context].dig("email", "is_reply")
     assert_equal 1, BoardTask.where(board: @column.board).count
+    assert_equal [ [ "system", "Email from Ada Lovelace <ada@example.com>\n\nDone, see my notes." ] ],
+                 card.task_comments.map { |comment| [ comment.author_type.to_s, comment.body ] }
   end
 
   test "a reply while the thread's run still works waits for it" do
@@ -71,11 +76,14 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
     first_run.update_columns(state: "running")
 
     WorkflowService.expects(:enqueue).never
-    receive_email(raw_email(to: @inbox.address, message_id: "reply@example.com", references: "root@example.com"),
-                  recipients: @inbox.address)
+    reply = receive_email(raw_email(to: @inbox.address, message_id: "reply@example.com", references: "root@example.com"),
+                          recipients: @inbox.address).sole
 
     skipped = TriggerDispatch.where(status: "skipped").sole
     assert_equal EmailTriggers::TriggerSupport::SKIP_IN_PROGRESS, skipped.detail["reason"]
+    card = ExternalResource.find_by!(kind: ExternalResource::EMAIL_THREAD).board_task
+    assert_equal card, reply.board_task
+    assert_equal 1, card.task_comments.count
   end
 
   test "a +tag reaches the filter, and the address matches whatever its case" do

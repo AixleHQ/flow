@@ -21,8 +21,12 @@ module ProjectOwnedReferences
     repositories: ->(project) { Repository.for_project(project) },
     config_items: ->(project) { ConfigItem.for_project(project) },
     aws_oidc_roles: ->(project) { AwsOidcRole.for_project(project) },
-    integrations: ->(project) { TenantScope.owned(Integration, project: project) }
+    integrations: ->(project) { TenantScope.owned(Integration, project: project) },
+    trackers: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached }
   }.freeze
+
+  # Lists that are access to an external account: an unknown id is refused, never dropped.
+  STRICT_KINDS = %i[integrations trackers].freeze
 
   # `lenient:` passes an id whose row is gone, as TenantScope.foreign_existing_ids
   # does: a resource list links only ids with a row, so such an id is dropped

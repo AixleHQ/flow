@@ -50,7 +50,7 @@ module Tools
           Set.new
         else
           providers = Set.new(session ? session_providers : project_providers)
-          providers << Trackers::CAPABILITY if project && ProjectTracker.usable.for_project(project).exists?
+          providers << Trackers::CAPABILITY if tracker_usable?
           providers << Chat::CAPABILITY if providers.intersect?(Chat::PROVIDERS.keys.to_set)
           providers << PullRequests::CAPABILITY if providers.intersect?(PullRequests::PROVIDERS.keys.to_set)
           providers
@@ -65,6 +65,7 @@ module Tools
     def attach_message(provider)
       return nil if session.nil? || company.nil? || provider.blank?
       return nil if connected?(provider) || !project_connected?(provider)
+      return "No tracker is attached to this session. Attach one to the workflow, the step or the session." if provider.to_s == Trackers::CAPABILITY
 
       remedy = if Integration::ATTACHABLE_PROVIDERS.include?(provider.to_s) || provider.to_s == Chat::CAPABILITY
         "Attach it to the workflow, the step or the session."
@@ -76,10 +77,21 @@ module Tools
 
     private
 
+    # Whether a tracker the tracker_* tools can work with is usable (`ProjectTracker.usable`: active,
+    # on an active connection). With a session it is read from the session's own set
+    # (docs/design/session-trackers.md §6.1); without one (pickers, project pages) it is the project's.
+    def tracker_usable?
+      return false unless project
+
+      trackers = session ? session.trackers : ProjectTracker.for_project(project)
+      trackers.usable.exists?
+    end
+
     # The project-wide counterpart of `connected?`, with the same capability expansion.
     def project_connected?(provider)
       @project_connected ||= begin
         providers = Set.new(project_providers)
+        providers << Trackers::CAPABILITY if project && ProjectTracker.usable.for_project(project).exists?
         providers << Chat::CAPABILITY if providers.intersect?(Chat::PROVIDERS.keys.to_set)
         providers << PullRequests::CAPABILITY if providers.intersect?(PullRequests::PROVIDERS.keys.to_set)
         providers

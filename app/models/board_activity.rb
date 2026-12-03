@@ -25,6 +25,15 @@ class BoardActivity < ApplicationRecord
   scope :by_actor_type, ->(type) { where(actor_type: type) }
   scope :since, ->(timestamp) { where("created_at >= ?", timestamp) }
 
+  SYSTEM_DISPLAY_NAME = "System"
+
+  # The actor's name as the feed and the supervision tool show it: the user's
+  # name, else "System" for a system event nobody started, else "Deleted user".
+  def actor_display_name
+    return actor.name if actor
+    actor_type.system? ? SYSTEM_DISPLAY_NAME : User::DELETED_DISPLAY_NAME
+  end
+
   def self.timestamp_attributes_for_update
     []
   end

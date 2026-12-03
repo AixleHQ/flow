@@ -26,6 +26,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
   end
 
   def run_tool(klass, **params)
+    attach_trackers(@session)
     klass.new(params: params, session: @session).execute
   end
 
@@ -51,7 +52,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
                              **attributes)
   end
 
-  test "tracker_list shows the project's trackers and which one started the run" do
+  test "tracker_list shows the session's trackers and which one started the run" do
     @workflow_run.update!(shared_context: { "tracker" => { "project_tracker_id" => @tracker.id } })
 
     trackers = tool_ok(run_tool(InternalTools::TrackerList))["trackers"]
@@ -66,7 +67,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
 
     assert_equal "boards", tool_ok(run_tool(InternalTools::TrackerGetIssue, issue: "11"))["tracker"]
     assert_equal "legacy", tool_ok(run_tool(InternalTools::TrackerGetIssue, issue: "11", tracker: legacy.handle))["tracker"]
-    assert_equal "not_found", tool_error(run_tool(InternalTools::TrackerGetIssue, issue: "11", tracker: "nope"))["error"]
+    assert_equal "tracker_not_attached", tool_error(run_tool(InternalTools::TrackerGetIssue, issue: "11", tracker: "nope"))["error"]
   end
 
   test "several trackers and no primary is an error naming them, never the first row" do
@@ -190,6 +191,7 @@ class InternalTools::TrackerToolsTest < ActiveSupport::TestCase
 
   test "the tools are offered only while the project has a usable tracker" do
     tool = Tool.shadow_for(Tools::Registry.fetch("tracker_get_issue"))
+    attach_trackers(@session)
 
     assert_includes Tool.visible_for_project(@project), tool
     assert tool.available?(Tools::Context.for_session(@session))

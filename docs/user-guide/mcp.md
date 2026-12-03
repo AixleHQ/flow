@@ -196,6 +196,12 @@ started for (`task_number`, `task_title`, as `get_workflow_run` also returns);
 tokens last week, pass `state: "all"`, `created_from` / `created_until` and
 `sort: "total_tokens"`.
 
+`get_session_log_full` returns a finished session's whole stored log, without
+ANSI sequences, as a `download_url` valid for 15 minutes (fetch it with
+`curl -sS -o session.log '<url>'`), with its size and line count. A session that
+is still running has no stored log yet and is refused: `get_session_log` reads
+its live tail, up to 2000 lines.
+
 Teams are covered too: `list_project_teams`, `create_project_team`,
 `update_project_team` and `delete_project_team` manage a project's teams;
 `create_board_task` and `update_board_task` take `assignee_team_id`, and

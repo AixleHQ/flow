@@ -109,6 +109,7 @@ const CONFIG_FIELDS: Record<string, string> = {
   base_config_item_ids: 'baseConfigItemIds',
   base_aws_oidc_role_ids: 'baseAwsOidcRoleIds',
   base_integration_ids: 'baseIntegrationIds',
+  base_tracker_ids: 'baseTrackerIds',
 };
 
 function savedState({ aggregate }: SaveBody, workflow: ReturnType<typeof makeWorkflow>) {
@@ -493,6 +494,55 @@ describe('Projects/Workflows/BuilderPage', () => {
     const aggregate = await save(bodies);
 
     expect(aggregate.steps[0].integrationIds).toEqual([41]);
+  });
+
+  it('offers trackers on a session only when the project has an attached one, and sends the picked one on Save', async () => {
+    const { unmount } = renderAuthedPage(<BuilderPage />, { props: projectProps() });
+    expect(screen.queryByRole('combobox', { name: 'Trackers' })).not.toBeInTheDocument();
+    unmount();
+
+    const { bodies } = answerSave();
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({
+        steps: [makeStep({ id: 1, name: 'Draft spec', position: 1 })],
+        trackers: [
+          { id: 51, handle: 'boards', name: 'Customer Platform', provider: 'azure_devops', primary: true },
+          { id: 52, handle: 'old', name: 'Old', provider: 'jira', status: 'detached' },
+        ],
+      }),
+    });
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trackers' }));
+    expect(screen.queryByRole('option', { name: /Old/ })).not.toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Customer Platform (boards, azure_devops, primary)' }),
+    );
+    const aggregate = await save(bodies);
+
+    expect(aggregate.steps[0].trackerIds).toEqual([51]);
+  });
+
+  // "Inherit all" never attaches a tracker, so its picker stays usable while it is on.
+  it('a base tracker is sent in base_tracker_ids on Save, with "inherit all" on', async () => {
+    const workflow = makeWorkflow({ inheritAllProjectResources: true });
+    const { bodies } = answerSave(workflow);
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({
+        workflow,
+        trackers: [
+          { id: 51, handle: 'boards', name: 'Customer Platform', provider: 'azure_devops', access: 'read_only' },
+        ],
+      }),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Base Resources/ }));
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Trackers' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Customer Platform (boards, azure_devops, read-only)' }),
+    );
+    const aggregate = await save(bodies);
+
+    expect(aggregate.config.base_tracker_ids).toEqual([51]);
   });
 
   it('renders drag handles for sessions in the tree nav', () => {

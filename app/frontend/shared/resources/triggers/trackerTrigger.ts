@@ -1,13 +1,9 @@
+import type { TrackerPicker } from '@/types/generated';
+
 import type { Trigger } from './types';
 
-export interface TrackerOption {
-  id: number;
-  handle: string;
-  name: string;
-  provider: string;
-  status?: string;
-  mentionsRecognized?: boolean;
-}
+/** What the pickers get for a tracker: `TrackerPickerResource`. */
+export type TrackerOption = TrackerPicker;
 
 export const isAttached = (tracker: TrackerOption) => tracker.status !== 'detached';
 

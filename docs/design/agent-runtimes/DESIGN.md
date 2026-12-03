@@ -3855,8 +3855,9 @@ result, so a later re-run knows what it is comparing against.
    host, for example with a firewall rule on the workspace) for 2 min
    mid-session: the agent continues and the logs back-fill on reconnect. Block it for 20
    min: the session fails with the grace message.
-8. Restart the host runner mid-session (`systemctl --user restart aixle-runner`): the
-   session container keeps running and the session completes.
+8. Restart the host runner mid-session (`sudo systemctl restart aixle-runner`: the install
+   creates a system unit run by the user `aixle-runner`, on `coder` and on `manual` alike,
+   not a `--user` unit): the session container keeps running and the session completes.
 9. Revoke the runner mid-session: the session fails within seconds and old tokens get 401.
 10. Point a run from a second project at the project runner by id through the API: 403.
     Make it a company runner and run both projects: environments are bound and not shared.
@@ -4177,10 +4178,9 @@ Alex 2026-11-09): `1.0.0` comes with the extract or the first customer (§14.1).
     runner's binary directory (`<state-dir>/bin`, a copy the runner makes at start) and the
     session's directories by volume `Subpath` (Docker Engine 26.0 or later, API 1.45, checked
     only for a volume) or by binds under the directory mount's `Source`, never under Docker's
-    data root. The rule the dialog and the user guide give in the same words: **Needs Docker 26 or later. On older Docker, tick Keep it in a directory on this machine, or use the Linux service.** SIGINT, SIGTERM and SIGHUP stop the runner: it removes the sidecars and the
-    session containers (only those labelled with its own machine key), then unregisters if
-    `--unregister-on-stop` or `AIXLE_RUNNER_UNREGISTER_ON_STOP=1` is set, and exits within
-    `docker stop`'s 10 s. The image runs as root by default and no command has `--user 0:0`: a process with the Docker
+    data root. The rule the dialog and the user guide give in the same words: **Needs Docker 26 or later. On older Docker, tick Keep it in a directory on this machine, or use the Linux service.** SIGINT, SIGTERM and SIGHUP stop the runner: if `--unregister-on-stop` or `AIXLE_RUNNER_UNREGISTER_ON_STOP=1` is set, it removes the sidecars and the
+    session containers (only those labelled with its own machine key), unregisters and exits within
+    `docker stop`'s 10 s; otherwise it only exits and the sessions keep running (#319). The image runs as root by default and no command has `--user 0:0`: a process with the Docker
     socket is root on the machine anyway, so a non-root user protects nothing. The Kubernetes controller sets
     non-root in its own pod spec (`runAsNonRoot: true`, `runAsUser: 10001`). The image does not update itself (the tag is the version).
   - **Kubernetes:** the init container and image as in §9.6.

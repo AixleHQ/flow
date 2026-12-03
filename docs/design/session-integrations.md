@@ -56,8 +56,8 @@ design reuses its storage and editing path.
 
 1. the integrations attached explicitly (workflow, step, interactive/API session), plus
 2. the integrations of the repositories attached to it (derived, never attached twice), plus
-3. the *origin* integration of the run (the Slack or Teams install that started it, the tracker's
-   integration), so a reply to the thread always works.
+3. the *origin* integration of the run (the Slack or Teams install that started it), so a reply to the
+   thread always works. (The tracker that started a run is in the run's tracker set instead, #296.)
 
 The set is resolved once, when the session is built, by `SessionConfigResolver` (new `integration_ids`
 key, next to `repository_ids`), and stored on the session in a `session_integrations` join table
@@ -288,8 +288,8 @@ profile) and what the new error message lists when an id is missing or wrong.
 - **GitHub / GitLab / Bitbucket:** no new parameter. The repository identifies the integration, and the
   repository's own entitlement is the session's attached repositories. The `*_user_token` tools act as a
   person on the repositories' hosts and stay as they are; their `requires_integration` now reads the set.
-- **Trackers:** unchanged. `ProjectTracker` is already an explicit, handle-based attachment, and a
-  tracker-started run pins its tracker; moving tracker entitlement onto workflows belongs with #290.
+- **Trackers:** not part of the integration set. A session's trackers are their own set of `ProjectTracker`
+  ids, attached to workflows, steps and sessions the same way (#296, [session-trackers.md](./session-trackers.md)).
 
 Provider list for attachment (`Integration::ATTACHABLE_PROVIDERS`, one constant used by the pickers, the
 validators and the builder): `coder`, `slack`, `teams`, `azure_devops`. GitHub, GitLab and Bitbucket are
@@ -300,7 +300,7 @@ place to extend.
 ## 6. Decisions and assumptions
 
 1. **Attach only providers whose tools take an integration directly** (Coder, Slack, Teams, Azure DevOps;
-   trackers are out, #296 covers attaching them).
+   trackers are out, #296 attaches them as a set of their own: [session-trackers.md](./session-trackers.md)).
    Source: §2, repository-based providers are already entitled through `base_repository_ids`.
 2. **Storage in `workflow_resource_links` / `step_resource_links`**, not new tables. Source: the AWS role
    precedent and `docs/architecture/implementation-patterns.md` (Tenant References).
@@ -468,7 +468,7 @@ restores the project-wide gate; the data added by steps 1 to 4 is inert.
 
 - A per-run override of the set (`workflow_runs`), and a trigger-level choice of integration.
 - Editing an integration's name; today it is generated for Coder.
-- Moving tracker entitlement onto workflows (belongs with #296 and #290).
+- Moving tracker entitlement onto workflows (done in #296, [session-trackers.md](./session-trackers.md)).
 - Creating a company-wide Coder integration from the UI (`create_coder` always passes the project).
 - Attaching GitHub, GitLab and Bitbucket integrations without a repository (e.g. for a future tool that
   acts on an account rather than a repository).

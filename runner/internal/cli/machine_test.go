@@ -285,9 +285,11 @@ func TestAHalfSetRegistrationEnvironmentIsIgnoredOnceCredentialsExist(t *testing
 	}
 }
 
-// Each stop signal tears the machine down. Where the signal is delivered, the
-// runner sees what the process sees, so the test sends the real one.
-func TestEachStopSignalRemovesTheSessionContainersAndUnregistersOnlyWhenAsked(t *testing.T) {
+// Each stop signal ends the runner. With the unregister setting on, the machine
+// leaves and its containers go; with it off, they keep running (a restart of the
+// service must not kill the session, DESIGN.md §12.5 step 8). Where the signal is
+// delivered, the runner sees what the process sees, so the test sends the real one.
+func TestEachStopSignalRemovesTheSessionContainersOnlyWhenUnregistering(t *testing.T) {
 	for _, sig := range StopSignals {
 		for _, unregister := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%v/unregister=%v", sig, unregister), func(t *testing.T) {
@@ -314,12 +316,23 @@ func TestEachStopSignalRemovesTheSessionContainersAndUnregistersOnlyWhenAsked(t 
 				}
 				p.mu.Unlock()
 
-				if err := RunMachine(ctx, MachineOptions{StateDir: dir, Docker: d, Logger: quiet, UnregisterOnStop: unregister, Out: io.Discard}); err != nil {
+				var logs bytes.Buffer
+				logger := slog.New(slog.NewTextHandler(&logs, nil))
+				if err := RunMachine(ctx, MachineOptions{StateDir: dir, Docker: d, Logger: logger, UnregisterOnStop: unregister, Out: io.Discard}); err != nil {
 					t.Fatal(err)
 				}
+				// A stop that keeps the registration says it left the containers running,
+				// so that an admin does not read them as a leak.
+				if left := strings.Contains(logs.String(), "leaving the session containers running"); left == unregister {
+					t.Fatalf("logged that the containers were left running: %v, unregister: %v, log: %s", left, unregister, logs.String())
+				}
 				// Only the machine's own containers go: not another machine's, not an unlabelled one.
-				if got := d.removedIDs(); len(got) != 2 || !contains(got, "agent") || !contains(got, "sidecar") {
+				got := d.removedIDs()
+				if unregister && (len(got) != 2 || !contains(got, "agent") || !contains(got, "sidecar")) {
 					t.Fatalf("removed %v", got)
+				}
+				if !unregister && len(got) != 0 {
+					t.Fatalf("a stop that keeps the registration removed %v", got)
 				}
 				// The machine's own volumes go with an unregister, and stay with a kept
 				// registration. Another environment's, an unlabelled one and an
