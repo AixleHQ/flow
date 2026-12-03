@@ -238,7 +238,7 @@ export const AzureDevopsConnectionModal = ({ integration, onClose, basePath, azu
               <Text size="sm" c="dimmed">
                 A project that is not listed has not been approved for {organization} yet.
               </Text>
-              <Button variant="subtle" size="compact-sm" onClick={() => setApproving(true)}>
+              <Button variant="subtle" size="compact-sm" style={{ flexShrink: 0 }} onClick={() => setApproving(true)}>
                 Approve more projects
               </Button>
             </Group>
