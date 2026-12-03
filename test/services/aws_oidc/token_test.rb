@@ -37,7 +37,7 @@ module AwsOidc
     private
 
     def decode(token)
-      jwks = JWT::JWK::Set.new(JSON.parse(SigningKeys.jwks.to_json))
+      jwks = JWT::JWK::Set.new(JSON.parse(OidcIssuer::SigningKeys.jwks.to_json))
       JWT.decode(token, nil, true, algorithms: [ "RS256" ], jwks: jwks, aud: "sts.amazonaws.com",
                                    verify_aud: true, iss: ISSUER, verify_iss: true)
     end

@@ -2,7 +2,7 @@
 
 # A key Flow signs its OpenID Connect tokens with (docs/design/aws-oidc-integration.md §5.4).
 # One set per instance, shared by every issuer: the issuer string, not the key, tells
-# tenants apart. AwsOidc::SigningKeys owns the lifecycle; nothing else writes these rows.
+# tenants apart. OidcIssuer::SigningKeys owns the lifecycle; nothing else writes these rows.
 class OidcSigningKey < ApplicationRecord
   include Encryptable
 
