@@ -147,6 +147,12 @@ module Agents
       assert_empty plain_env.keys.grep(/\AAIXLE_OTLP/)
     end
 
+    test "default_env_vars turns key-bound login off for the login and every session" do
+      session = build(:terminal_session, agent_type: "cursor_cli")
+
+      assert_equal "0", @adapter.default_env_vars(session, callbacks: hosted_callbacks)["CURSOR_CLI_DPOP_LOGIN"]
+    end
+
     test "build_rpc_windows pairs http2 Run request and response by x-request-id" do
       log = [
         { ts: "2026-05-21T19:32:30.461Z", direction: "request", path: "/agent.v1.AgentService/Run",

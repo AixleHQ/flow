@@ -196,6 +196,11 @@ module Agents
       "codex"
     end
 
+    # Codex defers every MCP tool behind tool search when the model supports it, and reads
+    # no `_meta` hint to keep one out. `omit_tools_from` (per server, 0.171+) keeps
+    # aixle-tools in the initial tool list, so `finish_session` cannot be lost to search.
+    AIXLE_TOOLS_NOT_DEFERRED = 'omit_tools_from = ["deferred"]'
+
     # MCP config: appended to ~/.codex/config.toml
     # Codex format per https://developers.openai.com/codex/mcp/
     # - STDIO: command, args, env
@@ -223,6 +228,7 @@ module Agents
             lines << "http_headers = { #{header_pairs} }"
           end
         end
+        lines << AIXLE_TOOLS_NOT_DEFERRED if s.name == "aixle-tools"
         lines.join("\n")
       end
       { "#{home_dir}/.codex/config.toml" => "# MCP Servers (auto-generated)\n#{sections.join("\n\n")}\n" }

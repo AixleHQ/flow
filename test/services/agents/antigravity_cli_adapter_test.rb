@@ -216,6 +216,14 @@ module Agents
       entry = config.dig("mcpServers", MCPServer.config_key_for(server.name))
       assert_equal "https://example.test/mcp", entry["serverUrl"]
       assert_equal({ "X-Key" => "x" }, entry["headers"])
+      assert_nil entry["tools"]
+    end
+
+    test "loads finish_session up front so an automatic run can always end itself" do
+      server = stub(name: "aixle-tools", transport: "streamable-http", url: "https://example.test/mcp", headers: {})
+      entry = JSON.parse(@adapter.mcp_config([ server ]).values.first).dig("mcpServers", "aixle-tools")
+
+      assert_equal({ "finish_session" => { "eager" => true } }, entry["tools"])
     end
 
     test "default_env_vars hides the CLI logo, keeps the pinned CLI, and the proxy logs only Google's agent hosts" do

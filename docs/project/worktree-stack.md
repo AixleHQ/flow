@@ -91,6 +91,12 @@ own agent containers; leave them unset and nothing changes.
   network.
 - **The worker does not autoreload.** Changing container-launch code needs
   `docker compose restart worker`.
+- **Agent images are shared.** Every stack starts `aixle/<image>:latest` from
+  the one Docker daemon, so `make pull-agents` or `make build-agents` in any
+  checkout changes the agent images of all of them. To try other images in one
+  stack only, give them their own tag (`AGENT_IMAGE_TAG=<tag> make build-agents`,
+  or `make pull-agents`) and set the same `AGENT_IMAGE_TAG` in that worktree's
+  `.env`.
 - **Never kill containers by image.** With `WEB_IMAGE` set the filter is less
   ambiguous, but `docker rm -f $(docker ps -q --filter ancestor=web)` still
   reaches the other stack. Kill by container name.

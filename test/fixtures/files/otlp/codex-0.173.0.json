@@ -5,27 +5,9 @@
         "resource": {
           "attributes": [
             {
-              "key": "host.name",
-              "value": {
-                "stringValue": "ebffd9893bf1"
-              }
-            },
-            {
               "key": "service.name",
               "value": {
                 "stringValue": "codex_exec"
-              }
-            },
-            {
-              "key": "telemetry.sdk.language",
-              "value": {
-                "stringValue": "rust"
-              }
-            },
-            {
-              "key": "terminal_session_token",
-              "value": {
-                "stringValue": "OTLP_CAPTURE_TOKEN"
               }
             },
             {
@@ -35,9 +17,27 @@
               }
             },
             {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "rust"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "d2b1eedf7990"
+              }
+            },
+            {
               "key": "telemetry.sdk.version",
               "value": {
                 "stringValue": "0.31.0"
+              }
+            },
+            {
+              "key": "terminal_session_token",
+              "value": {
+                "stringValue": "OTLP_CAPTURE_TOKEN"
               }
             },
             {
@@ -49,7 +49,7 @@
             {
               "key": "service.version",
               "value": {
-                "stringValue": "0.171.0"
+                "stringValue": "0.173.0"
               }
             }
           ]
@@ -61,7 +61,7 @@
             },
             "logRecords": [
               {
-                "observedTimeUnixNano": "1795148204505122214",
+                "observedTimeUnixNano": "1796220985117526645",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -146,19 +146,19 @@
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:44.502Z"
+                      "stringValue": "2026-12-02T14:16:25.114Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -186,10 +186,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:737"
+                "eventName": "event otel/src/events/session_telemetry.rs:739"
               },
               {
-                "observedTimeUnixNano": "1795148204718300585",
+                "observedTimeUnixNano": "1796220985300068632",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -214,25 +214,25 @@
                   {
                     "key": "duration_ms",
                     "value": {
-                      "stringValue": "282"
+                      "stringValue": "279"
                     }
                   },
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:44.718Z"
+                      "stringValue": "2026-12-02T14:16:25.300Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -260,10 +260,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:380"
+                "eventName": "event otel/src/events/session_telemetry.rs:382"
               },
               {
-                "observedTimeUnixNano": "1795148204754477875",
+                "observedTimeUnixNano": "1796220985330953737",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -288,25 +288,25 @@
                   {
                     "key": "duration_ms",
                     "value": {
-                      "stringValue": "330"
+                      "stringValue": "320"
                     }
                   },
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:44.754Z"
+                      "stringValue": "2026-12-02T14:16:25.330Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -334,7 +334,7 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:380"
+                "eventName": "event otel/src/events/session_telemetry.rs:382"
               }
             ]
           }
@@ -348,27 +348,9 @@
         "resource": {
           "attributes": [
             {
-              "key": "host.name",
-              "value": {
-                "stringValue": "ebffd9893bf1"
-              }
-            },
-            {
               "key": "service.name",
               "value": {
                 "stringValue": "codex_exec"
-              }
-            },
-            {
-              "key": "telemetry.sdk.language",
-              "value": {
-                "stringValue": "rust"
-              }
-            },
-            {
-              "key": "terminal_session_token",
-              "value": {
-                "stringValue": "OTLP_CAPTURE_TOKEN"
               }
             },
             {
@@ -378,9 +360,27 @@
               }
             },
             {
+              "key": "telemetry.sdk.language",
+              "value": {
+                "stringValue": "rust"
+              }
+            },
+            {
+              "key": "host.name",
+              "value": {
+                "stringValue": "d2b1eedf7990"
+              }
+            },
+            {
               "key": "telemetry.sdk.version",
               "value": {
                 "stringValue": "0.31.0"
+              }
+            },
+            {
+              "key": "terminal_session_token",
+              "value": {
+                "stringValue": "OTLP_CAPTURE_TOKEN"
               }
             },
             {
@@ -392,7 +392,7 @@
             {
               "key": "service.version",
               "value": {
-                "stringValue": "0.171.0"
+                "stringValue": "0.173.0"
               }
             }
           ]
@@ -404,7 +404,7 @@
             },
             "logRecords": [
               {
-                "observedTimeUnixNano": "1795148205119049133",
+                "observedTimeUnixNano": "1796220985602031596",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -429,19 +429,19 @@
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.119Z"
+                      "stringValue": "2026-12-02T14:16:25.602Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -469,10 +469,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:1234"
+                "eventName": "event otel/src/events/session_telemetry.rs:1236"
               },
               {
-                "observedTimeUnixNano": "1795148205168623629",
+                "observedTimeUnixNano": "1796220985663002425",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -485,7 +485,7 @@
                   {
                     "key": "duration_ms",
                     "value": {
-                      "stringValue": "9"
+                      "stringValue": "10"
                     }
                   },
                   {
@@ -563,19 +563,19 @@
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.168Z"
+                      "stringValue": "2026-12-02T14:16:25.662Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -603,10 +603,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:837"
+                "eventName": "event otel/src/events/session_telemetry.rs:839"
               },
               {
-                "observedTimeUnixNano": "1795148205174644976",
+                "observedTimeUnixNano": "1796220985669088087",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -625,25 +625,25 @@
                   {
                     "key": "duration_ms",
                     "value": {
-                      "stringValue": "2"
+                      "stringValue": "1"
                     }
                   },
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.174Z"
+                      "stringValue": "2026-12-02T14:16:25.669Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -671,10 +671,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:1123"
+                "eventName": "event otel/src/events/session_telemetry.rs:1125"
               },
               {
-                "observedTimeUnixNano": "1795148205177596170",
+                "observedTimeUnixNano": "1796220985672439858",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -699,19 +699,19 @@
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.177Z"
+                      "stringValue": "2026-12-02T14:16:25.672Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -739,10 +739,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:1123"
+                "eventName": "event otel/src/events/session_telemetry.rs:1125"
               },
               {
-                "observedTimeUnixNano": "1795148205178556553",
+                "observedTimeUnixNano": "1796220985673359738",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -767,19 +767,19 @@
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.178Z"
+                      "stringValue": "2026-12-02T14:16:25.673Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -807,10 +807,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:1123"
+                "eventName": "event otel/src/events/session_telemetry.rs:1125"
               },
               {
-                "observedTimeUnixNano": "1795148205180339028",
+                "observedTimeUnixNano": "1796220985674285161",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -835,19 +835,19 @@
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.180Z"
+                      "stringValue": "2026-12-02T14:16:25.674Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -875,72 +875,10 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:1123"
+                "eventName": "event otel/src/events/session_telemetry.rs:1125"
               },
               {
-                "observedTimeUnixNano": "1795148205180544113",
-                "severityNumber": "SEVERITY_NUMBER_INFO",
-                "severityText": "INFO",
-                "attributes": [
-                  {
-                    "key": "event.name",
-                    "value": {
-                      "stringValue": "codex.turn_ttft"
-                    }
-                  },
-                  {
-                    "key": "duration_ms",
-                    "value": {
-                      "stringValue": "285"
-                    }
-                  },
-                  {
-                    "key": "event.timestamp",
-                    "value": {
-                      "stringValue": "2026-11-20T04:16:45.180Z"
-                    }
-                  },
-                  {
-                    "key": "conversation.id",
-                    "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
-                    }
-                  },
-                  {
-                    "key": "app.version",
-                    "value": {
-                      "stringValue": "0.171.0"
-                    }
-                  },
-                  {
-                    "key": "originator",
-                    "value": {
-                      "stringValue": "codex_exec"
-                    }
-                  },
-                  {
-                    "key": "terminal.type",
-                    "value": {
-                      "stringValue": "unknown"
-                    }
-                  },
-                  {
-                    "key": "model",
-                    "value": {
-                      "stringValue": "gpt-5"
-                    }
-                  },
-                  {
-                    "key": "slug",
-                    "value": {
-                      "stringValue": "gpt-5"
-                    }
-                  }
-                ],
-                "eventName": "event otel/src/events/session_telemetry.rs:396"
-              },
-              {
-                "observedTimeUnixNano": "1795148205181874875",
+                "observedTimeUnixNano": "1796220985674795830",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -965,19 +903,19 @@
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.181Z"
+                      "stringValue": "2026-12-02T14:16:25.674Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -1005,10 +943,72 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:1123"
+                "eventName": "event otel/src/events/session_telemetry.rs:1125"
               },
               {
-                "observedTimeUnixNano": "1795148205186721087",
+                "observedTimeUnixNano": "1796220985676516091",
+                "severityNumber": "SEVERITY_NUMBER_INFO",
+                "severityText": "INFO",
+                "attributes": [
+                  {
+                    "key": "event.name",
+                    "value": {
+                      "stringValue": "codex.turn_ttft"
+                    }
+                  },
+                  {
+                    "key": "duration_ms",
+                    "value": {
+                      "stringValue": "291"
+                    }
+                  },
+                  {
+                    "key": "event.timestamp",
+                    "value": {
+                      "stringValue": "2026-12-02T14:16:25.676Z"
+                    }
+                  },
+                  {
+                    "key": "conversation.id",
+                    "value": {
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
+                    }
+                  },
+                  {
+                    "key": "app.version",
+                    "value": {
+                      "stringValue": "0.173.0"
+                    }
+                  },
+                  {
+                    "key": "originator",
+                    "value": {
+                      "stringValue": "codex_exec"
+                    }
+                  },
+                  {
+                    "key": "terminal.type",
+                    "value": {
+                      "stringValue": "unknown"
+                    }
+                  },
+                  {
+                    "key": "model",
+                    "value": {
+                      "stringValue": "gpt-5"
+                    }
+                  },
+                  {
+                    "key": "slug",
+                    "value": {
+                      "stringValue": "gpt-5"
+                    }
+                  }
+                ],
+                "eventName": "event otel/src/events/session_telemetry.rs:398"
+              },
+              {
+                "observedTimeUnixNano": "1796220985676774592",
                 "severityNumber": "SEVERITY_NUMBER_INFO",
                 "severityText": "INFO",
                 "attributes": [
@@ -1063,25 +1063,25 @@
                   {
                     "key": "ttft_ms",
                     "value": {
-                      "intValue": "3"
+                      "intValue": "6"
                     }
                   },
                   {
                     "key": "event.timestamp",
                     "value": {
-                      "stringValue": "2026-11-20T04:16:45.186Z"
+                      "stringValue": "2026-12-02T14:16:25.676Z"
                     }
                   },
                   {
                     "key": "conversation.id",
                     "value": {
-                      "stringValue": "01a1f72b-c98e-7222-b4a3-81b59e17cd0b"
+                      "stringValue": "01a2371d-1eba-7c90-b6c2-03b454d56935"
                     }
                   },
                   {
                     "key": "app.version",
                     "value": {
-                      "stringValue": "0.171.0"
+                      "stringValue": "0.173.0"
                     }
                   },
                   {
@@ -1109,7 +1109,7 @@
                     }
                   }
                 ],
-                "eventName": "event otel/src/events/session_telemetry.rs:1187"
+                "eventName": "event otel/src/events/session_telemetry.rs:1189"
               }
             ]
           },
@@ -1119,7 +1119,7 @@
             },
             "logRecords": [
               {
-                "observedTimeUnixNano": "1795148205286378000",
+                "observedTimeUnixNano": "1796220985766498097",
                 "severityNumber": "SEVERITY_NUMBER_DEBUG",
                 "severityText": "DEBUG",
                 "body": {

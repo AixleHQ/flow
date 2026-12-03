@@ -18,6 +18,12 @@ module Tools
   # - Anything outside the entitlement stays an opaque protocol error, so the
   #   remedy text cannot leak capability existence.
   class MCPRequestHandler
+    # MCP has no standard way to say "never defer this tool behind tool search"; these are
+    # the vendor `_meta` keys the clients read (Claude Code 2.1.334, Antigravity CLI 1.5.22).
+    # Without them a client that defers a session's MCP tools can lose `finish_session`, the
+    # only way an automatic session ends.
+    ALWAYS_LOAD_META = { "anthropic/alwaysLoad" => true, "antigravity/alwaysLoad" => true }.freeze
+
     def initialize(session)
       @session = session
       @ctx = Context.for_session(session)
@@ -152,7 +158,7 @@ module Tools
         description: defn&.description || row.description || row.display_name,
         input_schema: schema,
         annotations: mcp_annotations(defn),
-        meta: defn&.tags&.any? ? { "ai.aixle/tags" => defn.tags.map(&:to_s) } : nil
+        meta: tool_meta(defn)
       ) do |server_context:, **arguments|
         result = SessionToolStats::Recorder.track(terminal_session: current_session, tool_name: row.name) do
           CallExecutor.execute(row, arguments.deep_stringify_keys, current_session)
@@ -162,6 +168,15 @@ module Tools
         Rails.logger.error("[MCP] Tool execution failed: #{e.message}")
         MCP::Tool::Response.new([ { type: "text", text: "Tool execution failed: #{e.message}" } ], error: true)
       end
+    end
+
+    def tool_meta(defn)
+      return nil if defn.nil?
+
+      meta = {}
+      meta["ai.aixle/tags"] = defn.tags.map(&:to_s) if defn.tags.any?
+      meta.merge!(ALWAYS_LOAD_META) if defn.always_load
+      meta.presence
     end
 
     def mcp_annotations(defn)

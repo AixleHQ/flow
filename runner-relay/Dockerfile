@@ -11,7 +11,8 @@
 # Once runner/ is extracted into its own repository (DESIGN.md §14.1) the replace
 # becomes a version, and the COPY of runner/ below goes.
 
-FROM golang:1.27-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS build
+ARG TARGETOS TARGETARCH
 
 WORKDIR /src
 RUN go env -w GOPROXY=https://proxy.golang.org,direct
@@ -26,7 +27,7 @@ WORKDIR /src
 COPY runner/protocol/tunnel runner/protocol/tunnel
 COPY runner-relay runner-relay
 WORKDIR /src/runner-relay
-RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags "-s -w" -o /bin/aixle-runner-relay ./cmd/aixle-runner-relay
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -trimpath -ldflags "-s -w" -o /bin/aixle-runner-relay ./cmd/aixle-runner-relay
 
 FROM alpine:3.24
 RUN addgroup -S app && adduser -S app -G app
