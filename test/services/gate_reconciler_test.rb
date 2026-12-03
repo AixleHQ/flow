@@ -179,7 +179,7 @@ class GateReconcilerTest < ActiveSupport::TestCase
     GateReconciler.reconcile_all
 
     assert gate.reload.stale?
-    assert_match(/pull request 813 on #{Regexp.escape(repository.full_name)} cannot be read/,
+    assert_match(/pull request 813 on #{Regexp.escape(repository.display_name)} cannot be read/,
                  gate.diagnostic_reason)
   end
 
