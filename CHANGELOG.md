@@ -18,7 +18,7 @@ governance, community health — carry none.
 
 ### Fixed
 - **Integrations**: connecting Azure DevOps projects in an organization that Aixle's application is already in (another company's connection, or an earlier attempt) adds the application to those projects, instead of failing every time with "cannot read the chosen projects yet". When Azure refuses, the dialog shows Azure's reason and how to add the application by hand, and a failed attempt no longer approves the project for the next one.
-- **Sessions & Runs**: the Running status filter no longer lists workflow runs whose row reads Queued (a step waiting for a session slot), and the Queued filter no longer lists a run that has another step still working.
+- **Sessions & Runs**: the Running status filter no longer lists workflow runs whose row reads Queued (a step waiting for a session slot), and the Queued filter no longer lists a run that has another step still working. Over MCP, `list_workflow_runs` with `state` `running` or `queued` is fixed the same way.
 - **Triggers & gates**: a run an email or a chat message started no longer tells the agent to answer with `email_reply` or `chat_post_message`, or to read the thread with `email_read_thread` or `chat_read_thread`, when the step does not have that tool. The agent is told instead that nothing it writes reaches the sender or the thread.
 - The `flow-web` image runs Rack 3.2.9, Puma 8.1.4 and jwt 3.3.2. Rack 3.2.9 fixes five
   advisories (among them GHSA-58mf-c3jj-277p, a multipart upload that ties up the server by
