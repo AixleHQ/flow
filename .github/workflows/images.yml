@@ -82,11 +82,21 @@ jobs:
           fi
           { echo "tag=${tag}"; echo "app_version=${app_version}"; echo "stable=${stable}"; } >> "$GITHUB_OUTPUT"
 
+  # One native build per platform, pushed by digest; web-manifest then tags the two as
+  # one multi-platform image. arm64 builds on GitHub's arm64 runner: under QEMU the
+  # Rails build (native gem extensions, yarn, Vite) would not finish in the job's time.
   web:
-    name: Build Web
-    runs-on: ubuntu-latest
+    name: Build Web (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     needs: version
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -109,6 +119,64 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.REGISTRY_PREFIX }}/flow-web
+
+      - name: Build And Push Web Image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          # The deployable image; the default (last) stage is the development one.
+          target: production
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.REGISTRY_PREFIX }}/flow-web,push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta.outputs.labels }}
+          # AGENT_IMAGE_TAG becomes the image's default, so web X.Y.Z launches the agent
+          # images X.Y.Z rather than whatever `latest` is when a session starts.
+          build-args: |
+            APP_VERSION=${{ needs.version.outputs.app_version }}
+            AGENT_IMAGE_TAG=${{ needs.version.outputs.tag }}
+          cache-from: type=gha,scope=web-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=web-${{ matrix.arch }}
+
+      - name: Hand The Digest To The Manifest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir -p digests && touch "digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-digest-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  web-manifest:
+    name: Publish Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [version, web]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: web-digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker Metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.REGISTRY_PREFIX }}/flow-web
           # `latest` and the X.Y / X aliases move with stable releases only; a pre-release
           # (vX.Y.Z-rc.N) publishes just its own tag.
           flavor: latest=false
@@ -118,22 +186,19 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
 
-      - name: Build And Push Web Image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          # The deployable image; the default (last) stage is the development one.
-          target: production
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          # AGENT_IMAGE_TAG becomes the image's default, so web X.Y.Z launches the agent
-          # images X.Y.Z rather than whatever `latest` is when a session starts.
-          build-args: |
-            APP_VERSION=${{ needs.version.outputs.app_version }}
-            AGENT_IMAGE_TAG=${{ needs.version.outputs.tag }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Tag The Multi-Platform Image
+        working-directory: digests
+        env:
+          IMAGE: ${{ env.REGISTRY_PREFIX }}/flow-web
+          TAGS: ${{ steps.meta.outputs.tags }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r tag; do [ -n "$tag" ] && args+=(--tag "$tag"); done <<< "$TAGS"
+          for digest in *; do args+=("${IMAGE}@sha256:${digest}"); done
+          docker buildx imagetools create "${args[@]}"
+          docker buildx imagetools inspect "${IMAGE}:${TAG}"
 
   otlp-ingest:
     name: Build OTLP Ingest
@@ -142,6 +207,14 @@ jobs:
     needs: version
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Go binary is cross-compiled on the runner's own platform (the Dockerfile's
+      # build stage runs on $BUILDPLATFORM); only the final stage's few RUN steps execute
+      # under emulation for arm64.
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -176,11 +249,12 @@ jobs:
         with:
           context: ./docker/otlp-ingest
           file: ./docker/otlp-ingest/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=otlp-ingest
+          cache-to: type=gha,mode=max,scope=otlp-ingest
 
   # The build context is the repository root: runner-relay/go.mod requires the runner module's
   # runner/protocol/tunnel package through `replace => ../runner`.
@@ -191,6 +265,14 @@ jobs:
     needs: version
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Go binary is cross-compiled on the runner's own platform (the Dockerfile's
+      # build stage runs on $BUILDPLATFORM); only the final stage's few RUN steps execute
+      # under emulation for arm64.
+      - name: Setup QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -225,11 +307,12 @@ jobs:
         with:
           context: .
           file: ./runner-relay/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=runner-relay
+          cache-to: type=gha,mode=max,scope=runner-relay
 
   agent-base:
     name: Build Agent Base

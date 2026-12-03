@@ -13,7 +13,23 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+- **Wrappers**: on Kubernetes with `K8S_AGENTS_NODE_POOL` set, custom tool runs schedule on the agent node pool too, like agent sessions, instead of on the nodes that run the platform.
+
+### Fixed
+- **Triggers & gates**: a run an email or a chat message started no longer tells the agent to answer with `email_reply` or `chat_post_message`, or to read the thread with `email_read_thread` or `chat_read_thread`, when the step does not have that tool. The agent is told instead that nothing it writes reaches the sender or the thread.
+- The `flow-web` image runs Rack 3.2.9, Puma 8.1.4 and jwt 3.3.2. Rack 3.2.9 fixes five
+  advisories (among them GHSA-58mf-c3jj-277p, a multipart upload that ties up the server by
+  naming unknown charsets), and now rejects a multipart request whose `Content-Type` boundary
+  is not a well-formed parameter. Puma 8.1.3 fixes five advisories (among them
+  GHSA-w67v-xw8r-x55m, a request path that slips past a proxy's URL rules), and 8.1.4 answers
+  `400` to a request that carries both `Content-Length` and `Transfer-Encoding`. jwt 3.3.2
+  rejects a token whose `exp` or `nbf` is not a number (GHSA-gp6v-qjfx-hrxc).
+
+## [1.24.0] - 2026-12-03
+
 ### Added
+- `flow-web`, `flow-otlp-ingest` and `flow-runner-relay` are published for `linux/arm64` as well as `linux/amd64`, so every image a release publishes runs natively on arm64 hosts (AWS Graviton, Apple silicon) instead of under emulation.
 - **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search, filters and sort in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
 - **Sign-in & onboarding**: behind the `product_tour` flag, new members land on a Getting started page after
   onboarding (connect an agent, take the product tour, browse templates, build with AI or set up Personal
@@ -26,6 +42,7 @@ governance, community health — carry none.
   explore on my own** on Getting started turns it down for good. **Start product tour** in the user
   menu starts it again. Members who finished onboarding before this release count as having seen the tour.
 - **Docs**: the app links the documentation portal: a **Docs** link in the footer of every page, next to the legal links (also on installations that publish no legal pages), and a **Docs** item in the **Library** group of the All Projects sidebar. Both open `/docs` in a new tab.
+- Runners: a runner can run its sessions on Coder workspaces. **New runner → Coder** is offered where an active Coder integration is connected to the project or company-wide. For each session the platform takes a free workspace of the integration's pool, or creates one from its default template, installs `aixle-runner` on it, and deletes the workspace after the session. A Coder runner's page lists its workspaces under **Environments**, each with its state, its session and a link to it in Coder, and **Rebuild** or **Revoke** deletes one. A Coder integration that a runner uses cannot be removed; the refusal names the runners.
 
 ### Changed
 - **Sessions & Runs**: agent CLIs raised to Claude Code 2.1.334, Codex 0.173.0,
@@ -44,12 +61,24 @@ governance, community health — carry none.
   at a prompt when the agent edits a build file or runs a workspace script.
 - **Company settings**: the number of workers on **Settings → General** has its own **Save workers** button, and where workers are billed it asks you to confirm the change first, since it changes your bill. Saving branding, pressing Enter in the field, or leaving the page no longer saves a changed worker count, and each change is recorded in the audit trail.
 - **Aixle Builder**: **Build with AI** in the sidebar is disabled, with "Connect an agent first", until you have connected an agent of your own.
+- Local development: the Docker Compose `temporal` service is now the Temporal CLI dev server (`temporalio/temporal` 1.10.1), which keeps its data in the `temporal_data` volume instead of the `temporal` databases in PostgreSQL, because `temporalio/auto-setup` is no longer published. Port 7233, the `default` namespace and the Temporal UI are unchanged. Workflow history from before the switch is not carried over; the worker recreates the schedules on start. The old `temporal` and `temporal_visibility` databases can be dropped.
 - Local development: `make setup` pulls the agent images that the newest release in the checkout's history published to GHCR, instead of building them, and builds them only when the pull fails. `make pull-agents` fetches them again (`VERSION=X.Y.Z` for another release). To run changes to the images or their CLI pins made since that release, build from the checkout with `make build-agents`.
 
 ### Removed
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
 
 ### Fixed
+- **Integrations**: the `flow-web` image ships the Coder CLI v2.34.22 instead of v2.34.5. It carries every
+  security fix Coder has published for the 2.34 line, among them GHSA-6g9g-vmp7-r45p (a session-token leak in
+  `coder open app`) and GHSA-9c6q-59rp-6fcm (an SSH hostname prefix that matches every host in
+  `coder config-ssh`). Self-hosted installations: rebuild the image or upgrade to this release.
+- The `flow-web` image ships websocket-driver 0.9.2, which fixes three advisories in 0.8.2 in the
+  server side of the app's live updates (among them the critical GHSA-pf93-24xc-xgxc). WebSocket
+  handshakes of the draft-75 and draft-76 protocols, which no browser has used since 2012, are now
+  refused.
+- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
+  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
+  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
 - **Sessions & Runs**: on Kubernetes, a session no longer fails with "Pod failed to start within 60s"
   while its node pulls a new agent image for the first time, as after a deploy. Pulling the image has
   its own budget, `K8S_IMAGE_PULL_TIMEOUT` (240 seconds), and `K8S_READY_TIMEOUT` starts once the
@@ -71,16 +100,11 @@ governance, community health — carry none.
 - **Tasks**: a task card on the board shows at most 300 characters of a long title, with the full title on hover. The title itself is not limited.
 - **Secrets & Variables**: an agent with a secret attached is told, at the top of its list of secrets and again with each value it reads, to use a secret's value only in the command that needs it and never to post it — not in a board comment or task, a pull request, an issue, a chat message, a commit, a file or the terminal — and to write the secret's name instead.
 - **Integrations**: the GitHub, GitLab and Bitbucket tokens an agent gets to act as a person come with the same rule: use the token only in the command that needs it and never post it anywhere.
-- Local development: the Docker Compose `temporal` service is now the Temporal CLI dev server (`temporalio/temporal` 1.10.1), which keeps its data in the `temporal_data` volume instead of the `temporal` databases in PostgreSQL, because `temporalio/auto-setup` is no longer published. Port 7233, the `default` namespace and the Temporal UI are unchanged. Workflow history from before the switch is not carried over; the worker recreates the schedules on start. The old `temporal` and `temporal_visibility` databases can be dropped.
 
 ### Removed
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
 
 ### Fixed
-- **Integrations**: the `flow-web` image ships the Coder CLI v2.34.22 instead of v2.34.5. It carries every
-  security fix Coder has published for the 2.34 line, among them GHSA-6g9g-vmp7-r45p (a session-token leak in
-  `coder open app`) and GHSA-9c6q-59rp-6fcm (an SSH hostname prefix that matches every host in
-  `coder config-ssh`). Self-hosted installations: rebuild the image or upgrade to this release.
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
 - **Sessions & Runs**: a session that waited for a free machine on a runner no longer keeps showing "Waiting for a free machine on runner …" once it runs, or after it is cancelled or stopped while waiting. A real launch error is still shown.
@@ -2001,7 +2025,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.23.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.24.0...develop
+[1.24.0]: https://github.com/AixleHQ/flow/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/AixleHQ/flow/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/AixleHQ/flow/compare/v1.20.0...v1.21.0
