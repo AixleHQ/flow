@@ -190,42 +190,52 @@ module Slack
       assert_equal integration.id, endpoint.config["integration_id"]
     end
 
-    test "a workspace connected for one project is refused to another project of the company" do
+    test "a workspace connected for one project can also be connected for another" do
       stub_slack_oauth
       first = project_service(@project).create_from_oauth(code: "c1")
       other = create(:project, owner: @user, company: @company)
 
-      refused = nil
-      assert_no_difference -> { Integration.count } do
-        refused = project_service(other).create_from_oauth(code: "c2")
+      second = nil
+      assert_difference -> { Integration.where(provider: :slack).count }, 1 do
+        second = project_service(other).create_from_oauth(code: "c2")
       end
 
-      assert refused.error?
-      assert_match(/already connected to another project of/, refused.settings["error"])
-      assert_equal @project.id, first.reload.project_id
+      assert second.active?
+      assert_equal [ @project.id, other.id ].sort, [ first.reload.project_id, second.project_id ].sort
+      assert_equal first.chat_workspace_id, second.chat_workspace_id
     end
 
-    test "connecting the workspace for the whole company widens a project's install" do
-      fake = stub_slack_oauth
+    test "reconnecting the same project updates its install rather than duplicating it" do
+      stub_slack_oauth
       first = project_service(@project).create_from_oauth(code: "c1")
-      fake.bot_token = "xoxb-fresh"
 
-      widened = project_service(create(:project, owner: @user, company: @company), company_wide: true)
-                .create_from_oauth(code: "c2")
-
-      assert_equal first.id, widened.id
-      assert_nil widened.reload.project_id
-      assert_equal "xoxb-fresh", widened.credentials_data["bot_token"]
+      assert_no_difference -> { Integration.where(provider: :slack).count } do
+        second = project_service(@project).create_from_oauth(code: "c2")
+        assert_equal first.id, second.id
+      end
     end
 
-    test "a company-wide install is never narrowed to one project" do
+    test "connecting the workspace for the whole company adds a company-wide install beside the project's" do
+      stub_slack_oauth
+      project_install = project_service(@project).create_from_oauth(code: "c1")
+
+      company_wide = project_service(create(:project, owner: @user, company: @company), company_wide: true)
+                     .create_from_oauth(code: "c2")
+
+      assert_not_equal project_install.id, company_wide.id
+      assert_nil company_wide.reload.project_id
+      assert_equal @project.id, project_install.reload.project_id
+      assert_equal project_install.chat_workspace_id, company_wide.chat_workspace_id
+    end
+
+    test "a company-wide install can coexist with a project install of the same workspace" do
       stub_slack_oauth
       company_wide = service.create_from_oauth(code: "c1")
 
-      refused = project_service(@project).create_from_oauth(code: "c2")
+      project_install = project_service(@project).create_from_oauth(code: "c2")
 
-      assert refused.error?
-      assert_match(/already connected for every project of/, refused.settings["error"])
+      assert project_install.active?
+      assert_equal @project.id, project_install.project_id
       assert_nil company_wide.reload.project_id
     end
 

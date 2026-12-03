@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- **Integrations**: one Slack workspace or Microsoft 365 tenant can be connected to several projects of a company — staging, UAT and production each with their own channels on one workspace. A channel is bound to the project it is connected from (or stays company-wide), so only that project's triggers listen there and only its agents post there. Connecting a workspace for a second project reuses the existing bot token (Slack) or the tenant's existing approval (Teams), with no reinstall or fresh Microsoft 365 admin sign-in; only a brand-new tenant for the company still needs the admin.
 - **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
 
 ### Changed

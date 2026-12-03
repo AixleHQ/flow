@@ -4,9 +4,10 @@ This page is about the Microsoft Teams chat app. Teams of project members that
 share runs between their agent subscriptions are
 [Project teams](../design/project-teams.md).
 
-Microsoft Teams connects for the whole **company** or for **one project**. A
-company-wide connection serves every project in the company; a project
-connection serves that project alone. From then on:
+Microsoft Teams connects for the whole **company** or for **one or more of its
+projects**. A company-wide connection serves every project in the company; a
+project connection serves that project alone, with its own channels. From then
+on:
 
 - people start workflows by mentioning the app in a connected channel or group
   chat (a **Chat message** trigger), or start one themselves with **Run
@@ -51,14 +52,17 @@ to it, and its agents edit and delete only the app's messages posted for it.
 
 ### One project or the whole company
 
-A company connects each organization once, either for the whole company or for
-one project. A project connection is invisible to the company's other projects:
+A company connects each organization for the whole company, or for any number of
+its projects. A project connection is invisible to the company's other projects:
 their triggers, channel lists, agents, help and **Run workflow** list never see
-it. A company admin can share it with every project with the **Share with the
-whole company** button on its row; channels and triggers stay as they are. A
-company-wide connection is never narrowed: remove it and connect again for one
-project. Moving a project to another company switches its project connection
-off.
+it, and a channel connected through a project connection belongs to that project.
+The same organization can be connected for several projects without a fresh
+Microsoft 365 admin approval — a second project reuses the tenant the company
+already approved. A company admin can also connect it for the whole company,
+which serves every project that has no connection of its own and can sit
+alongside project connections. A company-wide connection is never narrowed: to
+scope a project, connect again for that project. Moving a project to another
+company switches its project connection off.
 
 ### File access
 

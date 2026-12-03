@@ -128,7 +128,8 @@ module Teams
         raise Refused, "This connection already serves another Microsoft 365 organization" if bound.present? && bound != tenant_id
 
         if already_connected?(integration, tenant_id)
-          raise Refused, "#{integration.company.name} has already connected that Microsoft 365 organization"
+          scope = integration.project_id ? "for this project" : "for the whole company"
+          raise Refused, "#{integration.company.name} has already connected that Microsoft 365 organization #{scope}"
         end
 
         integration.update!(status: "active", name: "Microsoft Teams (#{domain_of(claims) || tenant_id})",
@@ -146,12 +147,43 @@ module Teams
       raise Refused, "That Microsoft 365 organization was being connected at the same moment — approve again"
     end
 
-    # Several companies may connect one organization, each once, whether for
-    # the whole company or for one of its projects: two connections in one
-    # company would hear every message twice.
+    # Several companies may connect one organization, and one company may connect
+    # it for several of its projects (plus at most one company-wide) — but each
+    # scope once: two connections of one scope would hear every message twice
+    # (docs/design/shared-chat-workspaces.md §7.2, decision 25 superseded 2026-12-03).
     def already_connected?(integration, tenant_id)
       integration.company.integrations.active.where(provider: "teams").where.not(id: integration.id)
-                 .where("settings->>'tenant_id' = ?", tenant_id).exists?
+                 .where("settings->>'tenant_id' = ?", tenant_id)
+                 .where(project_id: integration.project_id).exists?
+    end
+
+    # A second project install of a tenant the company already approved: it needs
+    # no fresh Microsoft 365 admin sign-in, because the tenant's consent, catalog
+    # and file access are the company's already. Binds the new project install to
+    # the approved tenant and returns it; nil when the tenant is not approved for
+    # the company yet (a brand-new tenant still needs the admin, decision 14), or
+    # the company has approved more than one tenant (which one is ambiguous).
+    def reuse_for_project!(project:, user:)
+      approved = project.company.integrations.active.where(provider: PROVIDER)
+                        .select { |candidate| candidate.settings.to_h["tenant_id"].present? }
+      tenant_ids = approved.map { |candidate| candidate.settings.to_h["tenant_id"] }.uniq
+      return nil unless tenant_ids.one?
+
+      tenant_id = tenant_ids.first
+      source = approved.first
+      return nil if approved.any? { |candidate| candidate.project_id == project.id }
+
+      integration = Integration.new(provider: PROVIDER, company: project.company, project: project, connected_by: user,
+                                    status: "active", name: source.name,
+                                    settings: source.settings.to_h.slice(
+                                      "tenant_id", "tenant_domain", "approved_by", "approved_at",
+                                      "file_access", "file_access_checked_at"
+                                    ))
+      ActiveRecord::Base.transaction do
+        integration.save!
+        provision_endpoint(integration, tenant_id)
+      end
+      integration
     end
 
     # The tenant's one endpoint. It keeps hearing through the install it already
