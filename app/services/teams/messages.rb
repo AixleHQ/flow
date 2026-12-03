@@ -8,13 +8,16 @@ module Teams
     CARD = "application/vnd.microsoft.card.adaptive"
 
     Posted = Struct.new(:message_id, :thread_id, keyword_init: true)
+    Mention = Struct.new(:id, :name, keyword_init: true) do
+      def tag = "<at>#{name}</at>"
+    end
 
     module_function
 
     # A channel message without a thread starts one: Teams has no other way to
     # post at a channel's top level.
-    def post(conversation, thread_id:, new_thread:, text:, card:)
-      activity = activity(text, card)
+    def post(conversation, thread_id:, new_thread:, text:, card:, mentions: [])
+      activity = activity(text, card, mentions)
       if conversation.channel? && (new_thread || thread_id.blank?)
         response = ConnectorClient.start_thread(conversation.teams_reference, channel_id: conversation.external_id,
                                                                               activity: activity)
@@ -35,9 +38,28 @@ module Teams
       ConnectorClient.delete(reference(conversation, thread_id), message_id)
     end
 
-    def activity(text, card)
+    # A mention notifies only with its entity, whose `text` is the <at> tag the message text carries.
+    def activity(text, card, mentions = [])
       { type: "message", textFormat: "markdown", text: text.presence,
-        attachments: ([ { contentType: CARD, content: card } ] if card) }.compact
+        attachments: ([ { contentType: CARD, content: card } ] if card),
+        entities: mentions.map { |m| { type: "mention", text: m.tag, mentioned: { id: m.id, name: m.name } } }.presence }.compact
+    end
+
+    # The person with this Entra object id as the conversation's roster has them, or nil when
+    # they are not in it. A channel's roster is its team's.
+    def member(conversation, user_id)
+      roster = (conversation.team_external_id.presence if conversation.channel?) || conversation.external_id
+      found = ConnectorClient.member(conversation.teams_reference.merge("conversation_id" => roster), user_id)
+      Mention.new(id: found["id"].presence || user_id, name: found["name"].to_s.delete("<>").strip.presence || "user")
+    rescue Error => e
+      raise unless [ 400, 404 ].include?(e.status.to_i)
+
+      nil
+    end
+
+    # The Entra object id of whoever wrote a channel thread's first message; nil when an app did.
+    def thread_author(conversation, thread_id:)
+      GraphClient.get(conversation.tenant_id, thread_path(conversation, thread_id)).dig("from", "user", "id")
     end
 
     # The latest `limit` messages of a channel thread or a group chat, oldest
@@ -45,7 +67,7 @@ module Teams
     def read_thread(conversation, thread_id:, limit:)
       tenant = conversation.tenant_id
       messages = if conversation.channel?
-        base = "teams/#{escape(group_id(conversation))}/channels/#{escape(conversation.external_id)}/messages/#{escape(thread_id)}"
+        base = thread_path(conversation, thread_id)
         root = GraphClient.get(tenant, base)
         replies = Array(GraphClient.get(tenant, "#{base}/replies", "$top" => limit)["value"])
         [ root, *replies.sort_by { |message| message["createdDateTime"].to_s } ].last(limit)
@@ -61,6 +83,7 @@ module Teams
       {
         id: message["id"],
         from: from.dig("user", "displayName") || from.dig("application", "displayName"),
+        user_id: from.dig("user", "id"),
         bot: from["application"].present?,
         at: message["createdDateTime"],
         text: text(message.dig("body", "content"), message.dig("body", "contentType")),
@@ -73,6 +96,10 @@ module Teams
 
       html = content.to_s.gsub(%r{<br\s*/?>|</p>}i, "\n")
       Nokogiri::HTML5.fragment(html).text.tr("\u00A0", " ").gsub(/[ \t]+/, " ").gsub(/ *\n */, "\n").strip
+    end
+
+    def thread_path(conversation, thread_id)
+      "teams/#{escape(group_id(conversation))}/channels/#{escape(conversation.external_id)}/messages/#{escape(thread_id)}"
     end
 
     # Graph names a team by its Microsoft 365 group, which the Connector reports.
