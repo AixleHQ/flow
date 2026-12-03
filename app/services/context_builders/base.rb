@@ -49,5 +49,10 @@ module ContextBuilders
     def step
       step_run&.step
     end
+
+    def available_tool?(name)
+      @available_tool_names ||= session.available_tools.map(&:name)
+      @available_tool_names.include?(name)
+    end
   end
 end
