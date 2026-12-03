@@ -160,8 +160,9 @@ you can end Aixle's access at any moment by deleting the federated credential or
 the app. Flow can then no longer sign in; a token it already holds stays valid until
 it expires, about an hour, and cannot be recalled.
 
-It is offered where the deployment publishes an OIDC issuer for it. On Aixle SaaS
-that is always the case; a self-hosted deployment does not offer it.
+Microsoft Entra checks Flow's signature itself, by fetching Flow's public keys over
+HTTPS, so the option is offered wherever Entra can reach the deployment: always on
+Aixle SaaS, and on a self-hosted deployment with a public HTTPS address.
 
 This does not remove the need for an Azure DevOps administrator: Azure DevOps lets
 only a **Project Collection Administrator** add any identity to an organization,
@@ -169,15 +170,26 @@ once. It removes two other things: approving a third-party app in your directory
 and giving Aixle an administrator credential.
 
 **1. Register the app in Entra.** App registrations → New registration, *Accounts
-in this organizational directory only*. If your directory has *Register
-applications* turned off, someone with the Application Developer role does this.
+in this organizational directory only*, no redirect URI. If your directory has
+*Register applications* turned off, someone with the Application Developer role does
+this. The app needs no API permissions, no admin consent, no client secret and no
+certificate: what it may do in Azure DevOps is granted inside Azure DevOps, in step 3.
 
 **2. Trust Flow.** On the app: Certificates & secrets → Federated credentials →
-Add credential → scenario **Other issuer**. Copy the **Issuer**, **Subject
-identifier** and **Audience** from the connect dialog (*Your own Entra app*). The
-subject names your company and is matched exactly, case included. Entra accepts a
-mistyped subject when it is saved and only refuses the sign-in later, so copy it
-rather than type it.
+Add credential → scenario **Other issuer**. Copy the three values from the connect
+dialog (*Your own Entra app*) and give the credential any name:
+
+| Field | Value |
+| --- | --- |
+| Issuer | `https://<your Flow address>/oidc/azure-devops`, for example `https://flow.aixle.com/oidc/azure-devops` on Aixle SaaS |
+| Subject identifier | `aixle:company:<your company's id>`, shown in the dialog |
+| Audience | `api://AzureADTokenExchange` (the default Entra offers) |
+
+The subject names your company, not a project or an organization, so one credential
+serves every Azure DevOps organization the app is in and every Flow project of your
+company. Entra matches all three exactly, case included, and accepts a mistyped
+value when it is saved, refusing only the sign-in later: copy them rather than type
+them.
 
 **3. Let the app into Azure DevOps.** In the dialog enter your organization and the
 app's *Application (client) ID*, choose a permission set and press **Show setup
@@ -187,6 +199,8 @@ script**. A Project Collection Administrator reads it and runs it once after
 ```bash
 ./aixle-azure-devops.sh "Project A" "Project B"
 ```
+
+Running it again later with more project names adds the app to those projects too.
 
 It adds the app's service principal to the organization with a **Basic** access
 level (a paid license in that organization) and grants one of two permission sets
@@ -220,6 +234,14 @@ any developer.
 If you recreate the app, connect again with the new client ID; the same organization
 moves to the new app once it has been verified, and only the projects it can reach
 stay approved.
+
+**Already connected through Aixle's app?** Connect the organization with *Your own
+Entra app*. The dialog says that it moves the organization: once your app passes the
+same checks, every Flow connection on that organization runs as your app, and
+projects your app cannot reach are no longer approved. Then remove Aixle's
+application from the organization (Organization settings → Users) and from your
+directory (Enterprise applications). There is no way back to Aixle's app for that
+organization from inside Flow.
 
 ## Capabilities
 
@@ -284,7 +306,9 @@ project outside it needs a token again, for the same reason the first one was
 needed: widening the boundary is the same act as establishing it.
 
 Paste a token on the connect screen and the full list of projects you can
-administer is offered, already-approved ones included.
+administer is offered, already-approved ones included. With your own Entra app,
+the setup script run for the new project is what widens it: connect again with
+*Your own Entra app* and choose it.
 
 The set selected for a given connection is fixed for that connection's life.
 Adding to it later would silently widen what every attached agent can already
@@ -342,8 +366,8 @@ subscription, report it healthy, and fail every delivery in silence.
 - Submodules and Git LFS are untested.
 - **Your own Entra app** needs a directory where you may register an app and an
   Azure DevOps administrator who adds it once. An organization backed by a personal
-  Microsoft account cannot register one at all. It is not available on a
-  self-hosted deployment.
+  Microsoft account cannot register one at all. A self-hosted deployment offers it
+  only with a public HTTPS address Entra can reach.
 
 ## When something goes wrong
 
