@@ -269,3 +269,40 @@ never fails the connection, because everything on demand works without them.
 
 Worth knowing: a subscription Azure has put **on probation** exists and delivers
 nothing, which from Flow's side looks exactly like nothing having happened.
+
+## Customer-owned apps: this deployment as an OIDC issuer
+
+A customer can connect with an Entra app **they** register in their own directory,
+which trusts this deployment through a federated credential. Flow is then the OIDC
+issuer Entra checks the customer's sign-in against. It does not use the app
+registration above and needs no client ID of yours.
+
+There is nothing to configure. The issuer is `https://<DOMAIN>/oidc/azure-devops`, one
+for the deployment, and it signs with the instance's OIDC key set: the keys AWS OIDC
+uses, created on first use, held encrypted in the database (`oidc_signing_keys`, under
+`integrations_key`) and rotated on their own every 30 days, each published a day
+before it signs anything (docs/design/aws-oidc-integration.md §5.4). There is no key to
+generate, store or rotate by hand.
+
+The option is offered wherever `PROTOCOL` is `https` and `DOMAIN` is a host Azure can
+reach (not loopback, a private range, `.local` or `.internal`). Entra fetches the
+discovery document and the keys itself, anonymously, from the public internet, so the
+`/oidc/` path must be reachable without a login: a deployment behind HTTP Basic auth,
+like staging, needs `/oidc/` exempted from it (on staging that route exists for AWS
+OIDC already, aixle-infra#170). A deployment behind a VPN cannot offer it. Check from
+outside:
+
+```bash
+curl https://<DOMAIN>/oidc/azure-devops/.well-known/openid-configuration  # "issuer": https://<DOMAIN>/oidc/azure-devops
+curl https://<DOMAIN>/oidc/azure-devops/jwks                              # the same keys as an AWS OIDC issuer, no private fields
+```
+
+**The issuer follows `DOMAIN` and can never change under a customer.** Each customer's
+federated credential pins it, as each AWS account's OIDC provider pins an AWS OIDC
+issuer, so moving `DOMAIN` breaks every such connection at once until the customer edits
+the credential. Staging and production are two issuers with two key sets; a customer who
+tries both adds a credential for each.
+
+`AZURE_DEVOPS_FEDERATION_AUDIENCE` is for a sovereign cloud only
+(`api://AzureADTokenExchangeUSGov`, `api://AzureADTokenExchangeChina`); the default is
+`api://AzureADTokenExchange`.

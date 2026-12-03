@@ -366,6 +366,11 @@ azure_devops:
   completion_poll_interval: <%= (ENV['AZURE_DEVOPS_COMPLETION_POLL_INTERVAL'] || 1.0).to_f %>
   open_timeout: <%= (ENV['AZURE_DEVOPS_OPEN_TIMEOUT'] || 5).to_i %>
   read_timeout: <%= (ENV['AZURE_DEVOPS_READ_TIMEOUT'] || 30).to_i %>
+  # Customer-owned Entra apps trust this deployment as an OIDC issuer
+  # (AzureDevops::FederationConfig); nothing here turns that on. The audience of
+  # the assertion differs only in a sovereign cloud.
+  federation:
+    audience: "<%= ENV['AZURE_DEVOPS_FEDERATION_AUDIENCE'] %>"
   # Named app configurations. An installation stores the KEY, never a secret and
   # never a path — a project administrator cannot point a binding at arbitrary
   # credential material by submitting a string.

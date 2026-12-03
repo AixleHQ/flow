@@ -98,6 +98,16 @@ export function cloudAwsCredentialsPath(options?: object): string {
   return "/" + "cloud" + "/" + "aws" + "/" + "credentials" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /oidc/azure-devops/.well-known/openid-configuration */
+export function azureDevopsOidcDiscoveryPath(options?: object): string {
+  return "/" + "oidc" + "/" + "azure-devops" + "/" + "." + "well-known" + "/" + "openid-configuration" + $buildOptions(options, []);
+}
+
+/** /oidc/azure-devops/jwks */
+export function azureDevopsOidcJwksPath(options?: object): string {
+  return "/" + "oidc" + "/" + "azure-devops" + "/" + "jwks" + $buildOptions(options, []);
+}
+
 /** /oidc/:issuer_key/.well-known/openid-configuration */
 export function awsOidcDiscoveryPath(issuer_key: ScalarType, options?: object): string {
   return "/" + "oidc" + "/" + issuer_key + "/" + "." + "well-known" + "/" + "openid-configuration" + $buildOptions(options, ["issuer_key"]);
@@ -2216,6 +2226,21 @@ export function azureDevopsConnectCompanyProjectIntegrationsPath(project_id: Sca
 /** /company/:company_slug/projects/:project_id/integrations/azure_devops_sign_in(.:format) */
 export function azureDevopsSignInCompanyProjectIntegrationsPath(project_id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + "azure_devops_sign_in" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/integrations/azure_devops_federated_inspect(.:format) */
+export function azureDevopsFederatedInspectCompanyProjectIntegrationsPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + "azure_devops_federated_inspect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/integrations/azure_devops_federated_connect(.:format) */
+export function azureDevopsFederatedConnectCompanyProjectIntegrationsPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + "azure_devops_federated_connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/integrations/azure_devops_federated_script(.:format) */
+export function azureDevopsFederatedScriptCompanyProjectIntegrationsPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + "azure_devops_federated_script" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
 /** /company/:company_slug/projects/:project_id/integrations/jira_oauth_start(.:format) */
