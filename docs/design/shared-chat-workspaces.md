@@ -549,10 +549,11 @@ another tenant's data. A company with no matching trigger stores nothing.
 
 - **Delivery.** Unchanged: `received_webhooks` is unique per endpoint and idempotency key.
 - **Event.** `dedup_key = "<provider>:<idempotency_key>:c<company_id>"`, which fixes G4.
-  **Superseded 2026-12-04 (#999, §22):** `":i<install_id>"`, so a company's several project installs of one
-  workspace each publish their own event instead of the second being dropped as a duplicate of the first.
-  The company-wide install does not claim a project that has an install of its own, so each binding still
-  fires exactly once.
+  **Superseded 2026-12-04 (#999, §22):** the scope suffix is `":c<company_id>"` for a company-wide install and
+  `":c<company_id>:p<project_id>"` for a project install, so a company's company-wide and project installs each
+  publish their own event while two installs of one scope collapse to one. `TriggerBinding.for_event` drops,
+  from a company-wide install's event, the projects that run their own install, so each binding still fires
+  exactly once.
 - **Launch.** Unchanged: the `TriggerDispatch` key, event plus binding.
 
 ### 10.4 Who may trigger
@@ -940,16 +941,25 @@ every project. Two layers fix it.
   `Teams::Connection#already_connected?` now key on scope: a company may hold one install per project plus at
   most one company-wide. A second project install reuses the workspace's bot token (Slack) or the already
   approved tenant (`Teams::Connection.reuse_for_project!`, no fresh admin sign-in); only a brand-new tenant
-  needs the admin.
-- `Chat::WorkspaceRouter` fans out per install and dedups per install (`":i<install_id>"`). A company-wide
-  install does not claim a project that has an install of its own (`claimable_bindings`), so a company-wide
-  channel and a project channel never double-fire the same trigger.
+  needs the admin. Both connect paths run under a company lock and are idempotent: a double-submit of one
+  scope reconnects or returns the install already there instead of stacking a second, so no unique index on
+  scope is needed.
+- Sharing a project install company-wide (`project_id → null`) is refused when the company already runs a
+  company-wide install of that workspace, which would otherwise hear every message twice.
+- `Chat::WorkspaceRouter` fans out per install and dedups per scope: `":c<company>"` for a company-wide
+  install, `":c<company>:p<project>"` for a project install. So a company-wide and a project install each
+  fire, while two installs of one scope collapse to one event. `TriggerBinding.for_event` drops, from a
+  company-wide install's event, the projects that have their own active install (`chat_project_installs`), so
+  the gate, dispatch and relay agree and a company-wide channel and a project channel never double-fire the
+  same trigger.
 - `Integration#release_chat_triggers` releases only the removed install's scope — a project install's own
   channels and triggers, a company-wide install's company-wide ones — leaving other scopes served.
 
-**Not changed.** The company-wide path is untouched (existing connections stay company-wide, the column
-defaults to null, so the rolling deploy is backfill-free). The migration adds only the nullable column and
-the new index. Isolation across companies sharing a workspace (§10, §13) is unchanged.
+**Migration and backfill.** The migration adds the nullable `project_id` (null = company-wide) and swaps the
+unique index. A company-wide connection stays company-wide, so the rolling deploy stays safe. It backfills the
+legacy decision-25 project installs: where a company's only active install of a workspace is a project
+install, that workspace's channels bind to the install's project, so they keep serving exactly the project
+they already did. Isolation across companies sharing a workspace (§10, §13) is unchanged.
 
 **Still wants a live check on staging** (Teams tenant `acmeorbit`, Slack): a second project install of an
 already-connected tenant reusing its approval; a channel bound to project A invisible to project B's tools,

@@ -95,6 +95,25 @@ class Teams::ConnectionTest < ActiveSupport::TestCase
     assert_nil Teams::Connection.reuse_for_project!(project: project, user: @user)
   end
 
+  test "reuse returns the install already there instead of stacking a second for the project" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    project = create(:project, company: @company, owner: @user)
+
+    first = Teams::Connection.reuse_for_project!(project: project, user: @user)
+    again = Teams::Connection.reuse_for_project!(project: project, user: @user)
+
+    assert_equal first.id, again.id
+    assert_equal 1, @company.integrations.where(provider: "teams", project_id: project.id).count
+  end
+
+  test "reuse is refused when the installation does not serve the approved tenant" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    project = create(:project, company: @company, owner: @user)
+    Settings.teams.allowed_tenant_ids = TEAMS_HOME_TENANT
+
+    assert_nil Teams::Connection.reuse_for_project!(project: project, user: @user)
+  end
+
   test "asking again replaces the link of the connection still waiting" do
     first, old_token = Teams::Connection.start!(company: @company, user: @user)
     second, new_token = Teams::Connection.start!(company: @company, user: @user)
