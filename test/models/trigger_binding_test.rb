@@ -293,6 +293,19 @@ class TriggerBindingTest < ActiveSupport::TestCase
     assert_not webhook.matches?("text" => "Deploy staging")
   end
 
+  test "an email binding reads the subject without Re: or Fwd:, and every email field without regard to case" do
+    binding = build(:trigger_binding, event_type: "email.received",
+      filter_predicate: { "email.subject" => { "op" => "eq", "value" => "invoice" }, "email.from.domain" => "Example.com" })
+    email = ->(subject) { { "email" => { "subject" => subject, "from" => { "domain" => "example.com" } } } }
+
+    assert binding.matches?(email.call("Invoice"))
+    assert binding.matches?(email.call("Re: Fwd: invoice"))
+    assert binding.matches?(email.call("RE[2]: AW: Invoice"))
+    assert binding.matches?(email.call("回复：invoice"))
+    assert_not binding.matches?(email.call("Ready: invoice"))
+    assert_not binding.matches?(email.call("Invoice overdue"))
+  end
+
   # A Slack message through the company's install, from the channel the
   # factory's chat triggers listen in.
   def slack_message(data = {})

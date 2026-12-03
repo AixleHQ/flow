@@ -21,8 +21,9 @@ module PersonalTools
       param :workflow_id, type: :integer, description: "Filter to one workflow id; its drafts' test runs are included."
       param :task_number, type: :integer, description: "Only runs started for this board task (its #N on the board)."
       param :state, type: :string,
-                    description: "The Sessions & Runs status filter (default all). `queued` is a run " \
-                                 "waiting for a session slot for one of its steps; `pending` takes paused runs too.",
+                    description: "The Sessions & Runs status filter (default all), matched against the " \
+                                 "`state` a row shows. `queued` is a run with a step waiting for a session " \
+                                 "slot and no step working; `pending` takes paused runs too.",
                     enum: STATES
       param :user_id, type: :integer, description: "Only runs started by this user (a row's `user_id`)."
       param :agent_type, type: :string, description: "Only runs with a step on this agent runtime, e.g. `claude_code`."

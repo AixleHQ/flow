@@ -66,6 +66,8 @@ export interface EmailInbox {
   replies_paused: boolean;
 }
 
+export type TriggerEmailOutcome = 'started' | 'joined' | 'filtered' | 'not_started';
+
 // One message that reached an email trigger's address, or a reply sent from it.
 export interface TriggerEmail {
   id: number;
@@ -75,6 +77,8 @@ export interface TriggerEmail {
   subject: string | null;
   status: string;
   drop_reason: string | null;
+  // What an accepted email led to; null for one dropped or sent.
+  outcome: TriggerEmailOutcome | null;
   created_at: string;
   workflow_run_id: number | null;
   board_task_number: number | null;

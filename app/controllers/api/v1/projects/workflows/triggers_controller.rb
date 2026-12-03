@@ -103,8 +103,9 @@ module Api
             inbox = binding.email? && binding.email_inbox
             return render(json: { emails: [] }) unless inbox
 
-            rows = inbox.email_messages.includes(:board_task).order(created_at: :desc, id: :desc).limit(EMAILS_LIMIT)
-            render json: { emails: rows.map { |row| serialize_email(row) } }
+            rows = inbox.email_messages.includes(:board_task).order(created_at: :desc, id: :desc).limit(EMAILS_LIMIT).to_a
+            outcomes = EmailTriggers::Outcomes.call(rows)
+            render json: { emails: rows.map { |row| serialize_email(row, outcomes[row.id]) } }
           end
 
           def destroy
@@ -134,11 +135,12 @@ module Api
             params.require(:trigger).require(:email).permit(:sender_policy, :sender_name, allowed_senders: []).to_h
           end
 
-          def serialize_email(row)
+          def serialize_email(row, outcome)
             {
               id: row.id, direction: row.direction.to_s, from: row.from_address,
               to: row.to_addresses, subject: row.subject, status: row.status, drop_reason: row.drop_reason,
-              created_at: row.created_at.iso8601, workflow_run_id: row.workflow_run_id,
+              outcome: outcome&.status, created_at: row.created_at.iso8601,
+              workflow_run_id: outcome&.workflow_run_id || row.workflow_run_id,
               board_task_number: row.board_task&.number
             }
           end

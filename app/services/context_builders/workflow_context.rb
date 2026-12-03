@@ -101,9 +101,14 @@ module ContextBuilders
 
     # What the tool descriptions cannot say: which rich format this thread takes.
     def reply_hint
-      rich = chat_origin["provider"] == "teams" ? "`adaptive_card`" : "`slack_blocks`"
-      "Answer in that thread with `chat_post_message` (Markdown `text`; #{rich} for rich layout). " \
-        "`chat_read_thread` reads the rest of the conversation."
+      read_thread = "`chat_read_thread` reads the rest of the conversation." if available_tool?("chat_read_thread")
+      reply = if available_tool?("chat_post_message")
+        rich = chat_origin["provider"] == "teams" ? "`adaptive_card`" : "`slack_blocks`"
+        "Answer in that thread with `chat_post_message` (Markdown `text`; #{rich} for rich layout)."
+      else
+        "This step has no `chat_post_message` tool: nothing it writes reaches the thread."
+      end
+      [ reply, read_thread ].compact.join(" ")
     end
 
     def trigger_user_suffix

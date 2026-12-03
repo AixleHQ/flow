@@ -186,6 +186,20 @@ class McpControllerTest < ActionDispatch::IntegrationTest
     assert_nil board.dig("_meta", "antigravity/alwaysLoad")
   end
 
+  # Cursor's prompt waits for this (AgentSessionStrategy#submit_prompt_once_tools_listed!).
+  test "the session's first tools/list is recorded, and no other request counts as one" do
+    rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } })
+    refute Sessions::ToolsListed.listed?(@session)
+
+    rpc("tools/list")
+    first = @session.reload.metadata["tools_listed_at"]
+    travel 5.seconds
+    rpc("tools/list")
+
+    assert Sessions::ToolsListed.listed?(@session)
+    assert_equal first, @session.reload.metadata["tools_listed_at"]
+  end
+
   test "tools/list hides an integration-gated tool until the integration is active" do
     attach_platform_tool("chat_post_message")
     attach_platform_tool("board_list_tasks")

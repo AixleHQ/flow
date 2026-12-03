@@ -236,12 +236,15 @@ class TriggerBinding < ApplicationRecord
   # fields. Empty predicate ⇒ matches any event of this type. See TriggerFilter.
   # A chat message's text compares without regard to case: people type
   # "Deploy" and "deploy" for the same command. A chat trigger's channel is
-  # matched by .listening_in, before this.
+  # matched by .listening_in, before this. Every field of an email compares
+  # without regard to case, and its subject without Re: or Fwd:.
   def matches?(data)
     return matches_action?(data) && clicker_allowed?(data) if chat_action?
     return false unless tracker_scope_matches?(data) && repository_scope_matches?(data) && aixle_change_allowed?(data)
 
     conditions = chat? ? filter_predicate.to_h.except("channel") : filter_predicate
+    return TriggerFilter.match?(conditions, EmailTriggers::TriggerSupport.filter_data(data), ignore_case: conditions.to_h.keys) if email?
+
     TriggerFilter.match?(conditions, data, ignore_case: chat? ? %w[text] : [])
   end
 

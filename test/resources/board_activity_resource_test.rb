@@ -44,6 +44,15 @@ class BoardActivityResourceTest < ActiveSupport::TestCase
     assert_equal "Deleted user created 'Ship it'", resource["description"]
   end
 
+  test "a system event with no user reads System, and one with a user keeps the user's name" do
+    nobody = BoardActivity.create!(board: @board, board_task: @task, event_type: :task_archived, actor: nil, actor_type: :system)
+    with_user = BoardActivity.create!(board: @board, board_task: @task, event_type: :task_archived, actor: @user, actor_type: :system)
+
+    assert_equal "System", BoardActivityResource.new(nobody).to_h["actorName"]
+    assert_equal "System performed task archived", BoardActivityResource.new(nobody).to_h["description"]
+    assert_equal "Ada Lovelace", BoardActivityResource.new(with_user).to_h["actorName"]
+  end
+
   test "an edit names its changed fields, and the values are left out when asked" do
     activity = BoardActivity.create!(
       board: @board, board_task: @task, event_type: :task_updated, actor: @user, actor_type: :human,

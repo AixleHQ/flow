@@ -64,7 +64,11 @@ module EmailTriggers
         attachments: parsed.attachments.map(&:journal),
         ses_message_id: @ses_message_id, status: reason ? "dropped" : "accepted", drop_reason: reason
       )
-      publish(inbox, address, parsed, message) unless reason
+      unless reason
+        tasks = TriggerSupport.comment_on_cards(message)
+        message.update!(board_task: tasks.first) if tasks.one?
+        publish(inbox, address, parsed, message)
+      end
       message
     rescue ActiveRecord::RecordNotUnique
       nil
@@ -124,7 +128,8 @@ module EmailTriggers
         "from" => { "address" => parsed.from_address, "name" => parsed.from_name, "domain" => parsed.from_domain },
         "to" => parsed.to_addresses, "cc" => parsed.cc_addresses, "subject" => parsed.subject,
         "received_at" => message.created_at.utc.iso8601, "authenticated" => message.authenticated,
-        "has_attachments" => parsed.files.any?, "attachment_names" => parsed.files.map(&:filename)
+        "has_attachments" => parsed.files.any?, "attachment_names" => parsed.files.map(&:filename),
+        "attachments" => parsed.files.map { |file| { "name" => file.filename, "size" => file.bytesize, "content_type" => file.content_type } }
       }
     end
   end
