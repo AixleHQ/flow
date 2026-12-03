@@ -652,8 +652,9 @@ kubernetes:
   # raw sockets.
   restricted_agent_pods: <%= ENV['K8S_RESTRICTED_AGENT_PODS'] || 'false' %>
   agents_image_pull_secrets: <%= (ENV['K8S_AGENTS_IMAGE_PULL_SECRETS'] || '').split(',').map(&:strip).reject(&:empty?) %>
-  # Dedicated node group for agent session pods (the `terminal-*` pods) — a
-  # runaway agent then only starves other agents, never a platform pod.
+  # Dedicated node group for the pods the runtime starts: agent sessions (the
+  # `terminal-*` pods) and tool runs (`aixle-<hex>`) — a runaway agent or tool
+  # then only starves other agents and tools, never a platform pod.
   #
   # FORMAT: comma-separated `key=value[:Effect]` entries. `Effect` is optional
   # and defaults to NoSchedule (NoSchedule | PreferNoSchedule | NoExecute).
@@ -668,7 +669,7 @@ kubernetes:
   # EMPTY (the default) emits neither `nodeSelector` nor `tolerations` — not
   # even empty ones. Any environment without such a node group (dev, staging,
   # a cluster where the group has not been created yet) must leave it unset,
-  # otherwise every agent pod stays Pending forever.
+  # otherwise every agent and tool pod stays Pending forever.
   agents_node_pool: <%= (ENV['K8S_AGENTS_NODE_POOL'] || '').split(',').map(&:strip).reject(&:empty?) %>
   kubeconfig_path: <%= ENV['KUBECONFIG'] || File.join(ENV.fetch('HOME', '/root'), '.kube', 'config') %>
   service_account_token_path: <%= ENV['K8S_SA_TOKEN_PATH'] || '/var/run/secrets/kubernetes.io/serviceaccount/token' %>
