@@ -37,9 +37,10 @@ to a session's agent container; it is not run by hand.
 --mode machine registers the machine on its first start, when the state directory
 has no credentials yet, from AIXLE_RUNNER_URL, AIXLE_RUNNER_TOKEN and
 AIXLE_RUNNER_NAME (the machine's hostname if unset). Once it has credentials the
-three are ignored. SIGINT, SIGTERM and SIGHUP stop it: it removes the sessions'
-sidecars and containers, then unregisters the machine if --unregister-on-stop or
-AIXLE_RUNNER_UNREGISTER_ON_STOP=1 is set (the flag wins), and exits.
+three are ignored. SIGINT, SIGTERM and SIGHUP stop it. If --unregister-on-stop or
+AIXLE_RUNNER_UNREGISTER_ON_STOP=1 is set (the flag wins), it removes the sessions'
+sidecars and containers, unregisters the machine and exits. Otherwise it only
+exits: the sessions' containers keep running, and the next start serves them again.
 
 service install copies this binary to /var/lib/aixle-runner/bin/aixle-runner,
 owned by the service's own user, and the service runs that copy. The runner
