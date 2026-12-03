@@ -4,15 +4,18 @@ A flag is declared in `config/feature_flags.yml` and read with `Feature.enabled?
 comes from the first layer that is set:
 
 ```
-ENV (FEATURE_<KEY>, or the flag's own env: variable) > company override > global value > declared default
+ENV (FEATURE_<KEY>, or the flag's own env: variable) > project override > company override > global value > declared default
 ```
 
-`Feature.explain` returns the value with the layer that decided it and the ENV variable that
+The project layer exists only for a flag declared `scope: project`. A project's override wins over its
+company's override, whether it turns the flag on or off. A read with no project skips that layer.
+
+`Feature.explain` returns the value (`source`: `:env`, `:project`, `:company`, `:global` or `:default`) with the layer that decided it and the ENV variable that
 locks it (`FeatureFlags::Resolution`).
 
 Flags are platform-only. Super admins change them on `/admin/feature_flags`, and every change
 goes through `FeatureFlags::Admin` with a required reason and one `Audit` row. Company admins
-never see them.
+never see them, and neither do project admins. Nothing outside `/admin` reads or writes an override.
 
 ## Declaring a flag
 
@@ -25,7 +28,7 @@ board_ai_summary:
   description: AI summary panel on the board task drawer.
   owner: "@AixleHQ/board"
   kind: release            # release | ops
-  scope: company           # company | global
+  scope: company           # company | project | global
   default: false
   client: true             # optional: the frontend reads it
   remove_by: 2027-01-31    # required for kind: release
@@ -39,7 +42,9 @@ A release flag whose `remove_by` has passed gets a "past remove-by" badge on
 ### Ruby
 
 ```ruby
-if Feature.enabled?(:board_ai_summary, company: current_company)
+if Feature.enabled?(:board_ai_summary, company: current_company)          # company or global scope
+if Feature.enabled?(:board_ai_summary, project: current_project)          # project scope
+if Feature.enabled?(:board_ai_summary, company: company, project: nil)    # project scope, no project
 ```
 
 Keep the key a literal symbol: it is the one thing to search for when the flag is removed. An
@@ -61,7 +66,8 @@ end
 
 The check is prepended, so it runs ahead of authentication and authorization and a company
 without the flag gets the same `404` whatever the user's role. A company-scoped flag is read for
-`current_company` when a user is signed in. Without a session (an anonymous visitor, or a
+`current_company` when a user is signed in. A project-scoped flag is read for `current_project`
+on a project page (any controller that has one) and with `project: nil` anywhere else. Without a session (an anonymous visitor, or a
 token-authenticated controller) it is read at its global value (`Feature.enabled?(key, company:
 nil)`), so the gate fails closed: with the flag off globally the request gets `404`, not the
 sign-in redirect. A global flag is read for every request. The gate reads `Feature` directly, not
@@ -71,7 +77,9 @@ changes what the action does rather than whether it exists.
 ### Frontend
 
 Declare the flag `client: true`; that is the only step. `FeaturesResource` sends every client
-flag, as the current company resolves it, in the `features` shared prop, and Typelizer turns its
+flag, as the current company resolves it, in the `features` shared prop. On a project page
+(`Web::Company::Projects::ApplicationController`) it passes the current project too, so a
+project-scoped flag answers for that project; on any other page it skips the project layer, and Typelizer turns its
 attributes into the generated `Features` type (`app/frontend/types/generated/Features.ts`).
 Commit the regenerated file with the registry change. Read the flag by its camelized key:
 
@@ -86,15 +94,24 @@ true` flags reach the browser, and the server still decides every write.
 
 - **`company`**: the call passes `company:`. `nil` is legal (no company context) and skips the
   override layer. A super admin can set an override per company.
-- **`global`**: the call passes no `company:`. There are no overrides.
+- **`project`**: the flag takes project overrides and company overrides. The call passes
+  `project:`; `nil` is legal (a company-level page, a job without a project) and skips the project
+  layer. `company:` defaults to the project's company; pass it with `project: nil` to still read
+  that company's override. A super admin can set an override per project on `/admin/feature_flags`,
+  with the same required reason and one `Audit` row (associated with the project).
+- **`global`**: the call passes no `company:` and no `project:`. There are no overrides.
 
-Either mistake raises `ArgumentError`. `FeatureFlags::UNSET` is what tells a forgotten
-`company:` apart from `company: nil`.
+Any other combination (a missing `company:` or `project:`, or one the scope does not take) raises
+`ArgumentError`. `FeatureFlags::UNSET` is what tells a forgotten argument apart from `nil`.
+
+Existing flags keep their scope. A flag becomes project-scoped only by changing its `scope:` to
+`project` in `config/feature_flags.yml` and passing the project in every read of it.
 
 ## Runtime values
 
 One `feature_flags` row per flag holds the global value (`NULL` is "use the default"), and
-`feature_flag_overrides` holds the per-company exceptions. A row is created the first time an
+`feature_flag_overrides` holds the per-company exceptions and `feature_flag_project_overrides`
+the per-project ones. A row is created the first time an
 admin changes the flag.
 
 `FeatureFlags.snapshot` reads all of them through `Rails.cache` (the shared Redis) with a
@@ -104,9 +121,10 @@ memoised. An admin write deletes the cache key once its transaction commits
 (`FeatureFlags.changed!`), so every process sees the change on its next request; the TTL only
 covers a delete that never reached Redis. With Redis down, the cache store reads the database.
 
-Rollout, from `/admin/feature_flags` with no deploy: an override on for our own company, then
-for pilot companies, then global on. "Turn off everywhere" sets global off and removes every
-override in one write; the removed overrides are kept in its audit.
+Rollout, from `/admin/feature_flags` with no deploy: an override on for one project of our own
+company (a project flag), then for our own company, then for pilot companies, then global on.
+"Turn off everywhere" sets global off and removes every company and project override in one
+write; the removed overrides are kept in its audit (`overrides` and `project_overrides`).
 
 ## Setting a flag through ENV
 
@@ -134,7 +152,8 @@ See [reference/configuration.md](../reference/configuration.md).
 
 ```ruby
 with_feature(:external_runners, true) { ... }                                # global value
-with_feature(:external_runners, false, company: company) { ... }             # one override
+with_feature(:external_runners, false, company: company) { ... }             # one company override
+with_feature(:a_project_flag, true, project: project) { ... }                # one project override
 stub_feature_env(:coder_reap, "off") { ... }                                 # FEATURE_CODER_REAP
 stub_feature_env(:coder_reap, "off", variable: "CODER_REAP_ENABLED") { ... } # the flag's env:
 ```
@@ -142,8 +161,9 @@ stub_feature_env(:coder_reap, "off", variable: "CODER_REAP_ENABLED") { ... } # t
 - **Values are rows.** `with_feature` writes the row inside the test's transaction, which rolls
   back on its own, and clears the `Current` memo. The test cache is a null store, so every read
   goes to the database.
-- **Facade-level and web tests use the real flags.** Both scopes are among them:
-  `external_runners` is company-scoped, `coder_reap` is global and has its own `env:` variable.
+- **Facade-level and web tests use the real flags.** `external_runners` is company-scoped,
+  `coder_reap` is global and has its own `env:` variable. No shipped flag is project-scoped yet: a
+  test of that scope stubs `FeatureFlags.registry` with an in-memory `Registry` that declares one.
 - **ENV locks are simulated with `stub_feature_env`.** It goes through `FeatureFlags.with(env:)`,
   the one test seam: fiber-local, undone when the block ends. `config/settings/test.yml` keeps
   the real environment's variables out of the suite.

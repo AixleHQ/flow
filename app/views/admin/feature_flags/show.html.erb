@@ -24,7 +24,7 @@
   <% if locked %>
     <div class="flag-locked" role="status">
       Locked by <code><%= row.env_variable %></code>: it is <strong><%= feature_flag_audit_value(row.env_value) %></strong>
-      in every process<%= " for every company, whatever its override" if definition.company_scoped? %>.
+      in every process<%= " for every company#{' and project' if definition.project_scoped?}, whatever its override" if definition.company_scoped? %>.
       Change the variable and restart to change it; nothing on this page can.
     </div>
   <% end %>
@@ -39,13 +39,19 @@
           <tr class="<%= 'flag-winner' if row.resolution.source == source %>">
             <td><%= label %></td>
             <td><%= feature_flag_value(value) %></td>
-            <td><%= "decides it#{' for companies without an override' if definition.company_scoped?}" if row.resolution.source == source %></td>
+            <td><%= "decides it#{" for #{definition.project_scoped? ? 'companies and projects' : 'companies'} without an override" if definition.company_scoped?}" if row.resolution.source == source %></td>
           </tr>
         <% end %>
       </tbody>
     </table>
     <% if definition.company_scoped? %>
-      <p class="flag-muted">A company override beats the global value and the default<%= ", but not ENV" if locked %>.</p>
+      <p class="flag-muted">
+        <% if definition.project_scoped? %>
+          A project override beats its company's override, which beats the global value and the default<%= ", but neither beats ENV" if locked %>.
+        <% else %>
+          A company override beats the global value and the default<%= ", but not ENV" if locked %>.
+        <% end %>
+      </p>
     <% end %>
   </section>
 
@@ -76,7 +82,7 @@
   <section class="flag-section flag-section--danger">
     <h2>Turn off everywhere</h2>
     <p class="flag-muted">
-      Sets the global value off<%= " and deletes every company override, so no company keeps it on" if definition.company_scoped? %>.
+      Sets the global value off<%= " and deletes every company#{' and project' if definition.project_scoped?} override, so no #{definition.project_scoped? ? 'company or project' : 'company'} keeps it on" if definition.company_scoped? %>.
       The previous values are kept in the audit below.
     </p>
     <%= form_with url: turn_off_everywhere_admin_feature_flag_path(definition.key), method: :post, local: true,
@@ -147,7 +153,7 @@
             <thead><tr><th>Company</th><th>Gets</th><th>Decided by</th></tr></thead>
             <tbody>
               <% @company_matches.each do |company| %>
-                <% resolution = @overview.resolver.resolve(definition.key, company: company) %>
+                <% resolution = definition.project_scoped? ? @overview.resolver.resolve(definition.key, company: company, project: nil) : @overview.resolver.resolve(definition.key, company: company) %>
                 <tr>
                   <td><%= link_to company.name, admin_company_path(company) %></td>
                   <td><%= feature_flag_value(resolution.value) %></td>
@@ -184,11 +190,104 @@
     </section>
   <% end %>
 
+  <% if definition.project_scoped? %>
+    <section class="flag-section">
+      <h2>Project overrides</h2>
+      <% if @project_overrides.any? %>
+        <table>
+          <thead>
+            <tr><th>Project</th><th>Company</th><th>Value</th><th>Reason</th><th>Set by</th><th>When</th><th></th></tr>
+          </thead>
+          <tbody>
+            <% @project_overrides.each do |override| %>
+              <tr>
+                <td><%= override.project.name %></td>
+                <td><%= link_to override.project.company.name, admin_company_path(override.project.company) %></td>
+                <td>
+                  <%= feature_flag_value(override.enabled) %>
+                  <% if locked %><%= feature_flag_badge("shadowed by #{row.env_variable}", "warning") %><% end %>
+                </td>
+                <td><%= override.reason %></td>
+                <td><%= override.created_by&.email || "—" %></td>
+                <td><%= l(override.updated_at, format: :short) %></td>
+                <td>
+                  <%= form_with url: admin_feature_flag_project_override_path(definition.key, override.project_id), method: :delete, local: true,
+                                class: "flag-inline-form", data: { turbo_confirm: "Remove the override for #{override.project.name}?" } do %>
+                    <fieldset <%= "disabled" if locked %> class="flag-inline-form">
+                      <%= label_tag "remove_project_reason_#{override.project_id}", "Reason", class: "flag-muted" %>
+                      <%= text_field_tag :reason, nil, id: "remove_project_reason_#{override.project_id}", required: true %>
+                      <%= submit_tag "Remove", class: "button button--danger", name: nil %>
+                    </fieldset>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% else %>
+        <p class="flag-muted">No project is an exception.</p>
+      <% end %>
+    </section>
+
+    <section class="flag-section">
+      <h2>Check a project, or add an override</h2>
+      <%= form_with url: admin_feature_flag_path(definition.key), method: :get, local: true, class: "flag-form" do %>
+        <div class="flag-reason">
+          <%= label_tag :project_query, "Project name" %>
+          <%= search_field_tag :project_query, @project_query %>
+        </div>
+        <%= submit_tag "Find", class: "button", name: nil %>
+      <% end %>
+
+      <% if @project_query.present? %>
+        <% if @project_matches.any? %>
+          <table>
+            <thead><tr><th>Project</th><th>Company</th><th>Gets</th><th>Decided by</th></tr></thead>
+            <tbody>
+              <% @project_matches.each do |project| %>
+                <% resolution = @overview.resolver.resolve(definition.key, project: project) %>
+                <tr>
+                  <td><%= project.name %></td>
+                  <td><%= link_to project.company.name, admin_company_path(project.company) %></td>
+                  <td><%= feature_flag_value(resolution.value) %></td>
+                  <td><%= feature_flag_source(resolution.source) %><%= " (#{resolution.env_var})" if resolution.source == :env %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+
+          <%= form_with url: admin_feature_flag_project_overrides_path(definition.key), method: :post, local: true do %>
+            <fieldset <%= "disabled" if locked %>>
+              <div class="flag-form">
+                <div>
+                  <%= label_tag :project_id, "Project" %>
+                  <%= select_tag :project_id, options_for_select(@project_matches.map { |project| [ "#{project.name} (#{project.company.name})", project.id ] }), required: true %>
+                </div>
+                <fieldset>
+                  <legend class="flag-muted">Value</legend>
+                  <span><%= radio_button_tag :value, "on", true, id: "project_override_on" %> <%= label_tag :project_override_on, "On" %></span>
+                  <span><%= radio_button_tag :value, "off", false, id: "project_override_off" %> <%= label_tag :project_override_off, "Off" %></span>
+                </fieldset>
+                <div class="flag-reason">
+                  <%= label_tag :project_override_reason, "Reason" %>
+                  <%= text_field_tag :reason, nil, id: "project_override_reason", required: true %>
+                </div>
+                <%= submit_tag "Add project override", class: "button", name: nil %>
+              </div>
+            </fieldset>
+          <% end %>
+        <% else %>
+          <p class="flag-muted">No project matches “<%= @project_query %>”.</p>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+
   <section class="flag-section">
     <h2>History</h2>
     <% if @audits.any? %>
       <table>
-        <thead><tr><th>When</th><th>Who</th><th>Change</th><th>Company</th><th>Reason</th></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>Change</th><th>Company or project</th><th>Reason</th></tr></thead>
         <tbody>
           <% @audits.each do |audit| %>
             <% changes = audit.audited_changes || {} %>
@@ -202,6 +301,10 @@
                 <% if changes["overrides"].present? %>
                   <br><span class="flag-muted">removed overrides:
                     <%= changes["overrides"].map { |o| "#{o['company'] || "company #{o['company_id']}"} #{feature_flag_audit_value(o['enabled'])}" }.join(", ") %></span>
+                <% end %>
+                <% if changes["project_overrides"].present? %>
+                  <br><span class="flag-muted">removed project overrides:
+                    <%= changes["project_overrides"].map { |o| "#{o['project'] || "project #{o['project_id']}"} #{feature_flag_audit_value(o['enabled'])}" }.join(", ") %></span>
                 <% end %>
               </td>
               <td><%= audit.associated.try(:name) || "—" %></td>

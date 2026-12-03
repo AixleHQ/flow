@@ -35,6 +35,10 @@ class Admin::FeatureFlagsTest < ActionDispatch::IntegrationTest
       assert_redirected_to admin_login_path
       delete admin_feature_flag_override_path(:external_runners, @company.id), params: { reason: "x" }
       assert_redirected_to admin_login_path
+      post admin_feature_flag_project_overrides_path(:external_runners), params: { project_id: 1, value: "off", reason: "x" }
+      assert_redirected_to admin_login_path
+      delete admin_feature_flag_project_override_path(:external_runners, 1), params: { reason: "x" }
+      assert_redirected_to admin_login_path
     end
 
     assert_nil flag(:coder_reap).enabled
@@ -250,5 +254,62 @@ class Admin::FeatureFlagsTest < ActionDispatch::IntegrationTest
     assert_redirected_to admin_feature_flag_path(:coder_reap)
     assert_equal false, flag(:coder_reap).enabled # rubocop:disable Minitest/RefuteFalse
     assert_equal [ false, :global ], FeatureFlags::Overview.new.row(:coder_reap).resolution.then { |r| [ r.value, r.source ] }
+  end
+
+  def with_project_flag
+    registry = FeatureFlags::Registry.new(
+      { "board_ai_summary" => { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
+                                "scope" => "project", "default" => false, "remove_by" => Date.new(2027, 1, 31) } },
+      source: "test registry"
+    )
+    FeatureFlags.stubs(:registry).returns(registry)
+    yield
+  end
+
+  test "a project override is added and removed with a reason, and shown with the project's company" do
+    sign_in_as(@admin)
+    project = create(:project, company: @company, name: "Pilot board")
+
+    with_project_flag do
+      get admin_feature_flag_path(:board_ai_summary), params: { project_query: "pilot" }
+      assert_response :success
+      assert_includes response.body, "No project is an exception."
+      assert_select "select#project_id option", text: "Pilot board (Northwind)"
+
+      post admin_feature_flag_project_overrides_path(:board_ai_summary),
+           params: { project_id: project.id, value: "on", reason: "try it on one project" }
+      assert_redirected_to admin_feature_flag_path(:board_ai_summary)
+      assert_equal [ true ], FeatureFlagProjectOverride.where(project: project).pluck(:enabled)
+      assert_equal "feature_flag.project_override_set", Audit.order(:id).last.action
+
+      follow_redirect!
+      assert_includes response.body, "try it on one project"
+
+      delete admin_feature_flag_project_override_path(:board_ai_summary, project.id), params: { reason: "done" }
+      assert_redirected_to admin_feature_flag_path(:board_ai_summary)
+      assert_empty FeatureFlagProjectOverride.all
+      assert_equal "feature_flag.project_override_removed", Audit.order(:id).last.action
+    end
+  end
+
+  test "a project override without a reason, or on a flag that does not take them, is refused" do
+    sign_in_as(@admin)
+    project = create(:project, company: @company)
+
+    with_project_flag do
+      post admin_feature_flag_project_overrides_path(:board_ai_summary), params: { project_id: project.id, value: "on", reason: " " }
+      assert_equal "A reason is required", flash[:alert]
+    end
+
+    post admin_feature_flag_project_overrides_path(:external_runners), params: { project_id: project.id, value: "on", reason: "x" }
+    assert_match "does not take project overrides", flash[:alert]
+    assert_equal [ 0, 0 ], [ FeatureFlagProjectOverride.count, Audit.count ]
+  end
+
+  test "a flag that is not project-scoped has no project override section" do
+    sign_in_as(@admin)
+
+    get admin_feature_flag_path(:external_runners)
+    assert_select "h2", text: "Project overrides", count: 0
   end
 end

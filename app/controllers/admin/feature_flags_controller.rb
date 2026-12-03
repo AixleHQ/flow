@@ -7,6 +7,7 @@ module Admin
   # flags have no row.
   class FeatureFlagsController < Admin::ApplicationController
     COMPANY_MATCHES = 20
+    PROJECT_MATCHES = 20
 
     before_action :set_definition, only: %i[show update turn_off_everywhere]
 
@@ -29,6 +30,13 @@ module Admin
       @audits = flag ? Audit.where(auditable: flag).includes(:user, :associated).order(id: :desc) : Audit.none
       @company_query = params[:company_query].to_s.strip
       @company_matches = matching_companies(@company_query)
+      @project_overrides = if flag
+                             flag.project_overrides.includes({ project: :company }, :created_by).order(updated_at: :desc)
+                           else
+                             FeatureFlagProjectOverride.none
+                           end
+      @project_query = params[:project_query].to_s.strip
+      @project_matches = matching_projects(@project_query)
 
       render layout: "administrate/application"
     end
@@ -58,6 +66,13 @@ module Admin
     end
 
     def write_context = { actor: true_user, reason: params[:reason], request: request }
+
+    def matching_projects(query)
+      return Project.none if query.empty?
+
+      Project.where("projects.name ILIKE :q", q: "%#{Project.sanitize_sql_like(query)}%")
+             .includes(:company).order(:name).limit(PROJECT_MATCHES)
+    end
 
     def matching_companies(query)
       return Company.none if query.empty?

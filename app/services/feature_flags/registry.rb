@@ -7,7 +7,7 @@ module FeatureFlags
   class Registry
     KEY_FORMAT = /\A[a-z][a-z0-9_]*\z/
     KINDS = %w[release ops].freeze
-    SCOPES = %w[company global].freeze
+    SCOPES = %w[company project global].freeze
     REQUIRED = %w[description owner kind scope default].freeze
     OPTIONAL = %w[client introduced remove_by env].freeze
     # `env:` names one more variable that locks the flag (EnvSource).
@@ -18,7 +18,9 @@ module FeatureFlags
       def env_var = "#{EnvSource::PREFIX}#{key.to_s.upcase}"
       # Every variable that can lock the flag, FEATURE_<KEY> first.
       def env_vars = [ env_var, env ].compact
-      def company_scoped? = scope == :company
+      # Takes `company:`; a project flag takes it too, and `project:` as well.
+      def company_scoped? = %i[company project].include?(scope)
+      def project_scoped? = scope == :project
       def global? = scope == :global
       def release? = kind == :release
       def client? = client

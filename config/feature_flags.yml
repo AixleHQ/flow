@@ -8,7 +8,9 @@
 #     description: AI summary panel on the board task drawer.   # required
 #     owner: "@AixleHQ/board"                                    # required
 #     kind: release                                              # required: release | ops
-#     scope: company                                             # required: company | global
+#     scope: company                                             # required: company | project | global
+#                                       # project: takes project overrides (and company overrides);
+#                                       # every read passes project: (nil when there is none)
 #     default: false                                             # required: true | false
 #     client: true                                               # optional, default false
 #                                       # sent to the browser in the `features` prop; FeaturesResource
