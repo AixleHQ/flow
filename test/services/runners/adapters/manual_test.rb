@@ -3,10 +3,10 @@
 require "test_helper"
 
 class Runners::Adapters::ManualTest < ActiveSupport::TestCase
-  test "the registry hands out the adapter of a type, offers the released ones, and refuses the types that have none yet" do
+  test "the registry hands out the adapter of a type, offers the ones that have one, and refuses the types that have none yet" do
     assert_instance_of Runners::Adapters::Manual, Runners::Adapter.for(build(:runner, :manual))
     assert_instance_of Runners::Adapters::Coder, Runners::Adapter.for(build(:runner, :coder)), "a session resolves coder as it does manual"
-    assert_equal %w[manual], Runners::Adapter.available_types
+    assert_equal %w[manual coder], Runners::Adapter.available_types
 
     error = assert_raises(Runners::Adapter::UnavailableType) { Runners::Adapter.for_type("kubernetes") }
     assert_match(/not available yet/, error.message)

@@ -357,4 +357,4 @@ from each other. Verified against the product as of 2026-08.
 | Human approval | A waiting step shows **Approve & continue** |
 | Live terminal | A running step embeds the agent's terminal; before the container is ready it reads **Session starting…**, then **Connecting to terminal…**; while the session ends it reads **Session finishing…** |
 | Profile | Tabs **Account**, **Usage**, **MCP** — the last is personal access for agents run outside Aixle |
-| Docs | The operator documentation portal at `/docs`, reachable from the public site (**Documentation**); there is no docs item in the app sidebar |
+| Docs | The operator documentation portal at `/docs`, reachable from the public site header (**Docs**), the app footer (**Docs**, next to the legal links) and the **Library** group of the All Projects sidebar (**Docs**); both in-app links open it in a new tab |

@@ -56,6 +56,28 @@ class ContextBuilders::WorkflowContextTest < ActiveSupport::TestCase
     assert_includes section.content, "Link to this message: #{url}"
   end
 
+  test "a step with the chat tools is told how to answer in the thread and read it" do
+    @workflow_run.update!(shared_context: { "chat" => { "provider" => "teams", "text" => "deploy staging" } })
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, step_run: @step_run)
+    %w[chat_post_message chat_read_thread].each { |name| session.tools << Tool.shadow_for(Tools::Registry.fetch(name)) }
+
+    section = ContextBuilders::WorkflowContext.new(session).build.find { |s| s.tag == "trigger-message" }
+
+    assert_includes section.content, "Answer in that thread with `chat_post_message` (Markdown `text`; `adaptive_card` for rich layout)."
+    assert_includes section.content, "`chat_read_thread` reads the rest of the conversation."
+  end
+
+  test "a step without chat_post_message is told nothing it writes reaches the thread" do
+    @workflow_run.update!(shared_context: { "chat" => { "provider" => "slack", "text" => "deploy staging" } })
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, step_run: @step_run)
+
+    section = ContextBuilders::WorkflowContext.new(session).build.find { |s| s.tag == "trigger-message" }
+
+    assert_includes section.content, "This step has no `chat_post_message` tool: nothing it writes reaches the thread."
+    assert_not_includes section.content, "Answer in that thread"
+    assert_not_includes section.content, "chat_read_thread"
+  end
+
   test "a button click tells the agent what was clicked, by whom, and which run posted the button" do
     @workflow_run.update!(shared_context: { "chat" => {
       "provider" => "slack", "actor" => { "id" => "U1" }, "aixle_user_id" => @user.id,

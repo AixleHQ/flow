@@ -19,9 +19,10 @@ have.
 | `kiro_cli`        | AWS          | `aixle/kiro-cli`        | AWS Kiro CLI, run on its V3 engine. Metered in credits, not tokens.     |
 | `copilot_cli`     | GitHub       | `aixle/copilot-cli`     | GitHub Copilot CLI; one Copilot plan, models from several vendors.     |
 
-All eight images are built locally with `make build-agents` and used by
-the platform when starting a step's container; a deployed environment
-pulls them from its registry instead (`AGENT_IMAGE_PREFIX`,
+Locally the platform starts a step's container from these images:
+`make setup` and `make pull-agents` pull the ones a release published and
+tag them with these names, and `make build-agents` builds them from the
+checkout. A deployed environment pulls them from its registry instead (`AGENT_IMAGE_PREFIX`,
 `AGENT_IMAGE_TAG`). Each runtime has an adapter under
 `app/services/agents/` (`*_adapter.rb`) that knows how to launch the
 CLI, feed it the assembled context, wire up MCP servers, and record

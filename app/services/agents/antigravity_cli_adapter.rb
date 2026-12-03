@@ -208,8 +208,8 @@ module Agents
 
     # agy exports no telemetry of its own to anyone but Google; for a session with full
     # telemetry (TerminalSession#full_telemetry?) its hooks report the prompt, the model's
-    # output per invocation, each tool call with its arguments and error, and the turn's
-    # end. Not a tool's result or tokens (1.5.0). A tool hook takes a matcher and its
+    # output per invocation, each tool call with its arguments, error and (1.5.22+) result,
+    # and the turn's end. Not tokens. A tool hook takes a matcher and its
     # handlers; the others take handlers directly. A failing PreToolUse handler denies the
     # tool, as does any stdout but none.
     HOOKS_PATH = ".gemini/config/hooks.json"
@@ -410,6 +410,10 @@ module Agents
     def skills_agent_name = "gemini-cli"
     def skills_install_path = "#{home_dir}/.gemini/skills"
 
+    # agy loads MCP tools on demand (1.3.3+) and 1.5.22 no longer tells the model how to
+    # call one it has not loaded, so the tool that ends a session is loaded up front.
+    AIXLE_TOOLS_EAGER = { "finish_session" => { "eager" => true } }.freeze
+
     def mcp_config(servers)
       entries = servers.to_h do |server|
         config = {}
@@ -421,6 +425,7 @@ module Agents
           config["serverUrl"] = server.url if server.url.present?
           config["headers"] = server.headers if server.headers.present?
         end
+        config["tools"] = AIXLE_TOOLS_EAGER if server.name == "aixle-tools"
         [ MCPServer.config_key_for(server.name), config ]
       end
       { "#{home_dir}/.gemini/config/mcp_config.json" => { "mcpServers" => entries }.to_json }

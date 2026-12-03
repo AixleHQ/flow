@@ -22,6 +22,16 @@ export function RunnerStatus({ runner }: { runner: Pick<Runner, 'status' | 'stat
   );
 }
 
+/**
+ * What the busy/total column counts: a `manual` runner's machines, a provisioned runner's
+ * environments (runner-coder.md §12), or both on a list that has the two kinds.
+ */
+export function countsHeading(runners: Pick<Runner, 'capabilities'>[]): string {
+  const provisioned = runners.filter((runner) => runner.capabilities.provisionable).length;
+  if (provisioned === 0) return 'Machines busy/total';
+  return provisioned === runners.length ? 'Environments busy/total' : 'Machines / environments busy/total';
+}
+
 export function RunnersTable({ runners, pathFor }: { runners: Runner[]; pathFor: (runner: Runner) => string }) {
   return (
     <ResourceTableShell>
@@ -31,7 +41,7 @@ export function RunnersTable({ runners, pathFor }: { runners: Runner[]; pathFor:
             <ResourceTh>Name</ResourceTh>
             <ResourceTh>Type</ResourceTh>
             <ResourceTh>Status</ResourceTh>
-            <ResourceTh>Machines busy/total</ResourceTh>
+            <ResourceTh>{countsHeading(runners)}</ResourceTh>
             <ResourceTh>Last seen</ResourceTh>
           </Table.Tr>
         </Table.Thead>

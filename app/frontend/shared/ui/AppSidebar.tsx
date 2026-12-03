@@ -4,6 +4,7 @@ import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import {
   IconAlertTriangle,
   IconBolt,
+  IconBook,
   IconChartBar,
   IconCheck,
   IconCheckbox,
@@ -21,6 +22,7 @@ import {
   IconPlug,
   IconPlugConnected,
   IconRobot,
+  IconRoute,
   IconServer,
   IconSettings,
   IconTemplate,
@@ -35,15 +37,16 @@ import {
   IconUsersGroup,
   IconWand,
 } from '@tabler/icons-react';
-import { Fragment, useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { Membership } from '@/types/generated';
+import type { CurrentUser, Membership } from '@/types/generated';
 
 import { CreateProjectModal } from 'shared/components/CreateProjectModal';
 import { FeedbackModal } from 'shared/components/FeedbackModal';
 import { getInitials } from 'shared/lib/getInitials';
 import { useCompanySlug } from 'shared/lib/hooks/useCompanySlug';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
+import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
   companyAnalyticsPath,
@@ -76,6 +79,7 @@ import {
   companySessionsPath,
   companyWorkflowCatalogIndexPath,
   dashboardPath,
+  docsPath,
   profilePath,
   templatesPath,
 } from 'shared/routes';
@@ -120,6 +124,10 @@ interface NavItem {
   icon: React.ReactNode;
   path: string;
   adminOnly?: boolean;
+  /** The product tour's anchor (`data-tour`). */
+  tourId?: string;
+  // Opens in a new tab as a plain anchor: an Inertia <Link> intercepts the click and visits in place.
+  external?: boolean;
 }
 
 interface NavGroup {
@@ -202,8 +210,9 @@ const buildCompanyNavGroups = (): NavGroup[] => [
   {
     label: 'Library',
     items: [
-      { label: 'Templates', icon: <IconTemplate size={18} />, path: templatesPath() },
+      { label: 'Templates', icon: <IconTemplate size={18} />, path: templatesPath(), tourId: 'nav-templates' },
       { label: 'Workflow Catalog', icon: <IconGitMerge size={18} />, path: companyWorkflowCatalogIndexPath() },
+      { label: 'Docs', icon: <IconBook size={18} />, path: docsPath(), external: true },
     ],
   },
   {
@@ -271,6 +280,7 @@ function AgentSetupNudge({ collapsed }: { collapsed: boolean }) {
           href={profilePath()}
           aria-label={label}
           className={classes.agentNudgeCollapsed}
+          data-tour="agent-nudge"
         >
           <IconAlertTriangle size={16} />
         </UnstyledButton>
@@ -279,7 +289,7 @@ function AgentSetupNudge({ collapsed }: { collapsed: boolean }) {
   }
 
   return (
-    <UnstyledButton component={Link} href={profilePath()} className={classes.agentNudge}>
+    <UnstyledButton component={Link} href={profilePath()} className={classes.agentNudge} data-tour="agent-nudge">
       <IconAlertTriangle size={15} className={classes.agentNudgeIcon} />
       <span className={classes.agentNudgeText}>{label}</span>
     </UnstyledButton>
@@ -288,12 +298,16 @@ function AgentSetupNudge({ collapsed }: { collapsed: boolean }) {
 
 // ─── AI Builder sidebar banner (AC11) ────────────────────────────────────────
 
+const AI_BUILDER_NEEDS_AGENT = 'Connect an agent first';
+
 interface AiBannerProps {
   collapsed: boolean;
   projectId?: string | null;
+  /** AI Builder runs on the member's own agent, so it waits until one is connected. */
+  needsAgent: boolean;
 }
 
-function AiBanner({ collapsed, projectId }: AiBannerProps) {
+function AiBanner({ collapsed, projectId, needsAgent }: AiBannerProps) {
   // The builder is project-scoped (its sessions, assets and tools all hang off a
   // project), so there is no company-level builder route to send a project-less
   // visitor to — company context routes to the project list to pick one first.
@@ -304,8 +318,17 @@ function AiBanner({ collapsed, projectId }: AiBannerProps) {
   if (collapsed) {
     return (
       <div className={classes.aiBannerCollapsed}>
-        <Tooltip label="AI Builder" position="right" withArrow>
-          <UnstyledButton onClick={handleClick} aria-label="AI Builder" className={classes.aiBannerIcon}>
+        <Tooltip
+          label={needsAgent ? `AI Builder: ${AI_BUILDER_NEEDS_AGENT.toLowerCase()}` : 'AI Builder'}
+          position="right"
+          withArrow
+        >
+          <UnstyledButton
+            onClick={handleClick}
+            aria-label="AI Builder"
+            className={classes.aiBannerIcon}
+            disabled={needsAgent}
+          >
             <IconWand size={16} />
           </UnstyledButton>
         </Tooltip>
@@ -316,11 +339,13 @@ function AiBanner({ collapsed, projectId }: AiBannerProps) {
   return (
     <div className={classes.aiBanner}>
       <div className={classes.aiBannerCard}>
-        <button type="button" onClick={handleClick} className={classes.aiBannerCta}>
+        <button type="button" onClick={handleClick} className={classes.aiBannerCta} disabled={needsAgent}>
           <IconSparkles size={13} />
           <span>Build with AI</span>
         </button>
-        <div className={classes.aiBannerCap}>Tasks, boards, and workflows — from one prompt.</div>
+        <div className={classes.aiBannerCap}>
+          {needsAgent ? AI_BUILDER_NEEDS_AGENT : 'Tasks, boards, and workflows — from one prompt.'}
+        </div>
       </div>
     </div>
   );
@@ -372,18 +397,23 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
             )}
             {!groupCollapsed &&
               visibleItems.map((item, itemIdx) => {
-                const isActive = currentPath === item.path || currentPath.startsWith(item.path + '/');
+                const isActive =
+                  !item.external && (currentPath === item.path || currentPath.startsWith(item.path + '/'));
                 const isOverview = groupIdx === 0 && itemIdx === 0 && !group.label;
+                const LinkEl = item.external ? 'a' : Link;
+                const newTabProps = item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
                 if (collapsed) {
                   const iconEl = <span className={classes.navItemIconCollapsed}>{item.icon}</span>;
                   return (
                     <Tooltip key={item.path} label={item.label} position="right" withArrow>
-                      <Link
+                      <LinkEl
                         href={item.path}
+                        {...newTabProps}
                         onClick={onNavigate}
                         aria-label={item.label}
                         aria-current={isActive ? 'page' : undefined}
+                        data-tour={item.tourId}
                         className={[
                           isOverview ? classes.navOverview : classes.navItem,
                           isOverview ? classes.navOverviewCollapsed : classes.navItemCollapsed,
@@ -391,17 +421,19 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
                         ].join(' ')}
                       >
                         {iconEl}
-                      </Link>
+                      </LinkEl>
                     </Tooltip>
                   );
                 }
 
                 return (
-                  <Link
+                  <LinkEl
                     key={item.path}
                     href={item.path}
+                    {...newTabProps}
                     onClick={onNavigate}
                     aria-current={isActive ? 'page' : undefined}
+                    data-tour={item.tourId}
                     className={[
                       isOverview ? classes.navOverview : classes.navItem,
                       isActive ? (isOverview ? classes.navOverviewActive : classes.navItemActive) : '',
@@ -409,7 +441,7 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
                   >
                     <span className={classes.navItemIcon}>{item.icon}</span>
                     <span className={classes.navItemLabel}>{item.label}</span>
-                  </Link>
+                  </LinkEl>
                 );
               })}
           </Fragment>
@@ -649,14 +681,31 @@ function SidebarWorkspaceSwitcher({
 
 // ─── SidebarUserFooter ────────────────────────────────────────────────────────
 
+// Tour B (a viewer's) runs nothing, so nothing can block it. Tour A installs the
+// Hello Flow template and runs it with the member's own agent.
+function productTourBlocker(tour: NonNullable<CurrentUser['productTour']>, connectedAgents: number): string | null {
+  if (tour.variant === 'b') return null;
+  if (!tour.helloFlowAvailable) return 'The starter template is not available here';
+  if (connectedAgents === 0) return 'Connect an agent first';
+  return null;
+}
+
 interface SidebarUserFooterProps {
   userName: string;
   collapsed: boolean;
   feedbackEnabled: boolean;
   dashboardViewer: boolean;
+  /** Absent while the product tour is off; `blockedBy` says why it cannot start yet. */
+  productTour: { start: () => void; blockedBy: string | null; resumable: boolean } | null;
 }
 
-function SidebarUserFooter({ userName, collapsed, feedbackEnabled, dashboardViewer }: SidebarUserFooterProps) {
+function SidebarUserFooter({
+  userName,
+  collapsed,
+  feedbackEnabled,
+  dashboardViewer,
+  productTour,
+}: SidebarUserFooterProps) {
   const [feedbackOpened, { open: openFeedback, close: closeFeedback }] = useDisclosure(false);
 
   return (
@@ -689,6 +738,16 @@ function SidebarUserFooter({ userName, collapsed, feedbackEnabled, dashboardView
           {feedbackEnabled && (
             <Menu.Item leftSection={<IconMessage size={16} />} onClick={openFeedback}>
               Send feedback
+            </Menu.Item>
+          )}
+          {productTour && (
+            <Menu.Item
+              leftSection={<IconRoute size={16} />}
+              onClick={productTour.start}
+              disabled={productTour.blockedBy !== null}
+            >
+              {productTour.resumable ? 'Continue product tour' : 'Start product tour'}
+              {productTour.blockedBy && <div className={classes.menuItemHint}>{productTour.blockedBy}</div>}
             </Menu.Item>
           )}
           <Menu.Divider />
@@ -745,6 +804,27 @@ function SidebarContent({
       : buildCompanyNavGroups();
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => readCollapsedGroups());
+  useEffect(() => {
+    const expandGroups = () => {
+      setCollapsedGroups(new Set());
+      writeCollapsedGroups(new Set());
+    };
+    window.addEventListener(EXPAND_SIDEBAR_EVENT, expandGroups);
+    return () => window.removeEventListener(EXPAND_SIDEBAR_EVENT, expandGroups);
+  }, []);
+
+  const productTourEnabled = useFeatureFlag('productTour');
+  const { start: startProductTour, resume: resumeProductTour, paused: pausedTour } = useProductTour();
+  const tour = currentUser?.productTour ?? null;
+  const resumable = pausedTour?.variant === tour?.variant;
+  const productTour =
+    productTourEnabled && tour
+      ? {
+          start: resumable ? resumeProductTour : () => startProductTour(tour.variant),
+          blockedBy: productTourBlocker(tour, currentUser?.configuredAgents.length ?? 0),
+          resumable,
+        }
+      : null;
   const toggleGroup = useCallback((label: string) => {
     setCollapsedGroups((prev) => {
       const next = new Set(prev);
@@ -770,7 +850,7 @@ function SidebarContent({
         onExpand={onExpand}
       />
 
-      <ScrollArea className={classes.scrollArea} type="never">
+      <ScrollArea className={classes.scrollArea} type="never" data-tour="sidebar-nav">
         <SidebarNav
           groups={navGroups}
           collapsed={collapsed}
@@ -783,7 +863,11 @@ function SidebarContent({
 
       {currentUser?.needsAgentSetup && <AgentSetupNudge collapsed={collapsed} />}
 
-      <AiBanner collapsed={collapsed} projectId={projectId} />
+      <AiBanner
+        collapsed={collapsed}
+        projectId={projectId}
+        needsAgent={(currentUser?.configuredAgents.length ?? 0) === 0}
+      />
 
       <div className={`${classes.collapseRow} ${collapsed ? classes.collapseRowCollapsed : ''}`}>
         <ColorSchemeToggle className={classes.collapseBtn} tooltipPosition={collapsed ? 'right' : 'top'} />
@@ -802,6 +886,7 @@ function SidebarContent({
           collapsed={collapsed}
           feedbackEnabled={settings?.feedbackEnabled ?? false}
           dashboardViewer={currentUser.dashboardViewer}
+          productTour={productTour}
         />
       )}
     </>
@@ -858,6 +943,11 @@ export const AppSidebar = ({
       // localStorage unavailable
     }
   }, []);
+
+  useEffect(() => {
+    window.addEventListener(EXPAND_SIDEBAR_EVENT, onExpand);
+    return () => window.removeEventListener(EXPAND_SIDEBAR_EVENT, onExpand);
+  }, [onExpand]);
 
   if (isMobile) {
     return (

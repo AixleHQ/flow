@@ -32,8 +32,8 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
 
   # == what the type is ==
 
-  test "it is provisionable and rebuildable, makes a provisioning row of its own, and observes as manual does" do
-    assert_equal({ provisionable: true, rebuildable: true }, @adapter.capabilities(@runner).to_h)
+  test "it is provisionable and not rebuildable (no Rebuild until reuse and reset exist), makes a provisioning row of its own, and observes as manual does" do
+    assert_equal({ provisionable: true, rebuildable: false }, @adapter.capabilities(@runner).to_h)
 
     attributes = @adapter.new_environment(@runner)
     assert_equal({ state: "provisioning", origin: "allocated" }, attributes.slice(:state, :origin))

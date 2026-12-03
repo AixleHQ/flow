@@ -2,7 +2,7 @@
 
 Aixle runs Antigravity CLI as a separate runtime (`antigravity_cli`); it does not replace Gemini CLI.
 
-The runtime image pins `agy` (1.5.13, `cli_version` in `config/agent_runtimes.json`) and
+The runtime image pins `agy` (1.5.22, `cli_version` in `config/agent_runtimes.json`) and
 verifies Google's published SHA-256 checksum during the build.
 
 ## Authentication
@@ -16,7 +16,7 @@ Account OAuth is fully supported here, unlike the earlier design of this doc ass
 ## Runtime contract
 
 - Interactive sessions run `agy --dangerously-skip-permissions` inside the existing container sandbox.
-- Automatic sessions run the TUI too: `agy --dangerously-skip-permissions -i "<prompt>"` (the `-i` comes from `#prompt_argument`, so nothing appended to the command can come between the flag and the prompt) submits the step's prompt and stays at the prompt afterwards, so the session ends through `finish_session`, a turn end is reminded (`TurnEndDetector`: the footer starts with `? for shortcuts` at rest and `esc to cancel` while a turn runs) and the live terminal shows the conversation. A turn that left a command running in the background is not a turn end: agy resumes it when the command ends.
+- Automatic sessions run the TUI too: `agy --dangerously-skip-permissions -i "<prompt>"` (the `-i` comes from `#prompt_argument`, so nothing appended to the command can come between the flag and the prompt) submits the step's prompt and stays at the prompt afterwards, so the session ends through `finish_session` (agy loads MCP tools on demand, so `mcp_config.json` marks that tool `eager` and the server lists it with `_meta` `antigravity/alwaysLoad`), a turn end is reminded (`TurnEndDetector`: the footer starts with `? for shortcuts` at rest and `esc to cancel` while a turn runs) and the live terminal shows the conversation. A turn that left a command running in the background is not a turn end: agy resumes it when the command ends.
 - The effort is part of the model id (`gemini-3.8-flash-high`); `--effort` only applies to a model group, which the model list never offers, so Flow passes none (task #324). In the TUI agy does not stop on a model it does not know, or on `--effort` with a model id: it runs the account's default model and writes the reason only to its own log (`model_config_manager.go … Failed to resolve model flag`). A chosen model is therefore looked up in the account's live catalogue when the session is created (`SessionService#preflight_model!`, for every adapter whose `runs_default_model_for_unknown?` is true), and a model the account does not offer fails the step before any container starts, saying `Antigravity CLI does not offer the model … on this account (it offers …)`. A catalogue that did not answer stops nothing. Print mode refused the same launches with exit 1. Measured on 1.5.13, 2026-11-21.
 - MCP servers use `~/.gemini/config/mcp_config.json` and the documented `serverUrl` schema.
 - Antigravity imports Gemini-compatible `GEMINI.md` and skills, so Aixle writes those established paths.

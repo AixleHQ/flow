@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildDashboardPaths, buildTenant, buildUsageDay } from 'test/factories/adminDashboard';
 import { answerFetch, jsonResponse } from 'test/fetchStub';
-import { render, screen, userEvent, within } from 'test/renderPage';
+import { render, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import Dashboard from './Dashboard';
 import type { DashboardData } from './types';
@@ -49,6 +49,8 @@ const showMonth = () => userEvent.click(screen.getByRole('button', { name: 'Mont
 describe('Dashboard', () => {
   beforeEach(() => {
     answerFetch({ 'GET /admin/dashboard/waits.json': [] });
+    // The page reads its view from the URL and writes it back, and jsdom keeps the URL between tests.
+    window.history.replaceState(null, '', '/admin/dashboard');
   });
 
   it('opens on the current week, one row per company, with when each was created and its status, type and billing method', () => {
@@ -382,6 +384,58 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: 'Search companies' })).toHaveValue('a');
     expect(screen.getByRole('rowheader', { name: 'Acme' })).toBeInTheDocument();
+  });
+
+  it('opens on the period, the filters and the sort its URL names', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/admin/dashboard?grain=month&period=2026-09&q=ac&status=active_customer&created_from=2026-03-01&sort=createdAt.desc',
+    );
+
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    expect(screen.getByRole('button', { name: 'Month' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('combobox', { name: 'Period' })).toHaveDisplayValue('September 2026');
+    expect(screen.getByRole('searchbox', { name: 'Search companies' })).toHaveValue('ac');
+    expect(filter('Account status')).toHaveAccessibleName('Account status: Active Customer');
+    expect(filter('Account created')).toHaveAccessibleName('Account created: from Mar 1, 2026');
+    expect(screen.getByRole('rowheader', { name: 'Acme' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^Account created/ })).toHaveAttribute('aria-sort', 'descending');
+  });
+
+  it('opens on the custom range its URL names', () => {
+    window.history.replaceState(null, '', '/admin/dashboard?grain=custom&start=2026-10-14&end=2026-10-15');
+
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    expect(screen.getByLabelText('From')).toHaveValue('2026-10-14');
+    expect(screen.getByLabelText('To')).toHaveValue('2026-10-15');
+  });
+
+  it('keeps the period, the filters and the sort in the URL, so a reload shows the same view', async () => {
+    const turboState = { turbo: { restorationIdentifier: 'visit-1' } };
+    window.history.replaceState(turboState, '', '/admin/dashboard');
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search companies' }), 'glo');
+    await userEvent.click(filter('Account type'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Managed by Aixle' }));
+    await userEvent.click(sortBy('Account created'));
+
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        '?grain=custom&start=2026-10-01&end=2026-10-16&q=glo&type=managed&sort=createdAt.desc',
+      ),
+    );
+    expect(window.location.pathname).toBe('/admin/dashboard');
+    expect(window.history.state).toEqual(turboState);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Week' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    await waitFor(() => expect(window.location.search).toBe('?q=glo&sort=createdAt.desc'));
   });
 
   it('sorts by a column, and reverses on a second click', async () => {
