@@ -74,14 +74,24 @@ Done once per Flow deployment, by whoever owns the deployment.
    - **Directory (tenant) ID** → the `TENANT_ID` for step 5, if the organization
      is in this same tenant
 
-**API permissions: add exactly one,** **Azure DevOps → Delegated →
-user_impersonation**. It is what an administrator's sign-in asks for, and only
-while connecting: the token proves they administer the organization, adds the
-application to it and is discarded. The connection's own access is granted in
-step 4 inside Azure DevOps, not here — no application permissions, no `vso.*`
-or Graph scopes. Admin consent is not needed in your own tenant; customers
-approve the application when they sign in, which is also what creates its
-service principal in their directory (step 3 is then unnecessary).
+**API permissions:** leave them empty. The administrator's sign-in asks for
+**Azure DevOps → user_impersonation** on its own, as a dynamic scope, so the
+permission does not have to be listed here; the token it returns proves they
+administer the organization, adds the application to it and is discarded. The
+connection's own access is granted in step 4 inside Azure DevOps — no
+application permissions, no `vso.*` or Graph scopes. Admin consent is not needed
+in your own tenant; customers approve the application when they sign in, which is
+also what creates its service principal in their directory (step 3 is then
+unnecessary).
+
+Listing `user_impersonation` here is not wrong on its own, but do **not** add it
+when this registration also backs Microsoft Teams or Microsoft sign-in (the
+Teams bot and SSO fall back to this client id). An admin-consent screen consents
+to every resource a registration lists, so a statically listed Azure DevOps
+permission is pulled into the Teams file-access consent, and that consent then
+fails in a tenant with no Azure DevOps service principal
+(`AADSTS650052`). Requesting the scope dynamically keeps Azure DevOps out of
+every other consent.
 
 ---
 

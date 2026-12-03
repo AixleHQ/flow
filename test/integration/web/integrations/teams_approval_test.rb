@@ -127,7 +127,8 @@ class Web::Integrations::TeamsApprovalTest < ActionDispatch::IntegrationTest
     get teams_approval_path(@token)
     post teams_approval_file_access_path(@token)
     consent = URI.parse(response.location)
-    assert_equal "/#{TEAMS_CUSTOMER_TENANT}/adminconsent", consent.path
+    assert_equal "/#{TEAMS_CUSTOMER_TENANT}/v2.0/adminconsent", consent.path
+    assert_equal "https://graph.microsoft.com/.default", Rack::Utils.parse_query(consent.query)["scope"]
     stub_request(:post, "https://login.microsoftonline.com/#{TEAMS_CUSTOMER_TENANT}/oauth2/v2.0/token")
       .to_return(status: 200, headers: { "Content-Type" => "application/json" },
                  body: { access_token: JWT.encode({ roles: [ "Files.ReadWrite.All" ] }, "k", "HS256"), expires_in: 3600 }.to_json)

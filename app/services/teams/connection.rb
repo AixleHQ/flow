@@ -168,12 +168,22 @@ module Teams
     end
 
     # Microsoft's admin-consent page for the file permission; only a directory
-    # administrator can complete it, and it grants nothing until one does.
+    # administrator can complete it, and it grants nothing until one does. The
+    # `scope` pins the consent to Microsoft Graph: the v1 `/{tenant}/adminconsent`
+    # endpoint, which carries no scope, consents to every resource the app
+    # registration lists, so when one registration also backs Azure DevOps the
+    # file consent asked for its permissions too and failed in a tenant with no
+    # Azure DevOps service principal (AADSTS650052). The v2 `/v2.0/adminconsent`
+    # endpoint consents only the resource named here and answers with the same
+    # `admin_consent`/`tenant` redirect.
+    FILE_ACCESS_CONSENT_SCOPE = "https://graph.microsoft.com/.default"
+
     def file_access_url(integration)
       state = ::Oauth::State.encode(owner_type: "Integration", owner_id: integration.id, user_id: nil, return_to: nil,
                                     code_verifier: nil, provider: "teams_file_access")
-      query = URI.encode_www_form(client_id: Config.app_id, redirect_uri: file_access_redirect_uri, state: state)
-      "#{Config.cloud[:login]}/#{integration.settings.to_h['tenant_id']}/adminconsent?#{query}"
+      query = URI.encode_www_form(client_id: Config.app_id, scope: FILE_ACCESS_CONSENT_SCOPE,
+                                  redirect_uri: file_access_redirect_uri, state: state)
+      "#{Config.cloud[:login]}/#{integration.settings.to_h['tenant_id']}/v2.0/adminconsent?#{query}"
     end
 
     # Asks Entra what the grant now is. A token's roles are fixed when it is
