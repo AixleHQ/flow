@@ -96,6 +96,27 @@ class InternalTools::BoardSupervisionToolsTest < ActiveSupport::TestCase
     assert_equal({ "workflow_name" => "Build", "workflow_run_id" => @run.id }, rows.sole["details"])
   end
 
+  test "a system event with no user reads System, a human event whose user is gone reads Deleted user" do
+    BoardActivity.create!(board: @board, board_task: @task, event_type: :workflow_started, actor_type: :system,
+                          actor: nil, created_at: 3.hours.ago, metadata: { workflow_name: "Build" })
+    BoardActivity.create!(board: @board, board_task: @task, event_type: :workflow_completed, actor_type: :system,
+                          actor: @user, created_at: 2.hours.ago, metadata: { workflow_name: "Build" })
+    BoardActivity.create!(board: @board, board_task: @task, event_type: :task_archived, actor_type: :human,
+                          actor: nil, created_at: 1.hour.ago)
+
+    rows = payload(list_activity(order: "oldest"))["activities"]
+
+    assert_equal [ "System", @user.name, "Deleted user" ], rows.map { |row| row["actor"] }
+  end
+
+  test "to_column keeps only task_moved events, so event_types without task_moved return no rows" do
+    move(@task, "To Do", "Done", at: 1.hour.ago)
+    activity(@task, :comment_added, at: 2.hours.ago)
+
+    assert_empty payload(list_activity(event_types: [ "comment_added" ], to_column: "Done"))["activities"]
+    assert_equal 1, payload(list_activity(to_column: "Done"))["activities"].size
+  end
+
   test "pages with limit and offset and reports has_more" do
     5.times { |i| move(@task, "To Do", "Done", at: (10 - i).hours.ago) }
 
