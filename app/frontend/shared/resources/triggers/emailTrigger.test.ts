@@ -32,6 +32,10 @@ describe('emailTrigger', () => {
       failed: true,
     });
     expect(emailOutcome(buildTriggerEmail({ status: 'dropped', drop_reason: 'new_reason' })).label).toBe('New reason');
+    expect(emailOutcome(buildTriggerEmail({ outcome: 'filtered' }))).toEqual({ label: 'Filtered out', failed: false });
+    expect(emailOutcome(buildTriggerEmail({ outcome: 'joined' })).label).toBe('Joined the run');
+    expect(emailOutcome(buildTriggerEmail({ outcome: 'not_started' }))).toEqual({ label: 'Not started', failed: true });
+    expect(emailOutcome(buildTriggerEmail({ outcome: null })).label).toBe('Accepted');
     expect(emailOutcome(buildTriggerEmail({ direction: 'out', status: 'delivered' }))).toEqual({
       label: 'Delivered',
       failed: false,

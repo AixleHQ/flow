@@ -1,5 +1,5 @@
 import { conditionPredicate, type TriggerCondition } from './triggerCondition';
-import type { EmailSenderPolicy, Trigger, TriggerEmail } from './types';
+import type { EmailSenderPolicy, Trigger, TriggerEmail, TriggerEmailOutcome } from './types';
 
 export interface EmailTriggerValue {
   name: string;
@@ -118,6 +118,13 @@ const STATUS_LABELS: Record<string, string> = {
   complained: 'Marked as spam',
 };
 
+const OUTCOME_LABELS: Record<TriggerEmailOutcome, string> = {
+  started: 'Run started',
+  joined: 'Joined the run',
+  filtered: 'Filtered out',
+  not_started: 'Not started',
+};
+
 const FAILED_STATUSES = ['bounced', 'complained'];
 
 const humanize = (value: string) => {
@@ -128,6 +135,9 @@ const humanize = (value: string) => {
 export function emailOutcome(email: TriggerEmail): { label: string; failed: boolean } {
   if (email.drop_reason) {
     return { label: DROP_REASON_LABELS[email.drop_reason] ?? humanize(email.drop_reason), failed: true };
+  }
+  if (email.outcome) {
+    return { label: OUTCOME_LABELS[email.outcome], failed: email.outcome === 'not_started' };
   }
   return {
     label: STATUS_LABELS[email.status] ?? humanize(email.status),

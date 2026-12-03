@@ -83,6 +83,7 @@ export const buildTriggerEmail = (overrides: Partial<TriggerEmail> = {}): Trigge
   subject: 'Review the Q3 deck',
   status: 'accepted',
   drop_reason: null,
+  outcome: null,
   created_at: '2026-12-01T10:00:00Z',
   workflow_run_id: null,
   board_task_number: null,
