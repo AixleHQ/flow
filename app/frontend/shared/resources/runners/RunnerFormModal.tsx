@@ -35,7 +35,7 @@ import {
   type RunnerTypeOption,
 } from './runnerConfig';
 import {
-  CODER_FRESH_ONLY,
+  CODER_POLICY_NOTES,
   CODER_INTEGRATION_NOTES,
   DEFAULT_REUSE_POLICY,
   REUSE_POLICIES,
@@ -357,28 +357,31 @@ export function RunnerFormModal({
               onChange={(config) => update({ config })}
               errors={errors.fields}
             />
-            {usesIntegration ? (
-              <Text fz="sm" c={fieldError('reuse_policy') ? 'red' : undefined}>
-                {fieldError('reuse_policy') ?? CODER_FRESH_ONLY}
-              </Text>
-            ) : (
-              <Radio.Group
-                label="Reuse policy"
-                value={draft.reusePolicy ?? defaultReuse ?? null}
-                error={fieldError('reuse_policy')}
-                onChange={(value) => update({ reusePolicy: value as Runner['reusePolicy'] })}
-              >
-                <Stack gap="xs" mt="xs">
-                  {reusePolicies.map((policy) => (
-                    <Radio
-                      key={policy}
-                      value={policy}
-                      label={policy === defaultReuse ? `${humanize(policy)} (default)` : humanize(policy)}
-                      description={reuseCopy?.[policy]}
-                    />
-                  ))}
-                </Stack>
-              </Radio.Group>
+            <Radio.Group
+              label="Reuse policy"
+              value={draft.reusePolicy ?? defaultReuse ?? null}
+              error={fieldError('reuse_policy')}
+              onChange={(value) => update({ reusePolicy: value as Runner['reusePolicy'] })}
+            >
+              <Stack gap="xs" mt="xs">
+                {reusePolicies.map((policy) => (
+                  <Radio
+                    key={policy}
+                    value={policy}
+                    label={policy === defaultReuse ? `${humanize(policy)} (default)` : humanize(policy)}
+                    description={reuseCopy?.[policy]}
+                  />
+                ))}
+              </Stack>
+            </Radio.Group>
+            {usesIntegration && (
+              <Stack gap={2}>
+                {CODER_POLICY_NOTES.map((note) => (
+                  <Text key={note} fz="xs" c="dimmed">
+                    {note}
+                  </Text>
+                ))}
+              </Stack>
             )}
             {draft.runnerType === 'manual' && (
               <Alert variant="light" color="blue" title="What a scrub keeps">

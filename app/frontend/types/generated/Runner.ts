@@ -24,7 +24,7 @@ type Runner = {
   capabilities: { provisionable: boolean; rebuildable: boolean };
   integration: IntegrationPicker | null;
   createdByName: string | null;
-  machines: { busy: number; total: number } | null;
+  machines: { busy: number; total: number; idle?: number } | null;
 }
 
 export default Runner;

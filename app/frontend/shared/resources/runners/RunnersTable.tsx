@@ -49,9 +49,16 @@ export function RunnersTable({ runners, pathFor }: { runners: Runner[]; pathFor:
           {runners.map((runner) => (
             <Table.Tr key={runner.id}>
               <Table.Td>
-                <Anchor component={Link} href={pathFor(runner)} fz="sm" fw={500}>
-                  {runner.name}
-                </Anchor>
+                <Group gap={8} wrap="nowrap">
+                  <Anchor component={Link} href={pathFor(runner)} fz="sm" fw={500}>
+                    {runner.name}
+                  </Anchor>
+                  {!!runner.machines?.idle && (
+                    <Text fz="xs" c="dimmed">
+                      {runner.machines.idle} idle
+                    </Text>
+                  )}
+                </Group>
               </Table.Td>
               <Table.Td>
                 <Text fz="sm">{runnerTypeTitle(runner.runnerType)}</Text>

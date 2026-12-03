@@ -33,7 +33,7 @@ module Runners
     ReleaseContext = Data.define(:failed, :scrub_image, :deadline_at, :on_wait)
 
     # The methods the base class implements for every type, so a type need not.
-    SHARED_METHODS = %i[finish_leaving! let_go!].freeze
+    SHARED_METHODS = %i[finish_leaving! let_go! retire_idle_environments! retire_unheard!].freeze
 
     REGISTRY = { "manual" => "Runners::Adapters::Manual", "coder" => "Runners::Adapters::Coder" }.freeze
 
@@ -172,6 +172,16 @@ module Runners
       teardown!(environment) if RunnerEnvironment.tearing_down.exists?(environment.id)
       Infrastructure::Relay::Signals.hold_changed(environment.id, held_before)
     end
+
+    # A changed reuse policy retires the runner's idle environments that no session holds,
+    # called inside the transaction that saves the runner. A type whose idle environments
+    # are not the platform's to retire (`manual`: the customer's own machines) does
+    # nothing. State only.
+    def retire_idle_environments!(_runner) = nil
+
+    # An idle environment that nobody hears is retired (the reconciler's rule). A type
+    # that keeps no idle environment of its own does nothing. Answers whether it was.
+    def retire_unheard!(_environment, now: Time.current) = false
 
     # The session stops holding its environment, if it holds one, and the relay is told:
     # for a session that failed while its environment is away for good (a runner that

@@ -19,6 +19,8 @@ module Runners
     # `teardown!` and `check_health` are outside methods, runner-layers.md §7.2), and
     # each result is saved under it.
     class Coder < Provisioned
+      include Cleaning
+
       # `check_health` asks Coder to verify the integration's token at most this often.
       HEALTH_TEST_INTERVAL = 5.minutes
       REASON_LIMIT = 255
@@ -93,10 +95,12 @@ module Runners
       end
 
       # Busy and total over the environments that are not `gone`, `failed` and
-      # `tearing_down` ones included: they hold a place until they are deleted.
+      # `tearing_down` ones included: they hold a place until they are deleted. `idle` is
+      # the warm ones, which keep running and cost until they are taken or deleted
+      # (runner-coder.md §18.5).
       def machine_counts(runner)
         live = runner.environments.reject(&:gone?)
-        { busy: live.count(&:busy?), total: live.size }
+        { busy: live.count(&:busy?), total: live.size, idle: live.count { |environment| environment.idle? && !environment.busy? } }
       end
 
       # -- The start path -----------------------------------------------------------
@@ -129,6 +133,62 @@ module Runners
         run_install!(workspaces, environment, token, script)
       end
 
+      # What follows a session (runner-coder.md §18.2, §18.3). The policy is read now, so a
+      # change made while the session ran applies to its release.
+      #
+      # - `fresh`, or an environment that is no longer idle: the base's, its teardown begins;
+      # - a machine that is not heard: there is nothing to clean on a stopped or lost
+      #   workspace, so the environment is retired;
+      # - `reuse` and `reset`: cleaned (Cleaning#clean!), then idle with no hold, its
+      #   workspace and Coder hold kept. A cleaning that fails retires the environment:
+      #   the workspace is deleted and the next session builds a new one.
+      #
+      # The caller runs the teardown of an environment this left `tearing_down`.
+      def release!(environment, session, context)
+        Infrastructure::Store::Transactions.none_open!("#{self.class.name}#release!")
+        policy = Runner.where(id: session.runner_id).pick(:reuse_policy)
+        current = RunnerEnvironment.find(environment.id)
+        return super unless warm?(policy) && current.idle?
+
+        unless current.heard?
+          return fail!(environment, "#{current.key} was not heard when session #{session.id} ended", holder: session)
+        end
+
+        case (cleaned = clean!(environment, session, context, policy: policy))
+        when :cleaned then environments.free!(environment, session)
+        else fail!(environment, cleaned.fetch(:failed), holder: session)
+        end
+      end
+
+      # The environment held by a session whose cleanup will never run. A warm one that is
+      # heard gets the reset the way a `manual` machine's sweep sends it, and is freed or
+      # retired by its answer; one that is not heard is retired at once. Any other begins
+      # its teardown, as the base does.
+      def settle_abandoned!(environment_id)
+        Infrastructure::Store::Transactions.none_open!("#{self.class.name}#settle_abandoned!")
+        environment = RunnerEnvironment.held_by_abandoned_session.find_by(id: environment_id)
+        return :untouched if environment.nil?
+        return super unless environment.idle? && warm?(Runner.where(id: environment.runner_id).pick(:reuse_policy))
+
+        if environment.heard?
+          settle_abandoned_by_reset!(environment_id)
+        else
+          session = environment.current_session
+          fail!(environment, "#{environment.key} was not heard while its session #{session.id} was abandoned", holder: session)
+          :failed
+        end
+      end
+
+      # A changed policy (runner-coder.md §18.5): the runner's idle environments that no
+      # session holds begin their teardown, in the transaction that saves the runner. State
+      # only: the reconciler's retries delete the workspaces. A busy environment follows the
+      # new policy at its release.
+      def retire_idle_environments!(runner)
+        RunnerEnvironment.where(runner_id: runner.id).idle_unheld.order(:id).lock.each do |idle|
+          environments.apply!(idle, :begin_teardown, reason: "The runner's reuse policy changed") if idle.may_begin_teardown?
+        end
+      end
+
       # Deletes the workspace the environment holds, through the integration, and ends
       # the environment when it is gone: `:gone` or `:pending`. A delete that Coder
       # refuses, or that cannot be asked, leaves the environment as it is: the
@@ -143,6 +203,9 @@ module Runners
       end
 
       private
+
+      # `reuse` and `reset` keep the workspace between sessions.
+      def warm?(policy) = %w[reuse reset].include?(policy)
 
       def workspaces_for(environment)
         @workspaces.call(environment.runner.integration)
