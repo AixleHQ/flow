@@ -5,7 +5,6 @@ import {
   Code,
   Group,
   Modal,
-  MultiSelect,
   PasswordInput,
   Radio,
   SegmentedControl,
@@ -20,10 +19,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 
 import { AzureDevopsFederatedForm, type AzureDevopsFederation } from './AzureDevopsFederatedForm';
-import { type AzureDevopsProject, capabilitiesChanged, DEFAULT_CAPABILITIES, postJson } from './azureDevopsShared';
-import { CapabilityPicker } from './CapabilityPicker';
+import { AzureCapabilityChecklist, AzureProjectChecklist } from './azureDevopsFields';
+import {
+  type AzureConnectionGrant,
+  capabilitiesChanged,
+  DEFAULT_AZURE_CAPABILITIES,
+  type Inspection,
+  postJson,
+} from './azureDevopsShared';
 
-export type { AzureDevopsProject } from './azureDevopsShared';
 export type { AzureDevopsFederation } from './AzureDevopsFederatedForm';
 
 export interface AzureDevopsProps {
@@ -35,6 +39,9 @@ export interface AzureDevopsProps {
   clientId?: string | null;
   /** Present when this deployment can act as the issuer for a customer's own Entra app. */
   federation?: AzureDevopsFederation | null;
+  webhooksEnabled?: boolean;
+  /** Keyed by integration id. */
+  connections?: Record<string, AzureConnectionGrant>;
 }
 
 /** A Microsoft sign-in the server holds, to resume the dialog with after the redirect back. */
@@ -54,14 +61,6 @@ interface Props {
 type Proof = 'sign_in' | 'admin_pat';
 type AuthMode = 'service_principal' | 'federated' | 'pat';
 
-interface Inspection {
-  organization: string;
-  tenantId: string;
-  identity: string | null;
-  alreadyBound: boolean;
-  projects: AzureDevopsProject[];
-}
-
 export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops, signIn }: Props) => {
   const patAvailable = !!azureDevops.patModeEnabled;
   const federationAvailable = !!azureDevops.federation;
@@ -79,7 +78,7 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
   const [patProjectId, setPatProjectId] = useState('');
   const [pat, setPat] = useState('');
 
-  const [capabilities, setCapabilities] = useState<string[]>(DEFAULT_CAPABILITIES);
+  const [capabilities, setCapabilities] = useState<string[]>(DEFAULT_AZURE_CAPABILITIES);
   const [verifying, setVerifying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +93,7 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
     setProjectIds([]);
     setPatProjectId('');
     setPat('');
-    setCapabilities(DEFAULT_CAPABILITIES);
+    setCapabilities(DEFAULT_AZURE_CAPABILITIES);
     setError(null);
   }, [initialMode]);
 
@@ -387,15 +386,11 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
                       : `Verified${inspection.identity ? ` as ${inspection.identity}` : ''}. Aixle will be added to this organization with a Basic access level.`}
                   </Text>
                 </Alert>
-                <MultiSelect
-                  label="Azure projects"
-                  description="Everything this connection can reach. Repositories, work items and builds outside these projects stay out of reach, and the list cannot be changed later — connect again to cover others."
-                  placeholder={projectIds.length === 0 ? 'Select one or more projects' : undefined}
-                  data={inspection.projects.map((p) => ({ value: p.id, label: p.name }))}
+                <AzureProjectChecklist
+                  projects={inspection.projects}
                   value={projectIds}
                   onChange={setProjectIds}
-                  searchable
-                  clearable
+                  description="Everything this connection can reach. Repositories, work items and builds outside these projects stay out of reach. Projects can be added or removed later with Edit connection on its row."
                 />
               </>
             )}
@@ -432,7 +427,7 @@ export const AzureDevopsConnectModal = ({ opened, onClose, basePath, azureDevops
           </>
         )}
 
-        <CapabilityPicker value={capabilities} onChange={setCapabilities} />
+        <AzureCapabilityChecklist value={capabilities} onChange={setCapabilities} />
 
         {error && (
           <Alert color="red" icon={<IconAlertCircle size={16} />}>

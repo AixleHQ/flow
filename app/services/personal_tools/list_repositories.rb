@@ -15,7 +15,8 @@ module PersonalTools
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::RepositoriesPolicy, project: project)
       rows = project.repositories.limit(100).map do |r|
-        { id: r.id, full_name: r.full_name, source_branch: r.source_branch, is_private: r.is_private,
+        { id: r.id, full_name: r.full_name, display_name: r.display_name, source_branch: r.source_branch,
+          is_private: r.is_private,
           integration_id: r.integration_id, purpose: r.purpose }
       end
       success(project_id: project.id, repositories: rows)

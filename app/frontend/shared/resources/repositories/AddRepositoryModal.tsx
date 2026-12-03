@@ -71,6 +71,7 @@ interface Props {
 
 interface AvailableRepo {
   fullName: string;
+  displayName?: string;
   defaultBranch: string;
   externalId?: string;
 }
@@ -115,7 +116,7 @@ export const AddRepositoryModal: FC<Props> = ({ opened, onClose, basePath, exist
     () =>
       (availableRepos ?? [])
         .filter((r) => !existingRepoNames.has(r.fullName))
-        .map((r) => ({ value: r.fullName, label: r.fullName })),
+        .map((r) => ({ value: r.fullName, label: r.displayName ?? r.fullName })),
     [availableRepos, existingRepoNames],
   );
   const noRepoReason =

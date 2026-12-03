@@ -22,7 +22,8 @@ module PullRequests
     Repository.where(scope: project).joins(:integration)
               .where(integrations: { provider: Repository::CODE_HOST_PROVIDERS })
               .includes(:integration).order(:full_name).map do |repository|
-      { id: repository.id, full_name: repository.full_name, provider: repository.integration.provider.to_s,
+      { id: repository.id, full_name: repository.full_name, display_name: repository.display_name,
+        provider: repository.integration.provider.to_s,
         mentions_recognized: Identity.tracker_provider(repository.integration)&.identity.present? || false }
     end
   end

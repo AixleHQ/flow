@@ -74,14 +74,24 @@ Done once per Flow deployment, by whoever owns the deployment.
    - **Directory (tenant) ID** → the `TENANT_ID` for step 5, if the organization
      is in this same tenant
 
-**API permissions: add exactly one,** **Azure DevOps → Delegated →
-user_impersonation**. It is what an administrator's sign-in asks for, and only
-while connecting: the token proves they administer the organization, adds the
-application to it and is discarded. The connection's own access is granted in
-step 4 inside Azure DevOps, not here — no application permissions, no `vso.*`
-or Graph scopes. Admin consent is not needed in your own tenant; customers
-approve the application when they sign in, which is also what creates its
-service principal in their directory (step 3 is then unnecessary).
+**API permissions:** leave them empty. The administrator's sign-in asks for
+**Azure DevOps → user_impersonation** on its own, as a dynamic scope, so the
+permission does not have to be listed here; the token it returns proves they
+administer the organization, adds the application to it and is discarded. The
+connection's own access is granted in step 4 inside Azure DevOps — no
+application permissions, no `vso.*` or Graph scopes. Admin consent is not needed
+in your own tenant; customers approve the application when they sign in, which is
+also what creates its service principal in their directory (step 3 is then
+unnecessary).
+
+Listing `user_impersonation` here is not wrong on its own, but do **not** add it
+when this registration also backs Microsoft Teams or Microsoft sign-in (the
+Teams bot and SSO fall back to this client id). An admin-consent screen consents
+to every resource a registration lists, so a statically listed Azure DevOps
+permission is pulled into the Teams file-access consent, and that consent then
+fails in a tenant with no Azure DevOps service principal
+(`AADSTS650052`). Requesting the scope dynamically keeps Azure DevOps out of
+every other consent.
 
 ---
 
@@ -260,53 +270,39 @@ never fails the connection, because everything on demand works without them.
 Worth knowing: a subscription Azure has put **on probation** exists and delivers
 nothing, which from Flow's side looks exactly like nothing having happened.
 
-## Customer-owned apps: this deployment as an OIDC issuer (optional)
+## Customer-owned apps: this deployment as an OIDC issuer
 
 A customer can connect with an Entra app **they** register in their own directory,
-which trusts this deployment through a federated credential. For that, Flow has to
-publish an OIDC issuer: a discovery document and a key set that Microsoft Entra
-fetches itself, anonymously, from the public internet. It does not use the app
+which trusts this deployment through a federated credential. Flow is then the OIDC
+issuer Entra checks the customer's sign-in against. It does not use the app
 registration above and needs no client ID of yours.
 
-It is on exactly when `AZURE_DEVOPS_FEDERATION_SIGNING_KEY` is set and the issuer is
-a public HTTPS origin. Not supported on a deployment behind a VPN or on a private
-host: Entra must be able to reach `/.well-known/openid-configuration` and
-`/.well-known/jwks.json`, and this release does not publish them anywhere else.
+There is nothing to configure. The issuer is `https://<DOMAIN>/oidc/azure-devops`, one
+for the deployment, and it signs with the instance's OIDC key set: the keys AWS OIDC
+uses, created on first use, held encrypted in the database (`oidc_signing_keys`, under
+`integrations_key`) and rotated on their own every 30 days, each published a day
+before it signs anything (docs/design/aws-oidc-integration.md §5.4). There is no key to
+generate, store or rotate by hand.
+
+The option is offered wherever `PROTOCOL` is `https` and `DOMAIN` is a host Azure can
+reach (not loopback, a private range, `.local` or `.internal`). Entra fetches the
+discovery document and the keys itself, anonymously, from the public internet, so the
+`/oidc/` path must be reachable without a login: a deployment behind HTTP Basic auth,
+like staging, needs `/oidc/` exempted from it (on staging that route exists for AWS
+OIDC already, aixle-infra#170). A deployment behind a VPN cannot offer it. Check from
+outside:
 
 ```bash
-openssl genrsa -out federation.pem 2048        # keep the private key; never commit it
+curl https://<DOMAIN>/oidc/azure-devops/.well-known/openid-configuration  # "issuer": https://<DOMAIN>/oidc/azure-devops
+curl https://<DOMAIN>/oidc/azure-devops/jwks                              # the same keys as an AWS OIDC issuer, no private fields
 ```
 
-Put the PEM in `AZURE_DEVOPS_FEDERATION_SIGNING_KEY`. A single-line value with
-literal `\n` in place of the newlines is accepted. A key that is set but cannot be
-used (not parseable, public only, under 2048 bits) switches the option off; the
-reason is logged once as `AZURE_DEVOPS_FEDERATION_SIGNING_KEY is set but ignored`.
-Check it from outside:
+**The issuer follows `DOMAIN` and can never change under a customer.** Each customer's
+federated credential pins it, as each AWS account's OIDC provider pins an AWS OIDC
+issuer, so moving `DOMAIN` breaks every such connection at once until the customer edits
+the credential. Staging and production are two issuers with two key sets; a customer who
+tries both adds a credential for each.
 
-```bash
-curl https://<DOMAIN>/.well-known/openid-configuration   # "issuer" must equal https://<DOMAIN>
-curl https://<DOMAIN>/.well-known/jwks.json              # one key, no private fields
-```
-
-**The issuer URL can never change.** Each customer's federated credential pins it,
-so moving `DOMAIN` breaks every such connection at once; the customer must edit
-their credential. When you enable the feature, set
-`AZURE_DEVOPS_FEDERATION_ISSUER_URL` explicitly to the origin you serve today
-(`https://<DOMAIN>`, no path, no trailing slash). Without it the issuer follows
-`DOMAIN`, so a later change of `DOMAIN` would silently change the issuer under every
-customer who has already pinned it.
-
-**One issuer per deployment.** Staging has its own domain and therefore its own
-issuer and its own key; a key must never be shared between deployments, because the
-subject a customer trusts is predictable and a leaked key could mint a token for
-any app that trusts the issuer. Treat the key like the certificate in §2.
-
-**Rotation.** Entra caches the key set, so publish a key before signing with it:
-
-1. Generate the new key and add its **public** half to
-   `AZURE_DEVOPS_FEDERATION_PREVIOUS_PUBLIC_KEYS` (a JSON array of PEM strings). Deploy.
-2. Wait until Entra has refreshed its cache. This has not been measured; allow a day.
-3. Make the new key the signing key and move the old public key into the array. Deploy.
-4. Later, remove the old public key.
-
-A customer sees a failure at step 3 only if step 2 was too short.
+`AZURE_DEVOPS_FEDERATION_AUDIENCE` is for a sovereign cloud only
+(`api://AzureADTokenExchangeUSGov`, `api://AzureADTokenExchangeChina`); the default is
+`api://AzureADTokenExchange`.

@@ -141,11 +141,15 @@ class AzureDevopsInstallationTest < ActiveSupport::TestCase
     refute_predicate federated, :valid?
   end
 
-  test "the kind of an existing installation cannot change" do
-    installation = create(:azure_devops_installation, company: @company)
-    installation.credential_kind = :federated
+  test "an installation may move from Aixle's app to the customer's own, and never back" do
+    installation = create(:azure_devops_installation, company: @company, service_principal_object_id: SecureRandom.uuid)
+    installation.update!(credential_kind: :federated, app_config_key: nil, client_id: SecureRandom.uuid,
+                         service_principal_object_id: SecureRandom.uuid)
+
+    installation.assign_attributes(credential_kind: :shared_app, app_config_key: "default")
 
     refute_predicate installation, :valid?
+    assert_includes installation.errors[:credential_kind].to_sentence, "can only change"
   end
 
   test "names the company in the subject the customer must trust" do

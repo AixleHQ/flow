@@ -53,8 +53,8 @@ module AzureDevops
       assert_equal "federation_rejected", error.code
     end
 
-    test "without a signing key it is the operator's problem" do
-      with_azure_devops_enabled
+    test "on a deployment that cannot be an issuer it is the operator's problem" do
+      Settings.stubs(:protocol).returns("http")
 
       assert_raises(CredentialActionRequired) { AppTokenService.new(@installation).access_token }
     end

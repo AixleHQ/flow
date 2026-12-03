@@ -111,7 +111,7 @@ module AzureDevops
     end
 
     test "is an operator problem when this deployment cannot act as an issuer" do
-      with_azure_devops_enabled
+      Settings.stubs(:protocol).returns("http")
 
       assert_raises(CredentialActionRequired) { exchange }
     end

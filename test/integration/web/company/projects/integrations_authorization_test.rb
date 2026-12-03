@@ -77,13 +77,12 @@ class Web::Company::Projects::IntegrationsAuthorizationTest < ActionDispatch::In
   # 422 before any request leaves, which is what proves they passed authorization.
   %i[inspect connect script].each do |action|
     test "azure_devops_federated_#{action} is a project write" do
-      with_azure_devops_enabled(federation: federation_settings)
+      with_azure_devops_enabled(federation: true)
 
-      # Built inside the block: the company slug the helper needs is only known once a role is signed in.
       assert_project_write(allowed: :unprocessable_content) do
-        path = public_send(:"azure_devops_federated_#{action}_company_project_integrations_path", @project)
-        post path, params: { organization: "not a valid name!", client_id: SecureRandom.uuid, project_ids: [ SecureRandom.uuid ] },
-                   as: :json
+        post public_send(:"azure_devops_federated_#{action}_company_project_integrations_path", @project),
+             params: { organization: "not a valid name!", client_id: SecureRandom.uuid, project_ids: [ SecureRandom.uuid ] },
+             as: :json
       end
     end
   end
@@ -153,6 +152,18 @@ class Web::Company::Projects::IntegrationsAuthorizationTest < ActionDispatch::In
       .to_return(status: 302, headers: { "WWW-Authenticate" => "Bearer authorization_uri=#{AZURE_TOKEN_HOST}/#{SecureRandom.uuid}" })
     assert_project_write do
       get azure_devops_sign_in_company_project_integrations_path(@project, organization: "contoso")
+    end
+  end
+
+  test "azure_devops_projects is a project write" do
+    with_azure_devops_enabled
+    azure = create(:integration, :azure_devops, :active, project: @project, company: @company, connected_by: @owner)
+    stub_azure_token(tenant_id: azure.azure_devops_installation.tenant_id)
+    stub_request(:get, %r{/_apis/projects\?}).to_return(
+      status: 200, headers: { "Content-Type" => "application/json" }, body: { value: [] }.to_json
+    )
+    assert_project_write(allowed: :success) do
+      get azure_devops_projects_company_project_integration_path(@project, azure), as: :json
     end
   end
 

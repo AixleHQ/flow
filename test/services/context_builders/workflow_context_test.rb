@@ -56,14 +56,16 @@ class ContextBuilders::WorkflowContextTest < ActiveSupport::TestCase
     assert_includes section.content, "Link to this message: #{url}"
   end
 
-  test "a step with the chat tools is told how to answer in the thread and read it" do
-    @workflow_run.update!(shared_context: { "chat" => { "provider" => "teams", "text" => "deploy staging" } })
+  test "a step with the chat tools is told how to answer in the thread, notify the sender and read it" do
+    @workflow_run.update!(shared_context: { "chat" => { "provider" => "teams", "text" => "deploy staging",
+                                                        "actor" => { "id" => "b130c271-0000-4000-8000-000000000001", "name" => "Olo" } } })
     session = create(:terminal_session, :agent_session, user: @user, project: @project, step_run: @step_run)
     %w[chat_post_message chat_read_thread].each { |name| session.tools << Tool.shadow_for(Tools::Registry.fetch(name)) }
 
     section = ContextBuilders::WorkflowContext.new(session).build.find { |s| s.tag == "trigger-message" }
 
     assert_includes section.content, "Answer in that thread with `chat_post_message` (Markdown `text`; `adaptive_card` for rich layout)."
+    assert_includes section.content, 'To notify the person who sent it, add `mentions: ["b130c271-0000-4000-8000-000000000001"]`.'
     assert_includes section.content, "`chat_read_thread` reads the rest of the conversation."
   end
 

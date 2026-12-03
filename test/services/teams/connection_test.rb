@@ -273,8 +273,10 @@ class Teams::ConnectionTest < ActiveSupport::TestCase
     approve(integration)
 
     url = URI.parse(Teams::Connection.file_access_url(integration))
+    query = Rack::Utils.parse_query(url.query)
 
-    assert_equal "/#{TEAMS_CUSTOMER_TENANT}/adminconsent", url.path
-    assert_equal TEAMS_APP_ID, Rack::Utils.parse_query(url.query)["client_id"]
+    assert_equal "/#{TEAMS_CUSTOMER_TENANT}/v2.0/adminconsent", url.path
+    assert_equal TEAMS_APP_ID, query["client_id"]
+    assert_equal "https://graph.microsoft.com/.default", query["scope"]
   end
 end

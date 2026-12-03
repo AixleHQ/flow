@@ -167,7 +167,7 @@ class TerminalSessionResourceTest < ActiveSupport::TestCase
 
     own = TerminalSessionResource.new(session, params: { viewer: @user }).to_h
 
-    assert_equal [ { "id" => 3, "fullName" => "acme/api", "error" => "Integration not active" } ], own["failedRepositories"]
+    assert_equal [ { "id" => 3, "fullName" => "acme/api", "error" => "Integration not active", "displayName" => "acme/api" } ], own["failedRepositories"]
     assert_equal [], payload(session)["failedRepositories"]
   end
 

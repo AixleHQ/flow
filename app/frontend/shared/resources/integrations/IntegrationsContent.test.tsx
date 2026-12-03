@@ -98,19 +98,77 @@ describe('IntegrationsContent', () => {
     expect(await screen.findByRole('button', { name: 'Azure DevOps' })).toBeInTheDocument();
   });
 
-  it('shows which Azure project a connection is pinned to and whose identity it acts as', () => {
+  it('shows every Azure project a connection covers, whose identity it acts as, and what agents may do', () => {
     renderPage(
       <IntegrationsContent
         title="Integrations"
         basePath="/company/projects/1/integrations"
-        integrations={[azureIntegration()]}
+        integrations={[
+          azureIntegration({
+            name: 'contoso (2 projects)',
+            azureProjectIds: ['p1', 'p2'],
+            azureProjectDisplayNames: ['Customer Platform', 'Payments'],
+            azureCapabilities: ['repositories.read', 'pull_requests.write'],
+          }),
+        ]}
         azureDevops={azureDevopsProps}
       />,
       { props: settingsProps },
     );
 
     expect(screen.getByText('Azure DevOps')).toBeInTheDocument();
-    expect(screen.getByText(/contoso \/ Customer Platform · as Aixle/)).toBeInTheDocument();
+    expect(screen.getByText('contoso · as Aixle (service principal)')).toBeInTheDocument();
+    const projects = screen.getByLabelText('Azure projects of contoso (2 projects)');
+    expect(within(projects).getByText('Customer Platform')).toBeInTheDocument();
+    expect(within(projects).getByText('Payments')).toBeInTheDocument();
+    expect(screen.getByText('Agents may clone and push · open pull requests')).toBeInTheDocument();
+  });
+
+  it('opens the edit dialog of an Azure connection from its row', async () => {
+    answerFetch({
+      'GET /company/projects/1/integrations/3/azure_devops_projects': {
+        projects: [{ id: 'p1', name: 'Customer Platform' }],
+      },
+    });
+    renderPage(
+      <IntegrationsContent
+        title="Integrations"
+        basePath="/company/projects/1/integrations"
+        integrations={[azureIntegration({ azureProjectIds: ['p1'], azureProjectDisplayNames: ['Customer Platform'] })]}
+        azureDevops={azureDevopsProps}
+      />,
+      { props: settingsProps },
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit connection contoso/Customer Platform' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Azure DevOps connection' });
+    expect(await within(dialog).findByRole('checkbox', { name: 'Customer Platform' })).toBeChecked();
+  });
+
+  it("names the customer's own Entra app on a connection that runs on it", () => {
+    renderPage(
+      <IntegrationsContent
+        title="Integrations"
+        basePath="/company/projects/1/integrations"
+        integrations={[azureIntegration({ azureIdentity: 'Your Entra app (4f1c2a7b…)' })]}
+        azureDevops={{
+          ...azureDevopsProps,
+          connections: {
+            '3': {
+              credentialKind: 'federated',
+              clientId: '4f1c2a7b-0000-4000-8000-000000000001',
+              approvedBy: null,
+              approvedAt: null,
+              serviceHooks: [],
+            },
+          },
+        }}
+      />,
+      { props: settingsProps },
+    );
+
+    expect(screen.getByText('contoso · as your own Entra app (4f1c2a7b…)')).toBeInTheDocument();
   });
 
   it('names the token owner rather than the application for a PAT connection', () => {
@@ -400,6 +458,46 @@ describe('IntegrationsContent', () => {
     expect(window.location.search).toBe('');
     window.history.pushState({}, '', '/');
     vi.mocked(globalThis.fetch).mockReset();
+  });
+
+  it('reopens the edit dialog of the connection that went to approve more projects', async () => {
+    const fetchSpy = answerFetch({
+      'GET /company/projects/1/integrations/3/azure_devops_projects': {
+        projects: [{ id: 'p1', name: 'Customer Platform' }],
+      },
+      'POST /company/projects/1/integrations/azure_devops_inspect': {
+        organization: 'contoso',
+        tenantId: 't',
+        identity: 'grace@contoso.com',
+        alreadyBound: true,
+        projects: [
+          { id: 'p1', name: 'Customer Platform' },
+          { id: 'p2', name: 'Payments' },
+        ],
+      },
+    });
+    window.history.pushState(
+      {},
+      '',
+      '/company/projects/1/integrations?azure_setup=held-1&azure_organization=contoso&azure_integration=3',
+    );
+    renderPage(
+      <IntegrationsContent
+        title="Integrations"
+        basePath="/company/projects/1/integrations"
+        integrations={[azureIntegration({ azureProjectIds: ['p1'], azureProjectDisplayNames: ['Customer Platform'] })]}
+        azureDevops={azureDevopsProps}
+      />,
+      { props: settingsProps },
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Azure DevOps connection' });
+    expect(await within(dialog).findByRole('checkbox', { name: /Payments/ })).not.toBeChecked();
+    expect(within(dialog).getByText('Needs approval')).toBeInTheDocument();
+    const inspect = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/azure_devops_inspect'));
+    expect(JSON.parse(String(inspect?.[1]?.body))).toEqual({ organization: 'contoso', sign_in: 'held-1' });
+    expect(window.location.search).toBe('');
+    window.history.pushState({}, '', '/');
   });
 
   describe('Aixle Insights', () => {

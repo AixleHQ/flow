@@ -181,7 +181,171 @@ module AzureDevops
       integration
     end
 
+    # The Azure projects a connection's edit dialog offers. In app mode, the ones
+    # the company approved that the application can reach: anything else needs
+    # an administrator again (Onboarding#complete!). With a personal access
+    # token, the ones the token can see — its owner's access is the boundary.
+    def available_projects(integration)
+      if integration.azure_service_principal?
+        installation = integration.azure_devops_installation
+        raise ConfigurationError, "The Azure organization installation is disabled" unless installation&.active?
+
+        return InstallationService.new(company: company).approved_projects(installation).map { |p| p.slice(:id, :name) }
+      end
+
+      client, = CredentialProvider.client_for(integration, allow_inactive: true,
+                                                           project_id: integration.azure_project_ids.first)
+      projects, = client.paginate("_apis", "projects", family: :core, limit: 200, params: { "$top" => 100 })
+      projects.map { |p| { id: p["id"], name: p["name"] } }
+    end
+
+    # Points a connection at a different set of Azure projects in place: its id,
+    # repositories, capabilities and credential stay. An added project is held
+    # to what connecting holds it to — approved for the organization in app
+    # mode, readable through this connection in either mode. A removed project
+    # is refused while something of this connection still lives in it, because
+    # a repository there would fail every later call and save.
+    #
+    # Returns what changed and, when projects were added, how their Service
+    # Hooks went.
+    def update_projects(integration, azure_project_ids:)
+      ids = Array(azure_project_ids).map(&:to_s).reject(&:blank?).uniq
+      raise ConfigurationError, "Choose at least one Azure project" if ids.empty?
+
+      current = integration.azure_project_ids
+      added = ids - current
+      removed = current - ids
+      return { added: [], removed: [] } if added.empty? && removed.empty?
+
+      approved!(integration, added)
+      not_in_use!(integration, removed)
+      names = verify_added_projects!(integration, ids, added)
+
+      # Before the list changes: deleting a hook in Azure needs a credential
+      # for its project, and the connection stops covering it below.
+      release_service_hooks(integration, removed)
+
+      integration.settings = integration.settings.to_h.except("azure_project_id", "azure_project_name").merge(
+        "azure_project_ids" => ids,
+        "azure_project_names" => integration.azure_project_names.slice(*ids).merge(names)
+      )
+      integration.name = connection_name(integration)
+      integration.save!
+
+      sync_trackers(integration, added: added, removed: removed)
+      hooks = provision_subscriptions(integration) if added.any?
+      { added: added, removed: removed, service_hooks: hooks }
+    end
+
     private
+
+    def approved!(integration, added)
+      return unless integration.azure_service_principal? && added.any?
+
+      installation = integration.azure_devops_installation
+      raise ConfigurationError, "The Azure organization installation is disabled" unless installation&.active?
+
+      outside = added.reject { |id| installation.approved_project?(id) }
+      return if outside.empty?
+
+      how = if installation.federated?
+              "Your Azure DevOps administrator runs the setup script for them, and then your app's projects are " \
+              "listed and approved here."
+      else
+              "An administrator of the organization approves them by signing in with Microsoft, or with their " \
+              "personal access token."
+      end
+      raise ConfigurationError,
+            "#{outside.size} of the chosen Azure projects #{outside.one? ? 'is' : 'are'} not approved for " \
+            "#{installation.organization_slug} yet. #{how}"
+    end
+
+    # What still lives in a project being removed, named so the person knows
+    # what to remove first: this connection's repositories there (and the
+    # workflows using them), and the enabled Boards triggers on its tracker.
+    def not_in_use!(integration, removed)
+      return if removed.empty?
+
+      names = integration.azure_project_names
+      problems = removed.filter_map do |project_id|
+        uses = project_uses(integration, project_id)
+        "#{names[project_id].presence || project_id} is still used by #{uses.to_sentence}" if uses.any?
+      end
+      return if problems.empty?
+
+      raise ConfigurationError, "#{problems.join('; ')}. Remove those first, then the project."
+    end
+
+    def project_uses(integration, project_id)
+      repositories = Repository.where(integration_id: integration.id, external_project_id: project_id).to_a
+      repository_ids = repositories.map(&:id)
+      steps = StepResourceLink.where(repository_id: repository_ids).select(:step_id)
+      workflows = Workflow.active.where(id: WorkflowResourceLink.where(repository_id: repository_ids).select(:workflow_id))
+                          .or(Workflow.active.where(id: Step.where(id: steps).select(:workflow_id)))
+                          .distinct.order(:name).pluck(:name)
+      trackers = integration.project_trackers.where(external_scope_id: project_id).select(:id)
+      triggered = Workflow.where(id: TriggerBinding.where(enabled: true, project_tracker_id: trackers).select(:workflow_id))
+                          .distinct.order(:name).pluck(:name)
+
+      uses = []
+      if repositories.any?
+        uses << "#{'repository'.pluralize(repositories.size)} #{repositories.map(&:display_name).sort.join(', ')}"
+      end
+      uses << "#{'workflow'.pluralize(workflows.size)} #{workflows.join(', ')}" if workflows.any?
+      uses << "the Boards triggers of #{triggered.join(', ')}" if triggered.any?
+      uses
+    end
+
+    # Each added project read through this connection's own credential, the
+    # check connecting makes. Projects it already covers are not re-read: one
+    # that has since become unreachable is exactly the one someone may be
+    # trying to remove.
+    def verify_added_projects!(integration, ids, added)
+      return {} if added.empty?
+
+      candidate = integration.dup
+      candidate.settings = integration.settings.to_h.merge("azure_project_ids" => ids)
+      added.to_h do |project_id|
+        client, = CredentialProvider.client_for(candidate, allow_inactive: true, project_id: project_id)
+        payload = client.get("_apis", "projects", project_id, family: :core)
+        if payload["id"].present? && payload["id"] != project_id
+          raise ValidationFailed, "Azure returned a different project than the one selected"
+        end
+
+        [ project_id, payload["name"].to_s.truncate(200) ]
+      end
+    rescue Error => e
+      raise ConfigurationError, "Azure refused a project being added: #{e.message}"
+    end
+
+    # The local rows go as well: a row left behind would read as an existing
+    # hook if the project were added again, and none would be created.
+    def release_service_hooks(integration, removed)
+      return if removed.empty?
+
+      rows = integration.azure_devops_subscriptions.where(azure_project_id: removed)
+      hooks = rows.where.not(azure_subscription_id: nil).pluck(:azure_subscription_id, :azure_project_id)
+      SubscriptionService.new(integration).release(hooks) if hooks.any?
+      rows.destroy_all
+    end
+
+    # A removed project's tracker is detached, as a person would detach it, so
+    # what referenced it keeps a target; adding the project back attaches it
+    # again rather than leaving the project without its board.
+    def sync_trackers(integration, added:, removed:)
+      integration.project_trackers.attached.where(external_scope_id: removed).find_each(&:detach!)
+      Trackers::Provisioning.ensure_for!(integration) if added.any?
+    end
+
+    # The organization, and the project when there is one; several are listed
+    # on the connection's row.
+    def connection_name(integration)
+      organization = integration.azure_organization_slug
+      ids = integration.azure_project_ids
+      return "#{organization}/#{integration.azure_project_names[ids.first].presence || ids.first}" if ids.one?
+
+      "#{organization} (#{ids.size} projects)"
+    end
 
     def build_integration(installation:, settings:)
       integration = company.integrations.new(
@@ -198,7 +362,6 @@ module AzureDevops
 
     def activate(integration)
       info = verify_selected_project!(integration)
-      integration.name = "#{integration.settings['organization_slug']}/#{info[:name]}"
       apply_verified(integration, info)
       provision_subscriptions(integration)
       Trackers::Provisioning.ensure_for!(integration)
@@ -221,6 +384,7 @@ module AzureDevops
         "identity_display_name" => info[:identity_display_name],
         "last_verified_at" => Time.current.iso8601
       ).compact.except("error", "error_message")
+      integration.name = connection_name(integration)
       integration.status = :active
       integration.save!
     end

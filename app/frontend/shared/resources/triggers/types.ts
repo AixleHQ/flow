@@ -131,6 +131,7 @@ export interface ChatConversationOption {
 export interface TriggerRepository {
   id: number;
   fullName: string;
+  displayName: string;
   provider: 'github' | 'gitlab' | 'bitbucket' | 'azure_devops';
   // Whether Aixle knows the account it is mentioned by through this repository's connection.
   mentionsRecognized: boolean;

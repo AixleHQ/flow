@@ -150,6 +150,101 @@ organization administrator can call, and a sign-in also has to come from the
 organization's own directory. What survives is the binding it justified, not the
 credential.
 
+## Or: your own Entra app (nothing of Aixle's in your directory)
+
+For a directory whose policy forbids third-party apps, or an organization that will
+not hand a vendor an administrator token. You register an app in **your** Entra
+directory and tell it to trust Flow; Flow then signs in as your app. No client
+secret, certificate or personal access token is created, stored or rotated, and
+you can end Aixle's access at any moment by deleting the federated credential or
+the app. Flow can then no longer sign in; a token it already holds stays valid until
+it expires, about an hour, and cannot be recalled.
+
+Microsoft Entra checks Flow's signature itself, by fetching Flow's public keys over
+HTTPS, so the option is offered wherever Entra can reach the deployment: always on
+Aixle SaaS, and on a self-hosted deployment with a public HTTPS address.
+
+This does not remove the need for an Azure DevOps administrator: Azure DevOps lets
+only a **Project Collection Administrator** add any identity to an organization,
+once. It removes two other things: approving a third-party app in your directory,
+and giving Aixle an administrator credential.
+
+**1. Register the app in Entra.** App registrations → New registration, *Accounts
+in this organizational directory only*, no redirect URI. If your directory has
+*Register applications* turned off, someone with the Application Developer role does
+this. The app needs no API permissions, no admin consent, no client secret and no
+certificate: what it may do in Azure DevOps is granted inside Azure DevOps, in step 3.
+
+**2. Trust Flow.** On the app: Certificates & secrets → Federated credentials →
+Add credential → scenario **Other issuer**. Copy the three values from the connect
+dialog (*Your own Entra app*) and give the credential any name:
+
+| Field | Value |
+| --- | --- |
+| Issuer | `https://<your Flow address>/oidc/azure-devops`, for example `https://flow.aixle.com/oidc/azure-devops` on Aixle SaaS |
+| Subject identifier | `aixle:company:<your company's id>`, shown in the dialog |
+| Audience | `api://AzureADTokenExchange` (the default Entra offers) |
+
+The subject names your company, not a project or an organization, so one credential
+serves every Azure DevOps organization the app is in and every Flow project of your
+company. Entra matches all three exactly, case included, and accepts a mistyped
+value when it is saved, refusing only the sign-in later: copy them rather than type
+them.
+
+**3. Let the app into Azure DevOps.** In the dialog enter your organization and the
+app's *Application (client) ID*, choose a permission set and press **Show setup
+script**. A Project Collection Administrator reads it and runs it once after
+`az login`, naming the projects agents work in:
+
+```bash
+./aixle-azure-devops.sh "Project A" "Project B"
+```
+
+Running it again later with more project names adds the app to those projects too;
+**Edit connection** on the connection's row then adds them to the connection
+([Changing the projects a connection covers](#changing-the-projects-a-connection-covers)).
+
+It adds the app's service principal to the organization with a **Basic** access
+level (a paid license in that organization) and grants one of two permission sets
+in each project:
+
+| | Contributors (default) | Only what Aixle needs |
+| --- | --- | --- |
+| Access | Basic, plus the project's **Contributors** group (the Azure DevOps security group, not the Azure RBAC role) | Basic only; the permissions below are granted to the app directly |
+| Repos | what Contributors holds | Read, Contribute, Create branch, Contribute to pull requests |
+| Boards | what Contributors holds | View and edit work items on the project's root area path |
+| Pipelines | what Contributors holds | View builds |
+| Service Hooks | View and edit subscriptions (optional) | View and edit subscriptions (optional) |
+
+Service Hooks are needed only for instant CI gates and Boards triggers. The app is
+**never** made a Project or Collection administrator and is never given bypass
+policies, force push, policy editing, pipelines or releases, service connections,
+any organization-level permission, or any Azure subscription or resource-group role.
+
+**4. Verify and connect.** Press **Verify access**: Flow signs in as your app, lists
+the projects it can see and, once you pick some, asks Azure what the app can
+**actually** do in each, not which group it belongs to. A missing Repos permission
+stops the connection and is named; Boards, Pipelines and Service Hooks are reported
+but do not block, because they only matter to a project that uses them. Re-running
+**Test connection** later repeats that check, so a permission an administrator removes
+shows up as a warning on the connection instead of as a failed tool call.
+
+Operations run as your app's identity. Pushing a branch can start your pipelines:
+your branch policies and environment approvals apply to Flow exactly as they do to
+any developer.
+
+If you recreate the app, connect again with the new client ID; the same organization
+moves to the new app once it has been verified, and only the projects it can reach
+stay approved.
+
+**Already connected through Aixle's app?** Connect the organization with *Your own
+Entra app*. The dialog says that it moves the organization: once your app passes the
+same checks, every Flow connection on that organization runs as your app, and
+projects your app cannot reach are no longer approved. Then remove Aixle's
+application from the organization (Organization settings → Users) and from your
+directory (Enterprise applications). There is no way back to Aixle's app for that
+organization from inside Flow.
+
 ## Capabilities
 
 The checkboxes are Flow's own operation profile, not Azure's permissions.
@@ -205,20 +300,60 @@ linked to it. The `workitem.*` Service Hooks this needs are created the first
 time such a trigger is enabled, through the same permission CI gates use, and
 **Test connection** checks and repairs them like the CI ones.
 
-## Adding Azure projects later
+## What a connection covers and may do
 
-The approved set of Azure projects belongs to the **organization binding**,
-which is the company's boundary, not a per-connection preference. Reaching a
-project outside it needs a token again, for the same reason the first one was
-needed: widening the boundary is the same act as establishing it.
+A connection's row on the Integrations page lists every Azure project it
+covers, whose identity it acts as — the application (**service principal**) or
+the person whose token it holds (**token**) — and what agents may do through it.
+**Edit connection** on the row says what Azure granted. For Aixle's application
+that is a **Basic** access level in the organization and **Contributor**
+membership in each approved project, with who approved them and when. Your own
+Entra app has whatever the setup script granted it, which Flow did not do and
+does not record, so the dialog names the app and leaves its permissions to
+**Test connection**, which checks them in each project. For a token, its owner's
+own permissions apply, since Flow cannot read a token's scopes. Under each
+project the dialog says whether that project's Service Hooks are in place.
 
-Paste a token on the connect screen and the full list of projects you can
-administer is offered, already-approved ones included.
+An Azure repository is named after itself and its project, `api (Customer
+Platform)`, in pickers, triggers, sessions and tool output. The organization is
+on the connection's row.
 
-The set selected for a given connection is fixed for that connection's life.
-Adding to it later would silently widen what every attached agent can already
-reach, and removing from it would strand repositories pointing into a project
-the connection no longer covers. Connect again instead.
+## Changing the projects a connection covers
+
+**Edit connection** on the connection's row lists the projects the connection
+can reach, with the ones it covers ticked. Tick or untick projects, adjust
+**What agents may do**, and save: the connection stays, with its repositories,
+triggers and trackers.
+
+- **Adding** a project the organization already approved needs nothing more.
+- **Adding** one it has not approved, on **Aixle's application**, needs an
+  administrator again, for the same reason the first one did: the approved set
+  belongs to the **organization binding**, which is the company's boundary, and
+  widening it is the same act as establishing it. Press **Approve more
+  projects**, then **Sign in with Microsoft** or paste an administrator personal
+  access token. Every project the administrator can see is listed, the ones not
+  yet approved marked **Needs approval**, and the ones you tick are approved
+  when you save.
+- **Adding** one on **your own Entra app** needs no administrator in Flow:
+  **Approve more projects** shows the setup script, your Azure DevOps
+  administrator runs it again naming the new projects, and **List your app's
+  projects** lists what the app can now see. The ones you tick are approved when
+  you save, once Flow has checked the app's permissions in them, as when
+  connecting.
+- Either way, Flow checks that the connection can read each added project
+  before anything changes, gives it a tracker on the **Trackers** page, and
+  creates its Service Hooks. A project added back keeps the tracker it had,
+  detached: **Attach again** there.
+- **Removing** a project is refused while repositories of the connection are in
+  it or an enabled Boards trigger listens to it; the message names them and the
+  workflows that use them. Remove those first. Removing a project deletes its
+  Service Hooks in Azure and detaches its tracker. What the organization approved
+  stays approved, for other connections and for adding it back.
+- A project the connection can no longer read is marked **Not reachable**, and
+  can still be removed.
+- A connection on a **personal access token** has no approved set: it offers
+  every project the token can read, and adding one only checks that the token
+  reads it.
 
 ## What the connection runs as
 
@@ -269,6 +404,10 @@ subscription, report it healthy, and fail every delivery in silence.
   optional personal-access-token mode, which acts as the token's owner and
   carries that person's permissions.
 - Submodules and Git LFS are untested.
+- **Your own Entra app** needs a directory where you may register an app and an
+  Azure DevOps administrator who adds it once. An organization backed by a personal
+  Microsoft account cannot register one at all. A self-hosted deployment offers it
+  only with a public HTTPS address Entra can reach.
 
 ## When something goes wrong
 
@@ -281,5 +420,12 @@ subscription, report it healthy, and fail every delivery in silence.
 | *"The Git repository … does not exist or you do not have permissions"* | Almost always a **Stakeholder** license, not a missing repository | Raise the identity to Basic |
 | *"Azure did not give the application access to … of the chosen projects"* | Azure refused to add the application to a project you picked, and the message carries its reason — most often that your account cannot manage that project's members | Someone who administers the project adds the application to its **Contributors** group (Project settings → Permissions → Contributors), then connects again |
 | *"cannot read the chosen projects yet"* | Azure accepted the application, and that is not always instant | Connect again in a minute; if it persists, add the application to the project's **Contributors** group as above. No project is approved until the application can actually read it |
+| *"Microsoft Entra did not accept Flow's identity for this app"* (`AADSTS700213`) | No federated credential on your app matches the subject Flow sends. A mistyped subject is accepted when saved and refused only here | Copy the subject from the dialog again; it is case-sensitive |
+| The same message with another `AADSTS` code | Issuer, subject or audience differs from the dialog, or the client ID belongs to another directory | Compare all three, and the client ID, with the dialog |
+| *"The app cannot see N of the chosen projects"* | The app is not in the organization or not in those projects | Run the setup script, naming those projects |
+| *"The app is missing permissions it needs"* | A Repos permission is not granted | Run the setup script, or grant the named permissions in Azure DevOps |
+| A connection on your own app turns red after working | The federated credential or the app was deleted, or the app was removed from the organization | Restore it, or connect again |
+| *"… of the chosen Azure projects is not approved for … yet"* | Saving a project the organization has not approved, without an administrator's proof | **Approve more projects** in **Edit connection**: sign in with Microsoft or paste an administrator token; with your own Entra app, run the setup script for it and list your app's projects |
+| *"… is still used by repository …"* | Removing a project that repositories or enabled Boards triggers of the connection still use | Remove the named repositories, or disable those triggers, then remove the project |
 | CI gates always close about ten minutes late | Service Hooks were never provisioned | **Test connection**, which is the retry path |
 | A Boards trigger never fires | Its `workitem.*` Service Hooks are missing, refused or on probation | **Test connection** recreates them, or names the ones Azure still refuses |

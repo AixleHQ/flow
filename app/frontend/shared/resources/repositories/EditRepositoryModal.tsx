@@ -21,7 +21,10 @@ type FormData = z.infer<typeof schema>;
 const EMPTY_VALUES: FormData = { sourceBranch: '', purpose: '', description: '' };
 
 interface Props {
-  repo: Pick<Repository, 'id' | 'fullName' | 'sourceBranch' | 'purpose' | 'description' | 'integration'> | null;
+  repo: Pick<
+    Repository,
+    'id' | 'fullName' | 'displayName' | 'sourceBranch' | 'purpose' | 'description' | 'integration'
+  > | null;
   branches?: string[];
   basePath: string;
   onClose: () => void;
@@ -66,7 +69,7 @@ export const EditRepositoryModal: FC<Props> = ({ repo, branches = [], basePath, 
     <ResourceDrawer
       opened={!!repo}
       onClose={requestClose}
-      title={`Edit ${repo?.fullName ?? 'Repository'}`}
+      title={`Edit ${repo?.displayName ?? 'Repository'}`}
       footer={
         <Button type="submit" form="edit-repository-form" fullWidth loading={loading}>
           Update

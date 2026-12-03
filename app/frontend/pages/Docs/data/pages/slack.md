@@ -374,8 +374,8 @@ gets a message only they can see:
 
 | Tool | What it does |
 | --- | --- |
-| `chat_post_message` | Sends Markdown `text`, Block Kit `slack_blocks`, files, or any mix of them. Each file comes from inline `content`, a `file_path` in the agent's container, or a project `asset_id`. Returns the message id (its `ts`). `new_thread: true` posts at the top of the channel instead of in the thread. |
-| `chat_read_thread` | Reads a thread's parent message and its replies, oldest first: 30 by default, 50 at most. Called with no arguments in a Slack-started run, it reads the thread behind the request. |
+| `chat_post_message` | Sends Markdown `text`, Block Kit `slack_blocks`, files, or any mix of them. Each file comes from inline `content`, a `file_path` in the agent's container, or a project `asset_id`. Returns the message id (its `ts`). `new_thread: true` posts at the top of the channel instead of in the thread. `mentions` (up to 20 Slack user ids) and `mention_thread_starter: true` (whoever wrote the thread's first message) mention people at the start of the message; Slack notifies those in the channel. |
+| `chat_read_thread` | Reads a thread's parent message and its replies, oldest first: 30 by default, 50 at most. Called with no arguments in a Slack-started run, it reads the thread behind the request. Each person's message has their Slack user id in `user_id`, the id `mentions` takes. |
 | `chat_update_message` | Replaces a message the app posted, found by its id. The whole message is replaced. Files already posted cannot be edited. |
 | `chat_delete_message` | Deletes a message the app posted, found by its id. The deletion is permanent. |
 

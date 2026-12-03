@@ -11,7 +11,7 @@ const BASE = '/company/projects/1/integrations';
 const CLIENT_ID = '32f420a7-0c91-4a35-bfe8-80ad4869b837';
 const PROJECT_ID = '11111111-1111-1111-1111-111111111111';
 const FEDERATION = {
-  issuerUrl: 'https://flow.example.com',
+  issuerUrl: 'https://flow.example.com/oidc/azure-devops',
   audience: 'api://AzureADTokenExchange',
   subject: 'aixle:company:5f0c1c8e-3b1a-4c55-9d0e-5f3b6a7c9d10',
 };
@@ -51,6 +51,7 @@ const inspectionPayload = (overrides: Record<string, unknown> = {}) => ({
   organization: 'contoso',
   tenantId: '22222222-2222-2222-2222-222222222222',
   alreadyBound: false,
+  movesFromSharedApp: false,
   projects: [{ id: PROJECT_ID, name: 'Customer Platform' }],
   permissions: null,
   ...overrides,
@@ -69,8 +70,7 @@ const verify = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 const pickProject = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('combobox', { name: /Azure projects/ }));
-  await user.click(await screen.findByRole('option', { name: 'Customer Platform' }));
+  await user.click(await screen.findByRole('checkbox', { name: 'Customer Platform' }));
 };
 
 describe('AzureDevopsConnectModal with your own Entra app', () => {
@@ -162,6 +162,18 @@ describe('AzureDevopsConnectModal with your own Entra app', () => {
 
     expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
     await pickProject(user);
+  });
+
+  it('says that connecting moves an organization off Aixle’s app', async () => {
+    const user = userEvent.setup();
+    mockFetch(() => ({ payload: inspectionPayload({ movesFromSharedApp: true }) }));
+    renderModal();
+    await useOwnApp(user);
+    await fillIdentity(user);
+    await verify(user);
+
+    expect(screen.getByText('This moves the organization to your app')).toBeInTheDocument();
+    expect(screen.getByText(/every Flow connection on it, to your app/)).toBeInTheDocument();
   });
 
   it('reports why Entra refused, in the words the server gave', async () => {

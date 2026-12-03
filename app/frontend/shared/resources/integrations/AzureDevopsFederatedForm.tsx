@@ -1,24 +1,11 @@
 import { router } from '@inertiajs/react';
-import {
-  ActionIcon,
-  Alert,
-  Button,
-  Code,
-  CopyButton,
-  Group,
-  MultiSelect,
-  Radio,
-  Stack,
-  Switch,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core';
+import { ActionIcon, Alert, Button, CopyButton, Group, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { IconAlertCircle, IconCheck, IconCopy, IconHelpCircle, IconX } from '@tabler/icons-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { AzureCapabilityChecklist, AzureProjectChecklist } from './azureDevopsFields';
+import { AzureDevopsSetupScript } from './AzureDevopsSetupScript';
 import { type AzureDevopsProject, capabilitiesChanged, postJson } from './azureDevopsShared';
-import { CapabilityPicker } from './CapabilityPicker';
 
 /** What the customer enters in the federated credential of their own Entra app. None of it is secret. */
 export interface AzureDevopsFederation {
@@ -46,6 +33,7 @@ interface Inspection {
   organization: string;
   tenantId: string;
   alreadyBound: boolean;
+  movesFromSharedApp: boolean;
   projects: AzureDevopsProject[];
   permissions: PermissionReport | null;
 }
@@ -120,12 +108,9 @@ export const AzureDevopsFederatedForm = ({
 }: Props) => {
   const [organization, setOrganization] = useState('');
   const [clientId, setClientId] = useState('');
-  const [flavor, setFlavor] = useState<'contributors' | 'custom'>('contributors');
-  const [serviceHooks, setServiceHooks] = useState(true);
-  const [script, setScript] = useState<string | null>(null);
   const [inspection, setInspection] = useState<Inspection | null>(null);
   const [projectIds, setProjectIds] = useState<string[]>([]);
-  const [busy, setBusy] = useState<'script' | 'inspect' | 'connect' | null>(null);
+  const [busy, setBusy] = useState<'inspect' | 'connect' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const clientIdValid = GUID.test(clientId.trim());
@@ -137,16 +122,15 @@ export const AzureDevopsFederatedForm = ({
 
   const changed = () => {
     setInspection(null);
-    setScript(null);
     setProjectIds([]);
   };
 
-  const request = useCallback(
-    async (kind: 'script' | 'inspect', body: Record<string, unknown>) => {
+  const inspect = useCallback(
+    async (body: Record<string, unknown>) => {
       setError(null);
-      setBusy(kind);
+      setBusy('inspect');
       try {
-        return await postJson(`${basePath}/azure_devops_federated_${kind}`, {
+        return await postJson(`${basePath}/azure_devops_federated_inspect`, {
           organization: organization.trim(),
           client_id: clientId.trim(),
           ...body,
@@ -161,13 +145,8 @@ export const AzureDevopsFederatedForm = ({
     [basePath, clientId, organization],
   );
 
-  const generateScript = async () => {
-    const result = await request('script', { flavor, service_hooks: serviceHooks });
-    if (result) setScript(result.script as string);
-  };
-
   const check = async (ids: string[]) => {
-    const result = (await request('inspect', ids.length > 0 ? { project_ids: ids } : {})) as Inspection | null;
+    const result = (await inspect(ids.length > 0 ? { project_ids: ids } : {})) as Inspection | null;
     if (!result) return;
     setInspection(result);
     // Keep the choice only for projects that are still visible.
@@ -259,58 +238,13 @@ export const AzureDevopsFederatedForm = ({
             }}
             error={clientId.trim() && !clientIdValid ? 'Must be a GUID' : undefined}
           />
-          <Radio.Group
-            label="Permissions to grant"
-            value={flavor}
-            onChange={(value) => {
-              setFlavor(value as 'contributors' | 'custom');
-              setScript(null);
-            }}
-          >
-            <Stack gap="xs" mt="xs">
-              <Radio
-                value="contributors"
-                label="Contributors group (Recommended)"
-                description="Basic access and the project's Contributors group. Not the Azure RBAC Contributor role."
-              />
-              <Radio
-                value="custom"
-                label="Only what Aixle needs"
-                description="Repos (read, contribute, create branch, contribute to pull requests), Boards (view and edit work items), Pipelines (view builds)."
-              />
-            </Stack>
-          </Radio.Group>
-          <Switch
-            checked={serviceHooks}
-            onChange={(e) => {
-              setServiceHooks(e.currentTarget.checked);
-              setScript(null);
-            }}
-            label="Service Hooks permission"
-            description="View and edit subscriptions. Only needed for instant CI gates and Boards triggers."
+          <AzureDevopsSetupScript
+            basePath={basePath}
+            organization={organization}
+            clientId={clientId}
+            disabled={!ready}
+            onError={setError}
           />
-          <Group>
-            <Button variant="default" onClick={generateScript} loading={busy === 'script'} disabled={!ready}>
-              Show setup script
-            </Button>
-          </Group>
-          {script && (
-            <>
-              <Code block>{script}</Code>
-              <CopyButton value={script}>
-                {({ copied, copy }) => (
-                  <Button variant="subtle" size="compact-sm" onClick={copy}>
-                    {copied ? 'Copied' : 'Copy script'}
-                  </Button>
-                )}
-              </CopyButton>
-              <Text size="sm" c="dimmed">
-                Run it after <Code>az login</Code>, naming the projects:{' '}
-                <Code>./aixle-azure-devops.sh &quot;Project A&quot;</Code>. Pushing a branch can start your pipelines;
-                your branch policies and environment approvals apply to Aixle exactly as they do to any developer.
-              </Text>
-            </>
-          )}
         </Stack>
       </Alert>
 
@@ -330,19 +264,28 @@ export const AzureDevopsFederatedForm = ({
                   : 'Entra accepted the credential, and Azure DevOps lists the projects below.'}
               </Text>
             </Alert>
-            <MultiSelect
-              label="Azure projects"
-              description="Everything this connection can reach. Repositories, work items and builds outside these projects stay out of reach."
-              placeholder={projectIds.length === 0 ? 'Select one or more projects' : undefined}
-              data={inspection.projects.map((p) => ({ value: p.id, label: p.name }))}
+            {inspection.movesFromSharedApp && (
+              <Alert
+                color="yellow"
+                icon={<IconAlertCircle size={16} />}
+                title="This moves the organization to your app"
+              >
+                <Text size="sm">
+                  It is connected through Aixle&apos;s Microsoft app today. Connecting moves it, and every Flow
+                  connection on it, to your app. Projects your app cannot reach are no longer approved. Afterwards you
+                  can remove Aixle&apos;s app from the organization and from your directory.
+                </Text>
+              </Alert>
+            )}
+            <AzureProjectChecklist
+              projects={inspection.projects}
               value={projectIds}
               onChange={(ids) => {
                 setProjectIds(ids);
                 if (ids.length > 0) void check(ids);
                 else setInspection((current) => (current ? { ...current, permissions: null } : current));
               }}
-              searchable
-              clearable
+              description="Everything this connection can reach. Repositories, work items and builds outside these projects stay out of reach."
             />
             {inspection.permissions && (
               <>
@@ -360,7 +303,7 @@ export const AzureDevopsFederatedForm = ({
         )}
       </Alert>
 
-      <CapabilityPicker value={capabilities} onChange={onCapabilitiesChange} />
+      <AzureCapabilityChecklist value={capabilities} onChange={onCapabilitiesChange} />
 
       {error && (
         <Alert color="red" icon={<IconAlertCircle size={16} />}>

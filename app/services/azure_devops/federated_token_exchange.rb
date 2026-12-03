@@ -5,7 +5,7 @@ module AzureDevops
   # customer-owned Entra app, which trusts us through a federated credential.
   #
   # No secret is involved on either side: Entra verifies the assertion against
-  # the keys this deployment publishes (FederationConfig), checks `iss`, `sub`
+  # the keys this deployment publishes (OidcIssuer::SigningKeys), checks `iss`, `sub`
   # and `aud` against the credential the customer created, and answers with a
   # token for THEIR app. Holds no state; AppTokenService caches the result.
   class FederatedTokenExchange
@@ -50,8 +50,6 @@ module AzureDevops
       parse!(response)
     rescue Faraday::TimeoutError, Faraday::ConnectionFailed => e
       raise Error.new("Azure token endpoint unreachable: #{e.class}", code: "token_endpoint_unreachable")
-    rescue Entra::FederatedAssertion::InvalidCredential => e
-      raise CredentialActionRequired, "Azure DevOps federation #{e.message}"
     end
 
     private
@@ -67,14 +65,8 @@ module AzureDevops
     end
 
     def assertion
-      key = FederationConfig.signing_key!
-      Entra::FederatedAssertion.new(
-        issuer: FederationConfig.issuer_url,
-        subject: FederatedSubject.for(@company),
-        audience: FederationConfig.audience,
-        private_key: key,
-        key_id: FederationConfig.key_id(key)
-      ).to_jwt
+      OidcIssuer::Token.mint(issuer: FederationConfig.issuer_url, audience: FederationConfig.audience,
+                             subject: FederatedSubject.for(@company)).token
     end
 
     def parse!(response)

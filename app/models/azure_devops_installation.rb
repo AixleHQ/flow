@@ -125,13 +125,17 @@ class AzureDevopsInstallation < ApplicationRecord
   #
   # A federated installation is the one exception for the app itself: the
   # customer owns that app and may delete and recreate it, which gives it a new
-  # client id and service principal. The binding to the organization does not
+  # client id and service principal, and an organization on Aixle's app may move
+  # to the customer's own (never back). The binding to the organization does not
   # move, and the caller re-verifies the new app before saving.
   def azure_identity_is_immutable
-    immutable = %w[company_id tenant_id organization_slug credential_kind]
+    immutable = %w[company_id tenant_id organization_slug]
     immutable << "client_id" unless federated?
     immutable.each do |attr|
       errors.add(attr, "cannot change on an existing installation") if public_send(:"#{attr}_changed?")
+    end
+    if credential_kind_changed? && !(credential_kind_was.to_s == "shared_app" && federated?)
+      errors.add(:credential_kind, "can only change from Aixle's app to the customer's own")
     end
 
     # These two start null and are filled in by verification; they may be SET

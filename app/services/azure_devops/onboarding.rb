@@ -181,8 +181,8 @@ module AzureDevops
       return unless bound&.federated?
 
       raise ValidationFailed,
-            "'#{tenant.organization}' is already connected through your own Entra app. " \
-            "Disconnect it first to connect with Aixle's Microsoft app."
+            "'#{tenant.organization}' is connected through your own Entra app. Choose \"Your own Entra app\" " \
+            "to connect more of its projects."
     end
 
     # What the application itself can see, for an organization already bound.

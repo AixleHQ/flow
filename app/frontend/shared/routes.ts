@@ -98,6 +98,16 @@ export function cloudAwsCredentialsPath(options?: object): string {
   return "/" + "cloud" + "/" + "aws" + "/" + "credentials" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /oidc/azure-devops/.well-known/openid-configuration */
+export function azureDevopsOidcDiscoveryPath(options?: object): string {
+  return "/" + "oidc" + "/" + "azure-devops" + "/" + "." + "well-known" + "/" + "openid-configuration" + $buildOptions(options, []);
+}
+
+/** /oidc/azure-devops/jwks */
+export function azureDevopsOidcJwksPath(options?: object): string {
+  return "/" + "oidc" + "/" + "azure-devops" + "/" + "jwks" + $buildOptions(options, []);
+}
+
 /** /oidc/:issuer_key/.well-known/openid-configuration */
 export function awsOidcDiscoveryPath(issuer_key: ScalarType, options?: object): string {
   return "/" + "oidc" + "/" + issuer_key + "/" + "." + "well-known" + "/" + "openid-configuration" + $buildOptions(options, ["issuer_key"]);
@@ -2276,6 +2286,11 @@ export function teamsConnectCompanyProjectIntegrationsPath(project_id: ScalarTyp
 /** /company/:company_slug/projects/:project_id/integrations/:id/test_connection(.:format) */
 export function testConnectionCompanyProjectIntegrationPath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + id + "/" + "test_connection" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/integrations/:id/azure_devops_projects(.:format) */
+export function azureDevopsProjectsCompanyProjectIntegrationPath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + id + "/" + "azure_devops_projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
 /** /company/:company_slug/projects/:project_id/integrations/:id/teams_package(.:format) */
