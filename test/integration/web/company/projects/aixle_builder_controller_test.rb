@@ -89,7 +89,9 @@ class Web::Company::Projects::AixleBuilderControllerTest < ActionDispatch::Integ
     # 23 -> 25 with feature flags read through Rails.cache: the `features` prop
     # loads the flag rows once per request (two SELECTs). The test cache is a
     # null store, so the suite counts them; in production they come from Redis.
-    assert_operator query_count, :<=, 25, "Expected bounded content query count, got #{query_count}"
+    # 25 -> 26 with project overrides: the flag snapshot reads them in a third
+    # SELECT, once per request.
+    assert_operator query_count, :<=, 26, "Expected bounded content query count, got #{query_count}"
   end
 
   # ── start ─────────────────────────────────────────
