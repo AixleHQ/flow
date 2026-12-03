@@ -144,6 +144,12 @@ module Agents
       model ? "#{command} --model #{Shellwords.shellescape(model)}" : command
     end
 
+    # The interactive CLI connects its MCP servers in the background and fixes a turn's tool
+    # set when the turn starts: a prompt given in argv can start before aixle-tools is
+    # connected, and every Flow tool call in that turn then fails with "Tool not found"
+    # though the tools are listed (2026.12.02-5c6ebdc). No flag or setting makes it wait.
+    def prompt_waits_for_tools? = true
+
     # Context file: /workspace/AGENTS.md (auto-read by Cursor at startup, no git required)
     def context_file_path
       "/workspace/AGENTS.md"
@@ -764,9 +770,10 @@ module Agents
             "Mcp(*:*)",    # Allow all MCP server tools without confirmation
             "WebFetch(**)"  # Allow fetching any URL (** matches domains and paths)
           ],
-          # Deny dangerous commands
+          # No Shell(rm): Cursor refuses a whole chained command when one part of it is
+          # denied, so `rm -f x && curl …` failed as a refused download. The
+          # container is thrown away after the session, and --force runs everything else.
           "deny" => [
-            "Shell(rm)",    # Prevent destructive removal
             "Shell(sudo)",  # No privilege escalation
             "Read(.env*)",  # Protect env files from reading
             "Write(.env*)"  # Protect env files from writing

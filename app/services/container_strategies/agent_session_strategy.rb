@@ -51,6 +51,26 @@ module ContainerStrategies
       end
     end
 
+    # A CLI whose prompt waits for its tools (BaseAdapter#prompt_waits_for_tools?) did not
+    # list them in time. Given its prompt anyway, it would work without any of Flow's tools,
+    # unable to report back, until the no-output check stopped it half an hour later.
+    class ToolsNotConnectedError < ProvisioningError
+      def initialize(seconds)
+        super("agent_tools_not_connected", { waited_seconds: seconds },
+              message: "The agent did not connect to Flow's tools within #{seconds} seconds, so it was not given its task.")
+      end
+    end
+
+    # Pastes the prompt file into the agent pane and submits it. A bracketed paste keeps a
+    # multi-line prompt one message, so it waits until the CLI's prompt box has turned
+    # bracketed paste on (tmux's own record of the pane, `bracket_paste_flag`).
+    PASTE_PROMPT = format(<<~'SH', prompt: PROMPT_PATH)
+      ready() { [ "$(tmux display -p -t agent '#{bracket_paste_flag}')" = 1 ]; }
+      for i in $(seq 1 60); do ready && break; sleep 0.5; done
+      ready || exit 3
+      tmux load-buffer -b aixle-prompt %<prompt>s \; paste-buffer -p -d -b aixle-prompt -t agent \; run-shell 'sleep 1' \; send-keys -t agent Enter
+    SH
+
     # `exec` assembles the session before launching the agent — skills, repositories
     # and the BMAD install, which alone may take BmadMethodInjector::INSTALL_TIMEOUT
     # — so its budget has to cover all of them. An exec that outruns it cannot be
@@ -336,10 +356,13 @@ module ContainerStrategies
       adapter = AgentCredentialsService.for(input[:agent_type]).adapter
       cmd = Sessions::Restore.launch_command(session, adapter, mode: session.mode,
                                              model: resolve_model(session), effort: session.reasoning_effort)
+      prompted = starts_on_prompt?(session)
+      pasted = prompted && adapter.prompt_waits_for_tools?
 
-      if starts_on_prompt?(session)
+      if prompted
         write_prompt!(container, agent_prompt(session), adapter.container_uid)
-        cmd = "#{cmd} #{adapter.prompt_argument("\"$(cat #{PROMPT_PATH})\"")}"
+        Sessions::ToolsListed.forget!(session) if pasted
+        cmd = "#{cmd} #{adapter.prompt_argument("\"$(cat #{PROMPT_PATH})\"")}" unless pasted
       end
 
       if session.mode == "non_interactive"
@@ -348,6 +371,17 @@ module ContainerStrategies
         send_tmux_command(container, "clear; #{cmd}")
       end
       Rails.logger.info("[AgentSession] Launched agent in tmux: #{cmd}")
+      submit_prompt_once_tools_listed!(container, session) if pasted
+    end
+
+    def submit_prompt_once_tools_listed!(container, session)
+      seconds = Settings.agents.mcp.startup_timeout_ms / 1000
+      raise ToolsNotConnectedError.new(seconds) unless Sessions::ToolsListed.wait(session, timeout: seconds)
+
+      _stdout, stderr, status = runtime.exec(container, [ "sh", "-c", PASTE_PROMPT ], stdout: true, stderr: true)
+      raise "Could not give the agent its prompt: #{Array(stderr).join.strip.presence || "exit #{status}"}" unless status.to_i.zero?
+
+      Rails.logger.info("[AgentSession] session=#{session.id} prompt pasted once the agent listed its tools")
     end
 
     # An interactive workflow step carries its instructions as initial_prompt too, but its

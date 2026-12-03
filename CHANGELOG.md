@@ -26,6 +26,16 @@ governance, community health — carry none.
   GHSA-w67v-xw8r-x55m, a request path that slips past a proxy's URL rules), and 8.1.4 answers
   `400` to a request that carries both `Content-Length` and `Transfer-Encoding`. jwt 3.3.2
   rejects a token whose `exp` or `nbf` is not a number (GHSA-gp6v-qjfx-hrxc).
+- **Sessions & Runs**: a Cursor CLI session gets its task only once it has connected to
+  Flow's tools, so its board, Slack and session tools no longer answer "Tool not found"
+  for the whole turn. A session whose CLI does not connect within the MCP startup timeout
+  (`AGENT_MCP_STARTUP_TIMEOUT_MS`, 90 s) fails at once with a message that says so.
+- **Sessions & Runs**: an automatic Cursor CLI session that ends its turn without
+  `finish_session` is reminded to finish or continue, as Kiro, Copilot CLI and
+  Antigravity CLI sessions are, and fails after the third reminder instead of waiting
+  30 minutes for the no-output watchdog.
+- **Sessions & Runs**: a Cursor CLI agent may chain `rm` with other commands
+  (`rm -f x && curl …`): Cursor refused the whole command, a download included.
 
 ## [1.24.0] - 2026-12-03
 
