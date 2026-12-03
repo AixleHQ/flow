@@ -586,18 +586,17 @@ module ContainerRuntime
                    tolerations_from(pod_spec)
     end
 
-    test "build_pod leaves tool pods unpinned even when an agent node pool is configured" do
+    test "build_pod pins tool pods to the configured node pool too" do
       Settings.kubernetes.stubs(:agents_node_pool).returns([ "aixle.com/workload=agent:NoSchedule" ])
       Settings.kubernetes.stubs(:agents_image_pull_secrets).returns([])
 
       # Tool containers are created without a container_name, so they get no
-      # route token — the same discriminator the ingress path already uses.
-      pod_spec = build_agent_pod_spec(container_name: nil)
+      # route token and an `aixle-<hex>` pod name.
+      pod_spec = build_agent_pod_spec(container_name: nil, labels: { "aixle.type" => "tool_execution" })
 
-      assert_equal %i[automountServiceAccountToken enableServiceLinks restartPolicy containers],
-                   pod_spec.keys
-      assert_not pod_spec.key?(:nodeSelector)
-      assert_not pod_spec.key?(:tolerations)
+      assert_equal({ "aixle.com/workload" => "agent" }, node_selector_from(pod_spec))
+      assert_equal [ { key: "aixle.com/workload", operator: "Equal", value: "agent", effect: "NoSchedule" } ],
+                   tolerations_from(pod_spec)
     end
 
     # -- container_status: is this pod still alive? --
