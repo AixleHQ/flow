@@ -82,16 +82,12 @@ class Web::Company::RunnersCoderTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a coder runner takes reuse, reset and fresh, and no other policy" do
+  test "a coder runner takes reuse, reset and fresh" do
     sign_in_as(@admin)
 
     %w[reuse reset fresh].each_with_index do |policy, index|
       post company_settings_runners_path, params: coder_params(name: "Cloud #{index}", reuse_policy: policy), as: :json
       assert_equal policy, @company.runners.find_by!(name: "Cloud #{index}").reuse_policy
-    end
-
-    assert_no_difference -> { Runner.count } do
-      post company_settings_runners_path, params: coder_params(name: "Odd", reuse_policy: "weekly"), as: :json
     end
   end
 

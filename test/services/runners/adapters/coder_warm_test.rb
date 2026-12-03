@@ -137,7 +137,8 @@ class Runners::Adapters::CoderWarmTest < ActiveSupport::TestCase
   test "a policy change that is refused retires nothing" do
     idle = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
 
-    @runner.reuse_policy = "weekly"
+    @runner.reuse_policy = "reset"
+    @runner.max_concurrency = 0
     assert_not Runners::Core::Management.save(@runner)
 
     assert_equal "idle", idle.reload.state
