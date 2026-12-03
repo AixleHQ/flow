@@ -174,6 +174,11 @@ class TerminalSession < ApplicationRecord
   # repositories and the one it was started from (docs/design/session-integrations.md §3).
   # Tools and gates read this set, never the project's integrations.
   has_and_belongs_to_many :integrations, join_table: :session_integrations
+  # The trackers this session may use: the ones attached explicitly, plus the tracker that started
+  # its run (docs/design/session-trackers.md §3). The tracker_* tools and their gate read this set,
+  # never the project's trackers.
+  has_and_belongs_to_many :trackers, class_name: "ProjectTracker", join_table: :session_trackers,
+                                     association_foreign_key: :project_tracker_id
 
   # Callbacks
   before_create :generate_route_token
@@ -208,12 +213,13 @@ class TerminalSession < ApplicationRecord
   # config item's decrypted value — must be this tenant's. Checked on create,
   # where the ids arrive; the readers in SessionContextService scope again.
   { tools: Tool, skills: Skill, mcp_servers: MCPServer, repositories: Repository, input_assets: Asset,
-    config_items: ConfigItem, integrations: Integration }.each do |association, model|
+    config_items: ConfigItem, integrations: Integration, trackers: ProjectTracker }.each do |association, model|
     validates association, tenant_ids: { model: model, company: :company }, on: :create
   end
   # What is named explicitly is checked before the integrations derived from repositories and
   # the origin are added (those are added after the save), and is refused, never dropped.
   validate :integrations_are_attachable, on: :create
+  validate :trackers_are_attachable, on: :create
   before_validation :inherit_project_company
   before_save :inherit_project_company
   validates :company_id, presence: true
@@ -581,6 +587,14 @@ class TerminalSession < ApplicationRecord
     return if refused.empty?
 
     errors.add(:integrations, "contains integrations of a provider that cannot be attached: #{refused.map(&:id).sort.join(', ')}")
+  end
+
+  # A detached tracker is refused on a new attachment (docs/design/session-trackers.md §4.2).
+  def trackers_are_attachable
+    detached = trackers.select(&:detached?)
+    return if detached.empty?
+
+    errors.add(:trackers, "contains trackers that are detached: #{detached.map(&:id).sort.join(', ')}")
   end
 
   def runner_project = project

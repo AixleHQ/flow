@@ -42,6 +42,8 @@ export function NewSessionDrawer({ projectId, opened, onClose }: Props) {
           configItems={options.configItems}
           integrations={options.integrations}
           defaultIntegrationIds={options.defaultIntegrationIds}
+          trackers={options.trackers}
+          defaultTrackerIds={options.defaultTrackerIds}
           runners={options.runners}
           costHint={options.costHint}
           onCreatedPath={(sessionId, id) => companyProjectSessionPath(id, sessionId)}

@@ -4,7 +4,7 @@ import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconPlayerPlay, IconRobot, IconSitemap } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { IntegrationPicker, RunnerSummary } from '@/types/generated';
+import type { IntegrationPicker, RunnerSummary, TrackerPicker } from '@/types/generated';
 
 import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
@@ -33,6 +33,8 @@ export interface RunWorkflowOption {
   runnerId?: number | null;
   /** The integrations the workflow attaches; a run gets these and no others. */
   integrationIds?: number[];
+  /** The trackers the workflow attaches; a run gets these, plus the tracker that started it. */
+  trackerIds?: number[];
   steps: RunWorkflowStep[];
 }
 
@@ -60,6 +62,8 @@ interface RunWorkflowDrawerProps {
   repositories: NamedItem[];
   /** Names the workflow's integrations, shown read-only. */
   integrations?: IntegrationPicker[];
+  /** Names the workflow's trackers, shown read-only. */
+  trackers?: TrackerPicker[];
   assets: AssetPickerItem[];
   /** The runners the project can see; only read with the externalRunners flag. */
   runners?: RunnerSummary[];
@@ -117,6 +121,7 @@ export function RunWorkflowDrawer({
   agentModels = [],
   repositories,
   integrations = [],
+  trackers = [],
   assets,
   runners = [],
 }: RunWorkflowDrawerProps) {
@@ -271,6 +276,13 @@ export function RunWorkflowDrawer({
             {(workflow.integrationIds ?? [])
               .map((id) => integrations.find((i) => i.id === id)?.name ?? `#${id}`)
               .join(', ')}
+          </Text>
+        )}
+
+        {workflow && (workflow.trackerIds?.length ?? 0) > 0 && (
+          <Text size="xs" c="dimmed">
+            Trackers (set on the workflow):{' '}
+            {(workflow.trackerIds ?? []).map((id) => trackers.find((t) => t.id === id)?.handle ?? `#${id}`).join(', ')}
           </Text>
         )}
 

@@ -139,10 +139,8 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
         { id: c.id, name: c.name, bound_workflow_name: c.column_workflow_binding&.workflow&.name }
       } || [],
       # Detached ones too: a trigger keeps the tracker it names through a detach.
-      trackers: ProjectTracker.for_project(current_project).includes(:integration).order(:created_at).map { |t|
-        { id: t.id, handle: t.handle, name: t.name, provider: t.provider, status: t.status,
-          mentions_recognized: t.recognizes_mentions? }
-      },
+      # The same list is the Trackers picker of the builder (docs/design/session-trackers.md §5.1).
+      trackers: ProjectTracker.for_project(current_project).for_picker.order(:created_at).map { |t| TrackerPickerResource.new(t).to_h },
       chat_providers: Chat.trigger_options(current_project),
       trigger_repositories: PullRequests.trigger_repositories(current_project),
       email_triggers_available: EmailTriggers::Config.configured?,

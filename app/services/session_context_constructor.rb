@@ -16,6 +16,7 @@ class SessionContextConstructor
     ContextBuilders::Tools,
     ContextBuilders::Resources,
     ContextBuilders::Integrations,
+    ContextBuilders::AvailableTrackers,
     ContextBuilders::ConfigItems,
     ContextBuilders::AwsProfiles,
     ContextBuilders::BmadMethod,

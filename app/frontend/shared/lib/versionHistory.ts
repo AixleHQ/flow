@@ -28,6 +28,7 @@ const REFERENCE_KEYS: [string, string][] = [
   ['config_item_ids', 'ConfigItem'],
   ['aws_oidc_role_ids', 'AwsOidcRole'],
   ['integration_ids', 'Integration'],
+  ['tracker_ids', 'ProjectTracker'],
 ];
 
 /** [model, id] for every resource a workflow snapshot names. */

@@ -94,4 +94,9 @@ class WorkflowResource < ApplicationResource
   attribute :base_integration_ids do |workflow|
     workflow.base_integration_ids
   end
+
+  typelize "number[]"
+  attribute :base_tracker_ids do |workflow|
+    workflow.base_tracker_ids
+  end
 end
