@@ -269,6 +269,16 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
     return refuse_company_wide("Microsoft Teams") if company_wide_requested? && !company_admin?
 
+    # A tenant the company already approved needs no fresh admin sign-in to serve
+    # another project (docs/design/shared-chat-workspaces.md §7.2).
+    unless company_wide_requested?
+      reused = Teams::Connection.reuse_for_project!(project: current_project, user: current_user)
+      if reused
+        return redirect_to company_project_integrations_path(current_project),
+                           notice: "Connected #{current_project.name} to #{reused.chat_workspace_name} — no new approval needed"
+      end
+    end
+
     _integration, token = Teams::Connection.start!(company: current_project.company, user: current_user,
                                                    project: company_wide_requested? ? nil : current_project)
     flash[:teams_approval_url] = Teams::Connection.approval_url(token)

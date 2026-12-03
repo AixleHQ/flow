@@ -50,16 +50,30 @@ module Chat
       true
     end
 
-    # The company's own copy of the event, published only when one of its
-    # triggers matches it. An install connected for one project reaches only
-    # that project's triggers.
+    # The install's own copy of the event, published only when one of the
+    # triggers it serves matches it. An install connected for one project reaches
+    # only that project's triggers; a company-wide one reaches every project that
+    # has no install of its own — those fire through their project's install, so
+    # each binding fires exactly once (docs/design/shared-chat-workspaces.md §10.2).
+    # Dedup is per install, so a company's several project installs never cancel
+    # each other out.
     def publish_for(install, event, source, dedup_key)
       own = event_for(install, { event_type: event.event_type, subject: event.subject, data: event.data }, source)
-      return nil unless TriggerBinding.for_event(own).any? { |binding| binding.matches?(own.data) }
+      bindings = claimable_bindings(install, own)
+      return nil unless bindings.any? { |binding| binding.matches?(own.data) }
 
       TriggerEngine.publish(event_type: own.event_type, source: source, subject: own.subject, data: own.data,
                             company: install.company, project: install.project,
-                            dedup_key: "#{dedup_key}:c#{install.company_id}")
+                            dedup_key: "#{dedup_key}:i#{install.id}")
+    end
+
+    def claimable_bindings(install, own)
+      bindings = TriggerBinding.for_event(own)
+      return bindings unless install.project_id.nil? && install.chat_workspace_id
+
+      scoped = Integration.active.where(chat_workspace_id: install.chat_workspace_id, provider: install.provider,
+                                        company_id: install.company_id).where.not(project_id: nil).select(:project_id)
+      bindings.where.not(project_id: scoped)
     end
   end
 end
