@@ -285,9 +285,11 @@ func TestAHalfSetRegistrationEnvironmentIsIgnoredOnceCredentialsExist(t *testing
 	}
 }
 
-// Each stop signal tears the machine down. Where the signal is delivered, the
-// runner sees what the process sees, so the test sends the real one.
-func TestEachStopSignalRemovesTheSessionContainersAndUnregistersOnlyWhenAsked(t *testing.T) {
+// Each stop signal ends the runner. With the unregister setting on, the machine
+// leaves and its containers go; with it off, they keep running (a restart of the
+// service must not kill the session, DESIGN.md §12.5 step 8). Where the signal is
+// delivered, the runner sees what the process sees, so the test sends the real one.
+func TestEachStopSignalRemovesTheSessionContainersOnlyWhenUnregistering(t *testing.T) {
 	for _, sig := range StopSignals {
 		for _, unregister := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%v/unregister=%v", sig, unregister), func(t *testing.T) {
@@ -318,8 +320,12 @@ func TestEachStopSignalRemovesTheSessionContainersAndUnregistersOnlyWhenAsked(t 
 					t.Fatal(err)
 				}
 				// Only the machine's own containers go: not another machine's, not an unlabelled one.
-				if got := d.removedIDs(); len(got) != 2 || !contains(got, "agent") || !contains(got, "sidecar") {
+				got := d.removedIDs()
+				if unregister && (len(got) != 2 || !contains(got, "agent") || !contains(got, "sidecar")) {
 					t.Fatalf("removed %v", got)
+				}
+				if !unregister && len(got) != 0 {
+					t.Fatalf("a stop that keeps the registration removed %v", got)
 				}
 				// The machine's own volumes go with an unregister, and stay with a kept
 				// registration. Another environment's, an unlabelled one and an

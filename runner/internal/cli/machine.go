@@ -242,10 +242,11 @@ func RunMachine(ctx context.Context, opts MachineOptions) error {
 	// Docker API against the environment's session container (DESIGN.md §6.8).
 	env := &docker.Environment{API: api, Key: creds.Environment.Key, StateDir: opts.StateDir, State: location, Logger: opts.Logger,
 		Proxy: proxies, Background: ctx}
-	// A stop signal tears the machine down: the sidecars and the session
-	// containers go, and the machine unregisters if the setting is on. Only a stop
-	// does it: an update, or a failure the service manager restarts, leaves the
-	// sessions running as before.
+	// A stop signal ends the runner. With the unregister setting on, the machine
+	// leaves: the sidecars and the session containers go, and it unregisters. With
+	// it off, the machine stays registered and its sessions keep running, as they
+	// do across an update or a failure the service manager restarts: the next
+	// start serves their proxies again (Environment.Resume).
 	defer func() {
 		if ctx.Err() != nil {
 			stopMachine(ctx, env, opts)
@@ -438,12 +439,17 @@ func registerOnFirstStart(ctx context.Context, api docker.API, opts MachineOptio
 	})
 }
 
-// stopMachine is a machine runner's stop (SIGINT, SIGTERM, SIGHUP): the sidecars
-// are torn down and the session containers removed, then the machine
-// unregisters if the setting is on. Each step has its own deadline, so that all
-// of it fits in `docker stop`'s 10 s. A step that fails is logged and the
-// next one runs.
+// stopMachine is a machine runner's stop (SIGINT, SIGTERM, SIGHUP). A stop that
+// keeps the registration removes nothing: a restart of the service (`systemctl
+// restart aixle-runner`) must not kill the sessions the machine holds, and the
+// restarted runner serves them again. A stop that unregisters the machine
+// removes the sidecars and the session containers first, then unregisters. Each
+// step has its own deadline, so that all of it fits in `docker stop`'s 10 s. A
+// step that fails is logged and the next one runs.
 func stopMachine(ctx context.Context, env *docker.Environment, opts MachineOptions) {
+	if !opts.UnregisterOnStop {
+		return
+	}
 	// ctx is done: the steps run on their own deadlines.
 	base, budget := context.WithTimeout(context.WithoutCancel(ctx), stopBudget)
 	defer budget()
@@ -452,9 +458,6 @@ func stopMachine(ctx context.Context, env *docker.Environment, opts MachineOptio
 		opts.Logger.Warn("removing the sidecars and the session containers failed", "error", err)
 	}
 	cancel()
-	if !opts.UnregisterOnStop {
-		return
-	}
 	out := opts.Out
 	if out == nil {
 		out = io.Discard
