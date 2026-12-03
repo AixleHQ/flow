@@ -111,7 +111,9 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
   def with_project_flag(&)
     registry = FeatureFlags::Registry.new(
       { "board_ai_summary" => { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
-                                "scope" => "project", "default" => false, "remove_by" => Date.new(2027, 1, 31) } },
+                                "scope" => "project", "default" => false, "remove_by" => Date.new(2027, 1, 31) },
+        "external_runners" => { "description" => "Runners.", "owner" => "@AixleHQ/platform", "kind" => "release",
+                                "scope" => "company", "default" => false, "remove_by" => Date.new(2027, 1, 31) } },
       source: "test registry"
     )
     FeatureFlags.stubs(:registry).returns(registry)
@@ -160,12 +162,12 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
       end
       assert_equal "A reason is required", error.message
       assert_raises(FeatureFlags::WriteRefused) { admin.set_project_override(:board_ai_summary, nil, true, actor: @admin, reason: "x") }
-    end
 
-    refused = assert_raises(FeatureFlags::WriteRefused) do
-      admin.set_project_override(:external_runners, create(:project, :standalone, company: @company), true, actor: @admin, reason: "x")
+      refused = assert_raises(FeatureFlags::WriteRefused) do
+        admin.set_project_override(:external_runners, project, true, actor: @admin, reason: "x")
+      end
+      assert_match "does not take project overrides", refused.message
     end
-    assert_match "does not take project overrides", refused.message
     assert_equal 0, FeatureFlagProjectOverride.count
   end
 

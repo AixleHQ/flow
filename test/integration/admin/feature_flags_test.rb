@@ -259,7 +259,9 @@ class Admin::FeatureFlagsTest < ActionDispatch::IntegrationTest
   def with_project_flag
     registry = FeatureFlags::Registry.new(
       { "board_ai_summary" => { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
-                                "scope" => "project", "default" => false, "remove_by" => Date.new(2027, 1, 31) } },
+                                "scope" => "project", "default" => false, "remove_by" => Date.new(2027, 1, 31) },
+        "external_runners" => { "description" => "Runners.", "owner" => "@AixleHQ/platform", "kind" => "release",
+                                "scope" => "company", "default" => false, "remove_by" => Date.new(2027, 1, 31) } },
       source: "test registry"
     )
     FeatureFlags.stubs(:registry).returns(registry)
@@ -299,10 +301,10 @@ class Admin::FeatureFlagsTest < ActionDispatch::IntegrationTest
     with_project_flag do
       post admin_feature_flag_project_overrides_path(:board_ai_summary), params: { project_id: project.id, value: "on", reason: " " }
       assert_equal "A reason is required", flash[:alert]
-    end
 
-    post admin_feature_flag_project_overrides_path(:external_runners), params: { project_id: project.id, value: "on", reason: "x" }
-    assert_match "does not take project overrides", flash[:alert]
+      post admin_feature_flag_project_overrides_path(:external_runners), params: { project_id: project.id, value: "on", reason: "x" }
+      assert_match "does not take project overrides", flash[:alert]
+    end
     assert_equal [ 0, 0 ], [ FeatureFlagProjectOverride.count, Audit.count ]
   end
 
