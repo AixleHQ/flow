@@ -79,6 +79,7 @@ class Web::Company::Projects::AzureDevopsFederatedTest < ActionDispatch::Integra
     assert_equal @tenant, body["tenantId"]
     assert_equal [ "Customer Platform" ], body["projects"].pluck("name")
     assert_nil body["permissions"]
+    assert_equal [ false, false ], body.values_at("alreadyBound", "movesFromSharedApp")
   end
 
   test "inspect reports permissions for the projects it is asked about" do

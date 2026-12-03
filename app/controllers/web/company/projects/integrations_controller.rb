@@ -215,6 +215,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       organization: result.organization,
       tenantId: result.tenant_id,
       alreadyBound: result.already_bound,
+      movesFromSharedApp: result.moves_from_shared_app,
       projects: result.projects,
       permissions: result.permissions&.to_h
     }

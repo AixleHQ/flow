@@ -46,6 +46,7 @@ interface Inspection {
   organization: string;
   tenantId: string;
   alreadyBound: boolean;
+  movesFromSharedApp: boolean;
   projects: AzureDevopsProject[];
   permissions: PermissionReport | null;
 }
@@ -330,6 +331,19 @@ export const AzureDevopsFederatedForm = ({
                   : 'Entra accepted the credential, and Azure DevOps lists the projects below.'}
               </Text>
             </Alert>
+            {inspection.movesFromSharedApp && (
+              <Alert
+                color="yellow"
+                icon={<IconAlertCircle size={16} />}
+                title="This moves the organization to your app"
+              >
+                <Text size="sm">
+                  It is connected through Aixle&apos;s Microsoft app today. Connecting moves it, and every Flow
+                  connection on it, to your app. Projects your app cannot reach are no longer approved. Afterwards you
+                  can remove Aixle&apos;s app from the organization and from your directory.
+                </Text>
+              </Alert>
+            )}
             <MultiSelect
               label="Azure projects"
               description="Everything this connection can reach. Repositories, work items and builds outside these projects stay out of reach."

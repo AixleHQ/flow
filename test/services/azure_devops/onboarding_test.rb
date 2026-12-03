@@ -413,7 +413,7 @@ module AzureDevops
         -> { @onboarding.complete!(organization: "contoso", admin: AdminCredential.pat("admin-pat"),
                                    project_ids: [ SecureRandom.uuid ]) } ].each do |attempt|
         error = assert_raises(ValidationFailed, &attempt)
-        assert_match(/already connected through your own Entra app/, error.message)
+        assert_match(/connected through your own Entra app. Choose "Your own Entra app"/, error.message)
       end
 
       assert_not_requested probe

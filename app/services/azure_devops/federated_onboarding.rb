@@ -17,7 +17,7 @@ module AzureDevops
   # reaches; `complete!` records the binding.
   class FederatedOnboarding
     Inspection = Struct.new(:organization, :tenant_id, :projects, :permissions, :already_bound,
-                            keyword_init: true)
+                            :moves_from_shared_app, keyword_init: true)
 
     # Holds a token already obtained so a client can use it without an
     # installation row to cache it on.
@@ -45,17 +45,21 @@ module AzureDevops
       client = static_client(tenant.organization, token)
 
       projects = visible_projects(client)
+      existing = existing_installation(tenant)
 
       Inspection.new(
         organization: tenant.organization, tenant_id: tenant.tenant_id, projects: projects,
         permissions: permissions_for(client, projects, project_ids),
-        already_bound: existing_installation(tenant)&.federated? || false
+        already_bound: existing&.federated? || false,
+        moves_from_shared_app: existing.present? && !existing.federated?
       )
     end
 
     # Records the binding. Idempotent: reconnecting widens the approved projects,
     # and connecting with a different client id (the customer recreated the app)
-    # moves the installation to the new app once that app has been verified.
+    # moves the installation to the new app once that app has been verified. An
+    # organization bound to Aixle's app moves to the customer's the same way, with
+    # every Flow connection on it.
     # Nothing is written until the exchange and every check have passed, and the
     # write is one short transaction, so Azure being slow never holds a database
     # connection or the installation row.
@@ -66,7 +70,6 @@ module AzureDevops
 
       client_id = client_id.to_s.strip.downcase
       tenant = TenantDiscovery.call(organization)
-      refuse_shared_app!(existing_installation(tenant), tenant)
 
       token = exchange(tenant, client_id)
       client = static_client(tenant.organization, token)
@@ -110,23 +113,14 @@ module AzureDevops
       (lock ? scope.lock : scope).first
     end
 
-    def refuse_shared_app!(installation, tenant)
-      return if installation.nil? || installation.federated?
-
-      raise ValidationFailed,
-            "'#{tenant.organization}' is already connected through Aixle's Microsoft app. " \
-            "Disconnect it first to connect with your own app."
-    end
-
     # The row is read again under a lock: another request may have bound this
     # organization while Azure was being asked. A new client id forgets what was
     # learned about the old app; its cached token is already unusable, because the
     # cache is keyed by client id.
     def record_binding(tenant, client_id, token, project_ids, visible)
-      installation = existing_installation(tenant, lock: true)
-      refuse_shared_app!(installation, tenant)
-      installation ||= AzureDevopsInstallation.new(company: company, tenant_id: tenant.tenant_id,
-                                                   organization_slug: tenant.organization)
+      installation = existing_installation(tenant, lock: true) ||
+                     AzureDevopsInstallation.new(company: company, tenant_id: tenant.tenant_id,
+                                                 organization_slug: tenant.organization)
       rebound = installation.persisted? && installation.client_id != client_id
 
       installation.assign_attributes(

@@ -194,14 +194,38 @@ module AzureDevops
       assert_raises(ValidationFailed) { complete(project_ids: []) }
     end
 
-    test "an organization connected through Aixle's Microsoft app is not silently switched" do
+    # Nothing in Flow deletes an installation, so without this an organization once
+    # connected through Aixle's app could never move to the customer's own.
+    test "an organization on Aixle's Microsoft app moves to the customer's app, with the projects it can reach" do
+      unreachable = SecureRandom.uuid
+      shared = create(:azure_devops_installation, :active, :approved, company: @company, tenant_id: @tenant,
+                                                                      organization_slug: "contoso",
+                                                                      service_principal_object_id: SecureRandom.uuid,
+                                                                      allowed_project_ids: [ @project_id, unreachable ])
+      integration = create(:integration, :azure_devops, company: @company, azure_devops_installation: shared,
+                                                        azure_project_id: @project_id)
+
+      inspection = @onboarding.inspect!(organization: "contoso", client_id: @client_id)
+      assert_equal [ true, false ], [ inspection.moves_from_shared_app, inspection.already_bound ]
+
+      installation = complete(project_ids: [ @second_project_id ])
+
+      assert_equal shared.id, installation.id
+      assert_equal [ "federated", nil, @client_id, @oid ],
+                   [ installation.credential_kind.to_s, installation.app_config_key, installation.client_id,
+                     installation.service_principal_object_id ]
+      assert_equal [ @project_id, @second_project_id ].sort, installation.allowed_project_ids.sort
+      assert_equal shared.id, integration.reload.azure_devops_installation_id
+    end
+
+    test "a failed move leaves the organization on Aixle's app" do
       shared = create(:azure_devops_installation, :active, :approved, company: @company, tenant_id: @tenant,
                                                                       organization_slug: "contoso")
+      stub_permission_surfaces(granted: false)
 
-      error = assert_raises(ValidationFailed) { complete }
+      assert_raises(Error) { complete }
 
-      assert_match(/already connected through Aixle/, error.message)
-      assert_equal "shared_app", shared.reload.credential_kind
+      assert_equal [ "shared_app", "default" ], [ shared.reload.credential_kind.to_s, shared.app_config_key ]
     end
 
     test "connecting with a recreated app moves the binding and keeps only what the new app can reach" do
