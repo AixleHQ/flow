@@ -15,6 +15,13 @@ governance, community health — carry none.
 
 ### Fixed
 - **Triggers & gates**: a run an email or a chat message started no longer tells the agent to answer with `email_reply` or `chat_post_message`, or to read the thread with `email_read_thread` or `chat_read_thread`, when the step does not have that tool. The agent is told instead that nothing it writes reaches the sender or the thread.
+- The `flow-web` image runs Rack 3.2.9, Puma 8.1.4 and jwt 3.3.2. Rack 3.2.9 fixes five
+  advisories (among them GHSA-58mf-c3jj-277p, a multipart upload that ties up the server by
+  naming unknown charsets), and now rejects a multipart request whose `Content-Type` boundary
+  is not a well-formed parameter. Puma 8.1.3 fixes five advisories (among them
+  GHSA-w67v-xw8r-x55m, a request path that slips past a proxy's URL rules), and 8.1.4 answers
+  `400` to a request that carries both `Content-Length` and `Transfer-Encoding`. jwt 3.3.2
+  rejects a token whose `exp` or `nbf` is not a number (GHSA-gp6v-qjfx-hrxc).
 
 ## [1.24.0] - 2026-12-03
 
