@@ -193,7 +193,7 @@ gem "shrine", "~> 3.11"
 # session logs and step outputs. Nothing else requires it: the app does not load
 # Active Storage, which would.
 gem "marcel", "~> 1.0"
-gem "aws-sdk-s3", "~> 1.245"
+gem "aws-sdk-s3", "~> 1.246"
 
 # Bedrock runtime, for the cloud-connection health check: the only way to tell a user
 # their permission set cannot actually invoke a model is to try. Claude Code hides
@@ -212,7 +212,7 @@ gem "aws-sdk-marketplacemetering", "~> 1.117"
 
 # Asked at registration what state the agreement is already in, because the
 # event that would say so races the buyer's arrival on the fulfilment page.
-gem "aws-sdk-marketplaceagreement", "~> 1.57"
+gem "aws-sdk-marketplaceagreement", "~> 1.61"
 
 # The queue a rule in the seller account delivers SaaS subscription events into.
 # Unlike the metering call above, that queue is in THIS account, so it is read
