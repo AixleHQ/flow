@@ -2288,6 +2288,11 @@ export function testConnectionCompanyProjectIntegrationPath(project_id: ScalarTy
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + id + "/" + "test_connection" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
+/** /company/:company_slug/projects/:project_id/integrations/:id/azure_devops_projects(.:format) */
+export function azureDevopsProjectsCompanyProjectIntegrationPath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + id + "/" + "azure_devops_projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
 /** /company/:company_slug/projects/:project_id/integrations/:id/teams_package(.:format) */
 export function teamsPackageCompanyProjectIntegrationPath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "integrations" + "/" + id + "/" + "teams_package" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);

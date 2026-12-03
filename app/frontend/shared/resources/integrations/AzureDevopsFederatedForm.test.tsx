@@ -70,8 +70,7 @@ const verify = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 const pickProject = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('combobox', { name: /Azure projects/ }));
-  await user.click(await screen.findByRole('option', { name: 'Customer Platform' }));
+  await user.click(await screen.findByRole('checkbox', { name: 'Customer Platform' }));
 };
 
 describe('AzureDevopsConnectModal with your own Entra app', () => {

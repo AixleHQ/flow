@@ -793,6 +793,8 @@ scope module: :web, defaults: { format: :html } do
           end
           member do
             post :test_connection
+            # Azure DevOps: the projects a connection's edit dialog offers.
+            get :azure_devops_projects
             get :teams_package
             post :teams_link
             get :jira_projects

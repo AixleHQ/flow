@@ -82,7 +82,7 @@ class BuilderProjectSnapshot
 
   def repositories
     Repository.visible_for_project(@project).order(:full_name).map do |r|
-      "- #{r.full_name} (id #{r.id}, branch #{r.source_branch.presence || 'default'})"
+      "- #{r.display_name} (id #{r.id}, branch #{r.source_branch.presence || 'default'})"
     end
   end
 

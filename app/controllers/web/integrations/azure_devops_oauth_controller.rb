@@ -30,7 +30,8 @@ class Web::Integrations::AzureDevopsOauthController < Web::ApplicationController
     credential = AzureDevops::AdminSignIn.exchange!(code: params[:code], tenant_id: context["tenant_id"],
                                                     code_verifier: side["code_verifier"])
     handle = AzureDevops::AdminSignIn.hold(credential, user: current_user, organization: context["organization"])
-    redirect_to company_project_integrations_path(project, azure_setup: handle, azure_organization: context["organization"])
+    redirect_to company_project_integrations_path(project, azure_setup: handle, azure_organization: context["organization"],
+                                                           azure_integration: context["integration_id"])
   rescue AzureDevops::Error => e
     redirect_to company_project_integrations_path(project), alert: "Microsoft sign-in failed: #{e.message}"
   end

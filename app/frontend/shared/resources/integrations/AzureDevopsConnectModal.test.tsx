@@ -42,12 +42,10 @@ const inspectionPayload = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-// The project picker is a Mantine MultiSelect: the input opens the dropdown and
-// each option is picked by its visible name.
+// Every project is a checkbox of its own, picked by its visible name.
 const pickProjects = async (user: ReturnType<typeof userEvent.setup>, names: string[]) => {
   for (const name of names) {
-    await user.click(screen.getByRole('combobox', { name: /Azure projects/ }));
-    await user.click(await screen.findByRole('option', { name }));
+    await user.click(screen.getByRole('checkbox', { name }));
   }
 };
 
@@ -120,6 +118,9 @@ describe('AzureDevopsConnectModal', () => {
     await screen.findByText('Organization verified');
 
     expect(screen.getByRole('button', { name: 'Connect' })).toBeDisabled();
+    // Listed in full rather than behind a search: every project can be read at a glance.
+    expect(screen.getByRole('checkbox', { name: 'Customer Platform' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Payments' })).not.toBeChecked();
   });
 
   it('binds the organization and then creates the connection for the chosen projects', async () => {

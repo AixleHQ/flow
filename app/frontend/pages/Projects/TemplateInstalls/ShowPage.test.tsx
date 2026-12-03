@@ -20,7 +20,7 @@ const props = (items: unknown[]) => ({
   project: { id: 5, name: 'Delivery' },
   install: { id: 9, name: 'Dev team SDLC', version: 3, setup: 'Connect GitHub first.' },
   items,
-  repositories: [{ id: 2, fullName: 'acme/app' }],
+  repositories: [{ id: 2, name: 'acme/app' }],
   integrationsPath: '/company/projects/5/integrations',
   mcpServersPath: '/company/projects/5/mcp_servers',
 });

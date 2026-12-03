@@ -12,7 +12,7 @@ class Web::Company::Projects::TemplateInstallsController < Web::Company::Project
       install: { id: install.id, slug: install.slug, version: install.version, installed_at: install.created_at,
                  name: template&.name || install.slug, setup: template&.setup_markdown },
       items: install.setup_items.map { |item| Templates::Presenter.setup_item(item) },
-      repositories: current_project.repositories.order(:full_name).map { |r| { id: r.id, full_name: r.full_name } },
+      repositories: current_project.repositories.order(:full_name).map { |r| { id: r.id, name: r.display_name } },
       integrations_path: company_project_integrations_path(current_project),
       mcp_servers_path: company_project_mcp_servers_path(current_project)
     }

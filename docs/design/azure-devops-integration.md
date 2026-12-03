@@ -1,6 +1,6 @@
 # Azure DevOps integration — technical design
 
-**Status:** Built 2026-09-14 (#251): the core release and the parity extension (§12 steps 1–6). Where the build departs: Boards work items are not Azure-specific tools; since #366 they go through the provider-neutral `tracker_*` tools (§8.1). Since #923 pull requests go through the provider-neutral `pull_request_*` tools too, and ten of the pull request tools of §8.1 are gone, deprecated first and then removed ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).  
+**Status:** Built 2026-09-14 (#251): the core release and the parity extension (§12 steps 1–6). Where the build departs: Boards work items are not Azure-specific tools; since #366 they go through the provider-neutral `tracker_*` tools (§8.1). Since #923 pull requests go through the provider-neutral `pull_request_*` tools too, and ten of the pull request tools of §8.1 are gone, deprecated first and then removed ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)). Since 2026-12-04 a connection's Azure projects are edited in place rather than fixed at activation (§3.1).  
 **Date:** 2026-09-11 (revised after a code/API review — see §7 credential-endpoint authentication, §6.2 `Repository` changes, §1 MSA boundary)  
 **Code baseline:** `f9521f19`  
 **Audience:** Backend, frontend, and runtime engineers implementing the integration.
@@ -72,6 +72,8 @@ A connection covers a SET of the organization's projects — the same shape as a
 Two lists, and they are not the same list. The **installation** records what the company approved when it proved control of the organization; the **integration** records which of those a connector chose. Both are checked on every call, because an installation's approved scope can be narrowed after a connection was made.
 
 Multiple integrations can still exist in one Aixle project. The selected set is immutable after activation: adding a project would silently widen what every already-attached agent can reach, and removing one would strand repositories and work-item references pointing into it.
+
+Since 2026-12-04 the set is edited in place (**Edit connection** on the connection's row, `IntegrationService#update_projects`), which answers both objections rather than the immutability: a project the installation has not approved is added only through the act that established the boundary — for Aixle's app an administrator's proof through the same `Onboarding#complete!` as connecting, for the customer's own app (§15) the setup script run for the new project and `FederatedOnboarding#complete!` (§15.4); a removal is refused while repositories of the connection, or enabled Boards triggers on its tracker, are in that project, and the message names them and their workflows. Removing a project releases its Service Hooks while the project is still covered, deletes their rows and detaches its tracker; adding one is verified with a read before anything is saved, then gets a tracker and Service Hooks. The installation's approved set is never narrowed by an edit. In PAT mode there is no approved set, and an added project only has to be readable with the token.
 
 Where a connection covers more than one project, the project is an argument rather than a property of the credential. `CredentialProvider.resolve!(integration, project_id:)` refuses an id the connection does not cover, and refuses to guess when several are possible — `Integration#azure_default_project_id` is nil unless there is exactly one. Repository-scoped calls take the project from `repository.external_project_id`, so they never need one; work item and build tools take an explicit `azure_project_id`.
 
@@ -708,6 +710,16 @@ otherwise: the fix is the customer's, unlike `CredentialActionRequired`.
 `client_id` is the one installation field that may change for a federated installation,
 only together with re-verification; moving to a new app keeps just the previously approved
 projects the new app can reach, plus the ones chosen.
+
+Adding a project to an existing connection later (§3.1) widens a federated installation
+the same way, never through `Onboarding`: the edit dialog regenerates the setup script for
+the installation's client id, lists what the app can see with `inspect!`, and calls
+`complete!` for the newly ticked projects (visibility and the Repos permissions, as above)
+before `IntegrationService#update_projects` points the connection at them. Removing a
+project needs nothing federated-specific: its Service Hooks are released with the app's own
+token and its tracker is detached, as for the shared app. The edit dialog states what Flow
+granted only for the shared app; for the customer's app it names the app and leaves its
+permissions to `PermissionCheck`, since Flow granted none of them and stores no report.
 
 ### 15.5 Permissions Flow checks
 

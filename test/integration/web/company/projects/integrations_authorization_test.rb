@@ -155,6 +155,18 @@ class Web::Company::Projects::IntegrationsAuthorizationTest < ActionDispatch::In
     end
   end
 
+  test "azure_devops_projects is a project write" do
+    with_azure_devops_enabled
+    azure = create(:integration, :azure_devops, :active, project: @project, company: @company, connected_by: @owner)
+    stub_azure_token(tenant_id: azure.azure_devops_installation.tenant_id)
+    stub_request(:get, %r{/_apis/projects\?}).to_return(
+      status: 200, headers: { "Content-Type" => "application/json" }, body: { value: [] }.to_json
+    )
+    assert_project_write(allowed: :success) do
+      get azure_devops_projects_company_project_integration_path(@project, azure), as: :json
+    end
+  end
+
   test "teams_connect is a project write (redirects back with the approval link)" do
     with_teams_enabled
     assert_project_write do

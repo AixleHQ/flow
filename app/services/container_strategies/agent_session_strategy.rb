@@ -40,7 +40,7 @@ module ContainerStrategies
     # with the reason only in its log: the session stops here, git's error on it.
     class RepositoryCloneError < ProvisioningError
       def initialize(failed)
-        summary = failed.map { |f| "#{f['full_name']}: #{last_lines(f['error'])}" }.join("; ")
+        summary = failed.map { |f| "#{Repository.display_name(f['full_name'])}: #{last_lines(f['error'])}" }.join("; ")
         super("repository_clone_failed", { repositories: failed }, message: "Repository did not clone. #{summary}")
       end
 

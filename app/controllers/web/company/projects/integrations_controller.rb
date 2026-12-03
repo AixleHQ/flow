@@ -4,7 +4,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   AWS_OIDC_ACTIVITY_LIMIT = 20
 
   PROVIDER_ASSOCIATIONS = {
-    azure_devops_installation: :azure_devops?,
+    [ { azure_devops_installation: :approved_by }, :azure_devops_subscriptions ] => :azure_devops?,
     bitbucket_installation: :bitbucket?,
     tracker_subscriptions: ->(integration) { integration.linear? || integration.youtrack? }
   }.freeze
@@ -17,7 +17,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     render inertia: "Projects/Integrations/IntegrationsPage", props: {
       project: project_props,
       integrations: integrations.map { |i| IntegrationResource.new(i).to_h },
-      azure_devops: azure_devops_props,
+      azure_devops: azure_devops_props(integrations),
       github: github_props,
       bitbucket: bitbucket_props,
       jira: { oauth_enabled: Jira::AppConfig.oauth_enabled? },
@@ -150,10 +150,14 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   # Azure DevOps through "Sign in with Microsoft": an organization
   # administrator consents to Aixle's application at Microsoft, and comes back
   # to the connect dialog (Web::Integrations::AzureDevopsOauthController).
+  # `integration_id` is set when the sign-in approves more projects for an
+  # existing connection: the browser comes back to that connection's dialog.
   def azure_devops_sign_in
+    integration = azure_connection(params[:integration_id]) if params[:integration_id].present?
     # allow_other_host: login.microsoftonline.com, built from deployment Settings.
     redirect_to AzureDevops::AdminSignIn.authorize_url(project: current_project, user: current_user,
-                                                       organization: params[:organization].to_s),
+                                                       organization: params[:organization].to_s,
+                                                       integration_id: integration&.id),
                 allow_other_host: true
   rescue AzureDevops::Error => e
     redirect_to company_project_integrations_path(current_project), alert: e.message
@@ -246,6 +250,13 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     render json: { script: script.to_s }
   rescue AzureDevops::Error => e
     render json: { error: e.code, message: e.message }, status: :unprocessable_content
+  end
+
+  # The Azure projects a connection's edit dialog offers (IntegrationService#available_projects).
+  def azure_devops_projects
+    render json: { projects: azure_integration_service.available_projects(azure_connection(params[:id])) }
+  rescue AzureDevops::Error, AzureDevops::IntegrationService::ConfigurationError => e
+    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
   end
 
   # A pending Teams connection and the link a Microsoft 365 administrator opens
@@ -613,14 +624,19 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   # own Entra directory. Documentation cannot carry it, because it differs
   # between the hosted deployment and every self-hosted one; the dialog knows
   # which deployment this is.
-  def azure_devops_props
+  #
+  # `connections` is what Azure granted each Azure connection on this page, as
+  # far as Flow can know it (azure_connection_props).
+  def azure_devops_props(integrations)
     return { enabled: false } unless AzureDevops::AppConfig.enabled?
 
     shared_app = AzureDevops::AppConfig.default_app_usable?
     props = { enabled: true,
               pat_mode_enabled: AzureDevops::AppConfig.pat_mode_enabled?,
               shared_app_enabled: shared_app,
-              client_id: shared_app ? AzureDevops::AppConfig.fetch("default").client_id : nil }
+              client_id: shared_app ? AzureDevops::AppConfig.fetch("default").client_id : nil,
+              webhooks_enabled: AzureDevops::AppConfig.webhooks_enabled?,
+              connections: integrations.select(&:azure_devops?).to_h { |i| [ i.id.to_s, azure_connection_props(i) ] } }
     return props unless AzureDevops::FederationConfig.enabled?
 
     # What the customer enters in the federated credential of their own app. The
@@ -630,6 +646,24 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
                   audience: AzureDevops::FederationConfig.audience,
                   subject: AzureDevops::FederatedSubject.for(current_company)
                 })
+  end
+
+  # Only what Flow recorded, never a guess. A shared-app installation means
+  # onboarding gave Aixle's application a Basic access level and made it a
+  # Contributor in each approved project, then saw it read them. A federated one
+  # has whatever the customer's administrator granted their own app, which Flow
+  # did not do and does not store; Test connection checks it. Whether the Service
+  # Hooks permission took shows only in the hooks the application then managed
+  # to create, so those are listed with their state.
+  def azure_connection_props(integration)
+    installation = integration.azure_devops_installation if integration.azure_service_principal?
+    hooks = integration.azure_devops_subscriptions.select { |s| integration.azure_project_selected?(s.azure_project_id) }
+    { credential_kind: installation&.credential_kind&.to_s,
+      client_id: installation&.federated? ? installation.client_id : nil,
+      approved_by: installation&.approved_by&.name, approved_at: installation&.approved_at&.iso8601,
+      service_hooks: hooks.map do |s|
+        { project_id: s.azure_project_id, event_type: s.event_type, status: s.status.to_s, error_code: s.error_code }
+      end }
   end
 
   # Array of strings, whatever shape the parameter arrives in. An
@@ -829,9 +863,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   end
 
   def create_azure_devops
-    service = AzureDevops::IntegrationService.new(
-      company: current_company, connected_by: current_user, project: current_project
-    )
+    service = azure_integration_service
 
     integration =
       if params[:auth_mode].to_s == "pat"
@@ -873,17 +905,27 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     (names.respond_to?(:to_unsafe_h) ? names.to_unsafe_h : names).to_h
   end
 
-  # Editable on an Azure connection: the operation profile, and a replacement
-  # PAT. The organization and the selected Azure project are deliberately not
-  # editable — changing either would silently re-point existing repository and
-  # work-item references at a different target, so that is a new connection.
+  # Editable on an Azure connection: its Azure projects, the operation profile,
+  # and a replacement PAT. The organization is deliberately not editable —
+  # changing it would silently re-point existing repository and work-item
+  # references at a different target, so that is a new connection.
+  #
+  # A refused project change answers with an Inertia validation error, so the
+  # edit dialog stays open and says why.
   def update_azure_devops(integration)
-    service = AzureDevops::IntegrationService.new(
-      company: current_company, connected_by: current_user, project: current_project
-    )
+    service = azure_integration_service
 
     if params[:personal_access_token].present?
       service.replace_pat(integration, personal_access_token: params[:personal_access_token].to_s)
+    end
+
+    if params.key?(:azure_project_ids)
+      begin
+        change = service.update_projects(integration, azure_project_ids: azure_project_id_params)
+      rescue AzureDevops::IntegrationService::ConfigurationError, AzureDevops::Error => e
+        return redirect_to company_project_integrations_path(current_project),
+                           inertia: { errors: { azure_project_ids: e.message } }
+      end
     end
 
     # `key?`, not `present?`: unticking every box submits an empty list, and
@@ -898,8 +940,23 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       integration.save!
     end
 
+    hooks = change&.dig(:service_hooks)
+    if hooks.present? && hooks[:undelivered] != []
+      return redirect_to company_project_integrations_path(current_project),
+                         alert: "Integration settings saved, but not every Service Hook of the added projects is " \
+                                "in place. Test connection names them and retries."
+    end
+
     redirect_to company_project_integrations_path(current_project), notice: "Integration settings saved"
   rescue AzureDevops::IntegrationService::ConfigurationError, AzureDevops::Error => e
     redirect_to company_project_integrations_path(current_project), alert: e.message
+  end
+
+  def azure_integration_service
+    AzureDevops::IntegrationService.new(company: current_company, connected_by: current_user, project: current_project)
+  end
+
+  def azure_connection(id)
+    Integration.for_project(current_project).where(provider: :azure_devops).find(id)
   end
 end
