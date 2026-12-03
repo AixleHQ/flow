@@ -87,7 +87,7 @@ class FeatureFlagTest < ActiveSupport::TestCase
   test "load_snapshot carries the project overrides of a project-scoped flag" do
     registry = project_registry
     FeatureFlags.stubs(:registry).returns(registry)
-    project = create(:project, company: @company)
+    project = create(:project, :standalone, company: @company)
     flag = FeatureFlag.create!(key: "board_ai_summary", enabled: true)
     flag.project_overrides.create!(project: project, enabled: false, reason: "trial")
 
@@ -97,12 +97,12 @@ class FeatureFlagTest < ActiveSupport::TestCase
 
   test "a project override needs a value and a reason, once per project, and a project-scoped flag" do
     FeatureFlags.stubs(:registry).returns(project_registry)
-    project = create(:project, company: @company)
+    project = create(:project, :standalone, company: @company)
     flag = FeatureFlag.create!(key: "board_ai_summary")
 
     assert flag.project_overrides.create(project: project, enabled: true, reason: "trial").persisted?
     assert_not flag.project_overrides.build(project: project, enabled: true, reason: "again").valid?
-    assert_not flag.project_overrides.build(project: create(:project, company: @company), enabled: true, reason: " ").valid?
+    assert_not flag.project_overrides.build(project: create(:project, :standalone, company: @company), enabled: true, reason: " ").valid?
 
     company_flag = FeatureFlag.create!(key: "coder_reap")
     refused = company_flag.project_overrides.build(project: project, enabled: true, reason: "trial")
@@ -112,7 +112,7 @@ class FeatureFlagTest < ActiveSupport::TestCase
 
   test "destroying a project removes its flag overrides" do
     FeatureFlags.stubs(:registry).returns(project_registry)
-    project = create(:project, company: @company)
+    project = create(:project, :standalone, company: @company)
     flag = FeatureFlag.create!(key: "board_ai_summary")
     flag.project_overrides.create!(project: project, enabled: true, reason: "trial")
 

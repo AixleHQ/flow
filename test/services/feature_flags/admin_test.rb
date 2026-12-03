@@ -120,7 +120,7 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
 
   test "a project override records the project and the old value, and drops the cached values" do
     with_project_flag do
-      project = create(:project, company: @company)
+      project = create(:project, :standalone, company: @company)
       first = admin.set_project_override(:board_ai_summary, project, true, actor: @admin, reason: "try it on one project")
       second = admin.set_project_override(:board_ai_summary, project, false, actor: @admin, reason: "paused")
 
@@ -136,7 +136,7 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
 
   test "removing a project override deletes it and records its value; a missing one writes nothing" do
     with_project_flag do
-      project = create(:project, company: @company)
+      project = create(:project, :standalone, company: @company)
       assert_no_difference -> { Audit.count } do
         assert_raises(FeatureFlags::WriteRefused) do
           admin.remove_project_override(:board_ai_summary, project, actor: @admin, reason: "cleanup")
@@ -154,7 +154,7 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
 
   test "a project override needs a reason and a flag that takes them" do
     with_project_flag do
-      project = create(:project, company: @company)
+      project = create(:project, :standalone, company: @company)
       error = assert_raises(FeatureFlags::WriteRefused) do
         admin.set_project_override(:board_ai_summary, project, true, actor: @admin, reason: " ")
       end
@@ -163,7 +163,7 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
     end
 
     refused = assert_raises(FeatureFlags::WriteRefused) do
-      admin.set_project_override(:external_runners, create(:project, company: @company), true, actor: @admin, reason: "x")
+      admin.set_project_override(:external_runners, create(:project, :standalone, company: @company), true, actor: @admin, reason: "x")
     end
     assert_match "does not take project overrides", refused.message
     assert_equal 0, FeatureFlagProjectOverride.count
@@ -171,7 +171,7 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
 
   test "turning off everywhere also removes the project overrides, keeping them in the audit" do
     with_project_flag do
-      project = create(:project, company: @company, name: "Pilot project")
+      project = create(:project, :standalone, company: @company, name: "Pilot project")
       admin.set_global(:board_ai_summary, true, actor: @admin, reason: "rolled out")
       admin.set_override(:board_ai_summary, @company, true, actor: @admin, reason: "pilot")
       admin.set_project_override(:board_ai_summary, project, true, actor: @admin, reason: "trial")

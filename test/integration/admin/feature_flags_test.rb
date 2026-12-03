@@ -268,7 +268,7 @@ class Admin::FeatureFlagsTest < ActionDispatch::IntegrationTest
 
   test "a project override is added and removed with a reason, and shown with the project's company" do
     sign_in_as(@admin)
-    project = create(:project, company: @company, name: "Pilot board")
+    project = create(:project, :standalone, company: @company, name: "Pilot board")
 
     with_project_flag do
       get admin_feature_flag_path(:board_ai_summary), params: { project_query: "pilot" }
@@ -294,7 +294,7 @@ class Admin::FeatureFlagsTest < ActionDispatch::IntegrationTest
 
   test "a project override without a reason, or on a flag that does not take them, is refused" do
     sign_in_as(@admin)
-    project = create(:project, company: @company)
+    project = create(:project, :standalone, company: @company)
 
     with_project_flag do
       post admin_feature_flag_project_overrides_path(:board_ai_summary), params: { project_id: project.id, value: "on", reason: " " }
