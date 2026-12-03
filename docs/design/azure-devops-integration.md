@@ -573,7 +573,7 @@ The architectural default is a separate Azure integration backed by a service pr
 
 ## 15. Customer-owned Entra app (workload identity federation)
 
-**Status:** Built 2026-12-04 (#PRNUM), carrying #494 forward onto the AWS OIDC issuer. Not
+**Status:** Built 2026-12-04 (#998), carrying #494 forward onto the AWS OIDC issuer. Not
 yet run against a live Entra tenant and Azure DevOps organization: §15.9 lists what that
 run has to show. Where the build departs from #494: the issuer is Flow's shared OIDC issuer
 with its database-held, self-rotating keys instead of a second issuer at the deployment
