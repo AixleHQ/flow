@@ -131,7 +131,7 @@ module Api
             assert_equal "lifecycle", json["status_reporting"]
           end
 
-          test "a chat trigger's channel is chosen among the company's, never named in its conditions" do
+          test "a chat trigger's channel is chosen among the project's, never named in its conditions" do
             connect_slack!
             foreign = connect_chat_channel(company: create(:company), external_id: "C0FOREIGN1")
 
@@ -145,7 +145,7 @@ module Api
               kind: "chat", chat_provider: "slack", chat_channel_id: foreign.id, subject_policy: "none"
             } }, as: :json
             assert_response :unprocessable_entity
-            assert_includes json["errors"], "Chat channel is not connected to this company"
+            assert_includes json["errors"], "Chat channel is not connected to this project"
             assert_equal 0, TriggerBinding.count
           end
 
