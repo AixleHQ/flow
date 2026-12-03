@@ -24,7 +24,7 @@ module InternalTools
       param :from, type: :string, description: "Only events at or after this time (ISO 8601, e.g. 2026-11-23T00:00:00Z; a bare date means 00:00 UTC)."
       param :until, type: :string, description: "Only events before this time (ISO 8601)."
       param :to_column, type: :string,
-                        description: "Only task_moved events into the column with this name (exact name, case-insensitive)."
+                        description: "Only task_moved events into the column with this name (exact name, case-insensitive). It keeps only task_moved events, so together with event_types that leave out task_moved it returns no rows."
       param :actor_type, type: :string, enum: %w[human agent system], description: "Only events by this kind of actor."
       param :order, type: :string, enum: %w[newest oldest], description: "Sort order (default newest)."
       param :limit, type: :integer, description: "Rows per page (default 50, cap 200)."
@@ -123,7 +123,7 @@ module InternalTools
         task_number: task&.number,
         task_title: task&.title || metadata["title"],
         actor_type: activity.actor_type,
-        actor: activity.actor&.name || User::DELETED_DISPLAY_NAME,
+        actor: activity.actor_display_name,
         at: activity.created_at,
         details: metadata.except("changes"),
         changed_fields: activity.event_type.to_s == "task_updated" ? BoardActivityChanges.new(activity).labels : nil
