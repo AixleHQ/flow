@@ -27,6 +27,7 @@ const makeStep = (overrides: Record<string, unknown> = {}) => ({
   requiredAgentRuntime: null,
   preferredModel: null,
   reasoningEffort: null,
+  runnerId: null,
   allowNonInteractive: false,
   skipPolicy: 'never',
   onFailure: 'fail',

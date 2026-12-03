@@ -1945,6 +1945,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090001) do
     t.datetime "updated_at", null: false
     t.bigint "workflow_run_id", null: false
     t.bigint "workflow_version_id"
+    t.bigint "runner_id"
+    t.index ["runner_id"], name: "index_step_runs_on_runner_id"
     t.index ["step_id"], name: "index_step_runs_on_step_id"
     t.index ["terminal_session_id"], name: "index_step_runs_on_terminal_session_id"
     t.index ["workflow_run_id", "state"], name: "index_step_runs_on_workflow_run_id_and_state"
@@ -1973,9 +1975,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090001) do
     t.datetime "updated_at", null: false
     t.bigint "workflow_id", null: false
     t.bigint "origin_step_id"
+    t.bigint "runner_id"
     t.index ["agent_id"], name: "index_steps_on_agent_id"
     t.index ["deleted_at"], name: "index_steps_on_deleted_at"
     t.index ["origin_step_id"], name: "index_steps_on_origin_step_id", where: "(origin_step_id IS NOT NULL)"
+    t.index ["runner_id"], name: "index_steps_on_runner_id"
     t.index ["workflow_id", "position"], name: "index_steps_on_workflow_id_and_position", unique: true
     t.index ["workflow_id"], name: "index_steps_on_workflow_id"
   end
@@ -2902,10 +2906,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_090001) do
   add_foreign_key "step_resource_links", "steps", on_delete: :cascade
   add_foreign_key "step_resource_links", "tools", on_delete: :cascade
   add_foreign_key "step_runs", "entity_versions", column: "workflow_version_id", on_delete: :nullify
+  add_foreign_key "step_runs", "runners"
   add_foreign_key "step_runs", "steps", on_delete: :cascade
   add_foreign_key "step_runs", "terminal_sessions"
   add_foreign_key "step_runs", "workflow_runs", on_delete: :cascade
   add_foreign_key "steps", "agents", on_delete: :nullify
+  add_foreign_key "steps", "runners"
   add_foreign_key "steps", "steps", column: "origin_step_id", on_delete: :nullify
   add_foreign_key "steps", "workflows", on_delete: :cascade
   add_foreign_key "sub_step_runs", "step_runs", on_delete: :cascade

@@ -63,13 +63,22 @@ export function RunnerSelect({
   );
 }
 
-/** The §11 disclosure: where the launching user's agent login goes. */
-export function RunnerCredentialNote({ runner }: { runner: RunnerSummary | undefined }) {
+/**
+ * The §11 disclosure: where the launching user's agent login goes. `subject` names whose login it is, for a
+ * place where the reader is not the one who launches (the workflow builder).
+ */
+export function RunnerCredentialNote({
+  runner,
+  subject = 'Your agent login',
+}: {
+  runner: RunnerSummary | undefined;
+  subject?: string;
+}) {
   if (!runner) return null;
 
   return (
     <Text size="xs" c="dimmed" mt={4}>
-      Your agent login is used on this runner, which is operated by <em>{runner.operatedBy}</em>.
+      {subject} is used on this runner, which is operated by <em>{runner.operatedBy}</em>.
     </Text>
   );
 }

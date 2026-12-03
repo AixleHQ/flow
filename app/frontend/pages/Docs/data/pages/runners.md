@@ -418,6 +418,33 @@ nothing while it is offline.
 - **A revoked or deleted runner** never hears its machines again, so its session
   fails after the 15 minutes and its slot is released then.
 
+## A runner for one step
+
+A workflow's steps do not all have to run in the same place. Open a session in
+the workflow builder and pick a **Runner** for it, next to its agent runtime
+and model. For example, one step can run on a machine inside your network
+while the others run hosted.
+
+- **Empty means the run's runner.** That is the workflow's runner (**Base
+  Resources**, **Runner**), or the one picked in **Runs on** when the run was
+  started. A workflow whose sessions name no runner runs as it did before.
+- **A runner on a step beats the pick at launch.** Picking another runner when
+  you start a run moves the sessions that name none, and leaves the others
+  where they are. A session cannot ask for hosted while its run is on a runner:
+  put the runner on the sessions that need it.
+- **The run page shows where each session ran.** The **Runs on** badge of each
+  session card names the runner that session used. The badge in the header is
+  the run's own.
+- **A retry runs on the same runner.** A session that is retried, and a run that
+  is retried without picking another runner, go where they went before, even if
+  the step names another runner since.
+- **Your agent login goes to every runner the run uses.** Each session sends
+  the login of the person who started the run to the runner it runs on. Pick
+  a runner for a session only if you trust its operator with that login.
+- **A runner that cannot be used fails the session when it starts**, with the
+  runner's name: it is disabled, revoked or deleted, or has no machine. The
+  builder warns about it, and nothing falls back to hosted.
+
 ## Interactive sessions
 
 An interactive session can run on a runner, and its page works as a hosted

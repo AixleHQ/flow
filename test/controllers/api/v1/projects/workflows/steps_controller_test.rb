@@ -109,6 +109,64 @@ module Api
             assert @step.reload.deleted?
           end
 
+          # == runner_id (DESIGN.md §3.3): the same selection check as the aggregate save and MCP ==
+
+          test "create refuses a step runner while external runners are off" do
+            runner = create(:runner, company: @company, created_by: @user)
+
+            assert_no_difference -> { @workflow.steps.count } do
+              with_feature(:external_runners, false, company: @company) do
+                post :create, params: { project_id: @project.id, workflow_id: @workflow.id,
+                                        step: { name: "On a runner", position: 2, runner_id: runner.id } }
+              end
+            end
+
+            assert_response :unprocessable_entity
+            assert_match(/not enabled/i, response.parsed_body["errors"].join)
+          end
+
+          test "create refuses a step runner the project cannot use" do
+            assert_no_difference -> { @workflow.steps.count } do
+              with_feature(:external_runners, true, company: @company) do
+                post :create, params: { project_id: @project.id, workflow_id: @workflow.id,
+                                        step: { name: "On a runner", position: 2, runner_id: 0 } }
+              end
+            end
+
+            assert_response :unprocessable_entity
+            assert_match(/not available/, response.parsed_body["errors"].join)
+          end
+
+          test "update refuses a step runner while external runners are off" do
+            runner = create(:runner, company: @company, created_by: @user)
+
+            with_feature(:external_runners, false, company: @company) do
+              patch :update, params: { project_id: @project.id, workflow_id: @workflow.id, id: @step.id,
+                                       step: { runner_id: runner.id } }
+            end
+
+            assert_response :unprocessable_entity
+            assert_nil @step.reload.runner_id
+          end
+
+          test "update leaves a stale step runner reference and clears it with the flag off" do
+            runner = create(:runner, company: @company, created_by: @user)
+            @step.update!(runner_id: runner.id)
+
+            with_feature(:external_runners, false, company: @company) do
+              patch :update, params: { project_id: @project.id, workflow_id: @workflow.id, id: @step.id,
+                                       step: { name: "Renamed", runner_id: runner.id } }
+              assert_response :success
+              assert_equal runner.id, @step.reload.runner_id
+
+              patch :update, params: { project_id: @project.id, workflow_id: @workflow.id, id: @step.id,
+                                       step: { runner_id: nil } }
+              assert_response :success
+            end
+
+            assert_nil @step.reload.runner_id
+          end
+
           test "reorder returns ok" do
             s2 = create(:step, workflow: @workflow, position: 2)
 
