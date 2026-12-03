@@ -16,10 +16,11 @@
 # Without a session (an anonymous visitor, or a token-authenticated controller)
 # there is no company, so the flag is read at its global value
 # (`Feature.enabled?(key, company: nil)`): the gate fails closed rather than
-# letting the request through. A global flag is read for every request. The
-# gate reads Feature directly, not the browser projection in
-# FeatureFlags.client_value, so a change to what the browser sees cannot
-# change who may reach an action.
+# letting the request through. A project-scoped flag is read for the project
+# of a project page (`current_project`) and without one elsewhere. A global
+# flag is read for every request. The gate reads Feature directly, not the
+# browser projection in FeatureFlags.client_value, so a change to what the
+# browser sees cannot change who may reach an action.
 module FeatureGated
   extend ActiveSupport::Concern
   include NotFoundPage
@@ -41,11 +42,30 @@ module FeatureGated
     # test and reads as off elsewhere.
     return Feature.enabled?(key) unless company_scoped_feature?(key)
 
-    Feature.enabled?(key, company: signed_in? ? current_company : nil)
+    company = signed_in? ? current_company : nil
+    return Feature.enabled?(key, company: company) unless project_scoped_feature?(key)
+
+    # A project flag is read for the project of a project page, whose own company
+    # decides the company layer. Anywhere else the project layer is skipped.
+    project = gated_project
+    project ? Feature.enabled?(key, project: project) : Feature.enabled?(key, company: company, project: nil)
   end
 
   def company_scoped_feature?(key)
     registry = FeatureFlags.registry
     registry.declared?(key) && registry.fetch(key).company_scoped?
+  end
+
+  def project_scoped_feature?(key)
+    registry = FeatureFlags.registry
+    registry.declared?(key) && registry.fetch(key).project_scoped?
+  end
+
+  def gated_project
+    return unless signed_in? && respond_to?(:current_project, true)
+
+    current_project
+  rescue ActiveRecord::RecordNotFound
+    nil
   end
 end

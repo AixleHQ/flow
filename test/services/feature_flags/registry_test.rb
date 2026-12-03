@@ -62,6 +62,15 @@ class FeatureFlags::RegistryTest < ActiveSupport::TestCase
     end
   end
 
+  test "a project-scoped flag takes company overrides too" do
+    flag = registry("board_ai_summary" => VALID.merge("scope" => "project")).fetch(:board_ai_summary)
+
+    assert_predicate flag, :project_scoped?
+    assert_predicate flag, :company_scoped?
+    assert_not_predicate flag, :global?
+    assert_not_predicate registry("board_ai_summary" => VALID).fetch(:board_ai_summary), :project_scoped?
+  end
+
   test "description, owner, kind, scope and default are required" do
     %w[description owner kind scope default].each do |attribute|
       assert_match "board_ai_summary: missing #{attribute}", invalid("board_ai_summary" => VALID.except(attribute))
@@ -77,7 +86,7 @@ class FeatureFlags::RegistryTest < ActiveSupport::TestCase
   test "attribute values are checked" do
     {
       { "kind" => "entitlement" } => "kind must be one of release, ops",
-      { "scope" => "user" } => "scope must be one of company, global",
+      { "scope" => "user" } => "scope must be one of company, project, global",
       { "default" => "false" } => "default must be true or false",
       { "client" => "yes please" } => "client must be true or false",
       { "description" => "  " } => "description must be text",
