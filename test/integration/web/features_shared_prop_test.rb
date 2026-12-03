@@ -90,12 +90,13 @@ class Web::FeaturesSharedPropTest < ActionDispatch::IntegrationTest
   # no project-scoped client flag. This adds the stubbed registry's one, and
   # removes it when the block ends.
   def with_project_client_flag
+    # Load the class first: autoloaded inside the stub, it would keep the stub's attributes.
+    attributes = FeaturesResource.instance_variable_get(:@_attributes)
     with_project_flag_registry(client: true) do |definition|
-      attributes = FeaturesResource.instance_variable_get(:@_attributes)
       attributes[definition.key] = proc { |company| FeatureFlags.client_value(definition, company: company, project: params[:project]) }
       yield
     ensure
-      attributes&.delete(definition.key)
+      attributes.delete(definition.key)
     end
   end
 
