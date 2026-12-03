@@ -80,7 +80,9 @@ organization and can sign in with Microsoft**.
 In that one request Flow proves the organization is yours, adds its identity to
 it with a **Basic** access level and Contributor rights on the projects you
 picked, grants itself permission to manage its own Service Hooks, and confirms
-it can actually read every project you selected before recording anything. Your
+it can actually read every project you selected before recording anything. If
+the application is already in the organization (another company's connection,
+or an earlier attempt), it is added to the projects you picked instead. Your
 sign-in is held for a few minutes between the redirect and **Connect**, never
 stored, and not what the connection runs on afterwards.
 
@@ -277,6 +279,7 @@ subscription, report it healthy, and fail every delivery in silence.
 | *"cannot administer"* | A real token from someone who is not an organization administrator | A token from someone who can add users to it |
 | *"cannot list its projects"* | The token has no project scope | Add **Project and team (read)** — it is behind *Show all scopes* |
 | *"The Git repository … does not exist or you do not have permissions"* | Almost always a **Stakeholder** license, not a missing repository | Raise the identity to Basic |
-| *"cannot read the chosen projects yet"* | Entitlement is not always instant | Try again shortly; nothing is recorded until the application can actually read them |
+| *"Azure did not give the application access to … of the chosen projects"* | Azure refused to add the application to a project you picked, and the message carries its reason — most often that your account cannot manage that project's members | Someone who administers the project adds the application to its **Contributors** group (Project settings → Permissions → Contributors), then connects again |
+| *"cannot read the chosen projects yet"* | Azure accepted the application, and that is not always instant | Connect again in a minute; if it persists, add the application to the project's **Contributors** group as above. No project is approved until the application can actually read it |
 | CI gates always close about ten minutes late | Service Hooks were never provisioned | **Test connection**, which is the retry path |
 | A Boards trigger never fires | Its `workitem.*` Service Hooks are missing, refused or on probation | **Test connection** recreates them, or names the ones Azure still refuses |
