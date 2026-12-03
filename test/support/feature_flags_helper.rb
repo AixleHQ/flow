@@ -64,12 +64,16 @@ module FeatureFlagsHelper
 
   # No shipped flag is project-scoped, so a test of the project layer swaps in a
   # registry that declares one: `board_ai_summary`, scope project, default off.
+  # `external_runners` stays declared as a company flag, as the shipped registry has it.
   # The shipped registry is back when the block ends (Mocha undoes the stub).
   # `client: true` makes it a client flag.
   def with_project_flag_registry(client: false)
     registry = FeatureFlags::Registry.new(
       { "board_ai_summary" => { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
                                 "scope" => "project", "default" => false, "client" => client,
+                                "remove_by" => Date.new(2027, 1, 31) },
+        "external_runners" => { "description" => "Runners.", "owner" => "@AixleHQ/platform", "kind" => "release",
+                                "scope" => "company", "default" => false, "client" => true,
                                 "remove_by" => Date.new(2027, 1, 31) } },
       source: "test registry"
     )
