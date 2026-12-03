@@ -19,7 +19,70 @@ module InternalTools
                      "of that messenger."
       }.freeze
 
+      MAX_MENTIONS = 20
+      MENTIONS_SCHEMA = {
+        type: "array", items: { type: "string" },
+        description: "People to mention, so they are notified: each one's `user_id` as chat_read_thread returns it " \
+                     "(a Slack user id, or a Teams user's Microsoft Entra object id). They are named at the start of " \
+                     "the message. In Teams only people in the conversation can be mentioned. At most #{MAX_MENTIONS}."
+      }.freeze
+      MENTION_THREAD_STARTER_SCHEMA = {
+        type: "boolean",
+        description: "Also mention whoever wrote the thread's first message. In a Teams group chat, which has no " \
+                     "threads, that is the person whose message started this run."
+      }.freeze
+      SLACK_USER_ID = /\A[UW][A-Z0-9]{2,}\z/
+      ENTRA_OBJECT_ID = /\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/
+
       private
+
+      # The user ids a message mentions: those named, checked against the messenger's id
+      # shape, and the thread's starter when asked for, from the block. → [ids, error]
+      def mention_ids(shape, messenger)
+        ids = Array(params[:mentions]).map { |id| id.to_s.strip }.compact_blank.uniq
+        malformed = ids.grep_v(shape)
+        if malformed.any?
+          return [ nil, error("Not a #{messenger} user id: #{malformed.join(', ')}. Pass the `user_id` chat_read_thread " \
+                              "returns for the person.") ]
+        end
+
+        if ActiveModel::Type::Boolean.new.cast(params[:mention_thread_starter])
+          starter, starter_error = yield
+          return [ nil, starter_error ] if starter_error
+
+          ids |= [ starter ]
+        end
+        return [ nil, error("Mention at most #{MAX_MENTIONS} people in one message") ] if ids.size > MAX_MENTIONS
+
+        [ ids, nil ]
+      end
+
+      # The run's own message started the thread, so its sender is the starter. A click is
+      # not a message: the clicker started nothing.
+      def origin_thread_starter(provider, conversation_id, thread)
+        origin = chat_origin
+        return nil unless origin["provider"] == provider && origin.dig("conversation", "id") == conversation_id
+        return nil if origin["action"].present? || thread.blank? || origin["message_id"] != thread
+
+        origin.dig("actor", "id").presence
+      end
+
+      def no_thread_starter
+        error("The thread's first message was not written by a person: name who to mention in `mentions`")
+      end
+
+      def unstarted_thread
+        error("A new thread has no starter yet: name who to mention in `mentions`")
+      end
+
+      # Mentions open the message. Above text of several lines they get their own line, so a
+      # heading or a list the text starts with is still Markdown.
+      def with_mentions(text, tags)
+        return text if tags.empty?
+        return tags.join(" ") if text.blank?
+
+        text.include?("\n") ? "#{tags.join(' ')}\n\n#{text}" : "#{tags.join(' ')} #{text}"
+      end
 
       # The active installs of `provider` attached to this session (docs/design/session-integrations.md
       # §5.3), never the project's.

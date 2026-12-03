@@ -767,6 +767,16 @@ The four tools keep today's Slack behavior and contract, generalized:
 - **Interactive elements** (`Action.Submit`, `Action.Execute`) are rejected until phase 2 ships the invoke
   endpoint. This was Slack's rule for interactive blocks too, until Slack buttons got button
   triggers ([chat-button-triggers.md](./chat-button-triggers.md)).
+- **Mentions** (added 2026-12-04, client feedback TM-1): `chat_read_thread` returns each author's id in
+  `user_id`: Graph's `from.user.id` (the Microsoft Entra object id) in Teams, the Slack user id in Slack.
+  `chat_post_message` takes `mentions` (those ids, at most 20) and `mention_thread_starter`. The people are
+  named at the start of the message. Teams looks each id up in the conversation's roster
+  (`GET /v3/conversations/{team or chat}/members/{id}`), writes `<at>name</at>` and adds the `mention`
+  entity with the roster's user id; an id that is not GUID-shaped, or not in the roster, is refused and
+  nothing is posted. Slack writes `<@U…>` into `text` and, when the message has blocks, into a leading
+  mrkdwn section. The thread starter is the run's sender when the run's own message is the thread root,
+  else the root's author (Graph root message, `conversations.replies`); in a Teams group chat it is the
+  run's sender.
 - **Target:** `conversation` (a registry id, an external id, or a `"Team/Channel"` name), `thread` and
   `new_thread`. Omitting them means the triggering thread. The value is resolved through
   `Chat::TargetResolver` against the conversations of integrations visible to the project.

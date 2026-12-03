@@ -104,11 +104,18 @@ module ContextBuilders
       read_thread = "`chat_read_thread` reads the rest of the conversation." if available_tool?("chat_read_thread")
       reply = if available_tool?("chat_post_message")
         rich = chat_origin["provider"] == "teams" ? "`adaptive_card`" : "`slack_blocks`"
-        "Answer in that thread with `chat_post_message` (Markdown `text`; #{rich} for rich layout)."
+        [ "Answer in that thread with `chat_post_message` (Markdown `text`; #{rich} for rich layout).", notify_hint ].compact.join(" ")
       else
         "This step has no `chat_post_message` tool: nothing it writes reaches the thread."
       end
       [ reply, read_thread ].compact.join(" ")
+    end
+
+    def notify_hint
+      sender = chat_origin.dig("actor", "id")
+      return nil if sender.blank?
+
+      "To notify the person who #{trigger_click ? 'clicked' : 'sent it'}, add `mentions: [\"#{sender}\"]`."
     end
 
     def trigger_user_suffix

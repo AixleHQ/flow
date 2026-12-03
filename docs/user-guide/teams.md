@@ -257,8 +257,8 @@ starts themselves with **Run workflow** or `/run` belongs to them instead.
 
 | Tool | What it does |
 | --- | --- |
-| `chat_post_message` | Sends Markdown `text`, an `adaptive_card`, files, or a mix. Returns the message id. `new_thread: true` starts a new thread in the channel. |
-| `chat_read_thread` | Reads the latest messages of a channel thread or a group chat, oldest first. In a 1:1 chat Teams gives apps no history, so it returns the message that started the run. |
+| `chat_post_message` | Sends Markdown `text`, an `adaptive_card`, files, or a mix, and can mention people so Teams notifies them. Returns the message id. `new_thread: true` starts a new thread in the channel. |
+| `chat_read_thread` | Reads the latest messages of a channel thread or a group chat, oldest first. Each message has its author's name (`from`) and Microsoft Entra object id (`user_id`). In a 1:1 chat Teams gives apps no history, so it returns the message that started the run. |
 | `chat_update_message` | Replaces a message the app posted. |
 | `chat_delete_message` | Deletes a message the app posted. |
 
@@ -274,6 +274,13 @@ id. The tools refuse one that is not connected, and list the ones that are.
 - **Adaptive Cards** up to version 1.5. Cards with `Action.Submit` or
   `Action.Execute` are refused, because nothing receives their clicks yet;
   `Action.OpenUrl` works.
+- **Mentions.** `mentions` takes up to 20 `user_id`s from `chat_read_thread`,
+  and `mention_thread_starter: true` adds whoever wrote the thread's first
+  message (in a group chat, the person whose message started the run). They are
+  named at the start of the message, and Teams notifies them. Only people in
+  the conversation can be mentioned, for a channel the members of its team: for
+  anyone else the tool posts nothing and says who. In a run started from Teams
+  the agent is also given the sender's id.
 - **Throttling.** When Teams throttles the app, the tool returns `rate_limited`
   with when to retry, rather than waiting.
 

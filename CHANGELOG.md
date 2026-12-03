@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- **Integrations**: an agent can mention people in Microsoft Teams and Slack replies, so they are notified. `chat_read_thread` gives each message's author id in `user_id` (a Teams user's Microsoft Entra object id, a Slack user id), and `chat_post_message` takes those ids in `mentions`, or `mention_thread_starter: true` for whoever started the thread. In Teams only people in the conversation can be mentioned. A run started from a chat message also tells the agent its sender's id.
 - **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
 
 ### Changed
