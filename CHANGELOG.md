@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+- **Triggers & gates**: a run an email or a chat message started no longer tells the agent to answer with `email_reply` or `chat_post_message`, or to read the thread with `email_read_thread` or `chat_read_thread`, when the step does not have that tool. The agent is told instead that nothing it writes reaches the sender or the thread.
+
 ## [1.24.0] - 2026-12-03
 
 ### Added
