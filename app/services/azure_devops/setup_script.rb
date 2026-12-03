@@ -53,14 +53,28 @@ module AzureDevops
           --output none
       }
 
-      # add_to_organization <project entitlements JSON array>
-      # An app that is already in the organization comes back as a failed operation, not an
-      # error, so running the script again is safe.
+      ENTITLEMENTS="https://vsaex.dev.azure.com/$ORG/_apis/serviceprincipalentitlements"
+
+      # add_to_organization <project entitlements JSON array> [<the same as JSON Patch operations>]
+      # Azure refuses the POST for an app that is already in the organization (HTTP 200,
+      # isSuccess false) and then applies none of its project entitlements, so running the
+      # script again for more projects adds them to the entitlement the app already has.
       add_to_organization() {
-        ado --method post --url "https://vsaex.dev.azure.com/$ORG/_apis/serviceprincipalentitlements?api-version=7.1-preview.1" \
+        local member refused
+        member=$(ado --method post --url "$ENTITLEMENTS?api-version=7.1-preview.1" \
           --headers 'Content-Type=application/json' \
           --body "{\"accessLevel\":{\"accountLicenseType\":\"express\"},\"servicePrincipal\":{\"origin\":\"aad\",\"originId\":\"$SP_OBJECT_ID\",\"subjectKind\":\"servicePrincipal\"},\"projectEntitlements\":$1}" \
-          --output none
+          --query 'isSuccess == `false` && operationResult.servicePrincipalId || `""`' --output tsv)
+        [ -n "$member" ] && [ -n "${2:-}" ] || return 0
+
+        if [ "$member" != 00000000-0000-0000-0000-000000000000 ]; then
+          refused=$(ado --method patch --url "$ENTITLEMENTS/$member?api-version=7.1-preview.1" \
+            --headers 'Content-Type=application/json-patch+json' --body "$2" \
+            --query 'isSuccess == `false` && `"refused"` || `""`' --output tsv)
+          [ -z "$refused" ] && return 0
+        fi
+        echo "Azure did not add the app to the projects listed. Add it to each project's Contributors group" \
+          "by hand (Project settings > Permissions > Contributors), then press Verify in Aixle Flow." >&2
       }
 
       project_id() {
@@ -92,10 +106,13 @@ module AzureDevops
       #{COMMON}
       # Basic access, and the Contributors group of every project listed.
       entitlements=''
+      operations=''
       for id in "${PROJECT_IDS[@]}"; do
-        entitlements="${entitlements:+$entitlements,}{\\"group\\":{\\"groupType\\":\\"projectContributor\\"},\\"projectRef\\":{\\"id\\":\\"$id\\"}}"
+        entitlement="{\\"group\\":{\\"groupType\\":\\"projectContributor\\"},\\"projectRef\\":{\\"id\\":\\"$id\\"}}"
+        entitlements="${entitlements:+$entitlements,}$entitlement"
+        operations="${operations:+$operations,}{\\"from\\":\\"\\",\\"op\\":\\"add\\",\\"path\\":\\"/projectEntitlements/$id\\",\\"value\\":$entitlement}"
       done
-      add_to_organization "[$entitlements]"
+      add_to_organization "[$entitlements]" "[$operations]"
 
       # Service Hooks (View and Edit subscriptions): only for instant CI gates and Boards triggers.
       grant_service_hooks
