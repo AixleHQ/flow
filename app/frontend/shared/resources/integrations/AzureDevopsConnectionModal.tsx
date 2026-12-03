@@ -125,6 +125,7 @@ export const AzureDevopsConnectionModal = ({ integration, onClose, basePath, azu
     [appMode, available, connectedIds],
   );
   const unapproved = projectIds.filter(needsApproval);
+  const listedNothingNew = adminProjects !== null && adminProjects.every((p) => connectedIds.includes(p.id));
 
   const marks = (project: AzureDevopsProject) => {
     if (needsApproval(project.id)) return { badge: 'Needs approval' };
@@ -266,6 +267,14 @@ export const AzureDevopsConnectionModal = ({ integration, onClose, basePath, azu
                 </Group>
               </Stack>
             </Alert>
+          )}
+
+          {appMode && listedNothingNew && (
+            <Text size="sm" c="dimmed">
+              {federated
+                ? `Your app reaches no other project in ${organization} yet. Run the setup script for the new ones, then list again.`
+                : `Every project in ${organization} is already in this connection.`}
+            </Text>
           )}
 
           {appMode && !federated && !signIn && approving && (
