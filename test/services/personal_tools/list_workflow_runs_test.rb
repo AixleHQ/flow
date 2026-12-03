@@ -70,11 +70,13 @@ module PersonalTools
       done = run_with_step
       failed = run_with_step(state: "failed", session_state: "failed")
       parked = run_with_step(state: "running", session_state: "queued")
+      working = run_with_step(state: "running", session_state: "ready")
 
       assert_equal [ done.id ], ids(execute(state: "completed"))
       assert_equal [ failed.id ], ids(execute(state: "failed"))
       assert_equal [ parked.id ], ids(execute(state: "queued"))
       assert_equal "queued", payload(execute(state: "queued"))["runs"].first["state"]
+      assert_equal [ working.id ], ids(execute(state: "running")), "a run whose row reads queued is not running"
     end
 
     test "workflow_id, user_id, search and the date range narrow the listing" do
