@@ -159,7 +159,7 @@ per-project namespaces and network policies separate them.
 | `AGENT_IMAGE_GROK`             | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_KIRO_CLI`         | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_COPILOT_CLI`      | no       | derived           | Per-runtime override.                                            |
-| `AGENT_MCP_STARTUP_TIMEOUT_MS` | no       | `90000`           | How long an agent CLI waits for its MCP servers to hand shake.   |
+| `AGENT_MCP_STARTUP_TIMEOUT_MS` | no       | `90000`           | How long an agent CLI waits for its MCP servers to hand shake. A Cursor CLI session that has not listed Flow's tools by then fails before it gets its task. |
 | `AGENT_CREDENTIAL_SYNC_URL`    | no       | derived from `INTERNAL_BASE_URL` | Where the in-container watcher reports a token the CLI rotated. Internal host only: the request carries a per-session write-back key. |
 | `AGENT_CREDENTIAL_REFRESH_URL` | no       | derived from `INTERNAL_BASE_URL` | Where the in-container proxy hands a CLI's OAuth refresh, so every container of one login refreshes under one lock instead of each spending the same single-use refresh token. Internal host only: the request carries the same per-session key as the write-back. |
 | `AGENT_AUTH_PAUSE_LIMIT_MINUTES` | no     | `720`             | How long a workflow step whose agent's login was refused stays paused, waiting for the login to be renewed, before it fails. |
@@ -235,9 +235,10 @@ to the release they run.
 | `K8S_SA_TOKEN_PATH`               | no       | `/var/run/secrets/kubernetes.io/serviceaccount/token`  | Service account token path.                                 |
 | `K8S_SA_CA_PATH`                  | no       | `/var/run/secrets/kubernetes.io/serviceaccount/ca.crt` | Service account CA certificate path.                        |
 | `K8S_AGENTS_IMAGE_PULL_SECRETS`   | no       | empty                                                  | Comma-separated image pull secrets for agent pods.          |
-| `K8S_AGENTS_NODE_POOL`            | no       | empty                                                  | Pin agent pods to a node group: comma-separated `key=value[:Effect]`. Each entry becomes both a `nodeSelector` label and a matching toleration. Leave unset where no such node group exists, or every agent pod stays Pending. |
+| `K8S_AGENTS_NODE_POOL`            | no       | empty                                                  | Pin agent session and tool-run pods to a node group: comma-separated `key=value[:Effect]`. Each entry becomes both a `nodeSelector` label and a matching toleration. Leave unset where no such node group exists, or every agent and tool pod stays Pending. |
 | `K8S_IMAGE_PULL_POLICY`           | no       | `IfNotPresent`                                         | Pod image pull policy for a pinned image; an image with no tag or `latest` is always pulled. |
-| `K8S_READY_TIMEOUT`               | no       | `60`                                                   | Seconds to wait for a pod to become Ready.                  |
+| `K8S_READY_TIMEOUT`               | no       | `60`                                                   | Seconds to wait for a pod to become Ready once its containers are created. |
+| `K8S_IMAGE_PULL_TIMEOUT`          | no       | `240`                                                  | Seconds a new pod may spend pulling its image (a node's first pull of an agent image) before `K8S_READY_TIMEOUT` starts. Keep it under 300: the session's container start has 300 seconds in all. |
 | `K8S_READY_INTERVAL`              | no       | `1`                                                    | Seconds between readiness polls.                            |
 | `K8S_RUNTIME_REQUESTS_CPU`        | no       | `100m`                                                 | Agent pod CPU request.                                      |
 | `K8S_RUNTIME_REQUESTS_MEMORY`     | no       | `512Mi`                                                | Agent pod memory request.                                   |

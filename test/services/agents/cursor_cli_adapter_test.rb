@@ -96,6 +96,7 @@ module Agents
       assert_equal 1, cli_config["version"]
       assert_includes cli_config["permissions"]["allow"], "Shell(git)"
       assert_includes cli_config["permissions"]["deny"], "Shell(sudo)"
+      refute_includes cli_config["permissions"]["deny"], "Shell(rm)"
       assert cli_config.dig("network", "useHttp1ForAgent")
 
       # Workspace trust
@@ -145,6 +146,12 @@ module Agents
                    env.values_at("AIXLE_OTLP_ENDPOINT", "AIXLE_OTLP_RESOURCE_ATTRIBUTES")
       assert_empty runner_env.keys.grep(/\AAIXLE_OTLP/)
       assert_empty plain_env.keys.grep(/\AAIXLE_OTLP/)
+    end
+
+    test "default_env_vars turns key-bound login off for the login and every session" do
+      session = build(:terminal_session, agent_type: "cursor_cli")
+
+      assert_equal "0", @adapter.default_env_vars(session, callbacks: hosted_callbacks)["CURSOR_CLI_DPOP_LOGIN"]
     end
 
     test "build_rpc_windows pairs http2 Run request and response by x-request-id" do

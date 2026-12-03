@@ -141,6 +141,35 @@ class SessionsRunsFeedTest < ActiveSupport::TestCase
     assert_equal "running", payload["state"], "one step waiting does not park a run that is executing"
   end
 
+  test "running leaves out a run whose row reads Queued" do
+    parked = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+    create(:step_run, :running, workflow_run: parked)
+      .update!(terminal_session: create(:terminal_session, project: @project, user: @user,
+                                        session_type: "workflow_step", state: "queued"))
+    working = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+    create(:step_run, :running, workflow_run: working)
+      .update!(terminal_session: create(:terminal_session, project: @project, user: @user,
+                                        session_type: "workflow_step", state: "ready"))
+
+    entries = feed(filters: { status: "running" }).page(page: 1, limit: 10).entries
+
+    assert_equal [ [ "run", working.id ] ], entries.map { |e| [ e.kind, e.record.id ] }
+  end
+
+  test "queued leaves out a run still working while another step waits" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+    create(:step_run, :running, workflow_run: run)
+      .update!(terminal_session: create(:terminal_session, project: @project, user: @user,
+                                        session_type: "workflow_step", state: "ready"))
+    create(:step_run, workflow_run: run)
+      .update!(terminal_session: create(:terminal_session, project: @project, user: @user,
+                                        session_type: "workflow_step", state: "queued"))
+
+    assert_empty feed(filters: { status: "queued" }).page(page: 1, limit: 10).entries
+    assert_equal [ [ "run", run.id ] ],
+      feed(filters: { status: "running" }).page(page: 1, limit: 10).entries.map { |e| [ e.kind, e.record.id ] }
+  end
+
   test "pending no longer doubles as queued" do
     standalone(state: "queued")
     not_started = standalone(state: "not_started")

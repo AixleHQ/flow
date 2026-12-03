@@ -21,6 +21,7 @@ agent session in one container.
 | `config.base_mcp_server_ids`     | MCP servers always connected.                                                |
 | `config.base_asset_ids`          | Files always pre-loaded into `/workspace/assets/`.                           |
 | `config.base_integration_ids`    | Coder, Slack and Teams integrations every step may act through. Never inherited, see [Integrations of a session](#integrations-of-a-session). |
+| `config.base_tracker_ids`        | Trackers the `tracker_*` tools of every step may work with. Never inherited, see [Trackers of a session](#trackers-of-a-session). |
 | `config.inherit_all_project_resources` | If true, the project's resources merge in additively; its repositories only when no level names one. |
 
 A workflow has no mode of its own. Each run picks its `mode` when it starts:
@@ -46,6 +47,7 @@ One Step = one agent session = one container = one major deliverable.
 | `mcp_server_ids`       | MCP servers connected (merged with workflow base).                       |
 | `repository_ids`       | Repos cloned under `/workspace/repo/` (merged with workflow base).       |
 | `integration_ids`      | Integrations this step may act through, added to the workflow's (see [Integrations of a session](#integrations-of-a-session)). |
+| `tracker_ids`          | Trackers this step's `tracker_*` tools may work with, added to the workflow's (see [Trackers of a session](#trackers-of-a-session)). |
 | `depends_on_step_ids`  | DAG dependencies — enables parallel execution.                           |
 | `preferred_model`      | LLM model override for this step.                                        |
 | `reasoning_effort`     | Reasoning effort the step's CLI runs at (`low`, `high`, …). Unset keeps the CLI's default. It needs an explicit `required_agent_runtime` and `preferred_model`: a level without either is refused, so clear the level with them. Only the levels that runtime takes for that model are accepted. The CLI may still lower or ignore a level the model doesn't support. |
@@ -86,6 +88,32 @@ step tools take `base_integration_ids` and `integration_ids`.
 Duplicating a workflow inside its project keeps its integrations; copying it to
 another project drops them, and a template carries none: attach the receiving
 project's own.
+
+## Trackers of a session
+
+A session gets only the trackers in its **tracker set**. For a workflow step the set
+is the workflow's **Trackers** list plus the step's own, and the tracker the run
+started from, when a tracker event started it. A set is never widened by
+`inherit_all_project_resources`: a tracker is access to an external account, so each
+one is attached by hand.
+
+The `tracker_*` tools are served when they are attached **and** the set holds a
+usable tracker. They work only with the trackers of the set: a handle outside it is
+refused as "not attached to this session", and `tracker_list` shows the set. The
+project's primary tracker is the default only when it is in the set. A read-only
+tracker stays read-only when attached. A tracker on GitHub, GitLab or Azure Boards
+and a repository on the same host are attached separately. The agent is told its
+trackers (handle, provider, project, access) in its context.
+
+An interactive session chooses its trackers in the new-session form, which preselects
+the project's primary tracker only. `POST /api/v1/terminal_sessions` takes
+`tracker_ids`; **a session created without it has no trackers.** Restoring a suspended
+session copies its set. Over MCP, `list_trackers` lists what can be attached, and the
+workflow and step tools take `base_tracker_ids` and `tracker_ids`.
+
+Duplicating a workflow inside its project keeps its trackers; copying it to another
+project drops them, and a template carries none: attach the receiving project's own.
+See [Trackers](/docs/trackers).
 
 ## DAG and parallelism
 

@@ -10,6 +10,7 @@
   },
   "overrides": {
     "prosemirror-model": "1.25.12",
-    "prosemirror-view": "1.42.6"
+    "prosemirror-view": "1.42.6",
+    "glob": "^14.0.6"
   }
 }

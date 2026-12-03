@@ -1,19 +1,19 @@
 # Quickstart
 
 Get a working Aixle Flow instance on your machine. Plan for **10–15
-minutes** on first run (most of the time is Docker pulling images and
-building agent containers); subsequent starts are seconds.
+minutes** on first run (most of the time is Docker building the web image
+and downloading about 2 GB of agent images); subsequent starts are seconds.
 
-> **Goal: under 5 minutes.** We're not there yet. The agent image build
-> is the slow step. Tracking it on the public roadmap ([ROADMAP.md](../ROADMAP.md)).
+> **Goal: under 5 minutes.** We're not there yet. The web image build
+> and the agent image download are the slow steps. Tracking it on the public roadmap ([ROADMAP.md](../ROADMAP.md)).
 
 ## Prerequisites
 
 - **Docker** and **Docker Compose** (Desktop on macOS/Windows, or
   Docker Engine on Linux). 8 GB of RAM allocated to Docker is enough
   for a single developer.
-- **git**, **make** and **jq**. `make setup` builds the agent images on the
-  host, and the build script reads the list of runtimes with `jq`.
+- **git**, **make** and **jq**. `make setup` pulls the agent images on the
+  host, and the script reads the list of runtimes with `jq`.
 - Ruby and Node are *not* required on the host — everything else runs in
   containers.
 
@@ -62,14 +62,17 @@ make setup
 
 This single command:
 
-- Builds the web, worker, and Temporal images.
+- Builds the web and worker images and pulls the Temporal dev server image.
 - Installs Ruby gems (Bundler) and JS packages (Yarn) inside the web
   container.
 - Creates the database, runs migrations, and seeds defaults.
-- Builds the shared `aixle/agent-base-core` base image plus the eight agent
+- Pulls the agent images of the newest release in your checkout's history
+  from GitHub's registry (`ghcr.io/aixlehq/flow-<image>`) and tags them with
+  the names the app starts: the shared `aixle/agent-base-core` plus the eight
   runtime images (`aixle/claude-code`, `aixle/cursor-cli`, `aixle/codex`,
   `aixle/gemini-cli`, `aixle/antigravity-cli`, `aixle/grok`, `aixle/kiro-cli`,
-  `aixle/copilot-cli`).
+  `aixle/copilot-cli`). When they cannot be pulled, it builds them from the
+  checkout instead (`make build-agents`).
 
 ## 4. Run
 
@@ -116,9 +119,15 @@ make up
 ```
 
 The web container installs new gems and JS packages and runs pending
-migrations every time it starts. When `config/agent_runtimes.json` changes
-(a new runtime, or a new CLI version), rebuild the agent images with
-`make build-agents`.
+migrations every time it starts. The agent images do not update with it:
+after a new release, `make pull-agents` fetches that release's images
+(`make pull-agents VERSION=X.Y.Z` fetches another one).
+
+A pulled image is what its release built. Changes your checkout made since
+then — a new runtime, a raised CLI pin in `config/agent_runtimes.json`, an
+edit under `docker/` — reach the agents only when you build the images from
+the checkout with `make build-agents`. `make pull-agents` says when your
+checkout has such changes.
 
 ## Troubleshooting
 

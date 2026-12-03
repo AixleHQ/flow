@@ -42,6 +42,10 @@ class AuthErrorDetector
     # Antigravity CLI 1.4.7–1.5.0 at startup with a dead access token that has not expired
     # yet. The status is required: the same prefix carries a transient outage.
     /Eligibility check failed: UNAUTHENTICATED/,
+    # Cursor CLI's sign-in screen, which is where it lands when the stored token is refused.
+    /Press any key to log in\.\.\./,
+    # The OpenAI-compatible API's refusal of a dead key (Grok 1.0.98 on an xAI API key).
+    /Incorrect API key provided/,
     # Copilot CLI 1.0.108 with a revoked or invalid token, in the TUI and with -p.
     /Authentication token found but could not be validated/,
     /Classic Personal Access Tokens \(ghp_\) are not supported by Copilot/

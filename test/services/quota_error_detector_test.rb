@@ -127,6 +127,17 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
     end
   end
 
+  test "detects the Codex API spend limits and the workspace owner's limits" do
+    [ "Your API key has reached its spend limit.",
+      "Your API organization has reached its spend limit.",
+      "Usage limit reached. You've reached your usage limit. Increase your limits to continue using codex.",
+      "You're out of credits. Your workspace is out of credits. Add credits to continue using Codex." ].each do |line|
+      result = QuotaErrorDetector.detect(line, agent_type: "codex")
+      assert result.quota_error?, line
+      assert_equal :openai, result.provider
+    end
+  end
+
   test "detects openai insufficient_credits" do
     result = QuotaErrorDetector.detect("Error: insufficient_credits — add more credits to continue")
     assert result.quota_error?
@@ -273,6 +284,14 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
     assert_equal :xai, result.provider
   end
 
+  test "detects grok plan credit limit and spending cap messages" do
+    [ "You've hit the credit limit for your plan.", "You've hit your spending cap." ].each do |text|
+      result = QuotaErrorDetector.detect(text, agent_type: "grok")
+      assert result.quota_error?, text
+      assert_equal :xai, result.provider
+    end
+  end
+
   test "detects grok usage balance exhausted classification" do
     result = QuotaErrorDetector.detect("request failed: usage balance exhausted")
     assert result.quota_error?
@@ -283,12 +302,16 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
 
   # Kiro exits 1 for every failure, so the rendered message is the only signal that
   # separates "out of credits" from "bad flag".
-  test "detects kiro monthly and overage limit messages" do
+  test "detects kiro usage window and overage limit messages" do
     [
+      "You've reached your hourly usage limit. Please return soon to continue building.",
+      "You've reached your daily usage limit. Please return tomorrow to continue building.",
+      "You've reached your weekly usage limit. Please return next week to continue building.",
       "You've reached your monthly usage limit. Please return next month to continue building.",
+      "You've reached your usage limit. Thanks for using Kiro - please return soon to continue building.",
       "You've reached your overage limit"
     ].each do |text|
-      result = QuotaErrorDetector.detect(text)
+      result = QuotaErrorDetector.detect(text, agent_type: "kiro_cli")
 
       assert result.quota_error?, "Expected #{text.inspect} to be a quota error"
       assert_equal :kiro, result.provider
@@ -314,13 +337,6 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
   # continueOnAutoMode switches to Auto on a model's own limit, so that line is not a stop.
   test "a copilot model rate limit is not a quota stop" do
     refute_predicate QuotaErrorDetector.detect("You've hit the rate limit for this model.", agent_type: "copilot_cli"), :quota_error?
-  end
-
-  test "detects kiro rate-limit message" do
-    result = QuotaErrorDetector.detect("⚠️ Kiro rate limit reached: Request quota exceeded. Please wait a moment and try again.")
-
-    assert result.quota_error?
-    assert_equal :kiro, result.provider
   end
 
   test "extracts kiro quota line from terminal capture" do

@@ -118,6 +118,11 @@ class Repository < ApplicationRecord
     integration_id.nil? && integration.nil?
   end
 
+  # The same meaning as `for_project`, for a repository already loaded.
+  def owned_by_project?(project_id)
+    scope_type == "Project" && scope_id == project_id
+  end
+
   # "github" / "gitlab" / "bitbucket" / nil. Integration-backed repositories take it from the
   # integration; public ones from the clone host, which is allowlisted.
   def provider

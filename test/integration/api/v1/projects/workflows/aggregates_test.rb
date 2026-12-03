@@ -289,4 +289,42 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
     assert_equal [ "output_not_upstream" ], response.parsed_body["issues"].pluck("code")
     assert_equal "Read {{output:#{@test.id}:report.md}}.", @build.reload.instructions
   end
+
+  def create_project_tracker(project = @project)
+    integration = create(:integration, :azure_devops, :active, company: project.company, project: project)
+    create(:project_tracker, integration: integration, project: project)
+  end
+
+  test "a save attaches the project's trackers to a step and to the base list" do
+    first = create_project_tracker
+    second = create_project_tracker
+
+    save([ { id: @build.id, name: "Build", trackerIds: [ first.id ] }, { id: @test.id, name: "Test" } ],
+         config: { baseTrackerIds: [ second.id ] })
+
+    assert_response :success
+    assert_equal [ first.id ], @build.reload.tracker_ids
+    assert_equal [ second.id ], @workflow.reload.base_tracker_ids
+    assert_equal [ first.id ], response.parsed_body["steps"].find { |s| s["id"] == @build.id }["trackerIds"]
+    assert_equal [ second.id ], response.parsed_body.dig("workflow", "baseTrackerIds")
+  end
+
+  test "a save naming a tracker of another project, another company, a detached one or an unknown id is refused" do
+    Bullet.enable = false
+    detached = create_project_tracker
+    detached.detach!
+    other_company = create(:company)
+    foreign = [ create_project_tracker(create(:project, company: @company, owner: @owner)),
+                create_project_tracker(create(:project, company: other_company, owner: create(:user, company: other_company))),
+                detached, 999_999_999 ]
+
+    foreign.each do |tracker|
+      id = tracker.respond_to?(:id) ? tracker.id : tracker
+      save([ { id: @build.id, name: "Build", trackerIds: [ id ] }, { id: @test.id, name: "Test" } ])
+      assert_response :unprocessable_entity
+    end
+    assert_empty @build.reload.tracker_ids
+  ensure
+    Bullet.enable = true
+  end
 end

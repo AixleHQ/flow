@@ -21,12 +21,14 @@ class InternalTools::TrackerAttachmentToolsTest < ActiveSupport::TestCase
   end
 
   def run_tool(klass, **params)
+    attach_trackers(@session)
     result = klass.new(params: params, session: @session).execute
     assert_equal 0, result[:exit_code], result[:stderr] || result[:stdout]
     JSON.parse(result[:stdout])
   end
 
   def tool_error(klass, **params)
+    attach_trackers(@session)
     result = klass.new(params: params, session: @session).execute
     assert_equal 1, result[:exit_code], result[:stdout]
     result[:stderr].presence || result[:stdout]

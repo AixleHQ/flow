@@ -78,6 +78,21 @@ class TurnEndDetector
       prompt: /\A\s*\? for shortcuts\b/,
       lines_below_prompt: 0,
       above: { match: /\A>(?:\z| Auto mode: )/, at: 2 }
+    },
+    # Cursor CLI 2026.12.02-5c6ebdc (TUI). Once the chat has a turn in it, the empty prompt
+    # box reads `→ Add a follow-up` (before the first turn, `→ Plan, search, build
+    # anything`), and while a turn runs the same line ends in `ctrl+c to stop`. Under it sit
+    # the status line (`Auto Balance · 27.4% · 1 file edited … Run Everything`) and the
+    # working directory. The placeholder alone says a turn has ended, so nothing above it is
+    # matched. A turn waiting on a tool keeps its spinner turning, so it never shows the
+    # same screen to Sessions::Checks::TurnEnd's second pass.
+    #
+    # Measured at 80x24, on automatic sessions' terminal logs replayed into tmux; the
+    # placeholders and the `ctrl+c to stop` condition are the CLI's own code.
+    "cursor_cli" => {
+      prompt: /\A\s*→ Add a follow-up(?!.*ctrl\+c to stop)/,
+      # The status line, which a narrow pane may wrap, and the working directory.
+      lines_below_prompt: 3
     }
   }.freeze
 
@@ -91,6 +106,7 @@ class TurnEndDetector
     screen = current_screen(text)
     prompt_at = screen.rindex { |line| line.match?(signature[:prompt]) }
     return false if prompt_at.nil? || prompt_at < screen.length - 1 - signature[:lines_below_prompt]
+    return true if signature[:above].nil?
 
     lines_above(screen, prompt_at, signature[:above]).any? { |line| line.match?(signature[:above][:match]) }
   end

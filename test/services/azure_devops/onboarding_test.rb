@@ -173,6 +173,96 @@ module AzureDevops
       assert_not_equal "active", AzureDevopsInstallation.find_by(company: @company)&.status.to_s
     end
 
+    # Another company's binding, or an earlier attempt, has already put the
+    # application in the organization. Azure refuses the POST for it with a 200
+    # and adds none of the project memberships, so they go onto the entitlement
+    # it already has.
+    test "an application already in the organization gets the chosen projects added to its entitlement" do
+      member_id = SecureRandom.uuid
+      stub_tenant
+      stub_admin_probe
+      stub_azure_token(tenant_id: @tenant, token: token_with_oid("9550df62-80e0-4551-821e-ba38e4a7e876"))
+      stub_request(:post, %r{#{ENTITLEMENTS}/contoso/_apis/serviceprincipalentitlements})
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { isSuccess: false, servicePrincipalEntitlement: nil,
+                           operationResult: { isSuccess: false, servicePrincipalId: member_id, result: nil,
+                                              errors: [ { key: 5032, value: "The service principal already exists." } ] } }.to_json)
+      stub_request(:patch, %r{#{ENTITLEMENTS}/contoso/_apis/serviceprincipalentitlements/#{member_id}})
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { isSuccess: true,
+                           operationResults: [ { isSuccess: true, errors: [], servicePrincipalId: member_id } ] }.to_json)
+      stub_request(:get, %r{#{AZURE_API_HOST}/contoso/_apis/projects})
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { value: [ { id: @project_id, name: "Customer Platform" } ] }.to_json)
+      stub_service_hook_grant
+
+      installation = @onboarding.complete!(organization: "contoso", admin: AdminCredential.pat("admin-pat"),
+                                           project_ids: [ @project_id ])
+
+      assert installation.active?
+      assert_equal [ @project_id ], installation.allowed_project_ids
+      assert_requested(:patch, %r{#{ENTITLEMENTS}/contoso/_apis/serviceprincipalentitlements/#{member_id}}) do |req|
+        operation = JSON.parse(req.body).first
+        req.headers["Content-Type"] == "application/json-patch+json" &&
+          operation["op"] == "add" && operation["path"] == "/projectEntitlements/#{@project_id}" &&
+          operation.dig("value", "group", "groupType") == "projectContributor" &&
+          operation.dig("value", "projectRef", "id") == @project_id
+      end
+    end
+
+    # The connect screen used to say "try again shortly" whatever Azure had
+    # answered, and a retry can never fix a refusal. And a project approved
+    # before Azure confirmed access let the next attempt connect it on the
+    # "already approved" shortcut, with no proof and no access.
+    test "a refused project says Azure's reason and is not approved, so a retry still needs the proof" do
+      member_id = SecureRandom.uuid
+      payments = SecureRandom.uuid
+      installation = create(:azure_devops_installation, :active, :approved, company: @company,
+                            tenant_id: @tenant, organization_slug: "contoso",
+                            client_id: "11111111-1111-1111-1111-111111111111", allowed_project_ids: [ @project_id ])
+      stub_tenant
+      stub_admin_probe
+      stub_azure_token(tenant_id: @tenant, token: token_with_oid("9550df62-80e0-4551-821e-ba38e4a7e876"))
+      # No usable id in the refusal, so the application names itself.
+      stub_request(:post, %r{#{ENTITLEMENTS}/contoso/_apis/serviceprincipalentitlements})
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { isSuccess: false,
+                           operationResult: { isSuccess: false, servicePrincipalId: "00000000-0000-0000-0000-000000000000",
+                                              errors: [ { key: 5032, value: "The service principal already exists." } ] } }.to_json)
+      stub_request(:get, %r{#{AZURE_API_HOST}/contoso/_apis/connectionData})
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { authenticatedUser: { id: member_id, providerDisplayName: "Aixle" } }.to_json)
+      stub_request(:patch, %r{#{ENTITLEMENTS}/contoso/_apis/serviceprincipalentitlements/#{member_id}})
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { isSuccess: false,
+                           operationResults: [ { isSuccess: false, servicePrincipalId: member_id,
+                                                 errors: [ { key: 1, value: "You do not have permission to manage members of project Payments." } ] } ] }.to_json)
+      stub_request(:get, %r{#{AZURE_API_HOST}/contoso/_apis/projects})
+        .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                   body: { value: [ { id: @project_id, name: "Customer Platform" } ] }.to_json)
+      stub_service_hook_grant
+
+      error = assert_raises(Error) do
+        @onboarding.complete!(organization: "contoso", admin: AdminCredential.pat("admin-pat"), project_ids: [ payments ])
+      end
+
+      assert_equal "entitlement_refused", error.code
+      assert_match(/permission to manage members of project Payments/, error.message)
+      assert_match(/Contributors group/, error.message)
+      assert_equal [ @project_id ], installation.reload.allowed_project_ids
+      assert_raises(ValidationFailed) { @onboarding.complete!(organization: "contoso", project_ids: [ payments ]) }
+    end
+
+    test "a project id that is not a GUID is refused before Azure is asked" do
+      error = assert_raises(ValidationFailed) do
+        @onboarding.complete!(organization: "contoso", admin: AdminCredential.pat("admin-pat"),
+                              project_ids: [ "../accessLevel" ])
+      end
+
+      assert_match(/GUID/, error.message)
+      assert_equal 0, AzureDevopsInstallation.count
+    end
+
     # A token that administers the organization but cannot read its projects
     # used to verify happily and hand back an empty dropdown — nothing to pick
     # and nothing to explain. The scopes are invisible from our side, so the

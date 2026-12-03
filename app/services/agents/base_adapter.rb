@@ -208,6 +208,12 @@ module Agents
     # between the flag and its value.
     def prompt_argument(prompt) = prompt
 
+    # Whether the prompt has to wait until the CLI has listed its Flow tools, pasted into
+    # its prompt box instead of following #session_command: a CLI that connects its MCP
+    # servers in the background and starts a turn only with the tools already listed would
+    # run a launch prompt without them (AgentSessionStrategy#submit_prompt_once_tools_listed!).
+    def prompt_waits_for_tools? = false
+
     # Whether the CLI, asked for a model the account does not offer, runs its default
     # model instead of failing (SessionService#preflight_model! checks such a model first).
     def runs_default_model_for_unknown? = false
@@ -1003,10 +1009,9 @@ module Agents
     # collected while a container is still up and merged into the credential's
     # metadata. Default: nothing.
     #
-    # This exists for what a server-side API call cannot answer reliably. Kiro is the
-    # case: which service holds the model catalogue changed between its engine
-    # versions, so the CLI knows the endpoint and we do not, and its `--list-models`
-    # gives the catalogue the user's own subscription actually offers.
+    # This exists for what a server-side API call cannot answer reliably. Kiro keeps
+    # the catalogue its `--list-models` prints, for when Kiro's API does not answer;
+    # Copilot's catalogue is read only from its CLI; Antigravity's quota likewise.
     #
     # Runs on the cleanup path of both the auth and the session strategy, so a freshly
     # connected runtime has the data before its first session, and it stays current

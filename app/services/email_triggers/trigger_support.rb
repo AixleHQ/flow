@@ -14,11 +14,21 @@ module EmailTriggers
     SKIP_IN_PROGRESS = "email_thread_run_in_progress"
     COALESCED = "email_followed_up"
     BODY_PREVIEW = 4_000
+    REPLY_PREFIX = /\A(?:\s*(?:re|fwd?|aw|wg|sv|vs|antw|tr|rif|res|enc|odp|回复|回覆|答复|转发|轉寄)\s*(?:\[\d+\]|\(\d+\))?\s*[:：])+\s*/i
 
     module_function
 
     def subject(inbox_id, thread_key)
       "email:#{inbox_id}:#{thread_key}"
+    end
+
+    # A filter reads the subject without the Re: and Fwd: that mail clients put
+    # before it, so a thread's replies match what its first email matched.
+    def filter_data(data)
+      email = data.to_h["email"]
+      return data unless email.is_a?(Hash) && email["subject"].is_a?(String)
+
+      data.merge("email" => email.merge("subject" => email["subject"].sub(REPLY_PREFIX, "")))
     end
 
     def event?(event)
@@ -38,7 +48,7 @@ module EmailTriggers
 
       { "email" => email_data(event).slice("inbox_id", "inbox", "tag", "email_message_id", "message_id", "thread_key",
                                            "is_reply", "from", "to", "cc", "subject", "received_at", "authenticated",
-                                           "has_attachments", "attachment_names") }
+                                           "has_attachments", "attachment_names", "attachments") }
     end
 
     def run_in_progress?(binding, event)
@@ -81,8 +91,22 @@ module EmailTriggers
 
     def task_body(event)
       data = email_data(event)
-      from = data.dig("from", "name").present? ? "#{data.dig('from', 'name')} <#{data.dig('from', 'address')}>" : data.dig("from", "address")
-      text = message_for(event)&.text.to_s
+      email_body(data.dig("from", "name"), data.dig("from", "address"), message_for(event)&.text)
+    end
+
+    # The thread's card holds its first email as the description; a later email
+    # in the thread lands on it as a comment, since Flow is the thread's only home.
+    def comment_on_cards(message)
+      tasks = thread_links(message.email_inbox.project_id, message.email_inbox_id, message.thread_key).map(&:board_task)
+      tasks.each do |task|
+        task.task_comments.create!(author_type: :system, body: email_body(message.from_name, message.from_address, message.text))
+      end
+      tasks
+    end
+
+    def email_body(name, address, text)
+      from = name.present? ? "#{name} <#{address}>" : address
+      text = text.to_s
       text = "#{text[0, BODY_PREVIEW]}…" if text.length > BODY_PREVIEW
       [ "Email from #{from}", text.presence ].compact.join("\n\n")
     end
@@ -100,9 +124,13 @@ module EmailTriggers
 
     def links_for(binding, event)
       data = email_data(event)
-      ExternalResource.identifying(provider: SOURCE, instance: data["inbox_id"], external_id: data["thread_key"],
+      thread_links(binding.project_id, data["inbox_id"], data["thread_key"])
+    end
+
+    def thread_links(project_id, inbox_id, thread_key)
+      ExternalResource.identifying(provider: SOURCE, instance: inbox_id, external_id: thread_key,
                                    kind: ExternalResource::EMAIL_THREAD)
-                      .joins(board_task: :board).where(boards: { project_id: binding.project_id })
+                      .joins(board_task: :board).where(boards: { project_id: project_id })
                       .merge(BoardTask.active).includes(:board_task).order(:created_at, :id)
     end
 

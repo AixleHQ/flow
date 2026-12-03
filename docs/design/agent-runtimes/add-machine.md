@@ -147,7 +147,9 @@ A failed unregister on stop says that unregistering failed and that, if the mach
 is to be removed there. It does not say the credentials were kept: with the default `--rm` they go with the
 container. The `unregister` command keeps its own text.
 
-**What a stop removes, volumes included.** A stop removes the session containers and the sidecars. When the
+**What a stop removes, volumes included.** A stop that unregisters the machine removes the session containers and the
+sidecars; a stop that keeps the registration removes nothing (task #319: `systemctl restart aixle-runner` must not kill the
+session, DESIGN.md §12.5 step 8; the restarted runner serves the running sessions' proxies again, `Environment.Resume`). When the
 machine unregisters (unregister-on-stop, or the `unregister` command) the runner then also removes the
 environment's own volumes: the workspace volume `aixle-ws-<key>` and the cache volumes `aixle-cache-<key>-*`, since
 the key is never used again and nothing else would remove them. It selects them by name **and** the environment
@@ -171,7 +173,7 @@ without `-t` alike (the docker CLI forwards the SIGHUP to the container). Today 
 handles only SIGINT and SIGTERM (`signal.NotifyContext`), so in the default Docker mode a closed terminal leaves a
 registered machine that never answers, plus the sidecar and agent with the anonymous volume. So `--mode machine`
 (on a bare machine and in Docker alike) **treats SIGHUP like SIGINT and SIGTERM**: it tears down the sidecar,
-removes the session containers, unregisters only when unregister-on-stop is on, and exits. The systemd service is
+with unregister-on-stop on, removes the session containers, unregisters and exits; with it off, only exits. The systemd service is
 not affected: it stops the runner with SIGTERM. Closing a browser tab with an interactive session does not reach the
 runner, and nothing changes there.
 
@@ -182,7 +184,8 @@ the runner page.
 machine key (`aixle.com/environment=<key>`, `runner/internal/docker/environment.go`), as it does today. It never touches an
 unlabelled container or another runner's.
 
-- **On a normal stop** it removes its session containers (the sidecar and the agent).
+- **On a stop that unregisters** it removes its session containers (the sidecar and the agent). A stop that keeps the
+  registration leaves them running (#319).
 - **After a hard kill with kept state** (a volume or a directory) the restarted runner is the same machine, with the
   same key. It removes its leftovers at start, as it does today.
 - **After a hard kill in the default mode** the next start is a **new machine with a new key**. It does not touch
@@ -362,7 +365,7 @@ copy-and-compare path.
     token writes no credentials and exits non-zero; no token in any output.
   - `cli`: each of SIGTERM, SIGINT and SIGHUP with `AIXLE_RUNNER_UNREGISTER_ON_STOP=1` tears down the sidecar, removes the
     session containers, unregisters and exits, whatever the mount (an anonymous volume, a named volume, a directory,
-    no `--rm`); with `0` or unset each of the three does the same without the unregister; the flag wins over the variable.
+    no `--rm`); with `0` or unset each of the three removes no container and does not unregister, so the sessions keep running (#319); the flag wins over the variable.
     Unregister, teardown and exit finish inside 10 s against a fake gateway that never answers; an unregister that
     answers after 4 s (past the old 3 s deadline) succeeds on stop with no failure line, and one that fails logs the
     line that says to remove the machine on the platform. A half-set registration environment names the missing

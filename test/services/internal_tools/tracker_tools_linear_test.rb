@@ -15,6 +15,7 @@ class InternalTools::TrackerToolsLinearTest < ActiveSupport::TestCase
   end
 
   def run_tool(klass, **params)
+    attach_trackers(@session)
     result = klass.new(params: params, session: @session).execute
     assert_equal 0, result[:exit_code], result[:stderr]
     JSON.parse(result[:stdout])

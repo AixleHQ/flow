@@ -6,6 +6,7 @@ export const buildIntegrationPicker = (overrides: Partial<IntegrationPicker> = {
   provider: 'coder',
   status: 'active',
   host: 'coder.example.com',
+  machinePrefix: 'alice-runner',
   companyWide: false,
   ...overrides,
 });

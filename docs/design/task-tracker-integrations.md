@@ -656,6 +656,10 @@ Results are compact JSON with stable IDs and URLs and `{has_more, next_cursor}` 
 
 Every tool takes an optional `tracker` (handle or id). The target is resolved in this order:
 
+> **Superseded in part (#296):** a session reaches only the trackers of its **tracker set**, attached to
+> the workflow, the step or the session ([session-trackers.md](./session-trackers.md)). Every "project
+> tracker" below reads "tracker of the session's set", and the primary is used only when it is in the set.
+
 1. **Explicit** `tracker` — must be a project tracker of the session's project and not detached.
 2. **Run affinity** — `shared_context["tracker"]["project_tracker_id"]` of a tracker-started run.
    If that tracker is detached or its connection is disconnected, the call **fails closed** with a

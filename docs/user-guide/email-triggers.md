@@ -119,7 +119,12 @@ text:
 | `email.authenticated` | `true` when the sender is [authenticated](#authenticated-senders) |
 
 `email.to`, `email.cc` and `email.attachment_names` are lists, for `includes`.
-For example:
+
+A filter compares every field without regard to case, and the subject without
+the `Re:` or `Fwd:` that mail programs put before a reply or a forward (also
+`AW:`, `WG:`, `SV:`, `VS:`, `Antw:`, `TR:`, `RIF:`, `RES:`, `ENC:`, `Odp:` and
+`回复:`/`转发:`). So `email.subject eq invoice` also matches `Re: Invoice`, and
+the replies of a thread pass the filter its first email passed. For example:
 
 ```
 email.subject   contains  "invoice"
@@ -142,7 +147,8 @@ too, so an answer to the agent's reply stays in the thread.
   template**: `{{email.subject}}` by default, or *(no subject)*. Any field from
   [Filters](#filters) works in it, such as `{{email.from.name}}`. The card's
   description says who sent the email and holds the first 4,000 characters of
-  its text.
+  its text. Every later email of the thread that **Who can send** lets in lands
+  on the card as a comment, the same way, whether or not it starts a run.
 - **No card** runs the workflow with no card, at project level.
 
 Over MCP and the API these are the `subject_policy` values `find_or_create_task`
@@ -150,13 +156,15 @@ and `none` (see [subject_policy](triggers-and-gates.md#subjectpolicy)).
 
 **One run per thread at a time.** While a run of the workflow works on a
 thread, further emails in that thread start nothing straight away. When the run
-ends, one more run starts for what arrived meanwhile. Recent emails shows each
-such email with the run it joined.
+ends, one more run starts for what arrived meanwhile. Recent emails shows such
+an email as **Joined the run** until that run takes it up, then as **Run
+started**, with the run.
 
 ## What the run receives
 
-- **`/workspace/assets/email.json`**: the fields above, the full text, and the
-  list of inline parts. When the email has only HTML, the text is that HTML
+- **`/workspace/assets/email.json`**: the fields above, the full text, the
+  list of inline parts, and `attachments`: each attachment's `name`, `size` in
+  bytes and `content_type`. When the email has only HTML, the text is that HTML
   converted to plain text. The HTML itself is not passed on.
 - **The attachments**, as the run's input assets, saved in the project's
   assets. Inline images, such as a logo in a signature, are listed in
@@ -217,10 +225,19 @@ this is `status_reporting`: `failures` or `none`.
 ## Recent emails
 
 Each email trigger lists the last emails that reached its address and what
-happened to each: the run it started or joined, or why it was dropped. The
+happened to each: the run it started or joined, or why it did not start one. The
 agent's replies are listed too, with how their delivery went: **Sent**,
 **Delivered**, **Bounced**, or **Marked as spam** by the recipient. This is
 where to look when an email did nothing.
+
+An email that got through shows one of:
+
+| Shown as | What happened |
+| --- | --- |
+| **Run started** | It started a run, or the run that followed up on its thread took it up. The row links the run. |
+| **Joined the run** | It arrived while a run worked on its thread (see [One card per thread](#one-card-per-thread)). |
+| **Filtered out** | The trigger's [filter](#filters) does not match it. |
+| **Not started** | The filter matched, but the workflow did not start, for example because one of its steps waits for a person. |
 
 Flow never bounces a dropped email back. The sender may be forged, and a bounce
 would go to whoever's address was used. The checks run in this order:

@@ -141,7 +141,8 @@ The heart of the platform: running agents and tools safely and reproducibly.
   operations repository; `.github/workflows/images.yml` publishes the web,
   ingest, and agent images.
 - **Agent images:** one image per runtime under `docker/`, built from a shared
-  base (`make build-agents`).
+  base (`make build-agents`). A local stack pulls a release's published images
+  instead (`make pull-agents`, which `make setup` runs).
 - **Monitoring:** structured JSON logging (Lograge), error tracking with
   Sentry (backend and browser), and the Temporal UI for workflow runs.
 - **CI/CD:** GitHub Actions runs the checks as parallel jobs — lint, system
