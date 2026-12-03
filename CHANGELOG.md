@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
+
 ### Changed
 - **Wrappers**: on Kubernetes with `K8S_AGENTS_NODE_POOL` set, custom tool runs schedule on the agent node pool too, like agent sessions, instead of on the nodes that run the platform.
 

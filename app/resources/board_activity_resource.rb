@@ -18,11 +18,9 @@ class BoardActivityResource < ApplicationResource
     BoardActivityChanges.new(activity).labels
   end
 
-  DELETED_ACTOR_NAME = User::DELETED_DISPLAY_NAME
-
   typelize :string
   attribute :actor_name do |activity|
-    name = activity.actor&.name || DELETED_ACTOR_NAME
+    name = activity.actor_display_name
     case activity.actor_type
     when "agent"
       "Agent (managed by #{name})"
@@ -38,7 +36,7 @@ class BoardActivityResource < ApplicationResource
 
   typelize :string
   attribute :description do |activity|
-    name = activity.actor&.name || DELETED_ACTOR_NAME
+    name = activity.actor_display_name
     actor = case activity.actor_type
     when "agent" then "Agent (managed by #{name})"
     else name
