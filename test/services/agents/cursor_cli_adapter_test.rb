@@ -96,6 +96,7 @@ module Agents
       assert_equal 1, cli_config["version"]
       assert_includes cli_config["permissions"]["allow"], "Shell(git)"
       assert_includes cli_config["permissions"]["deny"], "Shell(sudo)"
+      refute_includes cli_config["permissions"]["deny"], "Shell(rm)"
       assert cli_config.dig("network", "useHttp1ForAgent")
 
       # Workspace trust

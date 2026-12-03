@@ -1,0 +1,24 @@
+
+    aixle-tools board_add_comment
+
+    aixle-tools board_manage_tags
+
+    aixle-tools board_get_task
+
+  The card is tagged and still in its column.
+
+    aixle-tools finish_session
+
+ ⠠⠛ Calling  27.46k tokens
+    Tip: Hit shift+tab to enable Plan Mode for large or complex changes.
+
+
+  → Add a follow-up                                             ctrl+c to stop
+
+
+  Auto Balance · 25.1% · 1 file edited                          Run Everything
+  /workspace
+
+
+
+

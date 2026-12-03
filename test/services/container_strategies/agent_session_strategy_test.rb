@@ -822,6 +822,7 @@ module ContainerStrategies
       mock_adapter = mock("adapter")
       mock_adapter.expects(:session_command).with(mode: "non_interactive", model: nil, effort: nil).returns("codex --yolo")
       mock_adapter.stubs(:prompt_argument).with(prompt).returns("-i #{prompt}")
+      mock_adapter.stubs(:prompt_waits_for_tools?).returns(false)
       mock_adapter.stubs(:container_uid).returns(1001)
       mock_service = mock("service")
       mock_service.stubs(:adapter).returns(mock_adapter)
@@ -857,6 +858,58 @@ module ContainerStrategies
       assert_equal({ mode: 0o600, uid: 1001, gid: 1001 }, runtime.file_attributes("/tmp/.aixle-prompt"))
       assert_equal 'clear; claude "$(cat /tmp/.aixle-prompt)"', typed_command(runtime)
       refute_includes runtime.written_paths, "/tmp/.aixle-launch"
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    # Cursor fixes a turn's tools when the turn starts, and connects its MCP servers in the
+    # background: given in argv, the prompt could start before the Flow tools were there.
+    test "a Cursor session is given its prompt once it has listed Flow's tools, pasted into its prompt box" do
+      runtime = stub_container_runtime
+      @session.update!(agent_type: "cursor_cli", mode: "non_interactive", initial_prompt: "Draft the post")
+      runtime.on_next_exec("respawn-pane") { Sessions::ToolsListed.record!(@session.reload) }
+
+      build_strategy(agent_type: "cursor_cli").send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      assert_equal "Draft the post", runtime.fs.fetch("/tmp/.aixle-prompt")
+      refute_includes runtime.fs.fetch("/tmp/.aixle-launch"), ".aixle-prompt"
+      paste = runtime.execs.last.fetch(2)
+      assert_includes paste, "tmux load-buffer -b aixle-prompt /tmp/.aixle-prompt"
+      assert_includes paste, "paste-buffer -p"
+      assert_match(/send-keys -t agent Enter\s*\z/, paste)
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    test "a Cursor session that lists no tools in time stops before it is given its prompt" do
+      runtime = stub_container_runtime
+      Settings.agents.mcp.stubs(:startup_timeout_ms).returns(0)
+      @session.update!(agent_type: "cursor_cli", mode: "non_interactive", initial_prompt: "Draft the post",
+                       metadata: { Sessions::ToolsListed::KEY => 1.minute.ago.iso8601 })
+
+      error = assert_raises(AgentSessionStrategy::ToolsNotConnectedError) do
+        build_strategy(agent_type: "cursor_cli").send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+      end
+
+      assert_equal "agent_tools_not_connected", error.code
+      refute(runtime.execs.any? { |command| command.join(" ").include?("paste-buffer") })
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    test "a Cursor prompt box that never takes a paste fails the launch" do
+      runtime = stub_container_runtime
+      @session.update!(agent_type: "cursor_cli", mode: "interactive", metadata: { "aixle_builder" => true },
+                       initial_prompt: "Help me automate a process")
+      runtime.on_next_exec("send-keys") { Sessions::ToolsListed.record!(@session.reload) }
+      runtime.fail_exec("paste-buffer", exit_code: 3)
+
+      error = assert_raises(RuntimeError) do
+        build_strategy(agent_type: "cursor_cli").send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+      end
+
+      assert_equal "Could not give the agent its prompt: exit 3", error.message
+      assert_equal "clear; agent --force --disable-auto-update", typed_command(runtime)
     ensure
       cleanup_runtime_overrides
     end
@@ -1212,8 +1265,9 @@ module ContainerStrategies
     end
 
     def typed_command(runtime)
-      script = runtime.execs.last.fetch(2)
-      send_keys = script.match(/tmux send-keys -t agent (.+?) Enter;/)&.[](0)
+      typed = /tmux send-keys -t agent (.+?) Enter;/
+      script = runtime.execs.reverse.map { |command| command[2].to_s }.find { |text| text.match?(typed) }
+      send_keys = script.match(typed)&.[](0)
       Shellwords.split(send_keys).fetch(4)
     end
 
