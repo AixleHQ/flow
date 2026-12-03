@@ -286,7 +286,9 @@ describe('RunnerFormModal for a coder runner', () => {
     expect(within(dialog).getByRole('radio', { name: /Reset \(default\)/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /^Reuse/ })).not.toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /^Fresh/ })).not.toBeChecked();
-    expect(within(dialog).getByText(/counts against the integration’s quota and cost until it is revoked/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/counts against the integration’s quota and cost until it is revoked/),
+    ).toBeInTheDocument();
     expect(within(dialog).getByText(/Reset is not a wipe of the virtual machine/)).toBeInTheDocument();
     expect(within(dialog).getByText(/pool and quota are shared with whatever else uses it/)).toBeInTheDocument();
     expect(within(dialog).getByText(/takes free workspaces of the pool and deletes them/)).toBeInTheDocument();

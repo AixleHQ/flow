@@ -24,17 +24,6 @@ class Runners::Adapters::CoderWarmTest < ActiveSupport::TestCase
     @host_runner.stop
   end
 
-  def release(failed: false)
-    @adapter.release!(@environment, @session, release_context(failed: failed))
-    @environment.reload
-  end
-
-  def assert_warm
-    assert_equal "idle", @environment.state
-    assert_nil @environment.current_session_id
-    assert_equal "pool-1", @environment.external_id
-  end
-
   test "under reuse, the environment is scrubbed and becomes idle with no hold, its workspace kept" do
     release
 
@@ -145,6 +134,17 @@ class Runners::Adapters::CoderWarmTest < ActiveSupport::TestCase
   end
 
   private
+
+  def release(failed: false)
+    @adapter.release!(@environment, @session, release_context(failed: failed))
+    @environment.reload
+  end
+
+  def assert_warm
+    assert_equal "idle", @environment.state
+    assert_nil @environment.current_session_id
+    assert_equal "pool-1", @environment.external_id
+  end
 
   def assert_warm_after_reload
     @environment.reload
