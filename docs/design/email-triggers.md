@@ -209,7 +209,8 @@ Flow inbox, an out-of-office answer to a reply, a bounce.
     "received_at": "2026-12-01T10:00:00Z",
     "authenticated": true,
     "has_attachments": true,
-    "attachment_names": ["deck.pdf"]
+    "attachment_names": ["deck.pdf"],
+    "attachments": [{ "name": "deck.pdf", "size": 482113, "content_type": "application/pdf" }]
   }
 }
 ```
@@ -578,4 +579,20 @@ infrastructure is palad-ai/aixle-infra#188.
 - **Templates** export an email trigger with its sender policy (a list becomes
   "project members"); an install gets a new address, and skips the trigger where
   inbound email is not set up.
+
+After the production check of 2026-12-03:
+
+- **A filter compares an email's fields without regard to case, and the subject
+  without reply and forward prefixes** (`Re:`, `Fwd:`, `AW:`, `SV:`, `回复:` …), in
+  `TriggerBinding#matches?`. `email.subject eq invoice` had dropped every
+  `Re: invoice` of its own thread. The event keeps the subject as it came, for the
+  card title.
+- **A later email of a thread lands on the thread's card as a system comment**
+  (§6), whether or not it starts a run, since the card is the thread's only home in
+  Flow. The first email stays the description.
+- **Recent emails says what an accepted email led to,** read from its event's
+  dispatches: **Run started** (with the run, a follow-up run included), **Joined the
+  run**, **Filtered out**, **Not started**. Before, all four read "Accepted".
+- **The event lists `attachments`** with each file's `name`, `size` and
+  `content_type`, beside `attachment_names`.
 

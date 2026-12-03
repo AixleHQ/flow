@@ -27,8 +27,10 @@ class SessionsRunsFeed
   # a run is "completed"; asking a user to know that is asking them to know our
   # schema.
   # A run whose step is waiting for a session slot is itself `running` — queueing
-  # is a property of the child, not of the run — so this side cannot be a state
-  # list like the others. QUEUED_STEP asks the question the state cannot.
+  # is a property of the child, not of the run — yet its row reads Queued
+  # (WorkflowRun#displayed_state). So Queued cannot be a state list on this side,
+  # and every other status leaves such a run out, or Running would list rows
+  # that say Queued.
   QUEUED_STEP = :queued_step
 
   STATUS_FILTERS = {
@@ -180,9 +182,9 @@ class SessionsRunsFeed
     scope = scope.where(user_id: filters[:user_id]) if filters[:user_id].present?
     states = status_states(:runs)
     if states == QUEUED_STEP
-      scope = scope.where(id: runs_with_queued_step)
+      scope = scope.waiting_for_slot
     elsif states
-      scope = states.empty? ? scope.none : scope.where(state: states)
+      scope = states.empty? ? scope.none : scope.where(state: states).where.not(id: WorkflowRun.waiting_for_slot.select(:id))
     end
     if filters[:agent_type].present?
       scope = scope.joins(step_runs: :terminal_session)
@@ -192,12 +194,6 @@ class SessionsRunsFeed
       scope = scope.joins(:workflow).where("workflows.name ILIKE :q", q: "%#{sanitize_like(filters[:search])}%")
     end
     scope
-  end
-
-  def runs_with_queued_step
-    WorkflowRun.joins(step_runs: :terminal_session)
-               .merge(TerminalSession.queued)
-               .select(:id)
   end
 
   # nil means "no status filter"; [] means "this side of the union matches

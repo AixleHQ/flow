@@ -2030,7 +2030,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       answerFetch({
         [`GET ${emailsPath}`]: {
           emails: [
-            buildTriggerEmail({ id: 1, workflow_run_id: 88, board_task_number: 12 }),
+            buildTriggerEmail({ id: 1, outcome: 'started', workflow_run_id: 88, board_task_number: 12 }),
             buildTriggerEmail({
               id: 2,
               from: 'mallory@elsewhere.test',
@@ -2056,7 +2056,7 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
 
       expect(within(received).getByRole('img', { name: 'Received' })).toBeInTheDocument();
       expect(received).toHaveTextContent('alice@example.com → Review the Q3 deck');
-      expect(within(received).getByText('Accepted')).toBeInTheDocument();
+      expect(within(received).getByText('Run started')).toBeInTheDocument();
       expect(within(received).getByRole('link', { name: 'Run' })).toHaveAttribute(
         'href',
         '/company/projects/7/workflow_runs/88',

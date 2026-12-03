@@ -1,0 +1,24 @@
+  • Wrote the summary to /workspace/outputs/summary.md.
+  • Opened a pull request with the README changes. The two tests that
+    fail were already failing on the main branch.
+  • Could not comment on the card: the board tool answered "Tool not
+    found".
+
+  I could not reach the session tools either, so I cannot end the
+  session myself.
+
+  The work is partial, so the session should count as failed, not as a
+  success.
+
+
+
+
+
+
+  → Add a follow-up
+
+
+  Auto Balance · 27.4% · 1 file edited                          Run Everything
+  /workspace
+
+

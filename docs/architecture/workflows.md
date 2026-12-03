@@ -881,12 +881,14 @@ Automatic sessions run each CLI's TUI. When a turn ends, the TUI waits at its
 prompt for a person, whether the model forgot `finish_session` or a provider
 error ended the turn. Two sweeps cover that state:
 
-- **The reminder (Kiro, Copilot CLI, Antigravity CLI).** `Sessions::Monitor` reads each session's
+- **The reminder (Kiro, Copilot CLI, Antigravity CLI, Cursor CLI).** `Sessions::Monitor` reads each session's
   pane once a minute. When `TurnEndDetector` sees the runtime's idle prompt on two
   reads of the same screen — Kiro's under a `▸ Credits: turn …` summary, Copilot's
   `← open sidebar · Interactive` hint four lines under its `Session: … AIC used`
   line, Antigravity's `? for shortcuts` footer with an empty input box two lines
-  above it — `Sessions::Checks::TurnEnd` types a reminder into the pane: call
+  above it, Cursor's `→ Add a follow-up` prompt box without `ctrl+c to stop` on its
+  line (before its first turn the box reads `→ Plan, search, build anything`) —
+  `Sessions::Checks::TurnEnd` types a reminder into the pane: call
   `finish_session` if the work is done, otherwise continue. The agent takes it
   as its next message. `Sessions::PaneInput` sends the text and `Enter` in one
   `tmux send-keys -l … ; run-shell "sleep 0.2" ; send-keys Enter` call, so a
@@ -908,9 +910,10 @@ error ended the turn. Two sweeps cover that state:
     `finish_session` 4 times. The failure is a compare-and-set under the row
     lock: a session that started finishing, was finished or was auth-paused
     since the pass loaded it is left as it is.
-  - The prompt is matched on its start (`› ask a question`), because a narrow
+  - Kiro's prompt is matched on its start (`› ask a question`), because a narrow
     pane wraps the placeholder. The signature is checked against captures at
-    30x20, 80x24, 160x45 and 220x50.
+    30x20, 80x24, 160x45 and 220x50. Cursor's is checked at 80x24 only, on
+    automatic sessions' terminal logs replayed into tmux.
 - **A CLI that exited.** An automatic session's CLI is the agent pane's own process:
   `AgentSessionStrategy#launch_agent_in_tmux` writes the command and its prompt
   argument to `/tmp/.aixle-launch`, sets `remain-on-exit` on the pane and replaces its
@@ -927,6 +930,18 @@ error ended the turn. Two sweeps cover that state:
   person cancelled the run). Nothing on the screen is read to decide it. An interactive
   session's CLI is still typed into the pane's shell, which its person can start it
   again from, and is left alone.
+- **Cursor's prompt waits for its tools.** Cursor CLI connects its MCP servers in the
+  background and fixes a turn's tools when the turn starts, so a prompt given on its
+  command line could start before `aixle-tools` was connected, and every Flow tool call
+  in that turn then failed with "Tool not found" (`BaseAdapter#prompt_waits_for_tools?`).
+  Its command carries no prompt. `Tools::MCPRequestHandler` records the session's first
+  `tools/list` (`tools_listed_at` in the session's metadata, `Sessions::ToolsListed`);
+  `AgentSessionStrategy#launch_agent_in_tmux` waits for it in the `exec` phase, up to
+  `Settings.agents.mcp.startup_timeout_ms`, then pastes `/tmp/.aixle-prompt` into the
+  prompt box once tmux reports bracketed paste on for the pane (`#{bracket_paste_flag}`,
+  which keeps a multi-line prompt one message) and presses `Enter`. A CLI that lists no
+  tools in time fails the session with `agent_tools_not_connected` instead of being
+  given its task.
 - **The silence watchdog.** `Sessions::Checks::NoOutput` runs on every pass of
   `Sessions::Monitor`, last, and reads every unattended `ready` step from its
   start, so a silent session is ended 30 to 31 minutes after it stopped
@@ -956,7 +971,7 @@ Kiro's `Stop` hook was measured as an alternative on kiro-cli 3.0.0 and not
 used: a `{"decision":"block"}` answer makes the agent continue, but the hook
 runs only once per prompt, does not run when a provider error ends the turn,
 and receives only the CLI's own `session_id`, `hook_event_name` and `cwd`.
-The runtimes without a `TurnEndDetector` signature (Claude Code, Cursor CLI, Codex,
+The runtimes without a `TurnEndDetector` signature (Claude Code, Codex,
 Gemini CLI, Grok) have the same gap and get only the mtime watchdog until a
 signature for their idle prompt and a capture of their working screen are
 measured.

@@ -448,6 +448,7 @@ func registerOnFirstStart(ctx context.Context, api docker.API, opts MachineOptio
 // step that fails is logged and the next one runs.
 func stopMachine(ctx context.Context, env *docker.Environment, opts MachineOptions) {
 	if !opts.UnregisterOnStop {
+		opts.Logger.Info("runner stopped, leaving the session containers running; the next start serves them again")
 		return
 	}
 	// ctx is done: the steps run on their own deadlines.

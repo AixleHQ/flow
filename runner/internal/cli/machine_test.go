@@ -316,8 +316,15 @@ func TestEachStopSignalRemovesTheSessionContainersOnlyWhenUnregistering(t *testi
 				}
 				p.mu.Unlock()
 
-				if err := RunMachine(ctx, MachineOptions{StateDir: dir, Docker: d, Logger: quiet, UnregisterOnStop: unregister, Out: io.Discard}); err != nil {
+				var logs bytes.Buffer
+				logger := slog.New(slog.NewTextHandler(&logs, nil))
+				if err := RunMachine(ctx, MachineOptions{StateDir: dir, Docker: d, Logger: logger, UnregisterOnStop: unregister, Out: io.Discard}); err != nil {
 					t.Fatal(err)
+				}
+				// A stop that keeps the registration says it left the containers running,
+				// so that an admin does not read them as a leak.
+				if left := strings.Contains(logs.String(), "leaving the session containers running"); left == unregister {
+					t.Fatalf("logged that the containers were left running: %v, unregister: %v, log: %s", left, unregister, logs.String())
 				}
 				// Only the machine's own containers go: not another machine's, not an unlabelled one.
 				got := d.removedIDs()

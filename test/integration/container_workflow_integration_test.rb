@@ -32,9 +32,10 @@ class ContainerWorkflowIntegrationTest < ActiveSupport::TestCase
         MODES.each do |mode|
           test "#{strategy} | #{agent_type} | #{container_runtime} | #{mode}" do
             Settings.stubs(:container_runtime).returns(container_runtime)
-            stub_container_runtime(container_runtime, agent_type: agent_type)
+            runtime = stub_container_runtime(container_runtime, agent_type: agent_type)
 
             session = build_session(strategy, agent_type, mode)
+            agent_lists_its_tools_on_launch(runtime, session)
             state = run_phases_for_session(session)
             session.reload
 
@@ -172,6 +173,12 @@ class ContainerWorkflowIntegrationTest < ActiveSupport::TestCase
         user: @user, agent_type: agent_type, mode: mode,
         project: @project, initial_prompt: prompt)
     end
+  end
+
+  # The CLI lists its tools on the session MCP endpoint once it starts. Cursor's prompt
+  # waits for that (AgentSessionStrategy#submit_prompt_once_tools_listed!).
+  def agent_lists_its_tools_on_launch(runtime, session)
+    runtime.on_next_exec("respawn-pane") { Sessions::ToolsListed.record!(session.reload) }
   end
 
   def run_phases_for_session(session)

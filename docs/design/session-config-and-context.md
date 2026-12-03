@@ -1707,7 +1707,8 @@ After (built):
 Key principle: **Context file = who you are + what you know + the rules. The prompt = what to do.**
 
 A non-interactive session's prompt is written to `AgentSessionStrategy::PROMPT_PATH` (`/tmp/.aixle-prompt`,
-mode 0600, owned by the agent's uid), and the CLI gets it as `"$(cat /tmp/.aixle-prompt)"`. It is not an
+mode 0600, owned by the agent's uid), and the CLI gets it as `"$(cat /tmp/.aixle-prompt)"` (Cursor CLI instead has
+it pasted into its prompt box once it has listed its Flow tools; see [workflows](../architecture/workflows.md)). It is not an
 environment variable: that would be part of the pod spec, readable by anyone who can read the Kubernetes API,
 and every process in the container would inherit it. `WorkflowStepStrategy#agent_prompt` supplies a step's
 rendered instructions as that prompt.
