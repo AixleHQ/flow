@@ -55,7 +55,7 @@ A company that connects Microsoft Teams gets:
 | Transport | A Teams **bot** speaking the Bot Framework Connector REST protocol from Rails. No SDK and no Node/.NET/Python sidecar (§5.4). Outgoing webhooks, Workflows webhooks and Graph change notifications cannot do the job (§4, F12). |
 | Bot identity (SaaS) | A **single-tenant Azure Bot** attached to the existing multi-tenant **"Aixle Flow"** Entra app, which production already uses for Microsoft sign-in and Azure DevOps. The bot authenticates with that app's certificate. Multi-tenant bot creation was deprecated after 2025-07-31 (F3). The same app also carries the file permission: **one Entra app per environment for everything** (§6.1). |
 | Bot identity (self-hosted) | Each operator registers their own Entra app and Azure Bot. The same code runs with a different configuration (§6.1). |
-| Connection | Company-wide `Integration(provider: teams)`, one per Entra tenant. **One tenant belongs to exactly one company**, which is the Slack workspace rule. Routing uses a `WebhookEndpoint` slug, as Slack does. Superseded in part: shared tenants in [shared-chat-workspaces.md](./shared-chat-workspaces.md), and a connection for one project (decision 25 there). |
+| Connection | Company-wide `Integration(provider: teams)`, one per Entra tenant. **One tenant belongs to exactly one company**, which is the Slack workspace rule. Routing uses a `WebhookEndpoint` slug, as Slack does. Superseded in part: shared tenants in [shared-chat-workspaces.md](./shared-chat-workspaces.md), and connections for one or more projects of a company (decision 25 there, extended by §22 there: several project installs of one tenant per company). |
 | Binding proof | A tenant is bound to a company only when a directory administrator of that tenant signs in with Microsoft, inside a flow an admin of that company started (§6.2). A tenant id in a redirect is never evidence. |
 | Distribution | v1: an app package that Aixle generates and the customer's admin uploads to the org catalog. Phase 3: Teams Store listing. Self-hosters always use their own package (§6.3). |
 | Events | One provider-neutral event type, `chat.message`, with a documented data contract (§7.3). `slack.message` bindings are migrated onto it. |
@@ -767,7 +767,7 @@ The four tools keep today's Slack behavior and contract, generalized:
 - **Interactive elements** (`Action.Submit`, `Action.Execute`) are rejected until phase 2 ships the invoke
   endpoint. This was Slack's rule for interactive blocks too, until Slack buttons got button
   triggers ([chat-button-triggers.md](./chat-button-triggers.md)).
-- **Mentions** (added 2026-12-04 in #999, client feedback TM-1): `chat_read_thread` returns each author's id in
+- **Mentions** (added 2026-12-04 in #999): `chat_read_thread` returns each author's id in
   `user_id`: Graph's `from.user.id` (the Microsoft Entra object id) in Teams, the Slack user id in Slack.
   `chat_post_message` takes `mentions` (those ids, at most 20) and `mention_thread_starter`. The people are
   named at the start of the message. Teams looks each id up in the conversation's roster

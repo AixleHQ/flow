@@ -56,7 +56,7 @@ module Chat
           next nil
         end
 
-        integration = company_install(event, record.company_id)
+        integration = company_install(event, record)
         mismatch = integration && record.workspace_mismatch(integration)
         if mismatch
           record.update!(failure_reason: mismatch)
@@ -77,6 +77,11 @@ module Chat
           record.update!(failure_reason: mismatch)
           next nil
         end
+        clash = scope_clash(conversation, record.company_id, integration.project_id)
+        if clash
+          record.update!(failure_reason: clash)
+          next nil
+        end
 
         connect(record, conversation, event, provider, integration)
       end
@@ -91,20 +96,42 @@ module Chat
       nil
     end
 
-    # The code's company's own install of the workspace the message came from:
-    # any company that connected it may connect its channels.
-    def company_install(event, company_id)
+    # The code's company's own install of the workspace the message came from.
+    # A company may hold several installs of one workspace (one per project, plus
+    # at most one company-wide), so the install the code names wins, then one
+    # scoped to the code's project, then the company-wide one. Any of them lets
+    # the mismatch checks speak when none fits.
+    def company_install(event, record)
       heard_by = Integration.find_by(id: event.data.to_h["integration_id"])
       return nil if heard_by.nil?
 
-      heard_by.chat_peers.active.find_by(company_id: company_id)
+      peers = heard_by.chat_peers.active.where(company_id: record.company_id)
+      peers.find_by(id: record.integration_id) ||
+        peers.find_by(project_id: record.project_id) ||
+        peers.company_wide.first ||
+        peers.order(:id).first
+    end
+
+    # Why a project-scoped connection can't join a company-wide one (or the
+    # reverse) on the same channel, or nil when there is no clash: the two would
+    # double-serve the project (docs/design/shared-chat-workspaces.md §8.2).
+    def scope_clash(conversation, company_id, project_id)
+      siblings = ChatChannelConnection.where(chat_conversation_id: conversation.id, company_id: company_id)
+      if project_id.nil? && siblings.where.not(project_id: nil).exists?
+        "This channel is already connected to this company for a project"
+      elsif project_id.present? && siblings.company_wide.exists?
+        "This channel is already connected to this company for the whole company"
+      end
     end
 
     def connect(record, conversation, event, provider, integration)
       # The code names a renamed General channel as people in Teams see it.
       conversation.update!(name: record.channel_name) if conversation.unnamed_general?
       actor = event.data.to_h["actor"].to_h
-      connection = ChatChannelConnection.find_or_initialize_by(chat_conversation: conversation, company_id: record.company_id)
+      # A project-scoped install binds the channel to its project; a company-wide
+      # install binds it company-wide (docs/design/shared-chat-workspaces.md §8.2).
+      connection = ChatChannelConnection.find_or_initialize_by(chat_conversation: conversation,
+                                                               company_id: record.company_id, project_id: integration.project_id)
       already = connection.persisted?
       unless already
         connection.assign_attributes(requested_by: record.requested_by, posted_by_external_id: actor["id"],

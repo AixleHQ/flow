@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_162632) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_165040) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -504,8 +504,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_162632) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "confirmation_url"
-    t.index ["chat_conversation_id", "company_id"], name: "idx_on_chat_conversation_id_company_id_df284b3410", unique: true
+    t.bigint "project_id"
+    t.index ["chat_conversation_id", "company_id", "project_id"], name: "idx_chat_channel_connections_conversation_company_project", unique: true, nulls_not_distinct: true
     t.index ["company_id"], name: "index_chat_channel_connections_on_company_id"
+    t.index ["project_id"], name: "index_chat_channel_connections_on_project_id"
     t.index ["requested_by_id"], name: "index_chat_channel_connections_on_requested_by_id"
   end
 
@@ -2725,6 +2727,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_162632) do
   add_foreign_key "boards", "projects", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "chat_conversations", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "companies", on_delete: :cascade
+  add_foreign_key "chat_channel_connections", "projects", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "users", column: "requested_by_id", on_delete: :nullify
   add_foreign_key "chat_connect_codes", "chat_channel_connections", on_delete: :nullify
   add_foreign_key "chat_connect_codes", "companies", on_delete: :cascade

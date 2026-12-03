@@ -16,14 +16,16 @@ module Api
 
         def destroy
           conversation = Chat::ChannelAccess.channels(current_project).find(params[:id])
-          Chat::ChannelDisconnect.call(conversation, company: current_project.company)
+          Chat::ChannelDisconnect.call(conversation, project: current_project)
           head :no_content
         end
 
         private
 
         def channel_json(row)
-          connection = row.chat_channel_connections.find { |c| c.company_id == current_project.company_id }
+          connection = row.chat_channel_connections
+                          .select { |c| c.company_id == current_project.company_id && (c.project_id.nil? || c.project_id == current_project.id) }
+                          .min_by { |c| c.project_id ? 0 : 1 }
           Chat::ChannelAccess.describe(row).merge(
             connected_at: connection&.created_at&.iso8601,
             requested_by: connection&.requested_by&.name,
