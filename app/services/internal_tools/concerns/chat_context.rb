@@ -192,7 +192,8 @@ module InternalTools
 
       # In a channel several companies share, the bot's messages are not all this one's.
       def foreign_message(conversation, message_id)
-        return nil unless ChatMessage.foreign?(conversation: conversation, message_id: message_id, company_id: project&.company_id)
+        return nil unless ChatMessage.foreign?(conversation: conversation, message_id: message_id,
+                                               company_id: project&.company_id, project_id: project&.id)
 
         error("Message #{message_id} was not posted for #{project.company.name} — in a channel several companies " \
               "share, a run changes only its own company's messages")

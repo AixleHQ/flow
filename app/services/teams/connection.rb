@@ -160,30 +160,37 @@ module Teams
     # A second project install of a tenant the company already approved: it needs
     # no fresh Microsoft 365 admin sign-in, because the tenant's consent, catalog
     # and file access are the company's already. Binds the new project install to
-    # the approved tenant and returns it; nil when the tenant is not approved for
-    # the company yet (a brand-new tenant still needs the admin, decision 14), or
-    # the company has approved more than one tenant (which one is ambiguous).
+    # the approved tenant and returns it; the install already there when the
+    # project has one (so a double-submit reuses rather than stacks); nil when the
+    # tenant is not approved for the company yet (a brand-new tenant still needs
+    # the admin, decision 14), or the company has approved more than one tenant
+    # (which one is ambiguous). Locks the company so two submits cannot both build.
     def reuse_for_project!(project:, user:)
-      approved = project.company.integrations.active.where(provider: PROVIDER)
-                        .select { |candidate| candidate.settings.to_h["tenant_id"].present? }
-      tenant_ids = approved.map { |candidate| candidate.settings.to_h["tenant_id"] }.uniq
-      return nil unless tenant_ids.one?
+      company = project.company
+      company.with_lock do
+        existing = company.integrations.active.where(provider: PROVIDER, project_id: project.id)
+                          .find { |candidate| candidate.settings.to_h["tenant_id"].present? }
+        next existing if existing
 
-      tenant_id = tenant_ids.first
-      source = approved.first
-      return nil if approved.any? { |candidate| candidate.project_id == project.id }
+        approved = company.integrations.active.where(provider: PROVIDER)
+                          .select { |candidate| candidate.settings.to_h["tenant_id"].present? }
+        tenant_ids = approved.map { |candidate| candidate.settings.to_h["tenant_id"] }.uniq
+        next nil unless tenant_ids.one?
 
-      integration = Integration.new(provider: PROVIDER, company: project.company, project: project, connected_by: user,
-                                    status: "active", name: source.name,
-                                    settings: source.settings.to_h.slice(
-                                      "tenant_id", "tenant_domain", "approved_by", "approved_at",
-                                      "file_access", "file_access_checked_at"
-                                    ))
-      ActiveRecord::Base.transaction do
+        tenant_id = tenant_ids.first
+        next nil if Config.allowed_tenant_ids.any? && Config.allowed_tenant_ids.exclude?(tenant_id)
+
+        source = approved.first
+        integration = Integration.new(provider: PROVIDER, company: company, project: project, connected_by: user,
+                                      status: "active", name: source.name,
+                                      settings: source.settings.to_h.slice(
+                                        "tenant_id", "tenant_domain", "approved_by", "approved_at",
+                                        "file_access", "file_access_checked_at"
+                                      ))
         integration.save!
         provision_endpoint(integration, tenant_id)
+        integration
       end
-      integration
     end
 
     # The tenant's one endpoint. It keeps hearing through the install it already

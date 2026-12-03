@@ -564,10 +564,25 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       return redirect_to company_project_integrations_path(current_project),
                          alert: "Only a company admin can share #{integration.name} with the whole company"
     end
+    if company_wide_peer_exists?(integration)
+      return redirect_to company_project_integrations_path(current_project),
+                         alert: "#{integration.chat_workspace_name} already serves every project of " \
+                                "#{current_project.company.name}. Remove this project's connection instead."
+    end
 
     integration.update!(project: nil)
     redirect_to company_project_integrations_path(current_project),
                 notice: "#{integration.name} now serves every project of #{current_project.company.name}"
+  end
+
+  # Two company-wide installs of one workspace would hear every message twice, so
+  # a project install is not widened when the company already runs one.
+  def company_wide_peer_exists?(integration)
+    return false if integration.chat_workspace_id.nil?
+
+    integration.company.integrations.active
+               .where(provider: integration.provider, project_id: nil, chat_workspace_id: integration.chat_workspace_id)
+               .where.not(id: integration.id).exists?
   end
 
   # Only some providers' rows read each association; preloading it for every row
