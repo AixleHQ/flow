@@ -41,7 +41,7 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
 
     assert_equal :running, @adapter.observe(create(:runner_environment, :allocated, runner: @runner, last_heartbeat_at: Time.current))
     assert_equal :unknown, @adapter.observe(@environment)
-    assert_equal({ busy: 0, total: 2 }, @adapter.machine_counts(@runner))
+    assert_equal({ busy: 0, total: 2, idle: 0 }, @adapter.machine_counts(@runner))
   end
 
   # == provision and prepare ==

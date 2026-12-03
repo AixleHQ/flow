@@ -44,18 +44,57 @@ runner can use a company-wide one only.
    workspaces the runner may hold at once (empty means the same as max
    concurrency).
 
-There is no reuse choice: a `coder` runner is **fresh** only. Every session
-gets a workspace of its own and sees nothing of earlier runner sessions.
+4. **Reuse policy.** What happens to the workspace after a session. **Reset**
+   is the default for a new runner. See **The three policies** below.
 
 When you press **Create runner** the platform checks the runner's
 configuration and its integration at once, so the page opens on Connected, or
 on the reason it is not.
+
+### The three policies
+
+The runner's **reuse policy** decides whether a session gets a workspace of its
+own or takes the warm one that an earlier session of the same runner left.
+
+| Policy | After every session | What the next session sees |
+| --- | --- | --- |
+| **Reset** (default) | The workspace stays. Aixle **resets** it: the session's containers, `/workspace/outputs`, the workspace volume and the cache volumes are removed | A warm workspace. Pulled images, the template's own disk and the virtual machine stay. The session clones its repositories again |
+| **Reuse** | The workspace stays. Aixle **scrubs** it: the session's containers and `/workspace/outputs` are removed | A warm workspace with the repository checkouts and caches that earlier sessions left, and the pulled images |
+| **Fresh** | The workspace is deleted | A new workspace. A fresh runner's session sees nothing of earlier runner sessions, and waits for the workspace to build and the runner to be installed |
+
+A warm start skips the workspace build, the install of `aixle-runner` and its
+first check-in. Under Reset and Reuse the first session of a runner is still a
+cold start.
+
+- **Reset is not a wipe of the virtual machine.** It removes what Aixle created
+  on it, as on a `manual` machine. For a new machine on every session use Fresh.
+- **A session that fails is followed by a reset**, whatever the policy, and so is
+  a scrub that fails. A reset that fails, or a machine that does not answer when
+  the session ends, retires the environment: its workspace is deleted and the
+  next session builds a new one.
+- **Reuse shows earlier sessions to later ones.** The runner is the unit of
+  trust, as on a `manual` runner: every session of the runner may read the
+  checkouts and caches another session left. Use Reset or Fresh to keep sessions
+  apart.
+- **Changing the policy** deletes the runner's idle workspaces, because an
+  environment kept under Reuse holds what Reset promises a later session will
+  not see. The next session builds a new one, a cold start. A session that is
+  running follows the new policy when it ends.
+- **A policy chosen at creation applies to later releases only.** Existing
+  runners keep the policy they have.
 
 ### What it shares, and what it deletes
 
 - **The pool and the quota are the integration's.** The runner shares them with
   whatever else uses that integration: agents that use the `coder_*` tools take
   workspaces from the same pool.
+- **A warm workspace keeps running and costs until it is deleted.** Under Reset
+  and Reuse an idle workspace counts against the integration's quota and bills
+  like any other, and a hosted session on a shared integration can find the pool
+  exhausted because runner workspaces sit idle. It ends when you Revoke the
+  environment, when you delete the runner, or when the policy changes. **Give a
+  Reset or Reuse runner an integration of its own**, and use **Max environments**
+  to bound the idle workspaces a runner keeps.
 - **A fresh runner takes free workspaces of the pool and deletes them.** On an
   integration that hosted sessions also use, a workspace that is free when the
   runner asks may be one an agent would have borrowed, and it is deleted after
@@ -64,9 +103,15 @@ on the reason it is not.
   machine name prefix) for the runner.
 - **Workspaces come from the integration's default template.** The runner has
   no template, version or parameter of its own.
-- **Workspaces are deleted** after each session, for an environment that
-  breaks, when you Revoke an environment or the runner, and when you delete the
+- **Workspaces are deleted** after each session under Fresh, for an environment
+  that breaks, when you Revoke an environment or the runner, and when you delete the
   runner.
+- **Disable leaves idle workspaces running.** A disabled runner takes no
+  session, and its warm workspaces stay and keep costing until you enable the
+  runner and use it, or delete it. The runner's page says how many stay.
+- **Lowering Max environments** limits new environments only. Idle ones above
+  the new number stay until they are taken or Revoked: Revoke them to shrink the
+  runner at once.
 
 ### What the workspace must be
 
@@ -78,7 +123,17 @@ on the reason it is not.
   machine.
 - **Autostop off, or longer than a session.** If the template stops the
   workspace while a session runs, the session fails. Turn the template's
-  autostop off, or set it longer than your longest session.
+  autostop off, or set it longer than your longest session. For Reset and Reuse
+  it must also be longer than the gap between sessions: a workspace that Coder
+  stopped is not started again. The platform retires it as soon as the runner on
+  it is not heard, about one and a half to two and a half minutes after it went
+  silent, and the next session builds a new workspace, a cold start. The same
+  happens to a runner that sends no heartbeat for over 90 seconds, for example in
+  a network blip.
+- **A new template version reaches a runner's workspaces only when an idle
+  environment is Revoked.** A warm workspace stays on the version it was built
+  from. Revoke is how you renew a machine: the next session builds a new
+  workspace from the template's current version.
 
 ### Egress
 
@@ -97,7 +152,7 @@ a link to the workspace in Coder.
 | --- | --- |
 | Provisioning | The integration is creating or starting the workspace and the runner is being installed. |
 | Booting | The runner is installed and has not checked in yet. |
-| Idle | Checked in, with no session. |
+| Idle | Checked in, with no session: a warm workspace that waits for the runner's next session. |
 | Busy | Running a session. |
 | Failed | The environment broke (a failed check, install or check-in). The reason says why. Its workspace is deleted. |
 | Tearing down | The workspace is being deleted. |
@@ -105,12 +160,12 @@ a link to the workspace in Coder.
 
 One action, **Revoke**, ends the environment for good: it deletes the
 workspace and ends the session the environment holds. A Coder runner has no
-Rebuild. A `fresh` runner makes a new workspace for the next session anyway, and
-Rebuild comes with the `reuse` and `reset` policies, which are not built on Coder
-yet.
+Rebuild: to renew a machine, Revoke its idle environment, and the next session
+builds a new one.
 
 The runners list shows **environments busy/total**: the environments that are
-not Gone.
+not Gone, and how many are idle beside the runner's name. When the runner is
+disabled, the page says how many idle workspaces stay.
 
 ### Removing the integration
 
@@ -315,8 +370,8 @@ every session. There are two values:
 
 | Policy | After every session | Stays on the machine |
 | --- | --- | --- |
-| **Reuse** (default) | A **scrub** | Repository checkouts, package caches and pulled images |
-| **Reset** | A **reset** | Pulled images, and the machine itself |
+| **Reuse** | A **scrub** | Repository checkouts, package caches and pulled images |
+| **Reset** (default) | A **reset** | Pulled images, and the machine itself |
 
 A scrub removes the session's container, which takes the agent's home, its
 credential files, the MCP config, the prompt and context files, `/tmp`, the
@@ -477,12 +532,12 @@ yours to run and secure. Know this before you add one:
 
 - **The machine keeps the sessions' work between sessions.** Each session runs
   in a new container, removed when the session ends together with its
-  credentials, agent home, MCP config, prompt and `/tmp`. Under **Reuse** (the
-  default) the workspace volume with the repository checkouts, the cache
+  credentials, agent home, MCP config, prompt and `/tmp`. Under **Reuse** the
+  workspace volume with the repository checkouts, the cache
   volumes and the pulled images stay on the machine's disk. So the code of every
   repository a session worked on stays there, readable by anyone with root or
   `docker` access on the machine, and the next session starts from those
-  checkouts and caches. **Reset** wipes the workspace and cache volumes after
+  checkouts and caches. **Reset** (the default for a new runner) wipes the workspace and cache volumes after
   every session, at the cost of a fresh clone each time. A session that fails
   gets a reset under either policy (see
   [Reuse policy and scrub](#reuse-policy-and-scrub)).

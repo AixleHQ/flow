@@ -177,11 +177,30 @@ describe('Company/Settings/RunnerPage for a coder runner', () => {
 
     expect(screen.getByText('Coder integration')).toBeInTheDocument();
     expect(screen.getByText('Coder (svc)')).toBeInTheDocument();
-    expect(screen.getByText('Fresh (default)')).toBeInTheDocument();
+    expect(screen.getByText('Fresh')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Environments' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Machines' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add machine' })).not.toBeInTheDocument();
     expect(screen.queryByText('What a scrub keeps')).not.toBeInTheDocument();
+  });
+
+  it('says that idle workspaces stay while a disabled runner is disabled', () => {
+    renderCoder({
+      runner: buildCoderRunner({ status: 'disabled' }),
+      environments: [
+        buildRunnerEnvironment({ id: 1, key: 'coder-00000001', state: 'idle' }),
+        buildRunnerEnvironment({ id: 2, key: 'coder-00000002', state: 'idle' }),
+        buildRunnerEnvironment({ id: 3, key: 'coder-00000003', state: 'idle', busy: true, sessionId: 12 }),
+      ],
+    });
+
+    expect(screen.getByText(/2 idle workspaces stay while the runner is disabled/)).toBeInTheDocument();
+  });
+
+  it('says nothing of idle workspaces while the runner is enabled', () => {
+    renderCoder({ environments: [buildRunnerEnvironment({ id: 1, key: 'coder-00000001', state: 'idle' })] });
+
+    expect(screen.queryByText(/stay while the runner is disabled/)).not.toBeInTheDocument();
   });
 
   it('lists each environment with its state, and offers Revoke, which deletes the workspace', async () => {

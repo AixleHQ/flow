@@ -40,7 +40,7 @@ class Web::Company::RunnersCoderTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "an admin creates a coder runner on an integration: fresh, with its first health check" do
+  test "an admin creates a coder runner on an integration: reset by default, with its first health check" do
     sign_in_as(@admin)
 
     assert_difference -> { Runner.count }, 1 do
@@ -50,7 +50,7 @@ class Web::Company::RunnersCoderTest < ActionDispatch::IntegrationTest
     runner = @company.runners.find_by!(name: "Cloud")
     assert_redirected_to company_settings_runner_path(runner)
     assert_equal @integration, runner.integration
-    assert_equal "fresh", runner.reuse_policy
+    assert_equal "reset", runner.reuse_policy
     assert runner.provisioned?
     assert_equal "connected", runner.status
   end
@@ -82,13 +82,13 @@ class Web::Company::RunnersCoderTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a coder runner takes no other reuse policy" do
+  test "a coder runner takes reuse, reset and fresh" do
     sign_in_as(@admin)
 
-    assert_no_difference -> { Runner.count } do
-      post company_settings_runners_path, params: coder_params(reuse_policy: "reuse"), as: :json
+    %w[reuse reset fresh].each_with_index do |policy, index|
+      post company_settings_runners_path, params: coder_params(name: "Cloud #{index}", reuse_policy: policy), as: :json
+      assert_equal policy, @company.runners.find_by!(name: "Cloud #{index}").reuse_policy
     end
-    assert_includes Array(session["inertia_errors"][:reuse_policy]), "must be fresh on a coder runner"
   end
 
   test "an update does not change the integration: it is not a field of the update, and the model refuses a change" do

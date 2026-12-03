@@ -159,6 +159,12 @@ module Runners
       # which no session advances any more. Each step is idempotent, and one that raises is
       # logged and does not stop the others:
       #
+      # 0. an idle environment that no session holds and that is not heard
+      #    (`RunnerEnvironment#heard?`, `ONLINE_WINDOW`) is retired: `failed`, then
+      #    `tearing_down` (`Adapter#retire_unheard!`), runner-coder.md §18.6. A warm workspace
+      #    that Coder stopped or deleted is found by its silence, so it does not hold
+      #    `max_environments` for ever. A busy environment is the session's, and contact
+      #    loss owns it;
       # 1. an environment past its build timeout whose session no longer retries fails
       #    (`Adapter#advance!` applies the timeout rule);
       # 2. a `failed` one begins its teardown (`Adapter#fail!`);
@@ -174,9 +180,13 @@ module Runners
       # Answers how many of each were done.
       def reconcile!(now: Time.current)
         Infrastructure::Store::Transactions.none_open!("Core::Allocation.reconcile!")
-        counts = { timed_out: 0, failed: 0, retried: 0, swept: 0, errors: 0 }
+        counts = { retired: 0, timed_out: 0, failed: 0, retried: 0, swept: 0, errors: 0 }
         budget = Settings.runners.max_teardowns_per_run.to_i
 
+        silent = RunnerEnvironment.platform_made.idle_unheld.not_heard_since(now - RunnerEnvironment::ONLINE_WINDOW)
+        each_reconciled(silent, counts) do |environment, adapter|
+          counts[:retired] += 1 if adapter.retire_unheard!(environment, now: now)
+        end
         each_reconciled(RunnerEnvironment.platform_made.build_overdue(now).without_live_holder, counts) do |environment, adapter|
           adapter.advance!(environment, now: now)
         rescue Errors::ProvisionError

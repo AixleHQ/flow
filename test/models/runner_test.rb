@@ -115,12 +115,12 @@ class RunnerTest < ActiveSupport::TestCase
 
   # == reuse_policy ==
 
-  test "reuse_policy defaults to reuse on manual, and to fresh on coder and kubernetes" do
+  test "reuse_policy defaults to reset on manual and coder, and to fresh on kubernetes" do
     defaults = %i[manual coder kubernetes].to_h do |type|
-      [ type, create(:runner, type, company: @company, created_by: @user).reuse_policy ]
+      [ type, create(:runner, type, company: @company, created_by: @user, reuse_policy: nil).reuse_policy ]
     end
 
-    assert_equal({ manual: "reuse", coder: "fresh", kubernetes: "fresh" }, defaults)
+    assert_equal({ manual: "reset", coder: "reset", kubernetes: "fresh" }, defaults)
   end
 
   test "a manual runner takes reuse and reset, and refuses fresh" do
@@ -131,13 +131,9 @@ class RunnerTest < ActiveSupport::TestCase
     assert_includes manual.errors[:reuse_policy], "must be reuse or reset on a manual runner"
   end
 
-  test "a coder runner takes fresh only" do
-    assert_equal "fresh", create(:runner, :coder, company: @company, created_by: @user, reuse_policy: :fresh).reuse_policy
-
-    %i[reuse reset].each do |policy|
-      coder = build(:runner, :coder, company: @company, created_by: @user, reuse_policy: policy)
-      assert_not coder.valid?, policy
-      assert_includes coder.errors[:reuse_policy], "must be fresh on a coder runner"
+  test "a coder runner takes reuse, reset and fresh" do
+    %i[reuse reset fresh].each do |policy|
+      assert_equal policy.to_s, create(:runner, :coder, company: @company, created_by: @user, reuse_policy: policy).reuse_policy
     end
   end
 
