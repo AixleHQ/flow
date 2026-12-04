@@ -22,6 +22,8 @@ class FeatureGatedTest < ActionDispatch::IntegrationTest
     # Stand-ins for AuthConcern: the test names the company in a header.
     def signed_in? = request.headers["X-Company-Id"].present?
     def current_company = Company.find(request.headers["X-Company-Id"])
+    # The base ApplicationController's default.
+    def feature_project = nil
   end
 
   # Stand-ins for AuthConcern and a project page. A project the signed-in company
@@ -31,6 +33,7 @@ class FeatureGatedTest < ActionDispatch::IntegrationTest
 
     def signed_in? = request.headers["X-Company-Id"].present?
     def current_company = Company.find(request.headers["X-Company-Id"])
+    def feature_project = nil
   end
 
   class ProjectPageController < ActionController::Base
