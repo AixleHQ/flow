@@ -152,7 +152,7 @@ The words this document uses (decided 2026-12-04, §14):
 | **Static share** (today) | no | no | anyone with the link | a report, a table |
 | **Page**, chat off | yes | no | anyone with the page's password; members from Flow | Mermaid explainer, chart, calculator, an exported `/mex` review, a design an agent wrote |
 | **Page**, chat on | yes | its page agent, through the chat and the canvas | anyone with the page's password, clients included; members from Flow | Use Case Navigator, design session, knowledge answers, live demo |
-| **Review** | yes | sends one answer to an agent's ask ([asks.md](./asks.md)) | the ask's audience, signed in | Flow-native plan review, annotation of a generated document |
+| **Review** | yes | sends one verdict back to the agent that requested the review ([reviews.md](./reviews.md)) | the review's audience, signed in | Flow-native plan review, annotation of a generated document |
 
 One more thing is not a published page at all: a **live app**, a web UI served by
 a process inside a running session (Plannotator's and `/mex`'s own servers).
@@ -433,15 +433,15 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
 ### 6.4 Interactive pages
 
 - **`page_create`**, a tool of its own (decided 2026-12-05), attached to a step
-  like any other, as the `ask` tool is ([asks.md](./asks.md)): `page_create(title,
+  like any other, as `request_review` is ([reviews.md](./reviews.md)): `page_create(title,
   folder)` publishes a folder of the session's workspace (one `index.html` and
   what it loads) as version 1 of a new page. The page then is the session's edit
   input at `/workspace/pages/<id>/content/`, and `page_publish` sends later
   versions. It needs the pages domain, the company setting "Interactive pages"
   and the project setting of the same name, all off by default.
 - `share_asset` stays as it is, for static shares.
-- A step with both `page_create` and `ask` can attach the page it made to an
-  ask: that is a review page (§6.9), and it behaves as any ask.
+- A step with both `page_create` and `request_review` can attach the page it
+  made to a review: that is a review page (§6.9), and it behaves as any review.
 - The page gets its password at creation (§6.3); the agent receives the page's
   URL without the key, and a person hands out the link.
 - Interactive pages expire (default 30 days, renewable by a person). Static
@@ -555,11 +555,11 @@ dialog, as they do today.
   the page at a step written for conversation.
 - Repositories keep whatever access the step gives them: a knowledge base the
   agent should add to stays writable.
-- The `ask` tool ([asks.md](./asks.md)) is the one exception: a page agent never
-  gets it, even when its step has it (asks.md §4, decision 9). Its
-  messages come from visitors, who could make it ask the owner things whose
-  answers every visitor would read; a page agent that needs the owner says so
-  in its reply. Flow's own page context and the
+- `request_review` ([reviews.md](./reviews.md)) is the one exception: a page
+  agent never gets it, even when its step has it (reviews.md §4, decision 9).
+  Its messages come from visitors, who could make it send the owner reviews
+  whose verdicts every visitor would read; a page agent that needs the owner
+  says so in its reply. Flow's own page context and the
   `flow-canvas` skill are always added, and the page itself as an edit input.
 
 **The page's own settings** are only what belongs to the page:
@@ -587,7 +587,7 @@ if allowed, the task.
 1. `POST /_flow/messages` (custom header, same origin, access cookie): stored as
    a queued `PageMessage`. The size cap and queue cap apply (§6.7).
 2. Delivery follows the one mechanism for text into a session
-   ([asks.md](./asks.md) §6.2): when the agent is idle, Flow writes every queued
+   ([reviews.md](./reviews.md) §6.2): when the agent is idle, Flow writes every queued
    message to
    `/workspace/pages/<id>/messages/<n>.md` in the session and types one fixed prompt
    into the pane with `Sessions::PaneInput`: "New message on the page:
@@ -843,12 +843,13 @@ depth; what the owner gives the agent is the control.
 
 ### 6.9 Review pages
 
-A review page is an ask ([asks.md](./asks.md)) with a
-page attached: the agent calls `ask` ("Accept this design?") with the page
-attached, the person answers, and the answer goes back to the same agent. The wait without a worker,
-the answer's shape (verdict, text, notes with opaque anchors), its size caps,
-who may answer, expiry and rounds are all the ask's (asks.md §6–§8). This
-section keeps only what a page adds: its frame and the bridge out of it.
+A review page is a review ([reviews.md](./reviews.md)) with a page attached:
+the agent calls `request_review` ("Checkout redesign, option B") with the page
+attached, a person gives a verdict, and the verdict goes back to the same
+agent. The wait without a worker, the verdict's shape (approve or changes,
+text, notes with opaque anchors), its size caps, who may review, expiry and
+follow-ups are all the review's (reviews.md §6–§8). This section keeps only
+what a page adds: its frame and the bridge out of it.
 
 The page is published from the pages origin and framed by a Flow screen on the
 app host (`/company/<slug>/projects/<id>/reviews/<id>`), signed in, under the
@@ -866,16 +867,16 @@ Flow review screen (app host, session, CSRF)
 
 - The Flow screen accepts a message only when `event.source` is that iframe's
   window and `event.origin` is the page's exact origin, validates the payload
-  against the review answer's shape and caps (asks.md §8), and shows a
+  against the verdict's shape and caps (reviews.md §8), and shows a
   summary. Nothing is sent until the person presses Submit in Flow's own
   footer.
 - `allow-same-origin` is safe here only because the page's origin is on another
   site: it keeps the page's own origin (so the origin check works; without it
   the origin is `null`) and gives it nothing of the app's. It must never be set
   on content served from the app's host.
-- Submit goes through the same answer endpoint as every review, so only a
-  signed-in member of the ask's audience answers. The pages origin has no route
-  to asks, and page visitors never answer one (asks.md §7.2).
+- Submit goes through the same endpoint as every verdict, so only a signed-in
+  member of the review's audience gives one. The pages origin has no route to
+  reviews, and page visitors never review (reviews.md §7.2).
 
 ### 6.10 Live container apps
 
@@ -1037,8 +1038,8 @@ unlocks. An alert fires when a page pauses after a second session failure.
 3. **Live apps.** The `app` session surface for members, and the App tab of a
    page for visitors through `pages`. Plannotator, `/mex` and previews
    of what the agent builds.
-4. **Review pages** on top of asks (asks.md phase 1): the Flow review screen,
-   the frame and the bridge; asks.md phase 4 is the same work.
+4. **Review pages** on top of reviews (reviews.md phase 1): the Flow review
+   screen, the frame and the bridge; reviews.md phase 3 is the same work.
 5. **Later:** see §11.
 
 ## 10. Testing
@@ -1080,9 +1081,9 @@ None at the moment. Questions raised during the build go here.
 
 ## 13. Related
 
-- [asks.md](./asks.md): an agent asks a person and waits. Review pages are one
-  kind of ask; it is also the home of delivering text into a session and
-  waking it, which page messages use.
+- [reviews.md](./reviews.md): an agent submits work for review and waits.
+  Review pages are reviews with a page attached; it is also the home of
+  delivering text into a session and waking it, which page messages use.
 
 - Worker visibility (same feedback thread): which project a worker is on, what
   runs next, how to reprioritise, whether a company needs more workers. A
@@ -1111,10 +1112,11 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Interactivity | Three layers on a page with chat: the canvas with Flow's canvas toolkit (comments on elements, choices and controls sent to the agent), a live app tab proxied from the session behind the page password, and the chat (§6.5). |
 | 2026-12-04 | What the agent is told | The `page_reply` description, a context section only page sessions get, and a built-in `flow-canvas` skill, all in this repository and versioned with the release; the workflow's own skills add to them. Platform knowledge stays where it is (the system reference and the personal MCP guides); an AixleHQ skills repository waits for skills that do not depend on a release (§6.5, §11). |
 | 2026-12-04 | Session lifetime | The page's session suspends like any interactive session: after 23 hours by default, shorter if the page's settings say so, or when a member presses Suspend in Flow. Suspended, it holds no worker and the page stays readable. A message, the App tab's Wake button or Restore in Flow wakes it (§6.5). |
-| 2026-12-05 | Creating a page | `page_create` is a tool of its own, attached to a step like any other, as `ask` is; `share_asset` keeps static shares. A step with both can attach the page it made to an ask: a review page. Extending `share_asset` with `kind: interactive`, proposed first, is dropped: pages are not assets (§6.4). |
+| 2026-12-05 | Asks narrowed to reviews | The general "agent asks a person" design is dropped: an agent that may ask always finds a question. What stays is reviews ([reviews.md](./reviews.md)): one `request_review` tool, the same wait, delivery and "only a person" rule. A review page is a review with a page attached (§6.9). |
+| 2026-12-05 | Creating a page | `page_create` is a tool of its own, attached to a step like any other, as `request_review` is; `share_asset` keeps static shares. A step with both can attach the page it made to a review: a review page. Extending `share_asset` with `kind: interactive`, proposed first, is dropped: pages are not assets (§6.4). |
 | 2026-12-05 | Live apps stay in scope | Asked whether live apps (phase 3) should wait, to keep the number of new things down: they stay in scope as planned (§6.10, §9). |
 | 2026-12-05 | Pages a run makes | A page a step makes is linked to its run and, when the run came from a board task, to that task. Later steps of the run and later runs of the task get it as an edit input by themselves, as run outputs reach later steps; the task shows it. No tool and no workflow setting (§6.5). |
-| 2026-12-04 | Review pages and asks | A review page is an ask with a page attached ([asks.md](./asks.md)): the answer goes back to the same agent, which waits suspended, not into the next step. Waiting, the answer's shape and caps, the audience and expiry live in asks.md; §6.9 keeps the frame, the bridge, the origin check and Submit. `waiting_input` and a Temporal signal, proposed earlier here, are dropped: runs on V2 poll the step's session and take no signals. Page message files are named so, not "inbox", which is the person's screen in asks (§6.5, §6.9). |
+| 2026-12-04 | Review pages and asks | A review page is an ask with a page attached (then asks.md, now [reviews.md](./reviews.md)): the answer goes back to the same agent, which waits suspended, not into the next step. Waiting, the answer's shape and caps, the audience and expiry live in asks.md; §6.9 keeps the frame, the bridge, the origin check and Submit. `waiting_input` and a Temporal signal, proposed earlier here, are dropped: runs on V2 poll the step's session and take no signals. Page message files are named so, not "inbox" (§6.5, §6.9). |
 | 2026-12-04 | Where a page with chat comes from | Created in the Pages section, or published by a step or a session with a page tool; a person turns chat on, and chat turns on only once the page names the step its agent's setup comes from (the author step is chosen already; a page with none, from the Pages section or a session started on its own, gets one picked). An interactive step opened as a page and a new session started as a page were first agreed, then dropped the same day for the pages input (§6.5, §7). |
 | 2026-12-04 | Automatic steps and pages | An automatic step can publish a page and finish, when its instructions say so and it has the page tool; the page stays available. If a person turns its chat on, the first message starts the page agent, living by the session-lifetime rule. Nobody talks to the step itself (§6.5). |
 | 2026-12-04 | Names | Everything on `aixle.page` is a page; chat is a page setting; the session that answers is the page agent; the step that made a page is its author step. "Session page" is dropped as a name and as a kind (§3). |
