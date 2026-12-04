@@ -1,6 +1,7 @@
 import { Badge, Button, Chip, Group, NumberInput, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 
+import { HINT_BELOW } from './formHints';
 import { type GoogleRole, type GoogleRoleInput, saveGoogleRole, shortScope } from './googleActions';
 
 // GoogleRole::LIFETIMES
@@ -30,7 +31,6 @@ const FIELDS: (keyof GoogleRoleInput)[] = [
 ];
 
 // Hints of different lengths above the inputs push the two columns' inputs out of line.
-const HINT_BELOW: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
 
 // Inertia hands back the model's errors with camelized keys; anything not about a field is shown under the form.
 const fieldErrors = (errors: Record<string, string>): FieldErrors =>

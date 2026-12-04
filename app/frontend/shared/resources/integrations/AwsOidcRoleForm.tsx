@@ -2,6 +2,7 @@ import { Button, Group, NumberInput, Paper, SimpleGrid, Stack, Text, TextInput }
 import { useState } from 'react';
 
 import { type AwsOidcRole, type AwsOidcRoleInput, saveAwsOidcRole } from './awsOidcActions';
+import { HINT_BELOW } from './formHints';
 
 // AwsOidcRole::DURATIONS
 const MIN_DURATION = 900;
@@ -12,7 +13,6 @@ type FieldErrors = Partial<Record<keyof AwsOidcRoleInput | 'base', string>>;
 const FIELDS: (keyof AwsOidcRoleInput)[] = ['name', 'roleArn', 'region', 'sessionDurationSeconds'];
 
 // Hints of different lengths above the inputs push the two columns' inputs out of line.
-const HINT_BELOW: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
 
 // Inertia hands back the model's errors with camelized keys; anything not about a field is shown under the form.
 const fieldErrors = (errors: Record<string, string>): FieldErrors =>
