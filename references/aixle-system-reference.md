@@ -242,7 +242,7 @@ pairing code; each project then chooses to forward its agents' telemetry there.
 assume IAM roles in the customer's AWS account, act as service accounts in the
 customer's Google Cloud project (Workload Identity Federation) and act as Entra app
 registrations or managed identities in the customer's Azure tenant (federated identity
-credentials), with no stored key; a project admin adds the roles, and a step gets only
+credentials), with no stored key; anyone who can write to the project adds the roles, and a step gets only
 the roles attached to it or to its workflow's base list. Each Google role carries its
 OAuth scopes; an Azure role is trusted under its own subject, `azure-role:<id>`, and
 allows draft test runs only when the role says so. A cloud role is production access:

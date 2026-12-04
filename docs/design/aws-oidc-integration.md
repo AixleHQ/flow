@@ -373,7 +373,8 @@ In the workflow builder, a step's resources get an **AWS roles** picker, shown o
 when the project has an active AWS OIDC integration.
 
 The integration and its roles are managed by the project's owner or a company admin
-(`Web::Company::Projects::AwsOidcPolicy`). **Disconnect** sets the integration inactive
+(`Web::Company::Projects::AwsOidcPolicy`); since 2026-12-05, as Cloud access, by anyone who can
+write to the project ([Cloud access](./cloud-access-integration.md) decision 10). **Disconnect** sets the integration inactive
 and keeps the issuer key and the roles, so the issuer answers 404 and AWS refuses every
 token until it is connected again, with the same issuer. **Remove** on the Integrations
 page deletes the integration, its roles and their attachments; connecting again makes a

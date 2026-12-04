@@ -49,6 +49,11 @@ cloud. It changes no role, no exchange and nothing a step sees.
 9. **Azure is the third tab** (§4). A federated identity credential on an Entra app registration or
    a user-assigned managed identity trusts the same issuer, with audience
    `api://AzureADTokenExchange`.
+10. **Anyone who can write to the project manages Cloud access** (decided 2026-12-05), as its
+    other integrations: connecting, disconnecting, and adding, editing, verifying and removing
+    roles. AWS OIDC left it to the project's owner or a company admin (AWS §8), which guarded
+    little: a role reaches a cloud only once that cloud's admin trusts the issuer and grants it
+    permissions, and attaching a role to a step was already any workflow editor's.
 
 ## 2. Migration
 

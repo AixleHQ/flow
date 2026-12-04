@@ -7,7 +7,7 @@ results in §13, the setup guide drafted in §15. Service account roles built 20
 (#1006), with the departures in §16; bot roles not built yet. In the same PR the service
 account half became the Google Cloud tab of [Cloud access (OIDC)](./cloud-access-integration.md),
 sharing the AWS issuer, and bot users move to a future, separate Google Workspace integration
-(that document, decision 8).
+(that document, decision 8), planned in §17.
 
 The sibling of [AWS OIDC](./aws-oidc-integration.md), for Google. A workflow step asks for a
 one-hour Google access token for a **role** of one of two kinds:
@@ -550,7 +550,8 @@ the page header say what it does, in words like these:
 In the workflow builder, a step's resources get a **Google roles** picker, shown only when
 the project has an active Google Workspace & Cloud integration.
 
-Roles of both kinds are managed by the project's owner or a company admin, as AWS. Disconnect
+Roles of both kinds are managed by the project's owner or a company admin, as AWS; as built,
+by anyone who can write to the project ([Cloud access](./cloud-access-integration.md) decision 10). Disconnect
 and Remove behave as AWS §8; removing the integration also revokes the bots' refresh tokens
 at Google.
 
@@ -775,3 +776,34 @@ Built 2026-12-04 (#1006) as §12's first two build steps. Where it departs from 
   a provider's resource name, as people paste them.
 - **The bot user kind** is shown on the page as coming next, with §3.3's table, and the
   `kind` column admits only `service_account` until bot roles are built.
+
+## 17. Plan: the Google Workspace integration (bot roles)
+
+Decided 2026-12-05, not built. Bot roles get their own integration, as
+[Cloud access](./cloud-access-integration.md) decision 8 says. For bot roles this section
+replaces what §§5–8 say differently.
+
+- **Two places to set them up, one kind of role in a step.**
+  - Cloud access, Google Cloud tab: service account roles only, and the role form loses the
+    choice of kind. In its "Which kind of role" table the rows that need a user link to
+    Google Workspace instead of saying "Coming next".
+  - **Google Workspace**, its own entry under Connect: the OAuth client (callback URL, client
+    ID, secret), then bot roles with **Connect** / **Reconnect** and **Verify**. Its page opens
+    with the pointer back: files, Sheets and calendars shared with it, and Google Cloud, a
+    service account in Cloud access reaches with nothing stored.
+  - One model: `GoogleRole` with `kind` `service_account` or `bot_user`. A bot role belongs to
+    the `google_workspace` integration, a service account role to `cloud_access`. Steps
+    attach both through `google_role_ids` and `base_google_role_ids`; the builder shows one
+    "Google roles" list with a badge (*Service account*, or *Bot* and its address);
+    `aixle-google-token --role <name>` and the Activity log serve both. A role's name is
+    unique in the project across both kinds. Rails exchanges per kind, STS for a service
+    account and the refresh token for a bot, and the container gets the access token only
+    (decision 7).
+- **Anyone who can write to the project manages it**, as Cloud access and the other
+  integrations.
+  Connecting a bot means signing in as it, so whose mailbox a role opens is still decided by
+  Google's sign-in (decision 10).
+- **A bot role may carry any scope, `cloud-platform` included.** A company that made a bot
+  for mail need not make a service account as well for Sheets or BigQuery. The page still
+  recommends a service account where it does the task (§3.3), because a bot is a stored
+  credential, and forbids nothing.
