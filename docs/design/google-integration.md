@@ -281,18 +281,26 @@ accepts `aud` with or without the `https:` prefix (`//iam.googleapis.com/project
 What the integration page generates (values filled in):
 
 ```sh
-gcloud iam workload-identity-pools create flow-p7 \
-  --location=global --display-name="Aixle Flow project 7"
+gcloud iam workload-identity-pools create \
+  projects/123456789/locations/global/workloadIdentityPools/flow-p7 \
+  --display-name="Aixle Flow project 7"
 
-gcloud iam workload-identity-pools providers create-oidc flow \
-  --location=global --workload-identity-pool=flow-p7 \
+gcloud iam workload-identity-pools providers create-oidc \
+  projects/123456789/locations/global/workloadIdentityPools/flow-p7/providers/flow \
   --issuer-uri="https://flow.example.com/oidc/9fK2..." \
   --attribute-mapping="google.subject=assertion.sub,attribute.kind=assertion.flow_kind,attribute.workflow=assertion.flow_workflow"
 
 gcloud iam service-accounts add-iam-policy-binding reports-agent@acme-flow.iam.gserviceaccount.com \
-  --role=roles/iam.workloadIdentityUser \
+  --project=acme-flow --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/flow-p7/attribute.kind/workflow"
 ```
+
+The staging run of 2026-12-04 showed why the commands take this shape. `gcloud iam
+workload-identity-pools create --project=<number>` fails with "set it to PROJECT ID instead",
+so the pool and the provider are named by their full resource name, the one place the
+number is accepted. A binding without `--project` resolves the service account in `gcloud`'s
+default project and fails with `NOT_FOUND` when that is another project, so the binding names
+the account's own project, read from its email.
 
 - **Which workflows.** The default member is every workflow of the project
   (`attribute.kind/workflow`) plus the Verify subject

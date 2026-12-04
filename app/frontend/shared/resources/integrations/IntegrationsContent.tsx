@@ -25,7 +25,6 @@ import { notifications } from '@mantine/notifications';
 import {
   IconAdjustments,
   IconBrandAws,
-  IconBrandGoogle,
   IconBuildingCommunity,
   IconCheck,
   IconChevronDown,
@@ -788,7 +787,7 @@ export const IntegrationsContent = ({
                   </Menu.Item>
                 )}
                 {googleAvailable && (
-                  <Menu.Item leftSection={<IconBrandGoogle size={16} />} onClick={handleConnectGoogle}>
+                  <Menu.Item leftSection={<IntegrationLogo provider="google" />} onClick={handleConnectGoogle}>
                     {GOOGLE_NAME}
                   </Menu.Item>
                 )}
@@ -940,7 +939,7 @@ export const IntegrationsContent = ({
                     {googleAvailable && (
                       <Button
                         variant="outline"
-                        leftSection={<IconBrandGoogle size={16} />}
+                        leftSection={<IntegrationLogo provider="google" />}
                         onClick={handleConnectGoogle}
                       >
                         {GOOGLE_NAME}
@@ -992,13 +991,7 @@ export const IntegrationsContent = ({
                             provider={integration.provider}
                             size={18}
                             fallback={
-                              integration.provider === 'aws_oidc' ? (
-                                <IconBrandAws size={18} />
-                              ) : integration.provider === 'google' ? (
-                                <IconBrandGoogle size={18} />
-                              ) : (
-                                <IconLink size={18} />
-                              )
+                              integration.provider === 'aws_oidc' ? <IconBrandAws size={18} /> : <IconLink size={18} />
                             }
                           />
                         </Box>

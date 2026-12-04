@@ -70,14 +70,18 @@ describe('googleTrust', () => {
       'gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project=123456789',
     );
     expect(commands).toContain(
-      'gcloud iam workload-identity-pools create flow-p7 \\\n  --project=123456789 --location=global --display-name="Aixle Flow project 7"',
+      'gcloud iam workload-identity-pools create \\\n  projects/123456789/locations/global/workloadIdentityPools/flow-p7 \\\n  --display-name="Aixle Flow project 7"',
     );
-    expect(commands).toContain('--workload-identity-pool=flow-p7');
+    expect(commands).toContain(
+      'providers create-oidc \\\n  projects/123456789/locations/global/workloadIdentityPools/flow-p7/providers/flow \\',
+    );
     expect(commands).toContain('--issuer-uri="https://flow.example.com/oidc/9fK2abc"');
     expect(commands).toContain(`--attribute-mapping="${input.attributeMapping}"`);
-    expect(commands.match(/add-iam-policy-binding reports-agent@acme-flow\.iam\.gserviceaccount\.com/g)).toHaveLength(
-      2,
-    );
+    expect(
+      commands.match(
+        /add-iam-policy-binding reports-agent@acme-flow\.iam\.gserviceaccount\.com \\\n {2}--project=acme-flow /g,
+      ),
+    ).toHaveLength(2);
     expect(commands).toContain(`--member="principalSet://${POOL}/attribute.kind/workflow"`);
     expect(commands).toContain(`--member="principal://${POOL}/subject/verify:integration:9"`);
   });

@@ -96,7 +96,7 @@ The exchange needs two APIs; add those your steps will call.
 
 ```bash
 gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
-  sheets.googleapis.com drive.googleapis.com
+  sheets.googleapis.com drive.googleapis.com --project=123456789
 ```
 
 ### 3. Create the pool, the provider and the service account
@@ -106,16 +106,21 @@ a pool shared with another identity provider would let a binding written for one
 other.
 
 ```bash
-gcloud iam workload-identity-pools create flow-p7 \
-  --location=global --display-name="Aixle Flow project 7"
+gcloud iam workload-identity-pools create \
+  projects/123456789/locations/global/workloadIdentityPools/flow-p7 \
+  --display-name="Aixle Flow project 7"
 
-gcloud iam workload-identity-pools providers create-oidc flow \
-  --location=global --workload-identity-pool=flow-p7 \
+gcloud iam workload-identity-pools providers create-oidc \
+  projects/123456789/locations/global/workloadIdentityPools/flow-p7/providers/flow \
   --issuer-uri="https://flow.example.com/oidc/9fK2..." \
   --attribute-mapping="google.subject=assertion.sub,attribute.kind=assertion.flow_kind,attribute.workflow=assertion.flow_workflow"
 
-gcloud iam service-accounts create reports-agent --display-name="Flow reports agent"
+gcloud iam service-accounts create reports-agent --display-name="Flow reports agent" --project=acme-flow
 ```
+
+The pool and the provider are named by their full resource name because `gcloud` takes the
+project number only there: its `--project` flag wants the project ID (`acme-flow` here) and
+refuses the number for pools.
 
 Keep the provider's default allowed audience: Flow sends exactly that. The provider's
 resource name, which Flow asks for in step 5, is
@@ -154,13 +159,17 @@ admin wants Google to check the workflow as well. **Copy commands** and run the 
 
 ```bash
 gcloud iam service-accounts add-iam-policy-binding reports-agent@acme-flow.iam.gserviceaccount.com \
-  --role=roles/iam.workloadIdentityUser \
+  --project=acme-flow --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/flow-p7/attribute.kind/workflow"
 
 gcloud iam service-accounts add-iam-policy-binding reports-agent@acme-flow.iam.gserviceaccount.com \
-  --role=roles/iam.workloadIdentityUser \
+  --project=acme-flow --role=roles/iam.workloadIdentityUser \
   --member="principal://iam.googleapis.com/projects/123456789/locations/global/workloadIdentityPools/flow-p7/subject/verify:integration:3"
 ```
+
+`--project` is the service account's own project, the part of its email before
+`.iam.gserviceaccount.com`. Without it `gcloud` looks for the account in its default project
+and answers `NOT_FOUND` when that is another one.
 
 A new binding takes about two minutes to apply.
 

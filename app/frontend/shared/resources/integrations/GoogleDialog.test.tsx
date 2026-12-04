@@ -197,7 +197,7 @@ describe('GoogleDialog', () => {
     );
 
     expect(within(dialog).getByLabelText('Setup commands')).toHaveTextContent(
-      'gcloud iam workload-identity-pools create flow-p3',
+      'gcloud iam workload-identity-pools create \\ projects/987654321/locations/global/workloadIdentityPools/flow-p3 \\',
     );
     expect(
       within(dialog).getByText('projects/987654321/locations/global/workloadIdentityPools/flow-p3/providers/flow'),
