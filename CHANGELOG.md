@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Integrations**: connecting Microsoft Teams for one project asks for the Microsoft 365 organization, by its domain or tenant id. One the company already approved connects the project at once, with no new administrator approval, now also when the company has approved several organizations; and a project can add a further organization. Leave it empty, or name a new one, to get an approval link as before. The page no longer names the organization the company approved.
+
 ## [1.25.0] - 2026-12-04
 
 ### Added

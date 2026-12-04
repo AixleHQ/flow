@@ -948,6 +948,15 @@ every project. Two layers fix it.
   needs the admin. Both connect paths run under a company lock and are idempotent: a double-submit of one
   scope reconnects or returns the install already there instead of stacking a second, so no unique index on
   scope is needed.
+- **Amended 2026-12-04 (PR_NUMBER): the project names the Teams organization.** As first built, the Teams
+  reuse took the company's approval only when the company had approved exactly one tenant. A company with two
+  was asked for the admin again on every new project, and a project of a one-tenant company could never add
+  a second organization. The connect dialog now asks a project connection for its Microsoft 365
+  organization, by domain or tenant id; `reuse_for_project!(organization:)` reuses the company's approved
+  install of that tenant (the project's own install of it on a double-submit), and a blank or unapproved
+  organization gets the admin link. The page does not list the approved organizations, for the reason the
+  Azure DevOps dialog lists none (`IntegrationsController#azure_devops_props`): the list would tell every
+  project which organizations the company works with.
 - Sharing a project install company-wide (`project_id → null`) is refused when the company already runs a
   company-wide install of that workspace, which would otherwise hear every message twice.
 - `Chat::WorkspaceRouter` fans out per install and dedups per scope: `":c<company>"` for a company-wide

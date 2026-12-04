@@ -1925,7 +1925,7 @@ describe('IntegrationsContent', () => {
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
       />,
     );
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Microsoft Teams' }));
@@ -1939,13 +1939,13 @@ describe('IntegrationsContent', () => {
     );
   });
 
-  it('says a project joins an organization the company already approved with no new approval', async () => {
+  it('sends the Microsoft 365 organization a project names, so one already approved connects at once', async () => {
     renderPage(
       <IntegrationsContent
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: 'contoso.com' }}
+        teams={{ enabled: true }}
       />,
       {
         props: { ...settingsProps, projectPermissions: { canExecute: true, canManage: true, canManageCompany: true } },
@@ -1955,13 +1955,17 @@ describe('IntegrationsContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Microsoft Teams' }));
     const dialog = await screen.findByRole('dialog', { name: 'Connect Microsoft Teams' });
     expect(within(dialog).getByText(/link for an administrator/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('textbox', { name: 'Microsoft 365 organization' })).not.toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Only this project' }));
-    expect(
-      within(dialog).getByText(
-        'contoso.com already approved Aixle, so this project connects at once, with no new approval.',
-      ),
-    ).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Microsoft 365 organization' }), ' contoso.com ');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/1/integrations/teams_connect',
+      { scope: 'project', organization: 'contoso.com' },
+      expect.anything(),
+    );
   });
 
   it('offers Microsoft Teams on an empty page too, for the whole company when a company admin asks', async () => {
@@ -1970,7 +1974,7 @@ describe('IntegrationsContent', () => {
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
       />,
       {
         props: { ...settingsProps, projectPermissions: { canExecute: true, canManage: true, canManageCompany: true } },
@@ -1994,7 +1998,7 @@ describe('IntegrationsContent', () => {
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
       />,
       { props: { ...settingsProps, flash: { teamsApprovalUrl: 'https://flow.test/integrations/teams/approve/abc' } } },
     );
@@ -2013,7 +2017,7 @@ describe('IntegrationsContent', () => {
       <IntegrationsContent
         title="Integrations"
         basePath="/company/projects/1/integrations"
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
         integrations={[
           makeIntegration({
             id: 5,
@@ -2047,7 +2051,7 @@ describe('IntegrationsContent', () => {
       <IntegrationsContent
         title="Integrations"
         basePath="/company/projects/1/integrations"
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
         integrations={[
           makeIntegration({ id: 6, name: 'Microsoft Teams', provider: 'teams', status: 'inactive' }),
           makeIntegration({
@@ -2125,7 +2129,7 @@ describe('IntegrationsContent', () => {
           basePath="/company/projects/1/integrations"
           projectId={1}
           slack={{ enabled: true }}
-          teams={{ enabled: true, approvedOrganization: null }}
+          teams={{ enabled: true }}
           integrations={integrations}
         />,
         { props: { ...settingsProps, ...props } },
