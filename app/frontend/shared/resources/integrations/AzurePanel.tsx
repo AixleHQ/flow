@@ -242,14 +242,14 @@ function RolesSection({ projectId, connection, canManage }: RolesProps) {
         </Text>
       ) : (
         <Table.ScrollContainer minWidth={560}>
-          <Table verticalSpacing={6}>
+          <Table verticalSpacing={6} layout="fixed">
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Name</Table.Th>
                 <Table.Th>Identity</Table.Th>
                 <Table.Th>Subscription</Table.Th>
-                <Table.Th>Token</Table.Th>
-                {canManage && <Table.Th />}
+                <Table.Th w={80}>Token</Table.Th>
+                {canManage && <Table.Th w={140} />}
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -257,9 +257,9 @@ function RolesSection({ projectId, connection, canManage }: RolesProps) {
                 const verification = verifications[role.id];
                 return [
                   <Table.Tr key={role.id}>
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                      <Group gap={6} wrap="nowrap">
-                        <Text size="sm" fw={500}>
+                    <Table.Td>
+                      <Group gap={6}>
+                        <Text size="sm" fw={500} style={{ wordBreak: 'break-word' }}>
                           {role.name}
                         </Text>
                         {role.allowDrafts && (
