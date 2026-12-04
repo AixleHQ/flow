@@ -220,6 +220,27 @@ describe('AzureDevopsConnectionModal', () => {
     });
   });
 
+  it('says when your own Entra app reaches no project beyond the ones connected', async () => {
+    const user = userEvent.setup();
+    answerFetch({
+      [LIST]: { projects: [PLATFORM] },
+      [`POST ${BASE}/azure_devops_federated_inspect`]: {
+        organization: 'contoso',
+        tenantId: 't',
+        alreadyBound: true,
+        movesFromSharedApp: false,
+        projects: [PLATFORM],
+        permissions: null,
+      },
+    });
+    renderModal(azureConnection(), { connections: { '3': ownApp } });
+
+    await user.click(await screen.findByRole('button', { name: 'Approve more projects' }));
+    await user.click(screen.getByRole('button', { name: "List your app's projects" }));
+
+    expect(await screen.findByText(/Your app reaches no other project in contoso yet/)).toBeInTheDocument();
+  });
+
   it('marks a covered project the connection can no longer read, so it can be removed', async () => {
     answerFetch({ [LIST]: { projects: [] } });
     renderModal(azureConnection());

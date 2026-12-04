@@ -122,10 +122,11 @@ the channel, by someone who is in it.
 3. In the channel, type `@<app>`, pick the app from the list, and paste the
    rest of the line the dialog shows: `connect aixle-7F3K9QXM`.
 4. The app answers in the thread, for everyone in the channel to see, which
-   company the channel is now connected to and, when the code came from a
-   trigger, what starts it there (`@<app> deploy`). It names no person and no
-   project: a channel may hold guests and other organizations. The dialog in
-   Flow shows the channel as connected.
+   company the channel is now connected to (or, through a project's own
+   connection, that it serves one project of that company) and, when the code
+   came from a trigger, what starts it there (`@<app> deploy`). It names no
+   person and no project: a channel may hold guests and other organizations.
+   The dialog in Flow shows the channel as connected.
 
 A code works once, for ten minutes, and only in the channel it names. Posted
 anywhere else it connects nothing, and still works in its own channel. Anyone

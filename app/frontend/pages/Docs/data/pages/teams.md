@@ -126,8 +126,10 @@ someone who is in it.
    rest of the line the dialog shows: `connect aixle-7F3K9QXM`. A mention typed
    as plain text does not reach the app.
 4. The app answers in the thread, for everyone there to see, which company the
-   conversation is now connected to and, for a trigger, what starts it there. It
-   names no person and no project. The dialog in Flow shows it as connected.
+   conversation is now connected to (or, through a project's own connection, that
+   it serves one project of that company) and, for a trigger, what starts it
+   there. It names no person and no project. The dialog in Flow shows it as
+   connected.
 
 A code works once, for ten minutes, and only in the conversation it names:
 posted anywhere else it connects nothing, and still works where it belongs.

@@ -12,8 +12,7 @@ module AzureDevops
   # remembered wrongly cannot silently grant or deny anything.
   #
   # An answer that cannot be obtained is `unknown`, not `missing`: only an
-  # explicit "no" from Azure blocks a connection. The check was written against
-  # Microsoft's documentation and has not been run against a live organization.
+  # explicit "no" from Azure blocks a connection.
   class PermissionCheck
     GIT_NAMESPACE = "2e9eb7ed-3c0a-47d4-87c1-0ffdd275fd87"
     BUILD_NAMESPACE = "33344d9c-fc72-4d6f-aba5-fa317101a7e9"

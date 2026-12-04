@@ -19,6 +19,8 @@ module AzureDevops
       "700213" => "No federated credential on the app matches this connection's subject. Copy the subject " \
                   "from Flow exactly: Entra compares it case-sensitively and accepts a mistyped one when it " \
                   "is saved.",
+      "70025" => "The app has no federated credential: it was deleted, or never added. Add it again with the " \
+                 "issuer, subject and audience Flow shows.",
       "700016" => "The app was not found in this directory. Check the client ID and the tenant.",
       "7000112" => "The app is disabled in this directory."
     }.freeze

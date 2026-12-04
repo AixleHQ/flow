@@ -206,8 +206,8 @@ export const AzureDevopsFederatedForm = ({
           <CopyField label="Audience" value={federation.audience} />
         </Stack>
         <Text size="sm" mt="xs" c="dimmed">
-          No secret or certificate is created or stored. Deleting this credential, or the app, ends Aixle&apos;s access
-          at once.
+          No secret or certificate is created or stored. Deleting this credential, or the app, stops Aixle signing in
+          within minutes; a token it already holds stays valid until it expires, about an hour.
         </Text>
       </Alert>
 

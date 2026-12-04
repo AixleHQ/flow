@@ -25,7 +25,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       linear: { oauth_enabled: Linear::AppConfig.oauth_enabled? },
       youtrack: { enabled: true, marketplace_url: Youtrack::Config::MARKETPLACE_URL },
       slack: { enabled: Slack::Oauth.enabled? },
-      teams: { enabled: Teams::Config.enabled? },
+      teams: teams_props,
       insights: insights_props,
       aws_oidc: aws_oidc_props
     }
@@ -634,6 +634,14 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   # on such a deployment the dialog opens on the path that works.
   def github_props
     { app_configured: Github::TokenService.app_configured? }
+  end
+
+  # The organization a project joins with no new approval, so the connect dialog
+  # does not promise an administrator link that never comes.
+  def teams_props
+    approved = Teams::Connection.reusable_approval(current_project.company)
+    { enabled: Teams::Config.enabled?,
+      approved_organization: approved && (approved.settings.to_h["tenant_domain"].presence || approved.chat_workspace_name) }
   end
 
   # Whether the page may offer Azure DevOps at all, and nothing else.

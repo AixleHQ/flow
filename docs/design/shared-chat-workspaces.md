@@ -411,6 +411,10 @@ A channel connected for posting only (§8.5) gets the second line in this form i
 
 > **Acme**'s workflows can post here.
 
+A channel connected through a project's own install (§22) is bound to that project, and the
+reply says so without naming it: "This channel is now connected to a project of **Acme**."
+and "Its workflows can post here." (or "… starts one of its workflows.").
+
 - **What it is.** This message is the trace that decisions 5 and 6 rely on. Its permalink is stored on the
   connection.
 - **Disconnecting.** Removing a connection in Aixle posts a matching "**Acme** disconnected this channel" (decision 19).

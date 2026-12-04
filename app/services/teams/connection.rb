@@ -172,15 +172,10 @@ module Teams
                           .find { |candidate| candidate.settings.to_h["tenant_id"].present? }
         next existing if existing
 
-        approved = company.integrations.active.where(provider: PROVIDER)
-                          .select { |candidate| candidate.settings.to_h["tenant_id"].present? }
-        tenant_ids = approved.map { |candidate| candidate.settings.to_h["tenant_id"] }.uniq
-        next nil unless tenant_ids.one?
+        source = reusable_approval(company)
+        next nil if source.nil?
 
-        tenant_id = tenant_ids.first
-        next nil if Config.allowed_tenant_ids.any? && Config.allowed_tenant_ids.exclude?(tenant_id)
-
-        source = approved.first
+        tenant_id = source.settings.to_h["tenant_id"]
         integration = Integration.new(provider: PROVIDER, company: company, project: project, connected_by: user,
                                       status: "active", name: source.name,
                                       settings: source.settings.to_h.slice(
@@ -191,6 +186,18 @@ module Teams
         provision_endpoint(integration, tenant_id)
         integration
       end
+    end
+
+    # The install whose approval a new project install of the company can reuse:
+    # nil while the company has approved no tenant, or more than one.
+    def reusable_approval(company)
+      approved = company.integrations.active.where(provider: PROVIDER)
+                        .select { |candidate| candidate.settings.to_h["tenant_id"].present? }
+      tenant_ids = approved.map { |candidate| candidate.settings.to_h["tenant_id"] }.uniq
+      return nil unless tenant_ids.one?
+      return nil if Config.allowed_tenant_ids.any? && Config.allowed_tenant_ids.exclude?(tenant_ids.first)
+
+      approved.first
     end
 
     # The tenant's one endpoint. It keeps hearing through the install it already
