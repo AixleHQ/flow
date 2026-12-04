@@ -213,8 +213,9 @@ class Web::Company::Projects::WorkflowsControllerTest < ActionDispatch::Integrat
     integration = create(:integration, :cloud_access, company: @company, project: other)
     create(:aws_oidc_role, integration: integration)
     create(:google_role, integration: integration)
+    create(:azure_role, integration: integration)
 
-    %w[awsOidcRoles googleRoles].each do |key|
+    %w[awsOidcRoles googleRoles azureRoles].each do |key|
       assert_equal [], deferred_prop(builder_company_project_workflow_path(@project, wf),
                                      component: "Projects/Workflows/BuilderPage", key: key)
       assert_equal [], deferred_prop(company_project_workflows_path(@project),

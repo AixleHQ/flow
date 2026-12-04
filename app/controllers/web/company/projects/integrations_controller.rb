@@ -3,6 +3,7 @@
 class Web::Company::Projects::IntegrationsController < Web::Company::Projects::ApplicationController
   AWS_OIDC_ACTIVITY_LIMIT = 20
   GOOGLE_ACTIVITY_LIMIT = 20
+  AZURE_ACTIVITY_LIMIT = 20
 
   PROVIDER_ASSOCIATIONS = {
     [ { azure_devops_installation: :approved_by }, :azure_devops_subscriptions ] => :azure_devops?,
@@ -483,7 +484,8 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
         status: connection.status,
         issuer_url: OidcIssuer.integration_url(connection),
         aws: aws_oidc_connection_props(connection),
-        google: google_connection_props(connection)
+        google: google_connection_props(connection),
+        azure: azure_cloud_props(connection)
       }
     }
   end
@@ -531,6 +533,34 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       workflows: current_project.workflows.active.not_drafts.order(:name).map { |w| w.slice(:id, :name) },
       activity: google_activity
     }
+  end
+
+  def azure_cloud_props(connection)
+    {
+      id: connection.id,
+      status: connection.status,
+      issuer_url: OidcIssuer.integration_url(connection),
+      audience: AzureRole::AUDIENCE,
+      roles: connection.azure_roles.order(:name).map do |role|
+        role.slice(:id, :name, :kind, :tenant_id, :client_id, :subscription_id, :token_lifetime_seconds,
+                   :allow_drafts).merge(subject: role.subject)
+      end,
+      activity: azure_activity
+    }
+  end
+
+  def azure_activity
+    AzureCredentialIssuance.where(project: current_project)
+                           .includes(:user, step_run: [ :step, { workflow_run: :workflow } ])
+                           .order(created_at: :desc).limit(AZURE_ACTIVITY_LIMIT).map do |issuance|
+      step_run = issuance.step_run
+      {
+        id: issuance.id, created_at: issuance.created_at.iso8601, role_name: issuance.role_name,
+        client_id: issuance.client_id, resource: issuance.resource, user_name: issuance.user&.name,
+        workflow_name: step_run&.workflow_run&.workflow&.name, step_name: step_run&.step&.name,
+        workflow_run_id: step_run&.workflow_run_id
+      }
+    end
   end
 
   def google_activity

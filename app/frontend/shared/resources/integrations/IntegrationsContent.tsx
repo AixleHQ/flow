@@ -25,6 +25,7 @@ import { notifications } from '@mantine/notifications';
 import {
   IconAdjustments,
   IconBrandAws,
+  IconBrandAzure,
   IconBuildingCommunity,
   IconCheck,
   IconChevronDown,
@@ -797,6 +798,11 @@ export const IntegrationsContent = ({
                     Google Cloud
                   </Menu.Item>
                 )}
+                {cloudAvailable && (
+                  <Menu.Item leftSection={<IconBrandAzure size={16} />} onClick={() => handleOpenCloud('azure')}>
+                    Azure Cloud
+                  </Menu.Item>
+                )}
               </Menu.Dropdown>
             </Menu>
           )
@@ -953,6 +959,15 @@ export const IntegrationsContent = ({
                         onClick={() => handleOpenCloud('google')}
                       >
                         Google Cloud
+                      </Button>
+                    )}
+                    {cloudAvailable && (
+                      <Button
+                        variant="outline"
+                        leftSection={<IconBrandAzure size={16} />}
+                        onClick={() => handleOpenCloud('azure')}
+                      >
+                        Azure Cloud
                       </Button>
                     )}
                   </Group>

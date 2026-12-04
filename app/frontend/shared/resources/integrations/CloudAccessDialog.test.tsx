@@ -47,12 +47,31 @@ describe('CloudAccessDialog', () => {
     expect(within(dialog).queryByRole('table', { name: 'Which kind of role' })).not.toBeInTheDocument();
   });
 
+  it('has an Azure tab with the audience Entra expects', async () => {
+    const dialog = await openDialog(buildCloudAccessProps(), 'azure');
+
+    expect(within(dialog).getByRole('tab', { name: 'Azure' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByText('api://AzureADTokenExchange')).toBeInTheDocument();
+    expect(within(dialog).getByRole('row', { name: /^ops/ })).toBeInTheDocument();
+  });
+
+  it('leaves the Azure tab out while the page comes without Azure', async () => {
+    const dialog = await openDialog(
+      buildCloudAccessProps({ connection: buildCloudAccessConnection({ azure: undefined }) }),
+    );
+
+    expect(within(dialog).getByRole('tab', { name: 'AWS' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('tab', { name: 'Azure' })).not.toBeInTheDocument();
+  });
+
   it('says a disconnected issuer is refused by every cloud, and reconnects', async () => {
     const dialog = await openDialog(
       buildCloudAccessProps({ connection: buildCloudAccessConnection({ status: 'inactive' }) }),
     );
 
-    expect(within(dialog).getByText(/AWS and Google Cloud refuse every token from this project/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/AWS, Google Cloud and Azure refuse every token from this project/),
+    ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reconnect' }));
 
     expect(router.post).toHaveBeenCalledWith(
@@ -67,7 +86,7 @@ describe('CloudAccessDialog', () => {
       buildCloudAccessProps({ canManage: false, connection: buildCloudAccessConnection({ status: 'inactive' }) }),
     );
 
-    expect(within(dialog).getByText(/AWS and Google Cloud refuse every token/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/AWS, Google Cloud and Azure refuse every token/)).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
   });
 

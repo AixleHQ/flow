@@ -32,6 +32,7 @@ class SessionConfigResolver
       config_item_ids: resolve_config_item_ids,
       aws_oidc_role_ids: resolve_aws_oidc_role_ids,
       google_role_ids: resolve_google_role_ids,
+      azure_role_ids: resolve_azure_role_ids,
       integration_ids: resolve_integration_ids,
       tracker_ids: resolve_tracker_ids,
       repository_ids: resolve_repository_ids,
@@ -53,6 +54,7 @@ class SessionConfigResolver
       config_items: config_item_breakdown,
       aws_oidc_roles: aws_oidc_role_breakdown,
       google_roles: google_role_breakdown,
+      azure_roles: azure_role_breakdown,
       integrations: integration_breakdown,
       trackers: tracker_breakdown,
       input_assets: build_input_asset_breakdown,
@@ -103,6 +105,12 @@ class SessionConfigResolver
     return [] if standalone_session?
 
     ((workflow&.base_google_role_ids || []) + (step&.google_role_ids || [])).uniq
+  end
+
+  def resolve_azure_role_ids
+    return [] if standalone_session?
+
+    ((workflow&.base_azure_role_ids || []) + (step&.azure_role_ids || [])).uniq
   end
 
   # The session's integration set (docs/design/session-integrations.md §3): what was attached
@@ -365,6 +373,15 @@ class SessionConfigResolver
 
     from_base = workflow&.base_google_role_ids || []
     from_step = step&.google_role_ids || []
+    { from_project_inherit_all: [], from_workflow_base: from_base, from_step: from_step,
+      resolved: (from_base + from_step).uniq }
+  end
+
+  def azure_role_breakdown
+    return { from_session_direct: [], resolved: [] } if standalone_session?
+
+    from_base = workflow&.base_azure_role_ids || []
+    from_step = step&.azure_role_ids || []
     { from_project_inherit_all: [], from_workflow_base: from_base, from_step: from_step,
       resolved: (from_base + from_step).uniq }
   end

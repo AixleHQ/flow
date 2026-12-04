@@ -25,13 +25,15 @@ module Versions
       STEP_REFERENCES = {
         "tool_ids" => "Tool", "skill_ids" => "Skill", "mcp_server_ids" => "MCPServer",
         "asset_ids" => "Asset", "repository_ids" => "Repository", "config_item_ids" => "ConfigItem",
-        "aws_oidc_role_ids" => "AwsOidcRole", "google_role_ids" => "GoogleRole", "integration_ids" => "Integration",
+        "aws_oidc_role_ids" => "AwsOidcRole", "google_role_ids" => "GoogleRole", "azure_role_ids" => "AzureRole",
+        "integration_ids" => "Integration",
         "tracker_ids" => "ProjectTracker"
       }.freeze
       CONFIG_REFERENCES = {
         "base_tool_ids" => "Tool", "base_skill_ids" => "Skill", "base_mcp_server_ids" => "MCPServer",
         "base_asset_ids" => "Asset", "base_repository_ids" => "Repository", "base_config_item_ids" => "ConfigItem",
         "base_aws_oidc_role_ids" => "AwsOidcRole", "base_google_role_ids" => "GoogleRole",
+        "base_azure_role_ids" => "AzureRole",
         "base_integration_ids" => "Integration",
         "base_tracker_ids" => "ProjectTracker"
       }.freeze

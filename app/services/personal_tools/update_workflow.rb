@@ -43,6 +43,12 @@ module PersonalTools
                          "step needs, and put a role only one step uses on that step. Replaces the whole " \
                          "list — read the current value with get_workflow first.",
             items: { type: "integer" }
+      param :base_azure_role_ids, type: :array,
+            description: "Azure role ids (list_azure_roles) from the project's Cloud access (OIDC) " \
+                         "integration every step of this workflow may use. Attach only what every step needs, " \
+                         "and put a role only one step uses on that step. Replaces the whole list — read the " \
+                         "current value with get_workflow first.",
+            items: { type: "integer" }
       param :base_integration_ids, type: :array,
             description: "Integration ids (list_integrations) of Coder, Slack or Teams every step of this " \
                          "workflow may act through. An integration is access to an external account: attach only " \
@@ -76,7 +82,7 @@ module PersonalTools
     # Base resources are not columns: they are the workflow's resource links,
     # written through merge_config! with the rest of its config.
     CONFIG_ATTRS = %i[base_tool_ids base_skill_ids base_mcp_server_ids base_repository_ids
-                      base_config_item_ids base_aws_oidc_role_ids base_google_role_ids base_integration_ids base_tracker_ids base_asset_ids].freeze
+                      base_config_item_ids base_aws_oidc_role_ids base_google_role_ids base_azure_role_ids base_integration_ids base_tracker_ids base_asset_ids].freeze
     # Same store, but a flag rather than a list: JSON config does no
     # ActiveRecord casting, so "false" would land as a truthy string.
     CONFIG_FLAGS = %i[inherit_all_project_resources].freeze
@@ -103,6 +109,7 @@ module PersonalTools
               base_config_item_ids: workflow.base_config_item_ids,
               base_aws_oidc_role_ids: workflow.base_aws_oidc_role_ids,
               base_google_role_ids: workflow.base_google_role_ids,
+              base_azure_role_ids: workflow.base_azure_role_ids,
               base_integration_ids: workflow.base_integration_ids,
               base_tracker_ids: workflow.base_tracker_ids,
               base_asset_ids: workflow.base_asset_ids,

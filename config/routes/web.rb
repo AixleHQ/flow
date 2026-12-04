@@ -825,6 +825,9 @@ scope module: :web, defaults: { format: :html } do
           resources :google_roles, only: %i[create update destroy], controller: "google_roles" do
             post :verify, on: :member
           end
+          resources :azure_roles, only: %i[create update destroy], controller: "azure_roles" do
+            post :verify, on: :member
+          end
         end
         resources :agents, only: %i[index create update destroy]
         # The project's runners and the company's; only the project's own are

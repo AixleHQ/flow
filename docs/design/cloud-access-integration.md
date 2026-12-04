@@ -1,6 +1,6 @@
 # Cloud access (OIDC): one integration for every cloud a project's steps reach without keys
 
-Built 2026-12-04 (#1006).
+Built 2026-12-04 (#1006); Azure (§4) built 2026-12-05 in the same PR.
 
 [AWS OIDC](./aws-oidc-integration.md) and the service-account half of
 [Google Workspace & Cloud](./google-integration.md) are the same mechanism: Flow is an OpenID
@@ -46,11 +46,9 @@ cloud. It changes no role, no exchange and nothing a step sees.
 8. **Google Workspace bot users stay out.** A bot user is reached through an OAuth client and a
    stored refresh token: a secret Flow holds, not an OIDC trust. It will be its own integration,
    "Google Workspace", and the Google tab points there for mail and invitations.
-9. **Azure is the third tab, later.** A federated identity credential on an app registration or a
-   user-assigned managed identity trusts the same issuer, with audience
-   `api://AzureADTokenExchange` and the same `sub` grammar. Open: whether Flow vends Entra access
-   tokens per resource (as for Google) or the signed assertion itself, so a step's `az login
-   --federated-token` does the exchange.
+9. **Azure is the third tab** (§4). A federated identity credential on an Entra app registration or
+   a user-assigned managed identity trusts the same issuer, with audience
+   `api://AzureADTokenExchange`.
 
 ## 2. Migration
 
@@ -75,3 +73,86 @@ Role fields and validation, Verify, the vending endpoint and session key, the he
 (`aixle-aws-creds`, `aixle-google-token`), the `sub` grammar, session tags and claims, runner
 support, the activity ledgers and their retention. The sibling documents remain the reference for
 all of it.
+
+## 4. Azure
+
+Proposed and built 2026-12-05 (#1006). A workflow step acts as an Entra identity the customer owns (an app
+registration's service principal, or a user-assigned managed identity) and reaches what Azure RBAC
+and Microsoft Graph grant it, with no secret on either side.
+
+### 4.1 How Entra trusts Flow
+
+The customer adds a **federated identity credential** to the identity: issuer = the project's Cloud
+access issuer, audience = `api://AzureADTokenExchange`, subject = the one Flow shows for the role.
+Flow signs a JWT with those three values; Entra's token endpoint
+(`login.microsoftonline.com/<tenant>/oauth2/v2.0/token`, `client_credentials` with the JWT as
+`client_assertion`) checks it against the issuer's published keys and returns an access token for
+one resource (`https://management.azure.com/.default`, `https://graph.microsoft.com/.default`, a
+storage account, a key vault).
+
+Entra differs from AWS and Google in one way that shapes the rest: it matches the subject
+**exactly**, with no wildcards and no conditions on other claims, and an identity holds at most 20
+federated credentials. A subject per workflow or per step, like the AWS and Google ones, would mean
+a credential per workflow and a ceiling of 20. So:
+
+- **One subject per role**: `azure-role:<role id>`. One federated credential on the identity serves
+  every step the role is attached to. Which steps get the role is decided in Flow, by attaching it,
+  as it already is for a Google binding on `attribute.kind/workflow`.
+- **Draft test runs** are let in or kept out by the role's own **Allow draft test runs** switch,
+  checked by Flow before it signs, since Entra cannot tell a draft's token from a workflow's.
+- **Verify signs the same subject** a step does, so a green Verify proves the exact credential steps
+  will use. AWS and Google verify with a subject of their own because their trust can differ by
+  workflow; here it cannot.
+
+### 4.2 What a step gets
+
+Most Azure tooling knows one keyless login: the workload identity convention of AKS, three variables
+(`AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_FEDERATED_TOKEN_FILE`) and a file holding the signed
+JWT. `DefaultAzureCredential` in every Azure SDK, Terraform's azurerm provider (`ARM_USE_OIDC`,
+`ARM_OIDC_TOKEN_FILE_PATH`) and `az login --federated-token` read it. A raw access token, the shape
+Google's helper prints, is usable only with `curl`: neither the CLI nor the SDKs take one.
+
+So the helper, `aixle-azure-token --role <name>`, does both:
+
+- `--env` asks Flow for the signed JWT itself (the role's lifetime, 15 to 60 minutes), writes it to
+  a 0600 file under `/workspace/.aixle/azure/` and prints the `export` lines for the SDKs, Terraform
+  and `az`. The exchange then happens in the container, by the tool.
+- without `--env` it prints an access token for `--resource` (`arm` by default, `graph`, `storage`,
+  `keyvault` or a resource URI). Rails signs and exchanges in the same request, as for Google, so
+  the step never sees the JWT.
+
+Both values are added to the session's log redaction before they are returned. What a tool obtains
+itself from the JWT is not known to Flow and is not masked; the step's context tells the agent never
+to print it, and the JWT it came from expires with the role's lifetime. The agent images do not ship
+`az` (it is a large Python install); `--env` works with whatever the step installs.
+
+### 4.3 Data and code
+
+- `azure_roles`: `name`, `kind` (`app_registration` or `managed_identity`, which only changes the
+  setup commands the page generates), `tenant_id` and `client_id` (GUIDs), optional
+  `subscription_id` (exported as `AZURE_SUBSCRIPTION_ID` / `ARM_SUBSCRIPTION_ID`),
+  `token_lifetime_seconds` (900–3600), `allow_drafts`.
+- `azure_credential_issuances`: one row per JWT or access token handed out, with the resource for a
+  token, encrypted like the other two ledgers; it is the Activity list, the reuse cache and the
+  redaction source.
+- `azure_role_ids` / `base_azure_role_ids` on steps and workflows as resource links, over the API,
+  the personal MCP tools and `list_azure_roles`, dropped on duplicate and template export like the
+  other roles.
+- Vending on the same cloud-credentials route with `X-Aixle-Azure-Role` (and
+  `X-Aixle-Azure-Resource` for a token), so self-hosted runners need no release.
+- `AzureAccess::EntraClient` talks to the token endpoint; Verify exchanges for ARM and lists the
+  subscriptions the identity can see. Entra's documented error codes map to what to fix (subject,
+  issuer or audience mismatch, no federated credential, unknown app or tenant, disabled app), the
+  way the Azure DevOps federation already does.
+- Public Azure only. Sovereign clouds use another audience and login host; nothing in the data
+  model prevents adding them.
+
+### 4.4 The page
+
+A third Connect entry, **Azure Cloud** (named so beside Azure DevOps, a different product and
+integration; user's choice 2026-12-05), and a third tab, **Azure**. The tab shows the issuer and audience, the roles
+with Add role and Verify, under each role its subject and the `az` command that adds its
+federated credential (`az ad app federated-credential create` for an app registration,
+`az identity federated-credential create` for a managed identity), and Activity. The builder's
+Cloud roles picker gets an Azure group.
+

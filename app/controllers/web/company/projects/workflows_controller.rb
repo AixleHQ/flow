@@ -38,6 +38,7 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
       },
       aws_oidc_roles: InertiaRails.defer(group: "resources") { aws_oidc_role_options },
       google_roles: InertiaRails.defer(group: "resources") { google_role_options },
+      azure_roles: InertiaRails.defer(group: "resources") { azure_role_options },
       integrations: InertiaRails.defer(group: "resources") { integration_options },
       agent_models: InertiaRails.defer(group: "resources") {
         current_project_membership&.agent_models_for_props || []
@@ -181,6 +182,7 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
       },
       aws_oidc_roles: InertiaRails.defer(group: "resources") { aws_oidc_role_options },
       google_roles: InertiaRails.defer(group: "resources") { google_role_options },
+      azure_roles: InertiaRails.defer(group: "resources") { azure_role_options },
       integrations: InertiaRails.defer(group: "resources") { integration_options },
       agent_models: InertiaRails.defer(group: "resources") {
         current_project_membership&.agent_models_for_props || []
@@ -199,6 +201,10 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
 
   def google_role_options
     GoogleRole.for_project(current_project).order(:name).map { |role| GoogleRolePickerResource.new(role).to_h }
+  end
+
+  def azure_role_options
+    AzureRole.for_project(current_project).order(:name).map { |role| AzureRolePickerResource.new(role).to_h }
   end
 
   def open_draft_props(workflow)

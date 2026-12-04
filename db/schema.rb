@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_164417) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -187,6 +187,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.check_constraint "session_duration_seconds >= 900 AND session_duration_seconds <= 3600", name: "aws_oidc_roles_session_duration"
   end
 
+  create_table "azure_credential_issuances", force: :cascade do |t|
+    t.bigint "azure_role_id"
+    t.bigint "project_id", null: false
+    t.bigint "terminal_session_id"
+    t.bigint "step_run_id"
+    t.bigint "user_id"
+    t.string "role_name", null: false
+    t.uuid "tenant_id", null: false
+    t.uuid "client_id", null: false
+    t.string "resource"
+    t.string "subject"
+    t.string "jti"
+    t.text "encrypted_credential", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["azure_role_id"], name: "index_azure_credential_issuances_on_azure_role_id"
+    t.index ["project_id", "created_at"], name: "index_azure_issuances_on_project_and_created_at"
+    t.index ["project_id"], name: "index_azure_credential_issuances_on_project_id"
+    t.index ["step_run_id"], name: "index_azure_credential_issuances_on_step_run_id"
+    t.index ["terminal_session_id"], name: "index_azure_credential_issuances_on_terminal_session_id"
+    t.index ["user_id"], name: "index_azure_credential_issuances_on_user_id"
+  end
+
   create_table "azure_devops_deliveries", force: :cascade do |t|
     t.bigint "azure_devops_subscription_id", null: false
     t.datetime "created_at", null: false
@@ -260,6 +283,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.index ["endpoint_id"], name: "index_azure_devops_subscriptions_on_endpoint_id", unique: true
     t.index ["integration_id", "azure_project_id", "event_type"], name: "idx_ado_subscriptions_integration_project_event", unique: true, nulls_not_distinct: true
     t.index ["integration_id"], name: "index_azure_devops_subscriptions_on_integration_id"
+  end
+
+  create_table "azure_roles", force: :cascade do |t|
+    t.bigint "integration_id", null: false
+    t.string "name", null: false
+    t.string "kind", default: "app_registration", null: false
+    t.uuid "tenant_id", null: false
+    t.uuid "client_id", null: false
+    t.uuid "subscription_id"
+    t.integer "token_lifetime_seconds", default: 3600, null: false
+    t.boolean "allow_drafts", default: false, null: false
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_azure_roles_on_created_by_id"
+    t.index ["integration_id", "name"], name: "index_azure_roles_on_integration_id_and_name", unique: true
+    t.index ["integration_id"], name: "index_azure_roles_on_integration_id"
+    t.check_constraint "kind::text = ANY (ARRAY['app_registration'::character varying, 'managed_identity'::character varying]::text[])", name: "azure_roles_kind"
+    t.check_constraint "token_lifetime_seconds >= 900 AND token_lifetime_seconds <= 3600", name: "azure_roles_token_lifetime"
   end
 
   create_table "billing_cancellations", force: :cascade do |t|
@@ -1968,8 +2010,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.bigint "integration_id"
     t.bigint "project_tracker_id"
     t.bigint "google_role_id"
+    t.bigint "azure_role_id"
     t.index ["asset_id"], name: "index_step_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_step_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
+    t.index ["azure_role_id"], name: "index_step_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"
     t.index ["config_item_id"], name: "index_step_resource_links_on_config_item_id", where: "(config_item_id IS NOT NULL)"
     t.index ["google_role_id"], name: "index_step_resource_links_on_google_role_id", where: "(google_role_id IS NOT NULL)"
     t.index ["integration_id"], name: "index_step_resource_links_on_integration_id", where: "(integration_id IS NOT NULL)"
@@ -1979,6 +2023,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.index ["skill_id"], name: "index_step_resource_links_on_skill_id", where: "(skill_id IS NOT NULL)"
     t.index ["step_id", "asset_id"], name: "index_step_resource_links_on_step_id_and_asset_id", unique: true, where: "(asset_id IS NOT NULL)"
     t.index ["step_id", "aws_oidc_role_id"], name: "index_step_resource_links_on_step_id_and_aws_oidc_role_id", unique: true, where: "(aws_oidc_role_id IS NOT NULL)"
+    t.index ["step_id", "azure_role_id"], name: "index_step_resource_links_on_step_id_and_azure_role_id", unique: true, where: "(azure_role_id IS NOT NULL)"
     t.index ["step_id", "config_item_id"], name: "index_step_resource_links_on_step_id_and_config_item_id", unique: true, where: "(config_item_id IS NOT NULL)"
     t.index ["step_id", "google_role_id"], name: "index_step_resource_links_on_step_id_and_google_role_id", unique: true, where: "(google_role_id IS NOT NULL)"
     t.index ["step_id", "integration_id"], name: "index_step_resource_links_on_step_id_and_integration_id", unique: true, where: "(integration_id IS NOT NULL)"
@@ -1989,7 +2034,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.index ["step_id", "tool_id"], name: "index_step_resource_links_on_step_id_and_tool_id", unique: true, where: "(tool_id IS NOT NULL)"
     t.index ["step_id"], name: "index_step_resource_links_on_step_id"
     t.index ["tool_id"], name: "index_step_resource_links_on_tool_id", where: "(tool_id IS NOT NULL)"
-    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id) = 1", name: "step_resource_links_one_resource"
+    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id, azure_role_id) = 1", name: "step_resource_links_one_resource"
   end
 
   create_table "step_runs", force: :cascade do |t|
@@ -2596,8 +2641,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.bigint "integration_id"
     t.bigint "project_tracker_id"
     t.bigint "google_role_id"
+    t.bigint "azure_role_id"
     t.index ["asset_id"], name: "index_workflow_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_workflow_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
+    t.index ["azure_role_id"], name: "index_workflow_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"
     t.index ["config_item_id"], name: "index_workflow_resource_links_on_config_item_id", where: "(config_item_id IS NOT NULL)"
     t.index ["google_role_id"], name: "index_workflow_resource_links_on_google_role_id", where: "(google_role_id IS NOT NULL)"
     t.index ["integration_id"], name: "index_workflow_resource_links_on_integration_id", where: "(integration_id IS NOT NULL)"
@@ -2608,6 +2655,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.index ["tool_id"], name: "index_workflow_resource_links_on_tool_id", where: "(tool_id IS NOT NULL)"
     t.index ["workflow_id", "asset_id"], name: "index_workflow_resource_links_on_workflow_id_and_asset_id", unique: true, where: "(asset_id IS NOT NULL)"
     t.index ["workflow_id", "aws_oidc_role_id"], name: "idx_on_workflow_id_aws_oidc_role_id_959f9c144b", unique: true, where: "(aws_oidc_role_id IS NOT NULL)"
+    t.index ["workflow_id", "azure_role_id"], name: "index_workflow_resource_links_on_workflow_id_and_azure_role_id", unique: true, where: "(azure_role_id IS NOT NULL)"
     t.index ["workflow_id", "config_item_id"], name: "idx_on_workflow_id_config_item_id_44574998dd", unique: true, where: "(config_item_id IS NOT NULL)"
     t.index ["workflow_id", "google_role_id"], name: "idx_on_workflow_id_google_role_id_cde42caf40", unique: true, where: "(google_role_id IS NOT NULL)"
     t.index ["workflow_id", "integration_id"], name: "idx_on_workflow_id_integration_id_e8fbb99549", unique: true, where: "(integration_id IS NOT NULL)"
@@ -2617,7 +2665,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
     t.index ["workflow_id", "skill_id"], name: "index_workflow_resource_links_on_workflow_id_and_skill_id", unique: true, where: "(skill_id IS NOT NULL)"
     t.index ["workflow_id", "tool_id"], name: "index_workflow_resource_links_on_workflow_id_and_tool_id", unique: true, where: "(tool_id IS NOT NULL)"
     t.index ["workflow_id"], name: "index_workflow_resource_links_on_workflow_id"
-    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id) = 1", name: "workflow_resource_links_one_resource"
+    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id, azure_role_id) = 1", name: "workflow_resource_links_one_resource"
   end
 
   create_table "workflow_run_assets", force: :cascade do |t|
@@ -2768,11 +2816,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
   add_foreign_key "aws_oidc_credential_issuances", "users", on_delete: :nullify
   add_foreign_key "aws_oidc_roles", "integrations", on_delete: :cascade
   add_foreign_key "aws_oidc_roles", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "azure_credential_issuances", "azure_roles", on_delete: :nullify
+  add_foreign_key "azure_credential_issuances", "projects", on_delete: :cascade
+  add_foreign_key "azure_credential_issuances", "step_runs", on_delete: :nullify
+  add_foreign_key "azure_credential_issuances", "terminal_sessions", on_delete: :cascade
+  add_foreign_key "azure_credential_issuances", "users", on_delete: :nullify
   add_foreign_key "azure_devops_deliveries", "azure_devops_subscriptions"
   add_foreign_key "azure_devops_installations", "companies"
   add_foreign_key "azure_devops_installations", "users", column: "approved_by_id", on_delete: :nullify
   add_foreign_key "azure_devops_operations", "integrations", on_delete: :cascade
   add_foreign_key "azure_devops_subscriptions", "integrations", on_delete: :cascade
+  add_foreign_key "azure_roles", "integrations", on_delete: :cascade
+  add_foreign_key "azure_roles", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "billing_cancellations", "companies", on_delete: :cascade
   add_foreign_key "billing_cancellations", "users", on_delete: :nullify
   add_foreign_key "bitbucket_installations", "companies", on_delete: :nullify
@@ -2974,6 +3029,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "step_resource_links", "assets", on_delete: :cascade
   add_foreign_key "step_resource_links", "aws_oidc_roles", on_delete: :cascade
+  add_foreign_key "step_resource_links", "azure_roles", on_delete: :cascade
   add_foreign_key "step_resource_links", "config_items", on_delete: :cascade
   add_foreign_key "step_resource_links", "google_roles", on_delete: :cascade
   add_foreign_key "step_resource_links", "integrations", on_delete: :cascade
@@ -3063,6 +3119,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_152847) do
   add_foreign_key "webhook_endpoints", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "workflow_resource_links", "assets", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "aws_oidc_roles", on_delete: :cascade
+  add_foreign_key "workflow_resource_links", "azure_roles", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "config_items", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "google_roles", on_delete: :cascade
   add_foreign_key "workflow_resource_links", "integrations", on_delete: :cascade

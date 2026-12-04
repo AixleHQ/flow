@@ -91,6 +91,19 @@ module PersonalTools
                       "Step 'Report' links google role #{role.id}, which is missing, disabled or not in this project"
     end
 
+    test "reports an Azure role whose integration is no longer active" do
+      integration = create(:integration, :cloud_access, company: @company, project: @project)
+      role = create(:azure_role, integration: integration)
+      create(:step, workflow: @workflow, name: "Deploy", instructions: "Roll out", azure_role_ids: [ role.id ])
+
+      assert_empty validate["errors"]
+
+      integration.update!(status: :inactive)
+
+      assert_includes validate["errors"],
+                      "Step 'Deploy' links azure role #{role.id}, which is missing, disabled or not in this project"
+    end
+
     # The trigger is saved first: a step whose auto-run goes off later is what
     # the save-time rule on the trigger cannot catch.
     test "an unattended trigger requires every step to allow non-interactive runs" do
