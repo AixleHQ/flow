@@ -13,7 +13,7 @@ module AwsOidc
     end
 
     def call
-      subject = Subject.for_verify(@role.integration)
+      subject = OidcIssuer::Subject.for_verify(@role.integration)
       minted = Token.mint(issuer: Issuer.url(@role.integration), subject: subject,
                           tags: { flow_project: @role.integration.project_id, flow_verify: "true" })
       sts = StsClient.new(region: @role.region)

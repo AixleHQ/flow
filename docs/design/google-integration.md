@@ -3,7 +3,8 @@
 Proposed 2026-11-27, revised 2026-12-04: acting as any Workspace user (domain-wide
 delegation) dropped (decision 8), a bot user added for mail and invitations (decision 10).
 Spiked 2026-12-04 against a throwaway GCP project and our own Workspace: both kinds work;
-results in §13, the setup guide drafted in §15. Not built.
+results in §13, the setup guide drafted in §15. Service account roles built 2026-12-04
+(PR_NUMBER), with the departures in §16; bot roles not built yet.
 
 The sibling of [AWS OIDC](./aws-oidc-integration.md), for Google. A workflow step asks for a
 one-hour Google access token for a **role** of one of two kinds:
@@ -443,6 +444,11 @@ build at that moment. Both matter here.
     considered in §6.3 does not apply there.
   - **The callback proxy** runs in a container with its port published on the machine
     (runner design §6.8), so the route, the headers and the session-key check are as above.
+- **As built** for `manual` runners: the platform writes both helpers into
+  `/workspace/.aixle/bin/` through `runtime.write_file`, beside the git credential helpers;
+  the gateway test pins that both role headers reach the vending endpoint; and neither the
+  runner's relay nor the sidecar logs a header or a body (the relay logs method and path,
+  the sidecar only failures), so the token stays out of the machine's logs.
 
 ## 7. Data model
 
@@ -491,6 +497,15 @@ The paths stay the same, so no AWS trust a customer has written changes. The ses
 setup that writes the helpers into the container (§6.5) is shared too. Google-specific
 code lives in `GoogleAccess::` (`StsClient`, `ServiceAccountVendor`, `BotVendor`,
 `Verifier`, errors); a bot's refresh goes through the OAuth broker.
+
+As built: `OidcIssuer::SigningKeys` and `OidcIssuer::Token` were already shared, by the Azure
+DevOps federated credential (#999). This build moved `Subject` and the issuer controller
+(`OidcIssuer::IssuerController`; the route names became `oidc_issuer_*`, the paths did
+not change) and the discovery document and issuer lookup into `OidcIssuer`;
+`AwsOidc::Issuer.url` stays as a one-line alias. The helper writing is `CloudRoleHelpers`.
+The service account path is `GoogleAccess::ServiceAccountExchange` (the two Google calls,
+shared by vending and Verify) under `TokenVendor`, and `GoogleAccess::Explanation` turns an
+error into what to change, for Verify and for the step alike (§16).
 
 ## 8. The integration page
 
@@ -659,7 +674,7 @@ Left for the build:
 | API controls blocking unconfigured apps: is the customer's own Internal client blocked, and what must the admin allow? | §9, the setup guide. |
 | Writing to a person's calendar where the domain lets outsiders change events; a Shared drive | §3.1, §3.3. Needs an admin who can change those settings. |
 | `invalid_client`, `org_internal`, `admin_policy_enforced` | §9. |
-| A Google role and an AWS role in a step on a real runner, with the helpers written by the platform into the stock `latest` image; does the runner or its sidecar log proxied response bodies? | §6.5. AWS on a runner was left unverified by the AWS build (AWS §12). |
+| A Google role and an AWS role in a step on a real runner, with the helpers written by the platform into the stock `latest` image | §6.5. AWS on a runner was left unverified by the AWS build (AWS §12). Whether the runner logs proxied bodies is answered: it does not (§6.5, as built). |
 | Does `gws` take a token from `GOOGLE_WORKSPACE_CLI_TOKEN`? Its README now calls it a community project and points to Google's official `gwscli`: which, if either, goes into the base image? | §6.3. |
 | Is metadata-server emulation worth building? | §6.3. |
 
@@ -729,3 +744,23 @@ project (it can be the one above).
 
 When the bot's password changes, or someone removes its access, Flow marks the role
 **Reconnect**: repeat step 6.
+
+## 16. As built: service account roles
+
+Built 2026-12-04 (PR_NUMBER) as §12's first two build steps. Where it departs from the above:
+
+- **A step's failure says what to change.** §9's "shown as" applied to Verify only in the
+  proposal. As built, the vending endpoint answers a Google role's failure with
+  `{"error": "google_<kind>", "message": …}` (`not_entitled` with its reason), and
+  `aixle-google-token` prints the message, because the agent reads it, unlike an AWS SDK,
+  which drops a `credential_process`'s output. For a refused binding the message names both
+  members that would let the step in: `attribute.kind/workflow` (the page's default) and
+  `attribute.workflow/<id>` (its "only specific workflows").
+- **The attribute mapping is the platform's.** `GoogleAccess::Token::ATTRIBUTE_MAPPING` is
+  sent to the page, which puts it into the generated `create-oidc` command, so the claims
+  and the mapping cannot drift.
+- **Scopes** are stored in full; the form and the API accept the short form
+  (`spreadsheets`) and the `//iam.googleapis.com/` and `https://iam.googleapis.com/` forms of
+  a provider's resource name, as people paste them.
+- **The bot user kind** is shown on the page as coming next, with §3.3's table, and the
+  `kind` column admits only `service_account` until bot roles are built.

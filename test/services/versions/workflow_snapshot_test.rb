@@ -193,6 +193,31 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
     assert_equal [ role.id ], @build.reload.aws_oidc_role_ids
   end
 
+  test "Google roles are recorded, named and restored like the other resource lists" do
+    role = create(:google_role, name: "reports",
+                                integration: create(:integration, :google, company: @company, project: @project))
+    Versions.save!(@workflow, actor: @actor) do
+      @workflow.merge_config!("base_google_role_ids" => [ role.id ])
+      @build.update!(google_role_ids: [ role.id ])
+    end
+    with_role = @workflow.latest_version
+
+    assert_equal [ role.id ], with_role.snapshot.dig("config", "base_google_role_ids")
+    assert_equal [ role.id ], with_role.snapshot["steps"].first["google_role_ids"]
+    assert_equal({ "reports" => false },
+                 Versions::ReferenceNames.for_snapshots([ with_role.snapshot ], workflow: @workflow)
+                   .fetch("GoogleRole").values.to_h { |ref| [ ref[:name], ref[:archived] ] })
+
+    Versions.save!(@workflow, actor: @actor) do
+      @workflow.merge_config!("base_google_role_ids" => [])
+      @build.update!(google_role_ids: [])
+    end
+    Versions.revert!(@workflow, to: with_role, actor: @actor)
+
+    assert_equal [ role.id ], @workflow.reload.base_google_role_ids
+    assert_equal [ role.id ], @build.reload.google_role_ids
+  end
+
   test "revert restores a dependency chain whatever order the steps were saved in" do
     deploy = create(:step, workflow: @workflow, name: "Deploy", position: 3, depends_on_step_ids: [ @test.id ])
     Versions.save!(@workflow, actor: @actor) { @workflow.update!(description: "chain") }

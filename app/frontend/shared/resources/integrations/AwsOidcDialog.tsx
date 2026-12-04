@@ -276,7 +276,7 @@ export function AwsOidcDialog({ opened, onClose, projectId, awsOidc }: Props) {
   const canManage = !!awsOidc.canManage;
 
   return (
-    <Modal opened={opened && !!connection} onClose={onClose} title="AWS" size="xl">
+    <Modal opened={opened && !!connection} onClose={onClose} title="AWS (OIDC)" size="xl">
       {connection && (
         <Stack gap="lg">
           {connection.status !== 'active' && (

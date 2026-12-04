@@ -13,6 +13,14 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Integrations**: a workflow step can call Google APIs as a service account in your Google Cloud project, with no key stored anywhere. Connect **Google Workspace & Cloud** on a project's Integrations page, point a Workload Identity pool at the issuer it shows, add a role (the service account, its provider and its scopes), run the generated binding command and press **Verify**. Attach the role to steps in the builder (`google_role_ids` and `base_google_role_ids` over the API and MCP, the new `list_google_roles` MCP tool); the step gets a token of an hour at most from `aixle-google-token --role <name>`. The page and the guide say which tasks a service account cannot do (mail, invitations, Meet links, files outside a Shared drive). Works on self-hosted runners too.
+
+### Changed
+
+- **Integrations**: the AWS integration is now called **AWS (OIDC)**. A step's AWS role profiles call `/workspace/.aixle/bin/aixle-aws-creds`, which the platform writes when the step starts, so a role works on a self-hosted runner whose agent image is older than the platform.
+
 ### Fixed
 
 - **Integrations**: connecting Microsoft Teams for one project asks for the Microsoft 365 organization, by its domain or tenant id. One the company already approved connects the project at once, with no new administrator approval, now also when the company has approved several organizations; and a project can add a further organization. Leave it empty, or name a new one, to get an approval link as before. The page no longer names the organization the company approved.

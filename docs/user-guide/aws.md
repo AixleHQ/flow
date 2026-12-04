@@ -1,4 +1,4 @@
-# AWS
+# AWS (OIDC)
 
 The AWS integration lets a workflow step use an IAM role in your AWS account without an access
 key. Flow acts as an OpenID Connect identity provider that your account trusts. When
@@ -42,7 +42,7 @@ step, and the role's trust policy allows the step's subject.
 
 ### 1. Connect AWS
 
-On the project's **Integrations** page, choose **Connect → AWS**. Flow creates the
+On the project's **Integrations** page, choose **Connect → AWS (OIDC)**. Flow creates the
 project's issuer and opens the AWS dialog. **Manage** on the integration's row
 opens it again later. Copy two values from it:
 
@@ -215,7 +215,7 @@ The step's container gets one profile per role in `~/.aws/config`:
 
 ```ini
 [profile prod-diag]
-credential_process = /usr/local/bin/aixle-aws-creds --role prod-diag
+credential_process = /workspace/.aixle/bin/aixle-aws-creds --role prod-diag
 region = eu-west-1
 ```
 
@@ -230,6 +230,10 @@ The agent can read these credentials, as it can read anything in its container. 
 bounds them is the role's permissions and their lifetime, so give the role only what the
 step needs. A workflow that posts its findings to a channel shares what the role can read
 with everyone in that channel.
+
+The same holds for a step on a self-hosted runner: the helper asks Flow through the
+runner's callback proxy, and nothing about AWS is set up on the runner's machine. The
+machine needs to reach AWS for the calls the agent makes.
 
 ## Subjects
 
@@ -285,3 +289,4 @@ the policy names drafts too. A step added in a draft has no source step and appe
 
 - [Integrations](integrations.md)
 - [Workflows](workflows.md)
+- [Google Workspace & Cloud](google.md)

@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-module AwsOidc
+module OidcIssuer
   class SubjectTest < ActiveSupport::TestCase
     setup do
       company = create(:company)
@@ -27,6 +27,14 @@ module AwsOidc
       added = create(:step, workflow: draft)
 
       assert_equal "draft:workflow:#{@workflow.id}:step:new-#{added.id}", Subject.for_step(added)
+    end
+
+    test "a workflow's step is of kind workflow and names its workflow; a draft's names the source behind draft-" do
+      draft = create(:workflow, scope: @project, name: "#{@workflow.name} (draft)", draft_of: @workflow)
+      copy = create(:step, workflow: draft, origin_step: @step)
+
+      assert_equal [ "workflow", @workflow.id.to_s ], [ Subject.kind_for_step(@step), Subject.workflow_for_step(@step) ]
+      assert_equal [ "draft", "draft-#{@workflow.id}" ], [ Subject.kind_for_step(copy), Subject.workflow_for_step(copy) ]
     end
 
     test "verify has its own subject per integration" do

@@ -19,6 +19,7 @@ class SessionContextConstructor
     ContextBuilders::AvailableTrackers,
     ContextBuilders::ConfigItems,
     ContextBuilders::AwsProfiles,
+    ContextBuilders::GoogleRoles,
     ContextBuilders::BmadMethod,
     ContextBuilders::OutputRules,
     # Last on purpose: ties in the renderer's sort are broken by this order, so

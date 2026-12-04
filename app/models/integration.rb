@@ -15,7 +15,7 @@ class Integration < ApplicationRecord
 
   CONNECTABLE_PROVIDERS = %w[github gitlab bitbucket coder slack azure_devops jira linear youtrack].freeze
 
-  enumerize :provider, in: %i[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights aws_oidc],
+  enumerize :provider, in: %i[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights aws_oidc google],
                       predicates: true
   enumerize :status, in: %i[active inactive error], default: :inactive, predicates: true, scope: true
 
@@ -36,6 +36,7 @@ class Integration < ApplicationRecord
   before_destroy :release_deleted_runners, if: :coder?
   has_many :repositories, dependent: :destroy
   has_many :aws_oidc_roles, dependent: :destroy
+  has_many :google_roles, dependent: :destroy
   # Each GitLab repository has a hook in GitLab that would outlive it. Collected
   # before the repositories go, removed once the removal has committed.
   before_destroy :collect_ci_webhook_repositories, prepend: true, if: :gitlab?
@@ -78,8 +79,8 @@ class Integration < ApplicationRecord
   validate :project_belongs_to_same_company, if: -> { project_id.present? }
   validate :azure_devops_connection_is_scoped, if: :azure_devops?
   validate :bitbucket_connection_is_scoped, if: :bitbucket?
-  validate :aws_oidc_connection_is_scoped, if: :aws_oidc?
-  before_validation :assign_aws_oidc_issuer_key, on: :create, if: :aws_oidc?
+  validate :oidc_connection_is_scoped, if: :oidc_issuer?
+  before_validation :assign_oidc_issuer_key, on: :create, if: :oidc_issuer?
   before_validation :record_github_installation_id, if: :github?
   validate :github_installation_held_by_this_company, if: -> { github_installation_id.present? && active? }
 
@@ -300,9 +301,18 @@ class Integration < ApplicationRecord
     settings.to_h["pull_request_merge"] != false
   end
 
-  # ----- AWS OIDC accessors -----
+  # ----- OIDC issuer (AWS OIDC, Google Workspace & Cloud) -----
 
-  def aws_oidc_issuer_key
+  OIDC_ISSUER_PROVIDERS = %w[aws_oidc google].freeze
+
+  # Flow is the OpenID Connect issuer the customer's cloud trusts, one issuer per
+  # integration (docs/design/aws-oidc-integration.md §5.1, docs/design/google-integration.md
+  # decision 4).
+  def oidc_issuer?
+    OIDC_ISSUER_PROVIDERS.include?(provider.to_s)
+  end
+
+  def oidc_issuer_key
     settings&.dig("issuer_key")
   end
 
@@ -426,16 +436,17 @@ class Integration < ApplicationRecord
     deleted.find_each(&:release_integration!)
   end
 
-  # One AWS OIDC integration per project, and never company-wide: its issuer names
-  # one project (docs/design/aws-oidc-integration.md §5.1).
-  def aws_oidc_connection_is_scoped
-    return errors.add(:project, "is required for an AWS integration") if project_id.nil?
+  # One integration of each issuer kind per project, and never company-wide: its issuer
+  # names one project (docs/design/aws-oidc-integration.md §5.1).
+  def oidc_connection_is_scoped
+    label = aws_oidc? ? "AWS (OIDC)" : "Google Workspace & Cloud"
+    return errors.add(:project, "is required for #{label}") if project_id.nil?
 
-    taken = Integration.where(provider: :aws_oidc, project_id: project_id).where.not(id: id).exists?
-    errors.add(:provider, "AWS is already connected for this project") if taken
+    taken = Integration.where(provider: provider, project_id: project_id).where.not(id: id).exists?
+    errors.add(:provider, "#{label} is already connected for this project") if taken
   end
 
-  def assign_aws_oidc_issuer_key
+  def assign_oidc_issuer_key
     self.settings = (settings || {}).merge("issuer_key" => SecureRandom.alphanumeric(32))
   end
 

@@ -25,6 +25,7 @@ import { notifications } from '@mantine/notifications';
 import {
   IconAdjustments,
   IconBrandAws,
+  IconBrandGoogle,
   IconBuildingCommunity,
   IconCheck,
   IconChevronDown,
@@ -75,6 +76,8 @@ import { GithubConnectModal, type GithubProps } from './GithubConnectModal';
 import { GithubProjectsModal } from './GithubProjectsModal';
 import { GitlabGroupModal } from './GitlabGroupModal';
 import { GitlabTrackersModal } from './GitlabTrackersModal';
+import { confirmGoogleDisconnect, connectGoogle, GOOGLE_NAME, type GoogleProps, googleSummary } from './googleActions';
+import { GoogleDialog } from './GoogleDialog';
 import {
   confirmInsightsDisconnect,
   type InsightsProps,
@@ -92,6 +95,7 @@ export type { AwsOidcProps } from './awsOidcActions';
 export type { AzureDevopsProps } from './AzureDevopsConnectModal';
 export type { BitbucketProps } from './BitbucketConnectModal';
 export type { GithubProps } from './GithubConnectModal';
+export type { GoogleProps } from './googleActions';
 export type { InsightsProps } from './insightsActions';
 export type { JiraProps } from './JiraConnectModal';
 export type { LinearProps } from './LinearConnectModal';
@@ -137,6 +141,8 @@ interface IntegrationsContentProps {
   insights?: InsightsProps;
   // Absent on the company page.
   awsOidc?: AwsOidcProps;
+  // Absent on the company page.
+  google?: GoogleProps;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -151,7 +157,8 @@ const PROVIDER_LABELS: Record<string, string> = {
   linear: 'Linear',
   youtrack: 'YouTrack',
   insights: 'Aixle Insights',
-  aws_oidc: 'AWS',
+  aws_oidc: 'AWS (OIDC)',
+  google: GOOGLE_NAME,
 };
 
 const CHAT_PROVIDERS = ['slack', 'teams'];
@@ -215,6 +222,7 @@ export const IntegrationsContent = ({
   teams,
   insights,
   awsOidc,
+  google,
 }: IntegrationsContentProps) => {
   const { canExecute, canManageCompany } = useProjectPermissions();
   const isProjectContext = basePath.includes('projects');
@@ -302,6 +310,13 @@ export const IntegrationsContent = ({
   const awsOidcAvailable = isProjectContext && projectId !== undefined && !!awsOidc?.canManage && !awsOidc.connection;
   const handleConnectAwsOidc = useCallback(() => {
     if (projectId !== undefined) connectAwsOidc(projectId, () => setAwsOidcOpen(true));
+  }, [projectId]);
+
+  // One Google connection per project, as AWS.
+  const [googleOpen, setGoogleOpen] = useState(false);
+  const googleAvailable = isProjectContext && projectId !== undefined && !!google?.canManage && !google.connection;
+  const handleConnectGoogle = useCallback(() => {
+    if (projectId !== undefined) connectGoogle(projectId, () => setGoogleOpen(true));
   }, [projectId]);
 
   // The Atlassian and Linear apps' callbacks land here with the connection still to finish.
@@ -769,7 +784,12 @@ export const IntegrationsContent = ({
                 )}
                 {awsOidcAvailable && (
                   <Menu.Item leftSection={<IconBrandAws size={16} />} onClick={handleConnectAwsOidc}>
-                    AWS
+                    AWS (OIDC)
+                  </Menu.Item>
+                )}
+                {googleAvailable && (
+                  <Menu.Item leftSection={<IconBrandGoogle size={16} />} onClick={handleConnectGoogle}>
+                    {GOOGLE_NAME}
                   </Menu.Item>
                 )}
               </Menu.Dropdown>
@@ -914,7 +934,16 @@ export const IntegrationsContent = ({
                     )}
                     {awsOidcAvailable && (
                       <Button variant="outline" leftSection={<IconBrandAws size={16} />} onClick={handleConnectAwsOidc}>
-                        AWS
+                        AWS (OIDC)
+                      </Button>
+                    )}
+                    {googleAvailable && (
+                      <Button
+                        variant="outline"
+                        leftSection={<IconBrandGoogle size={16} />}
+                        onClick={handleConnectGoogle}
+                      >
+                        {GOOGLE_NAME}
                       </Button>
                     )}
                   </Group>
@@ -963,7 +992,13 @@ export const IntegrationsContent = ({
                             provider={integration.provider}
                             size={18}
                             fallback={
-                              integration.provider === 'aws_oidc' ? <IconBrandAws size={18} /> : <IconLink size={18} />
+                              integration.provider === 'aws_oidc' ? (
+                                <IconBrandAws size={18} />
+                              ) : integration.provider === 'google' ? (
+                                <IconBrandGoogle size={18} />
+                              ) : (
+                                <IconLink size={18} />
+                              )
                             }
                           />
                         </Box>
@@ -1010,6 +1045,11 @@ export const IntegrationsContent = ({
                           {integration.provider === 'aws_oidc' && awsOidc?.connection && (
                             <Text fz={11} c="dimmed" truncate maw={260}>
                               {awsOidcSummary(awsOidc.connection)}
+                            </Text>
+                          )}
+                          {integration.provider === 'google' && google?.connection && (
+                            <Text fz={11} c="dimmed" truncate maw={260}>
+                              {googleSummary(google.connection)}
                             </Text>
                           )}
                           {/* Every Azure project the connection covers, WHOSE identity
@@ -1279,7 +1319,7 @@ export const IntegrationsContent = ({
                         {integration.provider === 'aws_oidc' && awsOidc?.connection && projectId != null && (
                           <>
                             <Button
-                              aria-label="Manage AWS"
+                              aria-label="Manage AWS (OIDC)"
                               size="compact-xs"
                               variant="light"
                               leftSection={<IconSettings size={12} />}
@@ -1290,7 +1330,7 @@ export const IntegrationsContent = ({
                             {awsOidc.canManage && awsOidc.connection.status === 'active' && (
                               <Tooltip label="Disconnect">
                                 <ActionIcon
-                                  aria-label="Disconnect AWS"
+                                  aria-label="Disconnect AWS (OIDC)"
                                   variant="subtle"
                                   size="sm"
                                   onClick={() => confirmAwsOidcDisconnect(projectId)}
@@ -1302,10 +1342,47 @@ export const IntegrationsContent = ({
                             {awsOidc.canManage && awsOidc.connection.status !== 'active' && (
                               <Tooltip label="Reconnect">
                                 <ActionIcon
-                                  aria-label="Reconnect AWS"
+                                  aria-label="Reconnect AWS (OIDC)"
                                   variant="subtle"
                                   size="sm"
                                   onClick={() => connectAwsOidc(projectId)}
+                                >
+                                  <IconPlugConnected size={16} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
+                          </>
+                        )}
+                        {integration.provider === 'google' && google?.connection && projectId != null && (
+                          <>
+                            <Button
+                              aria-label={`Manage ${GOOGLE_NAME}`}
+                              size="compact-xs"
+                              variant="light"
+                              leftSection={<IconSettings size={12} />}
+                              onClick={() => setGoogleOpen(true)}
+                            >
+                              Manage
+                            </Button>
+                            {google.canManage && google.connection.status === 'active' && (
+                              <Tooltip label="Disconnect">
+                                <ActionIcon
+                                  aria-label={`Disconnect ${GOOGLE_NAME}`}
+                                  variant="subtle"
+                                  size="sm"
+                                  onClick={() => confirmGoogleDisconnect(projectId)}
+                                >
+                                  <IconPlugConnectedX size={16} />
+                                </ActionIcon>
+                              </Tooltip>
+                            )}
+                            {google.canManage && google.connection.status !== 'active' && (
+                              <Tooltip label="Reconnect">
+                                <ActionIcon
+                                  aria-label={`Reconnect ${GOOGLE_NAME}`}
+                                  variant="subtle"
+                                  size="sm"
+                                  onClick={() => connectGoogle(projectId)}
                                 >
                                   <IconPlugConnected size={16} />
                                 </ActionIcon>
@@ -1786,6 +1863,10 @@ export const IntegrationsContent = ({
           projectId={projectId}
           awsOidc={awsOidc}
         />
+      )}
+
+      {google && projectId !== undefined && (
+        <GoogleDialog opened={googleOpen} onClose={() => setGoogleOpen(false)} projectId={projectId} google={google} />
       )}
 
       {azureDevops && (

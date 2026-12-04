@@ -13,7 +13,14 @@ import {
 } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 
-import type { AwsOidcRolePicker, ConfigItemPicker, IntegrationPicker, RunnerSummary, Step } from '@/types/generated';
+import type {
+  AwsOidcRolePicker,
+  ConfigItemPicker,
+  GoogleRolePicker,
+  IntegrationPicker,
+  RunnerSummary,
+  Step,
+} from '@/types/generated';
 
 import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker';
 import { ReasoningEffortSelect } from 'shared/components/ReasoningEffortSelect';
@@ -63,6 +70,7 @@ type SessionStep = Pick<
   | 'repositoryIds'
   | 'configItemIds'
   | 'awsOidcRoleIds'
+  | 'googleRoleIds'
   | 'integrationIds'
   | 'trackerIds'
   | 'inputAssetSpecs'
@@ -212,6 +220,8 @@ interface SessionEditorPanelProps {
   configItems: ConfigItemPicker[];
   /** The picker shows only when the project has roles to offer. */
   awsOidcRoles?: AwsOidcRolePicker[];
+  /** The picker shows only when the project has roles to offer. */
+  googleRoles?: GoogleRolePicker[];
   /** The picker shows only when the project has integrations to offer. */
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
@@ -246,6 +256,7 @@ export function SessionEditorPanel({
   repositories,
   configItems,
   awsOidcRoles = [],
+  googleRoles = [],
   integrations = [],
   trackers = [],
   agentModels = [],
@@ -608,6 +619,26 @@ export function SessionEditorPanel({
               searchable
               placeholder="None added"
               aria-label="AWS roles"
+              styles={{
+                input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
+              }}
+            />
+          </div>
+        )}
+
+        {googleRoles.length > 0 && (
+          <div className={classes.resGroup}>
+            <div className={classes.resType}>
+              Google roles <span className={classes.resTypeSub}>— Google accounts this session can get tokens for</span>
+            </div>
+            <MultiSelect
+              data={googleRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountEmail})` }))}
+              value={toStringArr(step.googleRoleIds ?? [])}
+              onChange={(v) => onFieldChange('googleRoleIds', toNumberArr(v))}
+              disabled={readOnly}
+              searchable
+              placeholder="None added"
+              aria-label="Google roles"
               styles={{
                 input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
               }}

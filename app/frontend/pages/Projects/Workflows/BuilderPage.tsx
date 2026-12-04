@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type {
   AwsOidcRolePicker,
   ConfigItemPicker,
+  GoogleRolePicker,
   IntegrationPicker,
   MCPServerPicker,
   Picker,
@@ -77,6 +78,8 @@ interface Props {
   configItems?: ConfigItemPicker[];
   /** Roles of the project's AWS integration; empty without one. */
   awsOidcRoles?: AwsOidcRolePicker[];
+  /** Roles of the project's Google Workspace & Cloud integration; empty without one. */
+  googleRoles?: GoogleRolePicker[];
   /** Coder, Slack and Teams integrations a workflow or a step can attach. */
   integrations?: IntegrationPicker[];
   agentModels?: AgentModelsEntry[];
@@ -121,6 +124,7 @@ const BuilderPage = () => {
     repositories: rawRepositories,
     configItems: rawConfigItems,
     awsOidcRoles: rawAwsOidcRoles,
+    googleRoles: rawGoogleRoles,
     integrations: rawIntegrations,
     agentModels: rawAgentModels,
     runners: rawRunners,
@@ -149,6 +153,7 @@ const BuilderPage = () => {
   const configItems = useMemo(() => rawConfigItems ?? [], [rawConfigItems]);
   const repositories = rawRepositories ?? [];
   const awsOidcRoles = rawAwsOidcRoles ?? [];
+  const googleRoles = rawGoogleRoles ?? [];
   const integrations = rawIntegrations ?? [];
   const agentModels = rawAgentModels ?? [];
   const runners = rawRunners ?? [];
@@ -701,6 +706,7 @@ const BuilderPage = () => {
                       repositories={repositories}
                       configItems={configItems}
                       awsOidcRoles={awsOidcRoles}
+                      googleRoles={googleRoles}
                       integrations={integrations}
                       trackers={trackers ?? []}
                       agentModels={agentModels}
@@ -773,6 +779,7 @@ const BuilderPage = () => {
               repositories={repositories}
               configItems={configItems}
               awsOidcRoles={awsOidcRoles}
+              googleRoles={googleRoles}
               integrations={integrations}
               trackers={trackers ?? []}
               runners={runners}

@@ -344,6 +344,23 @@ class WorkflowDuplicatorTest < ActiveSupport::TestCase
     assert(duplicator.summary[:needs_setup].any? { |m| m.match?(/AWS roles are not copied.*prod-diag/) })
   end
 
+  test "Google roles stay on a copy inside the project and are dropped and reported in another" do
+    integration = create(:integration, :google, company: @company, project: @source_project)
+    role = create(:google_role, name: "reports", integration: integration)
+    @step1.update!(google_role_ids: [ role.id ])
+    @source.merge_config!("base_google_role_ids" => [ role.id ])
+
+    inside = WorkflowDuplicator.new(@source, target_scope: @source_project).duplicate!
+    assert_equal [ role.id ], inside.base_google_role_ids
+    assert_equal [ role.id ], inside.steps.not_deleted.find_by!(name: "First").google_role_ids
+
+    duplicator = WorkflowDuplicator.new(@source, target_scope: @project)
+    elsewhere = duplicator.duplicate!
+    assert_empty elsewhere.base_google_role_ids
+    assert_empty elsewhere.steps.not_deleted.find_by!(name: "First").google_role_ids
+    assert(duplicator.summary[:needs_setup].any? { |m| m.match?(/Google roles are not copied.*reports/) })
+  end
+
   private
 
   def attach_aws_oidc_role

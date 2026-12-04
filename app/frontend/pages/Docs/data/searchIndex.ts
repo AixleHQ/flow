@@ -290,9 +290,15 @@ export const SEARCH_INDEX: SearchResult[] = [
   },
   {
     slug: 'aws',
-    title: 'AWS',
+    title: 'AWS (OIDC)',
     section: 'User guide',
     desc: 'Let workflow steps assume an IAM role in your AWS account with no access key: a walkthrough from connecting to a first run (console, CLI and Terraform), the trust and permission policies, Verify, what a step sees, subjects and troubleshooting.',
+  },
+  {
+    slug: 'google',
+    title: 'Google Workspace & Cloud',
+    section: 'User guide',
+    desc: 'Let workflow steps call Google APIs as your service account with no key: which kind of account to use for which task, a walkthrough from connecting to a first run (Workload Identity pool, provider, binding), scopes, Verify, what a step sees, subjects and troubleshooting.',
   },
   {
     slug: 'configuration',

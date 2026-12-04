@@ -7,6 +7,7 @@ import type { GithubProps } from 'shared/resources/integrations/GithubConnectMod
 import {
   type AwsOidcProps,
   type BitbucketProps,
+  type GoogleProps,
   type InsightsProps,
   IntegrationsContent,
   type SlackProps,
@@ -33,6 +34,7 @@ interface Props {
   teams?: TeamsProps;
   insights?: InsightsProps;
   awsOidc?: AwsOidcProps;
+  google?: GoogleProps;
 }
 
 const IntegrationsPage = () => {
@@ -50,6 +52,7 @@ const IntegrationsPage = () => {
     teams,
     insights,
     awsOidc,
+    google,
   } = usePage<{
     props: Props;
   }>().props as unknown as Props;
@@ -73,6 +76,7 @@ const IntegrationsPage = () => {
         teams={teams}
         insights={insights}
         awsOidc={awsOidc}
+        google={google}
       />
     </>
   );

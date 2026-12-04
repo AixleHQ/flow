@@ -48,8 +48,8 @@ principal goes from that IAM user to the OIDC provider, and the user is deleted.
    provider key, the code (`AwsOidc::`), the tables and the `/oidc/` issuer path keep
    the mechanism's name. The proposal put it behind an `aws_oidc` feature flag; it shipped without one
    (decided 2026-11-25, after the staging check in §12): nothing changes for a
-   project until someone connects it. With the Google integration it becomes "AWS (OIDC)"
-   (decided 2026-11-27, [google-integration.md](./google-integration.md) §2).
+   project until someone connects it. With the Google integration it became "AWS (OIDC)"
+   (decided 2026-11-27, shipped with the Google build, [google-integration.md](./google-integration.md) §2).
 3. **One issuer per integration.** `https://<host>/oidc/<issuer_key>`, a random key
    generated on connect, the way EKS gives each cluster its own issuer. The IAM
    OIDC provider in the customer's account is then bound to this one project's
@@ -285,6 +285,10 @@ Each role becomes a named profile:
 credential_process = aixle-aws-creds --role prod-diag
 region = eu-west-1
 ```
+
+Since the Google build the profile names `/workspace/.aixle/bin/aixle-aws-creds`, which the
+platform writes into the container when the step starts, so a runner's older image works
+too ([google-integration.md](./google-integration.md) §6.5).
 
 - **One writer.** `ClaudeCodeAdapter#aws_config_file` already writes the whole file
   for Bedrock. Two writers would overwrite each other, so the file is composed in one

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildAssetPicker } from 'test/factories/assetPicker';
 import { buildAwsOidcRolePicker } from 'test/factories/awsOidc';
+import { buildGoogleRolePicker } from 'test/factories/google';
 import { buildIntegrationPicker } from 'test/factories/integrationPicker';
 import { buildRunnerSummary } from 'test/factories/runner';
 import { answerFetch, jsonResponse } from 'test/fetchStub';
@@ -109,6 +110,7 @@ const CONFIG_FIELDS: Record<string, string> = {
   base_repository_ids: 'baseRepositoryIds',
   base_config_item_ids: 'baseConfigItemIds',
   base_aws_oidc_role_ids: 'baseAwsOidcRoleIds',
+  base_google_role_ids: 'baseGoogleRoleIds',
   base_integration_ids: 'baseIntegrationIds',
   base_tracker_ids: 'baseTrackerIds',
 };
@@ -475,6 +477,29 @@ describe('Projects/Workflows/BuilderPage', () => {
     const aggregate = await save(bodies);
 
     expect(aggregate.steps[0].awsOidcRoleIds).toEqual([31]);
+  });
+
+  it('offers Google roles on a session only when the project has some, and sends the picked one on Save', async () => {
+    const { unmount } = renderAuthedPage(<BuilderPage />, { props: projectProps() });
+    expect(screen.getByRole('combobox', { name: /secrets and variables/i })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Google roles' })).not.toBeInTheDocument();
+    unmount();
+
+    const { bodies } = answerSave();
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({
+        steps: [makeStep({ id: 1, name: 'Draft spec', position: 1 })],
+        googleRoles: [buildGoogleRolePicker({ id: 51, name: 'reports' })],
+      }),
+    });
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Google roles' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'reports (reports-agent@acme-flow.iam.gserviceaccount.com)' }),
+    );
+    const aggregate = await save(bodies);
+
+    expect(aggregate.steps[0].googleRoleIds).toEqual([51]);
   });
 
   it('offers integrations on a session only when the project has some, and sends the picked one on Save', async () => {
@@ -1012,6 +1037,23 @@ describe('Projects/Workflows/BuilderPage', () => {
     const aggregate = await save(bodies);
 
     expect(aggregate.config.base_aws_oidc_role_ids).toEqual([31]);
+  });
+
+  it('a base Google role is sent in base_google_role_ids on Save, with "inherit all" on', async () => {
+    const workflow = makeWorkflow({ inheritAllProjectResources: true });
+    const { bodies } = answerSave(workflow);
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({ workflow, googleRoles: [buildGoogleRolePicker({ id: 51, name: 'reports' })] }),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Base Resources/ }));
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Google roles' }));
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'reports (reports-agent@acme-flow.iam.gserviceaccount.com)' }),
+    );
+    const aggregate = await save(bodies);
+
+    expect(aggregate.config.base_google_role_ids).toEqual([51]);
   });
 
   // "Inherit all" never attaches an integration, so its picker stays usable while it is on.

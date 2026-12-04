@@ -120,6 +120,11 @@ RUN chmod 0755 /usr/local/bin/gh
 COPY cloud/aixle-aws-creds /usr/local/bin/aixle-aws-creds
 RUN chmod 0755 /usr/local/bin/aixle-aws-creds
 
+# Google access token helper for a workflow step's Google roles. The platform also writes
+# it into the container at session start, for images older than the platform.
+COPY cloud/aixle-google-token /usr/local/bin/aixle-google-token
+RUN chmod 0755 /usr/local/bin/aixle-google-token
+
 # -----------------------------------------------------------------------------
 # MITM proxy for request/response logging
 # -----------------------------------------------------------------------------

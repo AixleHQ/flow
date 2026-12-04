@@ -28,6 +28,7 @@ class WorkflowDuplicator
       @not_copied = {
         config_items: [],   # config_item:NAME refs the workflow relies on
         aws_oidc_roles: [], # names of the source project's AWS roles the copy dropped
+        google_roles: [],   # names of the source project's Google roles the copy dropped
         gated_tools: [],    # copied tools hidden until an integration is connected
         assets: false,      # assets intentionally not copied
         repositories: false, # repositories intentionally not copied
@@ -80,6 +81,17 @@ class WorkflowDuplicator
       []
     end
 
+    # As AWS roles: a role names one customer's service account, never matched by name.
+    def map_google_role_ids(ids)
+      return [] if ids.blank?
+      return ids if within_source_project?
+
+      if @source.scope_type == "Project"
+        @not_copied[:google_roles].concat(GoogleRole.for_project(@source.scope).where(id: ids).pluck(:name))
+      end
+      []
+    end
+
     # An attached integration is access to one account of one project's company, so, like an
     # AWS role, it stays only on a copy inside the same project. Another project attaches its own.
     def map_integration_ids(ids)
@@ -112,6 +124,12 @@ class WorkflowDuplicator
       if @not_copied[:aws_oidc_roles].any?
         names = @not_copied[:aws_oidc_roles].uniq.sort.join(", ")
         messages << "AWS roles are not copied — attach this project's AWS roles where the copy needs them: #{names}."
+      end
+
+      if @not_copied[:google_roles].any?
+        names = @not_copied[:google_roles].uniq.sort.join(", ")
+        messages << "Google roles are not copied — attach this project's Google roles where the copy needs them: " \
+                    "#{names}."
       end
 
       if @not_copied[:gated_tools].any?
