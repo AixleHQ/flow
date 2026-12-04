@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_045136) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_155558) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -857,6 +857,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_045136) do
     t.bigint "workflow_run_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "delivery_report", default: {}, null: false
     t.index ["board_task_id"], name: "index_email_messages_on_board_task_id"
     t.index ["created_at"], name: "index_email_messages_on_created_at"
     t.index ["email_inbox_id", "created_at"], name: "index_email_messages_on_email_inbox_id_and_created_at"
@@ -912,6 +913,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_045136) do
     t.index ["company_id"], name: "index_feature_flag_overrides_on_company_id"
     t.index ["created_by_id"], name: "index_feature_flag_overrides_on_created_by_id"
     t.index ["feature_flag_id", "company_id"], name: "index_feature_flag_overrides_on_feature_flag_id_and_company_id", unique: true
+  end
+
+  create_table "feature_flag_project_overrides", force: :cascade do |t|
+    t.bigint "feature_flag_id", null: false
+    t.bigint "project_id", null: false
+    t.boolean "enabled", null: false
+    t.text "reason", null: false
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["feature_flag_id", "project_id"], name: "idx_ff_project_overrides_flag_project", unique: true
+    t.index ["created_by_id"], name: "index_feature_flag_project_overrides_on_created_by_id"
+    t.index ["project_id"], name: "index_feature_flag_project_overrides_on_project_id"
   end
 
   create_table "feature_flags", force: :cascade do |t|
@@ -2784,6 +2798,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_045136) do
   add_foreign_key "feature_flag_overrides", "companies", on_delete: :cascade
   add_foreign_key "feature_flag_overrides", "feature_flags", on_delete: :cascade
   add_foreign_key "feature_flag_overrides", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "feature_flag_project_overrides", "feature_flags", on_delete: :cascade
+  add_foreign_key "feature_flag_project_overrides", "projects", on_delete: :cascade
+  add_foreign_key "feature_flag_project_overrides", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "feature_flags", "users", column: "updated_by_id", on_delete: :nullify
   add_foreign_key "feedback_attachments", "feedback_submissions", on_delete: :cascade
   add_foreign_key "feedback_submissions", "companies", on_delete: :cascade

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module FeatureFlags
-  # One resolved flag: the value, the layer that decided it (:env, :company,
+  # One resolved flag: the value, the layer that decided it (:env, :project, :company,
   # :global, :default, or :unknown for an undeclared key in production), and
   # the variable that locks it, or FEATURE_<KEY> when none does.
   Resolution = Data.define(:key, :value, :source, :env_var) do

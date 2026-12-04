@@ -61,7 +61,7 @@ module EmailTriggers
         in_reply_to: parsed.in_reply_to, from_address: parsed.from_address, from_name: parsed.from_name,
         to_addresses: parsed.to_addresses, cc_addresses: parsed.cc_addresses, subject: parsed.subject,
         text: parsed.text, authenticated: authenticated, verdicts: verdicts, raw_location: @raw_location,
-        attachments: parsed.attachments.map(&:journal),
+        attachments: parsed.attachments.map(&:journal), delivery_report: parsed.delivery_report,
         ses_message_id: @ses_message_id, status: reason ? "dropped" : "accepted", drop_reason: reason
       )
       unless reason

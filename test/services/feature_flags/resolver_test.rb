@@ -78,6 +78,58 @@ class FeatureFlags::ResolverTest < ActiveSupport::TestCase
     assert_equal :global, resolution.source
   end
 
+  PROJECT_REGISTRY = FeatureFlags::Registry.new(
+    { "board_ai_summary" => { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
+                              "scope" => "project", "default" => false, "remove_by" => Date.new(2027, 1, 31) } },
+    source: "test registry"
+  )
+
+  def project_resolver(env: {}, flag: {})
+    FeatureFlags::Resolver.new(registry: PROJECT_REGISTRY, env: FeatureFlags::EnvSource.new(env, registry: PROJECT_REGISTRY),
+                               snapshot: { board_ai_summary: flag })
+  end
+
+  def project(id, company_id) = Project.new(id: id, company_id: company_id)
+
+  test "a project override beats its company's override, on or off" do
+    on = project_resolver(flag: { global: false, overrides: { 7 => false }, project_overrides: { 70 => true } })
+    off = project_resolver(flag: { global: true, overrides: { 7 => true }, project_overrides: { 70 => false } })
+
+    assert_equal [ true, :project ], on.resolve(:board_ai_summary, project: project(70, 7)).then { |r| [ r.value, r.source ] }
+    assert_equal [ false, :project ], off.resolve(:board_ai_summary, project: project(70, 7)).then { |r| [ r.value, r.source ] }
+  end
+
+  test "a project without an override gets its company's override, then the global value, then the default" do
+    flag = { global: true, overrides: { 7 => false }, project_overrides: { 70 => true } }
+
+    assert_equal [ false, :company ], project_resolver(flag: flag).resolve(:board_ai_summary, project: project(71, 7))
+                                                                  .then { |r| [ r.value, r.source ] }
+    assert_equal [ true, :global ], project_resolver(flag: flag).resolve(:board_ai_summary, project: project(81, 8))
+                                                                .then { |r| [ r.value, r.source ] }
+    assert_equal [ false, :default ], project_resolver.resolve(:board_ai_summary, project: project(81, 8))
+                                                      .then { |r| [ r.value, r.source ] }
+  end
+
+  test "ENV beats a project override" do
+    resolver = project_resolver(env: { "FEATURE_BOARD_AI_SUMMARY" => "off" }, flag: { project_overrides: { 70 => true } })
+
+    assert_equal [ false, :env ], resolver.resolve(:board_ai_summary, project: project(70, 7)).then { |r| [ r.value, r.source ] }
+  end
+
+  test "no project skips the project layer, and company: still reads the company layer" do
+    resolver = project_resolver(flag: { global: false, overrides: { 7 => true }, project_overrides: { 70 => false } })
+
+    assert_equal [ true, :company ], resolver.resolve(:board_ai_summary, company: company(7), project: nil)
+                                             .then { |r| [ r.value, r.source ] }
+    assert_equal [ false, :global ], resolver.resolve(:board_ai_summary, project: nil).then { |r| [ r.value, r.source ] }
+  end
+
+  test "a project-scoped flag without project: raises, and other scopes refuse project:" do
+    assert_raises(ArgumentError) { project_resolver.resolve(:board_ai_summary, company: company(7)) }
+    assert_raises(ArgumentError) { resolver.resolve(:board_ai_summary, company: nil, project: nil) }
+    assert_raises(ArgumentError) { resolver.resolve(:coder_reap, project: nil) }
+  end
+
   test "a global flag refuses company:" do
     error = assert_raises(ArgumentError) { resolver.resolve(:coder_reap, company: company(7)) }
     assert_match "global", error.message

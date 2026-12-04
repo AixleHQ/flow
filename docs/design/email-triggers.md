@@ -284,8 +284,9 @@ the deployment to an outside party, so it gets the same masking as a stored log.
 Headers: `From: "<sender name>" <inbox address>`, `Subject: Re: <subject>` (no
 second `Re:`), a new `Message-ID` on the inbound domain, `In-Reply-To`,
 `References`, `Auto-Submitted: auto-replied` (out-of-office robots then stay
-quiet), and `X-SES-CONFIGURATION-SET`. The reply is stored as an outbound
-`email_messages` row. The tool returns its `message_id`.
+quiet), and `X-SES-CONFIGURATION-SET` with `X-SES-MESSAGE-TAGS: flow_reply=<token>`
+(§8.4). The reply is stored as an outbound `email_messages` row. The tool returns
+its `message_id`.
 
 ### 8.2 `email_read_thread`
 
@@ -304,9 +305,15 @@ agent the mail failed.
 ### 8.4 Bounces, complaints and the breakers
 
 The `us-east-2` configuration set publishes bounce, complaint and delivery events
-to SNS, which delivers into the same SQS queue. The drain matches them to outbound
-`email_messages` by the SES message id and records the status, shown under Recent
-emails.
+to SNS, which delivers into the same SQS queue. SES replaces the `Message-ID` a
+reply is sent with (`<SES message id>@us-east-2.amazonses.com`), so the drain
+matches an event to its outbound `email_messages` row by the `flow_reply` message
+tag, records the SES message id, and records the status and each recipient's
+outcome (`delivery_report`), shown under Recent emails. A recipient keeps the worst
+outcome reported for it: a forwarder that accepts a reply and fails it later sends
+a delivery event and then a bounce. A bounce because the address is already on the
+suppression list (`OnAccountSuppressionList`) is named on the reply but leaves its
+status alone: SES leaves it out of its bounce rate, and so do the breakers.
 
 Two app-side breakers stop `email_reply`. The thresholds sit below SES's review
 thresholds (5% bounces, 0.1% complaints):
@@ -386,6 +393,7 @@ gains `email`.
 | `from_address`, `to`, `cc`, `subject`, `text` | `text` capped at 256 KB |
 | `authenticated`, `verdicts` (jsonb) | SES or trusted-header verdicts |
 | `status`, `drop_reason` | in: `accepted` / `dropped`; out: `sent` / `delivered` / `bounced` / `complained` |
+| `delivery_report` (jsonb) | out: each recipient's outcome from SES events; in: each recipient a bounce report failed. `{ address => { status, detail } }`, status `delivered` / `suppressed` / `bounced` / `complained` |
 | `raw_key` | S3 key or Shrine id of the raw message |
 | `ses_message_id`, `trigger_event_id`, `board_task_id`, `workflow_run_id` | links for the journal |
 | `created_at` | indexed with `email_inbox_id` for the journal and the limits |
@@ -595,4 +603,29 @@ After the production check of 2026-12-03:
   run**, **Filtered out**, **Not started**. Before, all four read "Accepted".
 - **The event lists `attachments`** with each file's `name`, `size` and
   `content_type`, beside `attachment_names`.
+
+After the production check of 2026-12-04:
+
+- **Replies are matched to their SES events by a message tag.** SES rewrites the
+  `Message-ID` of what it sends, and its events report SES's own id, so the first
+  build, which looked replies up by the `Message-ID` Flow had set, matched no event:
+  every reply stayed `sent` and no breaker could open. A reply now carries
+  `X-SES-MESSAGE-TAGS: flow_reply=<token>` (only with a configuration set, since
+  another SMTP server would pass the header on), and the event finds it by
+  `mail.tags.flow_reply`.
+- **Each recipient's outcome is kept** in `delivery_report`, with the receiving
+  server's diagnostic for a bounce. Recent emails marks a reply **Bounced** when any
+  recipient failed and lists the failed ones, and shows the reply's CC.
+- **SES forwards each bounce to the reply's `From`, the trigger's own address**
+  (feedback forwarding). It is still dropped as `automatic`, but the receiver reads
+  its `message/delivery-status` part into `delivery_report`, and Recent emails shows
+  it as **Bounce report** with the failed recipients and, through its
+  `In-Reply-To` (the SES message id), the reply's run and card.
+- **A receiving domain that forwards can bounce a reply it accepted.** In the check,
+  a Google Workspace domain delivered replies and also passed a copy to a Microsoft
+  365 tenant without the mailbox, which answered `550 5.1.10 RecipientNotFound` to
+  the envelope sender. SES counted that as a hard bounce and suppressed the address,
+  so the next reply to it was never sent. Only the receiving domain can fix that;
+  the address then has to come off the us-east-2 suppression list
+  (`aws sesv2 delete-suppressed-destination --region us-east-2`).
 

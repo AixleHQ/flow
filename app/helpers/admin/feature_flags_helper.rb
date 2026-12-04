@@ -2,7 +2,7 @@
 
 module Admin
   module FeatureFlagsHelper
-    SOURCE_LABELS = { env: "ENV", company: "company override", global: "global value", default: "declared default",
+    SOURCE_LABELS = { env: "ENV", project: "project override", company: "company override", global: "global value", default: "declared default",
                       unknown: "undeclared" }.freeze
 
     def feature_flag_value(value)

@@ -127,20 +127,29 @@ const OUTCOME_LABELS: Record<TriggerEmailOutcome, string> = {
 
 const FAILED_STATUSES = ['bounced', 'complained'];
 
+// The recipients a reply did not reach, or a bounce report names.
+export const failedRecipients = (email: TriggerEmail) =>
+  email.recipients.filter((recipient) => recipient.status !== 'delivered');
+
 const humanize = (value: string) => {
   const words = value.replace(/_/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
 export function emailOutcome(email: TriggerEmail): { label: string; failed: boolean } {
+  const failures = failedRecipients(email);
+  if (email.drop_reason === 'automatic' && failures.length > 0) return { label: 'Bounce report', failed: true };
   if (email.drop_reason) {
     return { label: DROP_REASON_LABELS[email.drop_reason] ?? humanize(email.drop_reason), failed: true };
   }
   if (email.outcome) {
     return { label: OUTCOME_LABELS[email.outcome], failed: email.outcome === 'not_started' };
   }
+  // An address on the suppression list is refused without changing the reply's
+  // status, so the recipients decide too.
+  const status = FAILED_STATUSES.includes(email.status) || failures.length === 0 ? email.status : 'bounced';
   return {
-    label: STATUS_LABELS[email.status] ?? humanize(email.status),
-    failed: FAILED_STATUSES.includes(email.status),
+    label: STATUS_LABELS[status] ?? humanize(status),
+    failed: FAILED_STATUSES.includes(status),
   };
 }

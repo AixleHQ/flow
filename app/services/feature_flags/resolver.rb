@@ -5,10 +5,14 @@ module FeatureFlags
   # values (FeatureFlag.load_snapshot), with no I/O: the first layer that is set
   # wins, in the order
   #
-  #   ENV > company override > global admin value > declared default
+  #   ENV > project override > company override > global admin value > declared default
   #
-  # A company-scoped flag needs `company:` (nil is legal and skips the override
-  # step); a global flag refuses one. An undeclared key raises UnknownFlag.
+  # A company-scoped flag needs `company:` (nil is legal and skips the company
+  # layer). A project-scoped flag needs `project:` (nil is legal and skips the
+  # project layer) and also reads company overrides: `company:` defaults to the
+  # project's company (an explicit `company:` wins), and a company-level read
+  # passes `company:` with `project: nil`. A global flag refuses both. An undeclared key raises
+  # UnknownFlag.
   class Resolver
     def initialize(registry:, env:, snapshot:)
       @registry = registry
@@ -16,30 +20,52 @@ module FeatureFlags
       @snapshot = snapshot
     end
 
-    def resolve(key, company: UNSET)
+    def resolve(key, company: UNSET, project: UNSET)
       definition = @registry.fetch(key)
-      check_company_argument!(definition, company)
+      check_arguments!(definition, company, project)
 
-      source, value = layers(definition, company).find { |_, layer_value| !layer_value.nil? }
+      source, value = layers(definition, company, project).find { |_, layer_value| !layer_value.nil? }
       Resolution.new(key: definition.key, value: value, source: source,
                      env_var: @env.variable_for(definition.key) || definition.env_var)
     end
 
     private
 
-    def check_company_argument!(definition, company)
-      if definition.company_scoped? && company.equal?(UNSET)
+    def check_arguments!(definition, company, project)
+      if definition.project_scoped?
+        check_project_argument!(definition, project)
+      elsif definition.takes_company_overrides? && company.equal?(UNSET)
         raise ArgumentError, "feature flag #{definition.key} is company-scoped: pass company: " \
                              "(nil when there is no company context)"
       elsif definition.global? && !company.equal?(UNSET)
         raise ArgumentError, "feature flag #{definition.key} is global: do not pass company:"
       end
+      return if definition.project_scoped? || project.equal?(UNSET)
+
+      raise ArgumentError, "feature flag #{definition.key} is #{definition.scope}-scoped: do not pass project:"
     end
 
-    def layers(definition, company)
+    def check_project_argument!(definition, project)
+      if project.equal?(UNSET)
+        raise ArgumentError, "feature flag #{definition.key} is project-scoped: pass project: " \
+                             "(nil when there is no project context)"
+      end
+    end
+
+    def layers(definition, company, project)
       values = @snapshot.fetch(definition.key, {})
-      override = values.dig(:overrides, company.id) if definition.company_scoped? && !company.nil?
-      { env: @env.value_for(definition.key), company: override, global: values[:global], default: definition.default }
+      company_id = company_id_for(definition, company, project)
+      project_override = values.dig(:project_overrides, project.id) if definition.project_scoped? && !project.nil?
+      company_override = values.dig(:overrides, company_id) unless company_id.nil?
+      { env: @env.value_for(definition.key), project: project_override, company: company_override,
+        global: values[:global], default: definition.default }
+    end
+
+    def company_id_for(definition, company, project)
+      return unless definition.takes_company_overrides?
+      return company&.id unless company.equal?(UNSET)
+
+      project&.company_id
     end
   end
 end

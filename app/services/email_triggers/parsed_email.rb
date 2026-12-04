@@ -9,6 +9,8 @@ module EmailTriggers
     end
 
     AUTOMATIC_PRECEDENCE = %w[bulk junk list].freeze
+    # How SES words a refusal to send to an address on its suppression list.
+    SES_SUPPRESSION_NOTICE = "is on the suppression list"
 
     attr_reader :mail
 
@@ -87,7 +89,41 @@ module EmailTriggers
       mail.header[name]&.value
     end
 
+    # A bounce report (RFC 3464): each recipient it failed, in the same shape
+    # as a reply's delivery report (DeliveryEvents#recipients). Empty for any
+    # other email.
+    def delivery_report
+      @delivery_report ||= begin
+        part = mail.all_parts.find { |candidate| candidate.mime_type == "message/delivery-status" }
+        part ? failed_recipients(part.body.decoded) : {}
+      end
+    end
+
     private
+
+    # The report is one block of fields about the message, then one per recipient.
+    def failed_recipients(status)
+      utf8(status).split(/\r?\n\s*\r?\n/).drop(1).each_with_object({}) do |block, failed|
+        fields = Mail::Header.new(block)
+        next unless fields["Action"]&.value.to_s.strip.casecmp?("failed")
+
+        address = fields["Final-Recipient"]&.value.to_s.split(";", 2).last.to_s.strip.downcase
+        next if address.blank?
+
+        failed[address] = recipient_failure(fields)
+      end
+    rescue StandardError
+      {}
+    end
+
+    def recipient_failure(fields)
+      detail = DeliveryEvents.diagnostic(fields["Diagnostic-Code"]&.value) || fields["Status"]&.value.to_s.strip.presence
+      if detail.to_s.include?(SES_SUPPRESSION_NOTICE)
+        { "status" => "suppressed", "detail" => DeliveryEvents::SUPPRESSED_DETAIL }
+      else
+        { "status" => "bounced", "detail" => detail }.compact
+      end
+    end
 
     def sender
       @sender ||= Array(mail[:from]&.addrs).first
