@@ -948,7 +948,7 @@ every project. Two layers fix it.
   needs the admin. Both connect paths run under a company lock and are idempotent: a double-submit of one
   scope reconnects or returns the install already there instead of stacking a second, so no unique index on
   scope is needed.
-- **Amended 2026-12-04 (PR_NUMBER): the project names the Teams organization.** As first built, the Teams
+- **Amended 2026-12-04 (#1005): the project names the Teams organization.** As first built, the Teams
   reuse took the company's approval only when the company had approved exactly one tenant. A company with two
   was asked for the admin again on every new project, and a project of a one-tenant company could never add
   a second organization. The connect dialog now asks a project connection for its Microsoft 365
