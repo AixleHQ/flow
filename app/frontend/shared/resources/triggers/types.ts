@@ -68,17 +68,28 @@ export interface EmailInbox {
 
 export type TriggerEmailOutcome = 'started' | 'joined' | 'filtered' | 'not_started';
 
+// How one recipient of a reply fared, from the mail service's events; for a
+// bounce report, each recipient it says failed.
+export interface TriggerEmailRecipient {
+  address: string;
+  status: 'delivered' | 'suppressed' | 'bounced' | 'complained';
+  // The receiving server's reason, e.g. "550 5.1.10 RecipientNotFound".
+  detail: string | null;
+}
+
 // One message that reached an email trigger's address, or a reply sent from it.
 export interface TriggerEmail {
   id: number;
   direction: 'in' | 'out';
   from: string;
   to: string[];
+  cc: string[];
   subject: string | null;
   status: string;
   drop_reason: string | null;
   // What an accepted email led to; null for one dropped or sent.
   outcome: TriggerEmailOutcome | null;
+  recipients: TriggerEmailRecipient[];
   created_at: string;
   workflow_run_id: number | null;
   board_task_number: number | null;

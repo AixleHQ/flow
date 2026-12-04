@@ -32,6 +32,7 @@ class Web::Company::Projects::CloudAccessControllerTest < ActionDispatch::Integr
     integration = create(:integration, :cloud_access, company: @company, project: @project)
     aws_role = create(:aws_oidc_role, integration: integration)
     google_role = create(:google_role, integration: integration)
+    azure_role = create(:azure_role, integration: integration)
     key = integration.oidc_issuer_key
 
     delete disconnect_company_project_cloud_access_path(@project)
@@ -42,6 +43,7 @@ class Web::Company::Projects::CloudAccessControllerTest < ActionDispatch::Integr
     assert_equal key, integration.oidc_issuer_key
     assert AwsOidcRole.exists?(aws_role.id)
     assert GoogleRole.exists?(google_role.id)
+    assert AzureRole.exists?(azure_role.id)
   end
 
   test "the integrations page carries one issuer, each cloud's setup and roles, and no secret" do
@@ -49,6 +51,7 @@ class Web::Company::Projects::CloudAccessControllerTest < ActionDispatch::Integr
     integration = create(:integration, :cloud_access, company: @company, project: @project)
     aws_role = create(:aws_oidc_role, integration: integration)
     google_role = create(:google_role, integration: integration)
+    azure_role = create(:azure_role, integration: integration, name: "ops")
 
     Bullet.enable = false
     get company_project_integrations_path(@project)
@@ -69,6 +72,12 @@ class Web::Company::Projects::CloudAccessControllerTest < ActionDispatch::Integr
     assert_equal GoogleAccess::Token::ATTRIBUTE_MAPPING, google[:attributeMapping]
     assert_equal [ google_role.name ], google[:roles].map { |r| r[:name] }
     assert_equal google_role.service_account_email, google[:roles].first[:accountEmail]
+
+    azure = connection[:azure]
+    assert_equal issuer, azure[:issuerUrl]
+    assert_equal "api://AzureADTokenExchange", azure[:audience]
+    assert_equal [ [ "ops", azure_role.client_id, "azure-role:#{azure_role.id}" ] ],
+                 azure[:roles].map { |r| [ r[:name], r[:clientId], r[:subject] ] }
 
     assert_no_match(/private|secret/i, connection.to_json)
   ensure

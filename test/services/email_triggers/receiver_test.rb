@@ -113,6 +113,23 @@ class EmailTriggers::ReceiverTest < ActiveSupport::TestCase
     assert_equal 0, TriggerEvent.count
   end
 
+  test "a bounce report is dropped as automatic, with each recipient it failed and why" do
+    WorkflowService.expects(:enqueue).never
+    raw = bounce_report(to: @inbox.address, in_reply_to: "ses-1@us-east-2.amazonses.com", recipients: {
+                          "Cy@example.org" => [ "failed", "smtp;550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient not found" ],
+                          "dee@example.org" => [ "failed", "Amazon SES did not send the message to this address because " \
+                                                           "it is on the suppression list for your account." ],
+                          "ada@example.com" => [ "relayed", "smtp;250 2.0.0 OK" ]
+                        })
+
+    message = receive_email(raw, recipients: @inbox.address).sole
+
+    assert_equal [ "dropped", "automatic", "ses-1@us-east-2.amazonses.com" ], message.values_at(:status, :drop_reason, :in_reply_to)
+    assert_equal({ "cy@example.org" => { "status" => "bounced", "detail" => "550 5.1.10 RESOLVER.ADR.RecipientNotFound; Recipient not found" },
+                   "dee@example.org" => { "status" => "suppressed", "detail" => EmailTriggers::DeliveryEvents::SUPPRESSED_DETAIL } },
+                 message.delivery_report)
+  end
+
   test "an address whose triggers are all off only records what arrives" do
     @binding.update!(enabled: false)
 

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import type {
   AwsOidcRolePicker,
+  AzureRolePicker,
   ConfigItemPicker,
   GoogleRolePicker,
   IntegrationPicker,
@@ -20,7 +21,7 @@ import { RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
 import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 
-import { cloudRoleData, cloudRoleValue, splitCloudRoleValue } from './cloudRoles';
+import { cloudRoleData, cloudRoleValue, hasCloudRoles, splitCloudRoleValue } from './cloudRoles';
 
 interface NamedItem {
   id: number;
@@ -38,6 +39,7 @@ type BaseResources = Pick<
   | 'baseConfigItemIds'
   | 'baseAwsOidcRoleIds'
   | 'baseGoogleRoleIds'
+  | 'baseAzureRoleIds'
   | 'baseIntegrationIds'
   | 'baseTrackerIds'
   | 'runnerId'
@@ -56,6 +58,8 @@ interface BaseResourcesTabProps {
   awsOidcRoles?: AwsOidcRolePicker[];
   /** The picker shows only when the project has roles to offer. */
   googleRoles?: GoogleRolePicker[];
+  /** The picker shows only when the project has roles to offer. */
+  azureRoles?: AzureRolePicker[];
   /** The picker shows only when the project has integrations to offer. */
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
@@ -76,6 +80,7 @@ export function BaseResourcesTab({
   configItems,
   awsOidcRoles = [],
   googleRoles = [],
+  azureRoles = [],
   integrations = [],
   trackers = [],
   runners,
@@ -101,6 +106,13 @@ export function BaseResourcesTab({
   const baseConfigItemIds = workflow.baseConfigItemIds ?? [];
   const baseAwsOidcRoleIds = workflow.baseAwsOidcRoleIds ?? [];
   const baseGoogleRoleIds = workflow.baseGoogleRoleIds ?? [];
+  const baseAzureRoleIds = workflow.baseAzureRoleIds ?? [];
+  const baseCloudRoleIds = {
+    awsRoleIds: baseAwsOidcRoleIds,
+    googleRoleIds: baseGoogleRoleIds,
+    azureRoleIds: baseAzureRoleIds,
+  };
+  const cloudRoles = { awsRoles: awsOidcRoles, googleRoles, azureRoles };
   const baseIntegrationIds = workflow.baseIntegrationIds ?? [];
   const baseTrackerIds = workflow.baseTrackerIds ?? [];
   const trackerChoices = attachableTrackers(trackers, baseTrackerIds);
@@ -278,19 +290,20 @@ export function BaseResourcesTab({
             </Field>
           ))}
           {/* "Inherit all" never attaches a role: each one is picked by hand (docs/design/aws-oidc-integration.md §7.2). */}
-          {(awsOidcRoles.length > 0 || googleRoles.length > 0) && (
+          {hasCloudRoles(cloudRoles) && (
             <Field
               label="Cloud roles"
-              isEmpty={baseAwsOidcRoleIds.length === 0 && baseGoogleRoleIds.length === 0}
+              isEmpty={cloudRoleValue(baseCloudRoleIds).length === 0}
               emptyHint="None added — sessions can attach their own"
             >
               <MultiSelect
-                data={cloudRoleData(awsOidcRoles, googleRoles)}
-                value={cloudRoleValue(baseAwsOidcRoleIds, baseGoogleRoleIds)}
+                data={cloudRoleData(cloudRoles)}
+                value={cloudRoleValue(baseCloudRoleIds)}
                 onChange={(v) => {
-                  const { awsRoleIds, googleRoleIds } = splitCloudRoleValue(v);
+                  const { awsRoleIds, googleRoleIds, azureRoleIds } = splitCloudRoleValue(v);
                   onWorkflowChange('baseAwsOidcRoleIds', awsRoleIds);
                   onWorkflowChange('baseGoogleRoleIds', googleRoleIds);
+                  onWorkflowChange('baseAzureRoleIds', azureRoleIds);
                 }}
                 disabled={readOnly}
                 searchable

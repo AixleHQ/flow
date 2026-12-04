@@ -1,9 +1,10 @@
 import { Alert, Button, Group, Modal, Stack, Tabs, Text } from '@mantine/core';
-import { IconAlertTriangle, IconBrandAws } from '@tabler/icons-react';
+import { IconAlertTriangle, IconBrandAws, IconBrandAzure } from '@tabler/icons-react';
 
 import { IntegrationLogo } from 'shared/ui/IntegrationLogo';
 
 import { AwsOidcPanel } from './AwsOidcPanel';
+import { AzurePanel } from './AzurePanel';
 import { CLOUD_ACCESS_NAME, type CloudAccessProps, type CloudTab, connectCloudAccess } from './cloudAccessActions';
 import { GooglePanel } from './GooglePanel';
 
@@ -33,7 +34,8 @@ export function CloudAccessDialog({ opened, onClose, projectId, cloudAccess, tab
             <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Disconnected">
               <Stack gap="xs" align="flex-start">
                 <Text size="sm">
-                  AWS and Google Cloud refuse every token from this project, so sessions that use these roles fail.
+                  AWS, Google Cloud and Azure refuse every token from this project, so sessions that use these roles
+                  fail.
                 </Text>
                 {canManage && (
                   <Button size="xs" variant="light" onClick={() => connectCloudAccess(projectId)}>
@@ -52,6 +54,11 @@ export function CloudAccessDialog({ opened, onClose, projectId, cloudAccess, tab
               <Tabs.Tab value="google" leftSection={<IntegrationLogo provider="google" />}>
                 Google Cloud
               </Tabs.Tab>
+              {connection.azure && (
+                <Tabs.Tab value="azure" leftSection={<IconBrandAzure size={16} />}>
+                  Azure
+                </Tabs.Tab>
+              )}
             </Tabs.List>
             <Tabs.Panel value="aws">
               <AwsOidcPanel projectId={projectId} connection={connection.aws} canManage={canManage} />
@@ -59,6 +66,11 @@ export function CloudAccessDialog({ opened, onClose, projectId, cloudAccess, tab
             <Tabs.Panel value="google">
               <GooglePanel projectId={projectId} connection={connection.google} canManage={canManage} />
             </Tabs.Panel>
+            {connection.azure && (
+              <Tabs.Panel value="azure">
+                <AzurePanel projectId={projectId} connection={connection.azure} canManage={canManage} />
+              </Tabs.Panel>
+            )}
           </Tabs>
 
           <Group justify="flex-end">

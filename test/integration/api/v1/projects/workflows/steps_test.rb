@@ -38,4 +38,14 @@ class Api::V1::Projects::Workflows::StepsTest < ActionDispatch::IntegrationTest
     assert_response :created
     assert_equal [ role.id ], response.parsed_body["googleRoleIds"]
   end
+
+  test "a step is created with the project's Azure roles" do
+    role = create(:azure_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
+
+    post api_v1_project_workflow_steps_path(@project, @workflow),
+         params: { step: { name: "Deploy", azureRoleIds: [ role.id ] } }, as: :json
+
+    assert_response :created
+    assert_equal [ role.id ], response.parsed_body["azureRoleIds"]
+  end
 end

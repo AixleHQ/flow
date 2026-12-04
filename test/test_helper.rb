@@ -113,6 +113,7 @@ class ActiveSupport::TestCase
   include InsightsTestHelper
   include AwsOidcTestHelper
   include GoogleTestHelper
+  include AzureTestHelper
   include SessionTrackersTestHelper
   include FeatureFlagsHelper
   include TemporalActivityHelper

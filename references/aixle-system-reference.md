@@ -69,6 +69,7 @@ the provider never reported (stale stops blocking). Step agents open gates with
 | `base_config_item_ids` | secrets/variables every step may read |
 | `base_aws_oidc_role_ids` | AWS roles every step may assume (the project's Cloud access integration) |
 | `base_google_role_ids` | Google roles every step may get tokens for (the project's Cloud access integration) |
+| `base_azure_role_ids` | Azure roles every step may get credentials for (the project's Cloud access integration) |
 | `base_integration_ids` | Coder, Slack, Teams and Azure DevOps integrations every step may act through. Never inherited by `inherit_all_project_resources`; a session gets only the integrations attached to it, plus its repositories' and the one that started the run |
 | `base_tracker_ids` | Trackers (`list_trackers`) the `tracker_*` tools of every step may work with. Never inherited by `inherit_all_project_resources`; a session gets only the trackers attached to it, plus the one that started the run |
 | `inherit_all_project_resources` | fall back to every project tool, skill, MCP server and repository |
@@ -94,6 +95,7 @@ Unknown config keys are rejected.
 | `config_item_ids` | secrets/variables this step may read |
 | `aws_oidc_role_ids` | AWS roles this step may assume (the project's Cloud access integration) |
 | `google_role_ids` | Google roles this step may get tokens for (the project's Cloud access integration) |
+| `azure_role_ids` | Azure roles this step may get credentials for (the project's Cloud access integration) |
 | `integration_ids` | Coder, Slack, Teams and Azure DevOps integrations this step may act through, added to the workflow's `base_integration_ids` |
 | `tracker_ids` | Trackers this step's `tracker_*` tools may work with, added to the workflow's `base_tracker_ids` |
 | `preferred_model` | model id override |
@@ -237,12 +239,15 @@ their projects (Linear: teams) in as task trackers. `insights` is the company's
 connection to Aixle Insights, made by a company admin with an Insights owner's
 pairing code; each project then chooses to forward its agents' telemetry there.
 `cloud_access` (Cloud access (OIDC), one per project) lets a project's workflow steps
-assume IAM roles in the customer's AWS account and act as service accounts in the
-customer's Google Cloud project (Workload Identity Federation), with no stored key;
-a project admin adds the roles, and a step gets only the roles attached to it or to
-its workflow's base list. Each Google role carries its OAuth scopes. A cloud role is
-production access: attach only what the step needs.
-`inherit_all_project_resources` never adds roles of either kind, and duplicating a
+assume IAM roles in the customer's AWS account, act as service accounts in the
+customer's Google Cloud project (Workload Identity Federation) and act as Entra app
+registrations or managed identities in the customer's Azure tenant (federated identity
+credentials), with no stored key; a project admin adds the roles, and a step gets only
+the roles attached to it or to its workflow's base list. Each Google role carries its
+OAuth scopes; an Azure role is trusted under its own subject, `azure-role:<id>`, and
+allows draft test runs only when the role says so. A cloud role is production access:
+attach only what the step needs.
+`inherit_all_project_resources` never adds roles of any kind, and duplicating a
 workflow into another project or exporting it as a template drops them.
 
 **Assets**: project or company files. Board-task attachments are separate
@@ -289,6 +294,14 @@ access token of an hour at most for a role attached to the step or to the workfl
 base list; pass it as `Authorization: Bearer …`, or to `gcloud --access-token-file`.
 `--json` prints `{access_token, expires_in, token_type}`. A service account has no
 mailbox and no Drive storage of its own: it creates files only in a Shared drive.
+
+**Azure roles**: `/workspace/.aixle/bin/aixle-azure-token --role <name>` prints an
+access token for Azure Resource Manager for a role attached to the step or to the
+workflow's base list; `--resource graph|storage|keyvault|<uri>` picks another API and
+`--json` prints `{access_token, expires_in, token_type, resource}`. For the Azure SDKs,
+Terraform and `az`, `eval "$(… --env)"` writes the platform's signed token to a file and
+sets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_FEDERATED_TOKEN_FILE` and the `ARM_*`
+equivalents; run it again when the role's lifetime runs out. `az` is not installed.
 
 **Context**: the platform writes the agent's instructions file (CLAUDE.md,
 AGENTS.md, GEMINI.md, … per runtime) with: the agent persona, session and

@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type {
   AwsOidcRolePicker,
+  AzureRolePicker,
   ConfigItemPicker,
   GoogleRolePicker,
   IntegrationPicker,
@@ -80,6 +81,8 @@ interface Props {
   awsOidcRoles?: AwsOidcRolePicker[];
   /** Google Cloud roles of the project's Cloud access integration; empty without one. */
   googleRoles?: GoogleRolePicker[];
+  /** Azure roles of the project's Cloud access integration; empty without one. */
+  azureRoles?: AzureRolePicker[];
   /** Coder, Slack and Teams integrations a workflow or a step can attach. */
   integrations?: IntegrationPicker[];
   agentModels?: AgentModelsEntry[];
@@ -125,6 +128,7 @@ const BuilderPage = () => {
     configItems: rawConfigItems,
     awsOidcRoles: rawAwsOidcRoles,
     googleRoles: rawGoogleRoles,
+    azureRoles: rawAzureRoles,
     integrations: rawIntegrations,
     agentModels: rawAgentModels,
     runners: rawRunners,
@@ -154,6 +158,7 @@ const BuilderPage = () => {
   const repositories = rawRepositories ?? [];
   const awsOidcRoles = rawAwsOidcRoles ?? [];
   const googleRoles = rawGoogleRoles ?? [];
+  const azureRoles = rawAzureRoles ?? [];
   const integrations = rawIntegrations ?? [];
   const agentModels = rawAgentModels ?? [];
   const runners = rawRunners ?? [];
@@ -707,6 +712,7 @@ const BuilderPage = () => {
                       configItems={configItems}
                       awsOidcRoles={awsOidcRoles}
                       googleRoles={googleRoles}
+                      azureRoles={azureRoles}
                       integrations={integrations}
                       trackers={trackers ?? []}
                       agentModels={agentModels}
@@ -780,6 +786,7 @@ const BuilderPage = () => {
               configItems={configItems}
               awsOidcRoles={awsOidcRoles}
               googleRoles={googleRoles}
+              azureRoles={azureRoles}
               integrations={integrations}
               trackers={trackers ?? []}
               runners={runners}

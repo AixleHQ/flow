@@ -37,6 +37,7 @@ class Integration < ApplicationRecord
   has_many :repositories, dependent: :destroy
   has_many :aws_oidc_roles, dependent: :destroy
   has_many :google_roles, dependent: :destroy
+  has_many :azure_roles, dependent: :destroy
   # Each GitLab repository has a hook in GitLab that would outlive it. Collected
   # before the repositories go, removed once the removal has committed.
   before_destroy :collect_ci_webhook_repositories, prepend: true, if: :gitlab?

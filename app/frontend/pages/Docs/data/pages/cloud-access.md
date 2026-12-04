@@ -1,7 +1,8 @@
 # Cloud access (OIDC)
 
 Cloud access lets a project's workflow steps reach your clouds without a key. Flow acts as
-an OpenID Connect identity provider that your AWS accounts and Google Cloud projects trust.
+an OpenID Connect identity provider that your AWS accounts, Google Cloud projects and Azure
+tenants trust.
 When a step needs a cloud, Flow signs a token that names the step, the cloud exchanges it
 for credentials that last at most an hour, and the step gets those. No long-lived key or
 key file exists in Flow, in the step's container or in your cloud.
@@ -12,22 +13,22 @@ company-wide. Each cloud has its own page, with a walkthrough from connecting to
 - [Cloud access: AWS](/docs/aws): an IAM role a step assumes with `AssumeRoleWithWebIdentity`.
 - [Cloud access: Google Cloud](/docs/google): a service account a step acts as through
   Workload Identity Federation.
-
-Azure is planned as a third cloud.
+- [Cloud access: Azure](/docs/azure): an Entra app registration or managed identity a step
+  acts as through a federated identity credential.
 
 ---
 
 ## One issuer per project
 
 Cloud access gives the project one issuer URL, `https://<flow host>/oidc/<32-character key>`.
-Every AWS account and every Google Cloud project the project's steps reach trusts that same
-URL: as an IAM OIDC identity provider in AWS, as a Workload Identity pool provider in Google
-Cloud.
+Every AWS account, Google Cloud project and Entra identity the project's steps reach trusts
+that same URL: as an IAM OIDC identity provider in AWS, as a Workload Identity pool provider
+in Google Cloud, as a federated identity credential in Azure.
 
 The issuer belongs to this project only. A cloud that trusts it trusts this project, never
 another project or company on the same Flow. A token meant for one cloud is no use in
-another: Flow signs each one for that cloud's audience, `sts.amazonaws.com` for AWS and the
-provider's own resource name for Google Cloud.
+another: Flow signs each one for that cloud's audience, `sts.amazonaws.com` for AWS, the
+provider's own resource name for Google Cloud and `api://AzureADTokenExchange` for Azure.
 
 The clouds fetch the issuer's signing keys from the public internet, so the Flow instance
 must be reachable over HTTPS. The hosted platform qualifies; a self-hosted instance behind a
@@ -35,23 +36,24 @@ VPN does not.
 
 ## Connect
 
-On the project's **Integrations** page, open **Connect** and pick the cloud: **AWS** or
-**Google Cloud**. The first time, the entry connects Cloud access, creates the project's
+On the project's **Integrations** page, open **Connect** and pick the cloud: **AWS**,
+**Google Cloud** or **Azure Cloud** (named so beside **Azure DevOps**, which connects
+repositories and boards). The first time, the entry connects Cloud access, creates the project's
 issuer and opens the dialog on its cloud's tab; after that, either entry just opens its tab.
 The integrations list shows one row, **Cloud access (OIDC)**, however many clouds you use,
 and **Manage** on it opens the dialog again.
 
 ## The dialog
 
-The dialog is titled **Cloud access (OIDC)** and has a tab per cloud, **AWS** and
-**Google Cloud**. Each tab has the same sections, for its own cloud:
+The dialog is titled **Cloud access (OIDC)** and has a tab per cloud, **AWS**,
+**Google Cloud** and **Azure**. Each tab has the same sections, for its own cloud:
 
-| Section | AWS tab | Google Cloud tab |
-|---|---|---|
-| **Trust** | The issuer URL and the audience for the IAM identity provider | The issuer URL and the attribute mapping for the Workload Identity provider |
-| **Roles** | IAM roles, with **Add role** and **Verify** | Service accounts, with **Add role** and **Verify** |
-| Generated setup | **Trust policy**: the role's trust policy, ready to paste into AWS | **Set up in Google Cloud**: the `gcloud` commands with your values filled in |
-| **Activity** | Each time a step received credentials | Each time a step received a token |
+| Section | AWS tab | Google Cloud tab | Azure tab |
+|---|---|---|---|
+| **Trust** | The issuer URL and the audience for the IAM identity provider | The issuer URL and the attribute mapping for the Workload Identity provider | The issuer URL and the audience for the federated credential |
+| **Roles** | IAM roles, with **Add role** and **Verify** | Service accounts, with **Add role** and **Verify** | App registrations and managed identities, with **Add role** and **Verify** |
+| Generated setup | **Trust policy**: the role's trust policy, ready to paste into AWS | **Set up in Google Cloud**: the `gcloud` commands with your values filled in | Under each role, its subject and the `az` command that adds its federated credential |
+| **Activity** | Each time a step received credentials | Each time a step received a token | Each time a step received a token or a signed token |
 
 The Google Cloud tab starts with one more section,
 [Which kind of role](/docs/google#which-kind-of-role).
@@ -63,7 +65,7 @@ they belong to and drops them: it is how you know a role works before a run need
 ## Cloud roles in the builder
 
 A role reaches a step only when it is attached in the workflow builder. **Cloud roles** is
-one multi-select, grouped by **AWS** and **Google Cloud**: pick roles on the steps that need
+one multi-select, grouped by **AWS**, **Google Cloud** and **Azure**: pick roles on the steps that need
 them, or on the workflow's **Base Resources** tab to give them to every step. **Inherit all
 project resources** does not include roles, and a session started by hand never has one.
 
@@ -76,12 +78,15 @@ credentials as they expire. Nothing is stored in the container:
   CLI and SDKs work unchanged. See [What the step sees](/docs/aws#what-the-step-sees).
 - **Google Cloud:** `aixle-google-token --role <name>` prints an access token for the role.
   See [What the step sees](/docs/google#what-the-step-sees).
+- **Azure:** `aixle-azure-token --role <name>` prints an access token for Resource Manager
+  or another API, and `--env` sets the workload identity variables for the Azure SDKs,
+  Terraform and `az`. See [What the step sees](/docs/azure#what-the-step-sees).
 
 The agent can read these credentials, as it can read anything in its container. What bounds
 them is the role's rights and their lifetime, so give each role only what the step needs.
 
 The same holds for a step on a self-hosted runner: the helper asks Flow through the runner's
-callback proxy, and nothing about AWS or Google Cloud is set up on the runner's machine. The
+callback proxy, and nothing about AWS, Google Cloud or Azure is set up on the runner's machine. The
 machine needs to reach the cloud's APIs for the calls the agent makes.
 
 ## Disconnect and remove
@@ -89,12 +94,13 @@ machine needs to reach the cloud's APIs for the calls the agent makes.
 - **Disconnect** keeps the issuer and every role, and makes the issuer answer 404: every
   cloud refuses every token from the project until you press **Reconnect**, which brings back
   the same issuer. Use it to stop everything at once. To stop one cloud alone, do it on that
-  cloud's side: delete the IAM OIDC identity provider in AWS, or disable the Workload Identity
-  provider in Google Cloud.
+  cloud's side: delete the IAM OIDC identity provider in AWS, disable the Workload Identity
+  provider in Google Cloud, or delete the federated credentials in Azure.
 - **Remove** on the Integrations page deletes the integration with every role of every cloud
   and their attachments to steps. Connecting again creates a new issuer, so every AWS identity
-  provider and trust policy has to be set up again, and every Google Cloud provider pointed at
-  the new issuer with its Verify binding run again.
+  provider and trust policy has to be set up again, every Google Cloud provider pointed at
+  the new issuer with its Verify binding run again, and every Azure federated credential
+  changed to the new issuer and the new roles' subjects.
 
 ## If you connected AWS (OIDC) or Google Workspace & Cloud before
 
@@ -123,6 +129,7 @@ keep working.
 
 - [Cloud access: AWS](/docs/aws)
 - [Cloud access: Google Cloud](/docs/google)
+- [Cloud access: Azure](/docs/azure)
 - [Integrations](/docs/integrations)
 - [Workflows](/docs/workflows)
 - [Runners](/docs/runners)

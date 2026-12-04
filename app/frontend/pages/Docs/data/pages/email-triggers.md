@@ -226,9 +226,18 @@ this is `status_reporting`: `failures` or `none`.
 
 Each email trigger lists the last emails that reached its address and what
 happened to each: the run it started or joined, or why it did not start one. The
-agent's replies are listed too, with how their delivery went: **Sent**,
-**Delivered**, **Bounced**, or **Marked as spam** by the recipient. This is
-where to look when an email did nothing.
+agent's replies are listed too, with everyone they went to and how their
+delivery went: **Sent**, **Delivered**, **Bounced**, or **Marked as spam** by the
+recipient. This is where to look when an email did nothing.
+
+A reply reads **Bounced** when any of its recipients was refused, even if the
+others got it. Under it, each refused recipient is named with the reason the
+receiving server gave, such as `550 5.1.10 RecipientNotFound` for an address that
+does not exist. A recipient whose server accepted the reply and then failed it, a
+forward to a mailbox that is gone for example, shows the same way. After one hard
+bounce, the mail service stops sending to that address: later replies to it are
+not sent and say so ("on the suppression list"), until the address is fixed and
+an operator takes it off the list.
 
 An email that got through shows one of:
 
@@ -247,7 +256,7 @@ would go to whoever's address was used. The checks run in this order:
 | **Trigger off** (`disabled`) | The trigger is switched off |
 | **Virus** (`virus`) | The mail scan found a virus |
 | **Spam** (`spam`) | The mail scan judged it spam |
-| **Automatic message** (`automatic`) | A machine sent it: an auto-reply such as an out-of-office, mailing-list or bulk mail, or a bounce |
+| **Automatic message** (`automatic`) | A machine sent it: an auto-reply such as an out-of-office, mailing-list or bulk mail. A bounce of one of the agent's replies shows as **Bounce report**, with the refused recipient and the reason, and the reply's run when the report names the reply |
 | **Sent by Flow** (`own_message`) | Flow sent it, from one of its own addresses |
 | **Sender not allowed** (`sender_not_allowed`) | **Who can send** does not let this sender in, or the sender is not authenticated |
 | **Rate limited** (`rate_limited`) | The address took 60 emails in the last hour, or 20 from this sender |
@@ -332,5 +341,6 @@ set for them. The variables and both setups are in the
 | An email started nothing | Open the trigger's Recent emails: it names the reason. When the email is not there, it never reached the address: check the address, and whether the sender's mail went out. |
 | A run started, but the agent did not reply | The step has no `email_reply`, the sender is not authenticated, a reply limit was reached, or replies are paused. The step's session shows the tool's answer. |
 | A sender on the list is dropped as **Sender not allowed** | The sender is not authenticated: their domain's DMARC check failed, or the domain has no DMARC policy and the email no matching DKIM signature. Their mail administrator can fix that. |
+| A reply reads **Bounced** | Recent emails names the recipient and the reason. An address that does not exist, or a mail service that forwards to one, needs fixing on the recipient's side; later replies to that address are not sent until an operator takes it off the suppression list. |
 | Replies stopped, and the trigger says why | Replies are paused. See [Replies paused](#replies-paused). |
 | Replies in an old thread start nothing | **Change address** was used. Old threads still go to the old address, which reaches no trigger. Start a new thread with the new address. |

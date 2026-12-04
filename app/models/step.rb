@@ -142,7 +142,7 @@ class Step < ApplicationRecord
   STEP_RESOURCES = {
     tool_ids: :tools, skill_ids: :skills, mcp_server_ids: :mcp_servers,
     asset_ids: :assets, repository_ids: :repositories, aws_oidc_role_ids: :aws_oidc_roles,
-    google_role_ids: :google_roles,
+    google_role_ids: :google_roles, azure_role_ids: :azure_roles,
     integration_ids: :integrations, tracker_ids: :trackers
   }.freeze
 

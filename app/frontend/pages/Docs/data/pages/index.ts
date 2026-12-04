@@ -7,6 +7,7 @@ import assets from './assets.md?raw';
 import awsMarketplaceBilling from './aws-marketplace-billing.md?raw';
 import aws from './aws.md?raw';
 import azureDevops from './azure-devops.md?raw';
+import azure from './azure.md?raw';
 import bitbucket from './bitbucket.md?raw';
 import board from './board.md?raw';
 import changelogProductAreas from './changelog-product-areas.md?raw';
@@ -394,6 +395,12 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     section: 'User guide',
     content: google,
     toc: extractToc(google),
+  },
+  azure: {
+    title: 'Cloud access: Azure',
+    section: 'User guide',
+    content: azure,
+    toc: extractToc(azure),
   },
   configuration: {
     title: 'Configuration',

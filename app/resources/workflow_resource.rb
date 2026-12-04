@@ -96,6 +96,11 @@ class WorkflowResource < ApplicationResource
   end
 
   typelize "number[]"
+  attribute :base_azure_role_ids do |workflow|
+    workflow.base_azure_role_ids
+  end
+
+  typelize "number[]"
   attribute :base_integration_ids do |workflow|
     workflow.base_integration_ids
   end

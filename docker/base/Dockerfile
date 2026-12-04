@@ -124,6 +124,8 @@ RUN chmod 0755 /usr/local/bin/aixle-aws-creds
 # it into the container at session start, for images older than the platform.
 COPY cloud/aixle-google-token /usr/local/bin/aixle-google-token
 RUN chmod 0755 /usr/local/bin/aixle-google-token
+COPY cloud/aixle-azure-token /usr/local/bin/aixle-azure-token
+RUN chmod 0755 /usr/local/bin/aixle-azure-token
 
 # -----------------------------------------------------------------------------
 # MITM proxy for request/response logging

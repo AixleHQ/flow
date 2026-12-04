@@ -44,6 +44,7 @@ export function draftStep(steps: Step[], name: string): Step {
     configItemIds: [],
     awsOidcRoleIds: [],
     googleRoleIds: [],
+    azureRoleIds: [],
     integrationIds: [],
     trackerIds: [],
     assetIds: [],
@@ -75,6 +76,7 @@ const CONFIG_KEYS = {
   base_config_item_ids: 'baseConfigItemIds',
   base_aws_oidc_role_ids: 'baseAwsOidcRoleIds',
   base_google_role_ids: 'baseGoogleRoleIds',
+  base_azure_role_ids: 'baseAzureRoleIds',
   base_integration_ids: 'baseIntegrationIds',
   base_tracker_ids: 'baseTrackerIds',
 } as const satisfies Record<string, keyof Workflow>;
@@ -116,6 +118,7 @@ export function aggregatePayload(workflow: Workflow, sortedSteps: Step[]) {
       configItemIds: step.configItemIds,
       awsOidcRoleIds: step.awsOidcRoleIds,
       googleRoleIds: step.googleRoleIds,
+      azureRoleIds: step.azureRoleIds,
       integrationIds: step.integrationIds,
       trackerIds: step.trackerIds,
       dependsOnStepIds: step.dependsOnStepIds.map(stepKey),

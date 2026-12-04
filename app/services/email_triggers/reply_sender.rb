@@ -19,6 +19,9 @@ module EmailTriggers
 
     def self.call(...) = new(...).call
 
+    # SES replaces the Message-ID; the token is what its events carry back (DeliveryEvents::TAG).
+    def self.message_id(token) = "flow.#{token}@#{Config.domain}"
+
     def self.deployment_breaker_open?
       sent = EmailMessage.outbound.where(created_at: DEPLOYMENT_WINDOW.ago..)
       total = sent.count
@@ -40,10 +43,11 @@ module EmailTriggers
 
     def call
       refuse_unless_allowed!
-      message_id = "flow.#{SecureRandom.uuid}@#{Config.domain}"
+      token = SecureRandom.uuid
+      message_id = self.class.message_id(token)
       EmailReplyMailer.reply(
         from: from_header, to: [ @replying_to.from_address ], cc: cc, subject: subject, text: @text,
-        message_id: message_id, in_reply_to: @replying_to.message_id, references: references, files: @files
+        message_id: message_id, in_reply_to: @replying_to.message_id, references: references, tag: token, files: @files
       ).deliver_now
       record(message_id)
     end

@@ -292,7 +292,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'cloud-access',
     title: 'Cloud access (OIDC)',
     section: 'User guide',
-    desc: 'Let workflow steps reach your AWS accounts and Google Cloud projects with no key: one OIDC issuer per project that every cloud trusts, connecting from the Connect menu, the dialog and its AWS and Google Cloud tabs, the Cloud roles picker, self-hosted runners, Disconnect and Remove, and what changed for AWS (OIDC) and Google Workspace & Cloud connections.',
+    desc: 'Let workflow steps reach your AWS accounts, Google Cloud projects and Azure tenants with no key: one OIDC issuer per project that every cloud trusts, connecting from the Connect menu, the dialog and its AWS, Google Cloud and Azure tabs, the Cloud roles picker, self-hosted runners, Disconnect and Remove, and what changed for AWS (OIDC) and Google Workspace & Cloud connections.',
   },
   {
     slug: 'aws',
@@ -305,6 +305,12 @@ export const SEARCH_INDEX: SearchResult[] = [
     title: 'Cloud access: Google Cloud',
     section: 'User guide',
     desc: 'Let workflow steps call Google APIs as your service account with no key, through Cloud access (OIDC) and Workload Identity Federation: which kind of account to use for which task, a walkthrough from connecting to a first run (pool, provider, binding), scopes, Verify, what a step sees, subjects and troubleshooting.',
+  },
+  {
+    slug: 'azure',
+    title: 'Cloud access: Azure',
+    section: 'User guide',
+    desc: 'Let workflow steps call Azure Resource Manager, Microsoft Graph, Storage and Key Vault as your Entra app registration or managed identity with no secret, through Cloud access (OIDC) and a federated identity credential: a walkthrough from Connect → Azure Cloud to a first run, the role subject, Verify, access tokens and --env for the SDKs, Terraform and az, and troubleshooting by AADSTS code.',
   },
   {
     slug: 'configuration',

@@ -22,6 +22,7 @@ module ProjectOwnedReferences
     config_items: ->(project) { ConfigItem.for_project(project) },
     aws_oidc_roles: ->(project) { AwsOidcRole.for_project(project) },
     google_roles: ->(project) { GoogleRole.for_project(project) },
+    azure_roles: ->(project) { AzureRole.for_project(project) },
     integrations: ->(project) { TenantScope.owned(Integration, project: project) },
     trackers: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached }
   }.freeze

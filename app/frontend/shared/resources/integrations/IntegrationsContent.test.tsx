@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Integration } from '@/types/generated';
 import { buildAwsOidcConnection } from 'test/factories/awsOidc';
+import { buildAzureConnection } from 'test/factories/azure';
 import { buildChatChannel, buildChatConnectCode, buildConnectedChatChannel } from 'test/factories/chatChannel';
 import { buildCloudAccessConnection, buildCloudAccessProps } from 'test/factories/cloudAccess';
+import { buildGoogleConnection } from 'test/factories/google';
 import { buildIntegration } from 'test/factories/integration';
 import { answerFetch, jsonResponse } from 'test/fetchStub';
 import { act, renderPage, screen, userEvent, waitFor, within } from 'test/renderPage';
@@ -611,7 +613,9 @@ describe('IntegrationsContent', () => {
       await openConnectMenu(user);
       expect(screen.queryByRole('menuitem', { name: 'AWS' })).not.toBeInTheDocument();
       expect(screen.queryByRole('menuitem', { name: 'Google Cloud' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Azure Cloud' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Google Cloud' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Azure Cloud' })).not.toBeInTheDocument();
       unmount();
 
       const { rerender } = renderCloudAccess({
@@ -620,8 +624,10 @@ describe('IntegrationsContent', () => {
       });
       expect(screen.getByRole('button', { name: 'AWS' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Google Cloud' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Azure Cloud' })).toBeInTheDocument();
       await openConnectMenu(user);
       expect(screen.getByRole('menuitem', { name: 'AWS' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Azure Cloud' })).toBeInTheDocument();
       await user.click(screen.getByRole('menuitem', { name: 'Google Cloud' }));
 
       expect(router.post).toHaveBeenCalledWith(
@@ -649,13 +655,26 @@ describe('IntegrationsContent', () => {
       expect(router.post).not.toHaveBeenCalled();
     });
 
+    // Named apart from Azure DevOps, which sits in the same menu.
+    it('opens the Azure tab from the Azure Cloud entry', async () => {
+      const user = userEvent.setup();
+      renderCloudAccess({ integrations: [cloudRow], cloudAccess: buildCloudAccessProps() });
+
+      await openConnectMenu(user);
+      await user.click(screen.getByRole('menuitem', { name: 'Azure Cloud' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Cloud access (OIDC)' });
+      expect(within(dialog).getByRole('tab', { name: 'Azure' })).toHaveAttribute('aria-selected', 'true');
+      expect(within(dialog).getByText('api://AzureADTokenExchange')).toBeInTheDocument();
+    });
+
     it("is a row with the issuer and each cloud's roles, managed from its dialog", async () => {
       const user = userEvent.setup();
       renderCloudAccess({ integrations: [cloudRow], cloudAccess: buildCloudAccessProps() });
 
       const row = screen.getByRole('row', { name: /^Cloud access \(OIDC\)/ });
       expect(
-        within(row).getByText('flow.example.com/oidc/9fK2abc · AWS · 1 role · Google Cloud · 1 role'),
+        within(row).getByText('flow.example.com/oidc/9fK2abc · AWS · 1 role · Google Cloud · 1 role · Azure · 1 role'),
       ).toBeInTheDocument();
       await user.click(within(row).getByRole('button', { name: 'Manage Cloud access (OIDC)' }));
 
@@ -676,6 +695,25 @@ describe('IntegrationsContent', () => {
 
       const dialog = await screen.findByRole('dialog', { name: 'Cloud access (OIDC)' });
       expect(within(dialog).getByRole('tab', { name: 'Google Cloud' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('manages from the Azure tab when only Azure has roles', async () => {
+      const user = userEvent.setup();
+      renderCloudAccess({
+        integrations: [cloudRow],
+        cloudAccess: buildCloudAccessProps({
+          connection: buildCloudAccessConnection({
+            aws: buildAwsOidcConnection({ roles: [] }),
+            google: buildGoogleConnection({ roles: [] }),
+            azure: buildAzureConnection(),
+          }),
+        }),
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Manage Cloud access (OIDC)' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Cloud access (OIDC)' });
+      expect(within(dialog).getByRole('tab', { name: 'Azure' })).toHaveAttribute('aria-selected', 'true');
     });
 
     it('asks before disconnecting', async () => {
