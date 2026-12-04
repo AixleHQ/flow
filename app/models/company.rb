@@ -140,7 +140,7 @@ class Company < ApplicationRecord
     analytics assets auth_policies billing_cancellation billing_checkout
     billing_invoice_payment domain_verification feedback folders getting_started identity_providers
     integrations marketplace_license_proposal members memberships product_tour projects
-    scim_configuration sessions settings switch template_installs user workflow_catalog
+    scim_configuration sessions settings switch template_installs user workers workflow_catalog
   ].freeze
 
   # Validations
