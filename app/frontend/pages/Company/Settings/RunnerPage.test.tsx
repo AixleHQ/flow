@@ -194,7 +194,20 @@ describe('Company/Settings/RunnerPage for a coder runner', () => {
       ],
     });
 
-    expect(screen.getByText(/2 idle workspaces stay while the runner is disabled/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/2 idle workspaces stay while the runner is disabled\. They keep costing/),
+    ).toBeInTheDocument();
+  });
+
+  it('agrees the notice with one idle workspace', () => {
+    renderCoder({
+      runner: buildCoderRunner({ status: 'disabled' }),
+      environments: [buildRunnerEnvironment({ id: 1, key: 'coder-00000001', state: 'idle' })],
+    });
+
+    expect(
+      screen.getByText(/1 idle workspace stays while the runner is disabled\. It keeps costing/),
+    ).toBeInTheDocument();
   });
 
   it('says nothing of idle workspaces while the runner is enabled', () => {

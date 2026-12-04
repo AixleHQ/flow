@@ -173,4 +173,4 @@ export const CODER_POLICY_NOTES: string[] = [
 
 /** What the runner page says of the idle workspaces of a disabled runner (runner-coder.md §18.5). */
 export const idleWhileDisabled = (idle: number): string =>
-  `${idle} idle ${idle === 1 ? 'workspace stays' : 'workspaces stay'} while the runner is disabled. They keep costing until the runner is enabled and used, or deleted.`;
+  `${idle} idle ${idle === 1 ? 'workspace stays' : 'workspaces stay'} while the runner is disabled. ${idle === 1 ? 'It keeps' : 'They keep'} costing until the runner is enabled and used, or deleted.`;
