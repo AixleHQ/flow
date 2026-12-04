@@ -2043,8 +2043,13 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
               direction: 'out',
               from: address,
               to: ['alice@example.com'],
+              cc: ['bob@example.org'],
               subject: 'Re: Review the Q3 deck',
               status: 'bounced',
+              recipients: [
+                { address: 'alice@example.com', status: 'delivered', detail: null },
+                { address: 'bob@example.org', status: 'bounced', detail: '550 5.1.10 RecipientNotFound' },
+              ],
             }),
           ],
         },
@@ -2071,8 +2076,10 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
       expect(within(dropped).queryByRole('link')).not.toBeInTheDocument();
 
       expect(within(reply).getByRole('img', { name: 'Sent' })).toBeInTheDocument();
-      expect(reply).toHaveTextContent('alice@example.com → Re: Review the Q3 deck');
+      expect(reply).toHaveTextContent('alice@example.com, bob@example.org → Re: Review the Q3 deck');
       expect(within(reply).getByText('Bounced')).toBeInTheDocument();
+      expect(reply).toHaveTextContent('bob@example.org: 550 5.1.10 RecipientNotFound');
+      expect(reply).not.toHaveTextContent('alice@example.com:');
     });
   });
 

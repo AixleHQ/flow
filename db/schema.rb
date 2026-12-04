@@ -899,6 +899,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_164417) do
     t.bigint "workflow_run_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.jsonb "delivery_report", default: {}, null: false
     t.index ["board_task_id"], name: "index_email_messages_on_board_task_id"
     t.index ["created_at"], name: "index_email_messages_on_created_at"
     t.index ["email_inbox_id", "created_at"], name: "index_email_messages_on_email_inbox_id_and_created_at"
