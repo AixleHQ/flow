@@ -79,6 +79,20 @@ class RunnerGatewayProxyTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a step's cloud role request reaches the vending endpoint with the role it names" do
+    upstream = stub_request(:post, Settings.cloud.credentials_url).to_return(status: 200, body: "{}")
+    key = CloudAuth::SessionKey.generate(@session)
+
+    { "X-Aixle-Aws-Role" => "prod-diag", "X-Aixle-Google-Role" => "reports" }.each do |header, role|
+      post "/runner/v1/proxy/cloud-credentials",
+           headers: proxy_headers("X-Session-Id" => @session.id.to_s, "X-Cloud-Key" => key, header => role)
+
+      assert_response :ok, header
+      assert_requested(:post, Settings.cloud.credentials_url) { |request| request.headers[header] == role }
+    end
+    assert_requested upstream, times: 2
+  end
+
   test "stored files pass under store/ only, with a GET or a HEAD, and need only a session on the machine" do
     upstream = stub_request(:get, "http://#{Settings.container_asset_host}/store/ab/report%20one.pdf?v=1")
                .to_return(status: 200, body: "%PDF", headers: { "Content-Type" => "application/pdf" })

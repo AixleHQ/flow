@@ -28,4 +28,14 @@ class Api::V1::Projects::Workflows::StepsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [ second.id, first.id ], step.reload.aws_oidc_role_ids
   end
+
+  test "a step is created with the project's Google roles" do
+    role = create(:google_role, integration: create(:integration, :google, company: @company, project: @project))
+
+    post api_v1_project_workflow_steps_path(@project, @workflow),
+         params: { step: { name: "Report", googleRoleIds: [ role.id ] } }, as: :json
+
+    assert_response :created
+    assert_equal [ role.id ], response.parsed_body["googleRoleIds"]
+  end
 end

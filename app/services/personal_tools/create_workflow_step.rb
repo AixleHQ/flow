@@ -82,6 +82,12 @@ module PersonalTools
                          "attach only the roles this step needs. Replaces the whole list — read the " \
                          "current value with get_workflow_step first.",
             items: { type: "integer" }
+      param :google_role_ids, type: :array,
+            description: "Google role ids (list_google_roles) from the project's Google Workspace & Cloud " \
+                         "integration this step may get tokens for with `aixle-google-token --role <name>`. " \
+                         "A role reaches whatever its account can: attach only the roles this step needs. " \
+                         "Replaces the whole list — read the current value with get_workflow_step first.",
+            items: { type: "integer" }
       param :integration_ids, type: :array,
             description: "Integration ids (list_integrations) of Coder, Slack or Teams this step may act through, " \
                          "in addition to the workflow's own list. An integration is access to an external account: attach " \
@@ -106,7 +112,7 @@ module PersonalTools
 
     OPTIONAL = %i[required_agent_runtime preferred_model reasoning_effort runner_id tool_ids skill_ids mcp_server_ids
                 repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
-                config_item_ids aws_oidc_role_ids integration_ids tracker_ids depends_on_step_ids bmad_enabled allow_non_interactive].freeze
+                config_item_ids aws_oidc_role_ids google_role_ids integration_ids tracker_ids depends_on_step_ids bmad_enabled allow_non_interactive].freeze
 
     def execute
       project = find_project!
@@ -132,6 +138,7 @@ module PersonalTools
               input_asset_specs: step.input_asset_specs, output_asset_specs: step.output_asset_specs,
               on_failure: step.on_failure.to_s, max_retries: step.max_retries, skip_policy: step.skip_policy.to_s,
               config_item_ids: step.config_item_ids, aws_oidc_role_ids: step.aws_oidc_role_ids,
+              google_role_ids: step.google_role_ids,
               integration_ids: step.integration_ids, tracker_ids: step.tracker_ids,
               depends_on_step_ids: step.depends_on_step_ids, bmad_enabled: step.bmad_enabled,
               allow_non_interactive: step.allow_non_interactive,

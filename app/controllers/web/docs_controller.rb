@@ -7,6 +7,7 @@ class Web::DocsController < Web::ApplicationController
   skip_before_action :enforce_onboarding
   skip_before_action :enforce_company_auth_policy
   skip_before_action :enforce_legal_acceptance
+  before_action :allow_search_indexing
 
   def show
     slug = (params[:slug].presence || "user-guide").downcase
@@ -40,7 +41,7 @@ class Web::DocsController < Web::ApplicationController
              people-and-access project-teams signing-in secrets templates analytics company-workspace examples
              user-guide prompt-guide quick-start agents runtimes runners tools mcp board workflows
              triggers-and-gates email-triggers integrations github gitlab bitbucket azure-devops jira linear youtrack
-             trackers slack teams coder aws
+             trackers slack teams coder aws google
              configuration configuring-sso reference cli-ref
              api-guide config-schema user-guide-outline changelog-product-areas].freeze
 

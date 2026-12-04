@@ -68,6 +68,7 @@ the provider never reported (stale stops blocking). Step agents open gates with
 | `base_repository_ids` | repositories every step gets |
 | `base_config_item_ids` | secrets/variables every step may read |
 | `base_aws_oidc_role_ids` | AWS roles every step may assume (the project's `aws_oidc` integration) |
+| `base_google_role_ids` | Google roles every step may get tokens for (the project's `google` integration) |
 | `base_integration_ids` | Coder, Slack, Teams and Azure DevOps integrations every step may act through. Never inherited by `inherit_all_project_resources`; a session gets only the integrations attached to it, plus its repositories' and the one that started the run |
 | `base_tracker_ids` | Trackers (`list_trackers`) the `tracker_*` tools of every step may work with. Never inherited by `inherit_all_project_resources`; a session gets only the trackers attached to it, plus the one that started the run |
 | `inherit_all_project_resources` | fall back to every project tool, skill, MCP server and repository |
@@ -92,6 +93,7 @@ Unknown config keys are rejected.
 | `runner_id` | the runner this step runs on; empty means the run's runner: the launch pick, else the workflow's, else hosted |
 | `config_item_ids` | secrets/variables this step may read |
 | `aws_oidc_role_ids` | AWS roles this step may assume (the project's `aws_oidc` integration) |
+| `google_role_ids` | Google roles this step may get tokens for (the project's `google` integration) |
 | `integration_ids` | Coder, Slack, Teams and Azure DevOps integrations this step may act through, added to the workflow's `base_integration_ids` |
 | `tracker_ids` | Trackers this step's `tracker_*` tools may work with, added to the workflow's `base_tracker_ids` |
 | `preferred_model` | model id override |
@@ -228,7 +230,7 @@ Bitbucket repository get the `pull_request_*` tools. Fields:
 **Config items**: `secret` (stored encrypted) or `variable`. Values are entered
 by users in the UI and never returned by any tool.
 
-**Integrations**: `github`, `gitlab`, `bitbucket`, `slack`, `teams`, `azure_devops`, `jira`, `coder`, `linear`, `youtrack`, `insights`, `aws_oidc`.
+**Integrations**: `github`, `gitlab`, `bitbucket`, `slack`, `teams`, `azure_devops`, `jira`, `coder`, `linear`, `youtrack`, `insights`, `aws_oidc`, `google`.
 Users connect them in the browser (`get_integration_setup_url`). Azure DevOps,
 `jira`, `linear` and `youtrack` connections, GitHub Projects and GitLab issues map
 their projects (Linear: teams) in as task trackers. `insights` is the company's
@@ -238,8 +240,10 @@ pairing code; each project then chooses to forward its agents' telemetry there.
 in the customer's AWS account with no stored key; a project admin adds the roles,
 and a step gets only the roles attached to it or to its workflow's base list.
 An AWS role is production access: attach only what the step needs.
-`inherit_all_project_resources` never adds roles, and duplicating a workflow into
-another project or exporting it as a template drops them.
+`google` does the same for a service account in the customer's Google Cloud
+project (Workload Identity Federation, no key); each role carries its OAuth scopes.
+`inherit_all_project_resources` never adds roles of either kind, and duplicating a
+workflow into another project or exporting it as a template drops them.
 
 **Assets**: project or company files. Board-task attachments are separate
 files that live on the task.
@@ -279,6 +283,12 @@ credentials are resolved from config items at launch.
 named profile in `~/.aws/config`, holding credentials of an hour at most that the
 platform fetches when the AWS SDK or CLI first asks for them. Pass `--profile <name>` or
 `AWS_PROFILE=<name>`.
+
+**Google roles**: `/workspace/.aixle/bin/aixle-google-token --role <name>` prints an
+access token of an hour at most for a role attached to the step or to the workflow's
+base list; pass it as `Authorization: Bearer …`, or to `gcloud --access-token-file`.
+`--json` prints `{access_token, expires_in, token_type}`. A service account has no
+mailbox and no Drive storage of its own: it creates files only in a Shared drive.
 
 **Context**: the platform writes the agent's instructions file (CLAUDE.md,
 AGENTS.md, GEMINI.md, … per runtime) with: the agent persona, session and

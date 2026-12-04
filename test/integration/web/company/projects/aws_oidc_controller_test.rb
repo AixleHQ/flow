@@ -26,7 +26,7 @@ class Web::Company::Projects::AwsOidcControllerTest < ActionDispatch::Integratio
 
     integration = Integration.find_by!(project: @project, provider: "aws_oidc")
     assert integration.active?
-    assert_match(/\A[A-Za-z0-9]{32}\z/, integration.aws_oidc_issuer_key)
+    assert_match(/\A[A-Za-z0-9]{32}\z/, integration.oidc_issuer_key)
   end
 
   test "managing roles follows the same rule" do
@@ -43,14 +43,14 @@ class Web::Company::Projects::AwsOidcControllerTest < ActionDispatch::Integratio
     sign_in_as(@admin)
     integration = connect!
     role = create(:aws_oidc_role, integration: integration)
-    key = integration.aws_oidc_issuer_key
+    key = integration.oidc_issuer_key
 
     delete disconnect_company_project_aws_oidc_path(@project)
     assert_equal "inactive", integration.reload.status
 
     post connect_company_project_aws_oidc_path(@project)
     assert_equal "active", integration.reload.status
-    assert_equal key, integration.aws_oidc_issuer_key
+    assert_equal key, integration.oidc_issuer_key
     assert AwsOidcRole.exists?(role.id)
   end
 

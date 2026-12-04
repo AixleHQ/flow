@@ -112,6 +112,7 @@ class ActiveSupport::TestCase
   include GithubProjectsTestHelper
   include InsightsTestHelper
   include AwsOidcTestHelper
+  include GoogleTestHelper
   include SessionTrackersTestHelper
   include FeatureFlagsHelper
   include TemporalActivityHelper

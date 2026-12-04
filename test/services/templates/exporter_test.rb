@@ -174,6 +174,22 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert(copy.steps.all? { |step| step.aws_oidc_role_ids.empty? })
   end
 
+  test "Google roles are left out of the package, which installs with none" do
+    workflow = @source.workflows.sole
+    role = create(:google_role, name: "reports", service_account_email: "reports-agent@acme-flow.iam.gserviceaccount.com",
+                                integration: create(:integration, :google, company: @company, project: @source))
+    workflow.steps.order(:position).first.update!(google_role_ids: [ role.id ])
+    workflow.merge_config!("base_google_role_ids" => [ role.id ])
+
+    result = export
+
+    assert_not_includes result.template_yaml, "reports-agent"
+    assert_match(/uses Google roles, which are not exported/, result.notes.join)
+    copy = install(result.package).project.workflows.sole
+    assert_empty copy.base_google_role_ids
+    assert(copy.steps.all? { |step| step.google_role_ids.empty? })
+  end
+
   test "a single agent exports on its own as an agent template" do
     agent = @source.agents.find_by!(name: "architect")
 

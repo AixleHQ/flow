@@ -64,7 +64,7 @@ module AwsOidc
 
     def exchange!(role)
       step_run = session.step_run
-      subject = Subject.for_step(step_run.step)
+      subject = OidcIssuer::Subject.for_step(step_run.step)
       minted = Token.mint(issuer: Issuer.url(role.integration), subject: subject, tags: tags(step_run))
       credentials = StsClient.new(region: role.region).assume_role_with_web_identity(
         role_arn: role.role_arn, session_name: "flow-session-#{session.id}", token: minted.token,

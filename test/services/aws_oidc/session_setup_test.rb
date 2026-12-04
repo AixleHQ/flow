@@ -33,11 +33,11 @@ module AwsOidc
 
       assert_equal <<~INI, file
         [default]
-        credential_process = /usr/local/bin/aixle-aws-creds --role prod-diag
+        credential_process = /workspace/.aixle/bin/aixle-aws-creds --role prod-diag
         region = eu-west-1
 
         [profile prod-diag]
-        credential_process = /usr/local/bin/aixle-aws-creds --role prod-diag
+        credential_process = /workspace/.aixle/bin/aixle-aws-creds --role prod-diag
         region = eu-west-1
       INI
     end
@@ -50,12 +50,13 @@ module AwsOidc
       assert_includes file, "[profile staging-rw]"
     end
 
-    test "an assembly for a runtime without its own AWS config writes the role profiles" do
+    test "an assembly for a runtime without its own AWS config writes the helper and the role profiles" do
       runtime = ContainerRuntime::FakeRuntime.new(agent_type: "claude_code")
       credential = create(:agent_credential, user: @world[:user], company: @world[:company], agent_type: "claude_code")
 
       SessionContextService.new("ctr1", @session, runtime: runtime).assemble(credential: credential)
 
+      assert_equal Rails.root.join("docker/base/cloud/aixle-aws-creds").read, runtime.fs[SessionSetup::HELPER]
       config = runtime.fs["/home/claude/.aws/config"]
       assert_includes config, "[default]"
       assert_includes config, "[profile prod-diag]"

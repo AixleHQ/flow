@@ -6,11 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Integration } from '@/types/generated';
 import { buildAwsOidcConnection, buildAwsOidcProps } from 'test/factories/awsOidc';
 import { buildChatChannel, buildChatConnectCode, buildConnectedChatChannel } from 'test/factories/chatChannel';
+import { buildGoogleConnection, buildGoogleProps } from 'test/factories/google';
 import { buildIntegration } from 'test/factories/integration';
 import { answerFetch, jsonResponse } from 'test/fetchStub';
 import { act, renderPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
-import { type AwsOidcProps, type InsightsProps, IntegrationsContent } from './IntegrationsContent';
+import { type AwsOidcProps, type GoogleProps, type InsightsProps, IntegrationsContent } from './IntegrationsContent';
 
 const settingsProps = { settings: { githubAppSlug: 'aixle-app' } };
 
@@ -600,14 +601,14 @@ describe('IntegrationsContent', () => {
 
       await user.click(screen.getAllByRole('button', { name: /Connect/ })[0]);
       expect(await screen.findByRole('menuitem', { name: 'GitHub' })).toBeInTheDocument();
-      expect(screen.queryByRole('menuitem', { name: 'AWS' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'AWS' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'AWS (OIDC)' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'AWS (OIDC)' })).not.toBeInTheDocument();
       unmount();
 
       const { rerender } = renderAwsOidc({ integrations: [], awsOidc: buildAwsOidcProps({ connection: null }) });
-      expect(screen.getByRole('button', { name: 'AWS' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'AWS (OIDC)' })).toBeInTheDocument();
       await user.click(screen.getAllByRole('button', { name: /Connect/ })[0]);
-      await user.click(await screen.findByRole('menuitem', { name: 'AWS' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'AWS (OIDC)' }));
 
       expect(router.post).toHaveBeenCalledWith(
         '/company/projects/3/aws_oidc/connect',
@@ -626,7 +627,7 @@ describe('IntegrationsContent', () => {
       );
       const options = vi.mocked(router.post).mock.lastCall?.[2] as { onSuccess?: () => void };
       act(() => options.onSuccess?.());
-      expect(await screen.findByRole('dialog', { name: 'AWS' })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: 'AWS (OIDC)' })).toBeInTheDocument();
     });
 
     it('is not offered to someone who cannot manage it', async () => {
@@ -635,7 +636,7 @@ describe('IntegrationsContent', () => {
 
       await user.click(screen.getAllByRole('button', { name: /Connect/ })[0]);
       expect(await screen.findByRole('menuitem', { name: 'GitHub' })).toBeInTheDocument();
-      expect(screen.queryByRole('menuitem', { name: 'AWS' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'AWS (OIDC)' })).not.toBeInTheDocument();
     });
 
     it('is a row with the issuer and role count, managed from its dialog', async () => {
@@ -644,17 +645,17 @@ describe('IntegrationsContent', () => {
 
       const row = screen.getByRole('row', { name: /^AWS/ });
       expect(within(row).getByText('flow.example.com/oidc/9fK2abc · 1 role')).toBeInTheDocument();
-      await user.click(within(row).getByRole('button', { name: 'Manage AWS' }));
+      await user.click(within(row).getByRole('button', { name: 'Manage AWS (OIDC)' }));
 
-      expect(await screen.findByRole('dialog', { name: 'AWS' })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: 'AWS (OIDC)' })).toBeInTheDocument();
     });
 
     it('asks before disconnecting', async () => {
       const user = userEvent.setup();
       renderAwsOidc({ integrations: [awsOidcRow], awsOidc: buildAwsOidcProps() });
 
-      await user.click(screen.getByRole('button', { name: 'Disconnect AWS' }));
-      const confirm = await screen.findByRole('dialog', { name: 'Disconnect AWS' });
+      await user.click(screen.getByRole('button', { name: 'Disconnect AWS (OIDC)' }));
+      const confirm = await screen.findByRole('dialog', { name: 'Disconnect AWS (OIDC)' });
       await user.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
 
       expect(router.delete).toHaveBeenCalledWith('/company/projects/3/aws_oidc/disconnect', { preserveScroll: true });
@@ -668,11 +669,118 @@ describe('IntegrationsContent', () => {
       });
 
       expect(screen.getByText(/Disconnected: AWS refuses its tokens/)).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Disconnect AWS' })).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Reconnect AWS' }));
+      expect(screen.queryByRole('button', { name: 'Disconnect AWS (OIDC)' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Reconnect AWS (OIDC)' }));
 
       expect(router.post).toHaveBeenCalledWith(
         '/company/projects/3/aws_oidc/connect',
+        {},
+        expect.objectContaining({ preserveScroll: true }),
+      );
+    });
+  });
+
+  describe('Google Workspace & Cloud', () => {
+    const googleRow = makeIntegration({
+      id: 10,
+      name: 'Google Workspace & Cloud',
+      provider: 'google',
+      scopeIndicator: 'project',
+    });
+    const renderGoogle = (props: { integrations: Integration[]; google: GoogleProps }) =>
+      renderPage(
+        <IntegrationsContent
+          title="Integrations"
+          basePath="/company/projects/3/integrations"
+          projectId={3}
+          integrations={props.integrations}
+          google={props.google}
+        />,
+        { props: settingsProps },
+      );
+
+    it('is offered under Connect only to someone who can manage it, and connecting opens it', async () => {
+      const user = userEvent.setup();
+      const { unmount } = renderGoogle({
+        integrations: [],
+        google: buildGoogleProps({ canManage: false, connection: null }),
+      });
+
+      await user.click(screen.getAllByRole('button', { name: /Connect/ })[0]);
+      expect(await screen.findByRole('menuitem', { name: 'GitHub' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Google Workspace & Cloud' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Google Workspace & Cloud' })).not.toBeInTheDocument();
+      unmount();
+
+      const { rerender } = renderGoogle({ integrations: [], google: buildGoogleProps({ connection: null }) });
+      expect(screen.getByRole('button', { name: 'Google Workspace & Cloud' })).toBeInTheDocument();
+      await user.click(screen.getAllByRole('button', { name: /Connect/ })[0]);
+      await user.click(await screen.findByRole('menuitem', { name: 'Google Workspace & Cloud' }));
+
+      expect(router.post).toHaveBeenCalledWith(
+        '/company/projects/3/google/connect',
+        {},
+        expect.objectContaining({ preserveScroll: true }),
+      );
+      // The redirect back brings the new connection; the visit's onSuccess then opens it.
+      rerender(
+        <IntegrationsContent
+          title="Integrations"
+          basePath="/company/projects/3/integrations"
+          projectId={3}
+          integrations={[googleRow]}
+          google={buildGoogleProps()}
+        />,
+      );
+      const options = vi.mocked(router.post).mock.lastCall?.[2] as { onSuccess?: () => void };
+      act(() => options.onSuccess?.());
+      expect(await screen.findByRole('dialog', { name: 'Google Workspace & Cloud' })).toBeInTheDocument();
+    });
+
+    it('is not offered to someone who cannot manage it', async () => {
+      const user = userEvent.setup();
+      renderGoogle({ integrations: [], google: buildGoogleProps({ canManage: false, connection: null }) });
+
+      await user.click(screen.getAllByRole('button', { name: /Connect/ })[0]);
+      expect(await screen.findByRole('menuitem', { name: 'GitHub' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Google Workspace & Cloud' })).not.toBeInTheDocument();
+    });
+
+    it('is a row with the issuer and role count, managed from its dialog', async () => {
+      const user = userEvent.setup();
+      renderGoogle({ integrations: [googleRow], google: buildGoogleProps() });
+
+      const row = screen.getByRole('row', { name: /^Google Workspace & Cloud/ });
+      expect(within(row).getByText('flow.example.com/oidc/9fK2abc · 1 role')).toBeInTheDocument();
+      await user.click(within(row).getByRole('button', { name: 'Manage Google Workspace & Cloud' }));
+
+      expect(await screen.findByRole('dialog', { name: 'Google Workspace & Cloud' })).toBeInTheDocument();
+    });
+
+    it('asks before disconnecting', async () => {
+      const user = userEvent.setup();
+      renderGoogle({ integrations: [googleRow], google: buildGoogleProps() });
+
+      await user.click(screen.getByRole('button', { name: 'Disconnect Google Workspace & Cloud' }));
+      const confirm = await screen.findByRole('dialog', { name: 'Disconnect Google Workspace & Cloud' });
+      await user.click(within(confirm).getByRole('button', { name: 'Disconnect' }));
+
+      expect(router.delete).toHaveBeenCalledWith('/company/projects/3/google/disconnect', { preserveScroll: true });
+    });
+
+    it('offers Reconnect once disconnected', async () => {
+      const user = userEvent.setup();
+      renderGoogle({
+        integrations: [{ ...googleRow, status: 'inactive' }],
+        google: buildGoogleProps({ connection: buildGoogleConnection({ status: 'inactive' }) }),
+      });
+
+      expect(screen.getByText(/Disconnected: Google refuses its tokens/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Disconnect Google Workspace & Cloud' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Reconnect Google Workspace & Cloud' }));
+
+      expect(router.post).toHaveBeenCalledWith(
+        '/company/projects/3/google/connect',
         {},
         expect.objectContaining({ preserveScroll: true }),
       );
@@ -1925,7 +2033,7 @@ describe('IntegrationsContent', () => {
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
       />,
     );
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Microsoft Teams' }));
@@ -1939,13 +2047,13 @@ describe('IntegrationsContent', () => {
     );
   });
 
-  it('says a project joins an organization the company already approved with no new approval', async () => {
+  it('sends the Microsoft 365 organization a project names, so one already approved connects at once', async () => {
     renderPage(
       <IntegrationsContent
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: 'contoso.com' }}
+        teams={{ enabled: true }}
       />,
       {
         props: { ...settingsProps, projectPermissions: { canExecute: true, canManage: true, canManageCompany: true } },
@@ -1955,13 +2063,17 @@ describe('IntegrationsContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Microsoft Teams' }));
     const dialog = await screen.findByRole('dialog', { name: 'Connect Microsoft Teams' });
     expect(within(dialog).getByText(/link for an administrator/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('textbox', { name: 'Microsoft 365 organization' })).not.toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Only this project' }));
-    expect(
-      within(dialog).getByText(
-        'contoso.com already approved Aixle, so this project connects at once, with no new approval.',
-      ),
-    ).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Microsoft 365 organization' }), ' contoso.com ');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Continue' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/1/integrations/teams_connect',
+      { scope: 'project', organization: 'contoso.com' },
+      expect.anything(),
+    );
   });
 
   it('offers Microsoft Teams on an empty page too, for the whole company when a company admin asks', async () => {
@@ -1970,7 +2082,7 @@ describe('IntegrationsContent', () => {
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
       />,
       {
         props: { ...settingsProps, projectPermissions: { canExecute: true, canManage: true, canManageCompany: true } },
@@ -1994,7 +2106,7 @@ describe('IntegrationsContent', () => {
         title="Integrations"
         basePath="/company/projects/1/integrations"
         integrations={[]}
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
       />,
       { props: { ...settingsProps, flash: { teamsApprovalUrl: 'https://flow.test/integrations/teams/approve/abc' } } },
     );
@@ -2013,7 +2125,7 @@ describe('IntegrationsContent', () => {
       <IntegrationsContent
         title="Integrations"
         basePath="/company/projects/1/integrations"
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
         integrations={[
           makeIntegration({
             id: 5,
@@ -2047,7 +2159,7 @@ describe('IntegrationsContent', () => {
       <IntegrationsContent
         title="Integrations"
         basePath="/company/projects/1/integrations"
-        teams={{ enabled: true, approvedOrganization: null }}
+        teams={{ enabled: true }}
         integrations={[
           makeIntegration({ id: 6, name: 'Microsoft Teams', provider: 'teams', status: 'inactive' }),
           makeIntegration({
@@ -2125,7 +2237,7 @@ describe('IntegrationsContent', () => {
           basePath="/company/projects/1/integrations"
           projectId={1}
           slack={{ enabled: true }}
-          teams={{ enabled: true, approvedOrganization: null }}
+          teams={{ enabled: true }}
           integrations={integrations}
         />,
         { props: { ...settingsProps, ...props } },

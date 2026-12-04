@@ -47,11 +47,11 @@ end
 class IntegrationAwsOidcTest < ActiveSupport::TestCase
   test "connecting assigns a random issuer key once" do
     integration = create(:integration, :aws_oidc)
-    key = integration.aws_oidc_issuer_key
+    key = integration.oidc_issuer_key
 
     assert_match(/\A[A-Za-z0-9]{32}\z/, key)
     integration.update!(status: "inactive")
-    assert_equal key, integration.reload.aws_oidc_issuer_key
+    assert_equal key, integration.reload.oidc_issuer_key
   end
 
   test "an AWS OIDC integration is per project, and one per project" do

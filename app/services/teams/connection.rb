@@ -159,23 +159,26 @@ module Teams
 
     # A second project install of a tenant the company already approved: it needs
     # no fresh Microsoft 365 admin sign-in, because the tenant's consent, catalog
-    # and file access are the company's already. Binds the new project install to
-    # the approved tenant and returns it; the install already there when the
-    # project has one (so a double-submit reuses rather than stacks); nil when the
-    # tenant is not approved for the company yet (a brand-new tenant still needs
-    # the admin, decision 14), or the company has approved more than one tenant
-    # (which one is ambiguous). Locks the company so two submits cannot both build.
-    def reuse_for_project!(project:, user:)
+    # and file access are the company's already. `organization` is the tenant the
+    # person means, by its domain or its tenant id: a company may have approved
+    # several, and the page does not list them, because the list would tell every
+    # project which organizations the company works with (the same rule as Azure
+    # DevOps, IntegrationsController#azure_devops_props). Binds the new project
+    # install to that tenant and returns it; the project's install of that tenant
+    # when it has one (so a double-submit reuses rather than stacks); nil when the
+    # company has not approved that organization, so a brand-new one still needs
+    # its admin (decision 14). Locks the company so two submits cannot both build.
+    def reuse_for_project!(project:, user:, organization:)
       company = project.company
       company.with_lock do
-        existing = company.integrations.active.where(provider: PROVIDER, project_id: project.id)
-                          .find { |candidate| candidate.settings.to_h["tenant_id"].present? }
-        next existing if existing
-
-        source = reusable_approval(company)
+        source = approved_install(company, organization)
         next nil if source.nil?
 
         tenant_id = source.settings.to_h["tenant_id"]
+        existing = company.integrations.active.where(provider: PROVIDER, project_id: project.id)
+                          .find_by("settings->>'tenant_id' = ?", tenant_id)
+        next existing if existing
+
         integration = Integration.new(provider: PROVIDER, company: company, project: project, connected_by: user,
                                       status: "active", name: source.name,
                                       settings: source.settings.to_h.slice(
@@ -188,16 +191,26 @@ module Teams
       end
     end
 
-    # The install whose approval a new project install of the company can reuse:
-    # nil while the company has approved no tenant, or more than one.
-    def reusable_approval(company)
-      approved = company.integrations.active.where(provider: PROVIDER)
-                        .select { |candidate| candidate.settings.to_h["tenant_id"].present? }
-      tenant_ids = approved.map { |candidate| candidate.settings.to_h["tenant_id"] }.uniq
-      return nil unless tenant_ids.one?
-      return nil if Config.allowed_tenant_ids.any? && Config.allowed_tenant_ids.exclude?(tenant_ids.first)
+    # The company's install of an approved tenant this installation serves, named
+    # by its domain or its tenant id; nil for any other organization.
+    def approved_install(company, organization)
+      wanted = organization_key(organization)
+      return nil if wanted.empty?
 
-      approved.first
+      company.integrations.active.where(provider: PROVIDER).order(:id).find do |candidate|
+        settings = candidate.settings.to_h
+        tenant_id = settings["tenant_id"].to_s.downcase
+        next false if tenant_id.empty?
+        next false if Config.allowed_tenant_ids.any? && Config.allowed_tenant_ids.map(&:downcase).exclude?(tenant_id)
+
+        [ tenant_id, settings["tenant_domain"].to_s.downcase ].include?(wanted)
+      end
+    end
+
+    # "Contoso.com", " https://contoso.com/ " and "megan@contoso.com" all name contoso.com.
+    def organization_key(value)
+      value.to_s.strip.downcase.delete_prefix("https://").delete_prefix("http://").delete_suffix("/")
+           .split("@").last.to_s
     end
 
     # The tenant's one endpoint. It keeps hearing through the install it already

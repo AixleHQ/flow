@@ -19,11 +19,12 @@ get "/oidc/azure-devops/.well-known/openid-configuration", to: "azure_devops/iss
                                                            as: :azure_devops_oidc_discovery
 get "/oidc/azure-devops/jwks", to: "azure_devops/issuer#jwks", format: false, as: :azure_devops_oidc_jwks
 
-# The OpenID Connect issuer of each AWS OIDC integration (docs/design/aws-oidc-integration.md §5.1),
-# fetched by AWS STS without credentials.
-get "/oidc/:issuer_key/.well-known/openid-configuration", to: "aws_oidc/issuer#discovery", format: false,
-                                                        as: :aws_oidc_discovery
-get "/oidc/:issuer_key/jwks", to: "aws_oidc/issuer#jwks", format: false, as: :aws_oidc_jwks
+# The OpenID Connect issuer of each AWS OIDC and Google Workspace & Cloud integration
+# (docs/design/aws-oidc-integration.md §5.1, docs/design/google-integration.md §5.1),
+# fetched by AWS STS and Google STS without credentials.
+get "/oidc/:issuer_key/.well-known/openid-configuration", to: "oidc_issuer/issuer#discovery", format: false,
+                                                        as: :oidc_issuer_discovery
+get "/oidc/:issuer_key/jwks", to: "oidc_issuer/issuer#jwks", format: false, as: :oidc_issuer_jwks
 
 # Git credential vending for Azure DevOps repositories, posted to by the
 # in-container `git-credential-aixle-azure` helper. Authenticated by a derived
@@ -819,6 +820,14 @@ scope module: :web, defaults: { format: :html } do
           post :connect
           delete :disconnect
           resources :roles, only: %i[create update destroy], controller: "aws_oidc_roles" do
+            post :verify, on: :member
+          end
+        end
+        # Google Workspace & Cloud: the project's issuer and the roles its workflow steps act as.
+        resource :google, only: [], controller: "google" do
+          post :connect
+          delete :disconnect
+          resources :roles, only: %i[create update destroy], controller: "google_roles" do
             post :verify, on: :member
           end
         end

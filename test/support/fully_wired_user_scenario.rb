@@ -25,6 +25,7 @@ class FullyWiredUserScenario
     build_workflow
     build_company_records
     build_aws_oidc
+    build_google
     self
   end
 
@@ -126,6 +127,17 @@ class FullyWiredUserScenario
                                       role_name: role.name, role_arn: role.role_arn, subject: "workflow:1:step:1",
                                       jti: SecureRandom.uuid, access_key_id: "ASIAWIRED", expires_at: 1.hour.from_now,
                                       secrets: { secret_access_key: "s", session_token: "t" })
+  end
+
+  # The same for a Google role and a token vended for the user.
+  def build_google
+    integration = create(:integration, :google, company: @company, project: @project)
+    role = create(:google_role, integration: integration, created_by: @user)
+    session = create(:terminal_session, :agent_session, user: @heir, project: @project, state: "finished")
+    GoogleCredentialIssuance.create!(google_role: role, project: @project, terminal_session: session, user: @user,
+                                     role_name: role.name, kind: role.kind, account_email: role.account_email,
+                                     scopes: role.scopes, subject: "workflow:1:step:1", jti: SecureRandom.uuid,
+                                     access_token: "ya29.wired", expires_at: 1.hour.from_now)
   end
 
   # A pull-request write made as the user: the ledger row outlives them with the actor cleared.

@@ -78,6 +78,19 @@ module PersonalTools
                       "Step 'Diagnose' links aws oidc role #{role.id}, which is missing, disabled or not in this project"
     end
 
+    test "reports a Google role whose integration is no longer active" do
+      integration = create(:integration, :google, company: @company, project: @project)
+      role = create(:google_role, integration: integration)
+      create(:step, workflow: @workflow, name: "Report", instructions: "Fill the Sheet", google_role_ids: [ role.id ])
+
+      assert_empty validate["errors"]
+
+      integration.update!(status: :inactive)
+
+      assert_includes validate["errors"],
+                      "Step 'Report' links google role #{role.id}, which is missing, disabled or not in this project"
+    end
+
     # The trigger is saved first: a step whose auto-run goes off later is what
     # the save-time rule on the trigger cannot catch.
     test "an unattended trigger requires every step to allow non-interactive runs" do

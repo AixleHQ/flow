@@ -29,7 +29,11 @@ organization, who does not need a Flow account.
 1. On a project's **Integrations** page choose **Connect → Microsoft Teams**,
    then who can use it: **Every project in the company** (company admins only,
    and their default) or **Only this project**, and **Continue**. Any other
-   member who can change the project connects it for that project.
+   member who can change the project connects it for that project. For **Only
+   this project**, name the **Microsoft 365 organization** by its domain
+   (`contoso.com`) or tenant id: one your company already approved connects the
+   project at once, with no new approval and no link. Leave it empty, or name a
+   new one, to get an approval link.
 2. Flow shows an **approval link**. Copy it and send it to your Microsoft 365
    administrator. The link works for 7 days and is shown only once. If it is
    lost, or later, choose **New approval link** on the row (a company admin's,
@@ -57,8 +61,11 @@ its projects. A project connection is invisible to the company's other projects:
 their triggers, channel lists, agents, help and **Run workflow** list never see
 it, and a channel connected through a project connection belongs to that project.
 The same organization can be connected for several projects without a fresh
-Microsoft 365 admin approval — a second project reuses the tenant the company
-already approved. A company admin can also connect it for the whole company,
+Microsoft 365 admin approval: name it in the connect dialog and the project
+reuses the company's approval, even when the company has approved several
+organizations. Flow does not list them, so that a project does not learn which
+organizations the company works with; type the domain the connection's row shows,
+or the tenant id. A company admin can also connect it for the whole company,
 which serves every project that has no connection of its own and can sit
 alongside project connections. A company-wide connection is never narrowed: to
 scope a project, connect again for that project. Moving a project to another

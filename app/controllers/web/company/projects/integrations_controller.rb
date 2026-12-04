@@ -2,6 +2,7 @@
 
 class Web::Company::Projects::IntegrationsController < Web::Company::Projects::ApplicationController
   AWS_OIDC_ACTIVITY_LIMIT = 20
+  GOOGLE_ACTIVITY_LIMIT = 20
 
   PROVIDER_ASSOCIATIONS = {
     [ { azure_devops_installation: :approved_by }, :azure_devops_subscriptions ] => :azure_devops?,
@@ -27,7 +28,8 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       slack: { enabled: Slack::Oauth.enabled? },
       teams: teams_props,
       insights: insights_props,
-      aws_oidc: aws_oidc_props
+      aws_oidc: aws_oidc_props,
+      google: google_props
     }
   end
 
@@ -269,10 +271,12 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
     return refuse_company_wide("Microsoft Teams") if company_wide_requested? && !company_admin?
 
-    # A tenant the company already approved needs no fresh admin sign-in to serve
-    # another project (docs/design/shared-chat-workspaces.md §7.2).
-    unless company_wide_requested?
-      reused = Teams::Connection.reuse_for_project!(project: current_project, user: current_user)
+    # An organization the company already approved needs no fresh admin sign-in
+    # to serve another project (docs/design/shared-chat-workspaces.md §22).
+    organization = company_wide_requested? ? "" : params[:organization].to_s.strip
+    if organization.present?
+      reused = Teams::Connection.reuse_for_project!(project: current_project, user: current_user,
+                                                    organization: organization)
       if reused
         return redirect_to company_project_integrations_path(current_project),
                            notice: "Connected #{current_project.name} to #{reused.chat_workspace_name} — no new approval needed"
@@ -283,7 +287,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
                                                    project: company_wide_requested? ? nil : current_project)
     flash[:teams_approval_url] = Teams::Connection.approval_url(token)
     redirect_to company_project_integrations_path(current_project),
-                notice: "Send the approval link to your Microsoft 365 administrator"
+                notice: teams_link_notice(organization)
   end
 
   def teams_package
@@ -484,7 +488,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       status: connection.status,
       issuer_url: AwsOidc::Issuer.url(connection),
       audience: AwsOidc::Token::AUDIENCE,
-      verify_subject: AwsOidc::Subject.for_verify(connection),
+      verify_subject: OidcIssuer::Subject.for_verify(connection),
       roles: connection.aws_oidc_roles.order(:name).map do |role|
         role.slice(:id, :name, :role_arn, :region, :session_duration_seconds).merge(account_id: role.account_id)
       end,
@@ -501,6 +505,44 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       {
         id: issuance.id, created_at: issuance.created_at.iso8601, role_name: issuance.role_name,
         subject: issuance.subject, user_name: issuance.user&.name,
+        workflow_name: step_run&.workflow_run&.workflow&.name, step_name: step_run&.step&.name,
+        workflow_run_id: step_run&.workflow_run_id
+      }
+    end
+  end
+
+  def google_props
+    connection = Integration.find_by(project: current_project, provider: "google")
+    {
+      can_manage: Web::Company::Projects::GooglePolicy.new(policy_context, current_project).manage?,
+      connection: connection && google_connection_props(connection)
+    }
+  end
+
+  def google_connection_props(connection)
+    {
+      id: connection.id,
+      status: connection.status,
+      issuer_url: OidcIssuer.integration_url(connection),
+      attribute_mapping: GoogleAccess::Token::ATTRIBUTE_MAPPING,
+      verify_subject: OidcIssuer::Subject.for_verify(connection),
+      roles: connection.google_roles.order(:name).map do |role|
+        role.slice(:id, :name, :kind, :workload_identity_provider, :service_account_email, :scopes,
+                   :token_lifetime_seconds).merge(account_email: role.account_email)
+      end,
+      workflows: current_project.workflows.active.not_drafts.order(:name).map { |w| w.slice(:id, :name) },
+      activity: google_activity
+    }
+  end
+
+  def google_activity
+    GoogleCredentialIssuance.where(project: current_project)
+                            .includes(:user, step_run: [ :step, { workflow_run: :workflow } ])
+                            .order(created_at: :desc).limit(GOOGLE_ACTIVITY_LIMIT).map do |issuance|
+      step_run = issuance.step_run
+      {
+        id: issuance.id, created_at: issuance.created_at.iso8601, role_name: issuance.role_name,
+        account_email: issuance.account_email, subject: issuance.subject, user_name: issuance.user&.name,
         workflow_name: step_run&.workflow_run&.workflow&.name, step_name: step_run&.step&.name,
         workflow_run_id: step_run&.workflow_run_id
       }
@@ -636,12 +678,16 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     { app_configured: Github::TokenService.app_configured? }
   end
 
-  # The organization a project joins with no new approval, so the connect dialog
-  # does not promise an administrator link that never comes.
+  # Deliberately not the organizations the company approved: the person names the
+  # one they mean in the connect dialog (Teams::Connection.reuse_for_project!).
   def teams_props
-    approved = Teams::Connection.reusable_approval(current_project.company)
-    { enabled: Teams::Config.enabled?,
-      approved_organization: approved && (approved.settings.to_h["tenant_domain"].presence || approved.chat_workspace_name) }
+    { enabled: Teams::Config.enabled? }
+  end
+
+  def teams_link_notice(organization)
+    return "Send the approval link to your Microsoft 365 administrator" if organization.blank?
+
+    "#{current_project.company.name} has not approved #{organization} yet — send the approval link to its Microsoft 365 administrator"
   end
 
   # Whether the page may offer Azure DevOps at all, and nothing else.

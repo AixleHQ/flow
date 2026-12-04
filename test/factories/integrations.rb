@@ -278,7 +278,15 @@ FactoryBot.define do
     trait :aws_oidc do
       provider { :aws_oidc }
       status { :active }
-      name { "AWS" }
+      name { "AWS (OIDC)" }
+      project { association(:project, company: company, owner: association(:user, company: company)) }
+    end
+
+    # A project's Google Workspace & Cloud integration, issuer key assigned on create.
+    trait :google do
+      provider { :google }
+      status { :active }
+      name { "Google Workspace & Cloud" }
       project { association(:project, company: company, owner: association(:user, company: company)) }
     end
 

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type {
   AwsOidcRolePicker,
   ConfigItemPicker,
+  GoogleRolePicker,
   IntegrationPicker,
   RunnerSummary,
   Workflow,
@@ -34,6 +35,7 @@ type BaseResources = Pick<
   | 'baseRepositoryIds'
   | 'baseConfigItemIds'
   | 'baseAwsOidcRoleIds'
+  | 'baseGoogleRoleIds'
   | 'baseIntegrationIds'
   | 'baseTrackerIds'
   | 'runnerId'
@@ -50,6 +52,8 @@ interface BaseResourcesTabProps {
   configItems: ConfigItemPicker[];
   /** The picker shows only when the project has roles to offer. */
   awsOidcRoles?: AwsOidcRolePicker[];
+  /** The picker shows only when the project has roles to offer. */
+  googleRoles?: GoogleRolePicker[];
   /** The picker shows only when the project has integrations to offer. */
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
@@ -69,6 +73,7 @@ export function BaseResourcesTab({
   repositories,
   configItems,
   awsOidcRoles = [],
+  googleRoles = [],
   integrations = [],
   trackers = [],
   runners,
@@ -93,6 +98,7 @@ export function BaseResourcesTab({
 
   const baseConfigItemIds = workflow.baseConfigItemIds ?? [];
   const baseAwsOidcRoleIds = workflow.baseAwsOidcRoleIds ?? [];
+  const baseGoogleRoleIds = workflow.baseGoogleRoleIds ?? [];
   const baseIntegrationIds = workflow.baseIntegrationIds ?? [];
   const baseTrackerIds = workflow.baseTrackerIds ?? [];
   const trackerChoices = attachableTrackers(trackers, baseTrackerIds);
@@ -284,6 +290,32 @@ export function BaseResourcesTab({
                 searchable
                 placeholder="Select AWS roles…"
                 aria-label="AWS roles"
+                styles={{
+                  input: {
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 5,
+                    fontSize: 13,
+                    minHeight: 36,
+                  },
+                }}
+              />
+            </Field>
+          )}
+          {googleRoles.length > 0 && (
+            <Field
+              label="Google roles"
+              isEmpty={baseGoogleRoleIds.length === 0}
+              emptyHint="None added — sessions can attach their own"
+            >
+              <MultiSelect
+                data={googleRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountEmail})` }))}
+                value={toStringArr(baseGoogleRoleIds)}
+                onChange={(v) => onWorkflowChange('baseGoogleRoleIds', toNumberArr(v))}
+                disabled={readOnly}
+                searchable
+                placeholder="Select Google roles…"
+                aria-label="Google roles"
                 styles={{
                   input: {
                     background: 'var(--bg-card)',

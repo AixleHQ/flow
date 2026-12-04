@@ -20,7 +20,7 @@ const VERIFY_ROUTE = 'POST /company/projects/3/aws_oidc/roles/1/verify';
 
 const openDialog = async (awsOidc: AwsOidcProps = buildAwsOidcProps()) => {
   renderPage(<AwsOidcDialog opened onClose={vi.fn()} projectId={3} awsOidc={awsOidc} />);
-  return screen.findByRole('dialog', { name: 'AWS' });
+  return screen.findByRole('dialog', { name: 'AWS (OIDC)' });
 };
 
 describe('AwsOidcDialog', () => {

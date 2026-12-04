@@ -21,6 +21,7 @@ import examples from './examples.md?raw';
 import gettingStarted from './getting-started.md?raw';
 import github from './github.md?raw';
 import gitlab from './gitlab.md?raw';
+import google from './google.md?raw';
 import integrations from './integrations.md?raw';
 import jira from './jira.md?raw';
 import linear from './linear.md?raw';
@@ -376,10 +377,16 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     toc: extractToc(coder),
   },
   aws: {
-    title: 'AWS',
+    title: 'AWS (OIDC)',
     section: 'User guide',
     content: aws,
     toc: extractToc(aws),
+  },
+  google: {
+    title: 'Google Workspace & Cloud',
+    section: 'User guide',
+    content: google,
+    toc: extractToc(google),
   },
   configuration: {
     title: 'Configuration',

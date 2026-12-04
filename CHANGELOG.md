@@ -14,16 +14,32 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+
+- **Integrations**: a workflow step can call Google APIs as a service account in your Google Cloud project, with no key stored anywhere. Connect **Google Workspace & Cloud** on a project's Integrations page, point a Workload Identity pool at the issuer it shows, add a role (the service account, its provider and its scopes), run the generated binding command and press **Verify**. Attach the role to steps in the builder (`google_role_ids` and `base_google_role_ids` over the API and MCP, the new `list_google_roles` MCP tool); the step gets a token of an hour at most from `aixle-google-token --role <name>`. The page and the guide say which tasks a service account cannot do (mail, invitations, Meet links, files outside a Shared drive). Works on self-hosted runners too.
+
+### Changed
+
+- **Integrations**: the AWS integration is now called **AWS (OIDC)**. A step's AWS role profiles call `/workspace/.aixle/bin/aixle-aws-creds`, which the platform writes when the step starts, so a role works on a self-hosted runner whose agent image is older than the platform.
+
+### Fixed
+
+- **Integrations**: connecting Microsoft Teams for one project asks for the Microsoft 365 organization, by its domain or tenant id. One the company already approved connects the project at once, with no new administrator approval, now also when the company has approved several organizations; and a project can add a further organization. Leave it empty, or name a new one, to get an approval link as before. The page no longer names the organization the company approved.
+
+## [1.25.0] - 2026-12-04
+
+### Added
 - **Integrations**: Azure DevOps can be connected through your own Microsoft Entra app. Register an app in your directory, add a federated credential that trusts your Flow address (`https://<your Flow address>/oidc/azure-devops`), and an Azure DevOps administrator runs a generated script once. No secret, certificate or personal access token is stored and Aixle never receives an administrator credential; deleting the credential or the app stops Flow from signing in (a token already issued lasts up to about an hour). An organization connected through Aixle's app can move to your own. Offered wherever Flow is reachable over public HTTPS, with nothing for an operator to configure.
+- **Workflows**: a session of a workflow can run on its own runner. Pick a **Runner** in the session's editor in the workflow builder, to run one session on a machine in your network and the others hosted. A runner on a session beats the one picked when a run starts. Each session of a run page shows where it ran, and a retry runs on the same runner. Needs external runners enabled for the company.
 - **Workflows**: trackers are chosen per session. A workflow (its **Base resources** tab) and a workflow step can attach trackers (the builder's **Trackers** list, `tracker_ids` and `base_tracker_ids` over the API and MCP, the new `list_trackers` MCP tool), and a new session picks them in its form, which preselects the project's primary tracker only. A session gets only the trackers in its set: the ones attached, plus the tracker that started the run. The `tracker_*` tools and `tracker_list` work only with that set, and a handle outside it is refused as "not attached to this session". The primary tracker is the default only when it is in the set, and read-only stays a property of the tracker.
-- **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
 - **Integrations**: an agent can mention people in Microsoft Teams and Slack replies, so they are notified. `chat_read_thread` gives each message's author id in `user_id` (a Teams user's Microsoft Entra object id, a Slack user id), and `chat_post_message` takes those ids in `mentions`, or `mention_thread_starter: true` for whoever started the thread. In Teams only people in the conversation can be mentioned. A run started from a chat message also tells the agent its sender's id.
 - **Integrations**: an Azure DevOps connection's Azure projects are added and removed in place with **Edit connection** on its row, without connecting again. A project the organization has not approved yet is approved there: on Aixle's app by an administrator signing in with Microsoft or with their token, on your own Entra app by running its setup script for the project; a project that repositories or enabled Boards triggers still use is not removed, and the message names them. The row lists every project the connection covers, the identity it acts as and what agents may do, and the dialog says what Azure granted and whether each project's Service Hooks are in place.
 - **Integrations**: one Slack workspace or Microsoft 365 tenant can be connected to several projects of a company — staging, UAT and production each with their own channels on one workspace. A channel is bound to the project it is connected from (or stays company-wide), so only that project's triggers listen there and only its agents post there. Connecting a workspace for a second project reuses the existing bot token (Slack) or the tenant's existing approval (Teams), with no reinstall or fresh Microsoft 365 admin sign-in; only a brand-new tenant for the company still needs the admin.
 - **Workflows**: a **Board supervision** tool group (`board_list_activity`, `board_get_task_analytics`, `board_get_task_runs`) lets a workflow read the board's activity feed, a task's Analytics and its workflow runs, so a process review can see which tasks reached Done, how long each stage took and what it cost. **Session supervision** gets `session_log_full`, which saves a finished session's whole log to a file in the workspace, and `session_log` can read up to 2000 lines. The personal MCP server gets `get_session_log_full`, which returns the whole log as a 15-minute download link.
 
 ### Changed
+- **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
 - **Repositories**: an Azure DevOps repository is shown as `Repository (Project)` instead of its `azure_devops:organization/project/repository` identifier, in pickers, triggers, sessions and tool output.
+- **Docs**: search engines are asked to index only the documentation, the changelog and the template catalog, and only on the hosted product. Every other page, the landing page and sign-in included, answers with `X-Robots-Tag: noindex`. A self-hosted or AWS Marketplace installation answers with it on every page.
 - **Wrappers**: on Kubernetes with `K8S_AGENTS_NODE_POOL` set, custom tool runs schedule on the agent node pool too, like agent sessions, instead of on the nodes that run the platform.
 
 ### Fixed
@@ -54,9 +70,6 @@ governance, community health — carry none.
 ## [1.24.0] - 2026-12-03
 
 ### Added
-- **Workflows**: a session of a workflow can run on its own runner. Pick a **Runner** in the session's editor in the workflow builder, to run one session on a machine in your network and the others hosted. A runner on a session beats the one picked when a run starts. Each session of a run page shows where it ran, and a retry runs on the same runner. Needs external runners enabled for the company.
-- **Workflows**: trackers are chosen per session. A workflow (its **Base resources** tab) and a workflow step can attach trackers (the builder's **Trackers** list, `tracker_ids` and `base_tracker_ids` over the API and MCP, the new `list_trackers` MCP tool), and a new session picks them in its form, which preselects the project's primary tracker only. A session gets only the trackers in its set: the ones attached, plus the tracker that started the run. The `tracker_*` tools and `tracker_list` work only with that set, and a handle outside it is refused as "not attached to this session". The primary tracker is the default only when it is in the set, and read-only stays a property of the tracker.
-- **Workflows**: **an interactive or API session that passes no `tracker_ids` has no trackers**, so its `tracker_*` tools find none. API clients and saved integrations that start sessions with tracker tools must send `tracker_ids` (`POST /api/v1/terminal_sessions`). A migration attaches to each existing workflow that has tracker tools (or inherits every project resource) every attached tracker of its project, and gives the running, queued and suspended sessions the same, so existing workflows keep working. A tracker connected after the deploy is not usable by existing workflows until it is attached.
 - `flow-web`, `flow-otlp-ingest` and `flow-runner-relay` are published for `linux/arm64` as well as `linux/amd64`, so every image a release publishes runs natively on arm64 hosts (AWS Graviton, Apple silicon) instead of under emulation.
 - **Admin**: the dashboard, in the admin and at `/dashboard`, keeps its period, search, filters and sort in the page's URL, so a reload shows the same view and a copied link opens it for someone else.
 - **Sign-in & onboarding**: behind the `product_tour` flag, new members land on a Getting started page after
@@ -91,11 +104,6 @@ governance, community health — carry none.
 - **Aixle Builder**: **Build with AI** in the sidebar is disabled, with "Connect an agent first", until you have connected an agent of your own.
 - Local development: the Docker Compose `temporal` service is now the Temporal CLI dev server (`temporalio/temporal` 1.10.1), which keeps its data in the `temporal_data` volume instead of the `temporal` databases in PostgreSQL, because `temporalio/auto-setup` is no longer published. Port 7233, the `default` namespace and the Temporal UI are unchanged. Workflow history from before the switch is not carried over; the worker recreates the schedules on start. The old `temporal` and `temporal_visibility` databases can be dropped.
 - Local development: `make setup` pulls the agent images that the newest release in the checkout's history published to GHCR, instead of building them, and builds them only when the pull fails. `make pull-agents` fetches them again (`VERSION=X.Y.Z` for another release). To run changes to the images or their CLI pins made since that release, build from the checkout with `make build-agents`.
-
-### Fixed
-- **Integrations**: the `flow-web` image ships the Coder CLI v2.34.19, which fixes five advisories in v2.34.5
-  (among them GHSA-w4m3-qhx8-c649 and GHSA-6g9g-vmp7-r45p, a session-token leak in
-  `coder open app`). Self-hosted installations: rebuild the image or upgrade to this release.
 
 ### Removed
 - **Workflows**: the integrations backfill rake tasks and service are removed. Existing workflows and sessions got their integrations once, from the data migration at the deploy of the release that added them, and no second run will be done.
@@ -138,10 +146,6 @@ governance, community health — carry none.
 - **Admin**: `bin/rails admin:totp`. Set up an operator's codes from the console: `bin/rails runner 'puts Auth::OperatorTotp.provision!(User.find_by!(email: "<operator address>"))'` prints the `otpauth://` URI to add to the authenticator app. See `docs/operations/operator-accounts.md`.
 
 ### Fixed
-- **Tasks**: the live connection that brings board and session updates to an open page can no longer be knocked over or have its messages corrupted by a crafted request from someone who is not signed in (CVE-2026-140016, CVE-2026-140015 in websocket-driver, now 0.9.1). Self-hosted installations: pull the new app image.
-- **Sessions & Runs**: the agent images ship mitmproxy 12.2.2, which fixes three advisories in
-  11.0.2 (CVE-2025-23217, CVE-2026-40606 and GHSA-63cx-g855-hvv4). The proxy logs each agent
-  session's requests and refreshes its tokens. Self-hosted installations: pull the new agent images.
 - **Members**: removing someone from a company, suspending or deleting a user in `/admin`, and signing out of other browsers close the live connection of the pages they still have open, so those pages stop receiving live updates at once. Before, an open page kept receiving them until it was reloaded.
 - **Sessions & Runs**: the app calls a workflow's steps sessions everywhere, as the workflow builder already did. The counter under a run's name reads `2/3 sessions` instead of `2/3 steps`, a workflow session's page reads `Session 2 of 3 · Workflow session`, and the session lists, usage, the run page and run options, the board's run timeline, the workflow catalog, templates, version history, workflow resources and the AWS role screens say session where they said step. A session's checklist items stay steps.
 - **Sessions & Runs**: a session that waited for a free machine on a runner no longer keeps showing "Waiting for a free machine on runner …" once it runs, or after it is cancelled or stopped while waiting. A real launch error is still shown.
@@ -2062,7 +2066,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.24.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.25.0...develop
+[1.25.0]: https://github.com/AixleHQ/flow/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/AixleHQ/flow/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/AixleHQ/flow/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/AixleHQ/flow/compare/v1.21.0...v1.22.0
