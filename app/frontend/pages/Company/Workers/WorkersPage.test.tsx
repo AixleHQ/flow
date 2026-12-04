@@ -1,7 +1,8 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, expect, it } from 'vitest';
+import { router } from '@inertiajs/react';
+import { describe, expect, it, vi } from 'vitest';
 
-import { renderAuthedPage, screen, within } from 'test/renderPage';
+import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
 
 import WorkersPage from './WorkersPage';
 
@@ -12,12 +13,20 @@ const props = (overrides: Record<string, unknown> = {}) => ({
   running: [],
   workers: 4,
   projects: [
-    { id: 1, name: 'SDLC', guaranteedSessions: 2, maxSessions: 3 },
-    { id: 2, name: 'Marketing', guaranteedSessions: null, maxSessions: null },
+    { id: 1, name: 'SDLC', priority: 'high', guaranteedSessions: 2, maxSessions: 3, setBeforeSplit: false },
+    {
+      id: 2,
+      name: 'Marketing',
+      priority: 'normal',
+      guaranteedSessions: null,
+      maxSessions: null,
+      setBeforeSplit: false,
+    },
   ],
   guaranteed: 2,
   guaranteesPaused: false,
   canManage: false,
+  trialWorkers: null,
   ...overrides,
 });
 
@@ -77,13 +86,68 @@ describe('Company/Workers/WorkersPage', () => {
     const { unmount } = renderAuthedPage(<WorkersPage />, { props: props() });
 
     const marketing = screen.getByRole('row', { name: /Marketing/ });
+    expect(within(marketing).getByText('Normal')).toBeInTheDocument();
     expect(within(marketing).getByText('All (4)')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /SDLC/ })).getByText('High')).toBeInTheDocument();
     expect(screen.getByText('2 workers are guaranteed to projects, the rest shared.')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     unmount();
 
     renderAuthedPage(<WorkersPage />, { props: props({ canManage: true }) });
-    expect(screen.getAllByRole('link', { name: 'Edit' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(2);
+  });
+
+  it('UC-3.9: a company admin sets a project’s priority, guarantee and maximum in one save', async () => {
+    renderAuthedPage(<WorkersPage />, { props: props({ canManage: true }) });
+
+    await userEvent.click(within(screen.getByRole('row', { name: /Marketing/ })).getByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'How Marketing gets workers' });
+    expect(within(dialog).getByLabelText('Max at once')).toHaveAttribute('placeholder', 'All (4)');
+
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Priority' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'High' }));
+    await userEvent.type(within(dialog).getByLabelText('Guaranteed workers'), '1');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/workers/projects/2',
+      { workerSettings: { priority: 'high', guaranteed: '1', max: '' } },
+      expect.anything(),
+    );
+  });
+
+  it('shows the server’s refusal under the field it belongs to', async () => {
+    vi.mocked(router.patch).mockImplementationOnce((_url, _data, options) => {
+      options?.onError?.({ guaranteed: "can't be more than the maximum of 3" });
+    });
+    renderAuthedPage(<WorkersPage />, { props: props({ canManage: true }) });
+
+    await userEvent.click(within(screen.getByRole('row', { name: /SDLC/ })).getByRole('button', { name: 'Edit' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText("can't be more than the maximum of 3")).toBeInTheDocument();
+  });
+
+  it('during the free trial offers only the priority', async () => {
+    renderAuthedPage(<WorkersPage />, { props: props({ canManage: true, trialWorkers: 1 }) });
+
+    await userEvent.click(within(screen.getByRole('row', { name: /SDLC/ })).getByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).queryByLabelText('Guaranteed workers')).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/The free trial runs one worker/)).toBeInTheDocument();
+  });
+
+  it('marks a guarantee set before guaranteed and max were separate', () => {
+    renderAuthedPage(<WorkersPage />, {
+      props: props({
+        projects: [
+          { id: 1, name: 'SDLC', priority: 'normal', guaranteedSessions: 3, maxSessions: 3, setBeforeSplit: true },
+        ],
+      }),
+    });
+
+    expect(screen.getByText('set before guaranteed and max were separate')).toBeInTheDocument();
   });
 
   it('says the guarantees are paused while they add up to more than the workers', () => {

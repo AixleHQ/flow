@@ -20,6 +20,9 @@ class SessionAdmission < ApplicationRecord
   # Still in the queue: no worker granted, nobody stopped it.
   scope :queued, -> { unreleased.where(admitted_at: nil, stop_requested_at: nil) }
   scope :of_company, ->(company_id) { joins(terminal_session: :project).where(projects: { company_id: company_id }) }
+  # Each admission with its session's type in `session_type`, which
+  # SessionAdmissionOrder ranks by, read in the same query.
+  scope :with_session_type, -> { joins(:terminal_session).select("session_admissions.*", "terminal_sessions.session_type") }
   scope :waiting, -> { unreleased.where(wait_reason: WAIT_REASONS) }
 
   # Whether this reservation waits for a machine of its session's runner: every

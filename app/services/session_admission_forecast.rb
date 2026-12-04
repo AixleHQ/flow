@@ -6,8 +6,9 @@
 # waiting (docs/design/worker-priorities.md §6.5, §7.1).
 #
 # Nothing is written. SessionAdmissionService.drain! decides; this predicts,
-# walking the queue the way the drain does, and a test holds the two to the
-# same order.
+# with the drain's own SessionAdmissionOrder, and a test holds the two to the
+# same order. Sessions the drain would start now come first; the rest follow
+# in the order the same ranking would start them as workers free up.
 class SessionAdmissionForecast
   # `cause` is nil for a session the drain starts the next time it runs.
   Entry = Data.define(:admission, :position, :cause, :project_cap)
@@ -86,11 +87,9 @@ class SessionAdmissionForecast
   private
 
   def queued
-    SessionAdmission.queued.of_company(company_id).includes(:session_admission_pool).order(:id)
+    SessionAdmission.queued.of_company(company_id).with_session_type.includes(:session_admission_pool).order(:id)
   end
 
-  # The drain's walk: oldest first, a pool skipped for the rest of the pass
-  # once its own cap or the company's budget leaves it no room.
   def forecast
     queue = company_id ? queued.to_a : []
     return [] if queue.empty?
@@ -99,16 +98,20 @@ class SessionAdmissionForecast
     budget = SessionAdmissionBudget.new(pools.map(&:key))
     caps = pools.to_h { |pool| [ pool.id, project_cap(pool) ] }
     room = open_slots(pools, caps)
-    blocked = {}
+    order = SessionAdmissionOrder.new(pools: pools, queues: queue.group_by(&:session_admission_pool_id),
+                                      room: room, budget: budget)
 
-    queue.each_with_index.map do |admission, index|
-      pool = admission.session_admission_pool
-      cause = blocked[pool.id] ||= blocking_cause(budget, room, pool, caps[pool.id])
-      unless cause
-        budget.spend!(pool.key)
-        room[pool.id] -= 1
-      end
-      Entry.new(admission: admission, position: index + 1, cause: cause, project_cap: caps[pool.id])
+    starting = []
+    while (admission = order.next_admission)
+      order.granted!(admission)
+      starting << [ admission, nil ]
+    end
+    causes = pools.to_h { |pool| [ pool.id, blocking_cause(budget, room, pool, caps[pool.id]) ] }
+    waiting = order.remaining.map { |admission| [ admission, causes[admission.session_admission_pool_id] ] }
+
+    (starting + waiting).each_with_index.map do |(admission, cause), index|
+      Entry.new(admission: admission, position: index + 1, cause: cause,
+                project_cap: caps[admission.session_admission_pool_id])
     end
   end
 

@@ -923,6 +923,10 @@ session_admission:
   # #replayable?), but once the workflow is closed nothing exists to redo it,
   # and before this the slot stayed pinned until a human opened a console.
   pinned_release_enabled: <%= ENV.fetch('SESSION_PINNED_RELEASE_ENABLED', 'true') == 'true' %>
+  # Where we host, a project whose longest-waiting session has waited this many
+  # minutes gets the next shared worker ahead of projects of higher priority
+  # that have not waited as long. Not a positive integer means 60.
+  max_wait_minutes: <%= ENV['SESSION_MAX_WAIT_MINUTES'] %>
   pinned_release_confirmation_minutes: <%= (ENV['SESSION_PINNED_RELEASE_CONFIRMATION_MINUTES'] || 5).to_i %>
 
 # Feature flags (config/feature_flags.yml). `env` carries every FEATURE_*

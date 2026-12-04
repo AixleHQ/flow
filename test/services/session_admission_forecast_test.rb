@@ -39,16 +39,16 @@ class SessionAdmissionForecastTest < ActiveSupport::TestCase
     assert_equal predicted.map { |entry| entry.admission.id }, started
   end
 
-  test "the sessions the forecast gives no cause are the ones the next drain starts" do
+  test "the sessions the next drain starts come first, with no cause, then the rest" do
     with_company_limit(@company, 3)
     SessionConcurrencyLimit.set!(scope: @sdlc, max_sessions: 1, guaranteed_sessions: nil)
-    [ @sdlc, @sdlc, @marketing, @marketing, @marketing ].each { |project| enqueue(project) }
+    sdlc_first, sdlc_second, *marketing = [ @sdlc, @sdlc, @marketing, @marketing, @marketing ].map { |project| enqueue(project) }
 
     predicted = forecast.waiting
 
-    assert_equal [ nil, "project_max", nil, nil, "company_full" ], predicted.map(&:cause)
-    assert_equal predicted.select { |entry| entry.cause.nil? }.map { |entry| entry.admission.id },
-                 SessionAdmissionService.drain!
+    assert_equal [ sdlc_first, marketing[0], marketing[1], sdlc_second, marketing[2] ], predicted.map(&:admission)
+    assert_equal [ nil, nil, nil, "project_max", "company_full" ], predicted.map(&:cause)
+    assert_equal predicted.first(3).map { |entry| entry.admission.id }, SessionAdmissionService.drain!
   end
 
   test "UC-2.4: when every worker is busy, a queued session says so, with the number and its place" do

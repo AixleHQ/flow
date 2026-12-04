@@ -7,6 +7,9 @@ class Project < ApplicationRecord
   ARTIFACTS_LANGUAGES = %w[en ru es zh fr de ja pt it pl uk].freeze
 
   enumerize :state, in: %i[active paused archived], default: :active, predicates: true, scope: true
+  # Which project of its company gets a shared worker first, where we host
+  # (SessionAdmissionOrder). Elsewhere every project stays Normal.
+  enumerize :worker_priority, in: %i[high normal low], default: :normal
 
   # Associations
   belongs_to :company

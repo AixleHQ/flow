@@ -1,12 +1,15 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Anchor, Card, Stack, Table, Text } from '@mantine/core';
+import { Anchor, Button, Card, Stack, Table, Text } from '@mantine/core';
+import { useState } from 'react';
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import { type AdmissionWait, admissionWaitCause, launchWaitMessage, ordinal, waitedFor } from 'shared/lib/launchStatus';
-import { companyProjectSessionPath, companyProjectSettingsPath } from 'shared/routes';
+import { companyProjectSessionPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
 import { PageHeader } from 'shared/ui/PageHeader';
+
+import { EditProjectWorkersModal, PRIORITY_OPTIONS, type ProjectWorkers } from './EditProjectWorkersModal';
 
 /** A session holding or waiting for a worker. `project` is null for one the viewer cannot open. */
 interface SessionRow {
@@ -26,27 +29,24 @@ interface WaitingRow extends SessionRow {
   projectMax: number | null;
 }
 
-interface ProjectRow {
-  id: number;
-  name: string;
-  guaranteedSessions: number | null;
-  maxSessions: number | null;
-}
-
 interface Props {
   waiting: WaitingRow[];
   running: SessionRow[];
   /** What the company may run; null when it has no limit. */
   workers: number | null;
-  projects: ProjectRow[];
+  projects: ProjectWorkers[];
   /** Every project's guarantee added up. */
   guaranteed: number;
   guaranteesPaused: boolean;
   canManage: boolean;
+  /** Set while the company is on the free trial, which runs one worker whatever is set. */
+  trialWorkers: number | null;
   [key: string]: unknown;
 }
 
 const ANOTHER_PROJECT = 'Another project';
+
+const priorityLabel = (value: string) => PRIORITY_OPTIONS.find((option) => option.value === value)?.label ?? value;
 
 function Work({ row }: { row: SessionRow }) {
   if (!row.project) return <Text size="sm">—</Text>;
@@ -79,7 +79,9 @@ function Cause({ row, workers }: { row: WaitingRow; workers: number | null }) {
 }
 
 const WorkersPage = () => {
-  const { waiting, running, workers, projects, guaranteed, guaranteesPaused, canManage } = usePage<Props>().props;
+  const { waiting, running, workers, projects, guaranteed, guaranteesPaused, canManage, trialWorkers } =
+    usePage<Props>().props;
+  const [editing, setEditing] = useState<ProjectWorkers | null>(null);
   const all = workers != null ? `All (${workers})` : 'All';
 
   return (
@@ -98,6 +100,7 @@ const WorkersPage = () => {
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>Project</Table.Th>
+                <Table.Th>Priority</Table.Th>
                 <Table.Th>Guaranteed</Table.Th>
                 <Table.Th>Max at once</Table.Th>
                 {canManage && <Table.Th />}
@@ -107,13 +110,21 @@ const WorkersPage = () => {
               {projects.map((project) => (
                 <Table.Tr key={project.id}>
                   <Table.Td>{project.name}</Table.Td>
-                  <Table.Td>{project.guaranteedSessions ?? '—'}</Table.Td>
+                  <Table.Td>{priorityLabel(project.priority)}</Table.Td>
+                  <Table.Td>
+                    {project.guaranteedSessions ?? '—'}
+                    {project.setBeforeSplit && (
+                      <Text size="xs" c="dimmed">
+                        set before guaranteed and max were separate
+                      </Text>
+                    )}
+                  </Table.Td>
                   <Table.Td>{project.maxSessions ?? all}</Table.Td>
                   {canManage && (
                     <Table.Td>
-                      <Anchor component={Link} href={companyProjectSettingsPath(project.id)} size="sm">
+                      <Button variant="subtle" size="compact-sm" onClick={() => setEditing(project)}>
                         Edit
-                      </Anchor>
+                      </Button>
                     </Table.Td>
                   )}
                 </Table.Tr>
@@ -204,6 +215,12 @@ const WorkersPage = () => {
           )}
         </Card>
       </Stack>
+      <EditProjectWorkersModal
+        project={editing}
+        workers={workers}
+        trialWorkers={trialWorkers}
+        onClose={() => setEditing(null)}
+      />
     </AuthLayout>
   );
 };

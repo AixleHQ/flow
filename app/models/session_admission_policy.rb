@@ -82,6 +82,14 @@ class SessionAdmissionPolicy < ApplicationRecord
     (minutes.positive? ? minutes : 5).minutes
   end
 
+  # How long a session may wait before its project goes ahead of every project
+  # that has not waited as long, whatever their priorities: the bound on how
+  # long a Low project is held back (docs/design/worker-priorities.md §4.3).
+  def self.max_wait
+    minutes = deployment_setting(:max_wait_minutes).to_i
+    (minutes.positive? ? minutes : 60).minutes
+  end
+
   def self.positive_integer!(value)
     raise ArgumentError, "Session concurrency must be a positive integer" unless value.to_s.match?(/\A[1-9]\d*\z/)
     value.to_i

@@ -26,11 +26,11 @@ of workflow runs, and **Open board** on Board Task Distribution opens the board.
   change something, and a *Saved* chip confirms the write.
 - **Artifacts Language** — the language agents write their output in. New
   projects default to English.
-- **Guaranteed workers** and **Max at once** — how many of the company's
-  workers are kept for this project, and the most it runs at once. Left empty,
-  the project is guaranteed none and can use every worker the company has. A
-  self-hosted or AWS Marketplace installation has one number instead,
-  **Reserved workers**, which is both. Only a company admin can change them, and
+- **Workers** — the project's priority, how many of the company's workers are
+  kept for it (**Guaranteed workers**) and the most it runs at once (**Max at
+  once**). A company admin sets them on the company's **Workers** page. A
+  self-hosted or AWS Marketplace installation has one number here instead,
+  **Reserved workers**, which is both; only a company admin can change it, and
   not during the free trial, which runs one worker. See
   [Session queues](/docs/session-queues).
 - **Owner** — the project's owner, with **Transfer** for the owner or a company

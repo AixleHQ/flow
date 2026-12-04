@@ -11,6 +11,7 @@ export { Identicon } from './Identicon';
 export { StatusBadge } from './StatusBadge';
 export { InfoHint } from './InfoHint';
 export { ReservationsPausedAlert } from './ReservationsPausedAlert';
+export { type WorkerLimitField, WorkerLimitsFields } from './WorkerLimitsFields';
 export type {
   SharedProps,
   SharedTrial,

@@ -26,18 +26,35 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       projects: project_rows,
       guaranteed: allocation.reserved_by_all,
       guarantees_paused: allocation.paused?,
-      can_manage: settings_policy.update?
+      can_manage: Web::Company::WorkersPolicy.new(policy_context, :workers).update?,
+      trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company))
     }
+  end
+
+  # One project's priority, guarantee and maximum, saved together. During the
+  # free trial the company runs one worker whatever is set, so only the
+  # priority changes.
+  def update
+    project = current_company.projects.find(params[:project_id])
+    settings = params.require(:worker_settings)
+    errors = ProjectWorkerSettings.new(project).update(
+      priority: settings[:priority].presence,
+      guaranteed: settings[:guaranteed].to_s.strip.presence,
+      max: settings[:max].to_s.strip.presence,
+      limits: !Billing::Trial.workers_fixed?(current_company)
+    )
+
+    if errors.any?
+      redirect_to company_workers_path, inertia: { errors: errors }
+    else
+      redirect_to company_workers_path, notice: "Saved how #{project.name} gets workers"
+    end
   end
 
   private
 
   def require_saas
     raise ActionController::RoutingError, "Not Found" unless Deployment.saas?
-  end
-
-  def settings_policy
-    @settings_policy ||= Web::Company::SettingsPolicy.new(policy_context, current_company)
   end
 
   def accessible_project_ids
@@ -77,11 +94,12 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
   def project_rows
     projects = Project.for_user(current_user).for_company(current_company).order(:name)
     limits = SessionConcurrencyLimit.for_projects.where(scope_id: projects.select(:id))
-                                    .pluck(:scope_id, :guaranteed_sessions, :max_sessions)
-                                    .to_h { |id, guaranteed, max| [ id, [ guaranteed, max ] ] }
+                                    .pluck(:scope_id, :guaranteed_sessions, :max_sessions, :set_before_split)
+                                    .to_h { |id, *numbers| [ id, numbers ] }
     projects.map do |project|
-      guaranteed, max = limits[project.id]
-      { id: project.id, name: project.name, guaranteed_sessions: guaranteed, max_sessions: max }
+      guaranteed, max, set_before_split = limits[project.id]
+      { id: project.id, name: project.name, priority: project.worker_priority, guaranteed_sessions: guaranteed,
+        max_sessions: max, set_before_split: set_before_split || false }
     end
   end
 end

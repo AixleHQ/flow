@@ -1,6 +1,7 @@
 import type { FormDataConvertible } from '@inertiajs/core';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+  Anchor,
   Box,
   Button,
   Card,
@@ -35,7 +36,7 @@ import { useState } from 'react';
 import { z } from 'zod';
 
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
-import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
+import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath, companyWorkersPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
 
 import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
@@ -43,7 +44,6 @@ import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 import { TransferOwnershipModal } from '../TransferOwnershipModal';
 
 import classes from './SettingsPage.module.css';
-import { type WorkerLimits, WorkerLimitsFields } from './WorkerLimitsFields';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -77,8 +77,6 @@ const schema = z.object({
   // Empty means "no number of my own" — the project falls back to the default.
   // The budget arithmetic is the server's to judge.
   concurrency: workerCount,
-  guaranteed: workerCount,
-  max: workerCount,
 });
 
 interface ProjectSettings {
@@ -101,9 +99,22 @@ interface ConcurrencyAllocation {
   maxSessions: number | null;
 }
 
-interface Concurrency extends WorkerLimits {
-  /** Guaranteed and Max are set apart (where we host); otherwise one number is both. */
+const PRIORITY_LABEL: Record<string, string> = { high: 'High', normal: 'Normal', low: 'Low' };
+
+interface Concurrency {
+  maxSessions: number | null;
+  guaranteedSessions?: number | null;
+  /** What the project runs at most with no maximum of its own. */
+  defaultCap?: number;
+  /** A reservation saved before the two numbers were separate, kept as both. */
+  setBeforeSplit?: boolean;
+  canManage: boolean;
+  /**
+   * Where we host, a company admin sets the project's priority, guarantee and maximum
+   * on the company's Workers page, and this page shows them; otherwise one number is both.
+   */
   split?: boolean;
+  workerPriority?: string;
   default: number;
   /** The company's own limit, shared by its projects, or null when it has none. */
   companyLimit: number | null;
@@ -149,8 +160,6 @@ const SettingsPage = () => {
       description: project.description || '',
       preferredArtifactsLanguage: project.preferredArtifactsLanguage || 'en',
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
-      guaranteed: concurrency.guaranteedSessions != null ? String(concurrency.guaranteedSessions) : '',
-      max: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
     },
     validate: zodResolver(schema),
   });
@@ -171,11 +180,7 @@ const SettingsPage = () => {
           },
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
-          ...(concurrency.canManage
-            ? concurrency.split
-              ? { workerLimits: { guaranteed: values.guaranteed.trim(), max: values.max.trim() } }
-              : { concurrency: values.concurrency.trim() }
-            : {}),
+          ...(concurrency.canManage && !concurrency.split ? { concurrency: values.concurrency.trim() } : {}),
         } as Record<string, FormDataConvertible>,
         {
           preserveScroll: true,
@@ -315,19 +320,24 @@ const SettingsPage = () => {
 
               <Box>
                 {concurrency.split && concurrency.trialWorkers == null ? (
-                  <WorkerLimitsFields
-                    limits={concurrency}
-                    guaranteed={form.values.guaranteed}
-                    max={form.values.max}
-                    errors={{
-                      guaranteed: (form.errors.guaranteed as string | undefined) || pageErrors?.guaranteed,
-                      max: (form.errors.max as string | undefined) || pageErrors?.max,
-                    }}
-                    onChange={(field, value) => {
-                      form.setFieldValue(field, value);
-                      setSaved(false);
-                    }}
-                  />
+                  <>
+                    <Text size="sm" fw={500} mb={4}>
+                      Workers
+                    </Text>
+                    <Text size="sm">
+                      Priority: {PRIORITY_LABEL[concurrency.workerPriority ?? 'normal']} · Guaranteed:{' '}
+                      {concurrency.guaranteedSessions ?? 'none'} · Max at once:{' '}
+                      {concurrency.maxSessions ??
+                        (concurrency.defaultCap != null ? `all (${concurrency.defaultCap})` : 'all')}
+                    </Text>
+                    <Text size="xs" c="dimmed" mt={4}>
+                      Set by a company admin on the{' '}
+                      <Anchor component={Link} href={companyWorkersPath()} size="xs">
+                        Workers page
+                      </Anchor>
+                      .
+                    </Text>
+                  </>
                 ) : concurrency.canManage ? (
                   <NumberInput
                     label="Reserved workers"

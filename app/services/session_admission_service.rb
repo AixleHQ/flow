@@ -17,9 +17,6 @@ class SessionAdmissionService
   # installation on every enqueue.
   POOL_SCAN_LIMIT = 200
 
-  # Waiting admissions read per query while a drain walks the queue in order.
-  QUEUE_BATCH = 100
-
   # A session outside a project is an agent login: interactive, short, and
   # launched by a person watching a dialog. It queues per user so that two
   # logins (say Claude and Codex) start at once while a runaway loop cannot
@@ -57,13 +54,11 @@ class SessionAdmissionService
       end
     end
 
-    # Grants in queue order — the admission id, the FIFO ordinal of AD-3 — across
-    # every pool at once. Pools of one company draw on one budget, so draining
-    # them pool by pool would give a worker the company frees to whichever pool
-    # comes first, not to the session that has waited longest. A session whose
-    # own pool, or whose share of the company, has no room is passed over, and so
-    # is the rest of that pool's queue for this pass, so a pool still starts its
-    # sessions in the order they joined.
+    # Grants across every pool at once, in the order SessionAdmissionOrder
+    # picks. Pools of one company draw on one budget, so draining them pool by
+    # pool would give a worker the company frees to whichever pool comes first
+    # rather than to the one whose turn it is. A pool starts its own sessions in
+    # the order they joined (the admission id, the FIFO ordinal of AD-3).
     def drain!(limit: 100)
       granted = []
       transaction do |policy|
@@ -72,25 +67,20 @@ class SessionAdmissionService
         pools = pools_with_waiting_head.to_a.index_by(&:id)
         budget = SessionAdmissionBudget.new(pools.values.map(&:key))
         room = pools.transform_values { |pool| open_slots!(policy, pool) }
+        order = SessionAdmissionOrder.new(pools: pools.values, queues: queue_heads(room, limit), room: room,
+                                          budget: budget, refill: method(:waiting_after))
 
-        waiting_in_queue_order(room) do |admission|
-          pool = pools.fetch(admission.session_admission_pool_id)
-          if budget.clamp(room[pool.id], pool.key).zero?
-            room[pool.id] = 0
-            next
-          end
-
+        while granted.size < limit && (admission = order.next_admission)
           begin
             ensure_run_active!(admission.terminal_session)
           rescue Stopped
             close_queued!(admission)
+            order.dropped!(admission)
             next
           end
           admission.update!(admitted_at: Time.current, permit_token: SecureRandom.uuid, wait_reason: "dispatch_pending")
           granted << admission.id
-          budget.spend!(pool.key)
-          room[pool.id] -= 1
-          break if granted.size >= limit
+          order.granted!(admission)
         end
       end
       granted
@@ -226,24 +216,28 @@ class SessionAdmissionService
       [ cap - pool.session_admissions.occupied.count, 0 ].max
     end
 
-    # Yields the waiting admissions of the pools that still have room, oldest
-    # first, a batch at a time. A pool that runs out of room drops out of the
-    # next batch, so a long queue behind a full pool is not walked again.
-    def waiting_in_queue_order(room)
-      after = 0
-      loop do
-        open = room.select { |_, slots| slots.positive? }.keys
-        return if open.empty?
+    # The first waiting admissions of every pool that has room, as many as its
+    # room or the pass's limit lets in, in one query. A long queue behind a full
+    # pool is never read.
+    def queue_heads(room, limit)
+      open = room.select { |_, slots| slots.positive? }
+      return {} if open.empty?
 
-        batch = waiting.where(session_admission_pool_id: open).where("session_admissions.id > ?", after)
-                       .order(:id).limit(QUEUE_BATCH).to_a
-        return if batch.empty?
+      ranked = waiting.with_session_type.where(session_admission_pool_id: open.keys)
+                      .select("ROW_NUMBER() OVER (PARTITION BY session_admissions.session_admission_pool_id " \
+                              "ORDER BY session_admissions.id) AS queue_rank")
+      SessionAdmission.from(ranked, :session_admissions)
+                      .where("queue_rank <= ?", [ open.values.max, limit ].min)
+                      .order(:id).to_a
+                      .group_by(&:session_admission_pool_id)
+                      .to_h { |pool_id, queue| [ pool_id, queue.first(open[pool_id]) ] }
+    end
 
-        batch.each do |admission|
-          after = admission.id
-          yield admission if room[admission.session_admission_pool_id].positive?
-        end
-      end
+    # A pool's next waiting admissions, for when those read first were closed
+    # instead of granted.
+    def waiting_after(pool, after_id, count)
+      waiting.with_session_type.where(session_admission_pool_id: pool.id)
+             .where("session_admissions.id > ?", after_id).order(:id).limit(count)
     end
 
     def waiting = SessionAdmission.queued

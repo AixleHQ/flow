@@ -2,10 +2,10 @@
 
 **Status:** Accepted 2026-12-04, every decision taken (§13). Covers board tasks #380 (decouple the per-project cap from
 the reservation) and #381 (configurable queue order), and feedback from the field on explaining
-workers to customers. Being built piece by piece (§12): pieces 0 (#1007), 1 and 2 built
-2026-12-04, pieces 3–5 not started. Amends AD-1 and AD-3 of
-[session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md);
-AD-1 already says what pieces 0 and 1 changed.
+workers to customers. Being built piece by piece (§12), all in #1007: pieces 0–2 built
+2026-12-04, piece 3 built 2026-12-05, pieces 4 and 5 not started. Amends AD-1 and AD-3 of
+[session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md),
+which already say what pieces 0, 1 and 3 changed.
 
 Where the build departs from this proposal so far:
 
@@ -18,10 +18,18 @@ Where the build departs from this proposal so far:
   place in line with no cause.
 - `project_max` is named only when the project's maximum is below the company's workers. A project
   whose maximum is the whole company waits because the company is full, and says so.
-- The Workers page lists the projects the viewer can open, and edits Guaranteed and Max through an
-  Edit link to the project's settings until piece 3 brings editing onto the page. Its parts come
-  in the order How projects get workers, Waiting, Running now, with a note that changes apply to
-  sessions that start after them.
+- The Workers page lists the projects the viewer can open. Its parts come in the order How
+  projects get workers, Waiting, Running now, with a note that changes apply to sessions that start
+  after them. A company admin edits a project's Priority, Guaranteed and Max in one dialog; during
+  the free trial only its Priority.
+- Piece 3 ranks projects by their next session in arrival order: "a person is waiting" and
+  "overdue" read the project's oldest waiting session until piece 4 brings the order inside a
+  project. Picking the next grant (`SessionAdmissionOrder`) is shared by the drain and the
+  forecast; the drain reads each pool's first waiting admissions with a window query, not a
+  `LATERAL` join.
+- The forecast lists the sessions the next drain starts first, then the rest in the order the same
+  ranking would start them as workers free up.
+- The maximum wait is `SESSION_MAX_WAIT_MINUTES`, read at boot.
 
 ## 1. Why
 

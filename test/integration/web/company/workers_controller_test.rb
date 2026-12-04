@@ -75,6 +75,97 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # == how a project gets workers, set here (§4.1) ==
+
+  def limit_for(project) = SessionConcurrencyLimit.find_by(scope_type: "Project", scope_id: project.id)
+
+  def save(project, priority: project.worker_priority, guaranteed: "", max: "")
+    patch company_workers_project_path(project),
+          params: { worker_settings: { priority: priority, guaranteed: guaranteed, max: max } }
+  end
+
+  test "UC-3.9: a company admin raises a project's priority and the next freed worker follows it" do
+    with_company_limit(@company, 1)
+    enqueue(@sdlc)
+    SessionAdmissionService.drain!
+    sdlc_waiting = enqueue(@sdlc)
+    marketing_waiting = enqueue(@marketing)
+    sign_in_as(@admin)
+
+    save(@marketing, priority: "high")
+
+    assert_redirected_to company_workers_path
+    assert_equal "high", @marketing.reload.worker_priority
+    SessionAdmissionService.release!(SessionAdmission.occupied.sole)
+    assert_equal [ marketing_waiting.id ], SessionAdmissionService.drain!
+    assert_nil sdlc_waiting.reload.admitted_at
+  end
+
+  test "UC-3.9: an employee cannot change how a project gets workers" do
+    sign_in_as(@employee)
+
+    save(@sdlc, priority: "high", guaranteed: "1")
+
+    assert_redirected_to root_path
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+    assert_equal "normal", @sdlc.reload.worker_priority
+    assert_nil limit_for(@sdlc)
+  end
+
+  test "UC-1.5: a maximum takes nothing from the company, so it saves when every worker is guaranteed elsewhere" do
+    SessionConcurrencyLimit.set!(scope: @marketing, max_sessions: nil, guaranteed_sessions: 2)
+    sign_in_as(@admin)
+
+    save(@sdlc, max: "3")
+
+    assert_equal [ nil, 3 ], limit_for(@sdlc).values_at(:guaranteed_sessions, :max_sessions)
+  end
+
+  test "UC-1.6: a guarantee above the maximum is refused under the guarantee, and nothing is saved" do
+    with_company_limit(@company, 8)
+    sign_in_as(@admin)
+
+    save(@sdlc, priority: "high", guaranteed: "5", max: "3")
+
+    assert_nil limit_for(@sdlc)
+    assert_equal "normal", @sdlc.reload.worker_priority
+    assert_match(/more than the maximum of 3/, Array(session["inertia_errors"][:guaranteed]).to_sentence)
+  end
+
+  test "clearing both numbers removes the project's own row" do
+    SessionConcurrencyLimit.set!(scope: @sdlc, max_sessions: 2, guaranteed_sessions: 1)
+    sign_in_as(@admin)
+
+    save(@sdlc)
+
+    assert_nil limit_for(@sdlc)
+  end
+
+  test "a reservation from before the split keeps its mark until one of its numbers changes" do
+    SessionConcurrencyLimit.set!(scope: @sdlc, max_sessions: 2)
+    limit_for(@sdlc).update!(set_before_split: true)
+    sign_in_as(@admin)
+
+    get company_workers_path
+    assert_inertia_props { |props| assert props[:projects].find { |p| p["name"] == "SDLC" }["setBeforeSplit"] }
+
+    save(@sdlc, priority: "high", guaranteed: "2", max: "2")
+    assert limit_for(@sdlc).set_before_split, "a new priority is not a review of the numbers"
+
+    save(@sdlc, guaranteed: "", max: "2")
+    assert_equal [ nil, 2, false ], limit_for(@sdlc).values_at(:guaranteed_sessions, :max_sessions, :set_before_split)
+  end
+
+  test "during the free trial only the priority changes" do
+    @company.update!(billing_state: "trialing")
+    sign_in_as(@admin)
+
+    save(@sdlc, priority: "low", guaranteed: "1")
+
+    assert_equal "low", @sdlc.reload.worker_priority
+    assert_nil limit_for(@sdlc)
+  end
+
   test "UC-2.11: there is no Workers page outside SaaS" do
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SELF_HOSTED))
     sign_in_as(@admin)

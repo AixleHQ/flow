@@ -1413,6 +1413,16 @@ export function adminFeatureFlagOverridePath(feature_flag_key: ScalarType, compa
   return "/" + "admin" + "/" + "feature_flags" + "/" + feature_flag_key + "/" + "overrides" + "/" + company_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["feature_flag_key","company_id","format"]);
 }
 
+/** /admin/feature_flags/:feature_flag_key/project_overrides(.:format) */
+export function adminFeatureFlagProjectOverridesPath(feature_flag_key: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "feature_flags" + "/" + feature_flag_key + "/" + "project_overrides" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["feature_flag_key","format"]);
+}
+
+/** /admin/feature_flags/:feature_flag_key/project_overrides/:project_id(.:format) */
+export function adminFeatureFlagProjectOverridePath(feature_flag_key: ScalarType, project_id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "feature_flags" + "/" + feature_flag_key + "/" + "project_overrides" + "/" + project_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["feature_flag_key","project_id","format"]);
+}
+
 /** /admin/feature_flags(.:format) */
 export function adminFeatureFlagsPath(options?: object): string {
   return "/" + "admin" + "/" + "feature_flags" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1911,6 +1921,11 @@ export function companySettingsPath(options?: object): string {
 /** /company/:company_slug/workers(.:format) */
 export function companyWorkersPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "workers" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/workers/projects/:project_id(.:format) */
+export function companyWorkersProjectPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "projects" + "/" + project_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
 /** /company/:company_slug/settings/access(.:format) */
