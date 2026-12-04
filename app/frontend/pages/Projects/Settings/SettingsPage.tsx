@@ -43,6 +43,7 @@ import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 import { TransferOwnershipModal } from '../TransferOwnershipModal';
 
 import classes from './SettingsPage.module.css';
+import { type WorkerLimits, WorkerLimitsFields } from './WorkerLimitsFields';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -64,16 +65,20 @@ const STATUS_CONFIG: Record<string, { label: string; chipClass: string; dotClass
   archived: { label: 'Archived', chipClass: 'statusChipDefault', dotClass: 'statusDotDefault' },
 };
 
+const workerCount = z
+  .string()
+  .optional()
+  .refine((v) => !v || /^[1-9]\d*$/.test(v), 'Must be a whole number greater than zero');
+
 const schema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
   description: z.string().max(500).optional(),
   preferredArtifactsLanguage: z.string(),
-  // Empty means "no reservation of my own" — the project falls back to the
-  // installation default. The budget arithmetic is the server's to judge.
-  concurrency: z
-    .string()
-    .optional()
-    .refine((v) => !v || /^[1-9]\d*$/.test(v), 'Must be a whole number greater than zero'),
+  // Empty means "no number of my own" — the project falls back to the default.
+  // The budget arithmetic is the server's to judge.
+  concurrency: workerCount,
+  guaranteed: workerCount,
+  max: workerCount,
 });
 
 interface ProjectSettings {
@@ -92,12 +97,13 @@ interface ProjectSettings {
 
 interface ConcurrencyAllocation {
   name: string;
-  maxSessions: number;
+  guaranteedSessions?: number | null;
+  maxSessions: number | null;
 }
 
-interface Concurrency {
-  /** This project's own limit, or null when it runs on the deployment default. */
-  maxSessions: number | null;
+interface Concurrency extends WorkerLimits {
+  /** Guaranteed and Max are set apart (where we host); otherwise one number is both. */
+  split?: boolean;
   default: number;
   /** The company's own limit, shared by its projects, or null when it has none. */
   companyLimit: number | null;
@@ -112,7 +118,6 @@ interface Concurrency {
   reservedByAll?: number;
   /** What the company may run right now: its limit under a trial or a spent allowance. */
   effectiveLimit?: number | null;
-  canManage: boolean;
 }
 
 interface Props {
@@ -144,6 +149,8 @@ const SettingsPage = () => {
       description: project.description || '',
       preferredArtifactsLanguage: project.preferredArtifactsLanguage || 'en',
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
+      guaranteed: concurrency.guaranteedSessions != null ? String(concurrency.guaranteedSessions) : '',
+      max: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
     },
     validate: zodResolver(schema),
   });
@@ -164,7 +171,11 @@ const SettingsPage = () => {
           },
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
-          ...(concurrency.canManage ? { concurrency: values.concurrency.trim() } : {}),
+          ...(concurrency.canManage
+            ? concurrency.split
+              ? { workerLimits: { guaranteed: values.guaranteed.trim(), max: values.max.trim() } }
+              : { concurrency: values.concurrency.trim() }
+            : {}),
         } as Record<string, FormDataConvertible>,
         {
           preserveScroll: true,
@@ -303,7 +314,21 @@ const SettingsPage = () => {
               </Box>
 
               <Box>
-                {concurrency.canManage ? (
+                {concurrency.split && concurrency.trialWorkers == null ? (
+                  <WorkerLimitsFields
+                    limits={concurrency}
+                    guaranteed={form.values.guaranteed}
+                    max={form.values.max}
+                    errors={{
+                      guaranteed: (form.errors.guaranteed as string | undefined) || pageErrors?.guaranteed,
+                      max: (form.errors.max as string | undefined) || pageErrors?.max,
+                    }}
+                    onChange={(field, value) => {
+                      form.setFieldValue(field, value);
+                      setSaved(false);
+                    }}
+                  />
+                ) : concurrency.canManage ? (
                   <NumberInput
                     label="Reserved workers"
                     description={`A reservation: this project can always run this many sessions at once, one per worker, and nothing else may occupy them. Leave empty to share the company's unreserved workers instead, up to ${concurrency.default} at a time.`}
@@ -321,7 +346,7 @@ const SettingsPage = () => {
                 ) : concurrency.trialWorkers != null ? (
                   <>
                     <Text size="sm" fw={500} mb={4}>
-                      Reserved workers
+                      {concurrency.split ? 'Workers' : 'Reserved workers'}
                     </Text>
                     <Text size="sm">
                       {concurrency.trialWorkers}
@@ -350,6 +375,7 @@ const SettingsPage = () => {
                     <ReservationsPausedAlert
                       reserved={concurrency.reservedByAll ?? 0}
                       workers={concurrency.effectiveLimit}
+                      split={concurrency.split}
                     />
                   </Box>
                 )}
@@ -358,13 +384,17 @@ const SettingsPage = () => {
                   <Box mt={8}>
                     {!concurrency.reservationsPaused && (
                       <Text size="xs" c="dimmed">
-                        {concurrency.available} of the company&rsquo;s {concurrency.companyLimit} is unreserved — shared
-                        by every project that has no limit of its own.
+                        {concurrency.split
+                          ? `${concurrency.available} of the company’s ${concurrency.companyLimit} is guaranteed to no project — shared by every project, up to its own max.`
+                          : `${concurrency.available} of the company’s ${concurrency.companyLimit} is unreserved — shared by every project that has no limit of its own.`}
                       </Text>
                     )}
                     {concurrency.allocations.length > 0 && (
                       <Text size="xs" c="dimmed">
-                        Reserved: {concurrency.allocations.map((a) => `${a.name} ${a.maxSessions}`).join(', ')}
+                        {concurrency.split ? 'Guaranteed' : 'Reserved'}:{' '}
+                        {concurrency.allocations
+                          .map((a) => `${a.name} ${a.guaranteedSessions ?? a.maxSessions}`)
+                          .join(', ')}
                       </Text>
                     )}
                   </Box>

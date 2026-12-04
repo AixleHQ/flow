@@ -67,6 +67,78 @@ describe('Projects/Settings/SettingsPage', () => {
     expect(screen.queryByText(/is unreserved/)).not.toBeInTheDocument();
   });
 
+  describe('where guaranteed and max are set apart', () => {
+    const split = {
+      ...concurrency,
+      split: true,
+      defaultCap: 8,
+      guaranteedSessions: null,
+      maxSessions: null,
+      companyLimit: 8,
+      available: 6,
+    };
+
+    it('saves a guarantee and a maximum as two numbers', async () => {
+      renderAuthedPage(<SettingsPage />, { props: { project, concurrency: split } });
+
+      expect(screen.queryByLabelText('Reserved workers')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Max at once')).toHaveAttribute('placeholder', 'All (8)');
+
+      await userEvent.type(screen.getByLabelText('Guaranteed workers'), '2');
+      await userEvent.type(screen.getByLabelText('Max at once'), '5');
+      await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+      expect(router.patch).toHaveBeenCalledWith(
+        '/company/projects/7/settings',
+        expect.objectContaining({ workerLimits: { guaranteed: '2', max: '5' } }),
+        expect.anything(),
+      );
+      const [, body] = vi.mocked(router.patch).mock.calls.at(-1)!;
+      expect(body).not.toHaveProperty('concurrency');
+    });
+
+    it('shows the server’s refusal under the field it belongs to', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: split, errors: { guaranteed: "can't be more than the maximum of 3" } },
+      });
+
+      expect(screen.getByText("can't be more than the maximum of 3")).toBeInTheDocument();
+    });
+
+    it('shows a member both numbers without letting them change', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: { ...split, guaranteedSessions: 2, canManage: false } },
+      });
+
+      expect(screen.queryByLabelText('Guaranteed workers')).not.toBeInTheDocument();
+      expect(screen.getByText(/Guaranteed: 2 · Max at once: all \(8\)/)).toBeInTheDocument();
+    });
+
+    it('marks a reservation saved before the two numbers were separate', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: {
+          project,
+          concurrency: { ...split, guaranteedSessions: 3, maxSessions: 3, setBeforeSplit: true },
+        },
+      });
+
+      expect(screen.getByLabelText('Guaranteed workers')).toHaveValue('3');
+      expect(screen.getByText(/Set before guaranteed and max were separate/)).toBeInTheDocument();
+    });
+
+    it('lists what other projects are guaranteed', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: {
+          project,
+          concurrency: { ...split, allocations: [{ name: 'Support', guaranteedSessions: 2, maxSessions: null }] },
+        },
+      });
+
+      expect(screen.getByText(/6 of the company’s 8 is guaranteed to no project/)).toBeInTheDocument();
+      expect(screen.getByText('Guaranteed: Support 2')).toBeInTheDocument();
+    });
+  });
+
   it('renders the page title and section headings', () => {
     renderAuthedPage(<SettingsPage />, { props: { project, concurrency } });
 

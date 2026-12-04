@@ -3,12 +3,19 @@
 class SessionConcurrencyLimit < ApplicationRecord
   include TenantColumns
 
-  # A Company row is what the installation sells and bills for; a Project row is
-  # a reservation drawn from the company that owns the project.
+  # A Company row is what the installation sells and bills for. A Project row
+  # carries up to two numbers: `max_sessions` caps the project and takes nothing
+  # from the company; `guaranteed_sessions` keeps workers for it out of the
+  # company's limit (docs/design/worker-priorities.md §4.1).
   SCOPE_TYPES = %w[Project Company].freeze
 
   validates :scope_type, inclusion: { in: SCOPE_TYPES }
-  validates :max_sessions, numericality: { only_integer: true, greater_than: 0 }
+  validates :max_sessions, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :max_sessions, presence: true, if: :company_scope?
+  validates :guaranteed_sessions, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
+  validates :guaranteed_sessions, absence: true, if: :company_scope?
+  validate :project_row_sets_a_number
+  validate :guarantee_within_max
   validates :scope_id, uniqueness: { scope: :scope_type }
   validate :scope_must_exist
   validate :fits_within_company_limit
@@ -25,10 +32,18 @@ class SessionConcurrencyLimit < ApplicationRecord
 
   scope :for_projects, -> { where(scope_type: "Project") }
   scope :for_companies, -> { where(scope_type: "Company") }
+  scope :guaranteeing, -> { for_projects.where.not(guaranteed_sessions: nil) }
 
-  def self.set!(scope:, max_sessions:)
-    find_or_initialize_by(scope_type: scope.class.base_class.name, scope_id: scope.id)
-      .update!(max_sessions: max_sessions)
+  # For a project, one number given alone is a reservation of it: a cap and a
+  # guarantee at once, which is what a project limit meant before the split and
+  # still means outside SaaS.
+  def self.set!(scope:, max_sessions:, guaranteed_sessions: :same)
+    row = find_or_initialize_by(scope_type: scope.class.base_class.name, scope_id: scope.id)
+    attributes = { max_sessions: max_sessions }
+    if row.project_scope?
+      attributes[:guaranteed_sessions] = guaranteed_sessions == :same ? max_sessions : guaranteed_sessions
+    end
+    row.update!(attributes)
   end
 
   # Nil means unbounded AND unbilled — how an internal organisation is exempted
@@ -47,7 +62,7 @@ class SessionConcurrencyLimit < ApplicationRecord
     limits = for_companies.pluck(:scope_id, :max_sessions).to_h
     return [] if limits.empty?
 
-    reservations = for_projects.pluck(:scope_id, :max_sessions).to_h
+    reservations = guaranteeing.pluck(:scope_id, :guaranteed_sessions).to_h
     return [] if reservations.empty?
 
     companies = Project.where(id: reservations.keys).pluck(:id, :company_id).to_h
@@ -73,21 +88,38 @@ class SessionConcurrencyLimit < ApplicationRecord
     SessionConcurrencyAllocation.new(company_id: company_id, excluding: id)
   end
 
+  def project_scope? = scope_type == "Project"
+
   private
 
   # In the model rather than a controller because three places write these rows.
+  # Only a guarantee takes workers out of the company; a cap takes none.
   #
   # A company row is deliberately not validated upward: nothing above it is a
   # budget, and a downgrade of what a customer pays for must not be blocked by
   # how they happened to divide it among projects.
   def fits_within_company_limit
-    return unless scope_type == "Project"
-    return if max_sessions.blank?
+    return unless project_scope?
+    return if guaranteed_sessions.blank?
 
     budget = allocation
-    return if budget.fits?(max_sessions)
+    return if budget.fits?(guaranteed_sessions)
 
-    errors.add(:max_sessions, budget.refusal_for(max_sessions))
+    errors.add(:guaranteed_sessions, budget.refusal_for(guaranteed_sessions))
+  end
+
+  def project_row_sets_a_number
+    return unless project_scope?
+    return if max_sessions.present? || guaranteed_sessions.present?
+
+    errors.add(:base, "A project's limit needs a guaranteed number, a maximum, or both")
+  end
+
+  def guarantee_within_max
+    return if max_sessions.blank? || guaranteed_sessions.blank?
+    return if guaranteed_sessions.to_i <= max_sessions.to_i
+
+    errors.add(:guaranteed_sessions, "can't be more than the maximum of #{max_sessions}")
   end
 
   def company_has_minimum_workers

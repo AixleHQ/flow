@@ -2,9 +2,17 @@
 
 **Status:** Accepted 2026-12-04, every decision taken (§13). Covers board tasks #380 (decouple the per-project cap from
 the reservation) and #381 (configurable queue order), and feedback from the field on explaining
-workers to customers. No code yet. Amends AD-1 and AD-3 of
-[session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md)
-once built.
+workers to customers. Being built piece by piece (§12): pieces 0 (#1007) and 1 built 2026-12-04,
+pieces 2–5 not started. Amends AD-1 and AD-3 of
+[session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md);
+AD-1 already says what pieces 0 and 1 changed.
+
+Where the build departs from this proposal so far:
+
+- Moving a project to a company that cannot hold its guarantee drops only the guarantee; its
+  maximum moves with it, since a maximum takes nothing from the target.
+- The `set_before_split` mark (§10) goes when either number is changed, not on any save of the
+  project's settings.
 
 ## 1. Why
 
@@ -435,7 +443,8 @@ every project row is only a cap".
 - Existing project rows: `guaranteed_sessions = max_sessions`. Nothing changes on the day of the
   deploy. Most of these rows were set to lift the default cap, not to reserve workers. In SaaS, the
   Workers page marks them "Guaranteed (set before guarantees and Max were separate)". Account owners
-  review them with each customer: keep the guarantee, or turn it into a Max only.
+  review them with each customer: keep the guarantee, or turn it into a Max only. The mark goes
+  when either number is changed.
 - `projects.queue_order = arrival` for every existing project, `worker_priority = normal`.
 - `session_admissions`: the new columns default to (2, 0, 0), which is FIFO, so waiting rows need no
   backfill.
@@ -459,7 +468,7 @@ every project row is only a cap".
 | # | Piece | Depends on | Estimate |
 |---|---|---|---|
 | 0 | The pause rule on today's model, every deployment mode (§9): budget change, a paused notice in company and project settings, `QueueHealthCheck` logs instead of alerting, user guide | — | 1–2 days |
-| 1 | Max and Guaranteed split, the pause rule, Max defaults to the company's workers, budget rewrite, project and company settings, admin and rake (#380) | — | 4–5 days |
+| 1 | Max and Guaranteed split, the pause rule, Max defaults to the company's workers, budget rewrite, project and company settings, admin (#380) | — | 4–5 days |
 | 2 | Wait causes and position, Projects waiting line, Workers page read-only (Waiting, Running now, settings shown) | 1 | 4 days |
 | 3 | Priority between projects: `worker_priority`, overdue, the drain's per-company picking, editing on the Workers page | 1 | 4–5 days |
 | 4 | Queue order inside a project: sort key, recomputation, Move to top, project setting (#381) | 3 (same drain rewrite) | 4–5 days |

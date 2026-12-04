@@ -119,6 +119,17 @@ class Billing::CapacityWindowTest < ActiveSupport::TestCase
     assert_minutes 420, window
   end
 
+  # UC-1.10 (docs/design/worker-priorities.md): how a company divides its
+  # workers is not what it buys.
+  test "a project's guarantee and maximum leave the metered quantity unchanged" do
+    SessionConcurrencyLimit.set!(scope: @acme, max_sessions: 7)
+    CompanyCapacityChange.delete_all
+    project = create(:project, company: @acme, owner: create(:user, company: @acme))
+    SessionConcurrencyLimit.set!(scope: project, max_sessions: 20, guaranteed_sessions: 3)
+
+    assert_minutes 420, window
+  end
+
   # A workspace created at 04:26 was billed for the whole of 04:00: it has no
   # entry at the top of the hour, so the fallback above read its live row back
   # to a time it did not exist. That is every new customer's first hour.

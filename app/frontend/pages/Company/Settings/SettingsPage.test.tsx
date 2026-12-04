@@ -43,6 +43,24 @@ describe('Company settings page', () => {
     expect(screen.getByText(/Reserved: Gateway 6/)).toBeInTheDocument();
   });
 
+  it('speaks of guarantees where a project’s guarantee and its max are set apart', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: {
+        company,
+        capacity: {
+          ...capacity,
+          split: true,
+          canManage: false,
+          allocations: [{ name: 'Gateway', guaranteedSessions: 6, maxSessions: null }],
+        },
+        canManage: true,
+      },
+    });
+
+    expect(screen.getByText(/6 of 20 is guaranteed to projects, leaving 14/)).toBeInTheDocument();
+    expect(screen.getByText(/Guaranteed: Gateway 6/)).toBeInTheDocument();
+  });
+
   it('says the reservations are paused when they add up to more than the company may run', () => {
     renderAuthedPage(<SettingsPage />, {
       props: {

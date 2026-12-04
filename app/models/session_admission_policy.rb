@@ -58,6 +58,21 @@ class SessionAdmissionPolicy < ApplicationRecord
 
   def self.scope_defaults = SCOPE_DEFAULTS.keys.index_with { |type| scope_default(type) }
 
+  # How many sessions a project may run at once: its own maximum, else the
+  # default. Where we host, the default is the company's workers, so a company
+  # that buys more can use them all in one project. Elsewhere, and in a company
+  # without a limit, it is the deployment default, the only thing that stops one
+  # project from filling the cluster there.
+  def self.project_cap(project_id, company_id = nil)
+    own = SessionConcurrencyLimit.where(scope_type: "Project", scope_id: project_id).pick(:max_sessions)
+    own || default_project_cap(company_id || Project.where(id: project_id).pick(:company_id))
+  end
+
+  def self.default_project_cap(company_id)
+    company_limit = SessionConcurrencyLimit.for_company(company_id) if Deployment.saas?
+    company_limit || scope_default("Project")
+  end
+
   # Whether the reconciler may end a pinned reservation on its own, and how long
   # proven absence has to hold first. Off, a pinned slot waits for a human again.
   def self.pinned_release_enabled? = deployment_setting(:pinned_release_enabled) != false

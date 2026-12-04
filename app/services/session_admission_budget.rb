@@ -3,15 +3,16 @@
 # The drain's per-pass arithmetic. Two tiers bound a grant: the pool's own cap,
 # and the company's limit, where an absent company limit means unbounded.
 #
-# A reserved project — one with an explicit row — draws on its own cap alone,
-# while the rest of the company shares what the reservations leave. Pooling the
-# reserved capacity instead would lend a reserved project's idle slots to
-# whoever asked first, which is the one thing a reservation promises it cannot.
+# A project's guarantee is a floor: that many workers are kept for it, and idle
+# ones are never lent, because lending them to whoever asked first is the one
+# thing a guarantee promises it will not do. Above its guarantee a project
+# competes for what the guarantees leave, like a project without one, up to its
+# own cap (docs/design/worker-priorities.md §6.4).
 #
-# A company whose reservations add up to more than it may run (lowered after
-# they were saved, a trial, a spent allowance) honours none of them: every
-# project shares the limit and a row only caps its project. Honouring them
-# would leave every project without a row with nothing at all.
+# A company whose guarantees add up to more than it may run (lowered after they
+# were saved, a trial, a spent allowance) honours none of them: every project
+# shares the limit. Honouring them would leave every project without one with
+# nothing at all.
 #
 # Built once per pass inside the writer lock. Every headroom handed out must be
 # returned through #spend!, or two pools drained in the same pass are each told
@@ -24,48 +25,41 @@ class SessionAdmissionBudget
   # @param occupied [ActiveRecord::Relation] the admissions that count as
   #   holding a slot
   def initialize(pool_keys = [], occupied: SessionAdmission.occupied)
-    @project_reservations = SessionConcurrencyLimit.for_projects.pluck(:scope_id, :max_sessions).to_h
+    @guarantees = SessionConcurrencyLimit.guaranteeing.pluck(:scope_id, :guaranteed_sessions).to_h
     # Not the configured limit but the one the company may actually use: where we
     # host, a free allowance caps it and spending the allowance ends it. The meter
     # reads the same number, so nobody is billed for a slot the drain refuses.
     @company_limits = Billing::EffectiveCapacity.for_companies
-    @occupied_by_key = occupied.joins(:session_admission_pool)
-                               .group("session_admission_pools.key").count
+    @occupied = occupied.joins(:session_admission_pool)
+                        .group("session_admission_pools.key").count
+                        .each_with_object(Hash.new(0)) { |(key, count), by_project| (id = project_id_for(key)) && by_project[id] += count }
     @project_company = resolve_companies(pool_keys)
 
     @company_headroom = {}
-    @free_headroom = {}
+    @shared_headroom = {}
     @paused_companies = Set.new
     @company_limits.each_key { |company_id| compute_company_headroom(company_id) }
   end
 
-  def reserved?(pool_key)
-    project_id = project_id_for(pool_key)
-    project_id.present? && @project_reservations.key?(project_id) &&
-      !@paused_companies.include?(@project_company[project_id])
-  end
-
   # A nil headroom means that tier does not bound this pool at all.
   def clamp(available, pool_key)
-    company_id = company_for(pool_key)
-
-    unless reserved?(pool_key)
-      free = @free_headroom[company_id]
-      available = [ available, free ].min if free
-    end
-
+    project_id = project_id_for(pool_key)
+    company_id = project_id && @project_company[project_id]
     company = @company_headroom[company_id]
-    available = [ available, company ].min if company
-    [ available, 0 ].max
+    return [ available, 0 ].max if company.nil?
+
+    room = own_headroom(project_id) + @shared_headroom[company_id]
+    [ [ available, room, company ].min, 0 ].max
   end
 
   def spend!(pool_key)
-    company_id = company_for(pool_key)
+    project_id = project_id_for(pool_key)
+    company_id = project_id && @project_company[project_id]
+    return if company_id.nil? || @company_headroom[company_id].nil?
 
-    if !reserved?(pool_key) && @free_headroom[company_id]
-      @free_headroom[company_id] -= 1
-    end
-    @company_headroom[company_id] -= 1 if @company_headroom[company_id]
+    @shared_headroom[company_id] -= 1 unless own_headroom(project_id).positive?
+    @occupied[project_id] += 1
+    @company_headroom[company_id] -= 1
   end
 
   private
@@ -75,16 +69,17 @@ class SessionAdmissionBudget
     match && match[1].to_i
   end
 
-  # Nil for the legacy installation pools, whose key names no project. Their own
-  # cap is all that bounds them.
-  def company_for(pool_key)
-    project_id = project_id_for(pool_key)
-    project_id && @project_company[project_id]
+  def guarantee(project_id)
+    return 0 if @paused_companies.include?(@project_company[project_id])
+
+    @guarantees.fetch(project_id, 0)
   end
 
+  def own_headroom(project_id) = [ guarantee(project_id) - @occupied[project_id], 0 ].max
+
   def resolve_companies(pool_keys)
-    ids = @project_reservations.keys.to_set
-    @occupied_by_key.each_key { |key| (id = project_id_for(key)) && (ids << id) }
+    ids = @guarantees.keys.to_set
+    @occupied.each_key { |id| ids << id }
     pool_keys.each { |key| (id = project_id_for(key)) && (ids << id) }
     return {} if ids.empty?
 
@@ -96,27 +91,17 @@ class SessionAdmissionBudget
   def compute_company_headroom(company_id)
     limit = @company_limits[company_id]
     project_ids = @project_company.select { |_, cid| cid == company_id }.keys
+    guaranteed_total = project_ids.sum { |id| @guarantees.fetch(id, 0) }
 
-    occupied = 0
-    unreserved_occupied = 0
-    reserved_total = 0
-    project_ids.each do |project_id|
-      count = @occupied_by_key.fetch("project:#{project_id}", 0)
-      occupied += count
-      reservation = @project_reservations[project_id]
-      if reservation
-        reserved_total += reservation
-      else
-        unreserved_occupied += count
-      end
+    if SessionConcurrencyAllocation.paused?(limit: limit, reserved: guaranteed_total)
+      @paused_companies << company_id
+      guaranteed_total = 0
     end
+
+    occupied = project_ids.sum { |id| @occupied[id] }
+    above_guarantees = project_ids.sum { |id| [ @occupied[id] - guarantee(id), 0 ].max }
 
     @company_headroom[company_id] = [ limit - occupied, 0 ].max
-    if SessionConcurrencyAllocation.paused?(limit: limit, reserved: reserved_total)
-      @paused_companies << company_id
-      @free_headroom[company_id] = @company_headroom[company_id]
-    else
-      @free_headroom[company_id] = [ limit - reserved_total - unreserved_occupied, 0 ].max
-    end
+    @shared_headroom[company_id] = [ limit - guaranteed_total - above_guarantees, 0 ].max
   end
 end

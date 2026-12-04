@@ -16,9 +16,10 @@ environment. This page reports what they resolve to.
       <tr>
         <th>Queues</th>
         <td>
-          One queue per project (<%= @scope_defaults["Project"] %> each unless the project sets its own).
-          Explicit project limits are reservations drawn from the company that owns the project;
-          a company with no limit of its own is unbounded, and unbilled.
+          One queue per project, capped by its own maximum, else
+          <%= Deployment.saas? ? "by its company's limit (#{@scope_defaults["Project"]} each for a company with none)" : "#{@scope_defaults["Project"]} each" %>.
+          A project's guarantee is drawn from the company that owns it; its maximum takes nothing.
+          A company with no limit of its own is unbounded, and unbilled.
           Sessions launched outside a project (agent logins) queue per user, <%= SessionAdmissionService::AUTH_POOL_LIMIT %> at a time, outside any company's limit.
         </td>
       </tr>
@@ -36,15 +37,15 @@ environment. This page reports what they resolve to.
           <% @overcommitted.each do |row| %>
             <strong><%= @company_names[row[:company_id]] || "Company ##{row[:company_id]}" %> has
             <%= row[:reserved] %> reserved by its projects, above its limit of <%= row[:limit] %>.</strong>
-            Its reservations are paused: every project shares the limit, each capped by its own number.<br>
+            Its reservations are paused: every project shares the limit, each up to its own maximum.<br>
           <% end %>
         </td>
       </tr>
       <tr>
-        <th>Project reservations</th>
+        <th>Project limits</th>
         <td>
           <% if @overrides.any? %>
-            <%= @overrides.map { |limit| "##{limit.scope_id}: #{limit.max_sessions}" }.join(", ") %>
+            <%= @overrides.map { |limit| "##{limit.scope_id}: guaranteed #{limit.guaranteed_sessions || 0}, max #{limit.max_sessions || "default"}" }.join("; ") %>
             (<%= link_to "edit", admin_session_concurrency_limits_path %>)
           <% else %>
             none — <%= link_to "add one", admin_session_concurrency_limits_path %>
