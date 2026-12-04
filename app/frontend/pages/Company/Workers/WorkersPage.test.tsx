@@ -79,6 +79,19 @@ describe('Company/Workers/WorkersPage', () => {
     expect(router.post).toHaveBeenCalledWith('/company/workers/waiting/12/move_to_top', {}, expect.anything());
   });
 
+  it('UC-5.1: suggests adding workers above what waits when the server says so', () => {
+    renderAuthedPage(<WorkersPage />, {
+      props: props({
+        waiting: [
+          { id: 11, project: { id: 1, name: 'SDLC' }, position: 1, since, cause: 'company_full', projectMax: 4 },
+        ],
+        addWorkers: { kind: 'trial' },
+      }),
+    });
+
+    expect(screen.getByRole('link', { name: 'Add a card' })).toBeInTheDocument();
+  });
+
   it('UC-2.10: with nothing waiting says so and shows no figure about free workers', () => {
     renderAuthedPage(<WorkersPage />, { props: props() });
 

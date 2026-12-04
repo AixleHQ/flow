@@ -58,7 +58,7 @@ class Web::Company::SessionsController < Web::Company::ApplicationController
 
     render inertia: "Company/Sessions/Show", props: {
       session: session_props,
-      admission_wait: SessionAdmissionForecast.wait_for(session),
+      **admission_props(session),
       cable_stream: inertia_cable_stream(session)
     }
   end

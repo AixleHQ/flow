@@ -233,6 +233,24 @@ queue. Changes apply to
 sessions that start after them: a running session keeps its worker. While sessions wait, the **Projects** page
 says how many and for how long, and marks the projects they wait in.
 
+### On flow.aixle.com: when to add workers
+
+Once sessions have waited 5 minutes because every worker of the company is
+busy, the **Workers** page, the **Projects** page and the waiting session's own
+page suggest adding workers:
+
+| Who reads it | Where it leads |
+|---|---|
+| An administrator paying by card | **Settings → General**, to the **Workers** field |
+| An administrator on the free trial | **Billing**, to add a card |
+| An administrator paying through AWS Marketplace | the listing, where the subscription is changed |
+| Anyone else | nowhere: it asks them to ask an administrator |
+
+It never appears while a project waits at its own maximum, or while the free
+workers are guaranteed to other projects: raising the maximum or reviewing the
+guarantees costs nothing. Nor does it appear for a company Aixle runs for you.
+Dismissed, it stays hidden from you in that browser for 7 days.
+
 ## Things worth knowing
 
 - **Lowering a number never stops a running session.** It only stops new ones
@@ -275,7 +293,9 @@ with no maximum of its own may use all of its company's workers.
 
 Where we host, a session counts as waiting too long after 60 minutes, when it
 goes ahead of projects of higher priority and of its own project's queue order.
-`SESSION_MAX_WAIT_MINUTES` changes that, read as each pod starts.
+`SESSION_MAX_WAIT_MINUTES` changes that, read as each pod starts. The suggestion
+to add workers appears after 5 minutes; `SESSION_ADD_WORKERS_PROMPT_MINUTES`
+changes that.
 
 A project row from before guarantees and maxima were separate keeps its number
 as both, marked `set_before_split` for a review with the customer; the mark goes

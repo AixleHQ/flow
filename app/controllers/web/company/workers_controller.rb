@@ -27,6 +27,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       projects: project_rows,
       guaranteed: allocation.reserved_by_all,
       guarantees_paused: allocation.paused?,
+      add_workers: add_workers_prompt.for_company(forecast),
       can_manage: Web::Company::WorkersPolicy.new(policy_context, :workers).update?,
       trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company))
     }

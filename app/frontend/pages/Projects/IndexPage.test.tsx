@@ -76,6 +76,22 @@ describe('Projects/IndexPage', () => {
     expect(screen.getAllByText('3 waiting')).toHaveLength(1);
   });
 
+  it('UC-5.1: suggests adding workers under the waiting line when the server says so', () => {
+    renderAuthedPage(<IndexPage />, {
+      props: {
+        projects: [project({ id: 1, name: 'Acme' })],
+        waiting: {
+          count: 1,
+          oldestSince: new Date(Date.now() - 6 * 60_000).toISOString(),
+          projects: [{ projectId: 1, count: 1 }],
+          addWorkers: { kind: 'ask_admin' },
+        },
+      },
+    });
+
+    expect(screen.getByText('Ask an admin to add workers.')).toBeInTheDocument();
+  });
+
   it('shows the "no projects found" state when the search matches nothing', async () => {
     renderAuthedPage(<IndexPage />, { props: { projects: [project({ name: 'Acme' })] } });
 

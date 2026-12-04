@@ -24,6 +24,7 @@ Every change to a limit, from any of these places, bumps the policy revision and
 | --- | --- | --- |
 | `SESSION_PROJECT_CONCURRENCY_DEFAULT` | `4` | The size of a project that has set no limit of its own. Read live: an edit takes effect as each pod boots, with nothing to run afterwards. A value that is not a positive integer is logged and ignored in favour of 4, rather than raised, so a typo cannot wedge every queue. |
 | `SESSION_MAX_WAIT_MINUTES` | `60` | Where we host: how long a session waits before it goes ahead of projects of higher priority that have not waited as long, and of its own project's queue order. Read as each pod boots; not a positive integer means 60. |
+| `SESSION_ADD_WORKERS_PROMPT_MINUTES` | `5` | Where we host: how long sessions wait because every worker of the company is busy before the Workers page, the Projects page and the session's page suggest adding workers. Read as each pod boots; not a positive integer means 5. |
 | `SESSION_PINNED_RELEASE_ENABLED` | `true` | `false` stops the reconciler from releasing a pinned reservation on its own (see Recovery). |
 | `SESSION_PINNED_RELEASE_CONFIRMATION_MINUTES` | `5` | How long the reconciler must keep proving that no workload exists before it releases a pinned reservation. A pass that sees the workload again resets the clock. |
 

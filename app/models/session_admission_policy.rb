@@ -90,6 +90,14 @@ class SessionAdmissionPolicy < ApplicationRecord
     (minutes.positive? ? minutes : 60).minutes
   end
 
+  # How long sessions wait because every worker of the company is busy before
+  # Flow suggests adding workers, so that a short spike suggests nothing
+  # (docs/design/worker-priorities.md §8).
+  def self.add_workers_after
+    minutes = deployment_setting(:add_workers_prompt_minutes).to_i
+    (minutes.positive? ? minutes : 5).minutes
+  end
+
   def self.positive_integer!(value)
     raise ArgumentError, "Session concurrency must be a positive integer" unless value.to_s.match?(/\A[1-9]\d*\z/)
     value.to_i

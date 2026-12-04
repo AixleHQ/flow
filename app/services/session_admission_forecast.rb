@@ -29,15 +29,22 @@ class SessionAdmissionForecast
     waiting.find { |entry| entry.admission.terminal_session_id == session.id }
   end
 
-  # What a person looking at one queued session is told. Nil once the session
-  # has a worker, and for a session outside a project, which queues per person.
-  def self.wait_for(session)
+  # The forecast a screen about one queued session reads. Nil where we do not
+  # host, once the session has a worker, and for a session outside a project,
+  # which queues per person.
+  def self.for_session(session)
     return nil unless Deployment.saas?
     return nil if session.project_id.nil? || session.session_admission&.admitted_at
 
-    forecast = new(session.project&.company_id)
-    entry = forecast.entry_for(session)
-    entry && forecast.describe(entry)
+    new(session.project&.company_id)
+  end
+
+  def self.wait_for(session) = for_session(session)&.wait_for(session)
+
+  # What a person looking at one queued session is told.
+  def wait_for(session)
+    entry = entry_for(session)
+    entry && describe(entry)
   end
 
   # The same for the screens that list several sessions: one forecast for the

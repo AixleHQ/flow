@@ -56,6 +56,7 @@ import {
   finishApiV1TerminalSessionPath,
   suspendApiV1TerminalSessionPath,
 } from 'shared/routes';
+import { type AddWorkers, AddWorkersPrompt } from 'shared/ui/AddWorkersPrompt';
 import { ContainerFrame } from 'shared/ui/ContainerFrame';
 import {
   agentLabel,
@@ -97,6 +98,8 @@ interface Props {
   workflowContext?: SessionWorkflowContext | null;
   /** Why the session waits for a worker and where it stands; where we host only. */
   admissionWait?: AdmissionWait | null;
+  /** Whether to suggest adding workers, while this session waits for the company's. */
+  addWorkers?: AddWorkers | null;
 }
 
 const SESSION_STATE_LABELS: Record<string, string> = {
@@ -135,6 +138,7 @@ export function SessionShowContent({
   context: ctx,
   workflowContext = null,
   admissionWait = null,
+  addWorkers = null,
 }: Props) {
   const { canExecute } = useProjectPermissions();
   const isTerminal = ['finished', 'failed', 'cancelled', 'suspended', 'restored'].includes(s.state);
@@ -444,6 +448,7 @@ export function SessionShowContent({
                 Your session will start automatically when a slot frees up.
               </Text>
             )}
+            {waitingForSlot && <AddWorkersPrompt prompt={addWorkers} />}
             {/* The launch's own reason for not being up — a refused preflight, a
                 failed dispatch, a capacity refusal. Silence here is what made
                 every launch problem look like an ordinary queue wait. */}

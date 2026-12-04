@@ -6,7 +6,7 @@ import { AuthLayout } from 'layouts/AuthLayout';
 
 import { type AdmissionWait, admissionWaitCause, launchWaitMessage, ordinal, waitedFor } from 'shared/lib/launchStatus';
 import { companyProjectSessionPath, companyWorkersMoveToTopPath } from 'shared/routes';
-import { ReservationsPausedAlert } from 'shared/ui';
+import { type AddWorkers, AddWorkersPrompt, ReservationsPausedAlert } from 'shared/ui';
 import { PageHeader } from 'shared/ui/PageHeader';
 
 import { EditProjectWorkersModal, PRIORITY_OPTIONS, type ProjectWorkers } from './EditProjectWorkersModal';
@@ -40,6 +40,7 @@ interface Props {
   /** Every project's guarantee added up. */
   guaranteed: number;
   guaranteesPaused: boolean;
+  addWorkers: AddWorkers | null;
   canManage: boolean;
   /** Set while the company is on the free trial, which runs one worker whatever is set. */
   trialWorkers: number | null;
@@ -81,7 +82,7 @@ function Cause({ row, workers }: { row: WaitingRow; workers: number | null }) {
 }
 
 const WorkersPage = () => {
-  const { waiting, running, workers, projects, guaranteed, guaranteesPaused, canManage, trialWorkers } =
+  const { waiting, running, workers, projects, guaranteed, guaranteesPaused, addWorkers, canManage, trialWorkers } =
     usePage<Props>().props;
   const [editing, setEditing] = useState<ProjectWorkers | null>(null);
   const all = workers != null ? `All (${workers})` : 'All';
@@ -151,6 +152,11 @@ const WorkersPage = () => {
           <Text fw={600} mb="sm">
             Waiting
           </Text>
+          {waiting.length > 0 && (
+            <Stack mb="sm">
+              <AddWorkersPrompt prompt={addWorkers} />
+            </Stack>
+          )}
           {waiting.length === 0 ? (
             <Text size="sm" c="dimmed">
               Nothing is waiting for a worker.

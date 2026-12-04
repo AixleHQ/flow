@@ -3,7 +3,7 @@
 **Status:** Accepted 2026-12-04, every decision taken (§13). Covers board tasks #380 (decouple the per-project cap from
 the reservation) and #381 (configurable queue order), and feedback from the field on explaining
 workers to customers. Being built piece by piece (§12), all in #1007: pieces 0–2 built
-2026-12-04, pieces 3 and 4 built 2026-12-05, piece 5 not started. Amends AD-1 and AD-3 of
+2026-12-04, pieces 3 to 5 built 2026-12-05. Amends AD-1 and AD-3 of
 [session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md),
 which already say what pieces 0, 1, 3 and 4 changed.
 
@@ -37,6 +37,13 @@ Where the build departs from this proposal so far:
   during the rollout.
 - The project's settings offer the Queue order during the free trial too: one worker still has a
   queue.
+- The add-workers prompt (§8) counts the longest wait among the sessions waiting for the company's
+  workers (`company_full`), and the deployment setting is `SESSION_ADD_WORKERS_PROMPT_MINUTES`. On a
+  session's own page it shows only while that session itself waits for them.
+- Dismissing the prompt is kept in the browser (local storage, per person and company), not on the
+  server: another browser shows it again.
+- No analytics events: Flow has no product analytics yet (the PostHog PR is still open). Shown,
+  clicked and workers changed after a click are to be recorded when it lands.
 
 ## 1. Why
 

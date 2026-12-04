@@ -927,6 +927,10 @@ session_admission:
   # minutes gets the next shared worker ahead of projects of higher priority
   # that have not waited as long. Not a positive integer means 60.
   max_wait_minutes: <%= ENV['SESSION_MAX_WAIT_MINUTES'] %>
+  # Where we host, how many minutes sessions wait because every worker of the
+  # company is busy before Flow suggests adding workers. Not a positive integer
+  # means 5.
+  add_workers_prompt_minutes: <%= ENV['SESSION_ADD_WORKERS_PROMPT_MINUTES'] %>
   pinned_release_confirmation_minutes: <%= (ENV['SESSION_PINNED_RELEASE_CONFIRMATION_MINUTES'] || 5).to_i %>
 
 # Feature flags (config/feature_flags.yml). `env` carries every FEATURE_*

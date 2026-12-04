@@ -10,7 +10,7 @@ import { CreateProjectModal } from 'shared/components/CreateProjectModal';
 import { useCanWrite } from 'shared/lib/hooks/useCanWrite';
 import { waitedFor } from 'shared/lib/launchStatus';
 import { companyProjectFavoritePath, companyProjectPath, companyWorkersPath } from 'shared/routes';
-import { EmptyState } from 'shared/ui';
+import { type AddWorkers, AddWorkersPrompt, EmptyState } from 'shared/ui';
 import { PageHeader } from 'shared/ui/PageHeader';
 
 import classes from './IndexPage.module.css';
@@ -21,6 +21,7 @@ interface Waiting {
   count: number;
   oldestSince: string;
   projects: { projectId: number; count: number }[];
+  addWorkers?: AddWorkers | null;
 }
 
 interface PageProps {
@@ -133,6 +134,11 @@ const IndexPage = () => {
               See workers →
             </Anchor>
           </Alert>
+        )}
+        {waiting?.addWorkers && (
+          <Box mb={20}>
+            <AddWorkersPrompt prompt={waiting.addWorkers} />
+          </Box>
         )}
 
         {projects.length > 0 && (

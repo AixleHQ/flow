@@ -28,13 +28,14 @@ const userEvent: typeof baseUserEvent = {
 /**
  * Render a page/component inside the app's real provider tree (minus Sentry + Inertia boot).
  * `env="test"` disables Mantine transitions to avoid timing flake.
- * Pass `props` to seed usePage().props and `form` to seed useForm().
+ * Pass `props` to seed usePage().props, `url` to seed usePage().url and `form` to seed useForm().
  */
 export function renderPage<TProps extends Record<string, unknown>>(
   ui: ReactElement,
-  opts: { props?: TProps; form?: ReturnType<typeof makeFormStub> } = {},
+  opts: { props?: TProps; form?: ReturnType<typeof makeFormStub>; url?: string } = {},
 ) {
   inertiaState.pageProps = opts.props ?? {};
+  inertiaState.url = opts.url ?? '/';
   // Reset to null so a prior test's pinned form never leaks; when null, the useForm() mock seeds a
   // fresh stub from the component's own initial data.
   inertiaState.form = opts.form ?? null;
@@ -62,7 +63,7 @@ export function renderPage<TProps extends Record<string, unknown>>(
  */
 export function renderAuthedPage<TProps extends Record<string, unknown>>(
   ui: ReactElement,
-  opts: { props?: Partial<TProps>; form?: ReturnType<typeof makeFormStub> } = {},
+  opts: { props?: Partial<TProps>; form?: ReturnType<typeof makeFormStub>; url?: string } = {},
 ) {
   return renderPage(ui, { ...opts, props: { ...buildSharedProps(), ...opts.props } });
 }

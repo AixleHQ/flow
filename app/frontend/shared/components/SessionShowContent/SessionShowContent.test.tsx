@@ -124,6 +124,20 @@ describe('SessionShowContent', () => {
     expect(screen.queryByText('Waiting for a free session slot')).not.toBeInTheDocument();
   });
 
+  it('UC-5.1: suggests adding workers while the session waits for the company’s', () => {
+    renderPage(
+      <SessionShowContent
+        session={makeSession({ state: 'queued', startedAt: null, launchPhase: 'queued_for_slot' })}
+        cableStream="signed-stream"
+        context={ctx}
+        admissionWait={{ cause: 'company_full', position: 1, workers: 4, projectMax: 4 }}
+        addWorkers={{ kind: 'card' }}
+      />,
+    );
+
+    expect(screen.getByRole('link', { name: 'Add workers' })).toBeInTheDocument();
+  });
+
   // A session sits in `queued` right through dispatch, so this state on its own
   // never meant the pool was full — saying so blamed the user's own limit for
   // every launch, and for every launch that failed outright.
