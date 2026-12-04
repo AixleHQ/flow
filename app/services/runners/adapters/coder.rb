@@ -156,7 +156,7 @@ module Runners
         end
 
         case (cleaned = clean!(environment, session, context, policy: policy))
-        when :cleaned then free_under_policy!(environment, session) { |current| current.to_s == policy.to_s }
+        when :cleaned then free_under_policy!(environment, session) { |now_policy| now_policy.to_s == policy.to_s }
         else fail!(environment, cleaned.fetch(:failed), holder: session)
         end
       end
