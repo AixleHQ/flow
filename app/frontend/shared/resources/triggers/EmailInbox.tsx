@@ -15,7 +15,7 @@ import {
   rotateEmailAddressApiV1ProjectWorkflowTriggerPath,
 } from 'shared/routes';
 
-import { emailOutcome } from './emailTrigger';
+import { emailOutcome, failedRecipients } from './emailTrigger';
 import type { EmailInbox, TriggerEmail } from './types';
 
 interface TriggerRef {
@@ -127,6 +127,7 @@ function EmailRow({ email, projectId }: { email: TriggerEmail; projectId: number
   const inbound = email.direction === 'in';
   const DirectionIcon = inbound ? IconArrowDownLeft : IconArrowUpRight;
   const outcome = emailOutcome(email);
+  const failures = failedRecipients(email);
 
   return (
     <li
@@ -156,10 +157,20 @@ function EmailRow({ email, projectId }: { email: TriggerEmail; projectId: number
         </span>
       </div>
       <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        <span style={{ color: 'var(--app-text-secondary)' }}>{inbound ? email.from : email.to.join(', ')}</span>
+        <span style={{ color: 'var(--app-text-secondary)' }}>
+          {inbound ? email.from : [...email.to, ...email.cc].join(', ')}
+        </span>
         <span style={{ color: 'var(--app-text-tertiary)' }}> → </span>
         <span style={{ color: 'var(--app-text-primary)' }}>{email.subject || '(no subject)'}</span>
       </div>
+      {failures.map((recipient) => (
+        <div key={recipient.address} style={{ overflowWrap: 'anywhere' }}>
+          <span style={{ color: 'var(--app-danger-fg)' }}>{recipient.address}</span>
+          <span style={{ color: 'var(--app-text-tertiary)' }}>
+            : {recipient.detail ?? (recipient.status === 'complained' ? 'marked as spam' : 'not delivered')}
+          </span>
+        </div>
+      ))}
       {(email.workflow_run_id != null || email.board_task_number != null) && (
         <Group gap={10}>
           {email.workflow_run_id != null && (

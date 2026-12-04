@@ -60,9 +60,10 @@ class Activities::EmailTriggers::DrainInboundActivityTest < ActiveSupport::TestC
   end
 
   test "a bounce of a reply marks it, inside an SNS envelope or not" do
-    sent = create(:email_message, email_inbox: @inbox, direction: "out", status: "sent", message_id: "flow.1@in.flow.test")
+    sent = create(:email_message, email_inbox: @inbox, direction: "out", status: "sent",
+                                  message_id: EmailTriggers::ReplySender.message_id("token-1"))
     bounce = { "eventType" => "Bounce", "bounce" => { "bounceType" => "Permanent" },
-               "mail" => { "messageId" => "ses-out-1", "commonHeaders" => { "messageId" => "<flow.1@in.flow.test>" } } }
+               "mail" => { "messageId" => "ses-out-1", "tags" => { EmailTriggers::DeliveryEvents::TAG => [ "token-1" ] } } }
     envelope = { "Type" => "Notification", "Message" => bounce.to_json }
     stub_receive([ { "MessageId" => "m-1", "ReceiptHandle" => "h-1", "Body" => envelope.to_json } ])
     stub_delete

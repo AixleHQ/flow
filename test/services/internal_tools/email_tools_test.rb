@@ -50,6 +50,28 @@ class InternalTools::EmailToolsTest < ActiveSupport::TestCase
     assert_equal sent.message_id, JSON.parse(result[:stdout])["message_id"]
   end
 
+  test "through SES a reply carries the tag its delivery events come back with" do
+    Settings.stubs(:email_reply).returns(Hashie::Mash.new(configuration_set: "replies"))
+
+    run_tool(InternalTools::EmailReply, text: "Looks good.")
+
+    sent = ActionMailer::Base.deliveries.last
+    tag, token = sent["X-SES-MESSAGE-TAGS"].value.split("=", 2)
+    assert_equal [ "replies", EmailTriggers::DeliveryEvents::TAG ], [ sent["X-SES-CONFIGURATION-SET"].value, tag ]
+    assert_match(/\A[0-9a-f-]{36}\z/, token, "tag values may hold only letters, digits, - and _")
+    EmailTriggers::DeliveryEvents.record("eventType" => "Delivery", "delivery" => { "recipients" => [ "ada@example.com" ] },
+                                         "mail" => { "messageId" => "ses-1", "tags" => { EmailTriggers::DeliveryEvents::TAG => [ token ] } })
+    assert_equal [ "delivered", "ses-1" ], @inbox.email_messages.outbound.sole.values_at(:status, :ses_message_id)
+  end
+
+  test "without a configuration set a reply carries no SES headers" do
+    run_tool(InternalTools::EmailReply, text: "Looks good.")
+
+    sent = ActionMailer::Base.deliveries.last
+    assert_nil sent["X-SES-MESSAGE-TAGS"]
+    assert_nil sent["X-SES-CONFIGURATION-SET"]
+  end
+
   test "reply_all copies the other people, never another Flow address" do
     run_tool(InternalTools::EmailReply, text: "All of you.", reply_all: true)
 
