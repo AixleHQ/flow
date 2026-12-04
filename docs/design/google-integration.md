@@ -2,7 +2,8 @@
 
 Proposed 2026-11-27, revised 2026-12-04: acting as any Workspace user (domain-wide
 delegation) dropped (decision 8), a bot user added for mail and invitations (decision 10).
-Not built.
+Spiked 2026-12-04 against a throwaway GCP project and our own Workspace: both kinds work;
+results in §13, the setup guide drafted in §15. Not built.
 
 The sibling of [AWS OIDC](./aws-oidc-integration.md), for Google. A workflow step asks for a
 one-hour Google access token for a **role** of one of two kinds:
@@ -105,10 +106,19 @@ Facts that shape the design:
   domain-wide delegation, which is not offered (decision 8).
 - **Its email is outside the domain** (`…@<project>.iam.gserviceaccount.com`), so sharing to
   it is external sharing and the domain's external-sharing policy applies.
-- **No Drive storage of its own**, so files it creates belong in a Shared drive (to be
-  confirmed by the spike, §13).
-- **It cannot invite attendees.** It can add events to a calendar shared with it, but Google
-  refuses attendees without delegation (`forbiddenForServiceAccounts`).
+- **No Drive storage of its own.** Its quota is zero, so it cannot create a Doc, a Sheet or
+  a file with content anywhere but in a Shared drive, not even in a folder a person shared
+  with it as editor (`storageQuotaExceeded`; only an empty file went through). It reads and
+  edits files people share with it: a Sheet shared as editor takes writes.
+- **It cannot invite attendees or add a Meet link.** Google refuses attendees without
+  delegation (`forbiddenForServiceAccounts`) and refuses a conference request (`Invalid
+  conference type value.`).
+- **Writing into a person's calendar depends on the domain's policy.** In the spike a
+  calendar shared with it as *Make changes to events* stayed read-only
+  (`requiredAccessLevel`, while the calendar's ACL listed it as `writer`); the likely cause
+  is the domain's external calendar sharing setting, which caps what outsiders get. It reads
+  full event details, and it writes freely to a calendar it creates itself, which people
+  can then subscribe to.
 
 ### 3.2 Bot user
 
@@ -116,17 +126,28 @@ A Workspace user with a license, created for Flow. A role reaches what that acco
 reaches, within the scopes consented: its own mailbox, calendar and Drive, and what people
 share with it.
 
+- **It needs a license that includes Gmail and Calendar.** Without one, consent and the
+  refresh token still work, but the APIs refuse: `Mail service not enabled` from Gmail,
+  `notACalendarUser` from Calendar. In the spike Gmail answered for the first minutes after
+  the user was created and then stopped, so a first test passing proves nothing; Verify
+  checks both (§8).
 - **Sharing to it is internal**, so the external-sharing policy does not apply.
 - **Its refresh token stops working** when the bot's password changes (Google revokes
-  tokens that carry Gmail scopes), when the bot is suspended or deleted, when an admin or
-  the bot removes the client's access, after six months unused (Flow's refresh sweep keeps
-  it used), or once the account passes Google's limit of refresh tokens per client, when
-  reconnecting revokes the oldest. Each one marks the role as needing a reconnect (§9).
+  tokens that carry Gmail scopes; the spike saw `invalid_grant` "Token has been expired or
+  revoked." at once after an admin reset the password), when the bot is suspended or
+  deleted, when an admin or the bot removes the client's access, after six months unused
+  (Flow's refresh sweep keeps it used), or once the account passes Google's limit of refresh
+  tokens per client, when reconnecting revokes the oldest. Each one marks the role as
+  needing a reconnect (§9). Reconnecting is the first connect again: sign in as the bot,
+  allow.
+- **Its first sign-in** shows Google's welcome page for a new managed account, to accept
+  once, before the consent screen.
 - **Mail sent as the team's address**: a send-as alias on the bot's Gmail, or the bot *is*
   that user. A Google Group has no mailbox the Gmail API reads; the group forwards to the
   bot instead.
 - **2-step verification**: where it is enforced, someone holds the bot's second factor, or
-  the bot sits in an organisational unit exempt from it (§13).
+  the bot sits in an organisational unit exempt from it. Our domain did not ask the new bot
+  for one; enforcement was not tried (§13).
 
 ### 3.3 Which to use
 
@@ -135,11 +156,12 @@ A service account unless the task needs a user:
 | Task | Role | Why |
 |---|---|---|
 | BigQuery, Cloud Storage, Logging, any GCP API | service account | IAM grants exactly what it may do, and no secret is stored anywhere |
-| Read and write Docs, Sheets and Drive folders | service account | It reaches what was shared with it and nothing else, with no secret stored |
-| Read a calendar; add events without guests | service account | As above |
+| Read and edit Docs, Sheets and files shared with it; create files in a Shared drive | service account | It reaches what was shared with it and nothing else, with no secret stored |
+| Read a calendar shared with it; keep events without guests on a calendar of its own that people subscribe to | service account | As above |
 | Read, label and archive mail; draft replies; send | bot user | A service account has no mailbox |
-| Meeting invitations to people | bot user | Google refuses attendees from a service account |
-| Files when the company has no Shared drives, or forbids sharing outside the domain | bot user | A service account has no Drive storage, and sharing to it is external |
+| Meeting invitations to people, Meet links | bot user | Google refuses attendees and conference links from a service account |
+| Add events to a person's or a team's calendar | bot user | Sharing to a service account is external, and the domain's calendar policy may keep it read-only |
+| Create files when the company has no Shared drives, or forbids sharing outside the domain | bot user | A service account has no Drive storage, and sharing to it is external |
 
 Why a service account by default: Flow stores nothing for it, so a breach of Flow yields no
 standing credential; it needs no license, password, second factor or reconnecting; and
@@ -192,15 +214,19 @@ Setup of a service account role:
 1. A project admin connects Google Workspace & Cloud. Flow shows the issuer URL.
 2. In a GCP project, the customer creates a pool and an OIDC provider for that URL, a
    service account, and its binding. The integration page generates the `gcloud` commands
-   (§5.3).
+   (§5.3). Creating the pool needs *IAM Workload Identity Pool Admin*: in the spike the
+   project's Owner was refused `iam.workloadIdentityPools.create` until that role was
+   granted, and the grant took about half a minute to apply. No billing account is needed.
 3. People share with the service account's email what it should reach: a Shared drive or
    folder, a Sheet, a calendar.
-4. The admin adds the role in Flow (§7.1) and presses **Verify**.
+4. The admin adds the role in Flow (§7.1) and presses **Verify**. A binding takes about two
+   minutes to apply; until then Verify fails with `PERMISSION_DENIED`, and the page says so.
 5. A workflow editor attaches the role to the workflow or to a step.
 
 Setup of a bot role:
 
-1. A Workspace admin creates the bot user.
+1. A Workspace admin creates the bot user and assigns it a license that includes Gmail and
+   Calendar (§3.2).
 2. Once per integration, in a GCP project: the customer sets the OAuth consent screen's
    audience to **Internal**, creates an OAuth client of type *Web application* with Flow's
    callback URL (shown on the page), and enables the APIs the bot will call (Gmail,
@@ -243,7 +269,11 @@ Signed with the instance's current key (AWS §5.4).
 | `flow_project`, `flow_run`, `flow_session`, `flow_user` | ids, for attribution |
 
 Every claim the mapping reads is present on every token, so a mapping never fails on a
-missing claim. `google.subject` is limited to 127 bytes; the longest `sub` fits.
+missing claim (`No value found for attribute 'attribute.kind'.`), and every `flow_*` claim is
+a JSON string, ids included: a mapping refuses a number (`The mapped attribute
+'attribute.workflow' must be of type STRING.`). `google.subject` is limited to 127 bytes
+(`invalid_request`, "exceeds the 127 bytes limit"); the longest `sub` fits. The provider
+accepts `aud` with or without the `https:` prefix (`//iam.googleapis.com/projects/…`).
 
 ### 5.3 Pool, provider and bindings
 
@@ -337,7 +367,7 @@ GOOGLE_WORKSPACE_CLI_TOKEN="$(aixle-google-token --role reports)" gws drive file
 With a bot role, `users/me` is the bot. In Python,
 `google.oauth2.credentials.Credentials(token=...)` wraps the token for any client library.
 
-Left for after the spike: making unmodified Application Default Credentials code work
+Left open (§13): making unmodified Application Default Credentials code work
 with no token handling at all, by emulating the GCE metadata server (`GCE_METADATA_HOST`)
 from inside the container. It would make every Google library and `gcloud` pick up the
 role on their own, at the cost of a process running in the container. Worth it only if
@@ -483,9 +513,12 @@ the page header say what it does, in words like these:
    email to share files and calendars with. A bot role shows its account, **Connect** /
    **Reconnect**, and whether it needs reconnecting.
 5. **Verify** (per role). Gets a token the way a step would (for a service account, with the
-   Verify subject), asks `https://oauth2.googleapis.com/tokeninfo`, and shows the scopes the
-   token carries and, where Google reports it, the account it belongs to. The token is
-   dropped.
+   Verify subject, and `userinfo.email` added to the scopes, without which `tokeninfo` does
+   not name the account), asks `https://oauth2.googleapis.com/tokeninfo`, and shows the
+   scopes the token carries and the account it belongs to. For a bot it also makes one
+   cheap read on each API its scopes cover (Gmail profile, a Calendar event list), which is
+   what catches a bot with no license (§3.2). A service account's first Verify after its
+   binding may fail for about two minutes (§4). The token is dropped.
 6. **Activity.** Recent issuances: when, role, account, workflow and step, run, user.
 
 In the workflow builder, a step's resources get a **Google roles** picker, shown only when
@@ -497,20 +530,38 @@ at Google.
 
 ## 9. Failures
 
-Proposed mapping. The exact messages come from the spike (§13).
+Messages in quotes were seen in the spike (§13); the rows marked *not tried* are expected
+from Google's documentation.
+
+**The exchange**, which Rails makes and maps:
 
 | Where | Google says | Usual cause | Shown as |
 |---|---|---|---|
-| STS | `invalid_grant`, cannot fetch keys | issuer answers 404 (disconnected) or is unreachable | `IssuerUnreachableError` |
-| STS | `invalid_grant`, audience mismatch | the role's provider resource name is wrong, or the provider has custom allowed audiences | `IdentityTokenError`, naming the expected audience |
-| STS | `unauthorized_client`, attribute condition | a condition on the provider rejects the token | `IdentityTokenError` |
-| IAM Credentials | `PERMISSION_DENIED` on `getAccessToken` | no binding for this workflow's member on the service account | `TrustError`, naming the member to bind |
-| OAuth token (bot) | `invalid_grant` | the bot's password changed, it was suspended, its access was removed, or the token aged out | `ReconnectRequired`: the role is marked, the step fails naming it |
-| OAuth token (bot) | `invalid_client` | the client was deleted or its secret rotated | `ReconnectRequired`, pointing at the OAuth client fields |
-| Consent (bot) | `org_internal` | signed in with an account outside the client's organisation | shown on return from Google |
-| Consent (bot) | `admin_policy_enforced` | the Workspace admin's API controls block the client | shown on return, with what the admin must allow |
-| any API, in the container | `SERVICE_DISABLED` / `accessNotConfigured` | the API (Drive, Gmail…) is not enabled in the project that owns the service account or the OAuth client | the agent sees it; the page lists the APIs to enable |
-| any API, in the container | `403`, insufficient scopes | the role lacks the scope the call needs | the agent sees it; Verify lists the role's scopes |
+| STS | `invalid_grant`, cannot fetch keys (*not tried*: the spike uploaded its keys) | issuer answers 404 (disconnected) or is unreachable | `IssuerUnreachableError` |
+| STS | `invalid_grant` "The audience in ID Token [<aud>] does not match the expected audience." | the role's provider resource name is wrong, or the provider has custom allowed audiences | `IdentityTokenError`, naming the expected audience |
+| STS | `invalid_grant` "The issuer in ID Token <iss> does not match the expected one in config: <iss>." | the provider was created for another issuer URL | `IdentityTokenError`, naming the issuer to set |
+| STS | `invalid_grant` "ID Token issued at <time> is stale to sign-in." | Rails' clock is off, or an old token was replayed | `IdentityTokenError` |
+| STS | `unauthorized_client` "No value found for attribute '<attr>'." / "The mapped attribute '<attr>' must be of type STRING." | the provider's mapping reads a claim Flow does not send, or Flow sent a number (§5.2) | `IdentityTokenError`, naming the mapping Flow expects |
+| STS | `unauthorized_client`, attribute condition (*not tried*) | a condition on the provider rejects the token | `IdentityTokenError` |
+| IAM Credentials | `403` "Permission 'iam.serviceAccounts.getAccessToken' denied on resource (or it may not exist)." | no binding for this workflow's member on the service account, or one made in the last two minutes | `TrustError`, naming the member to bind |
+| OAuth token (bot) | `invalid_grant` "Token has been expired or revoked." | the bot's password changed, it was suspended, its access was removed, or the token aged out | `ReconnectRequired`: the role is marked, the step fails naming it |
+| OAuth token (bot) | `invalid_client` (*not tried*) | the client was deleted or its secret rotated | `ReconnectRequired`, pointing at the OAuth client fields |
+| Consent (bot) | `org_internal` (*not tried*) | signed in with an account outside the client's organisation | shown on return from Google |
+| Consent (bot) | `admin_policy_enforced` (*not tried*) | the Workspace admin's API controls block the client | shown on return, with what the admin must allow |
+
+**Calls the agent makes** with the token. Flow does not see these; the integration page and
+the user guide list them with their causes:
+
+| API | Google says | Usual cause |
+|---|---|---|
+| any | `403 SERVICE_DISABLED` "<API> has not been used in project <n> before or it is disabled." | the API is not enabled in the project that owns the service account or the OAuth client |
+| any | `403 insufficientPermissions` "Request had insufficient authentication scopes." | the role lacks the scope the call needs |
+| Gmail (bot) | `400 failedPrecondition` "Mail service not enabled" | the bot has no Gmail license |
+| Calendar (bot) | `403 notACalendarUser` "The user must be signed up for Google Calendar." | the bot has no Calendar license |
+| Drive (service account) | `403 storageQuotaExceeded` "Service Accounts do not have storage quota." | creating a file outside a Shared drive |
+| Calendar (service account) | `403 forbiddenForServiceAccounts` "Service accounts cannot invite attendees without Domain-Wide Delegation of Authority." | an event with attendees; use a bot role |
+| Calendar (service account) | `400 invalid` "Invalid conference type value." | a Meet link; use a bot role |
+| Calendar (service account) | `403 requiredAccessLevel` "You need to have writer access to this calendar." | writing to a person's calendar the domain lets outsiders only read (§3.1) |
 
 ## 10. Security
 
@@ -536,7 +587,9 @@ workflow. In addition:
   it only reads.
 - **The pool is the trust boundary** in Google, not the provider (§5.3).
 - **Sharing to a service account is external sharing.** A domain that blocks external
-  sharing needs an exception for it, or a bot user (§3.3), and the page says so.
+  sharing needs an exception for it, or a bot user (§3.3), and the page says so. Our domain
+  allowed sharing a Drive folder, a Sheet and a calendar to it; the calendar stayed
+  read-only (§3.1).
 - **Audit on Google's side.** Drive, Calendar and Gmail audit logs show actions under the
   service account's email or the bot's name. The IAM Credentials data-access audit logs
   that would show each `generateAccessToken` with the federated member are off by default
@@ -559,9 +612,9 @@ workflow. In addition:
 ## 12. Rollout
 
 1. **Spike** (§13) against a GCP project and our own Workspace: a test service account with
-   a Shared drive, a Sheet and a calendar shared with it, and a test bot user with an
-   Internal OAuth client, all removed when the spike ends. Its screenshots become the setup
-   guide.
+   a folder, a Sheet and a calendar shared with it, and a test bot user with an Internal
+   OAuth client, all removed when the spike ended. Done 2026-12-04; what it left open goes
+   to the build. Its steps are the setup guide (§15).
 2. **Build.** The shared-code move (§7.4) first, with AWS behaviour unchanged, then the
    `google` integration with service account roles, then bot roles. No feature flag, as AWS.
 3. **Early access** on our own Workspace: meeting preparation from a shared calendar and
@@ -574,27 +627,38 @@ workflow. In addition:
    heading of `aws.md` in both copies, and decision 2 of the AWS design. The provider key,
    code and URLs keep their names.
 
-## 13. What the spike must settle
+## 13. Spike results
 
-The service account part needs no Flow at all: a Workload Identity provider can take its
-keys as an uploaded JWKS (`--jwk-json-path`) instead of fetching them, so tokens signed with
-a throwaway key test everything on Google's side. The issuer path (first row) is then tried
-against the issuer of an active AWS integration on staging.
+Run 2026-12-04 on a throwaway GCP project (no billing account) and our own Workspace, with
+no Flow in the loop: the Workload Identity provider took a throwaway key as an uploaded JWKS
+(`--jwk-json-path`), a script signed tokens shaped as §5.2, and a loopback script played
+Flow's OAuth callback for the bot.
+
+| Question | Result |
+|---|---|
+| Exchange: STS, then `generateAccessToken` | Works, with `aud` in either form (§5.2). |
+| Do `flow_kind` / `flow_workflow` map into attributes; do `principalSet` members by attribute value work? | Yes. `attribute.kind/workflow`, the Verify subject `principal://…/subject/verify:integration:<id>` and `attribute.workflow/draft-12` each let their token through; `draft-13` was refused. Attributes must be strings (§5.2). |
+| How soon does a new binding apply? | About two minutes; `PERMISSION_DENIED` until then (§4, §9). |
+| Messages for a bad token | Seen for a wrong audience, a wrong issuer, a stale token, a missing claim, a number where a string is mapped, a `sub` over 127 bytes, and a missing binding (§9). |
+| Drive and Sheets for the service account | Lists a folder shared with it, reads and writes a Sheet shared as editor. Creates no Doc, Sheet or file with content outside a Shared drive (`storageQuotaExceeded`), that folder included. A Shared drive itself could not be tried: the spike's account was not allowed to create one (`userCannotCreateTeamDrives`). |
+| Calendar for the service account | Reads full events of a calendar shared with it. Events without guests on a calendar of its own: yes. Attendees: `forbiddenForServiceAccounts`. A Meet link: refused. Writing to a person's calendar shared as writer: `requiredAccessLevel` (§3.1). |
+| Gmail for the service account | No: `SERVICE_DISABLED` until the API was enabled, `failedPrecondition` after. |
+| What `tokeninfo` reports | Scopes and expiry; the service account's email only when `userinfo.email` is among the scopes (§8). |
+| Internal OAuth client: consent with no verification screen, and a refresh token? | Yes, for a person (Drive, Calendar, Sheets) and for the bot (Gmail read, Gmail compose, Calendar events). The consent screen names the app and the scopes and shows no "unverified app" warning. |
+| The bot with no license | Consent and refresh work. Gmail saved a draft and sent a message, which was delivered, in the first minutes, then answered `Mail service not enabled`; Calendar answered `notACalendarUser` from the start. A license is required (§3.2). |
+| Invitations with attendees and a Meet link from a user's token through the Internal client | Yes, tried with a person's token, since the unlicensed bot had no Calendar. |
+| The bot's password reset by an admin | The refresh token died at once (`invalid_grant`); signing in again and allowing gave a new one (§3.2). |
+
+Left for the build:
 
 | Question | Why it matters |
 |---|---|
-| Does the OIDC provider accept an issuer with a path and fetch discovery and JWKS from it? | Decision 4. Google's documentation shows a path-style issuer; not tried with ours. |
-| How long does Google cache the JWKS? Does a 404 stop exchanges at once? | Disconnect as a kill switch (AWS §5.1). |
-| Do `flow_kind` / `flow_workflow` map into attributes, and do `principalSet` members by attribute value (`draft-12`) work? | §5.3 bindings. |
-| Drive folder, Shared drive and calendar shared with the service account; creating a file; can the external-sharing policy make an exception for it? | §3.1 facts. |
-| An event with attendees on a calendar shared with the service account: refused as `forbiddenForServiceAccounts`? An event without attendees: accepted? | §3.1, §3.3. |
-| Internal OAuth client: does the bot consent to Gmail and Calendar scopes with no verification screen, and is a refresh token issued? | Decision 10, §5.4. |
-| The bot's password changed: is the refresh token revoked, with what error? | §3.2, §9. |
+| Does the OIDC provider fetch discovery and JWKS from our issuer path? How long does it cache the keys, and does a 404 stop exchanges at once? | Decision 4; Disconnect as a kill switch (AWS §5.1). Needs the issuer of an active integration on staging. |
+| A licensed bot invites attendees and adds a Meet link; replies from a send-as alias; a Group forwarding to the bot | §3.2, §3.3. |
 | 2-step verification enforced: can the bot consent? Does an exempt organisational unit work? | §3.2, the setup guide. |
 | API controls blocking unconfigured apps: is the customer's own Internal client blocked, and what must the admin allow? | §9, the setup guide. |
-| The bot invites attendees; replies from a send-as alias; a Group forwarding to the bot | §3.2, §3.3. |
-| Every message in §9 | Failure mapping. |
-| What `tokeninfo` reports for each kind | What Verify can show (§8). |
+| Writing to a person's calendar where the domain lets outsiders change events; a Shared drive | §3.1, §3.3. Needs an admin who can change those settings. |
+| `invalid_client`, `org_internal`, `admin_policy_enforced` | §9. |
 | A Google role and an AWS role in a step on a real runner, with the helpers written by the platform into the stock `latest` image; does the runner or its sidecar log proxied response bodies? | §6.5. AWS on a runner was left unverified by the AWS build (AWS §12). |
 | Does `gws` take a token from `GOOGLE_WORKSPACE_CLI_TOKEN`? Its README now calls it a community project and points to Google's official `gwscli`: which, if either, goes into the base image? | §6.3. |
 | Is metadata-server emulation worth building? | §6.3. |
@@ -602,3 +666,66 @@ against the issuer of an active AWS integration on staging.
 ## 14. Open questions
 
 - **Which Workspace CLI**, if any, ships in the base image (§13).
+
+## 15. Setup guide (draft)
+
+The text for the user guide page (§12, step 4), written from the spike's steps. The spike's
+screenshots stay out of the repository; the page gets its own from the built Flow screens
+and Google's consoles. Names are examples.
+
+### 15.1 A service account role
+
+You need a Google Cloud project (no billing account is needed) where you are Owner and hold
+*IAM Workload Identity Pool Admin*.
+
+1. In Flow, open **Project Settings → Integrations → Google Workspace & Cloud** and connect
+   it. The page shows the issuer URL and the commands below with your values filled in.
+2. Enable the APIs the exchange uses, and those your agents will call:
+   ```sh
+   gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+     drive.googleapis.com sheets.googleapis.com calendar-json.googleapis.com
+   ```
+3. Create a pool for this integration only, its OIDC provider, a service account and the
+   binding (the commands of §5.3). The binding applies in about two minutes.
+4. Give the service account what it should reach:
+   - Google Cloud: IAM roles on the project, a dataset or a bucket, as for any service
+     account;
+   - files: share a Shared drive (where it may create files), a folder, a Doc or a Sheet with
+     its email, as for a person;
+   - calendars: share a calendar with its email to let it read events. To publish events,
+     let it create a calendar of its own and share that with people.
+5. Back in Flow, add a role: its name, the service account's email, the provider's resource
+   name and the scopes. Press **Verify**. A `PERMISSION_DENIED` in the first two minutes
+   after the binding is the binding still applying.
+6. In the workflow builder, pick the role on the steps that need it.
+
+### 15.2 A bot user role
+
+You need a Workspace admin who can create users and assign licenses, and a Google Cloud
+project (it can be the one above).
+
+1. **Create the bot.** In the Admin console, **Directory → Users → Add new user**, for
+   example `flow-bot@acme.com`. Assign it a license that includes Gmail and Calendar:
+   without one, Gmail and Calendar refuse it even though connecting works. Keep its
+   password where your team keeps shared credentials.
+2. **Create the consent screen.** In the Google Cloud console, **Google Auth Platform → Get
+   started**: app name (for example *Aixle Flow*), support email, audience **Internal**,
+   contact email, agree. Internal means only your domain's accounts can connect, and Google
+   asks for no app review.
+3. **Create the OAuth client.** **Clients → Create client**, type *Web application*, with
+   Flow's callback URL (shown on the integration page) under *Authorized redirect URIs*.
+   Copy the client ID and the secret from the dialog that follows.
+4. **Enable the APIs** the bot will call: Gmail API, Google Calendar API.
+5. **In Flow**, paste the client ID and secret, add a bot role with its scopes, and press
+   **Connect**.
+6. **Sign in as the bot.** On Google's page choose *Use another account* and sign in as
+   `flow-bot@acme.com`. The first time, Google shows a welcome page for the new account:
+   accept it. Then *Sign in to Aixle Flow* → **Continue**, and the list of permissions →
+   **Allow**.
+7. Flow shows the account it connected. Check that it is the bot, not you, and press
+   **Verify**. `Mail service not enabled` or `notACalendarUser` means the bot has no
+   license for Gmail or Calendar.
+8. Attach the role to the steps that need it.
+
+When the bot's password changes, or someone removes its access, Flow marks the role
+**Reconnect**: repeat step 6.
