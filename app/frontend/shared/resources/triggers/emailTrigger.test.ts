@@ -45,4 +45,23 @@ describe('emailTrigger', () => {
       failed: true,
     });
   });
+
+  it('calls a reply bounced when any recipient was refused, and names a bounce report', () => {
+    const suppressed = { address: 'cy@example.org', status: 'suppressed' as const, detail: 'Not sent' };
+    expect(
+      emailOutcome(
+        buildTriggerEmail({
+          direction: 'out',
+          status: 'delivered',
+          recipients: [{ address: 'ada@example.com', status: 'delivered', detail: null }, suppressed],
+        }),
+      ),
+    ).toEqual({ label: 'Bounced', failed: true });
+    expect(
+      emailOutcome(buildTriggerEmail({ status: 'dropped', drop_reason: 'automatic', recipients: [suppressed] })),
+    ).toEqual({ label: 'Bounce report', failed: true });
+    expect(emailOutcome(buildTriggerEmail({ status: 'dropped', drop_reason: 'automatic' })).label).toBe(
+      'Automatic message',
+    );
+  });
 });

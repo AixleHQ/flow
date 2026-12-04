@@ -494,6 +494,34 @@ module Api
                          json["emails"].map { |e| e.values_at("subject", "status", "drop_reason") }
           end
 
+          test "recent emails say which recipients a reply missed and tie a bounce report to that reply's run" do
+            inbox = create(:email_inbox, project: @project)
+            binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
+                                               event_type: "email.received", email_inbox: inbox)
+            run = create(:workflow_run, workflow: @workflow, project: @project, user: @user)
+            task = create(:board_task, board: @board, board_column: @column)
+            failure = { "status" => "bounced", "detail" => "550 5.1.10 RecipientNotFound" }
+            create(:email_message, email_inbox: inbox, direction: "out", status: "bounced", subject: "Re: Review the deck",
+                                   to_addresses: [ "ada@example.com" ], cc_addresses: [ "cy@example.org" ], ses_message_id: "ses-1",
+                                   workflow_run: run, board_task: task, created_at: 1.minute.ago,
+                                   delivery_report: { "ada@example.com" => { "status" => "delivered" }, "cy@example.org" => failure })
+            create(:email_message, email_inbox: inbox, status: "dropped", drop_reason: "automatic",
+                                   from_address: "mailer-daemon@us-east-2.amazonses.com",
+                                   in_reply_to: "ses-1@us-east-2.amazonses.com", delivery_report: { "cy@example.org" => failure })
+
+            get :emails, params: { project_id: @project.id, workflow_id: @workflow.id, id: binding.id }, as: :json
+
+            assert_response :success
+            report, reply = json["emails"]
+            assert_equal [ [ "cy@example.org" ], [ run.id, task.number ] ],
+                         [ reply["cc"], reply.values_at("workflow_run_id", "board_task_number") ]
+            assert_equal [ { "address" => "ada@example.com", "status" => "delivered", "detail" => nil },
+                           { "address" => "cy@example.org", "status" => "bounced", "detail" => "550 5.1.10 RecipientNotFound" } ],
+                         reply["recipients"]
+            assert_equal [ [ "cy@example.org" ], run.id, task.number ],
+                         [ report["recipients"].pluck("address"), report["workflow_run_id"], report["board_task_number"] ]
+          end
+
           test "another workflow's trigger is not this one's to rotate" do
             other = create(:workflow, scope: @project)
             binding = create(:trigger_binding, project: @project, workflow: other, created_by: @user,

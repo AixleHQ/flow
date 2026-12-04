@@ -105,7 +105,8 @@ module Api
 
             rows = inbox.email_messages.includes(:board_task).order(created_at: :desc, id: :desc).limit(EMAILS_LIMIT).to_a
             outcomes = EmailTriggers::Outcomes.call(rows)
-            render json: { emails: rows.map { |row| serialize_email(row, outcomes[row.id]) } }
+            replies = rows.select { |row| !row.inbound? && row.ses_message_id }.index_by(&:ses_message_id)
+            render json: { emails: rows.map { |row| serialize_email(row, outcomes[row.id], bounced_reply(row, replies)) } }
           end
 
           def destroy
@@ -135,14 +136,23 @@ module Api
             params.require(:trigger).require(:email).permit(:sender_policy, :sender_name, allowed_senders: []).to_h
           end
 
-          def serialize_email(row, outcome)
+          def serialize_email(row, outcome, reply)
             {
               id: row.id, direction: row.direction.to_s, from: row.from_address,
-              to: row.to_addresses, subject: row.subject, status: row.status, drop_reason: row.drop_reason,
-              outcome: outcome&.status, created_at: row.created_at.iso8601,
-              workflow_run_id: outcome&.workflow_run_id || row.workflow_run_id,
-              board_task_number: row.board_task&.number
+              to: row.to_addresses, cc: row.cc_addresses, subject: row.subject, status: row.status,
+              drop_reason: row.drop_reason, outcome: outcome&.status, created_at: row.created_at.iso8601,
+              recipients: row.delivery_report.sort.map { |address, entry| { address: address, status: entry["status"], detail: entry["detail"] } },
+              workflow_run_id: outcome&.workflow_run_id || row.workflow_run_id || reply&.workflow_run_id,
+              board_task_number: (row.board_task || reply&.board_task)&.number
             }
+          end
+
+          # A bounce report answers the reply whose Message-ID SES gave it:
+          # <SES message id>@<region>.amazonses.com.
+          def bounced_reply(row, replies)
+            return nil unless row.inbound? && row.delivery_report.present? && row.in_reply_to
+
+            replies[row.in_reply_to.split("@", 2).first]
           end
 
           # ---- creation ----
