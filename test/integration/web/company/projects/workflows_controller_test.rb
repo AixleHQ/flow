@@ -195,7 +195,7 @@ class Web::Company::Projects::WorkflowsControllerTest < ActionDispatch::Integrat
     wf = create(:workflow, scope: @project)
     role = create(:aws_oidc_role, name: "prod-diag", role_arn: "arn:aws:iam::123456789012:role/prod-diag",
                                   region: "eu-west-1",
-                                  integration: create(:integration, :aws_oidc, company: @company, project: @project))
+                                  integration: create(:integration, :cloud_access, company: @company, project: @project))
     create(:aws_oidc_role)
     pages = { builder_company_project_workflow_path(@project, wf) => "Projects/Workflows/BuilderPage",
               company_project_workflows_path(@project) => "Projects/Workflows/WorkflowsPage" }
@@ -207,15 +207,20 @@ class Web::Company::Projects::WorkflowsControllerTest < ActionDispatch::Integrat
     end
   end
 
-  test "a project without an AWS integration offers no AWS roles, even when another project has some" do
+  test "a project without Cloud access offers no cloud roles, even when another project has some" do
     wf = create(:workflow, scope: @project)
     other = create(:project, company: @company, owner: @user)
-    create(:aws_oidc_role, integration: create(:integration, :aws_oidc, company: @company, project: other))
+    integration = create(:integration, :cloud_access, company: @company, project: other)
+    create(:aws_oidc_role, integration: integration)
+    create(:google_role, integration: integration)
+    create(:azure_role, integration: integration)
 
-    assert_equal [], deferred_prop(builder_company_project_workflow_path(@project, wf),
-                                   component: "Projects/Workflows/BuilderPage", key: "awsOidcRoles")
-    assert_equal [], deferred_prop(company_project_workflows_path(@project),
-                                   component: "Projects/Workflows/WorkflowsPage", key: "awsOidcRoles")
+    %w[awsOidcRoles googleRoles azureRoles].each do |key|
+      assert_equal [], deferred_prop(builder_company_project_workflow_path(@project, wf),
+                                     component: "Projects/Workflows/BuilderPage", key: key)
+      assert_equal [], deferred_prop(company_project_workflows_path(@project),
+                                     component: "Projects/Workflows/WorkflowsPage", key: key)
+    end
   end
 
   test "create redirects on success" do

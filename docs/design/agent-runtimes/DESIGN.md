@@ -2257,7 +2257,12 @@ own toolchain *as installed* and mounts are not enough. Its cost, written out:
 - host-side ttyd (both instances), openvscode-server and the watcher, so the tunnel has
   something to relay;
 - a redaction path for the host pane log;
-- a throwaway OS user per session (`aixle-s<session_id>`, §7.2) for isolation and scrub.
+- a throwaway OS user per session (`aixle-s<session_id>`, §7.2) for isolation and scrub;
+- the cloud-role helpers (AWS OIDC, Google) as `aixle-runner` subcommands, since the
+  template may lack the `curl` the in-container scripts use; their files in a session
+  directory named by environment variables, never the home directory; and no `[default]`
+  AWS profile, which the machine's own credentials would shadow or be shadowed by
+  (docs/design/google-integration.md §6.5).
 
 It is **a second execution path through everything a session does, not a configuration
 switch**: every `BaseRuntime` primitive, scrub, the tunnel and usage accounting get a second

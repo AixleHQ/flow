@@ -27,6 +27,8 @@ const REFERENCE_KEYS: [string, string][] = [
   ['repository_ids', 'Repository'],
   ['config_item_ids', 'ConfigItem'],
   ['aws_oidc_role_ids', 'AwsOidcRole'],
+  ['google_role_ids', 'GoogleRole'],
+  ['azure_role_ids', 'AzureRole'],
   ['integration_ids', 'Integration'],
   ['tracker_ids', 'ProjectTracker'],
 ];

@@ -3,7 +3,6 @@ import type { AwsOidcRolePicker } from '@/types/generated';
 import type {
   AwsOidcActivity,
   AwsOidcConnection,
-  AwsOidcProps,
   AwsOidcRole,
   AwsOidcVerifyResult,
 } from 'shared/resources/integrations/awsOidcActions';
@@ -42,12 +41,6 @@ export const buildAwsOidcConnection = (overrides: Partial<AwsOidcConnection> = {
     { id: 14, name: 'Nightly report' },
   ],
   activity: [],
-  ...overrides,
-});
-
-export const buildAwsOidcProps = (overrides: Partial<AwsOidcProps> = {}): AwsOidcProps => ({
-  canManage: true,
-  connection: buildAwsOidcConnection(),
   ...overrides,
 });
 

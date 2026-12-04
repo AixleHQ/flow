@@ -7,10 +7,12 @@ import assets from './assets.md?raw';
 import awsMarketplaceBilling from './aws-marketplace-billing.md?raw';
 import aws from './aws.md?raw';
 import azureDevops from './azure-devops.md?raw';
+import azure from './azure.md?raw';
 import bitbucket from './bitbucket.md?raw';
 import board from './board.md?raw';
 import changelogProductAreas from './changelog-product-areas.md?raw';
 import cliRef from './cli-ref.md?raw';
+import cloudAccess from './cloud-access.md?raw';
 import coder from './coder.md?raw';
 import companyWorkspace from './company-workspace.md?raw';
 import configSchema from './config-schema.md?raw';
@@ -21,6 +23,7 @@ import examples from './examples.md?raw';
 import gettingStarted from './getting-started.md?raw';
 import github from './github.md?raw';
 import gitlab from './gitlab.md?raw';
+import google from './google.md?raw';
 import integrations from './integrations.md?raw';
 import jira from './jira.md?raw';
 import linear from './linear.md?raw';
@@ -375,11 +378,29 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     content: coder,
     toc: extractToc(coder),
   },
+  'cloud-access': {
+    title: 'Cloud access (OIDC)',
+    section: 'User guide',
+    content: cloudAccess,
+    toc: extractToc(cloudAccess),
+  },
   aws: {
-    title: 'AWS',
+    title: 'Cloud access: AWS',
     section: 'User guide',
     content: aws,
     toc: extractToc(aws),
+  },
+  google: {
+    title: 'Cloud access: Google Cloud',
+    section: 'User guide',
+    content: google,
+    toc: extractToc(google),
+  },
+  azure: {
+    title: 'Cloud access: Azure',
+    section: 'User guide',
+    content: azure,
+    toc: extractToc(azure),
   },
   configuration: {
     title: 'Configuration',

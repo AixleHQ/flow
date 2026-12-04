@@ -137,6 +137,8 @@ module Templates
     def export_steps(workflow)
       steps = workflow.steps.not_deleted.includes(:resource_links).order(:position).to_a
       note_aws_oidc_roles(workflow, steps)
+      note_google_roles(workflow, steps)
+      note_azure_roles(workflow, steps)
       note_integrations(workflow, steps)
       note_trackers(workflow, steps)
       step_keys = steps.to_h { |step| [ step.id, key_for("steps:#{workflow.id}", step.id, step.name) ] }
@@ -170,6 +172,22 @@ module Templates
       return if workflow.base_aws_oidc_role_ids.empty? && steps.all? { |step| step.aws_oidc_role_ids.empty? }
 
       @notes << "Workflow #{workflow.name} uses AWS roles, which are not exported: attach the installing " \
+                "project's own roles after installing it."
+    end
+
+    # A Google role names one customer's service account, so it is not exported either.
+    def note_google_roles(workflow, steps)
+      return if workflow.base_google_role_ids.empty? && steps.all? { |step| step.google_role_ids.empty? }
+
+      @notes << "Workflow #{workflow.name} uses Google roles, which are not exported: attach the installing " \
+                "project's own roles after installing it."
+    end
+
+    # An Azure role names one customer's Entra identity, so it is not exported either.
+    def note_azure_roles(workflow, steps)
+      return if workflow.base_azure_role_ids.empty? && steps.all? { |step| step.azure_role_ids.empty? }
+
+      @notes << "Workflow #{workflow.name} uses Azure roles, which are not exported: attach the installing " \
                 "project's own roles after installing it."
     end
 

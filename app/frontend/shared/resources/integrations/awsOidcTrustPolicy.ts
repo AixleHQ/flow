@@ -21,6 +21,14 @@ export const issuerHostPath = (issuerUrl: string) => issuerUrl.replace(/^https?:
 
 export const arnPartition = (arn: string) => arn.split(':')[1] || 'aws';
 
+export const roleNameFromArn = (arn: string) => arn.split('/').pop() || '<ROLE_NAME>';
+
+export const permissionCommand = ({ roleName, partition }: { roleName: string; partition: string }) =>
+  [
+    `aws iam attach-role-policy --role-name ${roleName} \\`,
+    `  --policy-arn arn:${partition}:iam::aws:policy/ReadOnlyAccess`,
+  ].join('\n');
+
 export function subjectPatterns({
   workflowIds,
   allowDrafts,

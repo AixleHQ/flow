@@ -4,6 +4,12 @@ Built 2026-11-25 (#884). Where the build departs from the proposal, the section 
 rotation (§5.4), vending on the Bedrock endpoint (§6.2), templates without roles (§7.2), disconnect and
 remove (§8).
 
+Since 2026-12-04 (#1006) the integration is the AWS tab of
+[Cloud access (OIDC)](./cloud-access-integration.md): one per project, its issuer shared with Google
+Cloud, its routes under `cloud_access/aws_roles`. What this document says about the integration's
+name, its Connect entry, its dialog, its policy and its picker is superseded there; the mechanism
+is unchanged.
+
 A workflow step that needs the customer's AWS account today gets there with an IAM
 user's access key stored as a config item. This design makes Flow an OpenID Connect
 identity provider that the customer's AWS account trusts, so a step assumes an IAM
@@ -48,7 +54,8 @@ principal goes from that IAM user to the OIDC provider, and the user is deleted.
    provider key, the code (`AwsOidc::`), the tables and the `/oidc/` issuer path keep
    the mechanism's name. The proposal put it behind an `aws_oidc` feature flag; it shipped without one
    (decided 2026-11-25, after the staging check in §12): nothing changes for a
-   project until someone connects it.
+   project until someone connects it. With the Google integration it became "AWS (OIDC)"
+   (decided 2026-11-27, shipped with the Google build, [google-integration.md](./google-integration.md) §2).
 3. **One issuer per integration.** `https://<host>/oidc/<issuer_key>`, a random key
    generated on connect, the way EKS gives each cluster its own issuer. The IAM
    OIDC provider in the customer's account is then bound to this one project's
@@ -83,7 +90,8 @@ Two reasons:
 Testing a role before the workflow exists is covered by the integration's
 **Verify** action (§8) and by test runs of the workflow, including drafts (§5.3).
 
-Out of scope for the first version: GCP Workload Identity Federation and Azure
+Out of scope for the first version: GCP Workload Identity Federation (now designed in
+[google-integration.md](./google-integration.md)) and Azure
 federated credentials (the same issuer can serve them later), a CloudFormation
 quick-create link, and attribute-based access control beyond the session tags
 in §5.2.
@@ -284,6 +292,10 @@ credential_process = aixle-aws-creds --role prod-diag
 region = eu-west-1
 ```
 
+Since the Google build the profile names `/workspace/.aixle/bin/aixle-aws-creds`, which the
+platform writes into the container when the step starts, so a runner's older image works
+too ([google-integration.md](./google-integration.md) §6.5).
+
 - **One writer.** `ClaudeCodeAdapter#aws_config_file` already writes the whole file
   for Bedrock. Two writers would overwrite each other, so the file is composed in one
   place from both sources: the Bedrock profile, if any, and one profile per attached
@@ -361,7 +373,8 @@ In the workflow builder, a step's resources get an **AWS roles** picker, shown o
 when the project has an active AWS OIDC integration.
 
 The integration and its roles are managed by the project's owner or a company admin
-(`Web::Company::Projects::AwsOidcPolicy`). **Disconnect** sets the integration inactive
+(`Web::Company::Projects::AwsOidcPolicy`); since 2026-12-05, as Cloud access, by anyone who can
+write to the project ([Cloud access](./cloud-access-integration.md) decision 10). **Disconnect** sets the integration inactive
 and keeps the issuer key and the roles, so the issuer answers 404 and AWS refuses every
 token until it is connected again, with the same issuer. **Remove** on the Integrations
 page deletes the integration, its roles and their attachments; connecting again makes a

@@ -83,10 +83,22 @@ module PersonalTools
                          "get_workflow_step first.",
             items: { type: "integer" }
       param :aws_oidc_role_ids, type: :array,
-            description: "AWS role ids (list_aws_oidc_roles) from the project's AWS integration this step may assume, each " \
+            description: "AWS role ids (list_aws_oidc_roles) from the project's Cloud access (OIDC) integration this step may assume, each " \
                          "a named profile in the step's ~/.aws/config. An AWS role is production access: " \
                          "attach only the roles this step needs. Replaces the whole list — read the " \
                          "current value with get_workflow_step first.",
+            items: { type: "integer" }
+      param :google_role_ids, type: :array,
+            description: "Google role ids (list_google_roles) from the project's Cloud access (OIDC) " \
+                         "integration this step may get tokens for with `aixle-google-token --role <name>`. " \
+                         "A role reaches whatever its account can: attach only the roles this step needs. " \
+                         "Replaces the whole list — read the current value with get_workflow_step first.",
+            items: { type: "integer" }
+      param :azure_role_ids, type: :array,
+            description: "Azure role ids (list_azure_roles) from the project's Cloud access (OIDC) " \
+                         "integration this step may use with `aixle-azure-token --role <name>`. A role reaches " \
+                         "whatever its Entra identity can: attach only the roles this step needs. Replaces the " \
+                         "whole list — read the current value with get_workflow_step first.",
             items: { type: "integer" }
       param :integration_ids, type: :array,
             description: "Integration ids (list_integrations) of Coder, Slack or Teams this step may act through, " \
@@ -113,7 +125,7 @@ module PersonalTools
     UPDATABLE = %i[
       name instructions agent_id required_agent_runtime preferred_model reasoning_effort runner_id tool_ids skill_ids
       mcp_server_ids repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
-      config_item_ids aws_oidc_role_ids integration_ids tracker_ids depends_on_step_ids bmad_enabled allow_non_interactive
+      config_item_ids aws_oidc_role_ids google_role_ids azure_role_ids integration_ids tracker_ids depends_on_step_ids bmad_enabled allow_non_interactive
     ].freeze
 
     def execute

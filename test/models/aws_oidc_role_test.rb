@@ -44,23 +44,23 @@ class AwsOidcRoleTest < ActiveSupport::TestCase
   end
 end
 
-class IntegrationAwsOidcTest < ActiveSupport::TestCase
+class IntegrationCloudAccessTest < ActiveSupport::TestCase
   test "connecting assigns a random issuer key once" do
-    integration = create(:integration, :aws_oidc)
-    key = integration.aws_oidc_issuer_key
+    integration = create(:integration, :cloud_access)
+    key = integration.oidc_issuer_key
 
     assert_match(/\A[A-Za-z0-9]{32}\z/, key)
     integration.update!(status: "inactive")
-    assert_equal key, integration.reload.aws_oidc_issuer_key
+    assert_equal key, integration.reload.oidc_issuer_key
   end
 
-  test "an AWS OIDC integration is per project, and one per project" do
-    integration = create(:integration, :aws_oidc)
+  test "a Cloud access integration is per project, and one per project" do
+    integration = create(:integration, :cloud_access)
 
-    company_wide = build(:integration, provider: :aws_oidc, company: integration.company, project: nil)
+    company_wide = build(:integration, provider: :cloud_access, company: integration.company, project: nil)
     assert_not company_wide.valid?
 
-    second = build(:integration, provider: :aws_oidc, company: integration.company, project: integration.project)
+    second = build(:integration, provider: :cloud_access, company: integration.company, project: integration.project)
     assert_not second.valid?
   end
 
