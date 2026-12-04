@@ -9,6 +9,7 @@
 #   with_feature(:external_runners, true) { ... }                         # global value
 #   with_feature(:external_runners, false, company: company) { ... }      # one company override
 #   with_feature(:some_project_flag, true, project: project) { ... }      # one project override
+#   with_project_flag_registry { |definition| ... }                      # board_ai_summary, project-scoped
 #   stub_feature_env(:coder_reap, "off") { ... }                          # FEATURE_CODER_REAP
 #   stub_feature_env(:coder_reap, "off", variable: "CODER_REAP_ENABLED") { ... }   # the flag's env:
 #
@@ -59,6 +60,20 @@ module FeatureFlagsHelper
     yield
   ensure
     restore_feature(flag, company, project, previous) if flag
+  end
+
+  # No shipped flag is project-scoped, so a test of the project layer swaps in a
+  # registry that declares one: the shipped flags plus `board_ai_summary`, scope
+  # project, default off (`client: true` makes it a client flag). The shipped
+  # registry is back when the block ends (Mocha undoes the stub).
+  def with_project_flag_registry(client: false)
+    shipped = YAML.safe_load_file(FeatureFlags::REGISTRY_PATH, permitted_classes: [ Date ])
+    project_flag = { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
+                     "scope" => "project", "default" => false, "client" => client,
+                     "remove_by" => Date.new(2027, 1, 31) }
+    registry = FeatureFlags::Registry.new(shipped.merge("board_ai_summary" => project_flag), source: "test registry")
+    FeatureFlags.stubs(:registry).returns(registry)
+    yield registry.fetch(:board_ai_summary)
   end
 
   # `variable` defaults to FEATURE_<KEY>; pass the flag's own `env:` variable to

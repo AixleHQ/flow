@@ -67,7 +67,7 @@ end
 The check is prepended, so it runs ahead of authentication and authorization and a company
 without the flag gets the same `404` whatever the user's role. A company-scoped flag is read for
 `current_company` when a user is signed in. A project-scoped flag is read for `current_project`
-on a project page (any controller that has one) and with `project: nil` anywhere else. Without a session (an anonymous visitor, or a
+on a project page (any controller that overrides `feature_project`, which is `nil` on the base `ApplicationController`) and with `project: nil` anywhere else. `Definition#read_arguments(company:, project:)` builds the arguments of that read for each scope; `FeatureGated`, `FeatureFlags.client_value` and the admin overview use it. Without a session (an anonymous visitor, or a
 token-authenticated controller) it is read at its global value (`Feature.enabled?(key, company:
 nil)`), so the gate fails closed: with the flag off globally the request gets `404`, not the
 sign-in redirect. A global flag is read for every request. The gate reads `Feature` directly, not

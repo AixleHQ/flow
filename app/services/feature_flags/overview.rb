@@ -42,13 +42,7 @@ module FeatureFlags
     def count(flag, enabled, counts = @counts) = flag ? counts.fetch([ flag.id, enabled ], 0) : 0
 
     def resolve_without_overrides(key, definition)
-      if definition.project_scoped?
-        @resolver.resolve(key, company: nil, project: nil)
-      elsif definition.company_scoped?
-        @resolver.resolve(key, company: nil)
-      else
-        @resolver.resolve(key)
-      end
+      @resolver.resolve(key, **definition.read_arguments(company: nil, project: nil))
     end
   end
 end

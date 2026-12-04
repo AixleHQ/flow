@@ -45,7 +45,7 @@ class FeatureFlags::RegistryTest < ActiveSupport::TestCase
     assert_equal [ :release, :company, false, true, Date.new(2027, 1, 31) ],
                  [ flag.kind, flag.scope, flag.default, flag.client?, flag.remove_by ]
     assert_equal "FEATURE_BOARD_AI_SUMMARY", flag.env_var
-    assert_predicate flag, :company_scoped?
+    assert_predicate flag, :takes_company_overrides?
     assert_predicate registry.fetch("coder_reap"), :global?
     refute_predicate registry.fetch(:coder_reap), :client?
     assert_predicate registry, :frozen?
@@ -66,9 +66,23 @@ class FeatureFlags::RegistryTest < ActiveSupport::TestCase
     flag = registry("board_ai_summary" => VALID.merge("scope" => "project")).fetch(:board_ai_summary)
 
     assert_predicate flag, :project_scoped?
-    assert_predicate flag, :company_scoped?
+    assert_predicate flag, :takes_company_overrides?
     assert_not_predicate flag, :global?
     assert_not_predicate registry("board_ai_summary" => VALID).fetch(:board_ai_summary), :project_scoped?
+  end
+
+  test "read_arguments builds the read from the context a caller has" do
+    company = Company.new
+    project = Project.new
+
+    project_flag = registry("board_ai_summary" => VALID.merge("scope" => "project")).fetch(:board_ai_summary)
+    assert_equal({ project: project }, project_flag.read_arguments(company: company, project: project))
+    assert_equal({ company: company, project: nil }, project_flag.read_arguments(company: company, project: nil))
+
+    company_flag = registry("board_ai_summary" => VALID).fetch(:board_ai_summary)
+    assert_equal({ company: company }, company_flag.read_arguments(company: company, project: project))
+
+    assert_empty registry("coder_reap" => OPS).fetch(:coder_reap).read_arguments(company: company, project: project)
   end
 
   test "description, owner, kind, scope and default are required" do

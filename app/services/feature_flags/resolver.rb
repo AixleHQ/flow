@@ -34,7 +34,7 @@ module FeatureFlags
     def check_arguments!(definition, company, project)
       if definition.project_scoped?
         check_project_argument!(definition, project)
-      elsif definition.company_scoped? && company.equal?(UNSET)
+      elsif definition.takes_company_overrides? && company.equal?(UNSET)
         raise ArgumentError, "feature flag #{definition.key} is company-scoped: pass company: " \
                              "(nil when there is no company context)"
       elsif definition.global? && !company.equal?(UNSET)
@@ -62,7 +62,7 @@ module FeatureFlags
     end
 
     def company_id_for(definition, company, project)
-      return unless definition.company_scoped?
+      return unless definition.takes_company_overrides?
       return company&.id unless company.equal?(UNSET)
 
       project&.company_id

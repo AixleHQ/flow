@@ -52,7 +52,7 @@
             </td>
             <td><%= feature_flag_value(row.global) %></td>
             <td>
-              <% if definition.company_scoped? %>
+              <% if definition.takes_company_overrides? %>
                 <%= row.overrides_on %> on, <%= row.overrides_off %> off
                 <% if definition.project_scoped? %>
                   <br><span class="flag-muted"><%= row.project_overrides_on %> on, <%= row.project_overrides_off %> off per project</span>

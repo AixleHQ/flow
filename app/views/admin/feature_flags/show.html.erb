@@ -24,7 +24,7 @@
   <% if locked %>
     <div class="flag-locked" role="status">
       Locked by <code><%= row.env_variable %></code>: it is <strong><%= feature_flag_audit_value(row.env_value) %></strong>
-      in every process<%= " for every company#{' and project' if definition.project_scoped?}, whatever its override" if definition.company_scoped? %>.
+      in every process<%= " for every company#{' and project' if definition.project_scoped?}, whatever its override" if definition.takes_company_overrides? %>.
       Change the variable and restart to change it; nothing on this page can.
     </div>
   <% end %>
@@ -39,12 +39,12 @@
           <tr class="<%= 'flag-winner' if row.resolution.source == source %>">
             <td><%= label %></td>
             <td><%= feature_flag_value(value) %></td>
-            <td><%= "decides it#{" for #{definition.project_scoped? ? 'companies and projects' : 'companies'} without an override" if definition.company_scoped?}" if row.resolution.source == source %></td>
+            <td><%= "decides it#{" for #{definition.project_scoped? ? 'companies and projects' : 'companies'} without an override" if definition.takes_company_overrides?}" if row.resolution.source == source %></td>
           </tr>
         <% end %>
       </tbody>
     </table>
-    <% if definition.company_scoped? %>
+    <% if definition.takes_company_overrides? %>
       <p class="flag-muted">
         <% if definition.project_scoped? %>
           A project override beats its company's override, which beats the global value and the default<%= ", but neither beats ENV" if locked %>.
@@ -82,7 +82,7 @@
   <section class="flag-section flag-section--danger">
     <h2>Turn off everywhere</h2>
     <p class="flag-muted">
-      Sets the global value off<%= " and deletes every company#{' and project' if definition.project_scoped?} override, so no #{definition.project_scoped? ? 'company or project' : 'company'} keeps it on" if definition.company_scoped? %>.
+      Sets the global value off<%= " and deletes every company#{' and project' if definition.project_scoped?} override, so no #{definition.project_scoped? ? 'company or project' : 'company'} keeps it on" if definition.takes_company_overrides? %>.
       The previous values are kept in the audit below.
     </p>
     <%= form_with url: turn_off_everywhere_admin_feature_flag_path(definition.key), method: :post, local: true,
@@ -99,7 +99,7 @@
     <% end %>
   </section>
 
-  <% if definition.company_scoped? %>
+  <% if definition.takes_company_overrides? %>
     <section class="flag-section">
       <h2>Company overrides</h2>
       <% if @overrides.any? %>
@@ -153,7 +153,7 @@
             <thead><tr><th>Company</th><th>Gets</th><th>Decided by</th></tr></thead>
             <tbody>
               <% @company_matches.each do |company| %>
-                <% resolution = definition.project_scoped? ? @overview.resolver.resolve(definition.key, company: company, project: nil) : @overview.resolver.resolve(definition.key, company: company) %>
+                <% resolution = @overview.resolver.resolve(definition.key, **definition.read_arguments(company: company, project: nil)) %>
                 <tr>
                   <td><%= link_to company.name, admin_company_path(company) %></td>
                   <td><%= feature_flag_value(resolution.value) %></td>
