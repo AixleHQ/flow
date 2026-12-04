@@ -40,7 +40,13 @@ import { useElapsedTimer } from 'shared/lib/hooks/useElapsedTimer';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { ideThemeUrl, ideUrlWithScheme } from 'shared/lib/ideTheme';
-import { isWaitingForSlot, launchWaitMessage } from 'shared/lib/launchStatus';
+import {
+  type AdmissionWait,
+  admissionWaitCause,
+  inLine,
+  isWaitingForSlot,
+  launchWaitMessage,
+} from 'shared/lib/launchStatus';
 import { costColor, formatCost, formatDuration, formatTokens, shortModelName } from 'shared/lib/sessionFormat';
 import { restoreDaysLeft, restoreSession } from 'shared/lib/sessionRestore';
 import { useRunsOnMeta } from 'shared/resources/runners/useRunsOnMeta';
@@ -89,6 +95,8 @@ interface Props {
   cableStream: string;
   context: SessionShowContext;
   workflowContext?: SessionWorkflowContext | null;
+  /** Why the session waits for a worker and where it stands; where we host only. */
+  admissionWait?: AdmissionWait | null;
 }
 
 const SESSION_STATE_LABELS: Record<string, string> = {
@@ -121,11 +129,18 @@ function sessionTitle(s: TerminalSession, workflowContext?: SessionWorkflowConte
   return 'Interactive session';
 }
 
-export function SessionShowContent({ session: s, cableStream, context: ctx, workflowContext = null }: Props) {
+export function SessionShowContent({
+  session: s,
+  cableStream,
+  context: ctx,
+  workflowContext = null,
+  admissionWait = null,
+}: Props) {
   const { canExecute } = useProjectPermissions();
   const isTerminal = ['finished', 'failed', 'cancelled', 'suspended', 'restored'].includes(s.state);
   const isQueued = s.state === 'queued';
   const waitingForSlot = isWaitingForSlot(s.launchPhase);
+  const waitCause = waitingForSlot ? admissionWaitCause(admissionWait) : null;
   const isFinishing = s.state === 'finishing';
   const isReady = s.state === 'ready';
   const isActive = isReady || s.state === 'running';
@@ -416,9 +431,14 @@ export function SessionShowContent({ session: s, cableStream, context: ctx, work
           <Stack align="center" gap="md">
             <Loader size="md" />
             <Text size="lg" fw={500}>
-              {launchWaitMessage(s.launchPhase)}
+              {waitCause ?? launchWaitMessage(s.launchPhase)}
             </Text>
             <StatusTag state={s.state}>{SESSION_STATE_LABELS[s.state]}</StatusTag>
+            {waitingForSlot && admissionWait && (
+              <Text size="sm" fw={500}>
+                {inLine(admissionWait)}
+              </Text>
+            )}
             {waitingForSlot && (
               <Text size="sm" c="dimmed">
                 Your session will start automatically when a slot frees up.

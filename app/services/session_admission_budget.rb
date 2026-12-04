@@ -52,6 +52,14 @@ class SessionAdmissionBudget
     [ [ available, room, company ].min, 0 ].max
   end
 
+  # Whether every worker the company may run is busy. False for a company with
+  # no limit, which is never full.
+  def company_full?(pool_key)
+    project_id = project_id_for(pool_key)
+    company = @company_headroom[project_id && @project_company[project_id]]
+    !company.nil? && company <= 0
+  end
+
   def spend!(pool_key)
     project_id = project_id_for(pool_key)
     company_id = project_id && @project_company[project_id]

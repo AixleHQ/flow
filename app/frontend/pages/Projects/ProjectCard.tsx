@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { ActionIcon, Avatar, Box, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Avatar, Badge, Box, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconArrowRight, IconClock, IconSettings, IconStar, IconStarFilled } from '@tabler/icons-react';
 
 import type { Project } from '@/types/generated';
@@ -11,6 +11,8 @@ import classes from './ProjectCard.module.css';
 
 interface ProjectCardProps {
   project: Project;
+  /** Sessions of this project waiting for a worker; absent while none waits. */
+  waiting?: number;
   onClick?: () => void;
   onToggleFavorite?: () => void;
 }
@@ -88,7 +90,7 @@ const FavoriteButton = ({ project, onToggle }: { project: Project; onToggle: () 
   );
 };
 
-export const ProjectCard = ({ project, onClick, onToggleFavorite }: ProjectCardProps) => {
+export const ProjectCard = ({ project, waiting, onClick, onToggleFavorite }: ProjectCardProps) => {
   const isArchived = project.state === 'archived';
 
   return (
@@ -104,6 +106,11 @@ export const ProjectCard = ({ project, onClick, onToggleFavorite }: ProjectCardP
               {project.name}
             </Text>
           </Tooltip>
+          {waiting ? (
+            <Badge color="blue" variant="light" size="sm" className={classes.statusBadge}>
+              {waiting} waiting
+            </Badge>
+          ) : null}
           <StatusBadge state={project.state} className={classes.statusBadge} />
         </Group>
 

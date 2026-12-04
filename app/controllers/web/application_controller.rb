@@ -43,7 +43,9 @@ class Web::ApplicationController < ApplicationController
         # decides that /how-it-works — the page that sells it — exists at all.
         self_serve_signup: Deployment.self_serve_signup?,
         legal_pages: LegalDocument.published?,
-        feedback_enabled: signed_in? && Feedback.enabled?
+        feedback_enabled: signed_in? && Feedback.enabled?,
+        # Company → Workers and the waiting signals exist where we host only.
+        workers_page: Deployment.saas?
       },
       # Flags declared `client: true` only, read by useFeatureFlag. Always
       # re-evaluated, so a partial reload picks up a flip. Anonymous pages get

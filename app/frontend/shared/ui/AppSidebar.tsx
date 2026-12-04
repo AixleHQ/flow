@@ -9,6 +9,7 @@ import {
   IconCheck,
   IconCheckbox,
   IconChevronDown,
+  IconCpu,
   IconFiles,
   IconGitBranch,
   IconGitMerge,
@@ -77,6 +78,7 @@ import {
   companyProjectWorkflowsPath,
   companyProjectsPath,
   companySessionsPath,
+  companyWorkersPath,
   companyWorkflowCatalogIndexPath,
   dashboardPath,
   docsPath,
@@ -191,13 +193,14 @@ const buildProjectNavGroups = (projectId: string, { externalRunners }: { externa
 
 // ─── Company-level nav ────────────────────────────────────────────────────────
 
-const buildCompanyNavGroups = (): NavGroup[] => [
+const buildCompanyNavGroups = ({ workersPage }: { workersPage: boolean }): NavGroup[] => [
   {
     items: [{ label: 'Projects', icon: <IconLayoutGrid size={18} />, path: companyProjectsPath() }],
   },
   {
     label: 'Monitoring',
     items: [
+      ...(workersPage ? [{ label: 'Workers', icon: <IconCpu size={18} />, path: companyWorkersPath() }] : []),
       { label: 'Analytics', icon: <IconChartBar size={18} />, path: companyAnalyticsPath(), adminOnly: true },
       {
         label: 'Sessions & Runs',
@@ -801,7 +804,7 @@ function SidebarContent({
   const navGroups =
     context === 'project' && projectId
       ? buildProjectNavGroups(projectId, { externalRunners })
-      : buildCompanyNavGroups();
+      : buildCompanyNavGroups({ workersPage: settings?.workersPage ?? false });
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => readCollapsedGroups());
   useEffect(() => {

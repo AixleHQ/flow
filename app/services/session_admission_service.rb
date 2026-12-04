@@ -246,7 +246,7 @@ class SessionAdmissionService
       end
     end
 
-    def waiting = SessionAdmission.unreleased.where(admitted_at: nil, stop_requested_at: nil)
+    def waiting = SessionAdmission.queued
 
     # Only pools that actually have someone waiting are worth locking, and only
     # a bounded page of them per pass — the minutely reconciler picks up the

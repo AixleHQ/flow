@@ -28,3 +28,24 @@ describe('TaskCardUI title', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });
+
+describe('TaskCardUI queued run', () => {
+  it('UC-2.7: says why the run waits for a worker and where it stands', () => {
+    const task = buildBoardTask({
+      title: 'Fix login',
+      recentWorkflowRuns: [
+        {
+          id: 5,
+          state: 'queued',
+          createdAt: '2026-12-04T10:00:00Z',
+          wait: { cause: 'project_max', position: 3, workers: 4, projectMax: 2 },
+        },
+      ],
+    }) as Task;
+
+    renderPage(<TaskCardUI task={task} />);
+
+    expect(screen.getByText('Queued')).toBeInTheDocument();
+    expect(screen.getByText('This project runs at most 2 at once · 3rd in line')).toBeInTheDocument();
+  });
+});

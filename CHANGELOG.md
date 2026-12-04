@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Companies & projects**: where we host, a company has a **Workers** page (sidebar, Monitoring) for every member: each project's guaranteed workers and maximum, what is waiting for a worker in the order it will start and why, and what each busy worker runs. A session of a project you cannot open shows as "Another project". While sessions wait, the Projects page says how many and for how long, and marks the projects they wait in.
+- **Sessions & Runs**: where we host, a session waiting for a worker says why (every worker busy, the project at its maximum, or the free workers guaranteed to other projects) and its place in line, on the session page, the run page and the task's card.
+
 ### Changed
 - **Settings**: where we host, a project's workers are two numbers. **Guaranteed workers** are kept for the project, as a reservation was. **Max at once** caps how many sessions it runs at once and takes nothing from the other projects, so any project can have one whatever the others are guaranteed. A guaranteed project runs above its guarantee while other workers are free, and a project with nothing set can use every worker the company has instead of 4. An existing reservation becomes both numbers, so nothing changes until you change it. Self-hosted and AWS Marketplace installations keep one number. For operators, the migration marks each copied project limit for review in the admin's **Session concurrency limits**.
 

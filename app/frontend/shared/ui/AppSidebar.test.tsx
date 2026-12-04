@@ -95,6 +95,20 @@ describe('AppSidebar', () => {
     expect(screen.queryByRole('link', { name: 'Assets' })).not.toBeInTheDocument();
   });
 
+  it('lists Workers for every member where we host, and nowhere else', () => {
+    const { unmount } = renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: {
+        permissions: { isAdmin: false, canManageMembers: false, canManageProjects: false },
+        settings: { ...buildSharedProps().settings, workersPage: true },
+      },
+    });
+    expect(screen.getByRole('link', { name: 'Workers' })).toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />);
+    expect(screen.queryByRole('link', { name: 'Workers' })).not.toBeInTheDocument();
+  });
+
   it('shows admin-only links when the viewer is an admin', () => {
     renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
       props: { permissions: { isAdmin: true, canManageMembers: true, canManageProjects: true } },

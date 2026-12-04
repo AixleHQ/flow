@@ -1908,6 +1908,11 @@ export function companySettingsPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
 }
 
+/** /company/:company_slug/workers(.:format) */
+export function companyWorkersPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
 /** /company/:company_slug/settings/access(.:format) */
 export function companySettingsAccessPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "access" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);

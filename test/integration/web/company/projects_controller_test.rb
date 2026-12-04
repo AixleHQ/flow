@@ -155,4 +155,47 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "You are not authorized to perform this action.", flash[:alert]
     assert Project.exists?(project.id)
   end
+
+  # == waiting for a worker (docs/design/worker-priorities.md §7.2) ==
+
+  def saas! = Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+
+  def enqueue(project)
+    SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: project))
+  end
+
+  test "UC-2.1: while nothing waits the page carries nothing about workers" do
+    saas!
+
+    get company_projects_path
+
+    assert_nil inertia.props[:waiting]
+  end
+
+  test "UC-2.2: waiting sessions are counted, with the longest wait and each project's share" do
+    saas!
+    with_company_limit(@company, 1)
+    marketing = create(:project, company: @company, owner: @user)
+    sdlc = create(:project, company: @company, owner: @user)
+    travel_to(50.minutes.ago) { enqueue(sdlc) }
+    longest = travel_to(42.minutes.ago) { enqueue(marketing) }
+    2.times { enqueue(marketing) }
+    SessionAdmissionService.drain!
+
+    get company_projects_path
+
+    waiting = inertia.props[:waiting]
+    assert_equal 3, waiting[:count], "the session that has the worker is not waiting"
+    assert_equal longest.created_at.iso8601, waiting[:oldestSince]
+    assert_equal [ { "projectId" => marketing.id, "count" => 3 } ], waiting[:projects]
+  end
+
+  test "UC-2.11: outside SaaS the page carries nothing about workers" do
+    with_company_limit(@company, 1)
+    2.times { enqueue(create(:project, company: @company, owner: @user)) }
+
+    get company_projects_path
+
+    assert_nil inertia.props[:waiting]
+  end
 end
