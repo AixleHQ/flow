@@ -85,4 +85,59 @@ class Web::FeaturesSharedPropTest < ActionDispatch::IntegrationTest
       assert_equal({ "externalRunners" => true }, props["features"].slice("externalRunners"))
     end
   end
+
+  # FeaturesResource declares its attributes from the shipped registry, which has
+  # no project-scoped client flag. This adds the stubbed registry's one, and
+  # removes it when the block ends.
+  def with_project_client_flag
+    # Load the class first: autoloaded inside the stub, it would keep the stub's attributes.
+    attributes = FeaturesResource.instance_variable_get(:@_attributes)
+    with_project_flag_registry(client: true) do |definition|
+      attributes[definition.key] = proc { |company| FeatureFlags.client_value(definition, company: company, project: params[:project]) }
+      yield
+    ensure
+      attributes.delete(definition.key)
+    end
+  end
+
+  test "on a project page the features prop reflects the project override" do
+    company = signed_in_company
+    user = company.users.first
+    project = create(:project, company: company, owner: user)
+    sibling = create(:project, company: company, owner: user)
+
+    with_project_client_flag do
+      with_feature(:board_ai_summary, false, company: company) do
+        with_feature(:board_ai_summary, true, project: project) do
+          assert_equal({ "boardAiSummary" => true }, features_prop(company_project_aixle_builder_path(project)).slice("boardAiSummary"))
+          assert_equal({ "boardAiSummary" => false }, features_prop(company_project_aixle_builder_path(sibling)).slice("boardAiSummary"))
+          assert_equal({ "boardAiSummary" => false }, features_prop(company_projects_path).slice("boardAiSummary"))
+        end
+      end
+    end
+  end
+
+  test "a project the user cannot open is read without the project" do
+    company = signed_in_company
+    user = company.users.first
+    foreign = create(:project, :standalone)
+    own = create(:project, company: company, owner: user)
+
+    with_project_client_flag do
+      with_feature(:board_ai_summary, true, project: foreign) do
+        get company_project_aixle_builder_path(foreign)
+        assert_response :not_found
+
+        controller = Web::Company::Projects::AixleBuilderController.new
+        controller.stubs(:current_user).returns(user)
+        controller.params = ActionController::Parameters.new(project_id: foreign.id)
+        assert_nil controller.send(:feature_project)
+
+        controller = Web::Company::Projects::AixleBuilderController.new
+        controller.stubs(:current_user).returns(user)
+        controller.params = ActionController::Parameters.new(project_id: own.id)
+        assert_equal own, controller.send(:feature_project)
+      end
+    end
+  end
 end

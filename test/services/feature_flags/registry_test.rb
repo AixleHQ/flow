@@ -45,7 +45,7 @@ class FeatureFlags::RegistryTest < ActiveSupport::TestCase
     assert_equal [ :release, :company, false, true, Date.new(2027, 1, 31) ],
                  [ flag.kind, flag.scope, flag.default, flag.client?, flag.remove_by ]
     assert_equal "FEATURE_BOARD_AI_SUMMARY", flag.env_var
-    assert_predicate flag, :company_scoped?
+    assert_predicate flag, :takes_company_overrides?
     assert_predicate registry.fetch("coder_reap"), :global?
     refute_predicate registry.fetch(:coder_reap), :client?
     assert_predicate registry, :frozen?
@@ -60,6 +60,29 @@ class FeatureFlags::RegistryTest < ActiveSupport::TestCase
     %w[BoardAiSummary board-ai-summary 1st_flag _flag].each do |key|
       assert_match "#{key}: key must match", invalid(key => VALID)
     end
+  end
+
+  test "a project-scoped flag takes company overrides too" do
+    flag = registry("board_ai_summary" => VALID.merge("scope" => "project")).fetch(:board_ai_summary)
+
+    assert_predicate flag, :project_scoped?
+    assert_predicate flag, :takes_company_overrides?
+    assert_not_predicate flag, :global?
+    assert_not_predicate registry("board_ai_summary" => VALID).fetch(:board_ai_summary), :project_scoped?
+  end
+
+  test "read_arguments builds the read from the context a caller has" do
+    company = Company.new
+    project = Project.new
+
+    project_flag = registry("board_ai_summary" => VALID.merge("scope" => "project")).fetch(:board_ai_summary)
+    assert_equal({ project: project }, project_flag.read_arguments(company: company, project: project))
+    assert_equal({ company: company, project: nil }, project_flag.read_arguments(company: company, project: nil))
+
+    company_flag = registry("board_ai_summary" => VALID).fetch(:board_ai_summary)
+    assert_equal({ company: company }, company_flag.read_arguments(company: company, project: project))
+
+    assert_empty registry("coder_reap" => OPS).fetch(:coder_reap).read_arguments(company: company, project: project)
   end
 
   test "description, owner, kind, scope and default are required" do
@@ -77,7 +100,7 @@ class FeatureFlags::RegistryTest < ActiveSupport::TestCase
   test "attribute values are checked" do
     {
       { "kind" => "entitlement" } => "kind must be one of release, ops",
-      { "scope" => "user" } => "scope must be one of company, global",
+      { "scope" => "user" } => "scope must be one of company, project, global",
       { "default" => "false" } => "default must be true or false",
       { "client" => "yes please" } => "client must be true or false",
       { "description" => "  " } => "description must be text",

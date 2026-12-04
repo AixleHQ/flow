@@ -48,8 +48,9 @@ class Web::ApplicationController < ApplicationController
       # Flags declared `client: true` only, read by useFeatureFlag. Always
       # re-evaluated, so a partial reload picks up a flip. Anonymous pages get
       # them too, resolved with no company: the payload never carries more than
-      # flags already meant for any browser.
-      features: InertiaRails.always { FeaturesResource.new(current_company).to_h }
+      # flags already meant for any browser. On a project page the project is
+      # passed too (feature_project), so a project-scoped flag answers for it.
+      features: InertiaRails.always { FeaturesResource.new(current_company, params: { project: feature_project }).to_h }
     }
 
     if signed_in?
