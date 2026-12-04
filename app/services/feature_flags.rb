@@ -109,15 +109,7 @@ module FeatureFlags
     # the company, which would raise. A project-scoped flag answers for
     # `project:` on a project page and skips the project layer when it is nil.
     def client_value(definition, company:, project: nil)
-      if definition.project_scoped? && project
-        Feature.enabled?(definition.key, project: project)
-      elsif definition.project_scoped?
-        Feature.enabled?(definition.key, company: company, project: nil)
-      elsif definition.company_scoped?
-        Feature.enabled?(definition.key, company: company)
-      else
-        Feature.enabled?(definition.key)
-      end
+      Feature.enabled?(definition.key, **definition.read_arguments(company: company, project: project))
     end
 
     # Composes the graph and installs it for the process. A test of composition

@@ -43,12 +43,12 @@ class FeatureGatedTest < ActionDispatch::IntegrationTest
 
     private
 
-    def current_project
-      Project.where(company_id: current_company.id).find(request.headers["X-Project-Id"])
+    def feature_project
+      Project.where(company_id: current_company.id).find_by(id: request.headers["X-Project-Id"])
     end
   end
 
-  # A company-level page: no current_project.
+  # A company-level page: the base controller's feature_project, which is nil.
   class CompanyPageController < ActionController::Base
     include FeatureGated
     include SignedInAs

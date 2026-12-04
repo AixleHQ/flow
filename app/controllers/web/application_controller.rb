@@ -90,10 +90,6 @@ class Web::ApplicationController < ApplicationController
 
   private
 
-  # The project whose page this is, for the `features` shared prop; nil outside a
-  # project page (Web::Company::Projects::ApplicationController overrides it).
-  def feature_project = nil
-
   # Nil everywhere but the hosted product, and nil there for a company somebody
   # is paying for.
   # What a workspace AWS bills is told while it is stopped. The allowance
