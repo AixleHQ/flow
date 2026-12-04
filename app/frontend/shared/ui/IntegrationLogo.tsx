@@ -10,6 +10,7 @@ import coderLogo from './integration-logos/coder.svg';
 import githubDarkLogo from './integration-logos/github-dark.svg';
 import githubLogo from './integration-logos/github.svg';
 import gitlabLogo from './integration-logos/gitlab.svg';
+import googleLogo from './integration-logos/google.svg';
 import jiraLogo from './integration-logos/jira.svg';
 import linearLogo from './integration-logos/linear.svg';
 import slackLogo from './integration-logos/slack.svg';
@@ -32,6 +33,7 @@ const LOGOS: Record<string, { light: string; dark?: string }> = {
   slack: { light: slackLogo },
   teams: { light: teamsLogo },
   insights: { light: insightsLogo },
+  google: { light: googleLogo },
 };
 
 interface IntegrationLogoProps {
