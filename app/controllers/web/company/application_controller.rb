@@ -103,6 +103,18 @@ class Web::Company::ApplicationController < Web::ApplicationController
     session
   end
 
+  # Why a queued session waits and where it stands, and whether to suggest
+  # adding workers (docs/design/worker-priorities.md §7.4, §8). Both empty
+  # unless the session waits for a worker where we host.
+  def admission_props(session)
+    forecast = SessionAdmissionForecast.for_session(session)
+    return { admission_wait: nil, add_workers: nil } unless forecast
+
+    { admission_wait: forecast.wait_for(session), add_workers: add_workers_prompt.for_session(forecast, session) }
+  end
+
+  def add_workers_prompt = AddWorkersPrompt.new(company: current_company, membership: current_membership)
+
   # All sessions belonging to the current company, project-less ones (auth_setup)
   # included: every session records the company it acts for. Matching project-less
   # rows by owner instead showed a multi-company member's logins to all of their

@@ -84,7 +84,8 @@ class BoardTaskResource < ApplicationResource
     task.has_attribute?(:assets_count) ? task[:assets_count].to_i : task.task_assets.size
   end
 
-  typelize "Array<{ id: number; state: string; createdAt: string; durationSeconds?: number | null; errorMessage?: string | null }>"
+  typelize "Array<{ id: number; state: string; createdAt: string; durationSeconds?: number | null; errorMessage?: string | null; " \
+           "wait?: { cause: string | null; position: number; workers: number | null; projectMax: number | null } | null }>"
   # A list caller passes `params[:recent_runs]` (WorkflowRun.recent_by_task) so a page
   # loads RECENT_RUNS runs per card instead of each task's whole run history.
   attribute :recent_workflow_runs do |task|
@@ -94,9 +95,10 @@ class BoardTaskResource < ApplicationResource
       task.workflow_runs.sort_by(&:created_at).last(RECENT_RUNS).reverse
     end
     waiting = params[:waiting_runs] || WorkflowRun.waiting_for_slot_ids(runs.map(&:id))
+    waits = params[:run_waits] || {}
     runs.map do |run|
       { id: run.id, state: run.displayed_state(waiting.include?(run.id)), created_at: run.created_at.iso8601,
-        duration_seconds: run.execution_seconds, error_message: run.failure_reason&.humanize }
+        duration_seconds: run.execution_seconds, error_message: run.failure_reason&.humanize, wait: waits[run.id] }
     end
   end
 

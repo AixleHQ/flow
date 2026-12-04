@@ -159,10 +159,13 @@ module ProjectMove
 
     def reservation = project.session_concurrency_limit
 
+    def dropped_reservation = { "guaranteed_sessions" => reservation.guaranteed_sessions, "max_sessions" => reservation.max_sessions }
+
     def reservation_dropped?
       return false if reservation.nil?
 
-      !SessionConcurrencyAllocation.new(company_id: target.id, excluding: reservation.id).fits?(reservation.max_sessions)
+      !SessionConcurrencyAllocation.new(company_id: target.id, excluding: reservation.id)
+        .fits?(reservation.guaranteed_sessions)
     end
 
     # People who will have no agent credential in the target, so cannot run an agent
@@ -188,7 +191,7 @@ module ProjectMove
         end,
         "chat_triggers" => chat_bindings.map { |binding| { "id" => binding.id, "name" => binding.name } },
         "copied_assets" => company_assets.map { |asset| { "id" => asset.id, "path" => asset_path(asset) } },
-        "dropped_reservation" => reservation_dropped? ? { "max_sessions" => reservation.max_sessions } : nil,
+        "dropped_reservation" => (dropped_reservation if reservation_dropped?),
         "workflows_switched_to_hosted" => workflows_on_runners.map do |workflow|
           { "id" => workflow.id, "name" => workflow.name, "archived" => workflow.archived?, "runner" => runner_name(workflow) }
         end,

@@ -41,6 +41,16 @@ class SessionAdmissionBillingTest < ActiveSupport::TestCase
     assert_equal [ first.id ], SessionAdmissionService.drain!
   end
 
+  test "the trial pauses reservations, so a project without one still gets the worker" do
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 3)
+    other = create(:project, owner: @user, company: @company)
+    @company.update_column(:billing_state, "trialing")
+    theirs = SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: other))
+    enqueue
+
+    assert_equal [ theirs.id ], SessionAdmissionService.drain!, "the session that waited longest, whichever project"
+  end
+
   # Nothing kills what is already running — only nothing new starts.
   test "a company that has spent it runs nothing new" do
     @company.update!(billing_state: "blocked")

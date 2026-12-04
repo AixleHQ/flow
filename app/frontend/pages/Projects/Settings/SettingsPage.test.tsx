@@ -45,6 +45,109 @@ describe('Projects/Settings/SettingsPage', () => {
     expect(screen.queryByText(/is unreserved/)).not.toBeInTheDocument();
   });
 
+  it('says the company’s reservations are paused, counting this project’s own', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: {
+        project,
+        concurrency: {
+          ...concurrency,
+          maxSessions: 6,
+          companyLimit: 4,
+          available: 0,
+          reservationsPaused: true,
+          reservedByAll: 6,
+          effectiveLimit: 4,
+        },
+      },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Projects reserve 6 workers, more than the company’s 4 workers',
+    );
+    expect(screen.queryByText(/is unreserved/)).not.toBeInTheDocument();
+  });
+
+  describe('where guaranteed and max are set apart', () => {
+    const split = {
+      ...concurrency,
+      split: true,
+      defaultCap: 8,
+      guaranteedSessions: null,
+      maxSessions: null,
+      companyLimit: 8,
+      available: 6,
+    };
+
+    it('shows the priority, guarantee and maximum a company admin set on the Workers page, with nothing to change', async () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: { ...split, guaranteedSessions: 2, workerPriority: 'high' } },
+      });
+
+      expect(screen.queryByLabelText('Reserved workers')).not.toBeInTheDocument();
+      const card = screen.getByRole('region', { name: 'How this project gets workers' });
+      expect(within(card).getByText('High')).toBeInTheDocument();
+      expect(within(card).getByText('2')).toBeInTheDocument();
+      expect(within(card).getByText('All of the company’s workers')).toBeInTheDocument();
+      expect(within(card).getByRole('link', { name: 'Open the Workers page →' })).toHaveAttribute(
+        'href',
+        '/company/workers',
+      );
+      expect(within(card).queryByRole('textbox')).not.toBeInTheDocument();
+
+      await userEvent.type(screen.getByLabelText('Project Name'), ' 2');
+      await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+      const [, body] = vi.mocked(router.patch).mock.calls.at(-1)!;
+      expect(body).not.toHaveProperty('concurrency');
+      expect(body).not.toHaveProperty('project.queueOrder');
+    });
+
+    it('UC-4.12: a writer sets the order the project’s sessions get its workers in', async () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: {
+          project,
+          concurrency: { ...split, queueOrder: 'arrival', canSetQueueOrder: true, overdueMinutes: 60 },
+        },
+      });
+
+      const card = screen.getByRole('region', { name: 'Queue order' });
+      expect(within(card).getByRole('radio', { name: 'Order of arrival' })).toBeChecked();
+      expect(
+        within(card).getByText(/Always ahead of the order: .* any session waiting longer than 60 minutes\./),
+      ).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Save' })).toBeDisabled();
+
+      await userEvent.click(within(card).getByRole('radio', { name: 'Task priority first' }));
+      await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
+
+      expect(router.patch).toHaveBeenCalledWith(
+        '/company/projects/7/settings',
+        { project: { queueOrder: 'task_priority' } },
+        expect.anything(),
+      );
+    });
+
+    it('UC-4.12: a viewer sees the order without changing it', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: { ...split, queueOrder: 'oldest_work', canSetQueueOrder: false } },
+      });
+
+      const card = screen.getByRole('region', { name: 'Queue order' });
+      expect(within(card).getByRole('radio', { name: 'Oldest work first' })).toBeChecked();
+      expect(within(card).getByRole('radio', { name: 'Task priority first' })).toBeDisabled();
+      expect(within(card).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    });
+
+    it('offers the queue order during the free trial too', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: { ...split, trialWorkers: 1, queueOrder: 'arrival', canSetQueueOrder: true } },
+      });
+
+      expect(screen.getByRole('radio', { name: 'Task priority first' })).toBeEnabled();
+      expect(screen.getByText('The free trial runs one worker until a card is added.')).toBeInTheDocument();
+    });
+  });
+
   it('renders the page title and section headings', () => {
     renderAuthedPage(<SettingsPage />, { props: { project, concurrency } });
 

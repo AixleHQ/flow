@@ -52,6 +52,46 @@ describe('Projects/IndexPage', () => {
     expect(screen.getByText('Globex')).toBeInTheDocument();
   });
 
+  it('UC-2.1: says nothing about workers while nothing waits', () => {
+    renderAuthedPage(<IndexPage />, { props: { projects: [project({ id: 1, name: 'Acme' })], waiting: null } });
+
+    expect(screen.queryByText(/waiting for a worker/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/waiting$/)).not.toBeInTheDocument();
+  });
+
+  it('UC-2.2: says how many sessions wait and for how long, and marks the projects they wait in', () => {
+    renderAuthedPage(<IndexPage />, {
+      props: {
+        projects: [project({ id: 1, name: 'Acme' }), project({ id: 2, name: 'Globex', slug: 'globex' })],
+        waiting: {
+          count: 3,
+          oldestSince: new Date(Date.now() - 42 * 60_000).toISOString(),
+          projects: [{ projectId: 2, count: 3 }],
+        },
+      },
+    });
+
+    expect(screen.getByText(/3 sessions are waiting for a worker, the longest for 42 minutes\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /See workers/ })).toBeInTheDocument();
+    expect(screen.getAllByText('3 waiting')).toHaveLength(1);
+  });
+
+  it('UC-5.1: suggests adding workers under the waiting line when the server says so', () => {
+    renderAuthedPage(<IndexPage />, {
+      props: {
+        projects: [project({ id: 1, name: 'Acme' })],
+        waiting: {
+          count: 1,
+          oldestSince: new Date(Date.now() - 6 * 60_000).toISOString(),
+          projects: [{ projectId: 1, count: 1 }],
+          addWorkers: { kind: 'ask_admin' },
+        },
+      },
+    });
+
+    expect(screen.getByText('Ask an admin to add workers.')).toBeInTheDocument();
+  });
+
   it('shows the "no projects found" state when the search matches nothing', async () => {
     renderAuthedPage(<IndexPage />, { props: { projects: [project({ name: 'Acme' })] } });
 

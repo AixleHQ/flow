@@ -238,10 +238,13 @@ module Usage
       return [] if stats.empty?
 
       names = Project.where(id: stats.keys).pluck(:id, :name).to_h
-      reserved = SessionConcurrencyLimit.for_projects.where(scope_id: stats.keys).pluck(:scope_id, :max_sessions).to_h
-      default = SessionAdmissionPolicy.scope_default("Project")
+      limits = SessionConcurrencyLimit.for_projects.where(scope_id: stats.keys)
+                                      .pluck(:scope_id, :max_sessions, :guaranteed_sessions)
+                                      .to_h { |id, max, guaranteed| [ id, { max: max, guaranteed: guaranteed } ] }
+      default = SessionAdmissionPolicy.default_project_cap(@company.id)
       stats.map do |id, waits|
-        { id: id, name: names.fetch(id, "Project ##{id}"), limit: reserved.fetch(id, default), reserved: reserved.key?(id),
+        own = limits.fetch(id, {})
+        { id: id, name: names.fetch(id, "Project ##{id}"), limit: own[:max] || default, reserved: own[:guaranteed].present?,
           **waits.slice(:sessions, :waited, :p95, :max, :ahead_max) }
       end.sort_by { |project| [ -project[:waited], -project[:sessions] ] }
     end

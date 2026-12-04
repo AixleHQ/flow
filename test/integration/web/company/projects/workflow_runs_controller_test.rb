@@ -247,4 +247,22 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     assert_response :redirect
     assert_equal({ "1" => { "auto_run" => true } }, WorkflowRun.last.step_overrides)
   end
+
+  test "UC-2.7: where we host, the run page says why each queued session waits" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    with_company_limit(@company, 1)
+    SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project))
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user)
+    session = create(:terminal_session, user: @user, project: @project)
+    create(:step_run, workflow_run: run, terminal_session: session)
+    SessionAdmissionService.enqueue!(session)
+    SessionAdmissionService.drain!
+
+    get company_project_workflow_run_path(@project, run)
+
+    assert_inertia_props do |props|
+      assert_equal [ { "cause" => "company_full", "position" => 1, "workers" => 1, "projectMax" => 1, "sessionId" => session.id } ],
+                   props[:admissionWaits]
+    end
+  end
 end

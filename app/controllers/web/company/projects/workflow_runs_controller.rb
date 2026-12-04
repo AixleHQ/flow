@@ -20,8 +20,17 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
       project: project_props,
       run: WorkflowRunResource.new(run, params: { viewer: current_user }).to_h,
       assets: run.workflow_run_assets.map { |wra| WorkflowRunAssetResource.new(wra).to_h },
+      admission_waits: admission_waits_for(run),
       cable_stream: inertia_cable_stream(run)
     }
+  end
+
+  # Why each of the run's queued sessions waits and where it stands, by
+  # session id; where we host only.
+  def admission_waits_for(run)
+    queued = run.step_runs.filter_map(&:terminal_session).select { |session| session.state == "queued" }
+    SessionAdmissionForecast.waits_by_session(current_project.company_id, queued.map(&:id))
+                            .map { |session_id, wait| wait.merge(session_id: session_id) }
   end
 
   # Polled by the product tour to tell the member when their first run is done.

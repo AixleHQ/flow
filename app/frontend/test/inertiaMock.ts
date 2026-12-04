@@ -39,9 +39,14 @@ export function makeFormStub<T extends Record<string, unknown>>(initial: T = {} 
  * initial data (so `data.field` is never undefined at render). A test can pin a controllable stub
  * via renderPage(..., { form }) to assert submit/validation behavior.
  */
-export const inertiaState: { pageProps: Record<string, unknown>; form: ReturnType<typeof makeFormStub> | null } = {
+export const inertiaState: {
+  pageProps: Record<string, unknown>;
+  form: ReturnType<typeof makeFormStub> | null;
+  url: string;
+} = {
   pageProps: {},
   form: null,
+  url: '/',
 };
 
 /** Resolve useForm(initial) / useForm(rememberKey, initial) against the optional pinned stub. */

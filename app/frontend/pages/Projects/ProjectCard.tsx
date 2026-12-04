@@ -11,6 +11,8 @@ import classes from './ProjectCard.module.css';
 
 interface ProjectCardProps {
   project: Project;
+  /** Sessions of this project waiting for a worker; absent while none waits. */
+  waiting?: number;
   onClick?: () => void;
   onToggleFavorite?: () => void;
 }
@@ -88,7 +90,7 @@ const FavoriteButton = ({ project, onToggle }: { project: Project; onToggle: () 
   );
 };
 
-export const ProjectCard = ({ project, onClick, onToggleFavorite }: ProjectCardProps) => {
+export const ProjectCard = ({ project, waiting, onClick, onToggleFavorite }: ProjectCardProps) => {
   const isArchived = project.state === 'archived';
 
   return (
@@ -104,6 +106,15 @@ export const ProjectCard = ({ project, onClick, onToggleFavorite }: ProjectCardP
               {project.name}
             </Text>
           </Tooltip>
+          {waiting ? (
+            <StatusBadge
+              tone="warning"
+              className={classes.statusBadge}
+              leftSection={<IconClock size={12} stroke={2.2} aria-hidden />}
+            >
+              {waiting} waiting
+            </StatusBadge>
+          ) : null}
           <StatusBadge state={project.state} className={classes.statusBadge} />
         </Group>
 
