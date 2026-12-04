@@ -2,9 +2,8 @@
 
 require "test_helper"
 
-# Web::Company::Projects::AwsOidcRolesController with its policy: a role is an AWS account
-# trusting the project, so managing roles is the project owner's or a company admin's, like
-# connecting Cloud access itself.
+# Web::Company::Projects::AwsOidcRolesController with its policy: anyone who can write to the
+# project manages roles, like connecting Cloud access itself.
 class Web::Company::Projects::AwsOidcRolesControllerTest < ActionDispatch::IntegrationTest
   include AuthorizationMatrix
 
@@ -17,9 +16,9 @@ class Web::Company::Projects::AwsOidcRolesControllerTest < ActionDispatch::Integ
   ROLE_PARAMS = { aws_oidc_role: { name: "prod-diag", role_arn: "arn:aws:iam::123456789012:role/diag",
                                    region: "eu-west-1", session_duration_seconds: 3600 } }.freeze
 
-  test "managing roles is the project owner's or a company admin's" do
+  test "managing roles is for anyone who can write to the project" do
     connect!
-    expectations = { owner: :allowed_write, admin: :allowed_write, collaborator: :denied, viewer: :denied,
+    expectations = { owner: :allowed_write, admin: :allowed_write, collaborator: :allowed_write, viewer: :denied,
                      stranger: :not_found, foreign_admin: :not_found }
     assert_role_matrix(expectations, transport: :web) do
       AwsOidcRole.where(name: "prod-diag").delete_all

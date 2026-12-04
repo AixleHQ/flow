@@ -21,6 +21,7 @@ governance, community health — carry none.
 
 ### Changed
 
+- **Integrations**: anyone who can write to a project now connects Cloud access and adds, edits, verifies and removes its AWS, Google Cloud and Azure roles, as with the project's other integrations. Before, only the project's owner or a company admin could.
 - **Integrations**: AWS roles and Google Cloud roles now live in one project integration, **Cloud access (OIDC)**, with one issuer that every cloud of the project trusts. The Connect menu has an entry per cloud that opens its tab in the Cloud access dialog, and the builder has one **Cloud roles** picker instead of one per cloud. Each tab now says that what a role can do is granted in the cloud, not by its trust, with an example grant command for the role. An existing AWS connection becomes Cloud access with the same issuer, so AWS trust policies keep working.
 - **Integrations**: a step's AWS role profiles call `/workspace/.aixle/bin/aixle-aws-creds`, which the platform writes when the step starts, so a role works on a self-hosted runner whose agent image is older than the platform.
 

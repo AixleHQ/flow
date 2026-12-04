@@ -550,7 +550,8 @@ the page header say what it does, in words like these:
 In the workflow builder, a step's resources get a **Google roles** picker, shown only when
 the project has an active Google Workspace & Cloud integration.
 
-Roles of both kinds are managed by the project's owner or a company admin, as AWS. Disconnect
+Roles of both kinds are managed by the project's owner or a company admin, as AWS; as built,
+by anyone who can write to the project ([Cloud access](./cloud-access-integration.md) decision 10). Disconnect
 and Remove behave as AWS §8; removing the integration also revokes the bots' refresh tokens
 at Google.
 
@@ -798,8 +799,8 @@ replaces what §§5–8 say differently.
     unique in the project across both kinds. Rails exchanges per kind, STS for a service
     account and the refresh token for a bot, and the container gets the access token only
     (decision 7).
-- **Anyone who can write to the project manages it**, as with the other integrations
-  (`IntegrationsPolicy`), not only the project's owner or a company admin as in Cloud access.
+- **Anyone who can write to the project manages it**, as Cloud access and the other
+  integrations.
   Connecting a bot means signing in as it, so whose mailbox a role opens is still decided by
   Google's sign-in (decision 10).
 - **A bot role may carry any scope, `cloud-platform` included.** A company that made a bot

@@ -3,8 +3,8 @@
 require "test_helper"
 
 # Web::Company::Projects::CloudAccessController with its policy, and the part of the
-# integrations page the Cloud access dialog reads: connecting decides which clouds may trust
-# the project, so it is the project owner's or a company admin's.
+# integrations page the Cloud access dialog reads: anyone who can write to the project connects
+# it, as its other integrations.
 class Web::Company::Projects::CloudAccessControllerTest < ActionDispatch::IntegrationTest
   include AuthorizationMatrix
 
@@ -14,8 +14,8 @@ class Web::Company::Projects::CloudAccessControllerTest < ActionDispatch::Integr
 
   teardown { teardown_authz }
 
-  test "connecting is the project owner's or a company admin's" do
-    expectations = { owner: :allowed_write, admin: :allowed_write, collaborator: :denied, viewer: :denied,
+  test "connecting is for anyone who can write to the project" do
+    expectations = { owner: :allowed_write, admin: :allowed_write, collaborator: :allowed_write, viewer: :denied,
                      stranger: :not_found, foreign_admin: :not_found }
     assert_role_matrix(expectations, transport: :web) do
       post connect_company_project_cloud_access_path(@project)

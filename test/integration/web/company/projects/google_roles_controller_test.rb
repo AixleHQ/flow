@@ -2,9 +2,8 @@
 
 require "test_helper"
 
-# Web::Company::Projects::GoogleRolesController with its policy: a role is a Google Cloud
-# service account trusting the project, so managing roles is the project owner's or a company
-# admin's, like connecting Cloud access itself.
+# Web::Company::Projects::GoogleRolesController with its policy: anyone who can write to the
+# project manages roles, like connecting Cloud access itself.
 class Web::Company::Projects::GoogleRolesControllerTest < ActionDispatch::IntegrationTest
   include AuthorizationMatrix
 
@@ -20,9 +19,9 @@ class Web::Company::Projects::GoogleRolesControllerTest < ActionDispatch::Integr
                    scopes: %w[spreadsheets drive.readonly], token_lifetime_seconds: 3600 }
   }.freeze
 
-  test "managing roles is the project owner's or a company admin's" do
+  test "managing roles is for anyone who can write to the project" do
     connect!
-    expectations = { owner: :allowed_write, admin: :allowed_write, collaborator: :denied, viewer: :denied,
+    expectations = { owner: :allowed_write, admin: :allowed_write, collaborator: :allowed_write, viewer: :denied,
                      stranger: :not_found, foreign_admin: :not_found }
     assert_role_matrix(expectations, transport: :web) do
       GoogleRole.where(name: "reports").delete_all
