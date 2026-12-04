@@ -152,7 +152,7 @@ The words this document uses (decided 2026-12-04, §14):
 | **Static share** (today) | no | no | anyone with the link | a report, a table |
 | **Page**, chat off | yes | no | anyone with the page's password; members from Flow | Mermaid explainer, chart, calculator, an exported `/mex` review, a design an agent wrote |
 | **Page**, chat on | yes | its page agent, through the chat and the canvas | anyone with the page's password, clients included; members from Flow | Use Case Navigator, design session, knowledge answers, live demo |
-| **Review** | yes | sends one verdict back to the agent that requested the review ([reviews.md](./reviews.md)) | the review's audience, signed in | Flow-native plan review, annotation of a generated document |
+| **Review** | yes | sends feedback to the interactive session that opened the review (§6.9) | anyone the page is shared with; members from Flow | Flow-native plan review, annotation of a generated document |
 
 One more thing is not a published page at all: a **live app**, a web UI served by
 a process inside a running session (Plannotator's and `/mex`'s own servers).
@@ -243,6 +243,12 @@ cheaper ones ship first.
     page keeps only its password, chat switch, brief, task access, live app
     port and lifetime. A page agent never resumes the author step's
     conversation.
+22. **Reviews are pages open for feedback** (§6.9). An interactive session opens
+    a review on a page with `request_review`; anyone the page is shared with,
+    visitors included, leaves feedback on the page; the feedback reaches that
+    session; the person closes the review with `/review-complete`, recorded as
+    done by the session's owner. Automatic sessions neither open reviews nor
+    sleep waiting for one.
 
 ## 5. Threat model
 
@@ -276,7 +282,7 @@ not; another site that tries to frame or call a page.
 | T15 | Editing a workflow changes what a page agent reaches without its owner noticing | chat | Accepted: the setup comes from the step, by design. The page's list of what visitors can reach is worked out from the step whenever it is shown, and workflow changes are in the workflow's history |
 | T16 | An injected agent publishes a malicious interactive page | interactive | Interactive publishing needs the project setting; password; origin isolated; CSP; TTL; takedown; every page records the session that published it (as shares already do) |
 | T17 | What visitors type sits in Flow indefinitely | chat | Retention clock (§6.11); what to tell visitors is for legal to assess |
-| T18 | A page silently submits a review on behalf of a signed-in member | review | The page only proposes a payload over `postMessage`; the member submits from Flow's own frame |
+| T18 | A page's content submits a review by itself | review | The canvas, on its own origin, only proposes notes over `postMessage`; the review panel is Flow's own code, and nothing is sent until the reviewer presses Submit |
 | T19 | A live container app exposes an unauthenticated server (Plannotator remote mode binds `0.0.0.0` with no auth) | live app | Only reachable through Traefik's ForwardAuth gate (`Api::V1::Internal::WsAuthController`), never a public port |
 | T20 | Agent text renders inside the app (the members' chat) and carries markup | Pages in Flow | Replies are Markdown through `rehype-sanitize` (the task-asset preview path) under the app's enforced CSP; no HTML in the chat (§6.6) |
 | T21 | A signed canvas or page URL leaks | Pages in Flow, chat | Signed per page and version, expires within hours; it opens one snapshot read-only and reaches no API |
@@ -311,17 +317,17 @@ not; another site that tries to frame or call a page.
   third-party CDN. Each version is an immutable snapshot.
 - **CSP, set by Flow:**
 
-  | Directive | Interactive page, canvas | Chat (Flow's own code) | Review |
-  | --- | --- | --- | --- |
-  | `default-src` | `'none'` | `'none'` | `'none'` |
-  | `script-src` | `'self' 'unsafe-inline'` | `'self'` | `'self' 'unsafe-inline'` |
-  | `style-src` | `'self' 'unsafe-inline'` | `'self' 'unsafe-inline'` | `'self' 'unsafe-inline'` |
-  | `img-src` / `font-src` / `media-src` | `'self' data: blob:` | `'self' data:` | `'self' data: blob:` |
-  | `connect-src` | `'none'` | `'self'` | `'none'` |
-  | `frame-src` | `'none'` | the page's canvas origin | `'none'` |
-  | `form-action` | `'none'` | `'none'` | `'none'` |
-  | `frame-ancestors` | the Flow app host; a canvas: its chat origin | the Flow app host | the Flow app host |
-  | `base-uri` | `'none'` | `'none'` | `'none'` |
+  | Directive | Interactive page, canvas | Chat and review panel (Flow's own code) |
+  | --- | --- | --- |
+  | `default-src` | `'none'` | `'none'` |
+  | `script-src` | `'self' 'unsafe-inline'` | `'self'` |
+  | `style-src` | `'self' 'unsafe-inline'` | `'self' 'unsafe-inline'` |
+  | `img-src` / `font-src` / `media-src` | `'self' data: blob:` | `'self' data:` |
+  | `connect-src` | `'none'` | `'self'` |
+  | `frame-src` | `'none'` | the page's canvas origin |
+  | `form-action` | `'none'` | `'none'` |
+  | `frame-ancestors` | the Flow app host; a canvas: its chat origin | the Flow app host |
+  | `base-uri` | `'none'` | `'none'` |
 
   `'unsafe-inline'` is accepted for agent content on purpose: agent-made pages
   inline their scripts, and their origin holds nothing an injected script could
@@ -433,15 +439,15 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
 ### 6.4 Interactive pages
 
 - **`page_create`**, a tool of its own (decided 2026-12-05), attached to a step
-  like any other, as `request_review` is ([reviews.md](./reviews.md)): `page_create(title,
+  like any other, as `request_review` is (§6.9): `page_create(title,
   folder)` publishes a folder of the session's workspace (one `index.html` and
   what it loads) as version 1 of a new page. The page then is the session's edit
   input at `/workspace/pages/<id>/content/`, and `page_publish` sends later
   versions. It needs the pages domain, the company setting "Interactive pages"
   and the project setting of the same name, all off by default.
 - `share_asset` stays as it is, for static shares.
-- A step with both `page_create` and `request_review` can attach the page it
-  made to a review: that is a review page (§6.9), and it behaves as any review.
+- An interactive session with both `page_create` and `request_review` can open
+  a review on the page it made (§6.9).
 - The page gets its password at creation (§6.3); the agent receives the page's
   URL without the key, and a person hands out the link.
 - Interactive pages expire (default 30 days, renewable by a person). Static
@@ -555,11 +561,10 @@ dialog, as they do today.
   the page at a step written for conversation.
 - Repositories keep whatever access the step gives them: a knowledge base the
   agent should add to stays writable.
-- `request_review` ([reviews.md](./reviews.md)) is the one exception: a page
-  agent never gets it, even when its step has it (reviews.md §4, decision 9).
-  Its messages come from visitors, who could make it send the owner reviews
-  whose verdicts every visitor would read; a page agent that needs the owner
-  says so in its reply. Flow's own page context and the
+- The review tools (§6.9) are the one exception: a page agent never gets
+  `request_review` or `review_complete`, even when its step has them. Its
+  messages come from visitors, who could make it complete a review in the
+  owner's name; visitors on a page with chat already talk to it directly. Flow's own page context and the
   `flow-canvas` skill are always added, and the page itself as an edit input.
 
 **The page's own settings** are only what belongs to the page:
@@ -586,9 +591,8 @@ if allowed, the task.
 
 1. `POST /_flow/messages` (custom header, same origin, access cookie): stored as
    a queued `PageMessage`. The size cap and queue cap apply (§6.7).
-2. Delivery follows the one mechanism for text into a session
-   ([reviews.md](./reviews.md) §6.2): when the agent is idle, Flow writes every queued
-   message to
+2. Delivery, the one mechanism for text into a session (reviews use it too,
+   §6.9): when the agent is idle, Flow writes every queued message to
    `/workspace/pages/<id>/messages/<n>.md` in the session and types one fixed prompt
    into the pane with `Sessions::PaneInput`: "New message on the page:
    /workspace/pages/<id>/messages/<n>.md". Visitor text is never typed (T12). Messages
@@ -841,42 +845,51 @@ Partners knowledge base.
 the narrowest one (the model provider and the declared MCP hosts). Defence in
 depth; what the owner gives the agent is the control.
 
-### 6.9 Review pages
+### 6.9 Reviews
 
-A review page is a review ([reviews.md](./reviews.md)) with a page attached:
-the agent calls `request_review` ("Checkout redesign, option B") with the page
-attached, a person gives a verdict, and the verdict goes back to the same
-agent. The wait without a worker, the verdict's shape (approve or changes,
-text, notes with opaque anchors), its size caps, who may review, expiry and
-follow-ups are all the review's (reviews.md §6–§8). This section keeps only
-what a page adds: its frame and the bridge out of it.
+Decided 2026-12-05 (§14). A review is a page open for feedback, opened by an
+interactive session and closed by its person. Someone shares a page, the team
+opens it, looks, and marks it up; the feedback lands in the session that asked.
+Access stays with whoever was given the page (§6.3).
 
-The page is published from the pages origin and framed by a Flow screen on the
-app host (`/company/<slug>/projects/<id>/reviews/<id>`), signed in, under the
-project's normal authorization. It needs no page password: only signed-in
-members reach the frame, and the frame unlocks the page with a signed URL as the
-chat unlocks a canvas.
-
-```
-Flow review screen (app host, session, CSRF)
- ├─ header: what is being reviewed, run, step, who asked
- ├─ <iframe src="https://<page>.aixle.page/…" sandbox="allow-scripts allow-same-origin">
- │     page → window.parent.postMessage({ type: "flow:review", payload })
- └─ footer: "Submit review (5 comments)"  ← the person clicks here
-```
-
-- The Flow screen accepts a message only when `event.source` is that iframe's
-  window and `event.origin` is the page's exact origin, validates the payload
-  against the verdict's shape and caps (reviews.md §8), and shows a
-  summary. Nothing is sent until the person presses Submit in Flow's own
-  footer.
-- `allow-same-origin` is safe here only because the page's origin is on another
-  site: it keeps the page's own origin (so the origin check works; without it
-  the origin is `null`) and gives it nothing of the app's. It must never be set
-  on content served from the app's host.
-- Submit goes through the same endpoint as every verdict, so only a signed-in
-  member of the review's audience gives one. The pages origin has no route to
-  reviews, and page visitors never review (reviews.md §7.2).
+- **Opening one.** `request_review(page, note)` is a tool of its own, attached
+  to a step or a session like any other. It is given to interactive sessions
+  only: an interactive step or a session started on its own. It opens a review
+  on a page the session can edit (one it made with `page_create`, or an edit
+  input), returns the page's link, and the agent goes on working; nothing
+  waits. A page has at most one open review.
+- **Who reviews: anyone the page is shared with.** While a review is open the
+  page shows a review panel beside its content, Flow's own code on the page's
+  origin, like the chat. The reviewer marks places on the canvas (the toolkit's
+  comment mode), picks *looks good* or *needs changes*, writes a note and
+  presses Submit. A member who opened the page from Flow is named from their
+  account; a visitor with the password gives a display name, shown as
+  unverified, as in the chat. The canvas only proposes notes over
+  `postMessage`; nothing is sent without the reviewer's click (T18).
+- **Where feedback goes.** Each submitted review is delivered to the session
+  that opened the review, by the same mechanism as a visitor's message (§6.5):
+  a file under `/workspace/pages/<id>/reviews/`, never typed, and one fixed
+  prompt at the next turn end. Visitors wrote it, so it is text from outside
+  (T25), and the person is in the loop. A session suspended by its lifetime or
+  Suspend is woken by a review, as a page agent is by a message, one wake at a
+  time.
+- **Review complete.** The person decides when the review is done: they type
+  `/review-complete`, a command Flow writes into every session that has the
+  tool, and the agent calls `review_complete`. The panel closes, the feedback
+  stays on the page's screen in Flow, and the review is recorded as completed
+  by the session's owner. Flow cannot tell the person's call from the agent's;
+  the session is its owner's, who answers for it, as for Finish session today.
+- **Activity.** For a run made from a board task, the task's activity gets
+  `review_requested`, `review_submitted` (the reviewer's name, marked
+  unverified for a visitor) and `review_completed` (actor: the session's
+  owner). An interactive step that needs a person (`allow_non_interactive:
+  false`) writes "Step "Deploy plan" completed by Dana Kim" when it finishes.
+  These rows are the record of who approved what until the company audit trail
+  exists; they can be migrated into it.
+- **Limits.** A review at most 64 KiB and 200 notes; the chat's queue and flood
+  guards (§6.7) apply to reviews from visitors.
+- **Automatic sessions** do not get the tools and are never suspended to wait
+  for anyone (§7). A workflow that needs a review has an interactive step.
 
 ### 6.10 Live container apps
 
@@ -946,6 +959,13 @@ unlocks. An alert fires when a page pauses after a second session failure.
 - **The agent's setup kept on the page** (agent, skills, tools, connectors
   edited on the page). Considered the same day; dropped: a second settings
   screen beside the workflow editor, and a copy that drifts from the step.
+- **Automatic sessions that sleep while waiting for a person**, and reviews
+  only from signed-in members in a Flow-framed screen. Agreed earlier on
+  2026-12-05, rolled back the same day: a review is the team looking at what
+  someone shared, and an interactive session with its person closes it.
+- **Agents asking people free questions** ("asks"). Proposed 2026-12-04,
+  dropped 2026-12-05: an agent that may ask always finds a question, and each
+  one moves a decision from the step's instructions to a person.
 - **`share_asset` with `kind: interactive`** for creating a page. Proposed on
   2026-12-04; dropped the next day for a `page_create` tool of its own: a page
   is not an asset, and a step gets the ability to make pages only when it is
@@ -1038,8 +1058,8 @@ unlocks. An alert fires when a page pauses after a second session failure.
 3. **Live apps.** The `app` session surface for members, and the App tab of a
    page for visitors through `pages`. Plannotator, `/mex` and previews
    of what the agent builds.
-4. **Review pages** on top of reviews (reviews.md phase 1): the Flow review
-   screen, the frame and the bridge; reviews.md phase 3 is the same work.
+4. **Reviews** (§6.9): `request_review`, the review panel on the page, delivery
+   to the session that asked, `/review-complete` and the activity rows.
 5. **Later:** see §11.
 
 ## 10. Testing
@@ -1054,8 +1074,8 @@ without the custom header is refused; a test that the page lists every
 resource its agent reaches, personal connections in their own group;
 a delivery test that visitor text reaches the session only as a file; signed
 canvas URL tests (expired, other page, other version); a member's message
-from Flow landing in the transcript under their name, and a viewer refused; a browser test that a
-review page cannot submit without the person's click. Conventions in
+from Flow landing in the transcript under their name, and a viewer refused; a browser test that the
+canvas cannot submit a review without the reviewer's click. Conventions in
 [testing.md](../testing.md).
 
 ## 11. Later and out of scope
@@ -1081,9 +1101,6 @@ None at the moment. Questions raised during the build go here.
 
 ## 13. Related
 
-- [reviews.md](./reviews.md): an agent submits work for review and waits.
-  Review pages are reviews with a page attached; it is also the home of
-  delivering text into a session and waking it, which page messages use.
 
 - Worker visibility (same feedback thread): which project a worker is on, what
   runs next, how to reprioritise, whether a company needs more workers. A
@@ -1112,11 +1129,12 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Interactivity | Three layers on a page with chat: the canvas with Flow's canvas toolkit (comments on elements, choices and controls sent to the agent), a live app tab proxied from the session behind the page password, and the chat (§6.5). |
 | 2026-12-04 | What the agent is told | The `page_reply` description, a context section only page sessions get, and a built-in `flow-canvas` skill, all in this repository and versioned with the release; the workflow's own skills add to them. Platform knowledge stays where it is (the system reference and the personal MCP guides); an AixleHQ skills repository waits for skills that do not depend on a release (§6.5, §11). |
 | 2026-12-04 | Session lifetime | The page's session suspends like any interactive session: after 23 hours by default, shorter if the page's settings say so, or when a member presses Suspend in Flow. Suspended, it holds no worker and the page stays readable. A message, the App tab's Wake button or Restore in Flow wakes it (§6.5). |
-| 2026-12-05 | Asks narrowed to reviews | The general "agent asks a person" design is dropped: an agent that may ask always finds a question. What stays is reviews ([reviews.md](./reviews.md)): one `request_review` tool, the same wait, delivery and "only a person" rule. A review page is a review with a page attached (§6.9). |
+| 2026-12-05 | Reviews are pages open for feedback | Anyone the page is shared with reviews it, visitors included: someone shares, the team looks. Feedback goes to the interactive session that opened the review; the person closes it with `/review-complete`, recorded as done by the session's owner. Automatic sessions are no longer suspended to wait (that decision is rolled back), verdicts only from signed-in members, the Flow-framed review screen, the Reviews screen, the personal MCP review tools and review expiry are dropped, and the separate reviews design is folded in here (§6.9). |
+| 2026-12-05 | Asks narrowed to reviews | The general "agent asks a person" design is dropped: an agent that may ask always finds a question. What stays is reviews, as a separate design at first, folded into §6.9 later the same day (next row). |
 | 2026-12-05 | Creating a page | `page_create` is a tool of its own, attached to a step like any other, as `request_review` is; `share_asset` keeps static shares. A step with both can attach the page it made to a review: a review page. Extending `share_asset` with `kind: interactive`, proposed first, is dropped: pages are not assets (§6.4). |
 | 2026-12-05 | Live apps stay in scope | Asked whether live apps (phase 3) should wait, to keep the number of new things down: they stay in scope as planned (§6.10, §9). |
 | 2026-12-05 | Pages a run makes | A page a step makes is linked to its run and, when the run came from a board task, to that task. Later steps of the run and later runs of the task get it as an edit input by themselves, as run outputs reach later steps; the task shows it. No tool and no workflow setting (§6.5). |
-| 2026-12-04 | Review pages and asks | A review page is an ask with a page attached (then asks.md, now [reviews.md](./reviews.md)): the answer goes back to the same agent, which waits suspended, not into the next step. Waiting, the answer's shape and caps, the audience and expiry live in asks.md; §6.9 keeps the frame, the bridge, the origin check and Submit. `waiting_input` and a Temporal signal, proposed earlier here, are dropped: runs on V2 poll the step's session and take no signals. Page message files are named so, not "inbox" (§6.5, §6.9). |
+| 2026-12-04 | Review pages and asks | A review page is an ask with a page attached (then a separate asks design; now §6.9): the answer goes back to the same agent, which waits suspended, not into the next step. Waiting, the answer's shape and caps, the audience and expiry lived in the asks design; §6.9 kept the frame, the bridge, the origin check and Submit. `waiting_input` and a Temporal signal, proposed earlier here, are dropped: runs on V2 poll the step's session and take no signals. Page message files are named so, not "inbox" (§6.5, §6.9). |
 | 2026-12-04 | Where a page with chat comes from | Created in the Pages section, or published by a step or a session with a page tool; a person turns chat on, and chat turns on only once the page names the step its agent's setup comes from (the author step is chosen already; a page with none, from the Pages section or a session started on its own, gets one picked). An interactive step opened as a page and a new session started as a page were first agreed, then dropped the same day for the pages input (§6.5, §7). |
 | 2026-12-04 | Automatic steps and pages | An automatic step can publish a page and finish, when its instructions say so and it has the page tool; the page stays available. If a person turns its chat on, the first message starts the page agent, living by the session-lifetime rule. Nobody talks to the step itself (§6.5). |
 | 2026-12-04 | Names | Everything on `aixle.page` is a page; chat is a page setting; the session that answers is the page agent; the step that made a page is its author step. "Session page" is dropped as a name and as a kind (§3). |
