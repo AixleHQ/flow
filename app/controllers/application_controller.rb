@@ -53,6 +53,11 @@ class ApplicationController < ActionController::Base
 
   private
 
+  # The project whose page this is, for the `features` shared prop and for
+  # FeatureGated; nil outside a project page (Web::Company::Projects::ApplicationController
+  # overrides it), as `current_company` is nil without a company.
+  def feature_project = nil
+
   # Versions are attributed to the person at the keyboard: an admin
   # impersonating a user edits as themselves in the history.
   def version_actor

@@ -106,9 +106,10 @@ module FeatureFlags
     # A `client: true` flag as the `features` shared prop (FeaturesResource)
     # sends it to a browser. `company: nil` (an anonymous page) reads a
     # company-scoped flag at its global value; a global flag is read without
-    # the company, which would raise.
-    def client_value(definition, company:)
-      definition.company_scoped? ? Feature.enabled?(definition.key, company: company) : Feature.enabled?(definition.key)
+    # the company, which would raise. A project-scoped flag answers for
+    # `project:` on a project page and skips the project layer when it is nil.
+    def client_value(definition, company:, project: nil)
+      Feature.enabled?(definition.key, **definition.read_arguments(company: company, project: project))
     end
 
     # Composes the graph and installs it for the process. A test of composition

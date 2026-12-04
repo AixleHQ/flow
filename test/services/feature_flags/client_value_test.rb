@@ -45,4 +45,25 @@ class FeatureFlags::ClientValueTest < ActiveSupport::TestCase
       end
     end
   end
+
+  test "a project-scoped flag answers for the current project, and skips the project layer without one" do
+    registry = FeatureFlags::Registry.new(
+      { "board_ai_summary" => { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
+                                "scope" => "project", "default" => false, "client" => true,
+                                "remove_by" => Date.new(2027, 1, 31) } },
+      source: "test registry"
+    )
+    FeatureFlags.stubs(:registry).returns(registry)
+    definition = registry.fetch(:board_ai_summary)
+    project = create(:project, :standalone, company: @company)
+    sibling = create(:project, :standalone, company: @company)
+    flag = FeatureFlag.create!(key: "board_ai_summary", enabled: false)
+    flag.overrides.create!(company: @company, enabled: false, reason: "held back")
+    flag.project_overrides.create!(project: project, enabled: true, reason: "trial")
+
+    assert FeatureFlags.client_value(definition, company: @company, project: project)
+    refute FeatureFlags.client_value(definition, company: @company, project: sibling)
+    refute FeatureFlags.client_value(definition, company: @company, project: nil)
+    refute FeatureFlags.client_value(definition, company: nil)
+  end
 end

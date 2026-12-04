@@ -108,6 +108,88 @@ class FeatureFlags::AdminTest < ActiveSupport::TestCase
                  changes["overrides"].map { |o| [ o["company_id"], o["enabled"], o["reason"] ] }.sort
   end
 
+  def with_project_flag(&)
+    registry = FeatureFlags::Registry.new(
+      { "board_ai_summary" => { "description" => "AI summary.", "owner" => "@AixleHQ/board", "kind" => "release",
+                                "scope" => "project", "default" => false, "remove_by" => Date.new(2027, 1, 31) },
+        "external_runners" => { "description" => "Runners.", "owner" => "@AixleHQ/platform", "kind" => "release",
+                                "scope" => "company", "default" => false, "remove_by" => Date.new(2027, 1, 31) } },
+      source: "test registry"
+    )
+    FeatureFlags.stubs(:registry).returns(registry)
+    yield
+  end
+
+  test "a project override records the project and the old value, and drops the cached values" do
+    with_project_flag do
+      project = create(:project, :standalone, company: @company)
+      first = admin.set_project_override(:board_ai_summary, project, true, actor: @admin, reason: "try it on one project")
+      second = admin.set_project_override(:board_ai_summary, project, false, actor: @admin, reason: "paused")
+
+      override = flag(:board_ai_summary).project_overrides.sole
+      assert_equal [ false, "paused", @admin ], [ override.enabled, override.reason, override.created_by ]
+      assert_equal [ "feature_flag.project_override_set" ] * 2, [ first.action, second.action ]
+      assert_equal [ project, project ], [ first.associated, second.associated ]
+      assert_equal [ { "enabled" => [ nil, true ] }, { "enabled" => [ true, false ] } ],
+                   [ first.reload.audited_changes, second.reload.audited_changes ]
+      assert_not cached?
+    end
+  end
+
+  test "removing a project override deletes it and records its value; a missing one writes nothing" do
+    with_project_flag do
+      project = create(:project, :standalone, company: @company)
+      assert_no_difference -> { Audit.count } do
+        assert_raises(FeatureFlags::WriteRefused) do
+          admin.remove_project_override(:board_ai_summary, project, actor: @admin, reason: "cleanup")
+        end
+      end
+
+      admin.set_project_override(:board_ai_summary, project, true, actor: @admin, reason: "trial")
+      audit = admin.remove_project_override(:board_ai_summary, project, actor: @admin, reason: "trial over")
+
+      assert_empty flag(:board_ai_summary).project_overrides
+      assert_equal [ "feature_flag.project_override_removed", project, { "enabled" => [ true, nil ] } ],
+                   [ audit.action, audit.associated, audit.reload.audited_changes ]
+    end
+  end
+
+  test "a project override needs a reason and a flag that takes them" do
+    with_project_flag do
+      project = create(:project, :standalone, company: @company)
+      error = assert_raises(FeatureFlags::WriteRefused) do
+        admin.set_project_override(:board_ai_summary, project, true, actor: @admin, reason: " ")
+      end
+      assert_equal "A reason is required", error.message
+      assert_raises(FeatureFlags::WriteRefused) { admin.set_project_override(:board_ai_summary, nil, true, actor: @admin, reason: "x") }
+
+      refused = assert_raises(FeatureFlags::WriteRefused) do
+        admin.set_project_override(:external_runners, project, true, actor: @admin, reason: "x")
+      end
+      assert_match "does not take project overrides", refused.message
+    end
+    assert_equal 0, FeatureFlagProjectOverride.count
+  end
+
+  test "turning off everywhere also removes the project overrides, keeping them in the audit" do
+    with_project_flag do
+      project = create(:project, :standalone, company: @company, name: "Pilot project")
+      admin.set_global(:board_ai_summary, true, actor: @admin, reason: "rolled out")
+      admin.set_override(:board_ai_summary, @company, true, actor: @admin, reason: "pilot")
+      admin.set_project_override(:board_ai_summary, project, true, actor: @admin, reason: "trial")
+
+      audit = admin.turn_off_everywhere(:board_ai_summary, actor: @admin, reason: "leaks drafts")
+
+      row = flag(:board_ai_summary)
+      assert_empty row.overrides
+      assert_empty row.project_overrides
+      removed = audit.reload.audited_changes["project_overrides"]
+      assert_equal [ [ project.id, "Pilot project", true, "trial" ] ],
+                   removed.map { |o| [ o["project_id"], o["project"], o["enabled"], o["reason"] ] }
+      assert_equal 1, audit.audited_changes["overrides"].size
+    end
+  end
+
   test "every write requires a reason" do
     writes = [
       ->(reason) { admin.set_global(:coder_reap, true, actor: @admin, reason: reason) },

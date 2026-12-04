@@ -16,10 +16,11 @@
 # Without a session (an anonymous visitor, or a token-authenticated controller)
 # there is no company, so the flag is read at its global value
 # (`Feature.enabled?(key, company: nil)`): the gate fails closed rather than
-# letting the request through. A global flag is read for every request. The
-# gate reads Feature directly, not the browser projection in
-# FeatureFlags.client_value, so a change to what the browser sees cannot
-# change who may reach an action.
+# letting the request through. A project-scoped flag is read for the project
+# of a project page (`feature_project`) and without one elsewhere. A global
+# flag is read for every request. The gate reads Feature directly, not the
+# browser projection in FeatureFlags.client_value, so a change to what the
+# browser sees cannot change who may reach an action.
 module FeatureGated
   extend ActiveSupport::Concern
   include NotFoundPage
@@ -36,16 +37,13 @@ module FeatureGated
   private
 
   def required_feature_enabled?(key)
-    # A global flag is read without a company, which would raise. An undeclared
-    # key goes to Feature.enabled? as it is, which raises in development and
-    # test and reads as off elsewhere.
-    return Feature.enabled?(key) unless company_scoped_feature?(key)
-
-    Feature.enabled?(key, company: signed_in? ? current_company : nil)
-  end
-
-  def company_scoped_feature?(key)
     registry = FeatureFlags.registry
-    registry.declared?(key) && registry.fetch(key).company_scoped?
+    # An undeclared key goes to Feature.enabled? as it is, which raises in
+    # development and test and reads as off elsewhere.
+    return Feature.enabled?(key) unless registry.declared?(key)
+
+    company = signed_in? ? current_company : nil
+    project = signed_in? ? feature_project : nil
+    Feature.enabled?(key, **registry.fetch(key).read_arguments(company: company, project: project))
   end
 end

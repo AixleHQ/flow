@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Admin**: a feature flag declared `scope: project` takes overrides per project, beside the overrides per company. A super admin sets, audits and removes them on `/admin/feature_flags`. A project's override wins over its company's, on or off. Client flags answer for the current project on project pages, and "Turn off everywhere" removes the project overrides too. No shipped flag is project-scoped yet.
+
 ### Fixed
 
 - **Integrations**: connecting Microsoft Teams for one project asks for the Microsoft 365 organization, by its domain or tenant id. One the company already approved connects the project at once, with no new administrator approval, now also when the company has approved several organizations; and a project can add a further organization. Leave it empty, or name a new one, to get an approval link as before. The page no longer names the organization the company approved.
