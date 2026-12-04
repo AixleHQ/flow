@@ -21,9 +21,11 @@ import {
   isProjectNumber,
   isServiceAccountEmail,
   parseProvider,
+  permissionCommand,
   providerResource,
   setupCommands,
 } from './googleTrust';
+import { RolePermissions } from './RolePermissions';
 
 const NEW_ROLE = 'new';
 
@@ -187,6 +189,20 @@ export function GoogleSetupPanel({ projectId, connection }: Props) {
           Enter the project number and the service account to see the commands.
         </Text>
       )}
+      <RolePermissions
+        trust="binding"
+        cloud="Google Cloud"
+        label={`Permission command for ${role?.name ?? 'the new role'}`}
+        command={permissionCommand(
+          isServiceAccountEmail(account) ? account : '<SERVICE_ACCOUNT>@<PROJECT_ID>.iam.gserviceaccount.com',
+        )}
+      >
+        <Text size="sm" c="dimmed">
+          Docs, Sheets, Drive folders and calendars are shared with{' '}
+          {isServiceAccountEmail(account) ? account.toLowerCase() : "the account's email"} like with a person. The
+          role&apos;s scopes in Flow also limit which APIs a token reaches.
+        </Text>
+      </RolePermissions>
     </Stack>
   );
 }

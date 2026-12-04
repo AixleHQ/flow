@@ -58,15 +58,27 @@ class Web::Company::Projects::AzureRolesControllerTest < ActionDispatch::Integra
     role = create(:azure_role, integration: connect!)
     entra = stub_entra_client!
     entra.subscriptions_list = [ AzureAccess::EntraClient::Subscription.new(id: "9a8b", name: "Production") ]
+    entra.assignments = { "9a8b" => [ AzureAccess::EntraClient::RoleAssignment.new(
+      role: "Reader", scope: "/subscriptions/9a8b", actions: [ "*/read" ], data_actions: []
+    ) ] }
+    entra.graph_roles = %w[User.Read.All Organization.Read.All]
 
     post verify_company_project_cloud_access_azure_role_path(@project, role)
     result = JSON.parse(response.body)
     assert result["ok"]
     assert_equal [ { "id" => "9a8b", "name" => "Production" } ], result["subscriptions"]
     assert_equal "azure-role:#{role.id}", result["subject"]
+    assert_equal [ { "role" => "Reader", "scope" => "/subscriptions/9a8b", "actions" => [ "*/read" ],
+                     "data_actions" => [] } ], result["role_assignments"]
+    assert_equal %w[Organization.Read.All User.Read.All], result["graph_permissions"]
+    assert_equal FakeEntraClient::PRINCIPAL_ID, entra.calls.find { |name, _| name == :role_assignments }.last[:principal_id]
     (_, call), = entra.calls
     assert_equal "azure-role:#{role.id}", JWT.decode(call[:assertion], nil, false).first["sub"]
     assert_equal "https://management.azure.com/.default", call[:scope]
+
+    entra.assignments = { "9a8b" => nil }
+    post verify_company_project_cloud_access_azure_role_path(@project, role)
+    assert_nil JSON.parse(response.body)["role_assignments"], "an identity that may not read them shows none"
 
     entra.raise_on = { token: AzureAccess::TrustError.new("AADSTS70025: no federated credential",
                                                           entra_code: "70025") }

@@ -201,6 +201,20 @@ describe('GooglePanel', () => {
     ).toBeInTheDocument();
   });
 
+  it("says the binding only lets steps become the role, and how to grant the account's permissions", () => {
+    const panel = openPanel();
+
+    expect(within(panel).getByText('What the role can do')).toBeInTheDocument();
+    expect(within(panel).getByText(/The binding only lets steps become the role/)).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Permission command for reports')).toHaveTextContent(
+      'gcloud projects add-iam-policy-binding acme-flow \\ --member=serviceAccount:reports-agent@acme-flow.iam.gserviceaccount.com --role=roles/viewer',
+    );
+    expect(
+      within(panel).getByText(/shared with reports-agent@acme-flow.iam.gserviceaccount.com like with a person/),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText(/scopes in Flow also limit which APIs a token reaches/)).toBeInTheDocument();
+  });
+
   it('lists the last tokens issued', () => {
     const panel = openPanel(buildGoogleConnection({ activity: [buildGoogleActivity()] }));
 

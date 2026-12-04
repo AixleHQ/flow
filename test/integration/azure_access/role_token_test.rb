@@ -20,7 +20,7 @@ class AzureAccess::RoleTokenTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal "application/json", response.media_type
     doc = JSON.parse(response.body)
-    assert doc["access_token"].start_with?("eyJ0eXAi.fake-")
+    assert_equal FakeEntraClient::PRINCIPAL_ID, JWT.decode(doc["access_token"], nil, false).first["oid"]
     assert_equal "https://management.azure.com", doc["resource"]
   end
 

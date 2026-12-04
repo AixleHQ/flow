@@ -3,7 +3,12 @@ import { router } from '@inertiajs/react';
 import { act, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildAwsOidcActivity, buildAwsOidcConnection, buildAwsOidcVerifyResult } from 'test/factories/awsOidc';
+import {
+  buildAwsOidcActivity,
+  buildAwsOidcConnection,
+  buildAwsOidcRole,
+  buildAwsOidcVerifyResult,
+} from 'test/factories/awsOidc';
 import { answerFetch } from 'test/fetchStub';
 import { renderPage, screen, userEvent } from 'test/renderPage';
 
@@ -172,6 +177,32 @@ describe('AwsOidcPanel', () => {
 
     expect(within(panel).getByLabelText('Trust policy')).toHaveTextContent(
       'arn:aws:iam::210987654321:oidc-provider/flow.example.com/oidc/9fK2abc',
+    );
+  });
+
+  it("says the trust policy only lets steps become the role, and how to attach the role's permissions", () => {
+    const panel = openPanel(
+      buildAwsOidcConnection({
+        roles: [buildAwsOidcRole({ roleArn: 'arn:aws-us-gov:iam::123456789012:role/team/flow-diagnose' })],
+      }),
+    );
+
+    expect(within(panel).getByText('What the role can do')).toBeInTheDocument();
+    expect(within(panel).getByText(/The trust policy only lets steps become the role/)).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Permission command for prod-diagnose')).toHaveTextContent(
+      'aws iam attach-role-policy --role-name flow-diagnose \\ --policy-arn arn:aws-us-gov:iam::aws:policy/ReadOnlyAccess',
+    );
+    expect(within(panel).getByText(/ReadOnlyAccess is an example/)).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('button', { name: 'Copy permission command for prod-diagnose' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the permission command with a placeholder for a role not added yet', () => {
+    const panel = openPanel(buildAwsOidcConnection({ roles: [] }));
+
+    expect(within(panel).getByLabelText('Permission command for the new role')).toHaveTextContent(
+      'aws iam attach-role-policy --role-name <ROLE_NAME> \\ --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess',
     );
   });
 

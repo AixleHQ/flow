@@ -140,8 +140,11 @@ to print it, and the JWT it came from expires with the role's lifetime. The agen
   other roles.
 - Vending on the same cloud-credentials route with `X-Aixle-Azure-Role` (and
   `X-Aixle-Azure-Resource` for a token), so self-hosted runners need no release.
-- `AzureAccess::EntraClient` talks to the token endpoint; Verify exchanges for ARM and lists the
-  subscriptions the identity can see. Entra's documented error codes map to what to fix (subject,
+- `AzureAccess::EntraClient` talks to the token endpoint; Verify exchanges for ARM and Graph and
+  shows what the identity may do: the subscriptions it sees, its role assignments there with each
+  role's actions (when it may read them), and its Graph application permissions from the Graph
+  token's `roles`. Unlike AWS and Google, Azure lets an identity read its own grants, so for
+  RBAC and Graph application permissions the list is complete (added 2026-12-05, user's ask). Entra's documented error codes map to what to fix (subject,
   issuer or audience mismatch, no federated credential, unknown app or tenant, disabled app), the
   way the Azure DevOps federation already does.
 - Public Azure only. Sovereign clouds use another audience and login host; nothing in the data
@@ -154,5 +157,7 @@ integration; user's choice 2026-12-05), and a third tab, **Azure**. The tab show
 with Add role and Verify, under each role its subject and the `az` command that adds its
 federated credential (`az ad app federated-credential create` for an app registration,
 `az identity federated-credential create` for a managed identity), and Activity. The builder's
-Cloud roles picker gets an Azure group.
+Cloud roles picker gets an Azure group. Every tab, not only Azure's, has a **What the role can do**
+block: the trust only lets a step become the role, and its permissions are granted in the cloud,
+with an example grant command filled in for the role.
 

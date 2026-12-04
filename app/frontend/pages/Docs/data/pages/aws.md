@@ -174,6 +174,17 @@ With the CLI: `aws iam update-assume-role-policy --role-name flow-prod-diagnosti
 run, session and user ids, so CloudTrail shows which run held the role. AWS evaluates
 only `aud` and `sub` from the token; conditions on any other claim never match.
 
+The trust policy only lets a step become the role. What the step can do is the role's
+permission policies alone, so attach only what the steps need. The **What the role can do**
+block under the trust policy has an example with the role's name filled in:
+
+```bash
+aws iam attach-role-policy --role-name flow-prod-diagnostics \
+  --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess
+```
+
+`ReadOnlyAccess` is only an example: attach the managed or inline policies your steps need.
+
 ### 5. Verify
 
 Press **Verify** next to the role. Flow assumes it with the verify subject, asks STS who

@@ -57,7 +57,7 @@ export function bindingMembers(input: GoogleSetupInput): string[] {
   ];
 }
 
-const serviceAccountProject = (email: string) => email.split('@')[1].replace(/\.iam\.gserviceaccount\.com$/, '');
+export const serviceAccountProject = (email: string) => email.split('@')[1].replace(/\.iam\.gserviceaccount\.com$/, '');
 
 // gcloud refuses a project number in --project for pools and providers, so they are named by
 // full resource name. A binding without --project resolves the service account in gcloud's
@@ -86,3 +86,9 @@ export function setupCommands(input: GoogleSetupInput): string {
     ),
   ].join('\n\n');
 }
+
+export const permissionCommand = (email: string) =>
+  [
+    `gcloud projects add-iam-policy-binding ${serviceAccountProject(email.toLowerCase())} \\`,
+    `  --member=serviceAccount:${email.toLowerCase()} --role=roles/viewer`,
+  ].join('\n');

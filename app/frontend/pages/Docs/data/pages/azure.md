@@ -102,6 +102,10 @@ az identity create --name flow-ops --resource-group rg-flow
 - **Storage and Key Vault data:** data-plane roles such as *Storage Blob Data Reader* or
   *Key Vault Secrets User*; a role on the account alone does not reach the data.
 
+The federated credential of step 5 only lets a step become the identity. What the step can do is
+these grants alone, so give it only what the steps need. The **What the role can do** block
+under each role in Flow has the role assignment command with the role's values.
+
 ### 4. Add the role in Flow
 
 On the dialog's **Azure** tab, choose **Add role** and enter:
@@ -147,11 +151,22 @@ trailing slash. A new credential can take a minute to apply.
 ### 6. Verify
 
 Press **Verify** next to the role. Flow signs a token with the role's subject, the same one
-every step uses, exchanges it at Entra for a Resource Manager token, lists the subscriptions
-the identity can see, shows them and drops the token. An empty list with no error means the
-trust works and the identity has no role on any subscription, which is fine for a role meant
-for Graph only. When it fails, the dialog says what Entra refused and what to change; see
+every step uses, exchanges it at Entra and shows what the identity may do, then drops the
+tokens:
+
+- the subscriptions it can see;
+- its role assignments there, with the actions each role allows (`Reader on
+  /subscriptions/…: */read`);
+- its Microsoft Graph application permissions.
+
+Empty lists with no error mean the trust works and the identity has nothing granted yet. When
+it fails, the dialog says what Entra refused and what to change; see
 [Troubleshooting](#troubleshooting).
+
+To list its role assignments the identity must be allowed to read them
+(`Microsoft.Authorization/roleAssignments/read` and `roleDefinitions/read`) where it has a
+role. Reader, Contributor and Owner include both; a custom role or a data-plane role alone
+does not, and Verify then says it could not read them.
 
 Flow cannot list your identities: it holds no permission in your tenant. Verify is how you
 know a role works before a run needs it.
@@ -225,6 +240,24 @@ through Flow, so Flow cannot mask it.
 The same holds for a step on a self-hosted runner: the helper asks Flow through the runner's
 callback proxy, and nothing about Azure is set up on the runner's machine. The machine needs
 to reach `login.microsoftonline.com` and the APIs the agent calls.
+
+## What Flow can show
+
+For Azure, Flow can show everything the identity may do, as long as it is granted in two ways:
+
+- **Azure RBAC role assignments**, built-in or custom, at any scope: a management group, a
+  subscription, a resource group or one resource. Verify lists them with each role's actions,
+  including assignments the identity gets through a group or from above the subscription. For
+  the narrowest grant, make a custom role with just the actions the steps need and assign it on
+  the one resource they work on.
+- **Microsoft Graph application permissions.** They travel in every Graph token, so Verify
+  always sees them.
+
+What Verify cannot see, because the identity cannot read it about itself: Entra directory roles
+assigned to it, restrictions that narrow a Graph permission (Exchange application access
+policies, `Sites.Selected` grants on SharePoint sites), Key Vault access policies of the older
+permission model, and keys or SAS tokens shared with the step some other way. Keep to RBAC and
+Graph application permissions and Verify's list is complete.
 
 ## The subject
 

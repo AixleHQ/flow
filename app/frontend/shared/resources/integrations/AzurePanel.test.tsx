@@ -79,6 +79,75 @@ describe('AzurePanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows what the identity may do: its Graph permissions and each role assignment with its actions', async () => {
+    const actions = ['a/1', 'a/2', 'a/3', 'a/4', 'a/5', 'a/6', 'a/7'];
+    answerFetch({
+      [VERIFY_ROUTE]: buildAzureVerifyResult({
+        graph_permissions: ['Organization.Read.All', 'User.Read.All'],
+        role_assignments: [
+          { role: 'Reader', scope: '/subscriptions/9a8b', actions: ['*/read'], data_actions: [] },
+          { role: 'Ops', scope: '/subscriptions/9a8b/resourceGroups/rg', actions, data_actions: ['blobs/read'] },
+        ],
+      }),
+    });
+    const panel = openPanel();
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Verify ops' }));
+
+    expect(await within(panel).findByText('Microsoft Graph: Organization.Read.All, User.Read.All')).toBeInTheDocument();
+    expect(within(panel).getByText(/Azure: Reader on \/subscriptions\/9a8b:/)).toHaveTextContent(
+      'Azure: Reader on /subscriptions/9a8b: */read',
+    );
+    const ops = within(panel).getByText(/Azure: Ops on \/subscriptions\/9a8b\/resourceGroups\/rg:/);
+    expect(ops).toHaveTextContent('a/1, a/2, a/3, a/4, a/5 +2 more; data: blobs/read');
+    await userEvent.click(within(ops).getByRole('button', { name: '+2 more' }));
+    expect(ops).toHaveTextContent('a/1, a/2, a/3, a/4, a/5, a/6, a/7; data: blobs/read');
+  });
+
+  it('says plainly when the identity has no permissions yet, or Flow could not read them', async () => {
+    answerFetch({ [VERIFY_ROUTE]: buildAzureVerifyResult({ graph_permissions: [], role_assignments: null }) });
+    const panel = openPanel();
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Verify ops' }));
+
+    expect(
+      await within(panel).findByText(
+        'Microsoft Graph: no application permissions yet. See What the role can do below.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText(/it may not read its own role assignments/)).toBeInTheDocument();
+  });
+
+  it('says the federated credential only lets steps become the role, and how to grant it permissions', () => {
+    const panel = openPanel(
+      buildAzureConnection({
+        roles: [
+          buildAzureRole(),
+          buildAzureRole({
+            id: 2,
+            name: 'deployer',
+            kind: 'managed_identity',
+            subscriptionId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+          }),
+        ],
+      }),
+    );
+
+    expect(within(panel).getAllByText('What the role can do')).toHaveLength(2);
+    expect(within(panel).getAllByText(/The federated credential only lets steps become the role/)).toHaveLength(2);
+    expect(within(panel).getByLabelText('Permission command for ops')).toHaveTextContent(
+      `az role assignment create \\ --assignee ${AZURE_CLIENT} --role Reader \\ --scope /subscriptions/<SUBSCRIPTION_ID>`,
+    );
+    expect(within(panel).getByLabelText('Permission command for deployer')).toHaveTextContent(
+      '--scope /subscriptions/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+    );
+    expect(
+      within(panel).getByText(/application permissions on the app registration, with admin consent/),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText(/a managed identity gets through the Graph API only/)).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Copy permission command for ops' })).toBeInTheDocument();
+  });
+
   it('says what Entra refused', async () => {
     const result = buildAzureVerifyResult({
       ok: false,
