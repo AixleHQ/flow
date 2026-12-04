@@ -244,7 +244,7 @@ describe('TriggersContent', () => {
       .mockImplementation((_input, init) =>
         Promise.resolve(
           init?.method === 'PATCH'
-            ? json({ errors: ['Chat channel is not connected to this company'] }, 422)
+            ? json({ errors: ['Chat channel is not connected to this project'] }, 422)
             : json({ triggers: [waiting, general] }),
         ),
       );
@@ -259,7 +259,7 @@ describe('TriggersContent', () => {
 
     await userEvent.click(within(other).getByRole('switch'));
 
-    expect(await screen.findByText('Chat channel is not connected to this company')).toBeInTheDocument();
+    expect(await screen.findByText('Chat channel is not connected to this project')).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledWith(
       '/api/v1/projects/7/workflows/4/triggers/6',
       expect.objectContaining({ method: 'PATCH' }),

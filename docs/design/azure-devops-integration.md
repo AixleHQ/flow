@@ -1,6 +1,6 @@
 # Azure DevOps integration — technical design
 
-**Status:** Built 2026-09-14 (#251): the core release and the parity extension (§12 steps 1–6). Where the build departs: Boards work items are not Azure-specific tools; since #366 they go through the provider-neutral `tracker_*` tools (§8.1). Since #923 pull requests go through the provider-neutral `pull_request_*` tools too, and ten of the pull request tools of §8.1 are gone, deprecated first and then removed ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)).  
+**Status:** Built 2026-09-14 (#251): the core release and the parity extension (§12 steps 1–6). Where the build departs: Boards work items are not Azure-specific tools; since #366 they go through the provider-neutral `tracker_*` tools (§8.1). Since #923 pull requests go through the provider-neutral `pull_request_*` tools too, and ten of the pull request tools of §8.1 are gone, deprecated first and then removed ([azure-devops-pull-requests-on-port.md](./azure-devops-pull-requests-on-port.md)). Since 2026-12-04 (#999) a connection's Azure projects are edited in place rather than fixed at activation (§3.1).  
 **Date:** 2026-09-11 (revised after a code/API review — see §7 credential-endpoint authentication, §6.2 `Repository` changes, §1 MSA boundary)  
 **Code baseline:** `f9521f19`  
 **Audience:** Backend, frontend, and runtime engineers implementing the integration.
@@ -72,6 +72,8 @@ A connection covers a SET of the organization's projects — the same shape as a
 Two lists, and they are not the same list. The **installation** records what the company approved when it proved control of the organization; the **integration** records which of those a connector chose. Both are checked on every call, because an installation's approved scope can be narrowed after a connection was made.
 
 Multiple integrations can still exist in one Aixle project. The selected set is immutable after activation: adding a project would silently widen what every already-attached agent can reach, and removing one would strand repositories and work-item references pointing into it.
+
+Since 2026-12-04 (#999) the set is edited in place (**Edit connection** on the connection's row, `IntegrationService#update_projects`), which answers both objections rather than the immutability: a project the installation has not approved is added only through the act that established the boundary — for Aixle's app an administrator's proof through the same `Onboarding#complete!` as connecting, for the customer's own app (§15) the setup script run for the new project and `FederatedOnboarding#complete!` (§15.4); a removal is refused while repositories of the connection, or enabled Boards triggers on its tracker, are in that project, and the message names them and their workflows. Removing a project releases its Service Hooks while the project is still covered, deletes their rows and detaches its tracker; adding one is verified with a read before anything is saved, then gets a tracker and Service Hooks. The installation's approved set is never narrowed by an edit. In PAT mode there is no approved set, and an added project only has to be readable with the token.
 
 Where a connection covers more than one project, the project is an argument rather than a property of the credential. `CredentialProvider.resolve!(integration, project_id:)` refuses an id the connection does not cover, and refuses to guess when several are possible — `Integration#azure_default_project_id` is nil unless there is exactly one. Repository-scoped calls take the project from `repository.external_project_id`, so they never need one; work item and build tools take an explicit `azure_project_id`.
 
@@ -566,7 +568,301 @@ These are bounded follow-ups, not missing definitions of the core feature:
 - **Pilot PAT availability:** enable only where organization policy permits it; never make PAT the automatic fallback for failed service-principal setup. The one case where PAT is not a pilot but the only option is an MSA-backed organization with no connected Entra tenant (§1); detect it and say so, rather than presenting it as a service-principal error the customer can fix.
 - **Git bearer transport:** the core release ships the Microsoft-documented header-injection path. Promote `authtype` negotiation only after a live spike shows Azure Repos accepting it on an image whose Git advertises the capability (§7).
 - **Submodules/LFS and custom images:** extend support after the standard Git helper works; capability-test custom images and document the fallback launcher when necessary.
-- **Stronger isolation / credential hosting:** customer-owned app registrations, workload federation/managed identity, and a Git proxy can be added when a customer needs narrower token reach or a different key-management model. Service principal remains the default, not a deferred feature.
+- **Stronger isolation / credential hosting:** customer-owned app registrations through workload identity federation are built (§15). A Git proxy, managed identity and KMS-held signing keys can be added when a customer needs narrower token reach or a different key-management model. Service principal remains the default, not a deferred feature.
 - **Events and CI:** choose the exact initial event/gate set from existing Aixle workflow requirements during the parity extension.
 
 The architectural default is a separate Azure integration backed by a service principal, approved organization installation, explicit project identity, Rails-hosted tools, and session Git support. These follow-ups should not change repository ownership or require agents to handle credentials in conversation.
+
+## 15. Customer-owned Entra app (workload identity federation)
+
+**Status:** Built 2026-12-04 (#999), carrying #494 forward onto the AWS OIDC issuer. Run
+against a live Entra tenant and Azure DevOps organization the same day; §15.9 lists what
+that run confirmed and the one path it did not cover. Where the build departs from #494: the issuer is Flow's shared OIDC issuer
+with its database-held, self-rotating keys instead of a second issuer at the deployment
+root with a PEM in the environment (§15.1); an organization on Aixle's app can move to
+the customer's (§15.6); the setup script adds project memberships on a second run (§15.7).
+
+A third way to connect, next to "Sign in with Microsoft" and the administrator PAT. The
+customer registers a single-tenant app in **their** Entra directory and adds a federated
+identity credential ("Other issuer") that trusts this deployment. Flow signs a short-lived
+JWT, Entra exchanges it for an access token of the customer's app, and everything after
+that is the existing service-principal path. No secret, certificate or PAT is stored on
+either side, and no administrator credential reaches Aixle.
+
+It does not remove the Azure DevOps administrator: only a Project Collection Administrator
+can add an identity to an organization. It removes consenting to a third-party app in the
+customer's directory, and handing the vendor an administrator token.
+
+### 15.1 Issuer, keys and rotation
+
+| | |
+|---|---|
+| Issuer | `https://<DOMAIN>/oidc/azure-devops` (`AzureDevops::FederationConfig.issuer_url`), one for the deployment |
+| Documents | `GET <issuer>/.well-known/openid-configuration` and `GET <issuer>/jwks` (`AzureDevops::IssuerController`): anonymous, `Cache-Control: public, max-age=300`, 404 where the deployment cannot be an issuer. The discovery document is `OidcIssuer.discovery`, the one AWS OIDC serves |
+| Keys | The instance's OIDC key set (`OidcIssuer::SigningKeys`, table `oidc_signing_keys`), the same keys AWS OIDC signs with: RSA 2048, private halves encrypted under `integrations_key`, random `kid` |
+| Rotation | On use, with no operator step ([aws-oidc-integration.md](./aws-oidc-integration.md) §5.4): when the current key is 30 days old and `next` has been published for a day, `next` signs and a new `next` is published; a retired key stays in the JWKS for an hour |
+| Offered | `FederationConfig.enabled?`: the deployment's own origin is `https` on a host Azure can reach (`AppConfig.reachable_from_azure?`, the Service Hooks rule). No flag and no variable |
+
+**Why the AWS OIDC issuer and not one of its own.** #494 published a second issuer at the
+deployment root (`/.well-known/openid-configuration`, `/.well-known/jwks.json`), signed with
+an RSA key from `AZURE_DEVOPS_FEDERATION_SIGNING_KEY`, rotated by hand through
+`AZURE_DEVOPS_FEDERATION_PREVIOUS_PUBLIC_KEYS`. AWS OIDC shipped after it (1.21.0) with
+everything that design lacked, so federation moved onto it:
+
+- One key set and one rotation story. The env key had to be generated, stored, kept off
+  every other deployment and rotated in four deploys around an unmeasured Entra cache; the
+  shared set rotates itself and publishes each key a day before it signs.
+- Nothing to configure. The issuer is on wherever the deployment is publicly reachable over
+  HTTPS, which is the only condition Entra imposes.
+- Reachability. `/oidc/` is already served anonymously wherever AWS OIDC is, staging
+  included (its basic-auth exemption, aixle-infra#170). The deployment root is not, which
+  is why #494's staging issuer had to be pinned to the webhooks host.
+- The same domain rule for both. An AWS OIDC issuer and this one are both
+  `<protocol>://<domain>/oidc/<key>`, so a change of `DOMAIN` breaks both alike, and there
+  is one place to change if a fixed issuer host is ever needed. #494's
+  `AZURE_DEVOPS_FEDERATION_ISSUER_URL` existed to pin its root issuer; it is gone with it.
+- Entra accepts an issuer with a path: it fetches `<issuer>/.well-known/openid-configuration`
+  and takes the keys from the `jwks_uri` there, as AWS STS does (AKS and GKE issuers have
+  paths too).
+
+**Why one issuer for the deployment, not one per company** the way AWS OIDC has one per
+integration (§5.1 there). AWS needs it because an IAM trust policy may check only `aud`,
+and would then accept any token of the issuer. An Entra federated credential always names
+issuer, subject and audience and matches all three exactly; matching expressions
+("flexible" credentials) exist only for GitHub, GitLab and Terraform Cloud issuers. The
+subject alone keeps companies apart. A per-company issuer would also have to answer before
+the company has connected, since the customer enters it in Entra first, so it would add no
+kill switch either.
+
+**What one key set means.** Whoever holds a private key can mint a token for any issuer of
+the instance, AWS OIDC and Azure DevOps alike (AWS OIDC §10). The keys are encrypted at rest
+under `integrations_key`; the blast radius is the same as the shared app's certificate.
+
+### 15.2 Token
+
+Minted by `OidcIssuer::Token`, the minter AWS OIDC uses with its own audience. RS256, `kid`
+of the current key in the header.
+
+| Claim | Value |
+|---|---|
+| `iss` | `https://<DOMAIN>/oidc/azure-devops` |
+| `sub` | `aixle:company:<companies.public_id>` (`FederatedSubject`) |
+| `aud` | `api://AzureADTokenExchange`; a sovereign cloud sets `AZURE_DEVOPS_FEDERATION_AUDIENCE` (`api://AzureADTokenExchangeUSGov`, `api://AzureADTokenExchangeChina`) |
+| `iat`, `nbf` | now |
+| `exp` | now + 5 minutes; it is exchanged in the same request and never stored |
+| `jti` | random |
+
+**Subject.**
+
+- **Per company.** Not per step as in AWS OIDC, and not per installation: the customer
+  enters it in Entra once, before anything exists in Flow, it must stay the same for the
+  life of the connection, and an app holds at most 20 federated credentials. One credential
+  then serves every organization the app reaches and every Flow project of the company.
+- **From `companies.public_id`**, a uuid column added with this feature: unique,
+  `attr_readonly`, defaulting to `gen_random_uuid()` so existing companies got one in the
+  migration. Not `companies.id`, which is sequential and would tell every customer how many
+  companies the deployment holds, and not the slug or name, which can be edited.
+- **Not a secret.** Flow takes the subject from the company making the request, never from
+  input, so it never signs another company's. Company B entering company A's client id gets
+  a token carrying B's subject, which A's credential refuses.
+
+### 15.3 Token exchange
+
+`AzureDevops::FederatedTokenExchange` posts to
+`<AZURE_DEVOPS_LOGIN_HOST>/<tenant>/oauth2/v2.0/token`:
+
+```
+grant_type=client_credentials
+client_id=<the customer app's Application (client) ID>
+scope=https://app.vssps.visualstudio.com/.default     (AZURE_DEVOPS_RESOURCE; the same resource as 499b84ac-1321-427f-aa17-267ca6975798/.default)
+client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+client_assertion=<the token of §15.2>
+```
+
+The tenant comes from the organization (`TenantDiscovery`, Azure DevOps' `WWW-Authenticate`
+header), never from the user, and it and the client id are checked as GUIDs before anything
+is sent. Entra fetches the discovery document and the JWKS, checks the signature and
+`iss`/`sub`/`aud` against the app's federated credentials, and answers with an app-only
+token for the customer's app (about an hour). `AppTokenService` caches it on the
+installation under the generation `federated:<client_id>`, so a recreated app is never
+served the old app's token; a 401 re-exchanges once, as for the shared app.
+
+The exchange is also the ownership proof: it succeeds only if someone who controls an app
+in the organization's directory trusted exactly this company's subject. `invalid_client`
+and `unauthorized_client` become `FederationRejected`, with a hint for `AADSTS700213`
+(subject), `AADSTS70025` (no federated credential), `AADSTS700016` (app not found) and
+`AADSTS7000112` (app disabled) and a checklist
+otherwise: the fix is the customer's, unlike `CredentialActionRequired`.
+
+### 15.4 Connect flow
+
+1. `FederatedOnboarding#inspect!`: discover the tenant from the organization, exchange a
+   token for the entered client id, list the projects the app can see. Writes nothing. With
+   `project_ids` it also runs `PermissionCheck`.
+2. `FederatedOnboarding#complete!`: exchange a token, require the chosen projects to be
+   visible and the Repos permissions to be granted, all without a database transaction.
+   Then one short transaction binds or rebinds the installation (`credential_kind: federated`,
+   `app_config_key: nil`), records the service principal's `oid` and activates it. A failure
+   at any point leaves nothing behind.
+3. The project connection is then made with `IntegrationService#create_with_installation`
+   exactly as for the shared app. `CredentialProvider`, `Client` and every tool are
+   unchanged: a federated installation still yields a service-principal token.
+
+`client_id` is the one installation field that may change for a federated installation,
+only together with re-verification; moving to a new app keeps just the previously approved
+projects the new app can reach, plus the ones chosen.
+
+Adding a project to an existing connection later (§3.1) widens a federated installation
+the same way, never through `Onboarding`: the edit dialog regenerates the setup script for
+the installation's client id, lists what the app can see with `inspect!`, and calls
+`complete!` for the newly ticked projects (visibility and the Repos permissions, as above)
+before `IntegrationService#update_projects` points the connection at them. Removing a
+project needs nothing federated-specific: its Service Hooks are released with the app's own
+token and its tracker is detached, as for the shared app. The edit dialog states what Flow
+granted only for the shared app; for the customer's app it names the app and leaves its
+permissions to `PermissionCheck`, since Flow granted none of them and stores no report.
+
+### 15.5 Permissions Flow checks
+
+`PermissionCheck` asks Azure what the connected identity can do, by permission evaluation
+(`_apis/permissions`), not by group membership. Bits are never written down: each namespace
+is asked for its own action list (`_apis/securitynamespaces`) and actions are found by name.
+
+| Group | Checks | Blocks a connection |
+|---|---|---|
+| Repos | Read, Contribute, Create branch, Contribute to pull requests | yes, when Azure says no |
+| Boards | View and edit work items (root area path) | no |
+| Pipelines | View builds | no |
+| Service Hooks | View and edit subscriptions | no |
+
+An answer that cannot be obtained is `unknown` and never blocks. `IntegrationService#test`
+repeats the check for a federated connection and reports removed permissions as a warning.
+
+### 15.6 Coexistence with Aixle's app and PAT mode
+
+- **One installation per company, tenant and organization**, as before. `credential_kind`
+  says whose app it runs on: `shared_app` (Aixle's multi-tenant app, `app_config_key`
+  required) or `federated` (the customer's, `app_config_key` empty).
+- **Shared-app onboarding never writes a federated installation.** `Onboarding` refuses it
+  before an administrator token is spent: on `inspect!` with a token and on `complete!` for
+  any project not yet approved, with a message that names *Your own Entra app* instead.
+  Without that, `build_installation` would put the shared app's client id on a federated
+  row and every exchange for that organization would fail. Connecting an already-approved
+  project of a federated organization from the shared-app dialog returns the installation
+  unchanged and the connection runs on the customer's app.
+- **Federated onboarding may move a shared-app installation, one way.** Nothing in Flow
+  deletes an installation, so refusing would leave an organization connected through
+  Aixle's app unable ever to use the customer's own. Connecting it with the customer's app
+  rebinds the same row once that app passes every check: `credential_kind` becomes
+  `federated`, approved projects narrow to those the new app can see plus the ones chosen,
+  and every connection on the row runs as the customer's app from then on. The dialog says
+  so before **Connect** (`moves_from_shared_app`). The model allows only `shared_app` →
+  `federated`. Aixle's service principal stays in the organization until the customer
+  removes it.
+- **PAT mode is untouched.** A PAT connection has no installation, so it coexists with
+  either kind for the same organization.
+- **Other companies** get their own installation for the same organization, signed with
+  their own subject.
+
+### 15.7 Who adds the app to Azure DevOps, and with which groups
+
+A **Project Collection Administrator** of the customer's organization, once: Azure DevOps
+lets nobody else add an identity. Flow does not hold their credential. It generates a shell
+script (`SetupScript`, `az rest` against the same REST endpoints the shared-app onboarding
+uses) that the administrator reads and runs after `az login`, naming the projects; project
+names are arguments, never part of the generated text, and every interpolated value is a
+validated organization name or GUID. Two permission sets:
+
+| | Contributors (default) | Only what Aixle needs |
+|---|---|---|
+| Organization | Basic access level (`express`) | Basic access level |
+| Project membership | the project's **Contributors** group (`projectContributor` entitlement) | none |
+| Project | what Contributors holds | View project-level information (`GENERIC_READ`) |
+| Repos (`repoV2/<project>`) | what Contributors holds | Read, Contribute, Create branch, Contribute to pull requests |
+| Boards (root area path) | what Contributors holds | View and edit work items in this node |
+| Pipelines | what Contributors holds | View builds |
+| Service Hooks (`PublisherSecurity/<project>`), optional | View and edit subscriptions | View and edit subscriptions |
+
+The reduced set grants its permissions to the app's identity directly rather than to a
+group: putting a service principal in a group needs a Graph descriptor that cannot be
+derived without a live organization. Neither set makes the app a Project or Project
+Collection Administrator or gives it bypass policies, force push, policy editing, pipeline
+or release management, service connections, organization-level permissions or any Azure
+RBAC role.
+
+Azure refuses the entitlement POST for an app already in the organization (HTTP 200,
+`isSuccess: false`) and applies none of its project memberships, the case #993 fixed for
+Aixle's app. The Contributors script therefore patches the memberships onto the existing
+entitlement on a second run, and prints the manual step (Project settings → Permissions →
+Contributors) when Azure refuses that too.
+
+### 15.8 Customer setup
+
+The user guide ([azure-devops.md](../user-guide/azure-devops.md), "Or: your own Entra app")
+carries the same steps for the customer.
+
+1. **Register an app** in their Entra directory: single-tenant, no redirect URI, no API
+   permissions, no admin consent, no secret, no certificate.
+2. **Add a federated credential**, scenario *Other issuer*, with the values the connect
+   dialog shows: issuer `https://<DOMAIN>/oidc/azure-devops`, subject
+   `aixle:company:<public_id>`, audience `api://AzureADTokenExchange`.
+3. **Add the app to Azure DevOps**: in the dialog, enter the organization and the app's
+   Application (client) ID, choose a permission set, and give the generated script to a
+   Project Collection Administrator, who runs it once with the project names.
+4. **Verify access and connect**: Flow exchanges a token, lists the projects the app can
+   see, reports its permissions in the chosen ones, and binds the organization.
+
+Revoking is deleting the federated credential or the app, or removing the app from the
+organization.
+
+### 15.9 Known compromises and what the live run showed
+
+Recorded so nobody mistakes them for properties of the design.
+
+1. **Run live on 2026-12-04, except the move from Aixle's app.** The tests still stub every
+   request with payloads we wrote (the failure mode §13 warns about), so a run against a
+   test Entra directory and Azure DevOps organization checked them. It confirmed: Entra
+   accepts an issuer with a path and fetches its keys from `jwks_uri`; the exchange with
+   `api://AzureADTokenExchange`; the app needs no API permission for the Azure DevOps
+   resource (the test app's registration listed none); the `_apis/permissions` and
+   `_apis/securitynamespaces` shapes, the namespace ids and action names, and the area-path
+   root lookup; `serviceprincipalentitlements` for an app with no project entitlement; both
+   setup scripts end to end, including a second run that updates rather than adds; connect,
+   service hooks, clone and push, pull requests, approving more projects in place; and
+   revocation (item 5). Not run: the move from Aixle's app, which needs an organization
+   already connected through the shared app.
+2. **Entra errors.** `AADSTS700213` (subject), `AADSTS70025` (no federated credential),
+   `AADSTS700016` (app not found) and `AADSTS7000112` (app disabled) carry a specific hint.
+   Any other `invalid_client` shows Entra's code and a checklist. `AADSTS70025` was observed
+   live, after the credential was deleted; the others come from documentation.
+3. **The permission check fails open.** `unknown` never blocks, and only a missing Repos
+   permission does. A wrong action name or a changed response shape therefore degrades to
+   "could not be checked" rather than refusing a working connection, at the price of
+   letting a broken one through. The live run confirmed the shapes, so `unknown` on a
+   required Repos check should now at least warn; that is not built yet.
+4. **The setup script differs from the task text.** It uses `az rest`, not `az devops`, and
+   the reduced set is direct grants to the app's identity, not a custom group (§15.7). The
+   project-visibility ACE and the identity descriptor shape are assumptions (the descriptor
+   is the fallback `ServiceHookGrant` already uses). The live run settled the open question:
+   an identity with no project membership lists the project, clones, pushes a branch and
+   opens a pull request on the direct grants alone.
+5. **Revoking is not instant.** Deleting the federated credential does not stop new
+   exchanges at once: in the live run Entra kept issuing tokens for about ten minutes after
+   the deletion, then refused with `AADSTS70025`. An access token already issued (about an
+   hour) keeps working until it expires, and Flow cannot recall it, so the worst case is
+   about seventy minutes. The connection shows red on the next rejected call or test.
+6. **The issuer follows `DOMAIN`.** Changing it breaks every federated connection, and every
+   AWS OIDC provider, at once; each customer has to edit their credential.
+7. **Entra's key cache is not measured.** A key is published a day before it signs, which is
+   ample if Entra refetches the JWKS on an unknown `kid`, as AWS STS does.
+8. **Self-hosted needs a public HTTPS address.** A deployment Entra cannot reach does not
+   offer the option, and nothing publishes the documents elsewhere.
+9. **The administrator PAT, PAT mode and Sign in with Microsoft are unchanged.** Nothing was
+   retired.
+10. **Visibility is not access.** By default any organization member sees every project, so
+    the app may list projects it was never granted. Only the permission check tells them
+    apart, and only for the projects chosen (a handful of requests each).
+11. **Federation is per company.** One credential serves every organization an app reaches,
+    and every project of the company can use an approved installation, as with the shared
+    app.
+12. **Moving to the customer's app is one way** inside Flow (§15.6).

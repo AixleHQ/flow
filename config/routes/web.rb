@@ -11,6 +11,14 @@ mount ActionCable.server => "/cable"
 # rather than a user session — see CloudAuth::SessionKey.
 post "/cloud/aws/credentials", to: "cloud_credentials#create"
 
+# The OpenID Connect issuer customer-owned Entra apps trust for Azure DevOps
+# (docs/design/azure-devops-integration.md §15.1), fetched by Entra without credentials.
+# Drawn before the AWS routes below, which would otherwise take `azure-devops` for an
+# issuer key and answer 404.
+get "/oidc/azure-devops/.well-known/openid-configuration", to: "azure_devops/issuer#discovery", format: false,
+                                                           as: :azure_devops_oidc_discovery
+get "/oidc/azure-devops/jwks", to: "azure_devops/issuer#jwks", format: false, as: :azure_devops_oidc_jwks
+
 # The OpenID Connect issuer of each AWS OIDC integration (docs/design/aws-oidc-integration.md §5.1),
 # fetched by AWS STS without credentials.
 get "/oidc/:issuer_key/.well-known/openid-configuration", to: "aws_oidc/issuer#discovery", format: false,
@@ -761,6 +769,11 @@ scope module: :web, defaults: { format: :html } do
             post :azure_devops_connect
             # "Sign in with Microsoft" instead of an administrator PAT.
             get :azure_devops_sign_in
+            # The customer's own Entra app (workload identity federation): no
+            # administrator credential, the token exchange is the proof.
+            post :azure_devops_federated_inspect
+            post :azure_devops_federated_connect
+            post :azure_devops_federated_script
             # Jira: the OAuth app redirect, and the service-account check
             # that lists what a credential can see before it is saved.
             get :jira_oauth_start
@@ -780,6 +793,8 @@ scope module: :web, defaults: { format: :html } do
           end
           member do
             post :test_connection
+            # Azure DevOps: the projects a connection's edit dialog offers.
+            get :azure_devops_projects
             get :teams_package
             post :teams_link
             get :jira_projects

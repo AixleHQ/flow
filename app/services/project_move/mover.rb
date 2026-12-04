@@ -112,9 +112,10 @@ module ProjectMove
       Integration.where(id: preflight.deactivated_integrations.map(&:first).map(&:id))
                  .update_all(status: "inactive", updated_at: Time.current)
       preflight.deactivated_integrations.each { |integration, _| integration.release_chat_workspace! }
-      # A channel is connected to the old company, not to the project, and so is
-      # every code asked for to connect one.
+      # A company-wide channel stays with the old company; a channel bound to the
+      # project leaves with it, as does every code asked for to connect one.
       TriggerBinding.release_chat_channels!(TriggerBinding.where(project_id: @project.id))
+      ChatChannelConnection.where(project_id: @project.id).delete_all
       ChatConnectCode.where(project_id: @project.id).delete_all
     end
 

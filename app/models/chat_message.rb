@@ -26,12 +26,18 @@ class ChatMessage < ApplicationRecord
                                       "workflow_run_id = COALESCE(chat_messages.workflow_run_id, EXCLUDED.workflow_run_id)"))
   end
 
-  # In a channel only one company has connected, every bot message there is
-  # that company's. Where several have, it must have been posted for this one.
-  def self.foreign?(conversation:, message_id:, company_id:)
-    return false if conversation.nil? || conversation.chat_channel_connections.count < 2
+  # A bot message is ours to change when we posted it: a row records it for our
+  # company and either the whole company (no project) or this very project, so
+  # one project's run cannot edit another project's message in a shared channel.
+  # An un-ledgered message is foreign only where several companies share the
+  # channel; where one company has, every bot message there is that company's.
+  def self.foreign?(conversation:, message_id:, company_id:, project_id: nil)
+    return false if conversation.nil?
 
-    !exists?(chat_conversation: conversation, message_id: message_id.to_s, company_id: company_id)
+    row = find_by(chat_conversation: conversation, message_id: message_id.to_s)
+    return !(row.company_id == company_id && (row.project_id.nil? || row.project_id == project_id)) if row
+
+    conversation.chat_channel_connections.count >= 2
   end
 
   # Takes the decision on one button block for this click, unless another click

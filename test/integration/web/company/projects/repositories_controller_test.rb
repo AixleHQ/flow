@@ -168,6 +168,20 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
     assert_match(/no such resource/, Array(session["inertia_errors"][:full_name]).to_sentence)
   end
 
+  test "the Azure picker names each repository after itself and its project" do
+    with_azure_devops_enabled
+    integration = create(:integration, :azure_devops, :active, company: @company, project: @project)
+    stub_azure_devops!(integration: integration)
+
+    get company_project_repositories_path(@project, integration_id: integration.id),
+        headers: { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Projects/Repositories/RepositoriesPage",
+                   "X-Inertia-Partial-Data" => "availableRepos" }
+
+    repo = response.parsed_body.dig("props", "availableRepos").sole
+    assert_equal [ "azure_devops:contoso/Customer Platform/api", "api (Customer Platform)" ],
+                 repo.values_at("fullName", "displayName")
+  end
+
   test "the Bitbucket picker carries each repository's UUID" do
     with_bitbucket_settings
     stub_bitbucket!
@@ -177,7 +191,8 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
         headers: { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Projects/Repositories/RepositoriesPage",
                    "X-Inertia-Partial-Data" => "availableRepos" }
 
-    assert_equal [ { "fullName" => "acme/api", "defaultBranch" => "main", "externalId" => FakeBitbucket::Api::REPOSITORY_UUID } ],
+    assert_equal [ { "fullName" => "acme/api", "displayName" => "acme/api", "defaultBranch" => "main",
+                     "externalId" => FakeBitbucket::Api::REPOSITORY_UUID } ],
                  response.parsed_body.dig("props", "availableRepos")
   end
 

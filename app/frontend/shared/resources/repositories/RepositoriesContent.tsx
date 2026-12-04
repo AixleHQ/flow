@@ -61,7 +61,7 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
 
     if (search.trim()) {
       const q = search.toLowerCase();
-      result = result.filter((r) => r.fullName.toLowerCase().includes(q));
+      result = result.filter((r) => r.fullName.toLowerCase().includes(q) || r.displayName.toLowerCase().includes(q));
     }
 
     if (scopeFilter !== 'all') {
@@ -85,7 +85,7 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
       title: 'Remove Repository',
       children: (
         <Text size="sm">
-          Remove <b>{repo.fullName}</b> from this {isProjectContext ? 'project' : 'company'}? Agent sessions will no
+          Remove <b>{repo.displayName}</b> from this {isProjectContext ? 'project' : 'company'}? Agent sessions will no
           longer have access to this repository.
         </Text>
       ),
@@ -210,7 +210,7 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
                         <Box style={{ minWidth: 0 }}>
                           <Group gap={6} wrap="nowrap">
                             <Text fz={14} fw={500} c="var(--app-text-primary)" truncate>
-                              {repo.fullName}
+                              {repo.displayName}
                             </Text>
                             <Badge size="xs" variant="light" leftSection={<IconGitBranch size={10} />}>
                               {repo.sourceBranch}

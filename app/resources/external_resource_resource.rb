@@ -5,9 +5,10 @@ class ExternalResourceResource < ApplicationResource
   typelize id: "number", url: "string | null", key: "string | null"
   attributes :id, :url, :key
 
+  # Stored as the repository's `full_name` when the link was made; shown as its display name.
   typelize "string | null"
   attribute :repository do |link|
-    link.data["repository"]
+    Repository.display_name(link.data["repository"])
   end
 
   typelize "string | null"

@@ -4,9 +4,10 @@ This page is about the Microsoft Teams chat app. Teams of project members that
 share runs between their agent subscriptions are
 [Project teams](/docs/project-teams).
 
-Microsoft Teams connects for the whole **company** or for **one project**. A
-company-wide connection serves every project in the company; a project
-connection serves that project alone. From then on:
+Microsoft Teams connects for the whole **company** or for **one or more of its
+projects**. A company-wide connection serves every project in the company; a
+project connection serves that project alone, with its own channels. From then
+on:
 
 - people start workflows by mentioning the app in a connected channel or group
   chat (a **Chat message** trigger), or start one themselves with **Run
@@ -51,14 +52,17 @@ to it, and its agents edit and delete only the app's messages posted for it.
 
 ### One project or the whole company
 
-A company connects each organization once, either for the whole company or for
-one project. A project connection is invisible to the company's other projects:
+A company connects each organization for the whole company, or for any number of
+its projects. A project connection is invisible to the company's other projects:
 their triggers, channel lists, agents, help and **Run workflow** list never see
-it. A company admin can share it with every project with the **Share with the
-whole company** button on its row; channels and triggers stay as they are. A
-company-wide connection is never narrowed: remove it and connect again for one
-project. Moving a project to another company switches its project connection
-off.
+it, and a channel connected through a project connection belongs to that project.
+The same organization can be connected for several projects without a fresh
+Microsoft 365 admin approval — a second project reuses the tenant the company
+already approved. A company admin can also connect it for the whole company,
+which serves every project that has no connection of its own and can sit
+alongside project connections. A company-wide connection is never narrowed: to
+scope a project, connect again for that project. Moving a project to another
+company switches its project connection off.
 
 ### File access
 
@@ -122,8 +126,10 @@ someone who is in it.
    rest of the line the dialog shows: `connect aixle-7F3K9QXM`. A mention typed
    as plain text does not reach the app.
 4. The app answers in the thread, for everyone there to see, which company the
-   conversation is now connected to and, for a trigger, what starts it there. It
-   names no person and no project. The dialog in Flow shows it as connected.
+   conversation is now connected to (or, through a project's own connection, that
+   it serves one project of that company) and, for a trigger, what starts it
+   there. It names no person and no project. The dialog in Flow shows it as
+   connected.
 
 A code works once, for ten minutes, and only in the conversation it names:
 posted anywhere else it connects nothing, and still works where it belongs.
@@ -257,8 +263,8 @@ starts themselves with **Run workflow** or `/run` belongs to them instead.
 
 | Tool | What it does |
 | --- | --- |
-| `chat_post_message` | Sends Markdown `text`, an `adaptive_card`, files, or a mix. Returns the message id. `new_thread: true` starts a new thread in the channel. |
-| `chat_read_thread` | Reads the latest messages of a channel thread or a group chat, oldest first. In a 1:1 chat Teams gives apps no history, so it returns the message that started the run. |
+| `chat_post_message` | Sends Markdown `text`, an `adaptive_card`, files, or a mix, and can mention people so Teams notifies them. Returns the message id. `new_thread: true` starts a new thread in the channel. |
+| `chat_read_thread` | Reads the latest messages of a channel thread or a group chat, oldest first. Each message has its author's name (`from`) and Microsoft Entra object id (`user_id`). In a 1:1 chat Teams gives apps no history, so it returns the message that started the run. |
 | `chat_update_message` | Replaces a message the app posted. |
 | `chat_delete_message` | Deletes a message the app posted. |
 
@@ -274,6 +280,13 @@ id. The tools refuse one that is not connected, and list the ones that are.
 - **Adaptive Cards** up to version 1.5. Cards with `Action.Submit` or
   `Action.Execute` are refused, because nothing receives their clicks yet;
   `Action.OpenUrl` works.
+- **Mentions.** `mentions` takes up to 20 `user_id`s from `chat_read_thread`,
+  and `mention_thread_starter: true` adds whoever wrote the thread's first
+  message (in a group chat, the person whose message started the run). They are
+  named at the start of the message, and Teams notifies them. Only people in
+  the conversation can be mentioned, for a channel the members of its team: for
+  anyone else the tool posts nothing and says who. In a run started from Teams
+  the agent is also given the sender's id.
 - **Throttling.** When Teams throttles the app, the tool returns `rate_limited`
   with when to retry, rather than waiting.
 

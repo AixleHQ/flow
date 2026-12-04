@@ -53,9 +53,10 @@ module Chat
                  .with_state(:active).order(:name)
     end
 
-    # The install of the workspace that belongs to `project`'s company.
+    # The install of the workspace that serves `project`: its own, or the
+    # company-wide one, preferring the project's own (Chat::ActionRouter#install_for).
     def install_for(integration, project)
-      integration.chat_peers.find_by(company_id: project.company_id) || integration
+      integration.chat_peers.active.merge(Integration.visible_for_project(project)).order(:project_id, :id).first || integration
     end
 
     def unattended?(workflow) = workflow.visible_steps.all?(&:allow_non_interactive)

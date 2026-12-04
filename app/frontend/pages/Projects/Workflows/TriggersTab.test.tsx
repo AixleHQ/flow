@@ -639,7 +639,7 @@ describe('Projects/Workflows/TriggersTab', () => {
       .mockImplementation((_input, init) =>
         Promise.resolve(
           init?.method === 'PATCH'
-            ? json({ errors: ['Chat channel is not connected to this company'] }, 422)
+            ? json({ errors: ['Chat channel is not connected to this project'] }, 422)
             : json({ triggers: [slackTrigger({ id: 2, enabled: false })] }),
         ),
       );
@@ -649,7 +649,7 @@ describe('Projects/Workflows/TriggersTab', () => {
 
     await userEvent.click(screen.getByRole('switch'));
 
-    expect(await screen.findByText('Chat channel is not connected to this company')).toBeInTheDocument();
+    expect(await screen.findByText('Chat channel is not connected to this project')).toBeInTheDocument();
     expect(callBody(fetchSpy, 'PATCH')).toEqual({ trigger: { enabled: true } });
     expect(screen.getByRole('switch')).not.toBeChecked();
   });

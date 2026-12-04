@@ -66,7 +66,9 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 import { AtlassianConnectModal, type AtlassianConnectionState } from './AtlassianConnectModal';
 import { awsOidcSummary, confirmAwsOidcDisconnect, connectAwsOidc, type AwsOidcProps } from './awsOidcActions';
 import { AwsOidcDialog } from './AwsOidcDialog';
+import { AzureDevopsConnectionModal } from './AzureDevopsConnectionModal';
 import { AzureDevopsConnectModal, type AzureDevopsProps, type AzureSignIn } from './AzureDevopsConnectModal';
+import { type AzureConnectionGrant, azureCapabilitySummary } from './azureDevopsShared';
 import { BitbucketConnectModal, type BitbucketProps } from './BitbucketConnectModal';
 import { ChatConnectModal, type ChatProvider, type ChatScope } from './ChatConnectModal';
 import { GithubConnectModal, type GithubProps } from './GithubConnectModal';
@@ -103,6 +105,8 @@ export interface SlackProps {
 export interface TeamsProps {
   /** False on a deployment with no Teams bot (no bot app, credential or home tenant configured). */
   enabled: boolean;
+  /** The Microsoft 365 organization the company already approved; null until it has approved exactly one. */
+  approvedOrganization: string | null;
 }
 
 interface IntegrationsContentProps {
@@ -189,6 +193,14 @@ const atlassianConnectionState = (integrations: Integration[], provider: string)
   return own.some((integration) => integration.status === 'active') ? 'connected' : 'attention';
 };
 
+const azureIdentityLabel = (integration: Integration, grant: AzureConnectionGrant | undefined) => {
+  if (integration.azureAuthMode === 'pat') return `as ${integration.connectedBy.name} (token)`;
+  if (grant?.credentialKind === 'federated') {
+    return `as your own Entra app${grant.clientId ? ` (${grant.clientId.slice(0, 8)}…)` : ''}`;
+  }
+  return `as ${integration.azureIdentity ?? 'the Aixle application'} (service principal)`;
+};
+
 export const IntegrationsContent = ({
   integrations,
   basePath,
@@ -212,24 +224,31 @@ export const IntegrationsContent = ({
   const [scopeFilter, setScopeFilter] = useState('all');
   const [connectMenuOpened, setConnectMenuOpened] = useState(false);
 
-  const [azureOpen, setAzureOpen] = useState(false);
-  const [azureSignIn, setAzureSignIn] = useState<AzureSignIn | null>(null);
-  const azureAvailable = !!azureDevops?.enabled;
-
   // Back from "Sign in with Microsoft": the server holds the sign-in, and the
-  // dialog picks up where it left off.
-  useEffect(() => {
+  // dialog picks up where it left off — the connect dialog, or the edit dialog
+  // of the connection that was approving more projects.
+  const [azureReturn] = useState(() => {
     const query = new URLSearchParams(window.location.search);
     const handle = query.get('azure_setup');
     const organization = query.get('azure_organization');
-    if (!handle || !organization) return;
-    setAzureSignIn({ handle, organization });
-    setAzureOpen(true);
-    query.delete('azure_setup');
-    query.delete('azure_organization');
+    if (!handle || !organization) return null;
+    return {
+      signIn: { handle, organization },
+      editing: integrations.find((i) => String(i.id) === query.get('azure_integration')) ?? null,
+    };
+  });
+  const [azureOpen, setAzureOpen] = useState(!!azureReturn && !azureReturn.editing);
+  const [azureSignIn, setAzureSignIn] = useState<AzureSignIn | null>(azureReturn?.signIn ?? null);
+  const [azureEditTarget, setAzureEditTarget] = useState<Integration | null>(azureReturn?.editing ?? null);
+  const azureAvailable = !!azureDevops?.enabled;
+
+  useEffect(() => {
+    if (!azureReturn) return;
+    const query = new URLSearchParams(window.location.search);
+    ['azure_setup', 'azure_organization', 'azure_integration'].forEach((key) => query.delete(key));
     const rest = query.toString();
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
-  }, []);
+  }, [azureReturn]);
 
   const [githubOpen, setGithubOpen] = useState(false);
   const [githubProjectsTarget, setGithubProjectsTarget] = useState<Integration | null>(null);
@@ -993,22 +1012,32 @@ export const IntegrationsContent = ({
                               {awsOidcSummary(awsOidc.connection)}
                             </Text>
                           )}
-                          {/* Which Azure project this connection is pinned to, and
-                              WHOSE identity it acts as — a PAT connection acts as
-                              the token's owner, not as the application. */}
+                          {/* Every Azure project the connection covers, WHOSE identity
+                              it acts as — a PAT connection acts as the token's owner,
+                              not as the application — and what agents may do. */}
                           {integration.provider === 'azure_devops' && (
-                            <Text fz={11} c="dimmed" truncate maw={260}>
-                              {integration.azureOrganization ?? '—'}
-                              {integration.azureProjectDisplayNames?.length
-                                ? ` / ${integration.azureProjectDisplayNames.join(', ')}`
-                                : integration.azureProjectName
-                                  ? ` / ${integration.azureProjectName}`
-                                  : ''}
-                              {' · '}
-                              {integration.azureAuthMode === 'pat'
-                                ? `as ${integration.connectedBy.name} (token)`
-                                : `as ${integration.azureIdentity ?? 'the Aixle application'}`}
-                            </Text>
+                            <Stack gap={4} mt={2} maw={420}>
+                              <Text fz={11} c="dimmed">
+                                {integration.azureOrganization ?? '—'}
+                                {' · '}
+                                {azureIdentityLabel(integration, azureDevops?.connections?.[String(integration.id)])}
+                              </Text>
+                              <Group gap={4} aria-label={`Azure projects of ${integration.name}`}>
+                                {(integration.azureProjectDisplayNames.length
+                                  ? integration.azureProjectDisplayNames
+                                  : [integration.azureProjectName ?? '—']
+                                ).map((name) => (
+                                  <Badge key={name} size="xs" variant="light" color="gray" tt="none">
+                                    {name}
+                                  </Badge>
+                                ))}
+                              </Group>
+                              <Text fz={11} c="dimmed">
+                                {integration.azureCapabilities.length
+                                  ? `Agents may ${azureCapabilitySummary(integration.azureCapabilities).join(' · ')}`
+                                  : 'Agents may do nothing through it yet'}
+                              </Text>
+                            </Stack>
                           )}
                           {/* A token connection acts as the person who pasted it,
                               and receives no GitHub webhooks — both are worth
@@ -1406,6 +1435,18 @@ export const IntegrationsContent = ({
                             </ActionIcon>
                           </Tooltip>
                         )}
+                        {integration.provider === 'azure_devops' && azureDevops && canExecute && !readOnly && (
+                          <Tooltip label="Edit connection">
+                            <ActionIcon
+                              aria-label={`Edit connection ${integration.name}`}
+                              variant="subtle"
+                              size="sm"
+                              onClick={() => setAzureEditTarget(integration)}
+                            >
+                              <IconPencil size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                        )}
                         {integration.provider === 'azure_devops' && integration.azureUrl && !readOnly && (
                           <Tooltip label="Open in Azure DevOps">
                             <ActionIcon
@@ -1748,16 +1789,28 @@ export const IntegrationsContent = ({
       )}
 
       {azureDevops && (
-        <AzureDevopsConnectModal
-          opened={azureOpen}
-          onClose={() => {
-            setAzureOpen(false);
-            setAzureSignIn(null);
-          }}
-          signIn={azureSignIn}
-          basePath={basePath}
-          azureDevops={azureDevops}
-        />
+        <>
+          <AzureDevopsConnectModal
+            opened={azureOpen}
+            onClose={() => {
+              setAzureOpen(false);
+              setAzureSignIn(null);
+            }}
+            signIn={azureSignIn}
+            basePath={basePath}
+            azureDevops={azureDevops}
+          />
+          <AzureDevopsConnectionModal
+            integration={azureEditTarget}
+            onClose={() => {
+              setAzureEditTarget(null);
+              setAzureSignIn(null);
+            }}
+            signIn={azureEditTarget ? azureSignIn : null}
+            basePath={basePath}
+            azureDevops={azureDevops}
+          />
+        </>
       )}
 
       <GithubConnectModal
@@ -2018,6 +2071,7 @@ export const IntegrationsContent = ({
       <ChatConnectModal
         provider={chatConnect}
         canManageCompany={!!canManageCompany}
+        teamsApprovedOrganization={teams?.approvedOrganization}
         onClose={() => setChatConnect(null)}
         onConnect={startChatConnection}
       />

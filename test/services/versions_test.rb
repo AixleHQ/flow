@@ -138,7 +138,7 @@ class VersionsTest < ActiveSupport::TestCase
     workflow = create(:workflow, scope: @project)
     trigger = create(:trigger_binding, workflow: workflow, project: @project, enabled: true)
     Versions.archive!(workflow, actor: @actor)
-    Chat::ChannelDisconnect.call(trigger.chat_conversation, company: @project.company)
+    Chat::ChannelDisconnect.call(trigger.chat_conversation, project: @project)
 
     Versions.restore!(workflow, actor: @actor, enable_trigger_ids: [ trigger.id ])
 

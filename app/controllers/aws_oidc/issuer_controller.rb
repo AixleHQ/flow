@@ -13,7 +13,7 @@ class AwsOidc::IssuerController < ActionController::API
 
   def jwks
     expires_in 5.minutes, public: true
-    render json: AwsOidc::SigningKeys.jwks
+    render json: OidcIssuer::SigningKeys.jwks
   end
 
   private

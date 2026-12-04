@@ -49,6 +49,17 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
     assert_equal @company.integrations.find_by!(provider: :teams), Teams::Connection.find_by_token(token)
   end
 
+  test "the page names the Microsoft 365 organization a project joins with no new approval" do
+    with_teams_enabled
+    get company_project_integrations_path(@project)
+    assert_inertia_props { |props| props[:teams].key?(:approvedOrganization) && props[:teams][:approvedOrganization].nil? }
+
+    create(:integration, provider: :teams, company: @company, project: nil, connected_by: @user, status: :active,
+                         settings: { "tenant_id" => SecureRandom.uuid, "tenant_domain" => "contoso.com" })
+    get company_project_integrations_path(@project)
+    assert_inertia_props { |props| props[:teams][:approvedOrganization] == "contoso.com" }
+  end
+
   test "teams_connect keeps a project owner who is not a company admin to their project" do
     with_teams_enabled
     owner = create(:user, :employee, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
@@ -109,6 +120,31 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
 
     get teams_package_company_project_integration_path(@project, github)
     assert_response :not_found
+  end
+
+  test "sharing a project chat install company-wide is refused when a company-wide install already exists" do
+    workspace = ChatWorkspace.create!(provider: "slack", external_id: "TSHARE", name: "Shared")
+    Integration.create!(provider: :slack, company: @company, project: nil, connected_by: @user, status: :active,
+                        name: "Slack", chat_workspace: workspace, settings: { "team_id" => "TSHARE" })
+    project_install = Integration.create!(provider: :slack, company: @company, project: @project, connected_by: @user,
+                                          status: :active, name: "Slack", chat_workspace: workspace,
+                                          settings: { "team_id" => "TSHARE" })
+
+    patch company_project_integration_path(@project, project_install), params: { scope: "company" }
+
+    assert_match(/already serves every project/, flash[:alert])
+    assert_equal @project.id, project_install.reload.project_id
+  end
+
+  test "sharing a project chat install company-wide succeeds when none exists" do
+    workspace = ChatWorkspace.create!(provider: "slack", external_id: "TSOLO", name: "Solo")
+    project_install = Integration.create!(provider: :slack, company: @company, project: @project, connected_by: @user,
+                                          status: :active, name: "Slack", chat_workspace: workspace,
+                                          settings: { "team_id" => "TSOLO" })
+
+    patch company_project_integration_path(@project, project_install), params: { scope: "company" }
+
+    assert_nil project_install.reload.project_id
   end
 
   # A company-wide install serves every project and has no page of its own.

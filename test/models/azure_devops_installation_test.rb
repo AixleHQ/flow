@@ -107,4 +107,54 @@ class AzureDevopsInstallationTest < ActiveSupport::TestCase
     assert_includes installation.errors[:base].to_sentence, "integrations"
     assert AzureDevopsInstallation.exists?(installation.id)
   end
+  test "a federated installation needs no operator app configuration" do
+    installation = build(:azure_devops_installation, :federated, company: @company)
+
+    assert_predicate installation, :valid?
+    assert_predicate installation, :federated?
+    assert_not_predicate build(:azure_devops_installation, company: @company, app_config_key: nil), :valid?
+  end
+
+  test "a federated installation cannot also name an operator app configuration" do
+    installation = build(:azure_devops_installation, :federated, company: @company, app_config_key: "default")
+
+    assert_not_predicate installation, :valid?
+    assert_includes installation.errors[:app_config_key].to_sentence, "must be blank"
+  end
+
+  test "a federated installation can move to a new app, and a shared one cannot" do
+    federated = create(:azure_devops_installation, :federated, company: @company, service_principal_object_id: SecureRandom.uuid)
+    federated.update!(client_id: SecureRandom.uuid, service_principal_object_id: SecureRandom.uuid)
+    assert_predicate federated, :persisted?
+
+    shared = create(:azure_devops_installation, company: @company)
+    shared.client_id = SecureRandom.uuid
+
+    refute_predicate shared, :valid?
+    assert_includes shared.errors[:client_id].to_sentence, "cannot change"
+  end
+
+  test "the object id of a federated app is only rewritten together with its client id" do
+    federated = create(:azure_devops_installation, :federated, company: @company, service_principal_object_id: SecureRandom.uuid)
+    federated.service_principal_object_id = SecureRandom.uuid
+
+    refute_predicate federated, :valid?
+  end
+
+  test "an installation may move from Aixle's app to the customer's own, and never back" do
+    installation = create(:azure_devops_installation, company: @company, service_principal_object_id: SecureRandom.uuid)
+    installation.update!(credential_kind: :federated, app_config_key: nil, client_id: SecureRandom.uuid,
+                         service_principal_object_id: SecureRandom.uuid)
+
+    installation.assign_attributes(credential_kind: :shared_app, app_config_key: "default")
+
+    refute_predicate installation, :valid?
+    assert_includes installation.errors[:credential_kind].to_sentence, "can only change"
+  end
+
+  test "names the company in the subject the customer must trust" do
+    installation = create(:azure_devops_installation, :federated, company: @company)
+
+    assert_equal "aixle:company:#{@company.public_id}", installation.federated_subject
+  end
 end

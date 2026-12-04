@@ -448,7 +448,7 @@ class TriggerBindingTest < ActiveSupport::TestCase
 
     binding.chat_conversation = connect_chat_channel(company: create(:company), external_id: "C0FOREIGN1")
     assert_not binding.valid?
-    assert_includes binding.errors.full_messages, "Chat channel is not connected to this company"
+    assert_includes binding.errors.full_messages, "Chat channel is not connected to this project"
 
     binding.chat_conversation = connect_chat_channel(company: @company, provider: "teams")
     assert_not binding.valid?
