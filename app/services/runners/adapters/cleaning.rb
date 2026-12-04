@@ -78,6 +78,7 @@ module Runners
         Infrastructure::Store::Transactions.none_open!("#{self.class.name}#settle_abandoned!")
         sent = nil
         outcome = RunnerEnvironment.transaction do
+          lock_runner_for_settlement(environment_id)
           environment = RunnerEnvironment.held_by_abandoned_session.lock.find_by(id: environment_id)
           next :untouched if environment.nil?
 
@@ -94,6 +95,17 @@ module Runners
 
       private
 
+      # Taken before the environment's row lock in a settlement, for a type whose freeing
+      # reads something the environment's runner owns. The runner's lock comes first in
+      # every lock order (Locks). `manual` takes nothing.
+      def lock_runner_for_settlement(_environment_id) = nil
+
+      # Gives back an environment whose reset completed. The including adapter may decide
+      # otherwise under the locks the settlement holds; `manual` always frees it.
+      def free_cleaned!(environment, session)
+        Infrastructure::Store::Environments.free!(environment, session)
+      end
+
       # One op of the session's cleanup on the environment it holds, with its own
       # lifecycle deadline.
       def lifecycle_op(environment, session, context, op, payload)
@@ -105,7 +117,7 @@ module Runners
       # caller's transaction.
       def settle_by(environment, session, operation)
         if operation&.completed?
-          Infrastructure::Store::Environments.free!(environment, session)
+          free_cleaned!(environment, session)
           [ :released, nil ]
         elsif operation&.failed?
           fail!(environment, "#{environment.label} failed to reset after stale session #{session.id}: " \

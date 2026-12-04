@@ -107,6 +107,37 @@ class Runners::Adapters::CoderWarmTest < ActiveSupport::TestCase
     assert_equal "tearing_down", @environment.reload.state
   end
 
+  test "a policy change committed while the cleaning runs retires the environment instead of freeing it" do
+    @adapter.expects(:clean!).with do
+      @runner.reuse_policy = "reset"
+      assert Runners::Core::Management.save(@runner)
+      true
+    end.returns(:cleaned)
+
+    release
+
+    assert_equal "tearing_down", @environment.state
+  end
+
+  test "an unchanged policy at the end of the cleaning frees the environment" do
+    @adapter.expects(:clean!).returns(:cleaned)
+
+    release
+
+    assert_warm
+  end
+
+  test "an abandoned session's environment is retired when the runner stopped being warm during the settlement" do
+    @session.update_columns(state: "finished")
+    TerminalSession.stubs(:cleanup_abandoned).returns(TerminalSession.where(id: @session.id))
+    assert_equal :reset_sent, @adapter.settle_abandoned!(@environment.id)
+
+    Runner.stubs(:reuse_policy_of).returns("reset", "fresh")
+    assert_equal :released, @adapter.settle_abandoned!(@environment.id)
+
+    assert_equal "tearing_down", @environment.reload.state
+  end
+
   test "a changed policy moves the idle environments that no session holds to teardown, and leaves the busy one" do
     idle = create(:runner_environment, :allocated, runner: @runner, state: "idle", last_heartbeat_at: Time.current)
     other_runner_idle = create(:runner_environment, :allocated, state: "idle", last_heartbeat_at: Time.current)

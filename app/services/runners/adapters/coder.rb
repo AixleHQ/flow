@@ -140,8 +140,9 @@ module Runners
       # - a machine that is not heard: there is nothing to clean on a stopped or lost
       #   workspace, so the environment is retired;
       # - `reuse` and `reset`: cleaned (Cleaning#clean!), then idle with no hold, its
-      #   workspace and Coder hold kept. A cleaning that fails retires the environment:
-      #   the workspace is deleted and the next session builds a new one.
+      #   workspace and Coder hold kept, unless the runner's policy changed while it was
+      #   cleaned: then it is retired (§18.5). A cleaning that fails retires the
+      #   environment: the workspace is deleted and the next session builds a new one.
       #
       # The caller runs the teardown of an environment this left `tearing_down`.
       def release!(environment, session, context)
@@ -155,7 +156,7 @@ module Runners
         end
 
         case (cleaned = clean!(environment, session, context, policy: policy))
-        when :cleaned then environments.free!(environment, session)
+        when :cleaned then free_under_policy!(environment, session) { |current| current.to_s == policy.to_s }
         else fail!(environment, cleaned.fetch(:failed), holder: session)
         end
       end
@@ -203,6 +204,45 @@ module Runners
       end
 
       private
+
+      # The runner's lock is taken before the environment's, as everywhere else, so the
+      # save of a policy change either commits before the settlement reads the policy, or
+      # waits for it and then moves the environment it freed to teardown.
+      def lock_runner_for_settlement(environment_id)
+        runner_id = RunnerEnvironment.where(id: environment_id).pick(:runner_id)
+        Infrastructure::Store::Locks.runner_shared!(runner_id) if runner_id
+      end
+
+      # An abandoned session's reset completed, which is the cleaning of either warm
+      # policy. Only a runner that is no longer warm retires the environment instead.
+      # Runs under the runner's lock and the environment's row lock (settle_abandoned_by_reset!).
+      def free_cleaned!(environment, session)
+        current = Runner.reuse_policy_of(environment.runner_id)
+        return super if Runner.warm_policy?(current)
+
+        retire_stale!(environment, session)
+      end
+
+      # Frees the environment the session holds when the runner's policy, read now under
+      # the runner's lock, is one the block accepts (the policy the cleaning ran under);
+      # else the cleaning is stale and the environment begins its teardown. No IO is done
+      # under the locks.
+      def free_under_policy!(environment, session)
+        RunnerEnvironment.transaction do
+          Infrastructure::Store::Locks.runner_shared!(environment.runner_id)
+          if yield(Runner.reuse_policy_of(environment.runner_id))
+            environments.free!(environment, session)
+          else
+            retire_stale!(environment, session)
+          end
+        end
+      end
+
+      def retire_stale!(environment, session)
+        environments.locked(environment, holder: session) do |locked|
+          environments.apply!(locked, :begin_teardown, reason: "The runner's reuse policy changed while it was cleaned") if locked.may_begin_teardown?
+        end
+      end
 
       def workspaces_for(environment)
         @workspaces.call(environment.runner.integration)
