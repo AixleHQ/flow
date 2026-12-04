@@ -1402,12 +1402,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
     t.string "name", null: false
     t.bigint "owner_id", null: false
     t.string "preferred_artifacts_language", default: "en"
-    t.string "queue_order", default: "arrival", null: false
     t.jsonb "settings", default: {}, null: false
     t.string "slug", null: false
     t.string "state", null: false
     t.datetime "updated_at", null: false
     t.string "worker_priority", default: "normal", null: false
+    t.string "queue_order", default: "arrival", null: false
     t.index ["company_id", "name"], name: "index_projects_on_company_id_and_name", unique: true
     t.index ["company_id", "slug"], name: "index_projects_on_company_id_and_slug", unique: true
     t.index ["company_id"], name: "index_projects_on_company_id"
@@ -1630,11 +1630,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
     t.text "last_error"
     t.integer "launch_attempts", default: 0, null: false
     t.string "launch_state", default: "pending", null: false
-    t.integer "order_bucket", limit: 2, default: 0, null: false
-    t.bigint "order_key", default: 0, null: false
     t.string "permit_token"
     t.jsonb "phase_state", default: {}, null: false
-    t.integer "queue_class", limit: 2, default: 2, null: false
     t.datetime "released_at"
     t.string "runtime_id"
     t.string "runtime_kind"
@@ -1643,6 +1640,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
     t.bigint "terminal_session_id", null: false
     t.datetime "updated_at", null: false
     t.string "wait_reason", default: "concurrency_limit"
+    t.integer "queue_class", limit: 2, default: 2, null: false
+    t.integer "order_bucket", limit: 2, default: 0, null: false
+    t.bigint "order_key", default: 0, null: false
     t.index ["permit_token"], name: "index_session_admissions_on_permit_token", unique: true
     t.index ["released_at"], name: "index_session_admissions_on_released_at"
     t.index ["runtime_id"], name: "index_session_admissions_on_runner_runtime_id", where: "((runtime_kind)::text = 'ContainerRuntime::RunnerRuntime'::text)"
