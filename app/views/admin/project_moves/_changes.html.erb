@@ -93,9 +93,13 @@
 <% if report["dropped_reservation"] %>
   <section class="move-section move-section--warning">
     <h2><%= verb.call("Session reservation to drop", "Session reservation dropped") %></h2>
+    <% dropped = report["dropped_reservation"] %>
     <p>
-      The project reserved <%= report["dropped_reservation"]["max_sessions"] %> concurrent sessions, more than
+      The project reserved <%= dropped["guaranteed_sessions"] || dropped["max_sessions"] %> concurrent sessions, more than
       <%= target %> has left to allocate.
+      <% if dropped.key?("guaranteed_sessions") && dropped["max_sessions"] %>
+        Its maximum of <%= dropped["max_sessions"] %> at once stays.
+      <% end %>
     </p>
   </section>
 <% end %>

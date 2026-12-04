@@ -43,6 +43,47 @@ describe('Company settings page', () => {
     expect(screen.getByText(/Reserved: Gateway 6/)).toBeInTheDocument();
   });
 
+  it('speaks of guarantees where a project’s guarantee and its max are set apart', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: {
+        company,
+        capacity: {
+          ...capacity,
+          split: true,
+          canManage: false,
+          allocations: [{ name: 'Gateway', guaranteedSessions: 6, maxSessions: null }],
+        },
+        canManage: true,
+      },
+    });
+
+    expect(screen.getByText(/6 of 20 is guaranteed to projects, leaving 14/)).toBeInTheDocument();
+    expect(screen.getByText(/Guaranteed: Gateway 6/)).toBeInTheDocument();
+  });
+
+  it('says the reservations are paused when they add up to more than the company may run', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: {
+        company,
+        capacity: {
+          ...capacity,
+          maxSessions: 4,
+          reserved: 6,
+          available: 0,
+          reservationsPaused: true,
+          effectiveLimit: 4,
+        },
+        canManage: true,
+      },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Projects reserve 6 workers, more than the company’s 4 workers',
+    );
+    expect(screen.queryByText(/is reserved by projects, leaving/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Reserved: Gateway 6/)).toBeInTheDocument();
+  });
+
   it('lets a self-hosted admin change the limit without asking', async () => {
     const patch = vi.spyOn(router, 'patch').mockImplementation(() => undefined);
     renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });

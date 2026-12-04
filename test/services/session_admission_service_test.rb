@@ -272,9 +272,7 @@ class SessionAdmissionServiceTest < ActiveSupport::TestCase
 
   # A reservation is validated against its company when it is saved, but the
   # company may be lowered underneath it afterwards — a downgrade must not be
-  # blocked by how the customer divided their capacity. The company then wins: a
-  # reservation is honoured only as far as it fits, rather than the company limit
-  # quietly becoming advisory. QueueHealthCheck reports the state.
+  # blocked by how the customer divided their capacity. The company still wins.
   test "a company lowered below its reservations still bounds its projects" do
     with_company_limit(@company, 5, project: 10)
     SessionConcurrencyLimit.set!(scope: @project, max_sessions: 4)
@@ -282,6 +280,44 @@ class SessionAdmissionServiceTest < ActiveSupport::TestCase
     4.times { enqueue }
 
     assert_equal 3, SessionAdmissionService.drain!.size, "the company limit is never advisory"
+  end
+
+  # The #380 scenario: honouring a reservation larger than the company would
+  # leave every project without one with nothing, for good and without a word.
+  test "reservations that no longer fit are paused, so a project without one still runs" do
+    with_company_limit(@company, 8, project: 10)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+    newcomer = create(:project, owner: @user, company: @company)
+    3.times { enqueue }
+    theirs = 2.times.map { enqueue(project: newcomer) }
+
+    granted = SessionAdmissionService.drain!
+
+    assert_equal 4, granted.size, "every project shares the company's 4"
+    assert_includes granted, theirs.first.id, "the project without a reservation is no longer shut out"
+  end
+
+  test "a paused reservation is still a cap on its own project" do
+    with_company_limit(@company, 6, project: 10)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 2)
+    other = create(:project, owner: @user, company: @company)
+    SessionConcurrencyLimit.set!(scope: other, max_sessions: 4)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 5)
+    4.times { enqueue }
+
+    assert_equal 2, SessionAdmissionService.drain!.size, "2 reserved, paused, still caps the project at 2"
+  end
+
+  test "raising the company back over its reservations honours them again" do
+    with_company_limit(@company, 4, project: 10)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 3)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 2)
+    other = create(:project, owner: @user, company: @company)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+    3.times { enqueue(project: other) }
+
+    assert_equal 1, SessionAdmissionService.drain!.size, "4 less the 3 reserved again leaves 1 to share"
   end
 
   test "the company limit stops a project short of its own limit" do

@@ -22,91 +22,129 @@ both immediately.
 **Not queued:** tool executions. Running a tool on its own is not a session and
 takes no worker.
 
-## The two numbers
+## The numbers
 
 | | set by | what it means |
 |---|---|---|
 | **Workers** | an administrator, on **Settings → General** | how many sessions all of the company's projects may run at once |
-| **Reserved workers** | an administrator, in the project's **Settings** | how many of those workers belong to this one project |
+| **Guaranteed workers** | an administrator, in the project's **Settings** | how many of those workers are kept for this one project |
+| **Max at once** | an administrator, in the project's **Settings** | the most this project runs at once |
 
-### Projects with no reservation
+A project can have either, both or neither. This is how it works on
+flow.aixle.com. A self-hosted or AWS Marketplace installation has one number per
+project instead, described [below](#outside-the-hosted-product-reserved-workers).
 
-They share every worker no project has reserved. A worker that frees up goes to
+### Projects with nothing set
+
+They share every worker no project is guaranteed. A worker that frees up goes to
 the session that has waited longest, whichever of these projects it belongs to.
+Each of them can use every worker the company has.
 
-Each of them runs at most **4** sessions at once, however many workers the
-company has (the deployment can change that default). A company whose work all
-sits in one project should reserve workers for it, or the rest can never be
-used.
+### Guaranteed workers
 
-### A project with reserved workers
-
-Its reserved workers are its own. It can always run that many sessions, because
+They are kept for the project. It can always run that many sessions, because
 nothing else may occupy them, even while the project sits idle.
 
-The number is also the project's maximum. A project with 3 reserved runs 3 at
-most, even when the shared workers are free.
+Above its guarantee the project shares the other workers like any project, up to
+its maximum. A project guaranteed 2 can run 5 at once while the shared workers
+are free, and still has its 2 when they are not.
 
-**Clearing the field** gives the reservation back: the project returns to the
-shared workers, up to 4 at a time.
+### Max at once
+
+The most the project runs at once, even when workers are free. It takes nothing
+from the other projects: it only stops this one from filling the company. Left
+empty, the project can use every worker the company has.
+
+### Numbers set before the two were separate
+
+A project's number from before became both: guaranteed workers and its maximum,
+the same value, so it works as it did. Its settings say so. If the project only
+needed to run more at once, clear **Guaranteed workers** and keep the maximum.
+
+### Outside the hosted product: reserved workers
+
+A self-hosted or AWS Marketplace installation has one number per project,
+**Reserved workers**. It is both a guarantee and the project's maximum: a
+project with 3 reserved can always run 3 and runs 3 at most, even when the
+shared workers are free. **Clearing the field** gives the reservation back.
+
+A project with no reservation runs at most **4** sessions at once, however many
+workers the company has (the deployment can change that default). A company
+whose work all sits in one project should reserve workers for it, or the rest
+can never be used.
 
 ## Prioritising projects
 
 Flow does not rank projects against each other, and a session cannot jump the
-queue. You set priority through capacity instead: reserve workers for the
+queue. You set priority through capacity instead: guarantee workers to the
 projects that must never wait, and let the rest share what is left.
 
 Ten workers across eight projects, two of which must never wait:
 
 ```
 workers                     10
-  reserved   SDLC         4   ← SDLC can always run 4
+  guaranteed SDLC         4   ← SDLC can always run 4
              Support      2   ← Support can always run 2
-  shared                  4   ← the other six projects share these
+  shared                  4   ← every project shares these
 ```
 
 SDLC and Support never wait behind Marketing, and a busy week in Marketing never
 slows them down. Marketing, Operations, Accounting and the other projects take
-turns on the shared 4, longest-waiting session first.
+turns on the shared 4, longest-waiting session first. When SDLC has more work
+than its 4, it takes its turn on the shared 4 too.
 
 What this costs you:
 
-- **A reserved worker sits idle when its project does.** Nobody else may borrow
-  it, and you pay for it either way.
-- **A reserved project cannot burst.** In the example, SDLC runs 4 at most, even
-  when nobody is using the shared 4.
+- **A guaranteed worker sits idle when its project does.** Nobody else may
+  borrow it, and you pay for it either way.
 - **The shared workers are first come, first served.** None of the projects
   sharing them goes ahead of another.
+- **Outside the hosted product, a reserved project cannot burst.** In the
+  example, SDLC would run 4 at most, even when nobody is using the shared 4.
 
 A board task's **priority** does not change where its session sits in the
 queue.
 
 ## The budget rule
 
-Reservations come out of the company's workers, so together they can never
+Guarantees come out of the company's workers, so together they can never
 exceed it. Saving a number that does not fit is refused, and the message says
 what is left:
 
-> 5 exceeds the company's 10 workers. 7 of 10 is already reserved by other
+> 5 exceeds the company's 10 workers. 7 of 10 is already guaranteed to other
 > projects, so this project can be set to at most 3.
 
 A project's settings and the company's settings both show how many workers are
-unreserved, and which projects hold the rest.
+guaranteed to no project, and which projects hold the rest.
 
-A project that has no reservation of its own takes none of the budget.
-Otherwise eight projects on the default of 4 would need 32 workers before the
-first reservation could be saved.
+**Max at once** takes none of the budget, and neither does a project with
+nothing set. Every project can have a maximum, whatever the others are
+guaranteed. Outside the hosted product the same rule applies to reservations.
+
+### When the guarantees no longer fit
+
+The company's workers can drop below what its projects are guaranteed: an
+administrator lowers the number, or the company falls back to the free trial's
+one worker. Flow then keeps **no** guarantee until they fit again. Every project
+shares the company's workers, longest-waiting session first, each up to its own
+maximum. The company's settings and each project's settings say so.
+
+Nothing you set is changed. Once the workers cover the guarantees again, or the
+guarantees are lowered to fit, each project has its guaranteed workers back.
+Outside the hosted product the same happens to reservations, and a project's
+reserved number only caps it until they fit.
 
 ## Who can change what
 
 - **The number of workers:** an administrator, on **Settings → General**. The
   free trial runs one worker, and the number can be changed once a card is
   added.
-- **A project's reserved workers:** an administrator, in that project's
-  settings. Not during the free trial.
+- **A project's guaranteed workers and its maximum** (reserved workers outside
+  the hosted product): an administrator, in that project's settings. Not during
+  the free trial.
 - **A platform admin** can change either in the admin area.
 
-Everyone else sees both numbers but cannot change them.
+Everyone else sees the numbers but cannot change them.
 
 ## What a waiting session looks like
 
@@ -141,8 +179,8 @@ gives its place to the next one immediately.
 A company's workers are its limit, held in the database. Its administrators set
 it on **Settings → General**, and a platform admin on the company's page in the
 admin. A company with no limit of its own is unbounded: each project still runs
-at most the default, a project's reserved number is only its own cap, and
-nothing is metered. Where we host, a paying company cannot be left without a
+at most the default, a project's guarantee holds nothing back, and nothing is
+metered. Where we host, a paying company cannot be left without a
 limit; an internal organisation is left unbilled by ticking **Managed by
 Aixle**, which also takes the limit out of its own admins' hands.
 
@@ -151,15 +189,22 @@ and nothing reads it any more: a single number for the whole installation could
 not describe a deployment running several organisations, and it was never the
 number a customer was sold.
 
-Lowering a company below the sum of its projects' reservations is possible, and
+Lowering a company below the sum of its projects' guarantees is possible, and
 nothing refuses it — a downgrade must not be blocked by how the capacity was
-divided. The company limit is then honoured and the reservations are not, which
-the queue health line reports as over-commitment.
+divided. The guarantees are then paused, as described above: the company limit
+is honoured and every project shares it. The queue health line logs the
+state and raises no alert.
 
 Admission is always on and cannot be paused.
 
 The per-project default is `SESSION_PROJECT_CONCURRENCY_DEFAULT`, read live — a
 config change applies as each pod restarts, with nothing to run afterwards.
+Where we host it applies only to a company with no limit; otherwise a project
+with no maximum of its own may use all of its company's workers.
 
-The admin's Session admission page shows the current queues, what is reserved,
-and the health counters.
+A project row from before guarantees and maxima were separate keeps its number
+as both, marked `set_before_split` for a review with the customer; the mark goes
+when either number is changed.
+
+The admin's Session admission page shows the current queues, each project's
+guarantee and maximum, and the health counters.

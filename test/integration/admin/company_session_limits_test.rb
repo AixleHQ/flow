@@ -197,8 +197,8 @@ class Admin::CompanySessionLimitsTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to admin_company_path(@company)
     assert_equal 4, limit_row.max_sessions
-    assert_equal "Its projects reserve 8 sessions, more than its limit of 4: projects without a reservation " \
-                 "cannot start a session until the reservations are lowered to fit.", flash[:alert]
+    assert_equal "Its projects reserve 8 sessions, more than its limit of 4: the reservations are paused, " \
+                 "and every project shares the 4 until they are lowered to fit.", flash[:alert]
   end
 
   test "a limit that still covers the project reservations saves without a warning" do

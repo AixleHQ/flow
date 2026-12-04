@@ -9,8 +9,11 @@ class SessionConcurrencyLimitTest < ActiveSupport::TestCase
     @project = create(:project, owner: @user, company: @company)
   end
 
-  def limit_for(project, max_sessions)
-    SessionConcurrencyLimit.new(scope_type: "Project", scope_id: project.id, max_sessions: max_sessions)
+  # A reservation, as a project limit was before the split: a cap and a
+  # guarantee of the same number.
+  def limit_for(project, sessions)
+    SessionConcurrencyLimit.new(scope_type: "Project", scope_id: project.id,
+                                max_sessions: sessions, guaranteed_sessions: sessions)
   end
 
   def marketplace!
@@ -43,6 +46,50 @@ class SessionConcurrencyLimitTest < ActiveSupport::TestCase
     assert_includes limit.errors[:scope_type].to_sentence, "is not included"
   end
 
+  # Only a guarantee takes workers out of the company (#406, UC-1.5).
+  test "a project's maximum takes nothing from the company, its guarantee does" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+    other = create(:project, owner: @user, company: @company)
+    SessionConcurrencyLimit.set!(scope: other, max_sessions: 4, guaranteed_sessions: 3)
+
+    cap_only = SessionConcurrencyLimit.new(scope_type: "Project", scope_id: @project.id, max_sessions: 4)
+    assert cap_only.valid?, cap_only.errors.full_messages.to_sentence
+
+    too_much = SessionConcurrencyLimit.new(scope_type: "Project", scope_id: @project.id, guaranteed_sessions: 2)
+    assert_not too_much.valid?
+    assert_match(/at most 1/, too_much.errors[:guaranteed_sessions].to_sentence)
+  end
+
+  test "a guarantee cannot exceed the project's own maximum (UC-1.6)" do
+    row = SessionConcurrencyLimit.new(scope_type: "Project", scope_id: @project.id,
+                                      max_sessions: 2, guaranteed_sessions: 3)
+
+    assert_not row.valid?
+    assert_match(/more than the maximum of 2/, row.errors[:guaranteed_sessions].to_sentence)
+  end
+
+  test "a project row sets at least one number, and a company row only a maximum" do
+    empty = SessionConcurrencyLimit.new(scope_type: "Project", scope_id: @project.id)
+    assert_not empty.valid?
+
+    guarantee_only = SessionConcurrencyLimit.new(scope_type: "Project", scope_id: @project.id, guaranteed_sessions: 2)
+    assert guarantee_only.valid?, guarantee_only.errors.full_messages.to_sentence
+
+    company = SessionConcurrencyLimit.new(scope_type: "Company", scope_id: @company.id,
+                                          max_sessions: 4, guaranteed_sessions: 2)
+    assert_not company.valid?
+    assert_not SessionConcurrencyLimit.new(scope_type: "Company", scope_id: @company.id).valid?
+  end
+
+  test "one number given alone to set! is a reservation of it" do
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 3)
+    row = SessionConcurrencyLimit.find_by(scope_type: "Project", scope_id: @project.id)
+    assert_equal [ 3, 3 ], [ row.max_sessions, row.guaranteed_sessions ]
+
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 5, guaranteed_sessions: nil)
+    assert_equal [ 5, nil ], [ row.reload.max_sessions, row.guaranteed_sessions ]
+  end
+
   test "with no company limit a project may be given any positive limit" do
     limit = limit_for(@project, 500)
 
@@ -58,7 +105,7 @@ class SessionConcurrencyLimitTest < ActiveSupport::TestCase
 
     refused = limit_for(@project, 4)
     assert_not refused.valid?
-    assert_match(/at most 3/, refused.errors[:max_sessions].to_sentence)
+    assert_match(/at most 3/, refused.errors[:guaranteed_sessions].to_sentence)
   end
 
   # Otherwise raising a project from 4 to 5 would be refused by its own 4.
@@ -67,7 +114,7 @@ class SessionConcurrencyLimitTest < ActiveSupport::TestCase
     SessionConcurrencyLimit.set!(scope: @project, max_sessions: 10)
 
     existing = SessionConcurrencyLimit.find_by(scope_type: "Project", scope_id: @project.id)
-    existing.max_sessions = 9
+    existing.assign_attributes(max_sessions: 9, guaranteed_sessions: 9)
 
     assert existing.valid?, existing.errors.full_messages.to_sentence
   end
@@ -95,7 +142,7 @@ class SessionConcurrencyLimitTest < ActiveSupport::TestCase
     refused = limit_for(@project, 2)
 
     assert_not refused.valid?
-    message = refused.errors[:max_sessions].to_sentence
+    message = refused.errors[:guaranteed_sessions].to_sentence
     assert_match(/company's 4 workers/, message)
     assert_match(/4 of 4/, message)
   end

@@ -276,8 +276,7 @@ class SessionAdmissionService
     def pool_configuration(_policy, session)
       return [ "user:#{session.user_id}", AUTH_POOL_LIMIT ] if session.project_id.blank?
 
-      configured = SessionConcurrencyLimit.find_by(scope_type: "Project", scope_id: session.project_id)
-      [ "project:#{session.project_id}", configured&.max_sessions || SessionAdmissionPolicy.scope_default("Project") ]
+      [ "project:#{session.project_id}", SessionAdmissionPolicy.project_cap(session.project_id, session.company_id) ]
     end
   end
 end
