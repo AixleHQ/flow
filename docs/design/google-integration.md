@@ -4,7 +4,7 @@ Proposed 2026-11-27, revised 2026-12-04: acting as any Workspace user (domain-wi
 delegation) dropped (decision 8), a bot user added for mail and invitations (decision 10).
 Spiked 2026-12-04 against a throwaway GCP project and our own Workspace: both kinds work;
 results in §13, the setup guide drafted in §15. Service account roles built 2026-12-04
-(PR_NUMBER), with the departures in §16; bot roles not built yet.
+(#1006), with the departures in §16; bot roles not built yet.
 
 The sibling of [AWS OIDC](./aws-oidc-integration.md), for Google. A workflow step asks for a
 one-hour Google access token for a **role** of one of two kinds:
@@ -747,7 +747,7 @@ When the bot's password changes, or someone removes its access, Flow marks the r
 
 ## 16. As built: service account roles
 
-Built 2026-12-04 (PR_NUMBER) as §12's first two build steps. Where it departs from the above:
+Built 2026-12-04 (#1006) as §12's first two build steps. Where it departs from the above:
 
 - **A step's failure says what to change.** §9's "shown as" applied to Verify only in the
   proposal. As built, the vending endpoint answers a Google role's failure with
