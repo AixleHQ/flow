@@ -26,10 +26,12 @@ import {
   azureKindLabel,
   confirmAzureRoleDelete,
   federatedCredentialCommand,
+  roleAssignmentCommand,
   verifyAzureRole,
 } from './azureActions';
 import { AzureRoleForm } from './AzureRoleForm';
 import { CopyValue } from './CopyValue';
+import { RolePermissions } from './RolePermissions';
 
 type Verification =
   { pending: true } | { pending: false; result: AzureVerifyResult } | { pending: false; error: string };
@@ -76,12 +78,95 @@ function VerificationLine({ verification }: { verification: Verification }) {
         {result.message}
       </Text>
     );
+  const graph = graphLine(result.graph_permissions);
   return (
-    <Text size="xs" c="var(--app-success-fg)" style={{ wordBreak: 'break-all' }}>
-      {result.subscriptions.length > 0
-        ? `Verified: Entra issued a token; the identity sees ${subscriptionList(result.subscriptions)}`
-        : 'Verified: Entra issued a token. The identity sees no subscription yet: grant it a role on one to use Azure Resource Manager.'}
-    </Text>
+    <Stack gap={2}>
+      <Text size="xs" c="var(--app-success-fg)" style={{ wordBreak: 'break-all' }}>
+        {result.subscriptions.length > 0
+          ? `Verified: Entra issued a token; the identity sees ${subscriptionList(result.subscriptions)}`
+          : 'Verified: Entra issued a token. The identity sees no subscription yet: grant it a role on one to use Azure Resource Manager.'}
+      </Text>
+      {graph && (
+        <Text size="xs" style={{ wordBreak: 'break-all' }}>
+          {graph}
+        </Text>
+      )}
+      <RoleAssignments assignments={result.role_assignments} />
+    </Stack>
+  );
+}
+
+const graphLine = (permissions: AzureVerifyResult['graph_permissions']) => {
+  if (permissions === undefined) return null;
+  if (permissions === null) return 'Microsoft Graph: Flow could not get a Graph token to read its permissions.';
+  if (permissions.length === 0)
+    return 'Microsoft Graph: no application permissions yet. See What the role can do below.';
+  return `Microsoft Graph: ${permissions.join(', ')}`;
+};
+
+const INLINE_ACTIONS = 5;
+
+function ActionList({ label, actions }: { label?: string; actions: string[] }) {
+  const [open, setOpen] = useState(false);
+  if (actions.length === 0) return <>{label ? `${label} none` : 'none'}</>;
+  const shown = open ? actions : actions.slice(0, INLINE_ACTIONS);
+  const hidden = actions.length - shown.length;
+  return (
+    <>
+      {label && `${label} `}
+      <Text span size="xs" ff="monospace">
+        {shown.join(', ')}
+      </Text>
+      {hidden > 0 && (
+        <>
+          {' '}
+          <Anchor component="button" type="button" size="xs" onClick={() => setOpen(true)}>
+            +{hidden} more
+          </Anchor>
+        </>
+      )}
+    </>
+  );
+}
+
+function RoleAssignments({ assignments }: { assignments: AzureVerifyResult['role_assignments'] }) {
+  if (assignments === undefined) return null;
+  if (assignments === null)
+    return (
+      <Text size="xs">Azure: Flow cannot show its role assignments: it may not read its own role assignments.</Text>
+    );
+  if (assignments.length === 0)
+    return <Text size="xs">Azure: no role assignments yet. See What the role can do below.</Text>;
+  return (
+    <Stack gap={2}>
+      {assignments.map((a) => (
+        <Text key={`${a.role}|${a.scope}`} size="xs" style={{ wordBreak: 'break-all' }}>
+          Azure: {a.role} on {a.scope}: <ActionList actions={a.actions} />
+          {a.data_actions.length > 0 && (
+            <>
+              ; <ActionList label="data:" actions={a.data_actions} />
+            </>
+          )}
+        </Text>
+      ))}
+    </Stack>
+  );
+}
+
+function PermissionsHint({ role }: { role: AzureRole }) {
+  return (
+    <RolePermissions
+      trust="federated credential"
+      cloud="Azure"
+      label={`Permission command for ${role.name}`}
+      command={roleAssignmentCommand(role)}
+    >
+      <Text size="sm" c="dimmed">
+        {role.kind === 'managed_identity'
+          ? 'Microsoft Graph needs application permissions, which a managed identity gets through the Graph API only.'
+          : 'Microsoft Graph needs application permissions on the app registration, with admin consent.'}
+      </Text>
+    </RolePermissions>
   );
 }
 
@@ -244,7 +329,10 @@ function RolesSection({ projectId, connection, canManage }: RolesProps) {
                   ),
                   <Table.Tr key={`${role.id}-setup`}>
                     <Table.Td colSpan={columns} pt={0}>
-                      <SetupCommand role={role} connection={connection} />
+                      <Stack gap="sm">
+                        <SetupCommand role={role} connection={connection} />
+                        <PermissionsHint role={role} />
+                      </Stack>
                     </Table.Td>
                   </Table.Tr>,
                 ];

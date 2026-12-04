@@ -49,6 +49,15 @@ export const buildAzureConnection = (overrides: Partial<AzureConnection> = {}): 
 export const buildAzureVerifyResult = (overrides: Partial<AzureVerifyResult> = {}): AzureVerifyResult => ({
   ok: true,
   subscriptions: [{ id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', name: 'Production' }],
+  graph_permissions: ['Organization.Read.All'],
+  role_assignments: [
+    {
+      role: 'Reader',
+      scope: '/subscriptions/9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      actions: ['*/read'],
+      data_actions: [],
+    },
+  ],
   failure: null,
   message: null,
   subject: 'azure-role:1',

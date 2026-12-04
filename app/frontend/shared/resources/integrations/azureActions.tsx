@@ -53,9 +53,21 @@ export interface AzureConnection {
   activity: AzureActivity[];
 }
 
+export interface AzureRoleAssignment {
+  role: string;
+  scope: string;
+  actions: string[];
+  data_actions: string[];
+}
+
+/** The verify endpoint renders AzureAccess::Verifier::Result as it is, so its keys stay snake_case. */
 export interface AzureVerifyResult {
   ok: boolean;
   subscriptions: { id: string; name: string }[];
+  /** Null when Flow could not get a Graph token to read them. */
+  graph_permissions?: string[] | null;
+  /** Null when the identity may not read its own role assignments. */
+  role_assignments?: AzureRoleAssignment[] | null;
   failure: string | null;
   message: string | null;
   subject: string;
@@ -138,3 +150,10 @@ export const federatedCredentialCommand = (role: AzureRole, issuerUrl: string, a
     `  --parameters '${parameters}'`,
   ].join('\n');
 };
+
+export const roleAssignmentCommand = (role: AzureRole) =>
+  [
+    'az role assignment create \\',
+    `  --assignee ${role.clientId} --role Reader \\`,
+    `  --scope /subscriptions/${role.subscriptionId ?? '<SUBSCRIPTION_ID>'}`,
+  ].join('\n');

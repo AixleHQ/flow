@@ -133,6 +133,11 @@ resource name, which Flow asks for in step 5, is
 
 ### 4. Give the service account what it should reach
 
+The binding of step 5 only lets a step act as the service account. What the step can do is
+what you grant here, together with the role's scopes in Flow, so grant only what the steps
+need. The **What the role can do** block in the dialog has the project-level command with the
+role's values filled in.
+
 - **Google Cloud:** IAM roles on the project, a dataset or a bucket, as for any service
   account.
 - **Files:** share a Shared drive (where it may also create files), a folder, a Doc or a
