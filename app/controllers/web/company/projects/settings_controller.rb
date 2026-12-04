@@ -31,8 +31,12 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
 
   private
 
+  # Where we host, anyone who may change the project's settings sets the order
+  # its own sessions get its workers in.
   def project_params
-    params.require(:project).permit(:name, :description, :preferred_artifacts_language, :state)
+    permitted = %i[name description preferred_artifacts_language state]
+    permitted << :queue_order if Deployment.saas?
+    params.require(:project).permit(*permitted)
   end
 
   def settings_policy
@@ -80,6 +84,8 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       # priority, on the company's Workers page.
       split: Deployment.saas?,
       worker_priority: current_project.worker_priority,
+      queue_order: current_project.queue_order,
+      can_set_queue_order: settings_policy.update?,
       default: SessionAdmissionPolicy.scope_default("Project"),
       # What a project with no cap of its own runs at most.
       default_cap: SessionAdmissionPolicy.default_project_cap(current_project.company_id),

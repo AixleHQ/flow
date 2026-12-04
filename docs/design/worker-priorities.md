@@ -3,9 +3,9 @@
 **Status:** Accepted 2026-12-04, every decision taken (§13). Covers board tasks #380 (decouple the per-project cap from
 the reservation) and #381 (configurable queue order), and feedback from the field on explaining
 workers to customers. Being built piece by piece (§12), all in #1007: pieces 0–2 built
-2026-12-04, piece 3 built 2026-12-05, pieces 4 and 5 not started. Amends AD-1 and AD-3 of
+2026-12-04, pieces 3 and 4 built 2026-12-05, piece 5 not started. Amends AD-1 and AD-3 of
 [session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md),
-which already say what pieces 0, 1 and 3 changed.
+which already say what pieces 0, 1, 3 and 4 changed.
 
 Where the build departs from this proposal so far:
 
@@ -22,14 +22,21 @@ Where the build departs from this proposal so far:
   projects get workers, Waiting, Running now, with a note that changes apply to sessions that start
   after them. A company admin edits a project's Priority, Guaranteed and Max in one dialog; during
   the free trial only its Priority.
-- Piece 3 ranks projects by their next session in arrival order: "a person is waiting" and
-  "overdue" read the project's oldest waiting session until piece 4 brings the order inside a
-  project. Picking the next grant (`SessionAdmissionOrder`) is shared by the drain and the
-  forecast; the drain reads each pool's first waiting admissions with a window query, not a
-  `LATERAL` join.
+- Picking the next grant (`SessionAdmissionOrder`) is shared by the drain and the forecast. The
+  drain reads each pool's first waiting admissions in the project's order, and its oldest, with
+  one window query (`queue_heads`), not a `LATERAL` join.
 - The forecast lists the sessions the next drain starts first, then the rest in the order the same
   ranking would start them as workers free up.
 - The maximum wait is `SESSION_MAX_WAIT_MINUTES`, read at boot.
+- A change to a waiting task's column, position or priority recomputes every waiting session of
+  its project, not only that task's, in one short writer-lock transaction; under Oldest work first
+  and Order of arrival it recomputes nothing. Reordering the board's columns recomputes nothing
+  either: the sessions already waiting keep their places until the next recompute.
+- A session queued by a pod from before the deploy carries the default key (2, 0, 0), so in a
+  project with an order other than Order of arrival it goes first among the ordinary sessions. Only
+  during the rollout.
+- The project's settings offer the Queue order during the free trial too: one worker still has a
+  queue.
 
 ## 1. Why
 

@@ -1,11 +1,11 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Anchor, Button, Card, Stack, Table, Text } from '@mantine/core';
 import { useState } from 'react';
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import { type AdmissionWait, admissionWaitCause, launchWaitMessage, ordinal, waitedFor } from 'shared/lib/launchStatus';
-import { companyProjectSessionPath } from 'shared/routes';
+import { companyProjectSessionPath, companyWorkersMoveToTopPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
 import { PageHeader } from 'shared/ui/PageHeader';
 
@@ -27,6 +27,8 @@ interface WaitingRow extends SessionRow {
   position: number;
   cause: AdmissionWait['cause'];
   projectMax: number | null;
+  /** Whether the viewer may put it first in its own project's queue. */
+  canMove: boolean;
 }
 
 interface Props {
@@ -162,6 +164,7 @@ const WorkersPage = () => {
                   <Table.Th>Work</Table.Th>
                   <Table.Th>Waiting for</Table.Th>
                   <Table.Th>Why</Table.Th>
+                  <Table.Th />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -175,6 +178,18 @@ const WorkersPage = () => {
                     <Table.Td>{waitedFor(row.since)}</Table.Td>
                     <Table.Td>
                       <Cause row={row} workers={workers} />
+                    </Table.Td>
+                    <Table.Td>
+                      {row.canMove && (
+                        <Button
+                          variant="subtle"
+                          size="compact-sm"
+                          title="First in its project's queue. Other projects keep their turn."
+                          onClick={() => router.post(companyWorkersMoveToTopPath(row.id), {}, { preserveScroll: true })}
+                        >
+                          Move to top
+                        </Button>
+                      )}
                     </Table.Td>
                   </Table.Tr>
                 ))}

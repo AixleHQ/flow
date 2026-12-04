@@ -11,6 +11,9 @@ module Web
       end
 
       def update? = admin?
+
+      # Only inside a project the member can write to (WorkersController).
+      def move_to_top? = !read_only?
     end
   end
 end

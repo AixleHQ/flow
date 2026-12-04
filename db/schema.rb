@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_172559) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1402,6 +1402,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_172559) do
     t.string "name", null: false
     t.bigint "owner_id", null: false
     t.string "preferred_artifacts_language", default: "en"
+    t.string "queue_order", default: "arrival", null: false
     t.jsonb "settings", default: {}, null: false
     t.string "slug", null: false
     t.string "state", null: false
@@ -1629,8 +1630,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_172559) do
     t.text "last_error"
     t.integer "launch_attempts", default: 0, null: false
     t.string "launch_state", default: "pending", null: false
+    t.integer "order_bucket", limit: 2, default: 0, null: false
+    t.bigint "order_key", default: 0, null: false
     t.string "permit_token"
     t.jsonb "phase_state", default: {}, null: false
+    t.integer "queue_class", limit: 2, default: 2, null: false
     t.datetime "released_at"
     t.string "runtime_id"
     t.string "runtime_kind"
@@ -1643,6 +1647,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_172559) do
     t.index ["released_at"], name: "index_session_admissions_on_released_at"
     t.index ["runtime_id"], name: "index_session_admissions_on_runner_runtime_id", where: "((runtime_kind)::text = 'ContainerRuntime::RunnerRuntime'::text)"
     t.index ["session_admission_pool_id", "id"], name: "session_admission_fifo", where: "(released_at IS NULL)"
+    t.index ["session_admission_pool_id", "queue_class", "order_bucket", "order_key", "id"], name: "session_admission_order", where: "((released_at IS NULL) AND (admitted_at IS NULL))"
     t.index ["session_admission_pool_id"], name: "index_session_admissions_on_session_admission_pool_id"
     t.index ["terminal_session_id"], name: "index_session_admissions_on_terminal_session_id", unique: true
   end

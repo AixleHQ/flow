@@ -19,7 +19,8 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     render inertia: "Company/Workers/WorkersPage", props: {
       waiting: forecast.waiting.map do |entry|
         session_row(entry.admission).merge(position: entry.position, cause: entry.cause, project_max: entry.project_cap,
-                                           since: entry.admission.created_at.iso8601)
+                                           since: entry.admission.created_at.iso8601,
+                                           can_move: can_move?(entry.admission))
       end,
       running: running.map { |admission| session_row(admission).merge(since: admission.admitted_at.iso8601) },
       workers: forecast.workers,
@@ -51,10 +52,24 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     end
   end
 
+  # First in its own project's queue; other projects are not passed.
+  def move_to_top
+    admission = SessionAdmission.queued.of_company(current_company.id).find(params[:id])
+    raise Pundit::NotAuthorizedError unless can_move?(admission)
+
+    SessionAdmissionService.move_to_top!(admission)
+    redirect_to company_workers_path, notice: "Moved to the top of #{admission.terminal_session.project.name}'s queue"
+  end
+
   private
 
   def require_saas
     raise ActionController::RoutingError, "Not Found" unless Deployment.saas?
+  end
+
+  def can_move?(admission)
+    Web::Company::WorkersPolicy.new(policy_context, :workers).move_to_top? &&
+      accessible_project_ids.include?(admission.terminal_session.project_id)
   end
 
   def accessible_project_ids

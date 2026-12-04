@@ -652,6 +652,7 @@ scope module: :web, defaults: { format: :html } do
     # What waits for a worker and how the projects get workers. Hosted product only.
     resource :workers, only: :show, controller: "workers"
     patch "workers/projects/:project_id", to: "workers#update", as: :workers_project
+    post "workers/waiting/:id/move_to_top", to: "workers#move_to_top", as: :workers_move_to_top
     # The second tab of company settings: everything that decides how a person
     # gets into this workspace. It reads as settings, so it lives under them —
     # but its controls apply on the spot, which is why it is a page of its own

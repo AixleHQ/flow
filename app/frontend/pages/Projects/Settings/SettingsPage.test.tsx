@@ -96,6 +96,39 @@ describe('Projects/Settings/SettingsPage', () => {
       expect(body).not.toHaveProperty('workerLimits');
     });
 
+    it('UC-4.12: a writer sets the order the project’s sessions get its workers in', async () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: { ...split, queueOrder: 'arrival', canSetQueueOrder: true } },
+      });
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Queue order' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Task priority first' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+      expect(router.patch).toHaveBeenCalledWith(
+        '/company/projects/7/settings',
+        expect.objectContaining({ project: expect.objectContaining({ queueOrder: 'task_priority' }) }),
+        expect.anything(),
+      );
+    });
+
+    it('UC-4.12: a viewer sees the order without changing it', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: { ...split, queueOrder: 'oldest_work', canSetQueueOrder: false } },
+      });
+
+      expect(screen.getByRole('combobox', { name: 'Queue order' })).toBeDisabled();
+      expect(screen.getByRole('combobox', { name: 'Queue order' })).toHaveValue('Oldest work first');
+    });
+
+    it('offers the queue order during the free trial too', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: { project, concurrency: { ...split, trialWorkers: 1, queueOrder: 'arrival', canSetQueueOrder: true } },
+      });
+
+      expect(screen.getByRole('combobox', { name: 'Queue order' })).toBeEnabled();
+    });
+
     it('lists what other projects are guaranteed', () => {
       renderAuthedPage(<SettingsPage />, {
         props: {

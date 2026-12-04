@@ -10,6 +10,11 @@ class Project < ApplicationRecord
   # Which project of its company gets a shared worker first, where we host
   # (SessionAdmissionOrder). Elsewhere every project stays Normal.
   enumerize :worker_priority, in: %i[high normal low], default: :normal
+  # Which of its waiting sessions gets the next worker the project receives
+  # (SessionAdmissionKey). The column defaults to arrival for the projects that
+  # existed before; a project created where we host starts with oldest work.
+  attribute :queue_order, :string, default: -> { Deployment.saas? ? "oldest_work" : "arrival" }
+  enumerize :queue_order, in: %i[oldest_work furthest_along task_priority arrival]
 
   # Associations
   belongs_to :company
@@ -58,6 +63,7 @@ class Project < ApplicationRecord
   # Prepended so it runs before :terminal_sessions' nullify, after which nothing finds them.
   before_destroy :mark_sessions_for_purge, prepend: true
   after_destroy_commit :cancel_active_sessions
+  after_update_commit -> { SessionAdmissionKey.recompute!(self) }, if: :saved_change_to_queue_order?
 
   # Scopes
   scope :with_computed_counts, -> {

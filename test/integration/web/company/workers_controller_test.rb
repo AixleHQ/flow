@@ -166,6 +166,56 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     assert_nil limit_for(@sdlc)
   end
 
+  # == Move to top (§5.1) ==
+
+  def waiting_pair(project)
+    with_company_limit(@company, 1)
+    enqueue(@marketing)
+    SessionAdmissionService.drain!
+    [ enqueue(project), enqueue(project) ]
+  end
+
+  test "UC-4.6: a member who can write to the project moves a waiting session to the top of its queue" do
+    first, second = waiting_pair(@sdlc)
+    sign_in_as(@employee)
+
+    get company_workers_path
+    assert_inertia_props { |props| assert_equal [ true, true ], props[:waiting].pluck("canMove") }
+
+    post company_workers_move_to_top_path(second)
+
+    assert_redirected_to company_workers_path
+    assert_equal "Moved to the top of SDLC's queue", flash[:notice]
+    SessionAdmissionService.release!(SessionAdmission.occupied.sole)
+    assert_equal [ second.id ], SessionAdmissionService.drain!
+    assert_nil first.reload.admitted_at
+  end
+
+  test "UC-4.6: a session of a project the member cannot open cannot be moved" do
+    _first, second = waiting_pair(@marketing)
+    sign_in_as(@employee)
+
+    get company_workers_path
+    assert_inertia_props { |props| assert_equal [ false, false ], props[:waiting].pluck("canMove") }
+
+    post company_workers_move_to_top_path(second)
+
+    assert_redirected_to root_path
+    assert_equal SessionAdmissionKey::ORDINARY, second.reload.queue_class
+  end
+
+  test "UC-4.6: a company viewer cannot move a session" do
+    viewer = create(:user, :viewer, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    @sdlc.add_collaborator(viewer)
+    _first, second = waiting_pair(@sdlc)
+    sign_in_as(viewer)
+
+    post company_workers_move_to_top_path(second)
+
+    assert_redirected_to root_path
+    assert_equal SessionAdmissionKey::ORDINARY, second.reload.queue_class
+  end
+
   test "UC-2.11: there is no Workers page outside SaaS" do
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SELF_HOSTED))
     sign_in_as(@admin)

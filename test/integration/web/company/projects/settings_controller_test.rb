@@ -158,6 +158,60 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     end
   end
 
+  # == queue order (§5) ==
+
+  def writer
+    member = create(:user, :employee, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    @project.add_collaborator(member)
+    member
+  end
+
+  test "UC-4.12: a project writer sets the queue order; a viewer sees it and cannot" do
+    saas!
+    viewer = create(:user, :viewer, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    @project.add_collaborator(viewer)
+
+    sign_in_as(viewer)
+    get company_project_settings_path(@project)
+    assert_inertia_props { |props| assert_not props[:concurrency][:canSetQueueOrder] }
+    patch company_project_settings_path(@project), params: { project: { queue_order: "task_priority" } }
+    assert_equal "arrival", @project.reload.queue_order
+
+    sign_in_as(writer)
+    get company_project_settings_path(@project)
+    assert_inertia_props { |props| assert props[:concurrency][:canSetQueueOrder] }
+    patch company_project_settings_path(@project), params: { project: { queue_order: "task_priority" } }
+    assert_equal "task_priority", @project.reload.queue_order
+  end
+
+  test "UC-4.9: a writer switching the order puts the sessions already waiting in the new order" do
+    saas!
+    @project.update!(queue_order: :arrival)
+    with_company_limit(@company, 1)
+    SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project))
+    SessionAdmissionService.drain!
+    column = create(:board_column, board: create(:board, project: @project))
+    tasks = [ 2.days.ago, 3.days.ago ].map { |at| create(:board_task, board: column.board, board_column: column, created_at: at) }
+    newer, older = tasks.map do |task|
+      session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step")
+      create(:step_run, workflow_run: create(:workflow_run, project: @project, user: @user, board_task: task), terminal_session: session)
+      SessionAdmissionService.enqueue!(session)
+    end
+    sign_in_as(writer)
+
+    patch company_project_settings_path(@project), params: { project: { queue_order: "oldest_work" } }
+
+    SessionAdmissionService.release!(SessionAdmission.occupied.sole)
+    assert_equal [ older.id ], SessionAdmissionService.drain!
+    assert_nil newer.reload.admitted_at
+  end
+
+  test "outside SaaS the queue order is not offered and a sent one is ignored" do
+    patch company_project_settings_path(@project), params: { project: { queue_order: "task_priority" } }
+
+    assert_equal "arrival", @project.reload.queue_order
+  end
+
   test "outside SaaS the page keeps one number" do
     get company_project_settings_path(@project)
 

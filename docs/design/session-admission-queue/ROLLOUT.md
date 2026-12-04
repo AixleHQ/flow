@@ -23,7 +23,7 @@ Every change to a limit, from any of these places, bumps the policy revision and
 | Variable | Default | Effect |
 | --- | --- | --- |
 | `SESSION_PROJECT_CONCURRENCY_DEFAULT` | `4` | The size of a project that has set no limit of its own. Read live: an edit takes effect as each pod boots, with nothing to run afterwards. A value that is not a positive integer is logged and ignored in favour of 4, rather than raised, so a typo cannot wedge every queue. |
-| `SESSION_MAX_WAIT_MINUTES` | `60` | Where we host: how long a project's next session waits before it goes ahead of projects of higher priority that have not waited as long. Read as each pod boots; not a positive integer means 60. |
+| `SESSION_MAX_WAIT_MINUTES` | `60` | Where we host: how long a session waits before it goes ahead of projects of higher priority that have not waited as long, and of its own project's queue order. Read as each pod boots; not a positive integer means 60. |
 | `SESSION_PINNED_RELEASE_ENABLED` | `true` | `false` stops the reconciler from releasing a pinned reservation on its own (see Recovery). |
 | `SESSION_PINNED_RELEASE_CONFIRMATION_MINUTES` | `5` | How long the reconciler must keep proving that no workload exists before it releases a pinned reservation. A pass that sees the workload again resets the clock. |
 
@@ -36,6 +36,8 @@ Reading live has one cost: during a rolling update, replicas briefly disagree ab
 A session without a project is, in practice, an agent login (`auth_setup`). It queues in a pool of its own user's, `user:<id>`, two at a time (`SessionAdmissionService::AUTH_POOL_LIMIT`), so two logins start at once while a runaway loop cannot fill the cluster. That pool draws on no company's limit.
 
 Standalone tool executions do not consume slots.
+
+Where we host (task #381), a waiting admission also stores its place in its project's order (`queue_class`, `order_bucket`, `order_key`; [worker-priorities.md](../worker-priorities.md) §6.1). It is computed before the writer lock when the session joins, and recomputed when the project's queue order, or a waiting task's column, position or priority, changes. A session queued by a pod from before that deploy keeps the default (2, 0, 0): it starts first among its project's ordinary sessions, and nothing fails. Existing projects keep Order of arrival; new ones start with Oldest work first.
 
 ## Health and alerting
 

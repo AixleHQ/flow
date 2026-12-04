@@ -28,7 +28,9 @@ of workflow runs, and **Open board** on Board Task Distribution opens the board.
   projects default to English.
 - **Workers** — the project's priority, how many of the company's workers are
   kept for it (**Guaranteed workers**) and the most it runs at once (**Max at
-  once**). A company admin sets them on the company's **Workers** page. A
+  once**). A company admin sets them on the company's **Workers** page. Anyone
+  who can edit the project sets its **Queue order**: which of its waiting
+  sessions gets the next worker it receives. A
   self-hosted or AWS Marketplace installation has one number here instead,
   **Reserved workers**, which is both; only a company admin can change it, and
   not during the free trial, which runs one worker. See

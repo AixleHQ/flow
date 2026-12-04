@@ -39,6 +39,8 @@ class SessionAdmissionService
     end
 
     def enqueue!(session)
+      # Read from the session's run and board before the lock (SessionAdmissionKey).
+      place = SessionAdmissionKey.for(session)
       transaction do |policy|
         next session.session_admission if session.session_admission
 
@@ -50,15 +52,26 @@ class SessionAdmissionService
         end
         pool.lock!
         Sessions::Lifecycle.transition!(session, :enqueue)
-        SessionAdmission.create!(terminal_session: session, session_admission_pool: pool)
+        SessionAdmission.create!(terminal_session: session, session_admission_pool: pool, **place)
+      end
+    end
+
+    # Puts a waiting session first in its project's queue, above the project's
+    # order; the latest move goes first. Other projects are not passed. False
+    # once it has a worker or has left the queue.
+    def move_to_top!(admission)
+      transaction do
+        admission.lock!
+        next false unless admission.admitted_at.nil? && admission.released_at.nil? && admission.stop_requested_at.nil?
+
+        admission.update!(SessionAdmissionKey.move_to_top_key)
       end
     end
 
     # Grants across every pool at once, in the order SessionAdmissionOrder
     # picks. Pools of one company draw on one budget, so draining them pool by
     # pool would give a worker the company frees to whichever pool comes first
-    # rather than to the one whose turn it is. A pool starts its own sessions in
-    # the order they joined (the admission id, the FIFO ordinal of AD-3).
+    # rather than to the one whose turn it is.
     def drain!(limit: 100)
       granted = []
       transaction do |policy|
@@ -68,7 +81,7 @@ class SessionAdmissionService
         budget = SessionAdmissionBudget.new(pools.values.map(&:key))
         room = pools.transform_values { |pool| open_slots!(policy, pool) }
         order = SessionAdmissionOrder.new(pools: pools.values, queues: queue_heads(room, limit), room: room,
-                                          budget: budget, refill: method(:waiting_after))
+                                          budget: budget, refill: ->(pool, count) { queue_heads({ pool.id => count }, count)[pool.id] })
 
         while granted.size < limit && (admission = order.next_admission)
           begin
@@ -216,28 +229,29 @@ class SessionAdmissionService
       [ cap - pool.session_admissions.occupied.count, 0 ].max
     end
 
-    # The first waiting admissions of every pool that has room, as many as its
-    # room or the pass's limit lets in, in one query. A long queue behind a full
-    # pool is never read.
+    # For every pool that has room, in one query: its first waiting admissions in
+    # the project's order, and its oldest ones, as many as its room or the
+    # pass's limit lets in. The oldest decide which project is overdue and
+    # which has waited longest (SessionAdmissionOrder). A long queue behind a
+    # full pool is never read.
     def queue_heads(room, limit)
       open = room.select { |_, slots| slots.positive? }
       return {} if open.empty?
 
-      ranked = waiting.with_session_type.where(session_admission_pool_id: open.keys)
-                      .select("ROW_NUMBER() OVER (PARTITION BY session_admissions.session_admission_pool_id " \
-                              "ORDER BY session_admissions.id) AS queue_rank")
+      partition = "PARTITION BY session_admissions.session_admission_pool_id"
+      ranked = waiting.where(session_admission_pool_id: open.keys).select(
+        "session_admissions.*",
+        "ROW_NUMBER() OVER (#{partition} ORDER BY queue_class, order_bucket, order_key, session_admissions.id) AS order_rank",
+        "ROW_NUMBER() OVER (#{partition} ORDER BY session_admissions.id) AS age_rank"
+      )
+      most = [ open.values.max, limit ].min
       SessionAdmission.from(ranked, :session_admissions)
-                      .where("queue_rank <= ?", [ open.values.max, limit ].min)
-                      .order(:id).to_a
+                      .where("order_rank <= :most OR age_rank <= :most + 1", most: most).to_a
                       .group_by(&:session_admission_pool_id)
-                      .to_h { |pool_id, queue| [ pool_id, queue.first(open[pool_id]) ] }
-    end
-
-    # A pool's next waiting admissions, for when those read first were closed
-    # instead of granted.
-    def waiting_after(pool, after_id, count)
-      waiting.with_session_type.where(session_admission_pool_id: pool.id)
-             .where("session_admissions.id > ?", after_id).order(:id).limit(count)
+                      .to_h do |pool_id, rows|
+                        count = [ open[pool_id], limit ].min
+                        [ pool_id, rows.select { |row| row[:order_rank] <= count || row[:age_rank] <= count + 1 } ]
+                      end
     end
 
     def waiting = SessionAdmission.queued

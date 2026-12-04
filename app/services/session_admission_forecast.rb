@@ -87,7 +87,7 @@ class SessionAdmissionForecast
   private
 
   def queued
-    SessionAdmission.queued.of_company(company_id).with_session_type.includes(:session_admission_pool).order(:id)
+    SessionAdmission.queued.of_company(company_id).includes(:session_admission_pool).order(:id)
   end
 
   def forecast

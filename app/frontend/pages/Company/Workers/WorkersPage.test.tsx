@@ -62,6 +62,23 @@ describe('Company/Workers/WorkersPage', () => {
     expect(within(rows[1]).getByText('This project runs at most 3 at once')).toBeInTheDocument();
   });
 
+  it('UC-4.6: moves a waiting session to the top of its project’s queue for those who may', async () => {
+    const row = { since, cause: 'company_full', projectMax: 4 };
+    renderAuthedPage(<WorkersPage />, {
+      props: props({
+        waiting: [
+          { ...row, id: 11, project: { id: 1, name: 'SDLC' }, position: 1, canMove: false },
+          { ...row, id: 12, project: { id: 1, name: 'SDLC' }, position: 2, canMove: true },
+        ],
+      }),
+    });
+
+    expect(screen.getAllByRole('button', { name: 'Move to top' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Move to top' }));
+
+    expect(router.post).toHaveBeenCalledWith('/company/workers/waiting/12/move_to_top', {}, expect.anything());
+  });
+
   it('UC-2.10: with nothing waiting says so and shows no figure about free workers', () => {
     renderAuthedPage(<WorkersPage />, { props: props() });
 

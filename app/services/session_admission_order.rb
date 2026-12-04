@@ -10,36 +10,37 @@
 # first by:
 #
 #   1. a person waiting: its next session is an agent session someone opened;
-#   2. overdue: its next session has waited longer than the maximum wait;
+#   2. overdue: its oldest session has waited longer than the maximum wait;
 #   3. its priority, High, Normal, Low (ignored between overdue projects);
-#   4. the longest wait: whose next session joined the queue first.
+#   4. the longest wait: whose oldest session joined the queue first.
+#
+# The project then starts its own next session: one a person waits on, then
+# one moved to top (the latest move first), then one overdue (the oldest
+# first), then the rest in the project's queue order (SessionAdmissionKey).
 #
 # Only where we host. Elsewhere, and for agent logins, which belong to no
 # project, the session that joined first goes first, as it always has.
-#
-# A project serves its own sessions in the order they joined. Each queue holds
-# a pool's waiting admissions head first, loaded with the session's type
-# (SessionAdmission.with_session_type).
 class SessionAdmissionOrder
   PRIORITY_RANK = { "high" => 0, "normal" => 1, "low" => 2 }.freeze
 
   # @param pools [Array<SessionAdmissionPool>]
-  # @param queues [Hash{Integer => Array<SessionAdmission>}] by pool id
   # @param room [Hash{Integer => Integer}] what each pool's own cap still lets
   #   in; spent by #granted!
   # @param budget [SessionAdmissionBudget] the companies' workers; spent by #granted!
-  # @param refill [#call, nil] (pool, after_id, count) → the pool's next waiting
-  #   admissions, when its loaded queue runs out while it still has room
+  # @param queues [Hash{Integer => Array<SessionAdmission>}] waiting admissions
+  #   by pool id: at least the first the pool may start in its order, and its
+  #   oldest
+  # @param refill [#call, nil] (pool, count) → the pool's waiting admissions read
+  #   again, when those loaded run out while it still has room
   def initialize(pools:, queues:, room:, budget:, refill: nil, now: Time.current)
     @pools = pools
-    @queues = pools.to_h { |pool| [ pool.id, Array(queues[pool.id]).dup ] }
     @room = room
     @budget = budget
     @refill = refill
     @now = now
     @ranked = Deployment.saas?
     @max_wait = SessionAdmissionPolicy.max_wait
-    @last_id = {}
+    @queues = pools.to_h { |pool| [ pool.id, in_project_order(pool, Array(queues[pool.id])) ] }
     @priorities = load_priorities
     @groups = group_by_company
   end
@@ -94,29 +95,43 @@ class SessionAdmissionOrder
     return true if @queues[pool.id].any?
     return false unless @refill
 
-    @queues[pool.id] = @refill.call(pool, @last_id.fetch(pool.id, 0), room).to_a
+    @queues[pool.id] = in_project_order(pool, Array(@refill.call(pool, room)))
     @queues[pool.id].any?
   end
 
   def take!(admission)
     pool = @pools.find { |candidate| candidate.id == admission.session_admission_pool_id }
     @queues[pool.id].delete(admission)
-    @last_id[pool.id] = [ @last_id.fetch(pool.id, 0), admission.id ].max
     pool
   end
 
-  def rank(pool)
-    head = @queues[pool.id].first
-    project_id = @budget.project_id_for(pool.key)
-    return [ 1, 1, 1, head.id ] unless @ranked && project_id
+  def ranked?(pool) = @ranked && !@budget.project_id_for(pool.key).nil?
 
-    overdue = @now - head.created_at > @max_wait
+  def overdue?(admission) = @now - admission.created_at > @max_wait
+
+  def rank(pool)
+    queue = @queues[pool.id]
+    oldest = queue.min_by(&:id)
+    return [ 1, 1, 1, oldest.id ] unless ranked?(pool)
+
+    overdue = overdue?(oldest)
     [
-      head[:session_type] == "agent_session" ? 0 : 1,
+      queue.first.queue_class == SessionAdmissionKey::PERSON_WAITING ? 0 : 1,
       overdue ? 0 : 1,
-      overdue ? 0 : PRIORITY_RANK.fetch(@priorities[project_id].to_s, 1),
-      head.id
+      overdue ? 0 : PRIORITY_RANK.fetch(@priorities[@budget.project_id_for(pool.key)].to_s, 1),
+      oldest.id
     ]
+  end
+
+  def in_project_order(pool, queue)
+    return queue.sort_by(&:id) unless ranked?(pool)
+
+    queue.sort_by do |admission|
+      overdue = admission.queue_class == SessionAdmissionKey::ORDINARY && overdue?(admission)
+      next [ admission.queue_class, 0, 0, 0, admission.id ] if overdue
+
+      [ admission.queue_class, 1, admission.order_bucket, admission.order_key, admission.id ]
+    end
   end
 
   def load_priorities
@@ -129,6 +144,6 @@ class SessionAdmissionOrder
   # A pool outside a company (an agent login's) is a group of its own.
   def group_by_company
     groups = @pools.group_by { |pool| @budget.company_id_for(pool.key) || "pool:#{pool.id}" }.values
-    groups.sort_by { |pools| pools.filter_map { |pool| @queues[pool.id].first&.id }.min || Float::INFINITY }
+    groups.sort_by { |pools| pools.filter_map { |pool| @queues[pool.id].map(&:id).min }.min || Float::INFINITY }
   end
 end

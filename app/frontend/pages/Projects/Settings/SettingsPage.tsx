@@ -74,6 +74,7 @@ const schema = z.object({
   name: z.string().min(1, 'Name is required').max(100),
   description: z.string().max(500).optional(),
   preferredArtifactsLanguage: z.string(),
+  queueOrder: z.string(),
   // Empty means "no number of my own" — the project falls back to the default.
   // The budget arithmetic is the server's to judge.
   concurrency: workerCount,
@@ -101,6 +102,13 @@ interface ConcurrencyAllocation {
 
 const PRIORITY_LABEL: Record<string, string> = { high: 'High', normal: 'Normal', low: 'Low' };
 
+const QUEUE_ORDER_OPTIONS = [
+  { value: 'oldest_work', label: 'Oldest work first' },
+  { value: 'furthest_along', label: 'Furthest along first' },
+  { value: 'task_priority', label: 'Task priority first' },
+  { value: 'arrival', label: 'Order of arrival' },
+];
+
 interface Concurrency {
   maxSessions: number | null;
   guaranteedSessions?: number | null;
@@ -115,6 +123,9 @@ interface Concurrency {
    */
   split?: boolean;
   workerPriority?: string;
+  /** Which of the project's waiting sessions gets the next worker it receives (where we host). */
+  queueOrder?: string;
+  canSetQueueOrder?: boolean;
   default: number;
   /** The company's own limit, shared by its projects, or null when it has none. */
   companyLimit: number | null;
@@ -160,6 +171,7 @@ const SettingsPage = () => {
       description: project.description || '',
       preferredArtifactsLanguage: project.preferredArtifactsLanguage || 'en',
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
+      queueOrder: concurrency.queueOrder ?? 'arrival',
     },
     validate: zodResolver(schema),
   });
@@ -177,6 +189,7 @@ const SettingsPage = () => {
             name: values.name.trim(),
             description: values.description.trim(),
             preferredArtifactsLanguage: values.preferredArtifactsLanguage,
+            ...(concurrency.split && concurrency.canSetQueueOrder ? { queueOrder: values.queueOrder } : {}),
           },
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
@@ -378,6 +391,22 @@ const SettingsPage = () => {
                       </Text>
                     </Text>
                   </>
+                )}
+
+                {concurrency.split && (
+                  <Select
+                    mt="md"
+                    label="Queue order"
+                    description="Which of this project's waiting sessions gets the next worker the project receives. A session someone opened, one moved to top and one waiting over an hour always go first."
+                    data={QUEUE_ORDER_OPTIONS}
+                    allowDeselect={false}
+                    disabled={!concurrency.canSetQueueOrder}
+                    {...form.getInputProps('queueOrder')}
+                    onChange={(v) => {
+                      form.getInputProps('queueOrder').onChange(v);
+                      setSaved(false);
+                    }}
+                  />
                 )}
 
                 {concurrency.reservationsPaused && concurrency.effectiveLimit != null && (

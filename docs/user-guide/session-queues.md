@@ -116,12 +116,37 @@ What this costs you:
 - **Outside the hosted product, a reserved project cannot burst.** In the
   example, SDLC would run 4 at most, even when nobody is using the shared 4.
 
-Inside a project, its sessions start in the order they were asked for. A board
-task's **priority** does not change where its session sits in the queue.
-
 Outside the hosted product Flow does not rank projects: the shared workers are
 first come, first served, and guarantees (reserved workers) are the only way to
 put one project first.
+
+### Inside a project
+
+On flow.aixle.com the session a project starts next, when it gets a worker, is
+
+1. one a person opened and is waiting on;
+2. one someone moved with **Move to top** on the **Workers** page, the latest
+   move first;
+3. one that has waited more than an hour, the longest wait first;
+4. the next in the project's **Queue order**, set in the project's settings:
+
+| Queue order | Next session |
+|---|---|
+| **Oldest work first** | the one whose board task was created first; a run with no task counts from when the run started |
+| **Furthest along first** | the one whose task sits furthest right on the board, then highest in its column; runs with no task go after every task, the oldest first |
+| **Task priority first** | the one whose task has the highest priority (Critical, High, Medium, Low; a task with none counts as Medium), then the oldest work |
+| **Order of arrival** | the one that asked for a worker first |
+
+A new project starts with Oldest work first. A project created before the
+setting existed keeps Order of arrival until someone changes it.
+
+Changing the order puts the sessions already waiting in the new order at once.
+So does moving a waiting session's task on the board, or changing its
+priority, when the order depends on it. Move to top only reorders the project's
+own queue: the session does not pass another project's sessions.
+
+Outside the hosted product a project's sessions start in the order they were
+asked for, and there is no queue order to set.
 
 ## The budget rule
 
@@ -159,6 +184,9 @@ reserved number only caps it until they fit.
   added.
 - **A project's priority, guaranteed workers and maximum:** an administrator,
   on the company's **Workers** page. During the free trial only the priority.
+- **A project's queue order:** anyone who can edit the project, in its settings.
+- **Move to top:** anyone who can edit the session's project, on the **Workers**
+  page.
 - **A project's reserved workers** outside the hosted product: an administrator,
   in that project's settings. Not during the free trial.
 - **A platform admin** can change either in the admin area.
@@ -199,7 +227,9 @@ the board say the same.
 every member of the company: each project's priority, guaranteed workers and
 maximum, which an administrator changes there, what is waiting in the order it
 will start, and what each busy worker runs. A session of a project you cannot
-open shows as "Another project", with nothing about its work. Changes apply to
+open shows as "Another project", with nothing about its work. Someone who can
+edit a project can move one of its waiting sessions to the top of the project's
+queue. Changes apply to
 sessions that start after them: a running session keeps its worker. While sessions wait, the **Projects** page
 says how many and for how long, and marks the projects they wait in.
 
@@ -243,8 +273,8 @@ config change applies as each pod restarts, with nothing to run afterwards.
 Where we host it applies only to a company with no limit; otherwise a project
 with no maximum of its own may use all of its company's workers.
 
-Where we host, a project's next session counts as waiting too long after 60
-minutes, when it goes ahead of projects of higher priority.
+Where we host, a session counts as waiting too long after 60 minutes, when it
+goes ahead of projects of higher priority and of its own project's queue order.
 `SESSION_MAX_WAIT_MINUTES` changes that, read as each pod starts.
 
 A project row from before guarantees and maxima were separate keeps its number
