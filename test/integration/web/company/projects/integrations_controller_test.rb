@@ -49,15 +49,41 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
     assert_equal @company.integrations.find_by!(provider: :teams), Teams::Connection.find_by_token(token)
   end
 
-  test "the page names the Microsoft 365 organization a project joins with no new approval" do
+  test "the page does not list the Microsoft 365 organizations the company approved" do
     with_teams_enabled
-    get company_project_integrations_path(@project)
-    assert_inertia_props { |props| props[:teams].key?(:approvedOrganization) && props[:teams][:approvedOrganization].nil? }
-
     create(:integration, provider: :teams, company: @company, project: nil, connected_by: @user, status: :active,
                          settings: { "tenant_id" => SecureRandom.uuid, "tenant_domain" => "contoso.com" })
+
     get company_project_integrations_path(@project)
-    assert_inertia_props { |props| props[:teams][:approvedOrganization] == "contoso.com" }
+
+    assert_inertia_props { |props| props[:teams].to_h.keys.map(&:to_s) == [ "enabled" ] }
+  end
+
+  test "teams_connect joins a project to an organization the company approved, with no approval link" do
+    with_teams_enabled
+    create(:integration, provider: :teams, company: @company, project: nil, connected_by: @user, status: :active,
+                         settings: { "tenant_id" => SecureRandom.uuid, "tenant_domain" => "contoso.com" })
+
+    assert_difference -> { @company.integrations.where(provider: :teams, project: @project).count }, 1 do
+      post teams_connect_company_project_integrations_path(@project), params: { scope: "project", organization: "Contoso.com" }
+    end
+
+    assert_redirected_to company_project_integrations_path(@project)
+    assert_nil flash[:teams_approval_url]
+    assert_match(/no new approval needed/, flash[:notice])
+  end
+
+  test "teams_connect hands out an approval link for an organization the company has not approved" do
+    with_teams_enabled
+    create(:integration, provider: :teams, company: @company, project: nil, connected_by: @user, status: :active,
+                         settings: { "tenant_id" => SecureRandom.uuid, "tenant_domain" => "contoso.com" })
+
+    post teams_connect_company_project_integrations_path(@project), params: { scope: "project", organization: "fabrikam.com" }
+
+    waiting = @company.integrations.find_by!(provider: :teams, project: @project)
+    assert_equal waiting, Teams::Connection.find_by_token(flash[:teams_approval_url].split("/").last)
+    assert_equal "#{@company.name} has not approved fabrikam.com yet — send the approval link to its Microsoft 365 administrator",
+                 flash[:notice]
   end
 
   test "teams_connect keeps a project owner who is not a company admin to their project" do

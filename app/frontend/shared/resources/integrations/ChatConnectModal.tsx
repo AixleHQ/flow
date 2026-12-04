@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Radio, Stack, Text } from '@mantine/core';
+import { Button, Group, Modal, Radio, Stack, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 export type ChatProvider = 'slack' | 'teams';
@@ -9,10 +9,9 @@ interface Props {
   provider: ChatProvider | null;
   /** A company admin may connect for every project; anyone else for this one. */
   canManageCompany: boolean;
-  /** The Microsoft 365 organization the company already approved, which a project joins with no new approval. */
-  teamsApprovedOrganization?: string | null;
   onClose: () => void;
-  onConnect: (provider: ChatProvider, scope: ChatScope) => void;
+  /** `organization` is the Microsoft 365 organization a Teams project connection names, or empty. */
+  onConnect: (provider: ChatProvider, scope: ChatScope, organization: string) => void;
 }
 
 const LABELS: Record<ChatProvider, string> = { slack: 'Slack', teams: 'Microsoft Teams' };
@@ -22,24 +21,19 @@ const NEXT_STEP: Record<ChatProvider, string> = {
   teams: 'Next, you get a link for an administrator of your Microsoft 365 organization to approve.',
 };
 
-const nextStep = (provider: ChatProvider, scope: ChatScope, teamsApprovedOrganization?: string | null) =>
-  provider === 'teams' && scope === 'project' && teamsApprovedOrganization
-    ? `${teamsApprovedOrganization} already approved Aixle, so this project connects at once, with no new approval.`
-    : NEXT_STEP[provider];
-
-export const ChatConnectModal = ({
-  provider,
-  canManageCompany,
-  teamsApprovedOrganization,
-  onClose,
-  onConnect,
-}: Props) => {
+export const ChatConnectModal = ({ provider, canManageCompany, onClose, onConnect }: Props) => {
   const defaultScope: ChatScope = canManageCompany ? 'company' : 'project';
   const [scope, setScope] = useState<ChatScope>(defaultScope);
+  const [organization, setOrganization] = useState('');
 
   useEffect(() => {
-    if (provider) setScope(defaultScope);
+    if (provider) {
+      setScope(defaultScope);
+      setOrganization('');
+    }
   }, [provider, defaultScope]);
+
+  const namesOrganization = provider === 'teams' && scope === 'project';
 
   const label = provider ? LABELS[provider] : '';
 
@@ -65,16 +59,28 @@ export const ChatConnectModal = ({
             />
           </Stack>
         </Radio.Group>
-        {provider && (
-          <Text size="sm" c="dimmed">
-            {nextStep(provider, scope, teamsApprovedOrganization)}
-          </Text>
+        {namesOrganization ? (
+          <TextInput
+            label="Microsoft 365 organization"
+            placeholder="contoso.com"
+            description="One your company already approved connects at once, with no new approval. Leave it empty, or name a new one, to get a link for its administrator."
+            value={organization}
+            onChange={(event) => setOrganization(event.currentTarget.value)}
+          />
+        ) : (
+          provider && (
+            <Text size="sm" c="dimmed">
+              {NEXT_STEP[provider]}
+            </Text>
+          )
         )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => provider && onConnect(provider, scope)}>Continue</Button>
+          <Button onClick={() => provider && onConnect(provider, scope, namesOrganization ? organization.trim() : '')}>
+            Continue
+          </Button>
         </Group>
       </Stack>
     </Modal>

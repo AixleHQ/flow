@@ -269,10 +269,12 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
     return refuse_company_wide("Microsoft Teams") if company_wide_requested? && !company_admin?
 
-    # A tenant the company already approved needs no fresh admin sign-in to serve
-    # another project (docs/design/shared-chat-workspaces.md §7.2).
-    unless company_wide_requested?
-      reused = Teams::Connection.reuse_for_project!(project: current_project, user: current_user)
+    # An organization the company already approved needs no fresh admin sign-in
+    # to serve another project (docs/design/shared-chat-workspaces.md §22).
+    organization = company_wide_requested? ? "" : params[:organization].to_s.strip
+    if organization.present?
+      reused = Teams::Connection.reuse_for_project!(project: current_project, user: current_user,
+                                                    organization: organization)
       if reused
         return redirect_to company_project_integrations_path(current_project),
                            notice: "Connected #{current_project.name} to #{reused.chat_workspace_name} — no new approval needed"
@@ -283,7 +285,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
                                                    project: company_wide_requested? ? nil : current_project)
     flash[:teams_approval_url] = Teams::Connection.approval_url(token)
     redirect_to company_project_integrations_path(current_project),
-                notice: "Send the approval link to your Microsoft 365 administrator"
+                notice: teams_link_notice(organization)
   end
 
   def teams_package
@@ -636,12 +638,16 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     { app_configured: Github::TokenService.app_configured? }
   end
 
-  # The organization a project joins with no new approval, so the connect dialog
-  # does not promise an administrator link that never comes.
+  # Deliberately not the organizations the company approved: the person names the
+  # one they mean in the connect dialog (Teams::Connection.reuse_for_project!).
   def teams_props
-    approved = Teams::Connection.reusable_approval(current_project.company)
-    { enabled: Teams::Config.enabled?,
-      approved_organization: approved && (approved.settings.to_h["tenant_domain"].presence || approved.chat_workspace_name) }
+    { enabled: Teams::Config.enabled? }
+  end
+
+  def teams_link_notice(organization)
+    return "Send the approval link to your Microsoft 365 administrator" if organization.blank?
+
+    "#{current_project.company.name} has not approved #{organization} yet — send the approval link to its Microsoft 365 administrator"
   end
 
   # Whether the page may offer Azure DevOps at all, and nothing else.

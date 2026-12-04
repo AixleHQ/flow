@@ -105,8 +105,6 @@ export interface SlackProps {
 export interface TeamsProps {
   /** False on a deployment with no Teams bot (no bot app, credential or home tenant configured). */
   enabled: boolean;
-  /** The Microsoft 365 organization the company already approved; null until it has approved exactly one. */
-  approvedOrganization: string | null;
 }
 
 interface IntegrationsContentProps {
@@ -650,13 +648,15 @@ export const IntegrationsContent = ({
   // Aixle account: the server creates a pending connection and hands back, once,
   // the link that person opens.
   const startChatConnection = useCallback(
-    (provider: ChatProvider, scope: ChatScope) => {
+    (provider: ChatProvider, scope: ChatScope, organization: string) => {
       setChatConnect(null);
       if (provider === 'slack') {
         allowUnload();
         window.location.href = `${basePath}/slack_oauth_start?scope=${scope}`;
       } else {
-        router.post(`${basePath}/teams_connect`, { scope }, { preserveScroll: true });
+        router.post(`${basePath}/teams_connect`, organization ? { scope, organization } : { scope }, {
+          preserveScroll: true,
+        });
       }
     },
     [basePath],
@@ -2071,7 +2071,6 @@ export const IntegrationsContent = ({
       <ChatConnectModal
         provider={chatConnect}
         canManageCompany={!!canManageCompany}
-        teamsApprovedOrganization={teams?.approvedOrganization}
         onClose={() => setChatConnect(null)}
         onConnect={startChatConnection}
       />
