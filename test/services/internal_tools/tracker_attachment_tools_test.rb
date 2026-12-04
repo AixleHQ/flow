@@ -103,7 +103,8 @@ class InternalTools::TrackerAttachmentToolsTest < ActiveSupport::TestCase
     assert_equal 1, @youtrack.uploads.size
     assert_equal "Repro attached\n\n[trace log.txt](<trace log.txt>)", @youtrack.comments_by_issue[ISSUE_1].first[:text]
     row = TrackerAttachment.find_by!(direction: "exported")
-    assert_equal [ ISSUE_1, Digest::SHA256.hexdigest("trace"), TrackerOperation.find_by!(operation: "attach_files").id ],
+    uploading_call = TrackerOperation.where(operation: "attach_files").order(:id).first!
+    assert_equal [ ISSUE_1, Digest::SHA256.hexdigest("trace"), uploading_call.id ],
                  [ row.issue_id, row.content_sha256, row.tracker_operation_id ]
   end
 
