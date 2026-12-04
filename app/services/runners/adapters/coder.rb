@@ -146,9 +146,9 @@ module Runners
       # The caller runs the teardown of an environment this left `tearing_down`.
       def release!(environment, session, context)
         Infrastructure::Store::Transactions.none_open!("#{self.class.name}#release!")
-        policy = Runner.where(id: session.runner_id).pick(:reuse_policy)
+        policy = Runner.reuse_policy_of(session.runner_id)
         current = RunnerEnvironment.find(environment.id)
-        return super unless warm?(policy) && current.idle?
+        return super unless Runner.warm_policy?(policy) && current.idle?
 
         unless current.heard?
           return fail!(environment, "#{current.key} was not heard when session #{session.id} ended", holder: session)
@@ -168,7 +168,7 @@ module Runners
         Infrastructure::Store::Transactions.none_open!("#{self.class.name}#settle_abandoned!")
         environment = RunnerEnvironment.held_by_abandoned_session.find_by(id: environment_id)
         return :untouched if environment.nil?
-        return super unless environment.idle? && warm?(Runner.where(id: environment.runner_id).pick(:reuse_policy))
+        return super unless environment.idle? && Runner.warm_policy?(Runner.reuse_policy_of(environment.runner_id))
 
         if environment.heard?
           settle_abandoned_by_reset!(environment_id)
@@ -203,9 +203,6 @@ module Runners
       end
 
       private
-
-      # `reuse` and `reset` keep the workspace between sessions.
-      def warm?(policy) = %w[reuse reset].include?(policy)
 
       def workspaces_for(environment)
         @workspaces.call(environment.runner.integration)

@@ -31,7 +31,7 @@ module Runners
       #
       # `policy` is the runner's `reuse_policy` when the release reads it.
       def clean!(environment, session, context, policy: session.runner.reuse_policy)
-        if !context.failed && policy == "reuse"
+        if !context.failed && Runner.reuse_policy?(policy)
           scrub = lifecycle_op(environment, session, context, "env.scrub", { "image" => context.scrub_image })
           return :cleaned if scrub.ok?
 

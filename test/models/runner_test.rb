@@ -123,6 +123,29 @@ class RunnerTest < ActiveSupport::TestCase
     assert_equal({ manual: "reset", coder: "reset", kubernetes: "fresh" }, defaults)
   end
 
+  test "the policy predicates answer for a record and for a raw value" do
+    %w[reuse reset fresh].each do |policy|
+      runner = build(:runner, :coder, company: @company, created_by: @user, reuse_policy: policy)
+
+      assert_equal policy != "fresh", runner.warm?, "warm? for #{policy}"
+      assert_equal policy == "reuse", runner.reuse?, "reuse? for #{policy}"
+      assert_equal runner.warm?, Runner.warm_policy?(policy)
+      assert_equal runner.reuse?, Runner.reuse_policy?(policy)
+    end
+    assert_not Runner.warm_policy?(nil)
+    assert_not Runner.reuse_policy?(nil)
+  end
+
+  test "reuse_policy_of reads the stored policy now" do
+    runner = create(:runner, :coder, company: @company, created_by: @user, reuse_policy: :reuse)
+    runner.reuse_policy = :fresh
+
+    assert_equal "reuse", Runner.reuse_policy_of(runner.id)
+    runner.save!
+
+    assert_equal "fresh", Runner.reuse_policy_of(runner.id)
+  end
+
   test "a manual runner takes reuse and reset, and refuses fresh" do
     assert_equal "reset", create(:runner, :manual, company: @company, created_by: @user, reuse_policy: :reset).reuse_policy
 
