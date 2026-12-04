@@ -651,7 +651,7 @@ scope module: :web, defaults: { format: :html } do
     resource :settings, only: %i[show update], controller: "settings"
     # What waits for a worker and how the projects get workers. Hosted product only.
     resource :workers, only: :show, controller: "workers"
-    patch "workers/projects/:project_id", to: "workers#update", as: :workers_project
+    patch "workers/projects", to: "workers#update", as: :workers_projects
     post "workers/waiting/:id/move_to_top", to: "workers#move_to_top", as: :workers_move_to_top
     # The second tab of company settings: everything that decides how a person
     # gets into this workspace. It reads as settings, so it lives under them —

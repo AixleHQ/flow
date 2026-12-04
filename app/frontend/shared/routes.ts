@@ -1923,9 +1923,9 @@ export function companyWorkersPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "workers" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
 }
 
-/** /company/:company_slug/workers/projects/:project_id(.:format) */
-export function companyWorkersProjectPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "projects" + "/" + project_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/workers/projects(.:format) */
+export function companyWorkersProjectsPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
 }
 
 /** /company/:company_slug/workers/waiting/:id/move_to_top(.:format) */

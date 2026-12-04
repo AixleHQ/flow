@@ -21,6 +21,7 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
+  IconClock,
   IconCopy,
   IconEye,
   IconMaximize,
@@ -46,6 +47,7 @@ import {
   inLine,
   isWaitingForSlot,
   launchWaitMessage,
+  shortWait,
 } from 'shared/lib/launchStatus';
 import { costColor, formatCost, formatDuration, formatTokens, shortModelName } from 'shared/lib/sessionFormat';
 import { restoreDaysLeft, restoreSession } from 'shared/lib/sessionRestore';
@@ -145,6 +147,8 @@ export function SessionShowContent({
   const isQueued = s.state === 'queued';
   const waitingForSlot = isWaitingForSlot(s.launchPhase);
   const waitCause = waitingForSlot ? admissionWaitCause(admissionWait) : null;
+  // Where we host, the queue says where the session stands and why.
+  const queuedForWorker = waitingForSlot && admissionWait != null;
   const isFinishing = s.state === 'finishing';
   const isReady = s.state === 'ready';
   const isActive = isReady || s.state === 'running';
@@ -433,22 +437,37 @@ export function SessionShowContent({
       return (
         <Center className={classes.workspace}>
           <Stack align="center" gap="md">
-            <Loader size="md" />
-            <Text size="lg" fw={500}>
+            {queuedForWorker ? (
+              <IconClock size={28} color="var(--app-text-secondary)" aria-hidden />
+            ) : (
+              <Loader size="md" />
+            )}
+            <Text size="lg" fw={queuedForWorker ? 600 : 500}>
               {waitCause ?? launchWaitMessage(s.launchPhase)}
             </Text>
-            <StatusTag state={s.state}>{SESSION_STATE_LABELS[s.state]}</StatusTag>
-            {waitingForSlot && admissionWait && (
-              <Text size="sm" fw={500}>
-                {inLine(admissionWait)}
+            {queuedForWorker ? (
+              <Text size="sm" c="var(--app-text-secondary)" ta="center">
+                {[
+                  inLine(admissionWait),
+                  s.queuedAt && `waiting ${shortWait(s.queuedAt)}`,
+                  'starts by itself when a worker frees up',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </Text>
+            ) : (
+              <StatusTag state={s.state}>{SESSION_STATE_LABELS[s.state]}</StatusTag>
             )}
-            {waitingForSlot && (
+            {waitingForSlot && !queuedForWorker && (
               <Text size="sm" c="dimmed">
                 Your session will start automatically when a slot frees up.
               </Text>
             )}
-            {waitingForSlot && <AddWorkersPrompt prompt={addWorkers} />}
+            {queuedForWorker && (
+              <Box maw={560} w="100%">
+                <AddWorkersPrompt prompt={addWorkers} />
+              </Box>
+            )}
             {/* The launch's own reason for not being up — a refused preflight, a
                 failed dispatch, a capacity refusal. Silence here is what made
                 every launch problem look like an ordinary queue wait. */}
@@ -457,7 +476,7 @@ export function SessionShowContent({
                 {s.launchError}
               </Text>
             )}
-            {waitingForSlot && s.queuedAt && (
+            {waitingForSlot && !queuedForWorker && s.queuedAt && (
               <Text size="xs" c="dimmed">
                 Queued at {new Date(s.queuedAt).toLocaleString()}
               </Text>

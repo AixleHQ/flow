@@ -47,6 +47,23 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a session a person waits on names them, and is not moved since it goes first anyway" do
+    enqueue(@marketing)
+    enqueue(@marketing)
+    SessionAdmissionService.drain!
+    opened = SessionAdmissionService.enqueue!(create(:terminal_session, user: @employee, project: @sdlc,
+                                                                        session_type: "agent_session"))
+    sign_in_as(@admin)
+
+    get company_workers_path
+
+    assert_inertia_props do |props|
+      row = props[:waiting].find { |waiting| waiting["id"] == opened.id }
+      assert_equal [ true, @employee.name, false ], row.values_at("agentSession", "person", "canMove")
+      assert_equal SessionAdmissionPolicy.max_wait.in_minutes.to_i, props[:overdueMinutes]
+    end
+  end
+
   test "UC-2.10: with nothing waiting the page lists what runs and nothing about free workers" do
     enqueue(@sdlc)
     SessionAdmissionService.drain!
@@ -94,10 +111,15 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
 
   def limit_for(project) = SessionConcurrencyLimit.find_by(scope_type: "Project", scope_id: project.id)
 
-  def save(project, priority: project.worker_priority, guaranteed: "", max: "")
-    patch company_workers_project_path(project),
-          params: { worker_settings: { priority: priority, guaranteed: guaranteed, max: max } }
+  def row(project, priority: project.worker_priority, guaranteed: "", max: "")
+    { id: project.id, priority: priority, guaranteed: guaranteed, max: max }
   end
+
+  def save(project, **values)
+    patch company_workers_projects_path, params: { projects: [ row(project, **values) ] }
+  end
+
+  def refusal(project, field) = Array(session["inertia_errors"]["#{project.id}.#{field}"]).to_sentence
 
   test "UC-3.9: a company admin raises a project's priority and the next freed worker follows it" do
     with_company_limit(@company, 1)
@@ -144,7 +166,49 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
 
     assert_nil limit_for(@sdlc)
     assert_equal "normal", @sdlc.reload.worker_priority
-    assert_match(/more than the maximum of 3/, Array(session["inertia_errors"][:guaranteed]).to_sentence)
+    assert_match(/more than the maximum of 3/, refusal(@sdlc, :guaranteed))
+  end
+
+  test "several projects save in one go, or none of them does" do
+    with_company_limit(@company, 4)
+    sign_in_as(@admin)
+
+    patch company_workers_projects_path,
+          params: { projects: [ row(@sdlc, priority: "high", guaranteed: "2"), row(@marketing, priority: "low") ] }
+
+    assert_equal "Saved how 2 projects get workers", flash[:notice]
+    assert_equal %w[high low], [ @sdlc.reload.worker_priority, @marketing.reload.worker_priority ]
+    assert_equal 2, limit_for(@sdlc).guaranteed_sessions
+
+    patch company_workers_projects_path,
+          params: { projects: [ row(@sdlc, priority: "low", guaranteed: "2"), row(@marketing, guaranteed: "9") ] }
+
+    assert_match(/\S/, refusal(@marketing, :guaranteed))
+    assert_equal "high", @sdlc.reload.worker_priority
+    assert_nil limit_for(@marketing)
+  end
+
+  test "a guarantee moved from one project to another in the same save fits" do
+    with_company_limit(@company, 2)
+    SessionConcurrencyLimit.set!(scope: @sdlc, max_sessions: nil, guaranteed_sessions: 2)
+    sign_in_as(@admin)
+
+    patch company_workers_projects_path, params: { projects: [ row(@marketing, guaranteed: "2"), row(@sdlc) ] }
+
+    assert_equal "Saved how 2 projects get workers", flash[:notice]
+    assert_nil limit_for(@sdlc)
+    assert_equal 2, limit_for(@marketing).guaranteed_sessions
+  end
+
+  test "a project of another company is not found" do
+    elsewhere = create(:company)
+    other = create(:project, company: elsewhere, owner: create(:user, :admin, company: elsewhere))
+    sign_in_as(@admin)
+
+    save(other, priority: "high")
+
+    assert_response :not_found
+    assert_equal "normal", other.reload.worker_priority
   end
 
   test "clearing both numbers removes the project's own row" do

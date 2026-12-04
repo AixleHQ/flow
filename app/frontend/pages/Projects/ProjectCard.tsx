@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { ActionIcon, Avatar, Badge, Box, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Avatar, Box, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconArrowRight, IconClock, IconSettings, IconStar, IconStarFilled } from '@tabler/icons-react';
 
 import type { Project } from '@/types/generated';
@@ -107,9 +107,13 @@ export const ProjectCard = ({ project, waiting, onClick, onToggleFavorite }: Pro
             </Text>
           </Tooltip>
           {waiting ? (
-            <Badge color="blue" variant="light" size="sm" className={classes.statusBadge}>
+            <StatusBadge
+              tone="warning"
+              className={classes.statusBadge}
+              leftSection={<IconClock size={12} stroke={2.2} aria-hidden />}
+            >
               {waiting} waiting
-            </Badge>
+            </StatusBadge>
           ) : null}
           <StatusBadge state={project.state} className={classes.statusBadge} />
         </Group>

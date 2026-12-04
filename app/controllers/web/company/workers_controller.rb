@@ -28,28 +28,29 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       guaranteed: allocation.reserved_by_all,
       guarantees_paused: allocation.paused?,
       add_workers: add_workers_prompt.for_company(forecast),
+      overdue_minutes: SessionAdmissionPolicy.max_wait.in_minutes.to_i,
       can_manage: Web::Company::WorkersPolicy.new(policy_context, :workers).update?,
       trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company))
     }
   end
 
-  # One project's priority, guarantee and maximum, saved together. During the
-  # free trial the company runs one worker whatever is set, so only the
-  # priority changes.
+  # Every changed project's priority, guarantee and maximum, saved together or
+  # not at all. During the free trial the company runs one worker whatever is
+  # set, so only the priorities change.
   def update
-    project = current_company.projects.find(params[:project_id])
-    settings = params.require(:worker_settings)
-    errors = ProjectWorkerSettings.new(project).update(
-      priority: settings[:priority].presence,
-      guaranteed: settings[:guaranteed].to_s.strip.presence,
-      max: settings[:max].to_s.strip.presence,
-      limits: !Billing::Trial.workers_fixed?(current_company)
-    )
+    rows = params.require(:projects).map { |row| row.permit(:id, :priority, :guaranteed, :max) }
+    projects = current_company.projects.find(rows.pluck(:id)).index_by(&:id)
+    changes = rows.map do |row|
+      [ projects.fetch(row[:id].to_i),
+        { priority: row[:priority].presence, guaranteed: row[:guaranteed].to_s.strip.presence,
+          max: row[:max].to_s.strip.presence } ]
+    end
+    errors = ProjectWorkerSettings.update(changes, limits: !Billing::Trial.workers_fixed?(current_company))
 
     if errors.any?
       redirect_to company_workers_path, inertia: { errors: errors }
     else
-      redirect_to company_workers_path, notice: "Saved how #{project.name} gets workers"
+      redirect_to company_workers_path, notice: saved_notice(changes.map(&:first))
     end
   end
 
@@ -68,9 +69,17 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     raise ActionController::RoutingError, "Not Found" unless Deployment.saas?
   end
 
+  # A session a person waits on is ahead of every move already.
   def can_move?(admission)
     Web::Company::WorkersPolicy.new(policy_context, :workers).move_to_top? &&
+      admission.queue_class != SessionAdmissionKey::PERSON_WAITING &&
       accessible_project_ids.include?(admission.terminal_session.project_id)
+  end
+
+  def saved_notice(projects)
+    return "Saved how #{projects.sole.name} gets workers" if projects.one?
+
+    "Saved how #{projects.size} projects get workers"
   end
 
   def accessible_project_ids
@@ -83,6 +92,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     preload(admissions, :terminal_session)
     visible = admissions.map(&:terminal_session).select { |session| accessible_project_ids.include?(session.project_id) }
     preload(visible, [ :project, { step_run: [ :step, { workflow_run: %i[workflow board_task] } ] } ])
+    preload(visible.select(&:agent_session?), :user)
   end
 
   def preload(records, associations)
@@ -100,7 +110,8 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       id: admission.id,
       project: { id: session.project_id, name: session.project.name },
       session_id: session.id,
-      agent_type: session.agent_type,
+      agent_session: session.agent_session?,
+      person: (session.user&.name if session.agent_session?),
       workflow_name: run&.workflow&.name,
       step_name: step_run&.step&.name,
       task: task && { number: task.number, title: task.title }

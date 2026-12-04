@@ -1,10 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Alert, Button, Text } from '@mantine/core';
-import { IconUsersPlus } from '@tabler/icons-react';
+import { ActionIcon, Box, Button, Text } from '@mantine/core';
+import { IconX } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 
 import { useLocalStorage } from 'shared/lib/hooks/useLocalStorage';
 import { companySettingsBillingPath, companySettingsPath } from 'shared/routes';
 
+import classes from './AddWorkersPrompt.module.css';
 import type { SharedProps } from './types';
 
 /**
@@ -30,19 +32,19 @@ function Action({ prompt }: { prompt: AddWorkers }) {
   switch (prompt.kind) {
     case 'card':
       return (
-        <Button size="xs" mt="xs" component={Link} href={companySettingsPath({ focus: 'workers' })}>
-          Add workers
+        <Button size="xs" component={Link} href={companySettingsPath({ focus: 'workers' })}>
+          Add a worker
         </Button>
       );
     case 'trial':
       return (
-        <Button size="xs" mt="xs" component={Link} href={companySettingsBillingPath()}>
+        <Button size="xs" component={Link} href={companySettingsBillingPath()}>
           Add a card
         </Button>
       );
     case 'aws_marketplace':
       return prompt.listingUrl ? (
-        <Button size="xs" mt="xs" component="a" href={prompt.listingUrl} target="_blank" rel="noreferrer">
+        <Button size="xs" component="a" href={prompt.listingUrl} target="_blank" rel="noreferrer">
           Open AWS Marketplace
         </Button>
       ) : null;
@@ -51,8 +53,14 @@ function Action({ prompt }: { prompt: AddWorkers }) {
   }
 }
 
-/** Inline, never a modal. Dismissed, it stays hidden from this person in this company for 7 days. */
-export function AddWorkersPrompt({ prompt }: { prompt: AddWorkers | null | undefined }) {
+interface Props {
+  prompt: AddWorkers | null | undefined;
+  /** A second line under the suggestion, such as what waits and for how long. */
+  detail?: ReactNode;
+}
+
+/** Inline, never a modal. Hidden, it stays hidden from this person in this company for 7 days. */
+export function AddWorkersPrompt({ prompt, detail }: Props) {
   const user = usePage<SharedProps>().props.currentUser;
   const companyId = user?.currentCompany?.id;
   const key = user && companyId != null ? `flow:add-workers-dismissed:${user.id}:${companyId}` : null;
@@ -62,16 +70,21 @@ export function AddWorkersPrompt({ prompt }: { prompt: AddWorkers | null | undef
   if (dismissedAt != null && Date.now() - dismissedAt < HIDDEN_FOR_MS) return null;
 
   return (
-    <Alert
-      color="orange"
-      variant="light"
-      icon={<IconUsersPlus size={16} />}
-      withCloseButton
-      closeButtonLabel="Dismiss"
-      onClose={() => setDismissedAt(Date.now())}
-    >
-      <Text size="sm">{TEXT[prompt.kind]}</Text>
+    <Box component="section" aria-label="Add workers" className={classes.root}>
+      <div className={classes.text}>
+        <Text size="sm" fw={600} lh={1.4}>
+          {TEXT[prompt.kind]}
+        </Text>
+        {detail && (
+          <Text size="xs" c="var(--app-text-secondary)" mt={3}>
+            {detail}
+          </Text>
+        )}
+      </div>
       <Action prompt={prompt} />
-    </Alert>
+      <ActionIcon variant="default" size="md" aria-label="Hide for 7 days" onClick={() => setDismissedAt(Date.now())}>
+        <IconX size={14} />
+      </ActionIcon>
+    </Box>
   );
 }

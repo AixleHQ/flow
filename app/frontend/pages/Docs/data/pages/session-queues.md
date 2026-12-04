@@ -225,12 +225,14 @@ the board say the same.
 
 **Workers**, in the company sidebar under Monitoring, shows the whole picture to
 every member of the company: each project's priority, guaranteed workers and
-maximum, which an administrator changes there, what is waiting in the order it
-will start, and what each busy worker runs. A session of a project you cannot
-open shows as "Another project", with nothing about its work. Someone who can
-edit a project can move one of its waiting sessions to the top of the project's
-queue. Changes apply to
-sessions that start after them: a running session keeps its worker. While sessions wait, the **Projects** page
+maximum, what is waiting in the order it will start, and what each busy worker
+runs. An administrator edits the projects' numbers in the table and saves them
+together with **Save changes**; if one of them is refused, none is saved. A
+session a person opened is marked **A person is waiting**, with their name. A
+session of a project you cannot open shows as "Another project", with nothing
+about its work. Someone who can edit a project can move one of its waiting
+sessions to the top of the project's queue. Changes apply to sessions that
+start after them: a running session keeps its worker. While sessions wait, the **Projects** page
 says how many and for how long, and marks the projects they wait in.
 
 ### On flow.aixle.com: when to add workers
@@ -249,7 +251,8 @@ page suggest adding workers:
 It never appears while a project waits at its own maximum, or while the free
 workers are guaranteed to other projects: raising the maximum or reviewing the
 guarantees costs nothing. Nor does it appear for a company Aixle runs for you.
-Dismissed, it stays hidden from you in that browser for 7 days.
+Closed with its **Hide for 7 days** button, it stays hidden from you in that
+browser for 7 days.
 
 ## Things worth knowing
 

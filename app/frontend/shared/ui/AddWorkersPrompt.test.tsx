@@ -21,7 +21,7 @@ describe('AddWorkersPrompt', () => {
     show({ kind: 'card' });
 
     expect(screen.getByText('Need more hands? Add a worker and the next session starts now.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add workers' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Add a worker' })).toHaveAttribute(
       'href',
       '/company/settings?focus=workers',
     );
@@ -30,7 +30,7 @@ describe('AddWorkersPrompt', () => {
   it('UC-5.2, UC-5.3, UC-5.7: shows nothing when the server suggests nothing', () => {
     show(null);
 
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Add workers' })).not.toBeInTheDocument();
   });
 
   it('UC-5.4: sends an admin on the free trial to Billing to add a card', () => {
@@ -57,9 +57,15 @@ describe('AddWorkersPrompt', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('UC-5.8: dismissed, it stays hidden from that person for 7 days and still shows to another', async () => {
+  it('carries a second line when the page has one', () => {
+    renderAuthedPage(<AddWorkersPrompt prompt={{ kind: 'card' }} detail="5 sessions are waiting" />);
+
+    expect(screen.getByRole('region', { name: 'Add workers' })).toHaveTextContent('5 sessions are waiting');
+  });
+
+  it('UC-5.8: hidden, it stays hidden from that person for 7 days and still shows to another', async () => {
     const { unmount: leave } = show({ kind: 'card' });
-    await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hide for 7 days' }));
     expect(screen.queryByText(/Need more hands/)).not.toBeInTheDocument();
     leave();
 

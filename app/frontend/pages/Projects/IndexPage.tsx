@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Alert, Anchor, Box, Button, Group, SegmentedControl, Select, Text, TextInput } from '@mantine/core';
+import { Box, Button, Group, SegmentedControl, Select, Text, TextInput } from '@mantine/core';
 import { IconArrowsSort, IconClock, IconFilterOff, IconFolder, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 
@@ -126,21 +126,6 @@ const IndexPage = () => {
           }
         />
 
-        {waiting && (
-          <Alert color="blue" variant="light" mb={20} icon={<IconClock size={16} />}>
-            {waiting.count} {waiting.count === 1 ? 'session is' : 'sessions are'} waiting for a worker, the longest for{' '}
-            {waitedFor(waiting.oldestSince)}.{' '}
-            <Anchor component={Link} href={companyWorkersPath()} size="sm">
-              See workers →
-            </Anchor>
-          </Alert>
-        )}
-        {waiting?.addWorkers && (
-          <Box mb={20}>
-            <AddWorkersPrompt prompt={waiting.addWorkers} />
-          </Box>
-        )}
-
         {projects.length > 0 && (
           <Group gap={12} mb={20} wrap="wrap">
             <TextInput
@@ -174,6 +159,22 @@ const IndexPage = () => {
               />
             </Group>
           </Group>
+        )}
+
+        {waiting && (
+          <Link href={companyWorkersPath()} className={classes.waiting}>
+            <IconClock size={16} color="var(--app-warning-fg)" aria-hidden style={{ flex: 'none' }} />
+            <span className={classes.waitingText}>
+              {waiting.count} {waiting.count === 1 ? 'session is' : 'sessions are'} waiting for a worker, the longest
+              for {waitedFor(waiting.oldestSince)}.
+            </span>
+            <span className={classes.waitingLink}>See workers →</span>
+          </Link>
+        )}
+        {waiting?.addWorkers && (
+          <Box mb={20}>
+            <AddWorkersPrompt prompt={waiting.addWorkers} />
+          </Box>
         )}
 
         {projects.length === 0 ? (

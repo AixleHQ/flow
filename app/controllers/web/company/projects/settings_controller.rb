@@ -86,6 +86,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       worker_priority: current_project.worker_priority,
       queue_order: current_project.queue_order,
       can_set_queue_order: settings_policy.update?,
+      overdue_minutes: SessionAdmissionPolicy.max_wait.in_minutes.to_i,
       default: SessionAdmissionPolicy.scope_default("Project"),
       # What a project with no cap of its own runs at most.
       default_cap: SessionAdmissionPolicy.default_project_cap(current_project.company_id),

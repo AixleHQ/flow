@@ -114,3 +114,11 @@ export function waitedFor(since: string, now: number = Date.now()): string {
   if (minutes < 60) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
+
+/** The same, short, for a table cell: "<1 min", "9 min", "2 h 5 min". */
+export function shortWait(since: string, now: number = Date.now()): string {
+  const minutes = Math.floor(Math.max(0, now - new Date(since).getTime()) / 60000);
+  if (minutes < 1) return '<1 min';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}

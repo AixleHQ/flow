@@ -112,7 +112,12 @@ describe('SessionShowContent', () => {
   it('UC-2.4: says why a queued session waits for a worker and where it stands, where we host', () => {
     renderPage(
       <SessionShowContent
-        session={makeSession({ state: 'queued', startedAt: null, launchPhase: 'queued_for_slot' })}
+        session={makeSession({
+          state: 'queued',
+          startedAt: null,
+          launchPhase: 'queued_for_slot',
+          queuedAt: new Date(Date.now() - 15 * 60_000).toISOString(),
+        })}
         cableStream="signed-stream"
         context={ctx}
         admissionWait={{ cause: 'company_full', position: 3, workers: 4, projectMax: 4 }}
@@ -120,7 +125,9 @@ describe('SessionShowContent', () => {
     );
 
     expect(screen.getByText('All 4 of your workers are busy')).toBeInTheDocument();
-    expect(screen.getByText('3rd in line')).toBeInTheDocument();
+    expect(
+      screen.getByText('3rd in line · waiting 15 min · starts by itself when a worker frees up'),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Waiting for a free session slot')).not.toBeInTheDocument();
   });
 
@@ -135,7 +142,7 @@ describe('SessionShowContent', () => {
       />,
     );
 
-    expect(screen.getByRole('link', { name: 'Add workers' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a worker' })).toBeInTheDocument();
   });
 
   // A session sits in `queued` right through dispatch, so this state on its own
