@@ -25,6 +25,7 @@ governance, community health — carry none.
 
 ### Changed
 - **Repositories**: an Azure DevOps repository is shown as `Repository (Project)` instead of its `azure_devops:organization/project/repository` identifier, in pickers, triggers, sessions and tool output.
+- **Docs**: search engines are asked to index only the documentation, the changelog and the template catalog, and only on the hosted product. Every other page, the landing page and sign-in included, answers with `X-Robots-Tag: noindex`. A self-hosted or AWS Marketplace installation answers with it on every page.
 - **Wrappers**: on Kubernetes with `K8S_AGENTS_NODE_POOL` set, custom tool runs schedule on the agent node pool too, like agent sessions, instead of on the nodes that run the platform.
 
 ### Fixed

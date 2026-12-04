@@ -7,6 +7,7 @@ class Web::ChangelogController < Web::ApplicationController
   skip_before_action :enforce_onboarding
   skip_before_action :enforce_company_auth_policy
   skip_before_action :enforce_legal_acceptance
+  before_action :allow_search_indexing
 
   def show
     render inertia: "Docs/ChangelogPage", props: {

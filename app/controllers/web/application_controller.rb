@@ -229,6 +229,11 @@ class Web::ApplicationController < ApplicationController
     @pending_legal_documents ||= LegalDocument.pending_for(user: current_user, membership: current_membership)
   end
 
+  # Only where we host: on any other installation these pages copy ours.
+  def allow_search_indexing
+    response.headers.delete("X-Robots-Tag") if Deployment.saas?
+  end
+
   def enforce_onboarding
     return unless signed_in?
     # Onboarding is per company: completing it for company A says nothing about
