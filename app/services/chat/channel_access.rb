@@ -14,10 +14,11 @@ module Chat
       within ? rows.where(id: within.select(:id)) : rows
     end
 
-    # The company's connected channels, through its active installs, or in the
-    # workspace of one of them.
+    # The project's connected channels — the ones bound to it plus the
+    # company-wide ones — through its active installs, or in the workspace of one
+    # of them (docs/design/shared-chat-workspaces.md §11.1).
     def channels(project, provider: nil, integration: nil, within: nil)
-      rows = ChatConversation.connected_to_company(project.company_id)
+      rows = ChatConversation.connected_to_project(project)
                              .in_workspace_of(integration ? integration.id : installs(project, within: within).select(:id))
                              .order(:team_name, :name, :id)
       provider ? rows.where(provider: provider.to_s) : rows

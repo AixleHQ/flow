@@ -2,7 +2,14 @@
 
 class StepRunResource < ApplicationResource
   attributes :id, :step_id, :state, :step_note, :error_message, :error_category, :skip_reason,
-             :terminal_session_id, :started_at, :completed_at
+             :terminal_session_id, :started_at, :completed_at, :runner_id
+
+  # Where the step ran or will run (DESIGN.md §3.3, §11): null is hosted, or, with `runner_id`
+  # set, a runner outside the record's tenant, which is never serialized.
+  typelize "RunnerBadge | null"
+  attribute :runner do |sr|
+    (runner = sr.owned_runner) && RunnerBadgeResource.new(runner).to_h
+  end
 
   # The workflow version this step launched with — null for a step that has not
   # launched, or that launched before version history existed.

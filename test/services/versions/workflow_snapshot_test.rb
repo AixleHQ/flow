@@ -237,6 +237,30 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
     assert_equal runner.id, Versions::Snapshot.dump(@workflow)["runner_id"]
   end
 
+  test "a step's runner is in the snapshot, and a step on the run's runner has no key" do
+    runner = create(:runner, company: @company, created_by: @user)
+    @test.update!(runner: runner)
+
+    steps = Versions::Snapshot.dump(@workflow)["steps"]
+
+    assert_not steps.first.key?("runner_id")
+    assert_equal runner.id, steps.second["runner_id"]
+  end
+
+  test "revert restores a step's runner, and the run's runner for a step that had none" do
+    runner = create(:runner, company: @company, created_by: @user)
+    Versions.save!(@workflow, actor: @actor) { @test.update!(runner: runner) }
+    on_runner = @workflow.latest_version
+    Versions.save!(@workflow, actor: @actor) { @test.update!(runner: nil) }
+    on_run = @workflow.latest_version
+
+    Versions.revert!(@workflow, to: on_runner, actor: @actor)
+    assert_equal runner.id, @test.reload.runner_id
+
+    Versions.revert!(@workflow, to: on_run, actor: @actor)
+    assert_nil @test.reload.runner_id
+  end
+
   test "saving an unchanged hosted workflow over a snapshot from before runners records nothing" do
     Versions.save!(@workflow, actor: @actor) { @workflow.update!(description: "v1") }
 

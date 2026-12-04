@@ -96,8 +96,8 @@ export const ChatChannelsModal = ({ projectId, integration, opened, onClose, can
       <Modal opened={opened && !connecting} onClose={onClose} title={`${label} channels`} size="lg">
         <Stack gap="md">
           <Text size="sm" c="dimmed">
-            Channels in <b>{integration?.name}</b>. Chat triggers listen in, and workflows post to, connected channels
-            only. Every project this connection serves sees the same list.
+            Channels in <b>{integration?.name}</b> that this project can use. Chat triggers listen in, and workflows
+            post to, connected channels only.
           </Text>
           {channels === null ? (
             failed ? (

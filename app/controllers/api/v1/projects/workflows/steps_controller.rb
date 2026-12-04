@@ -16,6 +16,9 @@ module Api
           end
 
           def create
+            refusal = runner_refusal(nil)
+            return render json: { errors: [ refusal ] }, status: :unprocessable_entity if refusal
+
             step = current_workflow.steps.new(step_params)
             versioned { step.save! }
             render json: StepResource.new(step).to_h, status: :created
@@ -25,6 +28,9 @@ module Api
 
           def update
             step = current_workflow.steps.not_deleted.find(params[:id])
+            refusal = runner_refusal(step.runner_id)
+            return render json: { errors: [ refusal ] }, status: :unprocessable_entity if refusal
+
             versioned { step.update!(step_params) }
             render json: StepResource.new(step).to_h
           rescue ActiveRecord::RecordInvalid => e
@@ -46,6 +52,16 @@ module Api
             ordered = positions.sort_by { |step_id, position| [ position.to_i, step_id.to_i ] }.map(&:first)
             versioned { Positions.reorder!(current_workflow.steps, ordered) }
             head :ok
+          end
+
+          private
+
+          # The same check the aggregate save and the MCP step tools make: a runner is
+          # checked when it changes, so one that went away since it was saved stays editable.
+          def runner_refusal(current_runner_id)
+            return unless step_params.key?(:runner_id)
+
+            Runners::Interface.step_selection_error(current_workflow, current_runner_id, step_params[:runner_id])
           end
         end
       end

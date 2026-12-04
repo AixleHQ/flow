@@ -51,6 +51,42 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
     assert_equal [ package.id ], @test.reload.depends_on_step_ids
   end
 
+  test "a step's runner is saved and read back, and cleared with null" do
+    runner = create(:runner, company: @company, created_by: @owner)
+
+    with_feature(:external_runners, true, company: @company) do
+      save([ { id: @build.id, name: "Build", runner_id: runner.id },
+             { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
+    end
+
+    assert_response :success
+    assert_equal runner.id, @build.reload.runner_id
+    assert_equal runner.id, response.parsed_body["steps"].find { |step| step["id"] == @build.id }["runnerId"]
+
+    save([ { id: @build.id, name: "Build", runner_id: nil },
+           { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
+
+    assert_response :success
+    assert_nil @build.reload.runner_id
+  end
+
+  test "a step's runner is refused without external runners and for a runner of another company" do
+    runner = create(:runner, company: @company, created_by: @owner)
+
+    with_feature(:external_runners, false, company: @company) do
+      save([ { id: @build.id, name: "Build", runner_id: runner.id } ])
+    end
+    assert_response :unprocessable_entity
+    assert_match(/Build: External runners are not enabled/, response.parsed_body["errors"].to_sentence)
+
+    with_feature(:external_runners, true, company: @company) do
+      save([ { id: @build.id, name: "Build", runner_id: create(:runner).id } ])
+    end
+    assert_response :unprocessable_entity
+    assert_match(/is not available to project/, response.parsed_body["errors"].to_sentence)
+    assert_nil @build.reload.runner_id
+  end
+
   test "a step's reasoning effort is saved and read back" do
     save([ { id: @build.id, name: "Build", required_agent_runtime: "kiro_cli", preferred_model: "claude-opus-5.5",
              reasoning_effort: "high" },

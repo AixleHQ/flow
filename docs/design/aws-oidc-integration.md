@@ -228,13 +228,16 @@ it looks like this:
   `activated_at`, `retired_at`.
 - JWKS publishes `next` and `current` (and `retired` keys until the last token
   signed with them has expired, which with a 5-minute token is minutes).
-- Rotation happens when a token is signed, not on a schedule (`AwsOidc::SigningKeys`):
+- Rotation happens when a token is signed, not on a schedule (`OidcIssuer::SigningKeys`):
   when the current key is 30 days old and `next` has been published for at least a
   day, `next` becomes current, a new `next` is created and the old key is retired, all
   under an advisory lock. A key matters only while tokens are signed with it, so a
   scheduler would add a moving part and nothing else. `next` is published from the
   moment it exists, so a JWKS cached by AWS already contains it when it starts signing.
 - The first key is created on first use; there is no operator setting to fill in.
+- The key set, the token minting and the discovery document live in `OidcIssuer`, not
+  `AwsOidc`: Azure DevOps federation is a second issuer on the same keys
+  (docs/design/azure-devops-integration.md §15.1).
 
 ## 6. Delivering credentials into the container
 

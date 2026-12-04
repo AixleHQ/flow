@@ -466,7 +466,9 @@ runner session is read with `exec`, as a hosted one's, so the platform stores no
 | Table | Column | Meaning |
 | --- | --- | --- |
 | `workflows` | `runner_id` | The workflow's declared runner. `NULL` means hosted. It is a real foreign key, not a key in `workflows.config`, so referential checks and "workflows using this runner" are queries rather than JSON scans. It goes into the workflow version snapshot like the other workflow attributes (`docs/design/entity-versioning.md`). |
+| `steps` | `runner_id` | The runner the step names. `NULL` means the run's runner. A real foreign key like `workflows.runner_id`, in the version snapshot of the step (absent while null), checked against the workflow's project by `RunnerReference` (task #289, §3.3). |
 | `workflow_runs` | `runner_id` | The runner this run resolved to, **frozen at run creation** (§3.3). |
+| `step_runs` | `runner_id` | The runner this step run launches on, **frozen when it is created**: the step's, else the run's. `NULL` is hosted (§3.3). |
 | `terminal_sessions` | `runner_id`, `runner_environment_id` | Which runner and environment the session used. Standalone sessions store the user's pick here directly. |
 | `session_admissions` | (existing) `runtime_kind`, `runtime_id` | Already runtime-agnostic. `runtime_kind = "ContainerRuntime::RunnerRuntime"` and `runtime_id = runner-session-<session id>` for external sessions, written before `create_container`, as for every runtime, so a failure or a stop in that phase, where the machine is taken and the image pulled, still reaches the cleanup (task 8a). |
 
@@ -769,6 +771,11 @@ For a workflow run, resolved once in `WorkflowRun` creation:
 2. `workflows.runner_id`
 3. `hosted`
 
+For each step of that run, resolved once when its step run is created:
+
+1. `steps.runner_id`, when the step names one
+2. the run's runner, as above (`hosted` when the run has none)
+
 For a standalone session: the runner picked on the new-session form or the API, otherwise
 `hosted`.
 
@@ -777,10 +784,39 @@ is made by a person at launch. The drawer pre-selects the workflow's runner, so 
 is the workflow's. Automated launches (board-column bindings, tracker and chat triggers)
 carry no override, so they use the workflow's runner.
 
-**There is no step-level runner.** Every step of a run runs on the run's runner. A step that
-needs a different network than its siblings is a different workflow. Step-level choice is
-left for later (§16) because it multiplies the cross-project and credential reasoning in
-§9 by the number of steps.
+**A step may name its own runner** (`steps.runner_id`, decided 2026-12-02, task #289). Empty
+means the run's runner, so a workflow whose steps name none behaves as before. A step that
+needs a machine inside a customer's network names that runner, and its siblings stay where
+the run goes. Choices made here, each the simplest one that fits §3.2 and §9:
+
+- **The step beats the launch pick.** The runner a step names is a requirement of that step
+  (a network it must be in), where the pick at launch is a person moving the run. So a pick
+  moves the steps that name nothing and leaves the others where they are. The drawer's
+  pick, `trigger_workflow` and `trigger_task_workflow` therefore still describe "the run's
+  runner", not "every step". A pick of hosted does not move a step that names a runner
+  either.
+- **A step has no way to ask for hosted** while the run is on a runner. Empty is "the run's
+  runner", and a workflow that needs hosted for one step and a runner for the others puts the
+  runner on those steps. This keeps one meaning for the empty value.
+- **Nothing is checked per step beyond what a run is checked for.** §9 is applied to the
+  runner each step resolves to, by the same code: the flag, visibility to the project, the
+  runner's status and the type's own answer (`Runners::Core::Selection.resolve!`, §3.4), and
+  the tenant rule on the stored id. §9.2's credential rule is unchanged: each step's session
+  sends the launching user's agent credential to the runner that step resolved to, so a run
+  with steps on two runners sends it to both. The run drawer's disclosure (§11) names the run's
+  runner only. A step's runner is set in the builder by someone who can write the workflow
+  (§3.2), so the disclosure of the steps' own runners is the builder's field, not the drawer.
+- **Capabilities per step are not checked.** §4 gives every type `interactive_terminal`, so
+  an interactive step is never refused on a runner. A type that lacks the flag adds the check
+  to `Selection.resolve!`, from the step's mode, with that type.
+
+**What is frozen.** The run's runner is frozen at run creation, as before. Each step run also
+freezes its own, `step_runs.runner_id`: the step's runner, else the run's (null is hosted).
+Editing a step or the workflow moves no run, a retry of a step in the same run
+(`StepRun.next_attempt!`) runs where the attempt before it did, and a run that retries another
+(`retried_from:`, no new pick) keeps the runners the earlier run's steps had. A retry that
+picks a runner takes the pick for the steps that name none. A session built for a step copies
+its step run's runner, not the run's.
 
 **There is no project- or company-level default runner in this iteration.** User story 5
 requires that anything without an explicit choice keeps running where it runs today, and a
@@ -811,8 +847,8 @@ session copies its run's runner.
 A reference is never cleared automatically and never falls back to `hosted`. The one
 exception is a project move, which clears it on the rows that move (below).
 
-- **Workflow builder:** the runner field shows "Runner *X* is disabled / revoked / deleted",
-  with a link to pick another. Publishing a workflow whose runner is not
+- **Workflow builder:** the runner field, on the workflow and on each step, shows "Runner *X* is
+  disabled / revoked / deleted", with a link to pick another. Publishing a workflow whose runner is not
   `connected`/`degraded` is allowed, because the runner may come back, but it shows a
   warning.
 - **Launch** (`SessionService.create_for_workflow_step`, the standalone create, and run
@@ -857,6 +893,9 @@ disabled or revoked one included, and the builder warns. A snapshot runner whose
 or one the project can no longer use, restores Hosted rather than refuse, so that version can
 still be reverted to. The version diff names a snapshot's runner through the same tenant rule
 (`Versions::ReferenceNames`), so another tenant's runner shows only as its id.
+
+A step's `runner_id` and a step run's are cleared by the move too, and dropped from the steps of
+the workflows' version snapshots (a step then takes the run's runner); the report counts neither.
 
 A project move (`ProjectMove`) cannot take a runner reference into another company: a runner
 stays with its company, and `fk_workflows_runner_company`, `fk_terminal_sessions_runner_company`
@@ -3449,6 +3488,7 @@ runners. The limit logic may be revisited later (task row 9 of §15 is deferred)
 | **Project → Runners** (new page next to Integrations, in the Resources group of the project sidebar) | Two sections: "From your company" (read-only, link to the company page for admins) and "This project". "New runner" for admins and the owner. |
 | **New runner form** | Step 1: pick a type (cards; the type list comes from the adapter registry filtered by the flags, so a new type shows up without UI work, and the Kubernetes card only with `external_runners_kubernetes`). Step 2: the type's form generated from `config_schema`. Manual: the `container` options from §6.8, offered first as "give the agent your toolchain", with the acknowledgement for writable host mounts (§7.2), reuse policy with the per-type wording of §7.1, auto-update. Coder: integration select (visible ones; which scopes can have one follows #295), with a line that the integration's pool and quota are shared with the project's agent tools (a runner has no template of its own), the `container` options, reuse policy, max environments. Kubernetes: namespace, and the `container` resources and image override. The fields per type are exactly the keys of §2.7. Step 3: limits. Then **Connect**: Manual shows the GitHub-style sequence of §6.3 (download, **SHA-256 verification**, `aixle-runner configure --url … --token …`, `aixle-runner service install`) with a one-time token, and waits for the first machine with a live status; Coder runs the config checks + `check_health` inline; Kubernetes shows the one-time registration token and `helm install` command, and waits for the controller. |
 | **Runner page** | Status and health facts, capabilities, the container options that widen access (§6.8), environments table (state, current session link, last used, version; action Rebuild where `rebuildable` (no type is)), Disable / Revoke / Delete. For `manual` the table is **Machines**: name, online / idle / offline, os/arch, first-seen IP, created by (`created_by_id`), runner version and auto-update; action per-machine Revoke; and "Add machine", which mints a new registration token. The runner page does not show the runner version against `recommended_version` (§14.2), the egress list (§9.5) or the §9.7 disclosure: those two are in the user documentation only. It has no Rotate token, no Reset, no Force release, and no machine facts (Docker version, free disk, images present; check-in still collects them, §2.2). |
+| **Workflow builder → a session's editor** (`SessionEditorPanel.tsx`, `StepRunnerField.tsx`) | "Runner" select next to the session's agent runtime and model: `The run's runner (default)` + visible runners with status, shown with the flag only. The same inline warning as Base Resources for a runner that is not usable, because the session fails at launch with its name (§3.3, §3.4). |
 | **Workflow builder → Base Resources** (`BaseResourcesTab.tsx`) | "Runner" select: `Hosted (default)` + visible runners with status. Inline warning when the referenced runner is not usable (§3.4). No warning for an interactive step on a runner without `interactive_terminal`: it is not built, for the reason in §4. |
 | **Run drawer** (`RunWorkflowDrawer.tsx`) | "Runs on" select defaulting to the workflow's runner. For an external runner a one-line note: "Your agent login is used on this runner, which is operated by *Company/Project*." |
 | **New session form** (`SessionNewForm.tsx`) | Same select and note, in both modes (§4, §15 task 16g). |
@@ -3521,7 +3561,8 @@ type, status, `deleted`, `operatedBy`). The badges are fed by the slimmer `Runne
   naming who operates it. **The new-session form** has the same select and note; in both modes
   (until 16g, interactive mode disabled every runner).
 - **"Runs on"** shows `Hosted` or "name · type", linking to the runner, in the session and run
-  headers, on each session card of the run page, and on the board task's run tiles. The badge
+  headers, on each session card of the run page (the runner that step run froze, which can
+  differ from the run's, §3.3), and on the board task's run tiles. The badge
   serializes a runner only when it is in the record's tenant (`RunnerReference#owned_runner`,
   the `TenantScope` rule checked on the preloaded row). A stale `runner_id` that names another
   project's or company's runner sends no name or type, and the badge reads "Runner not
@@ -4285,8 +4326,9 @@ reviewable and lands behind the flags. The number in the second column is the ph
 - **Coder control planes not reachable from the platform.** Not served in v1.
   Recommendation: the controller mode with a Coder backend (provisioning from inside, the
   same adapter contract). Settled by the first customer who asks for it.
-- **Step-level runner.** Deliberately out of scope (§3.3). Revisit if users split
-  workflows only to change network.
+- **Done (task #289): step-level runner.** Built as §3.3 describes. Still open: a step that asks
+  for hosted while its run is on a runner, and the interactive-step check, which waits for a
+  runner type without `interactive_terminal` (§4).
 - **Interactive sessions in the first slice.** Decided in §12.2: the `manual` type
   (phase 3) is non-interactive only, and the tunnel is phase 4, ahead of every second type.
   Named companies get the override only after phase 4, so the first customer-usable slice

@@ -64,10 +64,27 @@ module Runners
         error(runner_id, project: project)
       end
 
+      # A step's runner is checked like a workflow's, and for the same reason, only when
+      # it changes: a step saved with a runner that went away since stays editable. Clearing
+      # it (the step then takes the run's runner) is always allowed.
+      def step_error(workflow, current_runner_id, runner_id)
+        return if runner_id.blank?
+        return if runner_id.to_i == current_runner_id
+
+        project = workflow.runner_project
+        return "A system workflow runs hosted only." if project.nil?
+
+        error(runner_id, project: project)
+      end
+
       # `pick_from` names where another runner is picked, for the message: the workflow
-      # for a run and its steps, the session form for a standalone session.
-      def resolve!(record, pick_from: "on the workflow")
-        return nil if record.runner_id.nil?
+      # for a run, the step for a step that names its own runner, the session form for a
+      # standalone session.
+      #
+      # `runner_id:` is the runner to check when it is not the record's own: a step run
+      # launches on the one frozen on it (StepRun), which can differ from its run's.
+      def resolve!(record, pick_from: "on the workflow", runner_id: record.runner_id)
+        return nil if runner_id.nil?
 
         project = record.project
         unless Feature.enabled?(:external_runners, company: project&.company)
@@ -77,9 +94,9 @@ module Runners
         # Looked up through the tenant boundary, never through `record.runner`: a stale or
         # bypassed id that names another project's or company's runner finds nothing, and
         # the message names only the id the record already holds.
-        runner = project && TenantScope.owned(Runner, project: project).find_by(id: record.runner_id)
+        runner = project && TenantScope.owned(Runner, project: project).find_by(id: runner_id)
         if runner.nil?
-          raise Errors::Refused.new(Reasons::FORBIDDEN, "Runner #{record.runner_id} is not available to project #{project&.name}.")
+          raise Errors::Refused.new(Reasons::FORBIDDEN, "Runner #{runner_id} is not available to project #{project&.name}.")
         end
 
         Infrastructure::Store::RunnerStatus.check!(runner, pick_from)

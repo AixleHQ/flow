@@ -43,7 +43,7 @@ function mentionHint(selected: TriggerRepository | undefined, listening: Trigger
     const through = selected ? "this repository's connection" : 'the connection of any repository in this project';
     return `This trigger cannot fire yet. Aixle cannot recognise a mention of itself through ${through}. ${MENTION_SUPPORT}`;
   }
-  return `Mentions are not recognised in ${unrecognized.map((r) => r.fullName).join(', ')}. ${MENTION_SUPPORT}`;
+  return `Mentions are not recognised in ${unrecognized.map((r) => r.displayName).join(', ')}. ${MENTION_SUPPORT}`;
 }
 
 interface Props {
@@ -61,7 +61,7 @@ export function PullRequestTriggerFields({ repositories, columns, value, isEdit,
     { value: '', label: 'Any repository in this project' },
     ...repositories.map((r) => ({
       value: r.id.toString(),
-      label: `${r.fullName} (${CODE_HOST_LABELS[r.provider] ?? r.provider})`,
+      label: `${r.displayName} (${CODE_HOST_LABELS[r.provider] ?? r.provider})`,
     })),
     ...(value.repositoryId && !selected
       ? [{ value: value.repositoryId, label: `Repository #${value.repositoryId}` }]

@@ -6,6 +6,8 @@ require "test_helper"
 # through WebMock at the Connector and Graph.
 class InternalTools::ChatToolsTest < ActiveSupport::TestCase
   GRAPH = "https://graph.microsoft.com/v1.0"
+  OLO = "b130c271-0000-4000-8000-000000000001"
+  ANA = "a7e1c0de-0000-4000-8000-000000000002"
 
   setup do
     with_teams_enabled
@@ -124,14 +126,14 @@ class InternalTools::ChatToolsTest < ActiveSupport::TestCase
   test "reading the Teams thread a run came from goes through Graph, oldest first" do
     base = "#{GRAPH}/teams/1b22f251-0000-4000-8000-000000000001/channels/19%3Aabc%40thread.tacv2/messages/1700000000001"
     stub_request(:get, base).to_return(status: 200, headers: { "Content-Type" => "application/json" }, body: {
-      id: "1700000000001", createdDateTime: "2026-10-06T10:00:00Z", from: { user: { displayName: "Olo" } },
+      id: "1700000000001", createdDateTime: "2026-10-06T10:00:00Z", from: { user: { id: OLO, displayName: "Olo" } },
       body: { contentType: "html", content: "<p>Can we ship &amp; tag?</p>" }
     }.to_json)
     stub_request(:get, "#{base}/replies?%24top=30").to_return(status: 200, headers: { "Content-Type" => "application/json" }, body: {
       value: [
         { id: "3", createdDateTime: "2026-10-06T10:02:00Z", from: { application: { displayName: "Aixle Flow" } },
           body: { contentType: "text", content: "On it" } },
-        { id: "2", createdDateTime: "2026-10-06T10:01:00Z", from: { user: { displayName: "Ana" } },
+        { id: "2", createdDateTime: "2026-10-06T10:01:00Z", from: { user: { id: ANA, displayName: "Ana" } },
           body: { contentType: "html", content: "<at>Aixle Flow</at>&nbsp;deploy" }, attachments: [ { name: "notes.pdf" } ] }
       ]
     }.to_json)
@@ -141,7 +143,78 @@ class InternalTools::ChatToolsTest < ActiveSupport::TestCase
     messages = JSON.parse(result[:stdout])["messages"]
     assert_equal [ "Can we ship & tag?", "Aixle Flow deploy", "On it" ], messages.pluck("text")
     assert_equal [ false, false, true ], messages.pluck("bot")
+    assert_equal [ [ "Olo", OLO ], [ "Ana", ANA ], [ "Aixle Flow", nil ] ], messages.pluck("from", "user_id")
     assert_equal [ "notes.pdf" ], messages.second["files"]
+  end
+
+  def stub_roster(user_id, name)
+    stub_request(:get, "#{TEAMS_SERVICE_URL}v3/conversations/19%3Ateam%40thread.tacv2/members/#{user_id}")
+      .to_return(status: 200, body: { id: "29:#{name.parameterize}", name: name, aadObjectId: user_id }.to_json)
+  end
+
+  def mention_of(name)
+    { "type" => "mention", "text" => "<at>#{name}</at>", "mentioned" => { "id" => "29:#{name.parameterize}", "name" => name } }
+  end
+
+  test "a Teams reply mentions the people named, as the conversation's roster names them" do
+    stub_roster(ANA, "Ana Lima")
+    posted = stub_request(:post, @thread)
+             .with(body: hash_including("text" => "<at>Ana Lima</at> Report ready", "entities" => [ mention_of("Ana Lima") ]))
+             .to_return(status: 201, body: { id: "1700000000779" }.to_json)
+
+    result = run_tool(InternalTools::ChatPostMessage, text: "Report ready", mentions: [ ANA ])
+
+    assert_equal 0, result[:exit_code], result[:stderr]
+    assert_requested posted
+  end
+
+  test "the starter of a Teams thread the run replied in is read from Graph, and Markdown keeps its own lines" do
+    root = stub_request(:get, "#{GRAPH}/teams/1b22f251-0000-4000-8000-000000000001/channels/19%3Aabc%40thread.tacv2/messages/1700000000001")
+           .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                      body: { id: "1700000000001", from: { user: { id: OLO, displayName: "Olo" } } }.to_json)
+    stub_roster(ANA, "Ana Lima")
+    stub_roster(OLO, "Olo Brockhouse")
+    posted = stub_request(:post, @thread).with(body: hash_including(
+      "text" => "<at>Ana Lima</at> <at>Olo Brockhouse</at>\n\n# Report\n- done",
+      "entities" => [ mention_of("Ana Lima"), mention_of("Olo Brockhouse") ]
+    )).to_return(status: 201, body: { id: "1700000000780" }.to_json)
+
+    result = run_tool(InternalTools::ChatPostMessage, text: "# Report\n- done", mentions: [ ANA ], mention_thread_starter: true)
+
+    assert_equal 0, result[:exit_code], result[:stderr]
+    assert_requested root
+    assert_requested posted
+  end
+
+  test "when the run's own message started the Teams thread, its sender is the starter" do
+    session = session_for(Chat::TeamsProvider.run_context(TriggerEvent.new(data: {
+      "provider" => "teams", "integration_id" => @teams.id, "conversation" => { "id" => "19:abc@thread.tacv2", "type" => "channel" },
+      "thread_id" => "1700000000001", "message_id" => "1700000000001", "actor" => { "id" => OLO, "name" => "Olo" }
+    })))
+    stub_roster(OLO, "Olo Brockhouse")
+    posted = stub_request(:post, @thread)
+             .with(body: hash_including("text" => "<at>Olo Brockhouse</at> Done", "entities" => [ mention_of("Olo Brockhouse") ]))
+             .to_return(status: 201, body: { id: "1700000000781" }.to_json)
+
+    result = run_tool(InternalTools::ChatPostMessage, { text: "Done", mention_thread_starter: true }, session: session)
+
+    assert_equal 0, result[:exit_code], result[:stderr]
+    assert_requested posted
+    assert_not_requested :get, %r{\A#{GRAPH}/}
+  end
+
+  test "a Teams mention of an id that is not a person's, or of someone outside the conversation, posts nothing" do
+    stub_request(:get, "#{TEAMS_SERVICE_URL}v3/conversations/19%3Ateam%40thread.tacv2/members/#{ANA}")
+      .to_return(status: 404, body: { error: { code: "MemberNotFoundInConversation" } }.to_json)
+
+    malformed = run_tool(InternalTools::ChatPostMessage, text: "hi", mentions: [ "Ana Lima" ])
+    outside = run_tool(InternalTools::ChatPostMessage, text: "hi", mentions: [ ANA ])
+    unstarted = run_tool(InternalTools::ChatPostMessage, text: "hi", new_thread: true, mention_thread_starter: true)
+
+    assert_match(/Not a Teams user id: Ana Lima/, malformed[:stderr])
+    assert_match(/Not in this conversation, so not mentioned: #{ANA}/, outside[:stderr])
+    assert_match(/A new thread has no starter yet/, unstarted[:stderr])
+    assert_not_requested :post, %r{\A#{TEAMS_SERVICE_URL}v3/conversations}
   end
 
   test "a Teams 1:1 thread cannot be read back, and says so" do
@@ -184,6 +257,29 @@ class InternalTools::ChatToolsTest < ActiveSupport::TestCase
     assert_equal "slack", JSON.parse(result[:stdout])["provider"]
     assert_match(/adaptive_card` is for Microsoft Teams/,
                  run_tool(InternalTools::ChatPostMessage, { adaptive_card: { "type" => "AdaptiveCard" } }, session: session)[:stderr])
+  end
+
+  test "in Slack the thread's starter and the people named are mentioned, and the thread read gives their ids" do
+    stub_slack_client!
+    slack = Integration.create!(provider: :slack, company: @company, connected_by: @user, name: "Acme", status: :active)
+    slack.update!(credentials_data: { "bot_token" => "xoxb-1" })
+    session = session_for({ "chat" => { "provider" => "slack", "conversation" => { "id" => "C1", "type" => "channel" },
+                                        "thread_id" => "1700000000.000100", "message_id" => "1700000000.000300",
+                                        "actor" => { "id" => "U0ASKER00" }, "integration_id" => slack.id } }, attached: [ slack ])
+
+    result = run_tool(InternalTools::ChatPostMessage, { text: "**Done**", mentions: [ "U0ANA0000" ], mention_thread_starter: true },
+                      session: session)
+
+    assert_equal 0, result[:exit_code], result[:stderr]
+    posted = fake_slack.last_posted_message
+    assert_equal "<@U0ANA0000> <@U00USER000> **Done**", posted[:text]
+    assert_equal [ { "type" => "section", "text" => { "type" => "mrkdwn", "text" => "<@U0ANA0000> <@U00USER000>" } },
+                   { "type" => "markdown", "text" => "**Done**" } ], posted[:blocks]
+    assert_match(/Not a Slack user id: ana/, run_tool(InternalTools::ChatPostMessage, { text: "x", mentions: [ "ana" ] }, session: session)[:stderr])
+    assert_equal 1, fake_slack.posted_messages.size
+
+    read = JSON.parse(run_tool(InternalTools::ChatReadThread, {}, session: session)[:stdout])
+    assert_equal [ "U00USER000", nil ], read["messages"].pluck("user_id")
   end
 
   test "Slack buttons go out, the message remembers its project and run, and a button nobody listens for is flagged" do

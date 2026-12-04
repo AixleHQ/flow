@@ -114,7 +114,8 @@ class TriggerBinding < ApplicationRecord
     if event.project_id
       rel.where(project_id: event.project_id)
     elsif event.company_id
-      rel.where(project_id: Project.where(company_id: event.company_id).select(:id))
+      scope = rel.where(project_id: Project.where(company_id: event.company_id).select(:id))
+      Chat.event?(event) ? scope.where.not(project_id: chat_project_installs(event)) : scope
     else
       none
     end
@@ -179,8 +180,22 @@ class TriggerBinding < ApplicationRecord
     self.filter_predicate = filter.merge("provider" => key.to_s)
   end
 
-  # The chat bindings an event from this conversation may start: bound to it,
-  # and only where the binding's company has the channel connected.
+  # The chat bindings an event from this conversation may start: bound to it, and
+  # only where a connection to the channel serves the binding's project — the
+  # project's own connection, or a company-wide one
+  # (docs/design/shared-chat-workspaces.md §10.2).
+  # A chat message heard by a company-wide install does not reach a project that
+  # runs its own active install of the same workspace: that install publishes the
+  # project's own copy of the message, so each binding fires exactly once
+  # (docs/design/shared-chat-workspaces.md §10.2).
+  def self.chat_project_installs(event)
+    heard = Integration.find_by(id: event.data.to_h["integration_id"])
+    return Project.none if heard.nil? || heard.chat_workspace_id.nil? || heard.project_id.present?
+
+    Integration.active.where(chat_workspace_id: heard.chat_workspace_id, provider: heard.provider,
+                             company_id: event.company_id).where.not(project_id: nil).select(:project_id)
+  end
+
   def self.listening_in(event)
     data = event.data.to_h
     conversations = ChatConversation.in_workspace_of(data["integration_id"]).where(external_id: data["channel"].to_s)
@@ -189,7 +204,8 @@ class TriggerBinding < ApplicationRecord
         EXISTS (SELECT 1 FROM chat_channel_connections connections
                 JOIN projects ON projects.company_id = connections.company_id
                 WHERE connections.chat_conversation_id = trigger_bindings.chat_conversation_id
-                  AND projects.id = trigger_bindings.project_id)
+                  AND projects.id = trigger_bindings.project_id
+                  AND (connections.project_id IS NULL OR connections.project_id = trigger_bindings.project_id))
       SQL
   end
 
@@ -309,8 +325,8 @@ class TriggerBinding < ApplicationRecord
     return "belongs to another messenger" if chat_conversation.provider.to_s != chat_provider.to_s
     return "can't be a direct chat" if chat_conversation.direct?
 
-    connected = ChatChannelConnection.exists?(chat_conversation_id: chat_conversation_id, company_id: project&.company_id)
-    return "is not connected to this company" unless connected
+    connected = project && ChatChannelConnection.serving_project(project).exists?(chat_conversation_id: chat_conversation_id)
+    return "is not connected to this project" unless connected
 
     reachable = project && ChatConversation.in_workspace_of(Integration.visible_for_project(project).select(:id))
                                            .exists?(id: chat_conversation_id)

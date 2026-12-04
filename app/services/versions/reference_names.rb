@@ -5,7 +5,7 @@ module Versions
   # { "Tool" => { "12" => { name: "Deploy", archived: true } }, ... }. Rows that
   # no longer exist are simply absent, which the diff shows as "#12 (deleted)".
   module ReferenceNames
-    STEP_KEYS = { "agent_id" => "Agent" }.merge(Snapshots::Workflow::STEP_REFERENCES).freeze
+    STEP_KEYS = { "agent_id" => "Agent", "runner_id" => "Runner" }.merge(Snapshots::Workflow::STEP_REFERENCES).freeze
     CONFIG_KEYS = Snapshots::Workflow::CONFIG_REFERENCES
     WORKFLOW_KEYS = { "runner_id" => "Runner" }.freeze
 

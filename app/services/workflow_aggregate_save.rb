@@ -29,7 +29,20 @@ class WorkflowAggregateSave
     if @payload.key?("runner_id") && (error = Runners::Interface.workflow_selection_error(@workflow, @payload["runner_id"]))
       raise Invalid, error
     end
+    validate_step_runners!
     self
+  end
+
+  # A step's runner is checked when it changes, like the workflow's: one that went away
+  # since it was saved stays editable.
+  def validate_step_runners!
+    existing = @workflow.steps.not_deleted.index_by(&:id)
+    @steps.each do |spec|
+      next unless spec.key?("runner_id")
+
+      error = Runners::Interface.step_selection_error(@workflow, existing[spec["id"].presence&.to_i]&.runner_id, spec["runner_id"])
+      raise Invalid, "#{spec['name']}: #{error}" if error
+    end
   end
 
   def apply!

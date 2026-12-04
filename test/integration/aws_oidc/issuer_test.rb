@@ -25,7 +25,7 @@ class AwsOidc::IssuerTest < ActionDispatch::IntegrationTest
     get "/oidc/#{@key}/jwks"
 
     assert_response :ok
-    assert_equal AwsOidc::SigningKeys.jwks[:keys].map { |jwk| jwk["kid"] },
+    assert_equal OidcIssuer::SigningKeys.jwks[:keys].map { |jwk| jwk["kid"] },
                  JSON.parse(response.body)["keys"].map { |jwk| jwk["kid"] }
   end
 

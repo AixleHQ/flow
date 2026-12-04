@@ -53,6 +53,6 @@ class RepositoryDashboard < Administrate::BaseDashboard
   COLLECTION_FILTERS = {}.freeze
 
   def display_resource(repository)
-    repository.full_name
+    repository.display_name
   end
 end

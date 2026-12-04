@@ -26,7 +26,8 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
         # picker carries an `externalId` for those and the attach path resolves
         # on it.
         props[:available_repos] = RepositoryService.for(integration).list_available.map do |r|
-          { fullName: r[:full_name], defaultBranch: r[:default_branch], externalId: r[:external_id] }.compact
+          { fullName: r[:full_name], displayName: Repository.display_name(r[:full_name]),
+            defaultBranch: r[:default_branch], externalId: r[:external_id] }.compact
         end
 
         if params[:repo].present?

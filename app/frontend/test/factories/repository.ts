@@ -7,6 +7,8 @@ import { buildIntegration } from './integration';
 export const buildRepository = (overrides: Partial<Repository> = {}): Repository => ({
   id: 42,
   fullName: 'acme/payments-api',
+  // What the server sends as the display name of a GitHub or GitLab row: its fullName.
+  displayName: overrides.fullName ?? 'acme/payments-api',
   cloneUrl: 'https://github.com/acme/payments-api.git',
   sourceBranch: 'main',
   isPrivate: true,

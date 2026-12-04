@@ -146,7 +146,9 @@ describe('SessionShowContent', () => {
     renderPage(
       <SessionShowContent
         session={makeSession({
-          failedRepositories: [{ id: 3, fullName: 'acme/api', error: 'Integration not active' }],
+          failedRepositories: [
+            { id: 3, fullName: 'acme/api', displayName: 'acme/api', error: 'Integration not active' },
+          ],
         })}
         cableStream="signed-stream"
         context={ctx}

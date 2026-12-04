@@ -19,8 +19,10 @@ class ChatConversation < ApplicationRecord
   validates :provider, :external_id, presence: true
   before_validation { self.chat_workspace_id ||= integration&.chat_workspace_id }
 
-  scope :connected_to_company, ->(company_id) {
-    where(id: ChatChannelConnection.where(company_id: company_id).select(:chat_conversation_id))
+  # The channels a project may use: connected to it, or company-wide
+  # (docs/design/shared-chat-workspaces.md §11.1).
+  scope :connected_to_project, ->(project) {
+    where(id: ChatChannelConnection.serving_project(project).select(:chat_conversation_id))
   }
   # The registry of the workspace an install serves: shared by every company
   # that connected it, so a row is never looked up by one company's install.

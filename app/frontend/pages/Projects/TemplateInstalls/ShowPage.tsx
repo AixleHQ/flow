@@ -37,7 +37,7 @@ interface Props {
   project: { id: number; name: string };
   install: { id: number; name: string; version: number; setup: string | null };
   items: SetupItem[];
-  repositories: { id: number; fullName: string }[];
+  repositories: { id: number; name: string }[];
   integrationsPath: string;
   mcpServersPath: string;
 }
@@ -82,7 +82,7 @@ function ItemActions({ item, props }: { item: SetupItem; props: Props }) {
             <Select
               aria-label="Repository"
               placeholder="Choose a repository"
-              data={props.repositories.map((r) => ({ value: String(r.id), label: r.fullName }))}
+              data={props.repositories.map((r) => ({ value: String(r.id), label: r.name }))}
               value={repositoryId}
               onChange={setRepositoryId}
               size="xs"

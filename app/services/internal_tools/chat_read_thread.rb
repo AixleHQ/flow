@@ -14,7 +14,7 @@ module InternalTools
 
     tool do
       display_name "Chat Read Thread"
-      description "Read a Slack or Microsoft Teams thread, oldest first. In a run started from chat, call it with no arguments to read the thread behind the request — the usual case. Teams reads channel threads and group chats; in a 1:1 chat Teams lets an app see only the message that started the run. Returns JSON {provider, messages: [...]}. Read a thread once rather than polling it."
+      description "Read a Slack or Microsoft Teams thread, oldest first. In a run started from chat, call it with no arguments to read the thread behind the request — the usual case. Teams reads channel threads and group chats; in a 1:1 chat Teams lets an app see only the message that started the run. Returns JSON {provider, messages: [...]}; each message's `user_id` is its author's id, which chat_post_message takes in `mentions`. Read a thread once rather than polling it."
       tags :messaging, :chat
       requires_integration :chat
       read_only
@@ -66,7 +66,7 @@ module InternalTools
       return call_error if call_error
 
       messages = Array(response["messages"]).map do |m|
-        { id: m["ts"], from: m["user"], bot: m["bot_id"].present?, text: m["text"],
+        { id: m["ts"], from: m["user"], user_id: (m["user"] if m["bot_id"].blank?), bot: m["bot_id"].present?, text: m["text"],
           files: Array(m["files"]).filter_map { |f| f["name"] }.presence }.compact
       end
       success({ provider: "slack", conversation: channel, thread: thread, messages: messages,
@@ -91,7 +91,7 @@ module InternalTools
       origin = chat_origin
       return nil unless origin["provider"] == "teams"
 
-      { id: origin["message_id"], from: origin.dig("actor", "name"), text: origin["text"] }.compact
+      { id: origin["message_id"], from: origin.dig("actor", "name"), user_id: origin.dig("actor", "id"), text: origin["text"] }.compact
     end
   end
 end

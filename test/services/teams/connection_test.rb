@@ -50,7 +50,7 @@ class Teams::ConnectionTest < ActiveSupport::TestCase
     assert_nil Teams::Connection.find_by_token("not-#{token}")
   end
 
-  test "a connection asked for one project waits apart from the company's, and serves that project once approved" do
+  test "a connection asked for one project waits apart from the company's, and both scopes can be approved" do
     project = create(:project, company: @company, owner: @user)
     company_wide, = Teams::Connection.start!(company: @company, user: @user)
     for_project, = Teams::Connection.start!(company: @company, user: @user, project: project)
@@ -60,9 +60,99 @@ class Teams::ConnectionTest < ActiveSupport::TestCase
     approve(for_project)
     assert for_project.reload.active?
 
-    # One company, one connection per organization, whatever it serves.
-    error = assert_raises(Teams::Connection::Refused) { approve(company_wide) }
-    assert_match(/has already connected that Microsoft 365 organization/, error.message)
+    # The whole-company connection serves a different scope, so it is approved too.
+    approve(company_wide)
+    assert company_wide.reload.active?
+  end
+
+  test "a second connection of the same scope is refused" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    second, = Teams::Connection.start!(company: @company, user: @user)
+
+    error = assert_raises(Teams::Connection::Refused) { approve(second) }
+    assert_match(/has already connected that Microsoft 365 organization for the whole company/, error.message)
+  end
+
+  test "a second project reuses the approved tenant it names, without a fresh admin sign-in" do
+    approved = Teams::Connection.start!(company: @company, user: @user).first
+    approve(approved)
+    project = create(:project, company: @company, owner: @user)
+
+    reused = Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "contoso.com")
+
+    assert reused.active?
+    assert_equal project.id, reused.project_id
+    assert_equal TEAMS_CUSTOMER_TENANT, reused.settings["tenant_id"]
+    assert_equal approved.reload.settings["approved_by"], reused.settings["approved_by"]
+    # No sign-in happened for the reuse: only the first approval hit Microsoft.
+    assert_requested(:post, SIGN_IN_TOKEN_URL, times: 1)
+  end
+
+  test "an organization is named by its domain, however it is typed, or by its tenant id" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+
+    [ " Contoso.COM ", "https://contoso.com/", "megan@contoso.com", TEAMS_CUSTOMER_TENANT.upcase ].each do |typed|
+      project = create(:project, company: @company, owner: @user)
+      reused = Teams::Connection.reuse_for_project!(project: project, user: @user, organization: typed)
+      assert_equal TEAMS_CUSTOMER_TENANT, reused&.settings&.dig("tenant_id"), "#{typed.inspect} names the tenant"
+    end
+  end
+
+  test "with several approved tenants, a project joins the one it names" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    other_tenant = SecureRandom.uuid
+    other, = Teams::Connection.start!(company: @company, user: @user, project: create(:project, company: @company, owner: @user))
+    approve(other, tid: other_tenant, preferred_username: "admin@fabrikam.com")
+    project = create(:project, company: @company, owner: @user)
+
+    reused = Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "fabrikam.com")
+
+    assert_equal other_tenant, reused.settings["tenant_id"]
+  end
+
+  test "a project connected to one organization can join a second one the company approved" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    other_tenant = SecureRandom.uuid
+    other, = Teams::Connection.start!(company: @company, user: @user, project: create(:project, company: @company, owner: @user))
+    approve(other, tid: other_tenant, preferred_username: "admin@fabrikam.com")
+    project = create(:project, company: @company, owner: @user)
+    first = Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "contoso.com")
+
+    second = Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "fabrikam.com")
+
+    assert_not_equal first.id, second.id
+    assert_equal [ TEAMS_CUSTOMER_TENANT, other_tenant ].sort,
+                 @company.integrations.where(provider: "teams", project_id: project.id).map { |i| i.settings["tenant_id"] }.sort
+  end
+
+  test "reuse is nil for an organization the company has not approved" do
+    project = create(:project, company: @company, owner: @user)
+    Teams::Connection.start!(company: @company, user: @user) # waiting, not approved
+
+    assert_nil Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "contoso.com")
+
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    assert_nil Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "fabrikam.com")
+    assert_nil Teams::Connection.reuse_for_project!(project: project, user: @user, organization: " ")
+  end
+
+  test "reuse returns the install already there instead of stacking a second for the project" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    project = create(:project, company: @company, owner: @user)
+
+    first = Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "contoso.com")
+    again = Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "contoso.com")
+
+    assert_equal first.id, again.id
+    assert_equal 1, @company.integrations.where(provider: "teams", project_id: project.id).count
+  end
+
+  test "reuse is refused when the installation does not serve the approved tenant" do
+    approve(Teams::Connection.start!(company: @company, user: @user).first)
+    project = create(:project, company: @company, owner: @user)
+    Settings.teams.allowed_tenant_ids = TEAMS_HOME_TENANT
+
+    assert_nil Teams::Connection.reuse_for_project!(project: project, user: @user, organization: "contoso.com")
   end
 
   test "asking again replaces the link of the connection still waiting" do
@@ -273,8 +363,10 @@ class Teams::ConnectionTest < ActiveSupport::TestCase
     approve(integration)
 
     url = URI.parse(Teams::Connection.file_access_url(integration))
+    query = Rack::Utils.parse_query(url.query)
 
-    assert_equal "/#{TEAMS_CUSTOMER_TENANT}/adminconsent", url.path
-    assert_equal TEAMS_APP_ID, Rack::Utils.parse_query(url.query)["client_id"]
+    assert_equal "/#{TEAMS_CUSTOMER_TENANT}/v2.0/adminconsent", url.path
+    assert_equal TEAMS_APP_ID, query["client_id"]
+    assert_equal "https://graph.microsoft.com/.default", query["scope"]
   end
 end
