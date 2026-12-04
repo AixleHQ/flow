@@ -115,12 +115,35 @@ class RunnerTest < ActiveSupport::TestCase
 
   # == reuse_policy ==
 
-  test "reuse_policy defaults to reuse on manual, and to fresh on coder and kubernetes" do
+  test "reuse_policy defaults to reset on manual and coder, and to fresh on kubernetes" do
     defaults = %i[manual coder kubernetes].to_h do |type|
-      [ type, create(:runner, type, company: @company, created_by: @user).reuse_policy ]
+      [ type, create(:runner, type, company: @company, created_by: @user, reuse_policy: nil).reuse_policy ]
     end
 
-    assert_equal({ manual: "reuse", coder: "fresh", kubernetes: "fresh" }, defaults)
+    assert_equal({ manual: "reset", coder: "reset", kubernetes: "fresh" }, defaults)
+  end
+
+  test "the policy predicates answer for a record and for a raw value" do
+    %w[reuse reset fresh].each do |policy|
+      runner = build(:runner, :coder, company: @company, created_by: @user, reuse_policy: policy)
+
+      assert_equal policy != "fresh", runner.warm?, "warm? for #{policy}"
+      assert_equal policy == "reuse", runner.reuse?, "reuse? for #{policy}"
+      assert_equal runner.warm?, Runner.warm_policy?(policy)
+      assert_equal runner.reuse?, Runner.reuse_policy?(policy)
+    end
+    assert_not Runner.warm_policy?(nil)
+    assert_not Runner.reuse_policy?(nil)
+  end
+
+  test "reuse_policy_of reads the stored policy now" do
+    runner = create(:runner, :coder, company: @company, created_by: @user, reuse_policy: :reuse)
+    runner.reuse_policy = :fresh
+
+    assert_equal "reuse", Runner.reuse_policy_of(runner.id)
+    runner.save!
+
+    assert_equal "fresh", Runner.reuse_policy_of(runner.id)
   end
 
   test "a manual runner takes reuse and reset, and refuses fresh" do
@@ -131,13 +154,9 @@ class RunnerTest < ActiveSupport::TestCase
     assert_includes manual.errors[:reuse_policy], "must be reuse or reset on a manual runner"
   end
 
-  test "a coder runner takes fresh only" do
-    assert_equal "fresh", create(:runner, :coder, company: @company, created_by: @user, reuse_policy: :fresh).reuse_policy
-
-    %i[reuse reset].each do |policy|
-      coder = build(:runner, :coder, company: @company, created_by: @user, reuse_policy: policy)
-      assert_not coder.valid?, policy
-      assert_includes coder.errors[:reuse_policy], "must be fresh on a coder runner"
+  test "a coder runner takes reuse, reset and fresh" do
+    %i[reuse reset fresh].each do |policy|
+      assert_equal policy.to_s, create(:runner, :coder, company: @company, created_by: @user, reuse_policy: policy).reuse_policy
     end
   end
 

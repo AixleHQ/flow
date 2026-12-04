@@ -46,7 +46,7 @@ class Web::Company::Projects::RunnersCoderTest < ActionDispatch::IntegrationTest
     runners = @project.runners.where(runner_type: "coder").order(:name)
     assert_equal [ "Cloud", "Shared" ], runners.map(&:name)
     assert_equal [ @own_integration, @shared_integration ], runners.map(&:integration)
-    assert(runners.all? { |runner| runner.reuse_policy == "fresh" && runner.connected? })
+    assert(runners.all? { |runner| runner.reuse_policy == "reset" && runner.connected? })
   end
 
   test "a project runner is refused another project's integration and another company's" do

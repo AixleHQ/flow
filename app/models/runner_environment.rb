@@ -69,6 +69,9 @@ class RunnerEnvironment < ApplicationRecord
   }
   # Held by no session, or by one that has ended: nothing will advance it any more.
   scope :without_live_holder, -> { where(current_session_id: nil).or(where(current_session_id: TerminalSession.ended.select(:id))) }
+  # In service and held by no session: a `coder` environment kept warm after a session, or one that is
+  # idle with nothing to take it (runner-coder.md §18.2). A `manual` machine is `registered`, never this.
+  scope :idle_unheld, -> { where(state: "idle", current_session_id: nil) }
   scope :holding_session, -> { where.not(current_session_id: nil) }
   # Held by a session whose cleanup will never run (TerminalSession.cleanup_abandoned).
   scope :held_by_abandoned_session, -> { where(current_session_id: TerminalSession.cleanup_abandoned.select(:id)) }
