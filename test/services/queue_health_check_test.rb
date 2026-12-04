@@ -126,10 +126,9 @@ class QueueHealthCheckTest < ActiveSupport::TestCase
   end
 
   # A company may be lowered below what its projects reserved — a downgrade must
-  # not be blocked by how the customer divided their capacity — so the drain
-  # honours the company and the reservations are the promise being broken. The
-  # only thing standing between that and silence is this line.
-  test "a company whose projects reserve more than it has is reported" do
+  # not be blocked by how the customer divided their capacity. The drain pauses
+  # the reservations, so nothing starves and there is nothing to page about.
+  test "a company whose projects reserve more than it has is logged, not alerted" do
     SessionConcurrencyLimit.set!(scope: @company, max_sessions: 10)
     SessionConcurrencyLimit.set!(scope: @project, max_sessions: 3)
     other = create(:project, owner: @user, company: @company)
@@ -139,7 +138,7 @@ class QueueHealthCheckTest < ActiveSupport::TestCase
     stats = QueueHealthCheck.snapshot
 
     assert_equal [ { company_id: @company.id, limit: 3, reserved: 5 } ], stats[:overcommitted_companies]
-    assert_match(/above its limit of 3/, QueueHealthCheck.problems(stats).grep(/reservations/).sole)
+    assert_empty QueueHealthCheck.problems(stats)
   end
 
   test "a company within its reservations reports nothing" do

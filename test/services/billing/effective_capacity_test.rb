@@ -20,6 +20,18 @@ class Billing::EffectiveCapacityTest < ActiveSupport::TestCase
     assert_equal 12, Billing::EffectiveCapacity.for_companies[company.id]
   end
 
+  test "one company's number is the same as the installation-wide one" do
+    paying = create(:company)
+    limit!(paying, 12)
+    trialing = create(:company)
+    limit!(trialing, 12)
+    trialing.update_column(:billing_state, "trialing")
+
+    assert_equal 12, Billing::EffectiveCapacity.for_company(paying.id)
+    assert_equal 1, Billing::EffectiveCapacity.for_company(trialing.id)
+    assert_nil Billing::EffectiveCapacity.for_company(create(:company).id)
+  end
+
   test "a company that set no limit is bounded by nothing" do
     company = create(:company)
 

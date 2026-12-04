@@ -36,6 +36,7 @@ import { z } from 'zod';
 
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
+import { ReservationsPausedAlert } from 'shared/ui';
 
 import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
@@ -105,6 +106,12 @@ interface Concurrency {
   allocations: ConcurrencyAllocation[];
   /** What the company runs on the free trial, where nothing can be reserved; absent otherwise. */
   trialWorkers?: number | null;
+  /** The company's projects reserve more than it may run, so no reservation is kept. */
+  reservationsPaused?: boolean;
+  /** Every project's reservation added up, this one's included. */
+  reservedByAll?: number;
+  /** What the company may run right now: its limit under a trial or a spent allowance. */
+  effectiveLimit?: number | null;
   canManage: boolean;
 }
 
@@ -338,12 +345,23 @@ const SettingsPage = () => {
                   </>
                 )}
 
+                {concurrency.reservationsPaused && concurrency.effectiveLimit != null && (
+                  <Box mt={8}>
+                    <ReservationsPausedAlert
+                      reserved={concurrency.reservedByAll ?? 0}
+                      workers={concurrency.effectiveLimit}
+                    />
+                  </Box>
+                )}
+
                 {concurrency.companyLimit != null && concurrency.trialWorkers == null && (
                   <Box mt={8}>
-                    <Text size="xs" c="dimmed">
-                      {concurrency.available} of the company&rsquo;s {concurrency.companyLimit} is unreserved — shared
-                      by every project that has no limit of its own.
-                    </Text>
+                    {!concurrency.reservationsPaused && (
+                      <Text size="xs" c="dimmed">
+                        {concurrency.available} of the company&rsquo;s {concurrency.companyLimit} is unreserved — shared
+                        by every project that has no limit of its own.
+                      </Text>
+                    )}
                     {concurrency.allocations.length > 0 && (
                       <Text size="xs" c="dimmed">
                         Reserved: {concurrency.allocations.map((a) => `${a.name} ${a.maxSessions}`).join(', ')}

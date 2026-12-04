@@ -56,14 +56,14 @@ module Admin
     end
 
     # Warned, not refused: a downgrade has to apply whatever the projects reserve
-    # (SessionConcurrencyLimit#fits_within_company_limit), and the drain then keeps
-    # the company's number, which leaves nothing for its unreserved projects.
+    # (SessionConcurrencyLimit#fits_within_company_limit), and the drain then
+    # pauses the reservations (SessionAdmissionBudget).
     def overcommitment_alert(company)
       row = SessionConcurrencyLimit.overcommitted_companies.find { |entry| entry[:company_id] == company.id }
       return unless row
 
       "Its projects reserve #{row[:reserved]} sessions, more than its limit of #{row[:limit]}: " \
-        "projects without a reservation cannot start a session until the reservations are lowered to fit."
+        "the reservations are paused, and every project shares the #{row[:limit]} until they are lowered to fit."
     end
 
     # The first admin, and everyone on the invite list, gets the invitation a

@@ -95,6 +95,29 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     end
   end
 
+  test "show says when the company's reservations are paused, counting this project's own" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 6)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+
+    get company_project_settings_path(@project)
+
+    assert_inertia_props do |props|
+      assert props[:concurrency][:reservationsPaused]
+      assert_equal 6, props[:concurrency][:reservedByAll]
+      assert_equal 4, props[:concurrency][:effectiveLimit]
+    end
+  end
+
+  test "reservations that fit are not paused" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 6)
+
+    get company_project_settings_path(@project)
+
+    assert_inertia_props { |props| assert_not props[:concurrency][:reservationsPaused] }
+  end
+
   test "a member who is not a company admin cannot set the limit" do
     member = create(:user, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     create(:project_collaborator, project: @project, user: member)

@@ -36,7 +36,7 @@ environment. This page reports what they resolve to.
           <% @overcommitted.each do |row| %>
             <strong><%= @company_names[row[:company_id]] || "Company ##{row[:company_id]}" %> has
             <%= row[:reserved] %> reserved by its projects, above its limit of <%= row[:limit] %>.</strong>
-            The company limit is honoured and those reservations are not.<br>
+            Its reservations are paused: every project shares the limit, each capped by its own number.<br>
           <% end %>
         </td>
       </tr>

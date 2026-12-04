@@ -41,8 +41,8 @@ class SessionConcurrencyLimit < ApplicationRecord
   end
 
   # Lowering a company below its own reservations is allowed (see
-  # #fits_within_company_limit), so the drain honours the company and the
-  # reservations are the promise being broken. QueueHealthCheck reports these.
+  # #fits_within_company_limit); the drain then pauses them
+  # (SessionAdmissionBudget). The admin's Session admission page lists these.
   def self.overcommitted_companies
     limits = for_companies.pluck(:scope_id, :max_sessions).to_h
     return [] if limits.empty?

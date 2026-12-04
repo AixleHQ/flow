@@ -97,6 +97,18 @@ A project that has no reservation of its own takes none of the budget.
 Otherwise eight projects on the default of 4 would need 32 workers before the
 first reservation could be saved.
 
+### When the reservations no longer fit
+
+The company's workers can drop below what its projects reserve: an
+administrator lowers the number, or the company falls back to the free trial's
+one worker. Flow then keeps **no** reservation until they fit again. Every
+project shares the company's workers, longest-waiting session first, and a
+project's reserved number only caps it. The company's settings and each
+project's settings say so.
+
+Nothing you set is changed. Once the workers cover the reservations again, or
+the reservations are lowered to fit, each project has its reserved workers back.
+
 ## Who can change what
 
 - **The number of workers:** an administrator, on **Settings → General**. The
@@ -153,8 +165,9 @@ number a customer was sold.
 
 Lowering a company below the sum of its projects' reservations is possible, and
 nothing refuses it — a downgrade must not be blocked by how the capacity was
-divided. The company limit is then honoured and the reservations are not, which
-the queue health line reports as over-commitment.
+divided. The reservations are then paused, as described above: the company
+limit is honoured and every project shares it. The queue health line logs the
+state and raises no alert.
 
 Admission is always on and cannot be paused.
 

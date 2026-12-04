@@ -80,6 +80,9 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       # What this project could be raised to right now. Nil means no limit.
       available: headroom,
       allocations: budget.breakdown,
+      reservations_paused: budget.paused?,
+      reserved_by_all: budget.reserved_by_all,
+      effective_limit: budget.effective_limit,
       trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company)),
       can_manage: settings_policy.manage_concurrency?
     }

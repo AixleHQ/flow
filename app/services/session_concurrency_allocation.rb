@@ -21,9 +21,22 @@ class SessionConcurrencyAllocation
     @excluding = excluding
   end
 
+  # Reservations that add up to more than the company may run are not honoured
+  # at all (SessionAdmissionBudget). The drain and the screens both ask this.
+  def self.paused?(limit:, reserved:) = !limit.nil? && reserved > limit
+
   attr_reader :company_id
 
   def company_limit = SessionConcurrencyLimit.for_company(company_id)
+
+  # What the company may actually run: its limit under a trial or a spent
+  # allowance. Nil means unbounded.
+  def effective_limit = Billing::EffectiveCapacity.for_company(company_id)
+
+  # Every project's reservation, the row being changed included.
+  def reserved_by_all = project_rows.sum(:max_sessions)
+
+  def paused? = self.class.paused?(limit: effective_limit, reserved: reserved_by_all)
 
   def rows
     @rows ||= load_rows
@@ -65,9 +78,14 @@ class SessionConcurrencyAllocation
   def load_rows
     return [] if company_id.blank?
 
-    scope = SessionConcurrencyLimit.for_projects
-                                   .where(scope_id: Project.where(company_id: company_id).select(:id))
+    scope = project_rows
     scope = scope.where.not(id: @excluding) if @excluding
     scope.order(:scope_id).to_a
+  end
+
+  def project_rows
+    return SessionConcurrencyLimit.none if company_id.blank?
+
+    SessionConcurrencyLimit.for_projects.where(scope_id: Project.where(company_id: company_id).select(:id))
   end
 end

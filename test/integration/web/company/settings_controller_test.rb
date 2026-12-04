@@ -40,6 +40,20 @@ class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "show says when the projects' reservations are paused" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 6)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+
+    get company_settings_path
+
+    assert_inertia_props do |props|
+      assert props[:capacity][:reservationsPaused]
+      assert_equal 4, props[:capacity][:effectiveLimit]
+      assert_equal 6, props[:capacity][:reserved]
+    end
+  end
+
   test "an admin updates the company's branding" do
     patch company_settings_path, params: { company: { display_name: "Acme Robotics" } }
 

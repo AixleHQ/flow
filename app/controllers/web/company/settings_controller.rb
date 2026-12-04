@@ -127,6 +127,8 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
       available: allocation.available,
       reserved: allocation.allocated,
       allocations: allocation.breakdown,
+      reservations_paused: allocation.paused?,
+      effective_limit: allocation.effective_limit,
       project_default: SessionAdmissionPolicy.scope_default("Project"),
       trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company)),
       can_manage: settings_policy.manage_capacity?,

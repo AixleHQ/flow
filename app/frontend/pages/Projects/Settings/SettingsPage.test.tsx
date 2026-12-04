@@ -45,6 +45,28 @@ describe('Projects/Settings/SettingsPage', () => {
     expect(screen.queryByText(/is unreserved/)).not.toBeInTheDocument();
   });
 
+  it('says the company’s reservations are paused, counting this project’s own', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: {
+        project,
+        concurrency: {
+          ...concurrency,
+          maxSessions: 6,
+          companyLimit: 4,
+          available: 0,
+          reservationsPaused: true,
+          reservedByAll: 6,
+          effectiveLimit: 4,
+        },
+      },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Projects reserve 6 workers, more than the company’s 4 workers',
+    );
+    expect(screen.queryByText(/is unreserved/)).not.toBeInTheDocument();
+  });
+
   it('renders the page title and section headings', () => {
     renderAuthedPage(<SettingsPage />, { props: { project, concurrency } });
 

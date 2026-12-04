@@ -8,6 +8,11 @@
 # reserved capacity instead would lend a reserved project's idle slots to
 # whoever asked first, which is the one thing a reservation promises it cannot.
 #
+# A company whose reservations add up to more than it may run (lowered after
+# they were saved, a trial, a spent allowance) honours none of them: every
+# project shares the limit and a row only caps its project. Honouring them
+# would leave every project without a row with nothing at all.
+#
 # Built once per pass inside the writer lock. Every headroom handed out must be
 # returned through #spend!, or two pools drained in the same pass are each told
 # the whole remainder is free.
@@ -30,12 +35,14 @@ class SessionAdmissionBudget
 
     @company_headroom = {}
     @free_headroom = {}
+    @paused_companies = Set.new
     @company_limits.each_key { |company_id| compute_company_headroom(company_id) }
   end
 
   def reserved?(pool_key)
     project_id = project_id_for(pool_key)
-    project_id.present? && @project_reservations.key?(project_id)
+    project_id.present? && @project_reservations.key?(project_id) &&
+      !@paused_companies.include?(@project_company[project_id])
   end
 
   # A nil headroom means that tier does not bound this pool at all.
@@ -105,6 +112,11 @@ class SessionAdmissionBudget
     end
 
     @company_headroom[company_id] = [ limit - occupied, 0 ].max
-    @free_headroom[company_id] = [ limit - reserved_total - unreserved_occupied, 0 ].max
+    if SessionConcurrencyAllocation.paused?(limit: limit, reserved: reserved_total)
+      @paused_companies << company_id
+      @free_headroom[company_id] = @company_headroom[company_id]
+    else
+      @free_headroom[company_id] = [ limit - reserved_total - unreserved_occupied, 0 ].max
+    end
   end
 end
