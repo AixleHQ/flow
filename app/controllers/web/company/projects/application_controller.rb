@@ -33,6 +33,13 @@ class Web::Company::Projects::ApplicationController < Web::Company::ApplicationC
     nil
   end
 
+  # A project the user cannot open has no page, so the not-found page reads the flags without it.
+  def feature_project
+    current_project
+  rescue ActiveRecord::RecordNotFound
+    nil
+  end
+
   def current_project
     @current_project ||= Project.for_user(current_user)
                                 .with_computed_counts

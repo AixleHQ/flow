@@ -165,6 +165,9 @@ class FullyWiredUserScenario
     ChatConnectCode.issue!(project: @project, provider: "slack", user: @user, channel: "#deploys")
     flag = FeatureFlag.create!(key: "external_runners", enabled: true, updated_by: @user)
     flag.overrides.create!(company: @company, enabled: false, reason: "asked to wait", created_by: @user)
+    # No shipped flag is project-scoped, so the row skips the scope validation.
+    FeatureFlagProjectOverride.new(feature_flag: flag, project: @project, enabled: false,
+                                   reason: "trial on one project", created_by: @user).save!(validate: false)
   end
 
   def oauth_client

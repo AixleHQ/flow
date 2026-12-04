@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Added
 
 - **Integrations**: a workflow step can call Google APIs as a service account in your Google Cloud project, with no key stored anywhere. Pick **Connect → Google Cloud** on a project's Integrations page, point a Workload Identity pool at the issuer it shows, add a role (the service account, its provider and its scopes), run the generated binding command and press **Verify**. Attach the role to steps under **Cloud roles** in the builder (`google_role_ids` and `base_google_role_ids` over the API and MCP, the new `list_google_roles` MCP tool); the step gets a token of an hour at most from `aixle-google-token --role <name>`. The page and the guide say which tasks a service account cannot do (mail, invitations, Meet links, files outside a Shared drive). Works on self-hosted runners too.
+- **Admin**: a feature flag declared `scope: project` takes overrides per project, beside the overrides per company. A super admin sets, audits and removes them on `/admin/feature_flags`. A project's override wins over its company's, on or off. Client flags answer for the current project on project pages, and "Turn off everywhere" removes the project overrides too. No shipped flag is project-scoped yet.
 
 ### Changed
 

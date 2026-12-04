@@ -7,7 +7,7 @@ module FeatureFlags
   class Registry
     KEY_FORMAT = /\A[a-z][a-z0-9_]*\z/
     KINDS = %w[release ops].freeze
-    SCOPES = %w[company global].freeze
+    SCOPES = %w[company project global].freeze
     REQUIRED = %w[description owner kind scope default].freeze
     OPTIONAL = %w[client introduced remove_by env].freeze
     # `env:` names one more variable that locks the flag (EnvSource).
@@ -18,10 +18,27 @@ module FeatureFlags
       def env_var = "#{EnvSource::PREFIX}#{key.to_s.upcase}"
       # Every variable that can lock the flag, FEATURE_<KEY> first.
       def env_vars = [ env_var, env ].compact
-      def company_scoped? = scope == :company
+      # Takes company overrides; a project flag takes them too, and project overrides as well.
+      def takes_company_overrides? = %i[company project].include?(scope)
+      def project_scoped? = scope == :project
       def global? = scope == :global
       def release? = kind == :release
       def client? = client
+
+      # The arguments a read of this flag takes, from the context a caller has.
+      # A project flag is read for the project, whose own company decides the
+      # company layer; without a project it is read for the company with the
+      # project layer skipped. A company flag takes the company, a global flag
+      # nothing. Resolver keeps its strict checks for a read by name in code.
+      def read_arguments(company:, project:)
+        if project_scoped?
+          project ? { project: project } : { company: company, project: nil }
+        elsif takes_company_overrides?
+          { company: company }
+        else
+          {}
+        end
+      end
     end
 
     def self.load(path)

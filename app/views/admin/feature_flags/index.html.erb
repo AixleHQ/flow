@@ -8,7 +8,7 @@
 <section class="main-content__body feature-flags">
   <p class="flag-muted">
     Declared in <code>config/feature_flags.yml</code>. A value is decided by the first layer that is set:
-    ENV (<code>FEATURE_&lt;KEY&gt;</code>, or the flag's own variable), then a company override, then the global value, then the declared default.
+    ENV (<code>FEATURE_&lt;KEY&gt;</code>, or the flag's own variable), then a project override (project-scoped flags), then a company override, then the global value, then the declared default.
   </p>
 
   <% rows = @overview.rows %>
@@ -52,8 +52,11 @@
             </td>
             <td><%= feature_flag_value(row.global) %></td>
             <td>
-              <% if definition.company_scoped? %>
+              <% if definition.takes_company_overrides? %>
                 <%= row.overrides_on %> on, <%= row.overrides_off %> off
+                <% if definition.project_scoped? %>
+                  <br><span class="flag-muted"><%= row.project_overrides_on %> on, <%= row.project_overrides_off %> off per project</span>
+                <% end %>
               <% else %>
                 <span class="flag-muted">global flag</span>
               <% end %>

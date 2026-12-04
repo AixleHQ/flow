@@ -435,6 +435,7 @@ namespace :admin do
   resources :feature_flags, only: %i[index show update], param: :key do
     post :turn_off_everywhere, on: :member
     resources :overrides, only: %i[create destroy], param: :company_id, controller: "feature_flag_overrides"
+    resources :project_overrides, only: %i[create destroy], param: :project_id, controller: "feature_flag_project_overrides"
   end
   resource :session_admission, only: %i[show]
   resource :dashboard, only: %i[show] do
