@@ -12,6 +12,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 
+import { admissionWaitLine } from 'shared/lib/launchStatus';
 import { truncateText } from 'shared/lib/truncateText';
 
 import { formatDuration } from './boardFormat';
@@ -233,6 +234,11 @@ export function TaskCardUI({
             >
               {isFailed ? 'Failed' : isQueued ? 'Queued' : isRunning ? 'Running' : 'Succeeded'}
             </Badge>
+            {isQueued && latestRun?.wait && (
+              <Text size="xs" c="dimmed" lineClamp={1} title={admissionWaitLine(latestRun.wait) ?? undefined}>
+                {admissionWaitLine(latestRun.wait)}
+              </Text>
+            )}
           </Group>
         </RecentRunsTooltip>
       )}

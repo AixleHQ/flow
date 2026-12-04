@@ -162,6 +162,26 @@ projects: a worker that frees up goes to the session that has waited longest,
 unless that session's own project is at its limit. Cancelling a queued session
 gives its place to the next one immediately.
 
+### On flow.aixle.com: why, and where in line
+
+On flow.aixle.com a session waiting for a free slot says why, and gives its
+place in the company's line ("3rd in line"). The run page and the task's card on
+the board say the same.
+
+| Shown | Meaning |
+|---|---|
+| **All 4 of your workers are busy** | Every worker the company has runs a session. |
+| **This project runs at most 2 at once** | The project is at its **Max at once**; other projects may still start. |
+| **The free workers are guaranteed to other projects** | Workers are idle, but they are kept for projects with guaranteed workers. |
+
+**Workers**, in the company sidebar under Monitoring, shows the whole picture to
+every member of the company: each project's guaranteed workers and maximum, what
+is waiting in the order it will start, and what each busy worker runs. A session
+of a project you cannot open shows as "Another project", with nothing about its
+work. Changes to a project's numbers apply to sessions that start after them: a
+running session keeps its worker. While sessions wait, the **Projects** page
+says how many and for how long, and marks the projects they wait in.
+
 ## Things worth knowing
 
 - **Lowering a number never stops a running session.** It only stops new ones

@@ -45,6 +45,31 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     installFakeWebSocket();
   });
 
+  it('UC-2.7: says why a queued session of the run waits for a worker and where it stands', () => {
+    const run = makeRun({
+      state: 'queued',
+      stepRuns: [
+        buildStepRun({
+          id: 101,
+          stepId: 1,
+          stepName: 'Draft PRD',
+          stepPosition: 1,
+          state: 'pending',
+          terminalSessionId: 901,
+          terminalSessionState: 'queued',
+        }),
+      ],
+    });
+    renderAuthedPage(<ShowPage />, {
+      props: seed({
+        run,
+        admissionWaits: [{ sessionId: 901, cause: 'company_full', position: 3, workers: 4, projectMax: 4 }],
+      }),
+    });
+
+    expect(screen.getByText('All 4 of your workers are busy · 3rd in line')).toBeInTheDocument();
+  });
+
   it('holds a run on a suspended step and lets its owner restore it into the run', async () => {
     const fetchSpy = answerFetch({ 'POST /api/v1/terminal_sessions/:id/restore': { id: 902, projectId: 7 } });
     const expires = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000 - 60_000).toISOString();

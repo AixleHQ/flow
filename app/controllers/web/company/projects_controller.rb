@@ -27,7 +27,8 @@ class Web::Company::ProjectsController < Web::Company::ApplicationController
     render inertia: "Projects/IndexPage", props: {
       projects: projects.map { |p|
         ProjectResource.new(p, params: { with_members: true, favorite_project_ids: favorite_project_ids }).to_h
-      }
+      },
+      waiting: (waiting_summary if Deployment.saas?)
     }
   end
 
@@ -52,6 +53,20 @@ class Web::Company::ProjectsController < Web::Company::ApplicationController
   end
 
   private
+
+  # Nil while nothing waits: the page is then exactly as it was
+  # (docs/design/worker-priorities.md §7.2).
+  def waiting_summary
+    queued = SessionAdmission.queued.of_company(current_company.id)
+    by_project = queued.group("terminal_sessions.project_id").count
+    return nil if by_project.empty?
+
+    {
+      count: by_project.values.sum,
+      oldest_since: queued.minimum(:created_at).iso8601,
+      projects: by_project.map { |project_id, count| { project_id: project_id, count: count } }
+    }
+  end
 
   def project_params
     params.require(:project).permit(:name, :description)

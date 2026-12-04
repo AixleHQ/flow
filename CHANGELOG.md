@@ -14,7 +14,8 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
-
+- **Companies & projects**: where we host, a company has a **Workers** page (sidebar, Monitoring) for every member: each project's guaranteed workers and maximum, what is waiting for a worker in the order it will start and why, and what each busy worker runs. A session of a project you cannot open shows as "Another project". While sessions wait, the Projects page says how many and for how long, and marks the projects they wait in.
+- **Sessions & Runs**: where we host, a session waiting for a worker says why (every worker busy, the project at its maximum, or the free workers guaranteed to other projects) and its place in line, on the session page, the run page and the task's card.
 - **Integrations**: a workflow step can call Google APIs as a service account in your Google Cloud project, with no key stored anywhere. Connect **Google Workspace & Cloud** on a project's Integrations page, point a Workload Identity pool at the issuer it shows, add a role (the service account, its provider and its scopes), run the generated binding command and press **Verify**. Attach the role to steps in the builder (`google_role_ids` and `base_google_role_ids` over the API and MCP, the new `list_google_roles` MCP tool); the step gets a token of an hour at most from `aixle-google-token --role <name>`. The page and the guide say which tasks a service account cannot do (mail, invitations, Meet links, files outside a Shared drive). Works on self-hosted runners too.
 
 ### Changed

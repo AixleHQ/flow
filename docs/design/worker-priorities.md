@@ -2,8 +2,8 @@
 
 **Status:** Accepted 2026-12-04, every decision taken (§13). Covers board tasks #380 (decouple the per-project cap from
 the reservation) and #381 (configurable queue order), and feedback from the field on explaining
-workers to customers. Being built piece by piece (§12): pieces 0 (#1007) and 1 built 2026-12-04,
-pieces 2–5 not started. Amends AD-1 and AD-3 of
+workers to customers. Being built piece by piece (§12): pieces 0 (#1007), 1 and 2 built
+2026-12-04, pieces 3–5 not started. Amends AD-1 and AD-3 of
 [session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md);
 AD-1 already says what pieces 0 and 1 changed.
 
@@ -13,6 +13,15 @@ Where the build departs from this proposal so far:
   maximum moves with it, since a maximum takes nothing from the target.
 - The `set_before_split` mark (§10) goes when either number is changed, not on any save of the
   project's settings.
+- No `behind_in_project` cause (§6.5): the forecast walks the queue the way one drain pass does, so
+  a session with room in its project and in the company is simply started next. It shows its
+  place in line with no cause.
+- `project_max` is named only when the project's maximum is below the company's workers. A project
+  whose maximum is the whole company waits because the company is full, and says so.
+- The Workers page lists the projects the viewer can open, and edits Guaranteed and Max through an
+  Edit link to the project's settings until piece 3 brings editing onto the page. Its parts come
+  in the order How projects get workers, Waiting, Running now, with a note that changes apply to
+  sessions that start after them.
 
 ## 1. Why
 
@@ -346,7 +355,12 @@ Rule: **nothing new appears while nothing waits**, except the Workers page itsel
 
 ### 7.1 Company → Workers (new page)
 
-Every member of the company sees it. Company admins edit it. It has three parts:
+Every member of the company sees it. Company admins edit it. It has three parts, in this order:
+
+**How projects get workers**: one row per project with Priority, Guaranteed, Max at once, editable
+by company admins. Below it: "4 workers guaranteed, the rest shared", a note that a change applies
+to sessions that start after it (a running session keeps its worker), and the paused-guarantees
+notice when §4.2 applies.
 
 **Waiting**, only when something waits:
 
@@ -358,10 +372,6 @@ Every member of the company sees it. Company admins edit it. It has three parts:
 
 **Running now**, always shown (decided 2026-12-04): what each busy worker is doing (project, workflow
 and step, task, since). This is a list, not a gauge: no "2 of 4", no idle slots, no history.
-
-**How projects get workers**: one row per project with Priority, Guaranteed, Max at once, editable
-by company admins. Below it: "4 workers guaranteed, the rest shared", and the paused-guarantees
-notice when §4.2 applies.
 
 The worker count itself ("Workers: 4") is the number the company bought. It is already on
 Settings → General, so showing it here adds nothing new.

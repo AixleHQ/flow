@@ -65,6 +65,7 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
     render inertia: "Projects/Sessions/ShowPage", props: {
       project: project_props,
       session: TerminalSessionResource.new(session, params: { viewer: current_user }).to_h,
+      admission_wait: SessionAdmissionForecast.wait_for(session),
       workflow_context: workflow_context_for(session),
       cable_stream: inertia_cable_stream(session)
     }

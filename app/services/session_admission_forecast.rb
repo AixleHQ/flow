@@ -1,0 +1,136 @@
+# frozen_string_literal: true
+
+# What the drain would do next with one company's queue, worked out on a
+# read-only snapshot outside the writer lock: the order its waiting sessions
+# start in, and why each one that the free workers do not cover is still
+# waiting (docs/design/worker-priorities.md §6.5, §7.1).
+#
+# Nothing is written. SessionAdmissionService.drain! decides; this predicts,
+# walking the queue the way the drain does, and a test holds the two to the
+# same order.
+class SessionAdmissionForecast
+  # `cause` is nil for a session the drain starts the next time it runs.
+  Entry = Data.define(:admission, :position, :cause, :project_cap)
+
+  CAUSES = %w[company_full project_max guaranteed_elsewhere].freeze
+
+  def initialize(company_id)
+    @company_id = company_id
+  end
+
+  attr_reader :company_id
+
+  def waiting
+    @waiting ||= forecast
+  end
+
+  def entry_for(session)
+    waiting.find { |entry| entry.admission.terminal_session_id == session.id }
+  end
+
+  # What a person looking at one queued session is told. Nil once the session
+  # has a worker, and for a session outside a project, which queues per person.
+  def self.wait_for(session)
+    return nil unless Deployment.saas?
+    return nil if session.project_id.nil? || session.session_admission&.admitted_at
+
+    forecast = new(session.project&.company_id)
+    entry = forecast.entry_for(session)
+    entry && forecast.describe(entry)
+  end
+
+  # The same for the screens that list several sessions: one forecast for the
+  # company, keyed by session id. Empty outside SaaS.
+  def self.waits_by_session(company_id, session_ids)
+    return {} unless Deployment.saas? && company_id && session_ids.any?
+
+    forecast = new(company_id)
+    wanted = session_ids.to_set
+    forecast.waiting.each_with_object({}) do |entry, waits|
+      id = entry.admission.terminal_session_id
+      waits[id] = forecast.describe(entry) if wanted.include?(id)
+    end
+  end
+
+  # Keyed by workflow run, for a board card: a run waits as far back as the
+  # earliest of its sessions in the queue.
+  def self.waits_by_run(company_id, run_ids)
+    return {} unless Deployment.saas? && company_id && run_ids.any?
+
+    forecast = new(company_id)
+    wanted = run_ids.to_set
+    ActiveRecord::Associations::Preloader.new(records: forecast.waiting.map(&:admission),
+                                              associations: { terminal_session: :step_run }).call
+    forecast.waiting.each_with_object({}) do |entry, waits|
+      run_id = entry.admission.terminal_session.step_run&.workflow_run_id
+      waits[run_id] ||= forecast.describe(entry) if wanted.include?(run_id)
+    end
+  end
+
+  def describe(entry)
+    { cause: entry.cause, position: entry.position, workers: workers, project_max: entry.project_cap }
+  end
+
+  # What the company may run right now. Nil when it has no limit.
+  def workers
+    return @workers if defined?(@workers)
+
+    @workers = Billing::EffectiveCapacity.for_company(company_id)
+  end
+
+  # The sessions holding a worker, longest first.
+  def running
+    SessionAdmission.occupied.of_company(company_id).order(:admitted_at, :id)
+  end
+
+  private
+
+  def queued
+    SessionAdmission.queued.of_company(company_id).includes(:session_admission_pool).order(:id)
+  end
+
+  # The drain's walk: oldest first, a pool skipped for the rest of the pass
+  # once its own cap or the company's budget leaves it no room.
+  def forecast
+    queue = company_id ? queued.to_a : []
+    return [] if queue.empty?
+
+    pools = queue.map(&:session_admission_pool).uniq
+    budget = SessionAdmissionBudget.new(pools.map(&:key))
+    caps = pools.to_h { |pool| [ pool.id, project_cap(pool) ] }
+    room = open_slots(pools, caps)
+    blocked = {}
+
+    queue.each_with_index.map do |admission, index|
+      pool = admission.session_admission_pool
+      cause = blocked[pool.id] ||= blocking_cause(budget, room, pool, caps[pool.id])
+      unless cause
+        budget.spend!(pool.key)
+        room[pool.id] -= 1
+      end
+      Entry.new(admission: admission, position: index + 1, cause: cause, project_cap: caps[pool.id])
+    end
+  end
+
+  # A project whose cap is the company's whole limit (no maximum of its own,
+  # where we host) is held back by the company, not by its cap.
+  def blocking_cause(budget, room, pool, cap)
+    unless room[pool.id].positive?
+      return workers.nil? || cap < workers ? "project_max" : "company_full"
+    end
+    return nil if budget.clamp(room[pool.id], pool.key).positive?
+
+    budget.company_full?(pool.key) ? "company_full" : "guaranteed_elsewhere"
+  end
+
+  def project_cap(pool)
+    project_id = SessionAdmissionBudget::POOL_KEY.match(pool.key)&.[](1)
+    project_id ? SessionAdmissionPolicy.project_cap(project_id.to_i, company_id) : pool.limit
+  end
+
+  def open_slots(pools, caps)
+    occupied = SessionAdmission.occupied.where(session_admission_pool_id: pools.map(&:id))
+                               .group(:session_admission_pool_id).count
+    pools.to_h { |pool| [ pool.id, [ caps[pool.id] - occupied.fetch(pool.id, 0), 0 ].max ] }
+  end
+end

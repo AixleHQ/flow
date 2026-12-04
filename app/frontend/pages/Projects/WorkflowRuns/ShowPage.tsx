@@ -21,6 +21,7 @@ import { apiMutate } from 'shared/lib/apiFetch';
 import { useCanWrite } from 'shared/lib/hooks/useCanWrite';
 import { useElapsedTimer } from 'shared/lib/hooks/useElapsedTimer';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
+import { type AdmissionWait, admissionWaitLine } from 'shared/lib/launchStatus';
 import { runOwnerLabel } from 'shared/lib/runOwner';
 import { costColor, formatCost, formatDuration, formatFileSize, formatTokens } from 'shared/lib/sessionFormat';
 import { restoreDaysLeft, restoreSession } from 'shared/lib/sessionRestore';
@@ -57,6 +58,8 @@ interface Props {
   run: WorkflowRun;
   assets: WorkflowRunAsset[];
   cableStream: string;
+  /** Why each queued session waits, where we host; absent from a page an older pod served. */
+  admissionWaits?: (AdmissionWait & { sessionId: number })[];
 }
 
 const ACTIVE_STATES = new Set(['pending', 'queued', 'running', 'paused', 'waiting_input']);
@@ -81,7 +84,12 @@ function versionLabel(number: number, draftTest: boolean) {
 }
 
 /** Sessions inside a run are numbered; their checklist items are the steps. */
-function toCardData(stepRun: StepRun, index: number, draftTest: boolean): SessionCardData {
+function toCardData(
+  stepRun: StepRun,
+  index: number,
+  draftTest: boolean,
+  wait: AdmissionWait | undefined,
+): SessionCardData {
   return {
     id: stepRun.id,
     ordinal:
@@ -101,6 +109,7 @@ function toCardData(stepRun: StepRun, index: number, draftTest: boolean): Sessio
     note: stepRun.stepNote,
     errorMessage: stepRun.errorMessage,
     skipReason: stepRun.skipReason,
+    waiting: admissionWaitLine(wait),
     steps: stepRun.subStepRuns.map((ss) => ({
       id: ss.id,
       label: ss.subStepName ?? `Step #${ss.id}`,
@@ -165,7 +174,8 @@ function StepConsole({ step, label, ownerName }: { step: StepRun; label: string;
 }
 
 const WorkflowRunShowPage = () => {
-  const { project, run, assets, cableStream } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, run, assets, cableStream, admissionWaits } = usePage<{ props: Props }>().props as unknown as Props;
+  const waitBySession = new Map((admissionWaits ?? []).map((wait) => [wait.sessionId, wait]));
 
   const isActive = ACTIVE_STATES.has(run.state);
   const isTerminal = run.state === 'completed' || run.state === 'failed' || run.state === 'cancelled';
@@ -339,7 +349,12 @@ const WorkflowRunShowPage = () => {
       <SessionCard
         key={entry.step.id}
         runsOn={<RunsOnBadge runner={entry.step.runner} runnerId={entry.step.runnerId} projectId={project.id} />}
-        data={toCardData(entry.step, entry.index, run.draftTest)}
+        data={toCardData(
+          entry.step,
+          entry.index,
+          run.draftTest,
+          entry.step.terminalSessionId != null ? waitBySession.get(entry.step.terminalSessionId) : undefined,
+        )}
         live={isActive && liveStepIds.has(entry.step.id)}
         defaultOpen={isActive ? liveStepIds.has(entry.step.id) : isTerminal || entry.step.state === 'failed'}
         sessionHref={entry.step.terminalSessionId ? `${basePath}/sessions/${entry.step.terminalSessionId}` : null}

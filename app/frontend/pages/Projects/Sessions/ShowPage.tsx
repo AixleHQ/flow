@@ -6,6 +6,7 @@ import {
   SessionShowContent,
   type SessionWorkflowContext,
 } from 'shared/components/SessionShowContent/SessionShowContent';
+import type { AdmissionWait } from 'shared/lib/launchStatus';
 import {
   companyProjectSessionArtifactsPath,
   companyProjectSessionsPath,
@@ -19,10 +20,12 @@ interface Props {
   session: TerminalSession;
   workflowContext: SessionWorkflowContext | null;
   cableStream: string;
+  admissionWait?: AdmissionWait | null;
 }
 
 const ProjectSessionShowPage = () => {
-  const { project, session, workflowContext, cableStream } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, session, workflowContext, cableStream, admissionWait } = usePage<{ props: Props }>()
+    .props as unknown as Props;
 
   return (
     <>
@@ -31,6 +34,7 @@ const ProjectSessionShowPage = () => {
         session={session}
         cableStream={cableStream}
         workflowContext={workflowContext}
+        admissionWait={admissionWait}
         context={{
           backPath: companyProjectSessionsPath(project.id),
           newSessionPath: newCompanyProjectSessionPath(project.id),
