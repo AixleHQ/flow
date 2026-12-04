@@ -575,9 +575,9 @@ The architectural default is a separate Azure integration backed by a service pr
 
 ## 15. Customer-owned Entra app (workload identity federation)
 
-**Status:** Built 2026-12-04 (#999), carrying #494 forward onto the AWS OIDC issuer. Not
-yet run against a live Entra tenant and Azure DevOps organization: §15.9 lists what that
-run has to show. Where the build departs from #494: the issuer is Flow's shared OIDC issuer
+**Status:** Built 2026-12-04 (#999), carrying #494 forward onto the AWS OIDC issuer. Run
+against a live Entra tenant and Azure DevOps organization the same day; §15.9 lists what
+that run confirmed and the one path it did not cover. Where the build departs from #494: the issuer is Flow's shared OIDC issuer
 with its database-held, self-rotating keys instead of a second issuer at the deployment
 root with a PEM in the environment (§15.1); an organization on Aixle's app can move to
 the customer's (§15.6); the setup script adds project memberships on a second run (§15.7).
@@ -690,7 +690,8 @@ served the old app's token; a 401 re-exchanges once, as for the shared app.
 The exchange is also the ownership proof: it succeeds only if someone who controls an app
 in the organization's directory trusted exactly this company's subject. `invalid_client`
 and `unauthorized_client` become `FederationRejected`, with a hint for `AADSTS700213`
-(subject), `AADSTS700016` (app not found) and `AADSTS7000112` (app disabled) and a checklist
+(subject), `AADSTS70025` (no federated credential), `AADSTS700016` (app not found) and
+`AADSTS7000112` (app disabled) and a checklist
 otherwise: the fix is the customer's, unlike `CredentialActionRequired`.
 
 ### 15.4 Connect flow
@@ -814,37 +815,42 @@ carries the same steps for the customer.
 Revoking is deleting the federated credential or the app, or removing the app from the
 organization.
 
-### 15.9 Known compromises and what the live run must show
+### 15.9 Known compromises and what the live run showed
 
 Recorded so nobody mistakes them for properties of the design.
 
-1. **Not run against a live Azure DevOps or Entra.** Every request is covered by WebMock
-   stubs written from Microsoft's documentation, which is the failure mode §13 warns about:
-   the contract tests match payloads we wrote. The live run has to show: Entra accepting an
-   issuer with a path and fetching its keys from `jwks_uri`; the exchange with
-   `api://AzureADTokenExchange`; that the app needs no API permission for the Azure DevOps
-   resource; the `_apis/permissions` and `_apis/securitynamespaces` shapes, the namespace
-   ids and action names, and the area-path root lookup; `serviceprincipalentitlements` for
-   an app with no project entitlement; both setup scripts end to end, including a second
-   run; the move from Aixle's app; and revocation.
-2. **Entra errors.** Only `AADSTS700213` (subject), `AADSTS700016` (app not found) and
-   `AADSTS7000112` (app disabled) carry a specific hint. Any other `invalid_client` shows
-   Entra's code and a checklist. Codes were taken from documentation, not observed.
+1. **Run live on 2026-12-04, except the move from Aixle's app.** The tests still stub every
+   request with payloads we wrote (the failure mode §13 warns about), so a run against a
+   test Entra directory and Azure DevOps organization checked them. It confirmed: Entra
+   accepts an issuer with a path and fetches its keys from `jwks_uri`; the exchange with
+   `api://AzureADTokenExchange`; the app needs no API permission for the Azure DevOps
+   resource (the test app's registration listed none); the `_apis/permissions` and
+   `_apis/securitynamespaces` shapes, the namespace ids and action names, and the area-path
+   root lookup; `serviceprincipalentitlements` for an app with no project entitlement; both
+   setup scripts end to end, including a second run that updates rather than adds; connect,
+   service hooks, clone and push, pull requests, approving more projects in place; and
+   revocation (item 5). Not run: the move from Aixle's app, which needs an organization
+   already connected through the shared app.
+2. **Entra errors.** `AADSTS700213` (subject), `AADSTS70025` (no federated credential),
+   `AADSTS700016` (app not found) and `AADSTS7000112` (app disabled) carry a specific hint.
+   Any other `invalid_client` shows Entra's code and a checklist. `AADSTS70025` was observed
+   live, after the credential was deleted; the others come from documentation.
 3. **The permission check fails open.** `unknown` never blocks, and only a missing Repos
    permission does. A wrong action name or a changed response shape therefore degrades to
    "could not be checked" rather than refusing a working connection, at the price of
-   letting a broken one through. Once the live run confirms the shapes, `unknown` on a
-   required Repos check should at least warn.
+   letting a broken one through. The live run confirmed the shapes, so `unknown` on a
+   required Repos check should now at least warn; that is not built yet.
 4. **The setup script differs from the task text.** It uses `az rest`, not `az devops`, and
    the reduced set is direct grants to the app's identity, not a custom group (§15.7). The
    project-visibility ACE and the identity descriptor shape are assumptions (the descriptor
-   is the fallback `ServiceHookGrant` already uses). Whether an identity with no project
-   membership can list a project, clone and open pull requests on ACEs alone is exactly what
-   the reduced-set case of the live run decides.
-5. **Revoking is not instant.** Deleting the federated credential or the app stops new
-   exchanges at once, but an access token already issued (about an hour) keeps working until
-   it expires, and Flow cannot recall it. The connection shows red on the next rejected call
-   or test.
+   is the fallback `ServiceHookGrant` already uses). The live run settled the open question:
+   an identity with no project membership lists the project, clones, pushes a branch and
+   opens a pull request on the direct grants alone.
+5. **Revoking is not instant.** Deleting the federated credential does not stop new
+   exchanges at once: in the live run Entra kept issuing tokens for about ten minutes after
+   the deletion, then refused with `AADSTS70025`. An access token already issued (about an
+   hour) keeps working until it expires, and Flow cannot recall it, so the worst case is
+   about seventy minutes. The connection shows red on the next rejected call or test.
 6. **The issuer follows `DOMAIN`.** Changing it breaks every federated connection, and every
    AWS OIDC provider, at once; each customer has to edit their credential.
 7. **Entra's key cache is not measured.** A key is published a day before it signs, which is

@@ -72,6 +72,16 @@ module AzureDevops
       assert_no_match(/Trace ID/, error.message)
     end
 
+    test "an app whose federated credential was deleted says so" do
+      stub_exchange(status: 400, body: { error: "invalid_client",
+                                         error_description: "AADSTS70025: The client has no configured federated identity credentials." })
+
+      error = assert_raises(FederationRejected) { exchange }
+
+      assert_match(/AADSTS70025/, error.message)
+      assert_match(/no federated credential: it was deleted, or never added/, error.message)
+    end
+
     test "an app that is not in the directory points at the client id" do
       stub_exchange(status: 400, body: { error: "unauthorized_client",
                                          error_description: "AADSTS700016: Application with identifier was not found." })

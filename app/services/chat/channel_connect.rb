@@ -177,20 +177,23 @@ module Chat
     end
 
     # Names the company and what starts it, and nobody: the channel may hold
-    # guests and other organizations, and the trace is the company.
+    # guests and other organizations, and the trace is the company. A channel
+    # bound to one project says so without naming the project, for the same reason.
     def confirmation(provider, event, outcome)
       company = provider.strong(outcome.code.company.name)
-      first = outcome.already_connected ? "This channel was already connected to #{company}." : "This channel is now connected to #{company}."
-      [ first, purpose(provider, event, outcome, company) ].join("\n")
+      project_bound = outcome.connection.project_id.present?
+      place = project_bound ? "a project of #{company}" : company
+      first = outcome.already_connected ? "This channel was already connected to #{place}." : "This channel is now connected to #{place}."
+      [ first, purpose(provider, event, outcome, project_bound ? "its" : "#{company}'s") ].join("\n")
     end
 
-    def purpose(provider, event, outcome, company)
+    def purpose(provider, event, outcome, owner)
       binding = outcome.binding
-      return "#{company}'s workflows can post here." if binding.nil?
+      return "#{owner.upcase_first} workflows can post here." if binding.nil?
 
       command = Chat::HelpCatalog.command(binding)
       asked = command ? "#{provider.bot_mention(event)} #{provider.escape(command)}" : "a mention of #{provider.bot_mention(event)}"
-      "#{asked} here starts one of #{company}'s workflows."
+      "#{asked} here starts one of #{owner} workflows."
     end
   end
 end

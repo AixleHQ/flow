@@ -12,9 +12,8 @@ module AzureDevops
   # script never contains one: the administrator passes them as arguments and the
   # script looks their ids up. It talks to Azure
   # DevOps through `az rest` alone, against the same endpoints the rest of the
-  # integration uses, so it needs no extension. It was not run against a live
-  # organization; the connection check afterwards reports exactly what is still
-  # missing.
+  # integration uses, so it needs no extension. The connection check afterwards
+  # reports exactly what is still missing.
   class SetupScript
     FLAVORS = %w[contributors custom].freeze
     PROJECT_NAMESPACE = "52d39943-cb85-4d7f-8fa8-c6baac873819"

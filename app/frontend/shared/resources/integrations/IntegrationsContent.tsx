@@ -105,6 +105,8 @@ export interface SlackProps {
 export interface TeamsProps {
   /** False on a deployment with no Teams bot (no bot app, credential or home tenant configured). */
   enabled: boolean;
+  /** The Microsoft 365 organization the company already approved; null until it has approved exactly one. */
+  approvedOrganization: string | null;
 }
 
 interface IntegrationsContentProps {
@@ -2069,6 +2071,7 @@ export const IntegrationsContent = ({
       <ChatConnectModal
         provider={chatConnect}
         canManageCompany={!!canManageCompany}
+        teamsApprovedOrganization={teams?.approvedOrganization}
         onClose={() => setChatConnect(null)}
         onConnect={startChatConnection}
       />

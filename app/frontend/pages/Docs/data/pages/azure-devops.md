@@ -157,8 +157,9 @@ not hand a vendor an administrator token. You register an app in **your** Entra
 directory and tell it to trust Flow; Flow then signs in as your app. No client
 secret, certificate or personal access token is created, stored or rotated, and
 you can end Aixle's access at any moment by deleting the federated credential or
-the app. Flow can then no longer sign in; a token it already holds stays valid until
-it expires, about an hour, and cannot be recalled.
+the app. Within minutes (Microsoft Entra took about ten in testing) Flow can no
+longer sign in; a token it already holds stays valid until it expires, about an
+hour, and cannot be recalled.
 
 Microsoft Entra checks Flow's signature itself, by fetching Flow's public keys over
 HTTPS, so the option is offered wherever Entra can reach the deployment: always on
@@ -421,6 +422,7 @@ subscription, report it healthy, and fail every delivery in silence.
 | *"Azure did not give the application access to … of the chosen projects"* | Azure refused to add the application to a project you picked, and the message carries its reason — most often that your account cannot manage that project's members | Someone who administers the project adds the application to its **Contributors** group (Project settings → Permissions → Contributors), then connects again |
 | *"cannot read the chosen projects yet"* | Azure accepted the application, and that is not always instant | Connect again in a minute; if it persists, add the application to the project's **Contributors** group as above. No project is approved until the application can actually read it |
 | *"Microsoft Entra did not accept Flow's identity for this app"* (`AADSTS700213`) | No federated credential on your app matches the subject Flow sends. A mistyped subject is accepted when saved and refused only here | Copy the subject from the dialog again; it is case-sensitive |
+| The same message with `AADSTS70025` | Your app has no federated credential: it was deleted, or never added | Add it again with the issuer, subject and audience the dialog shows |
 | The same message with another `AADSTS` code | Issuer, subject or audience differs from the dialog, or the client ID belongs to another directory | Compare all three, and the client ID, with the dialog |
 | *"The app cannot see N of the chosen projects"* | The app is not in the organization or not in those projects | Run the setup script, naming those projects |
 | *"The app is missing permissions it needs"* | A Repos permission is not granted | Run the setup script, or grant the named permissions in Azure DevOps |

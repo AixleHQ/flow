@@ -49,6 +49,17 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
     assert_equal @company.integrations.find_by!(provider: :teams), Teams::Connection.find_by_token(token)
   end
 
+  test "the page names the Microsoft 365 organization a project joins with no new approval" do
+    with_teams_enabled
+    get company_project_integrations_path(@project)
+    assert_inertia_props { |props| props[:teams].key?(:approvedOrganization) && props[:teams][:approvedOrganization].nil? }
+
+    create(:integration, provider: :teams, company: @company, project: nil, connected_by: @user, status: :active,
+                         settings: { "tenant_id" => SecureRandom.uuid, "tenant_domain" => "contoso.com" })
+    get company_project_integrations_path(@project)
+    assert_inertia_props { |props| props[:teams][:approvedOrganization] == "contoso.com" }
+  end
+
   test "teams_connect keeps a project owner who is not a company admin to their project" do
     with_teams_enabled
     owner = create(:user, :employee, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)

@@ -9,6 +9,8 @@ interface Props {
   provider: ChatProvider | null;
   /** A company admin may connect for every project; anyone else for this one. */
   canManageCompany: boolean;
+  /** The Microsoft 365 organization the company already approved, which a project joins with no new approval. */
+  teamsApprovedOrganization?: string | null;
   onClose: () => void;
   onConnect: (provider: ChatProvider, scope: ChatScope) => void;
 }
@@ -20,7 +22,18 @@ const NEXT_STEP: Record<ChatProvider, string> = {
   teams: 'Next, you get a link for an administrator of your Microsoft 365 organization to approve.',
 };
 
-export const ChatConnectModal = ({ provider, canManageCompany, onClose, onConnect }: Props) => {
+const nextStep = (provider: ChatProvider, scope: ChatScope, teamsApprovedOrganization?: string | null) =>
+  provider === 'teams' && scope === 'project' && teamsApprovedOrganization
+    ? `${teamsApprovedOrganization} already approved Aixle, so this project connects at once, with no new approval.`
+    : NEXT_STEP[provider];
+
+export const ChatConnectModal = ({
+  provider,
+  canManageCompany,
+  teamsApprovedOrganization,
+  onClose,
+  onConnect,
+}: Props) => {
   const defaultScope: ChatScope = canManageCompany ? 'company' : 'project';
   const [scope, setScope] = useState<ChatScope>(defaultScope);
 
@@ -54,7 +67,7 @@ export const ChatConnectModal = ({ provider, canManageCompany, onClose, onConnec
         </Radio.Group>
         {provider && (
           <Text size="sm" c="dimmed">
-            {NEXT_STEP[provider]}
+            {nextStep(provider, scope, teamsApprovedOrganization)}
           </Text>
         )}
         <Group justify="flex-end">
