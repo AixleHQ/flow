@@ -57,24 +57,30 @@ export function bindingMembers(input: GoogleSetupInput): string[] {
   ];
 }
 
+const serviceAccountProject = (email: string) => email.split('@')[1].replace(/\.iam\.gserviceaccount\.com$/, '');
+
+// gcloud refuses a project number in --project for pools and providers, so they are named by
+// full resource name. A binding without --project resolves the service account in gcloud's
+// default project and fails with NOT_FOUND there; the email's domain is its project ID.
 export function setupCommands(input: GoogleSetupInput): string {
-  const project = `--project=${input.projectNumber}`;
+  const email = input.serviceAccountEmail.toLowerCase();
   return [
-    `gcloud services enable ${GOOGLE_APIS.join(' ')} ${project}`,
+    `gcloud services enable ${GOOGLE_APIS.join(' ')} --project=${input.projectNumber}`,
     [
-      `gcloud iam workload-identity-pools create ${input.poolId} \\`,
-      `  ${project} --location=global --display-name="${input.displayName}"`,
+      `gcloud iam workload-identity-pools create \\`,
+      `  projects/${input.projectNumber}/locations/global/workloadIdentityPools/${input.poolId} \\`,
+      `  --display-name="${input.displayName}"`,
     ].join('\n'),
     [
-      `gcloud iam workload-identity-pools providers create-oidc ${input.providerId} \\`,
-      `  ${project} --location=global --workload-identity-pool=${input.poolId} \\`,
+      `gcloud iam workload-identity-pools providers create-oidc \\`,
+      `  ${providerResource(input)} \\`,
       `  --issuer-uri="${input.issuerUrl}" \\`,
       `  --attribute-mapping="${input.attributeMapping}"`,
     ].join('\n'),
     ...bindingMembers(input).map((member) =>
       [
-        `gcloud iam service-accounts add-iam-policy-binding ${input.serviceAccountEmail.toLowerCase()} \\`,
-        `  --role=roles/iam.workloadIdentityUser \\`,
+        `gcloud iam service-accounts add-iam-policy-binding ${email} \\`,
+        `  --project=${serviceAccountProject(email)} --role=roles/iam.workloadIdentityUser \\`,
         `  --member="${member}"`,
       ].join('\n'),
     ),
