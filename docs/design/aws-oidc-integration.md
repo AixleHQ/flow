@@ -48,7 +48,8 @@ principal goes from that IAM user to the OIDC provider, and the user is deleted.
    provider key, the code (`AwsOidc::`), the tables and the `/oidc/` issuer path keep
    the mechanism's name. The proposal put it behind an `aws_oidc` feature flag; it shipped without one
    (decided 2026-11-25, after the staging check in §12): nothing changes for a
-   project until someone connects it.
+   project until someone connects it. With the Google integration it becomes "AWS (OIDC)"
+   (decided 2026-11-27, [google-integration.md](./google-integration.md) §2).
 3. **One issuer per integration.** `https://<host>/oidc/<issuer_key>`, a random key
    generated on connect, the way EKS gives each cluster its own issuer. The IAM
    OIDC provider in the customer's account is then bound to this one project's
@@ -83,7 +84,8 @@ Two reasons:
 Testing a role before the workflow exists is covered by the integration's
 **Verify** action (§8) and by test runs of the workflow, including drafts (§5.3).
 
-Out of scope for the first version: GCP Workload Identity Federation and Azure
+Out of scope for the first version: GCP Workload Identity Federation (now designed in
+[google-integration.md](./google-integration.md)) and Azure
 federated credentials (the same issuer can serve them later), a CloudFormation
 quick-create link, and attribute-based access control beyond the session tags
 in §5.2.
