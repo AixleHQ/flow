@@ -570,12 +570,22 @@ class Integration < ApplicationRecord
                                              name: settings.to_h["team_name"].presence || settings.to_h["tenant_domain"])
   end
 
+  # Removing or switching off an install lets go of the channels of its scope —
+  # a project install's own, a company-wide install's company-wide ones — and
+  # the triggers bound to them. Another scope's channels and triggers stay, since
+  # another install still serves them (docs/design/shared-chat-workspaces.md §7.3).
   def release_chat_triggers
     conversations = ChatConversation.in_workspace_of(id).select(:id)
+    connections = ChatChannelConnection.where(company_id: company_id, chat_conversation_id: conversations)
+    connections = project_id ? connections.where(project_id: project_id) : connections.company_wide
+    affected = connections.pluck(:chat_conversation_id)
+    connections.delete_all
+    return if affected.empty?
+
+    project_scope = project_id ? [ project_id ] : Project.where(company_id: company_id).select(:id)
     TriggerBinding.release_chat_channels!(
-      TriggerBinding.where(chat_conversation_id: conversations, project_id: Project.where(company_id: company_id).select(:id))
+      TriggerBinding.where(chat_conversation_id: affected, project_id: project_scope)
     )
-    ChatChannelConnection.where(company_id: company_id, chat_conversation_id: conversations).delete_all
   end
 
 

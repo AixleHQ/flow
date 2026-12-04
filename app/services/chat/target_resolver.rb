@@ -21,7 +21,7 @@ module Chat
       origin_row = from_origin(installed, origin).first if origin.to_h["provider"] == "teams"
       return [ origin_row, nil ] if origin_row && [ origin_row.id.to_s, origin_row.external_id ].include?(value)
 
-      scope = installed.connected_to_company(project.company_id)
+      scope = installed.connected_to_project(project)
       row = scope.find_by(id: value) if value.match?(/\A\d+\z/)
       row ||= scope.find_by(external_id: value)
       return [ row, nil ] if row

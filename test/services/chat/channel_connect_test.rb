@@ -77,6 +77,29 @@ class Chat::ChannelConnectTest < ActiveJob::TestCase
     assert_equal 2, ChatChannelConnection.count
   end
 
+  test "a channel connected through a project's own install says it serves one project, without naming it" do
+    @slack.update!(project: @project)
+    _record, code = code_for("deploys")
+
+    slack_mention("connect #{code}")
+
+    assert_equal @project, ChatChannelConnection.sole.project
+    assert_equal "This channel is now connected to a project of *Acme*.\nIts workflows can post here.",
+                 fake_slack.last_posted_message[:text]
+  end
+
+  test "a company-wide code is refused on a channel already connected to a project" do
+    other = create(:project, owner: @user, company: @company, name: "Other")
+    conversation = ChatConversation.record_slack!(integration: @slack, channel_id: "C0NEW00001", name: "deploys")
+    ChatChannelConnection.create!(chat_conversation: conversation, company: @company, project: other)
+    record, code = code_for("deploys")
+
+    slack_mention("connect #{code}")
+
+    assert_equal 1, ChatChannelConnection.count
+    assert_equal "This channel is already connected to this company for a project", record.reload.failure_reason
+  end
+
   test "a code posted anywhere but its own channel connects nothing, and stays good for its own" do
     record, code = code_for("#deploys")
 

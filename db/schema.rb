@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_165040) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -201,7 +201,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
 
   create_table "azure_devops_installations", force: :cascade do |t|
     t.jsonb "allowed_project_ids", default: [], null: false
-    t.string "app_config_key", default: "default", null: false
+    t.string "app_config_key", default: "default"
     t.datetime "approved_at"
     t.bigint "approved_by_id"
     t.string "client_id", null: false
@@ -219,6 +219,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
     t.datetime "token_expires_at"
     t.string "token_resource"
     t.datetime "updated_at", null: false
+    t.string "credential_kind", default: "shared_app", null: false
     t.index ["company_id", "tenant_id", "organization_slug"], name: "idx_ado_installations_identity", unique: true
     t.index ["company_id"], name: "index_azure_devops_installations_on_company_id"
     t.index ["token_expires_at"], name: "idx_ado_installations_token_expiry"
@@ -503,8 +504,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "confirmation_url"
-    t.index ["chat_conversation_id", "company_id"], name: "idx_on_chat_conversation_id_company_id_df284b3410", unique: true
+    t.bigint "project_id"
+    t.index ["chat_conversation_id", "company_id", "project_id"], name: "idx_chat_channel_connections_conversation_company_project", unique: true, nulls_not_distinct: true
     t.index ["company_id"], name: "index_chat_channel_connections_on_company_id"
+    t.index ["project_id"], name: "index_chat_channel_connections_on_project_id"
     t.index ["requested_by_id"], name: "index_chat_channel_connections_on_requested_by_id"
   end
 
@@ -652,10 +655,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
     t.string "billing_provider", default: "none", null: false
     t.datetime "billing_provider_since"
     t.integer "trial_hours"
+    t.uuid "public_id", default: -> { "gen_random_uuid()" }, null: false
     t.index ["billing_provider"], name: "index_companies_on_billing_provider"
     t.index ["billing_state"], name: "index_companies_on_billing_state"
     t.index ["email_domain"], name: "index_companies_on_email_domain", unique: true
     t.index ["name"], name: "index_companies_on_name", unique: true
+    t.index ["public_id"], name: "index_companies_on_public_id", unique: true
     t.index ["slug"], name: "index_companies_on_slug", unique: true
     t.index ["state"], name: "index_companies_on_state"
     t.index ["stripe_customer_id"], name: "index_companies_on_stripe_customer_id", unique: true, where: "(stripe_customer_id IS NOT NULL)"
@@ -1958,6 +1963,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
     t.datetime "updated_at", null: false
     t.bigint "workflow_run_id", null: false
     t.bigint "workflow_version_id"
+    t.bigint "runner_id"
+    t.index ["runner_id"], name: "index_step_runs_on_runner_id"
     t.index ["step_id"], name: "index_step_runs_on_step_id"
     t.index ["terminal_session_id"], name: "index_step_runs_on_terminal_session_id"
     t.index ["workflow_run_id", "state"], name: "index_step_runs_on_workflow_run_id_and_state"
@@ -1986,9 +1993,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
     t.datetime "updated_at", null: false
     t.bigint "workflow_id", null: false
     t.bigint "origin_step_id"
+    t.bigint "runner_id"
     t.index ["agent_id"], name: "index_steps_on_agent_id"
     t.index ["deleted_at"], name: "index_steps_on_deleted_at"
     t.index ["origin_step_id"], name: "index_steps_on_origin_step_id", where: "(origin_step_id IS NOT NULL)"
+    t.index ["runner_id"], name: "index_steps_on_runner_id"
     t.index ["workflow_id", "position"], name: "index_steps_on_workflow_id_and_position", unique: true
     t.index ["workflow_id"], name: "index_steps_on_workflow_id"
   end
@@ -2735,6 +2744,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
   add_foreign_key "boards", "projects", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "chat_conversations", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "companies", on_delete: :cascade
+  add_foreign_key "chat_channel_connections", "projects", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "users", column: "requested_by_id", on_delete: :nullify
   add_foreign_key "chat_connect_codes", "chat_channel_connections", on_delete: :nullify
   add_foreign_key "chat_connect_codes", "companies", on_delete: :cascade
@@ -2918,10 +2928,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_090000) do
   add_foreign_key "step_resource_links", "steps", on_delete: :cascade
   add_foreign_key "step_resource_links", "tools", on_delete: :cascade
   add_foreign_key "step_runs", "entity_versions", column: "workflow_version_id", on_delete: :nullify
+  add_foreign_key "step_runs", "runners"
   add_foreign_key "step_runs", "steps", on_delete: :cascade
   add_foreign_key "step_runs", "terminal_sessions"
   add_foreign_key "step_runs", "workflow_runs", on_delete: :cascade
   add_foreign_key "steps", "agents", on_delete: :nullify
+  add_foreign_key "steps", "runners"
   add_foreign_key "steps", "steps", column: "origin_step_id", on_delete: :nullify
   add_foreign_key "steps", "workflows", on_delete: :cascade
   add_foreign_key "sub_step_runs", "step_runs", on_delete: :cascade

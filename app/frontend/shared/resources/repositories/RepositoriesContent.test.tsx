@@ -38,6 +38,26 @@ describe('RepositoriesContent', () => {
     expect(screen.getByText('Public (read-only)')).toBeInTheDocument();
   });
 
+  // An Azure fullName is an identifier with the organization and a discriminator in it.
+  it('names an Azure repository after itself and its project', () => {
+    renderPage(
+      <RepositoriesContent
+        title="Code Repositories"
+        basePath="/projects/1/repositories"
+        repositories={[
+          makeRepo({
+            fullName: 'azure_devops:contoso/Customer Platform/api',
+            displayName: 'api (Customer Platform)',
+            provider: 'azure_devops',
+          }),
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('api (Customer Platform)')).toBeInTheDocument();
+    expect(screen.queryByText(/azure_devops:/)).not.toBeInTheDocument();
+  });
+
   it('renders the title and a row per seeded repository', () => {
     renderPage(
       <RepositoriesContent

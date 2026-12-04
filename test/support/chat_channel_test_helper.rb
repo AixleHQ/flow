@@ -11,7 +11,10 @@ module ChatChannelTestHelper
 
   module_function
 
-  def connect_chat_channel(company:, provider: "slack", external_id: nil, integration: nil, name: nil, kind: "channel")
+  # `project:` binds the channel to one project; left out it is company-wide
+  # (docs/design/shared-chat-workspaces.md §6.4).
+  def connect_chat_channel(company:, provider: "slack", external_id: nil, integration: nil, name: nil, kind: "channel",
+                           project: nil)
     provider = provider.to_s
     integration ||= Integration.where(company: company, provider: provider).order(:id).first ||
                     chat_integration(company, provider)
@@ -24,7 +27,7 @@ module ChatChannelTestHelper
       end
       conversation.save!
     end
-    ChatChannelConnection.find_or_create_by!(chat_conversation: conversation, company: company)
+    ChatChannelConnection.find_or_create_by!(chat_conversation: conversation, company: company, project: project)
     conversation
   end
 

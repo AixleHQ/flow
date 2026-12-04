@@ -177,6 +177,120 @@ class Chat::WorkspaceRouterTest < ActiveJob::TestCase
     assert_equal "Posted in a workspace connected for another project", record.reload.failure_reason
   end
 
+  # A company that connected the shared workspace T1 for two of its projects.
+  def tenant_with_two_projects(name)
+    owner = create(:user, :with_company)
+    company = owner.companies.first
+    company.update!(name: name)
+    alpha, beta = %w[alpha beta].map { |suffix| create(:project, owner: owner, company: company, name: "#{name} #{suffix}") }
+    workflows = [ alpha, beta ].to_h do |project|
+      workflow = create(:workflow, scope: project, name: "#{project.name} deploy")
+      create(:step, workflow: workflow, allow_non_interactive: true)
+      [ project, workflow ]
+    end
+    fake_slack.team_id = "T1"
+    installs = [ alpha, beta ].to_h do |project|
+      [ project, Slack::IntegrationService.new(company: company, connected_by: owner, project: project, company_wide: false)
+                                          .create_from_oauth(code: SecureRandom.hex) ]
+    end
+    { company: company, owner: owner, alpha: alpha, beta: beta, workflows: workflows, installs: installs }
+  end
+
+  test "a company's two project installs of one workspace fire only the channel's project, once" do
+    umbrella = tenant_with_two_projects("Umbrella")
+    alpha_conv = connect_chat_channel(company: umbrella[:company], integration: umbrella[:installs][umbrella[:alpha]],
+                                      external_id: "C0ALPHA001", name: "alpha-deploys", project: umbrella[:alpha])
+    alpha_trigger = create(:trigger_binding, project: umbrella[:alpha], workflow: umbrella[:workflows][umbrella[:alpha]],
+                                             created_by: umbrella[:owner], chat_channel: nil, enabled: false)
+    alpha_trigger.update!(enabled: true, chat_conversation: alpha_conv)
+
+    # Beta cannot even bind a trigger to Alpha's channel.
+    beta_bound = build(:trigger_binding, project: umbrella[:beta], workflow: umbrella[:workflows][umbrella[:beta]],
+                                         created_by: umbrella[:owner], chat_channel: nil, enabled: false)
+    beta_bound.chat_conversation = alpha_conv
+    assert_not beta_bound.valid?
+    assert_includes beta_bound.errors[:chat_channel], "is not connected to this project"
+
+    fired = []
+    WorkflowService.stubs(:enqueue).with { |**args| fired << args[:project]; true }.returns(build(:workflow_run))
+
+    mention("deploy", channel: "C0ALPHA001", key: "EvA")
+
+    assert_equal [ umbrella[:alpha] ], fired
+    assert_equal [ [ umbrella[:company].id, umbrella[:alpha].id ] ], TriggerEvent.pluck(:company_id, :project_id)
+    assert_equal [ "slack:EvA:c#{umbrella[:company].id}:p#{umbrella[:alpha].id}" ], TriggerEvent.pluck(:dedup_key)
+    assert_equal [ alpha_trigger.id ], TriggerDispatch.pluck(:trigger_binding_id)
+  end
+
+  # A company that connected the shared workspace T1 both company-wide and for
+  # its alpha project.
+  def tenant_company_wide_and_project(name)
+    owner = create(:user, :with_company)
+    company = owner.companies.first
+    company.update!(name: name)
+    alpha, beta = %w[alpha beta].map { |suffix| create(:project, owner: owner, company: company, name: "#{name} #{suffix}") }
+    workflows = [ alpha, beta ].to_h do |project|
+      workflow = create(:workflow, scope: project, name: "#{project.name} deploy")
+      create(:step, workflow: workflow, allow_non_interactive: true)
+      [ project, workflow ]
+    end
+    fake_slack.team_id = "T1"
+    company_wide = Slack::IntegrationService.new(company: company, connected_by: owner).create_from_oauth(code: SecureRandom.hex)
+    alpha_install = Slack::IntegrationService.new(company: company, connected_by: owner, project: alpha, company_wide: false)
+                                             .create_from_oauth(code: SecureRandom.hex)
+    { company: company, owner: owner, alpha: alpha, beta: beta, workflows: workflows,
+      company_wide: company_wide, alpha_install: alpha_install }
+  end
+
+  test "a company-wide install beside a project install never double-fires a trigger" do
+    org = tenant_company_wide_and_project("Hooli")
+    channel = connect_chat_channel(company: org[:company], integration: org[:company_wide], external_id: "C0SHARED01", name: "shared")
+    triggers = [ org[:alpha], org[:beta] ].to_h do |project|
+      binding = create(:trigger_binding, project: project, workflow: org[:workflows][project],
+                                         created_by: org[:owner], chat_channel: nil, enabled: false)
+      binding.update!(enabled: true, chat_conversation: channel)
+      [ project, binding ]
+    end
+    fired = []
+    WorkflowService.stubs(:enqueue).with { |**args| fired << args[:project]; true }.returns(build(:workflow_run))
+
+    mention("deploy", channel: "C0SHARED01", key: "EvX")
+
+    # Alpha fires through its own install, beta through the company-wide one — each once.
+    assert_equal [ org[:alpha], org[:beta] ].sort_by(&:id), fired.sort_by(&:id)
+    assert_equal 2, TriggerDispatch.count, "each binding fires exactly once"
+    assert_equal [ triggers[org[:alpha]].id, triggers[org[:beta]].id ].sort, TriggerDispatch.pluck(:trigger_binding_id).sort
+    assert_equal [ "slack:EvX:c#{org[:company].id}", "slack:EvX:c#{org[:company].id}:p#{org[:alpha].id}" ].sort,
+                 TriggerEvent.pluck(:dedup_key).sort
+  end
+
+  test "two company-wide installs of one workspace collapse to a single fire" do
+    org = tenant_company_wide_and_project("Hooli")
+    org[:alpha_install].update!(project: nil)
+    channel = connect_chat_channel(company: org[:company], integration: org[:company_wide], external_id: "C0SHARED01", name: "shared")
+    beta_trigger = create(:trigger_binding, project: org[:beta], workflow: org[:workflows][org[:beta]],
+                                            created_by: org[:owner], chat_channel: nil, enabled: false)
+    beta_trigger.update!(enabled: true, chat_conversation: channel)
+    WorkflowService.expects(:enqueue).once.with(has_entries(project: org[:beta])).returns(build(:workflow_run))
+
+    mention("deploy", channel: "C0SHARED01", key: "EvY")
+
+    assert_equal [ "slack:EvY:c#{org[:company].id}" ], TriggerEvent.pluck(:dedup_key)
+    assert_equal [ beta_trigger.id ], TriggerDispatch.pluck(:trigger_binding_id)
+  end
+
+  test "a code from a project install binds the channel to that project" do
+    umbrella = tenant_with_two_projects("Umbrella")
+    stub_slack_client!.channel_names = { "C0NEWCHAN1" => "newchan" }
+    _record, code = ChatConnectCode.issue!(project: umbrella[:beta], provider: "slack", user: umbrella[:owner],
+                                           channel: "newchan", integration: umbrella[:installs][umbrella[:beta]])
+
+    mention("connect #{code}", channel: "C0NEWCHAN1")
+
+    connection = ChatChannelConnection.sole
+    assert_equal [ umbrella[:company].id, umbrella[:beta].id ], [ connection.company_id, connection.project_id ]
+  end
+
   test "a workspace connected for one project offers only that project's workflows" do
     initech = tenant_with_project_slack("Initech")
 

@@ -36,6 +36,7 @@ module Runners
     def selection_error(...) = Core::Selection.error(...)
     def selection_refusal(...) = Core::Selection.refusal(...)
     def workflow_selection_error(...) = Core::Selection.workflow_error(...)
+    def step_selection_error(...) = Core::Selection.step_error(...)
 
     # -- A runner's own record and health (Core::Management) --------------------------
 

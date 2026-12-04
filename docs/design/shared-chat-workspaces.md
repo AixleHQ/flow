@@ -71,6 +71,11 @@ Agreed in the #199 discussion on 2026-10-21 and 2026-10-22:
     does today (§7.2).
 15. **A connection is company-wide.** Any project of the company can post to the channel or bind a trigger
     to it. The tenant is the isolation boundary.
+    **Superseded 2026-12-04 (#999, §22).** A connection now binds to one project, or to the whole
+    company (`chat_channel_connections.project_id`, null = company-wide). A project-scoped channel is seen,
+    posted to and listened in by that project alone; a company-wide channel still serves every project. This
+    reopens the decision because a company running staging/UAT/prod on one tenant needs each environment's
+    channels kept apart without the whole-company share exposing every channel to every project.
 16. **Anyone who may manage a project's triggers can request a code.** It is not limited to company admins.
     The connection is announced publicly anyway.
 17. **A company never sees which other companies share its workspace.** It sees only its own channels.
@@ -111,6 +116,14 @@ Decided 2026-11-04 ([research](../research/technical-chat-integration-scope-rese
     one install per workspace. A company admin can widen a project install, and nothing narrows a
     company-wide one. Channel connections stay company-level (decision 15). Through a project install,
     though, only that project's triggers, agents, help and `/run` reach them.
+    **Superseded 2026-12-04 (#999, §22).** A company may now hold several installs of one
+    workspace — one per project, plus at most one company-wide — so staging/UAT/prod can each connect the
+    same tenant. A second project install reuses the workspace's bot token (Slack) or the tenant's existing
+    approval (Teams), so no reinstall or fresh Microsoft 365 admin sign-in is needed; only a brand-new tenant
+    for the company still needs the admin (decision 14). Connecting company-wide no longer widens a project
+    install: the company-wide install is its own row and coexists with project installs, serving every project
+    that has none of its own. Each channel binds to a project (decision 15, superseded), so the install's scope
+    and its channels' scope are one axis.
 
 Not taken from the same review: a separate "read any thread" level on a connection, and announcing or
 re-confirming the channels the migration connected. Within one company both are valid as they are, and
@@ -257,7 +270,7 @@ chat_workspaces (Slack team / M365 tenant) ── bot credentials, endpoint, ten
 
 | Column | Notes |
 |---|---|
-| `chat_conversation_id`, `company_id` | unique together |
+| `chat_conversation_id`, `company_id`, `project_id` | unique together (NULLS NOT DISTINCT). `project_id` null = company-wide; a project id scopes the channel to that project (decision 15, superseded 2026-12-03). A company cannot hold both a company-wide and a project-scoped connection to one channel — the two would double-serve the project — so the second is refused |
 | `requested_by_id` | the Aixle user whose code was redeemed |
 | `posted_by_external_id`, `posted_by_name` | the Slack or Teams user who posted the code |
 | `message_url` | permalink to the bot's public confirmation |
@@ -398,6 +411,10 @@ A channel connected for posting only (§8.5) gets the second line in this form i
 
 > **Acme**'s workflows can post here.
 
+A channel connected through a project's own install (§22) is bound to that project, and the
+reply says so without naming it: "This channel is now connected to a project of **Acme**."
+and "Its workflows can post here." (or "… starts one of its workflows.").
+
 - **What it is.** This message is the trace that decisions 5 and 6 rely on. Its permalink is stored on the
   connection.
 - **Disconnecting.** Removing a connection in Aixle posts a matching "**Acme** disconnected this channel" (decision 19).
@@ -536,6 +553,11 @@ another tenant's data. A company with no matching trigger stores nothing.
 
 - **Delivery.** Unchanged: `received_webhooks` is unique per endpoint and idempotency key.
 - **Event.** `dedup_key = "<provider>:<idempotency_key>:c<company_id>"`, which fixes G4.
+  **Superseded 2026-12-04 (#999, §22):** the scope suffix is `":c<company_id>"` for a company-wide install and
+  `":c<company_id>:p<project_id>"` for a project install, so a company's company-wide and project installs each
+  publish their own event while two installs of one scope collapse to one. `TriggerBinding.for_event` drops,
+  from a company-wide install's event, the projects that run their own install, so each binding still fires
+  exactly once.
 - **Launch.** Unchanged: the `TriggerDispatch` key, event plus binding.
 
 ### 10.4 Who may trigger
@@ -894,6 +916,68 @@ On the same branch as phase 1. Where it differs from the sections above:
 - **Spike S2.** `Chat::TeamsProvider.normalize` now keys a channel message by
   `channelData.channel.id`, as `ChatConversation.record_teams!` always did. S3
   and S4 still want a live check on staging.
+
+## 22. One workspace or tenant, several projects
+
+Built 2026-12-04 (#999), reopening decisions 15 and 25 (§2). A company could connect a Slack
+workspace or a Microsoft 365 tenant once — for the whole company, or for one project — so a company
+running staging/UAT/prod on one tenant had to use the whole-company share, which exposed every channel to
+every project. Two layers fix it.
+
+**Channel bound to a project (decision 15, superseded).**
+
+- `chat_channel_connections.project_id` (nullable; null = company-wide) binds a channel to one project.
+  The unique index is `(chat_conversation_id, company_id, project_id)` with NULLS NOT DISTINCT. A model
+  validation refuses a project connection to a channel already connected company-wide, and the reverse,
+  since a company-wide channel already serves every project.
+- Redeeming a connect code binds the channel to the redeeming install's scope (`Chat::ChannelConnect`):
+  a project install → that project; a company-wide install → company-wide. The install is chosen from the
+  code's `integration_id`, then the code's project, then the company-wide install.
+- `Chat::ChannelAccess.channels` (and `Chat::TargetResolver.teams`) return a project's own channels plus the
+  company-wide ones (`ChatConversation.connected_to_project`). Every path — agent tools, help, `/run`, the
+  trigger form and its serializer — goes through `ChannelAccess`, so each is scoped by the same rule.
+- `TriggerBinding.listening_in` and the trigger's `chat_channel_usable` check require a connection that
+  *serves* the binding's project: the project's own connection, or a company-wide one.
+
+**Several project installs of one tenant, and routing (decision 25, superseded).**
+
+- The Slack "one install per workspace" guard (`Slack::IntegrationService`) and Teams
+  `Teams::Connection#already_connected?` now key on scope: a company may hold one install per project plus at
+  most one company-wide. A second project install reuses the workspace's bot token (Slack) or the already
+  approved tenant (`Teams::Connection.reuse_for_project!`, no fresh admin sign-in); only a brand-new tenant
+  needs the admin. Both connect paths run under a company lock and are idempotent: a double-submit of one
+  scope reconnects or returns the install already there instead of stacking a second, so no unique index on
+  scope is needed.
+- **Amended 2026-12-04 (#1005): the project names the Teams organization.** As first built, the Teams
+  reuse took the company's approval only when the company had approved exactly one tenant. A company with two
+  was asked for the admin again on every new project, and a project of a one-tenant company could never add
+  a second organization. The connect dialog now asks a project connection for its Microsoft 365
+  organization, by domain or tenant id; `reuse_for_project!(organization:)` reuses the company's approved
+  install of that tenant (the project's own install of it on a double-submit), and a blank or unapproved
+  organization gets the admin link. The page does not list the approved organizations, for the reason the
+  Azure DevOps dialog lists none (`IntegrationsController#azure_devops_props`): the list would tell every
+  project which organizations the company works with.
+- Sharing a project install company-wide (`project_id → null`) is refused when the company already runs a
+  company-wide install of that workspace, which would otherwise hear every message twice.
+- `Chat::WorkspaceRouter` fans out per install and dedups per scope: `":c<company>"` for a company-wide
+  install, `":c<company>:p<project>"` for a project install. So a company-wide and a project install each
+  fire, while two installs of one scope collapse to one event. `TriggerBinding.for_event` drops, from a
+  company-wide install's event, the projects that have their own active install (`chat_project_installs`), so
+  the gate, dispatch and relay agree and a company-wide channel and a project channel never double-fire the
+  same trigger.
+- `Integration#release_chat_triggers` releases only the removed install's scope — a project install's own
+  channels and triggers, a company-wide install's company-wide ones — leaving other scopes served.
+
+**Migration and backfill.** The migration adds the nullable `project_id` (null = company-wide) and swaps the
+unique index. A company-wide connection stays company-wide, so the rolling deploy stays safe. It backfills the
+legacy decision-25 project installs: where a company's only active install of a workspace is a project
+install, that workspace's channels bind to the install's project, so they keep serving exactly the project
+they already did. Isolation across companies sharing a workspace (§10, §13) is unchanged.
+
+**Still wants a live check on staging** (Teams tenant `acmeorbit`, Slack): a second project install of an
+already-connected tenant reusing its approval; a channel bound to project A invisible to project B's tools,
+help and triggers; a message in A's channel firing only A's triggers and not double-firing when the company
+also holds a company-wide install.
 
 ## Sources
 

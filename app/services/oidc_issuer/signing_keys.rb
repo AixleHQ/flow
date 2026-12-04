@@ -1,18 +1,20 @@
 # frozen_string_literal: true
 
-module AwsOidc
-  # The instance's signing key set (docs/design/aws-oidc-integration.md §5.4).
+module OidcIssuer
+  # The instance's signing key set (docs/design/aws-oidc-integration.md §5.4), shared by
+  # every issuer Flow serves: AWS OIDC and Azure DevOps federation alike.
   #
   # Rotation happens on use rather than on a schedule: a key only matters while
   # tokens are being signed with it, so the signer rotates when it finds the current
   # key old enough. `next` is published in the JWKS from the moment it is created and
-  # signs nothing until PUBLISH_LEAD has passed, because STS caches a provider's JWKS
-  # and must already hold the key when the first token signed with it arrives.
+  # signs nothing until PUBLISH_LEAD has passed, because a relying party (AWS STS,
+  # Microsoft Entra) may cache the JWKS and must already hold the key when the first
+  # token signed with it arrives.
   module SigningKeys
     ROTATE_AFTER = 30.days
     PUBLISH_LEAD = 1.day
-    # Longer than a token lives (AwsOidc::Token::LIFETIME) plus STS's JWKS cache, so
-    # a token signed just before a rotation still verifies.
+    # Longer than a token lives (OidcIssuer::Token::LIFETIME) plus a relying party's
+    # JWKS cache, so a token signed just before a rotation still verifies.
     RETIRED_GRACE = 1.hour
     LOCK_KEY = "aws_oidc:signing_keys"
 

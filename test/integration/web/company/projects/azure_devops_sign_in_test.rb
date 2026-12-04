@@ -54,6 +54,23 @@ class Web::Company::Projects::AzureDevopsSignInTest < ActionDispatch::Integratio
     assert_equal [ "grace@contoso.com", [ "p1" ] ], [ response.parsed_body["identity"], response.parsed_body["projects"].pluck("id") ]
   end
 
+  # Approving more projects for an existing connection returns to that
+  # connection's dialog rather than to a new connect dialog.
+  test "a sign-in started from a connection's dialog returns to it" do
+    integration = create(:integration, :azure_devops, :active, company: @company,
+                                                               project: @project, connected_by: @user)
+
+    get azure_devops_sign_in_company_project_integrations_path(@project, organization: "contoso",
+                                                                          integration_id: integration.id)
+    state = Rack::Utils.parse_query(URI.parse(response.location).query)["state"]
+    stub_request(:post, "#{AZURE_TOKEN_HOST}/#{@tenant}/oauth2/v2.0/token")
+      .to_return(status: 200, body: { access_token: delegated_token }.to_json)
+    get azure_devops_oauth_callback_path, params: { code: "c1", state: state }
+
+    resume = Rack::Utils.parse_query(URI.parse(response.location).query)
+    assert_equal [ integration.id.to_s, "contoso" ], resume.values_at("azure_integration", "azure_organization")
+  end
+
   test "an expired or someone else's sign-in is refused" do
     post azure_devops_inspect_company_project_integrations_path(@project),
          params: { organization: "contoso", sign_in: "nope" }, as: :json

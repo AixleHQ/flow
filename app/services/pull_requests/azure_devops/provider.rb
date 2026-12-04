@@ -131,7 +131,7 @@ module PullRequests
         return text.delete_prefix("!").to_i if text.match?(/\A!\d+\z/)
         return text[%r{/pullrequest/(\d+)}i, 1].to_i if owns_reference?(repository, text)
 
-        raise invalid("#{ref.inspect} is not a pull request of #{repository.full_name}")
+        raise invalid("#{ref.inspect} is not a pull request of #{repository.display_name}")
       end
 
       private

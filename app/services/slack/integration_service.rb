@@ -25,32 +25,32 @@ module Slack
       team_id = team["id"].to_s
       return refused("Slack did not return a workspace id") if team_id.blank?
 
-      integration = find_or_build_for_team(team_id)
-      problem = scope_problem(integration)
-      return refused(problem) if problem
-
-      integration.project = @company_wide ? nil : @project
-      integration.connected_by = @connected_by
-      integration.name = team["name"].presence || "Slack"
-      integration.credentials_data = {
-        "bot_token"   => data["access_token"],
-        "bot_user_id" => data["bot_user_id"],
-        "team_id"     => team_id,
-        "scope"       => data["scope"]
-      }
-      # team_id is non-secret and lives in `settings` so inbound events can be
-      # routed by `settings->>'team_id'` without decrypting every install.
-      integration.settings = integration.settings.to_h
-        .merge("team_id" => team_id, "team_name" => team["name"])
-        .merge({ "bot_name" => Chat::SlackProvider.bot_name(data["access_token"]) }.compact)
-        .except("error")
-      integration.status = :active
-      Integration.transaction do
+      # Lock the company so two submits of the same scope cannot both build a new
+      # install: the second reads the first's row through find_or_build_for_team
+      # and reconnects it instead of stacking a duplicate.
+      @company.with_lock do
+        integration = find_or_build_for_team(team_id)
+        integration.project = @company_wide ? nil : @project
+        integration.connected_by = @connected_by
+        integration.name = team["name"].presence || "Slack"
+        integration.credentials_data = {
+          "bot_token"   => data["access_token"],
+          "bot_user_id" => data["bot_user_id"],
+          "team_id"     => team_id,
+          "scope"       => data["scope"]
+        }
+        # team_id is non-secret and lives in `settings` so inbound events can be
+        # routed by `settings->>'team_id'` without decrypting every install.
+        integration.settings = integration.settings.to_h
+          .merge("team_id" => team_id, "team_name" => team["name"])
+          .merge({ "bot_name" => Chat::SlackProvider.bot_name(data["access_token"]) }.compact)
+          .except("error")
+        integration.status = :active
         integration.save!
         share_token_with_peers(integration)
         provision_endpoint(integration, team_id)
+        integration
       end
-      integration
     rescue Slack::Client::Error => e
       refused("Slack OAuth failed: #{e.message}")
     rescue ActiveRecord::RecordNotUnique
@@ -61,23 +61,6 @@ module Slack
     end
 
     private
-
-    # A company holds one install per workspace, for the whole company or for
-    # one project: two installs of one workspace in one company would hear every
-    # message twice. Connecting it for the whole company widens a project's
-    # install; nothing narrows a company-wide one, because the other projects'
-    # triggers depend on it.
-    def scope_problem(integration)
-      return nil if integration.new_record? || @company_wide || integration.project_id == @project.id
-
-      if integration.project_id.nil?
-        "#{integration.name} is already connected for every project of #{@company.name}, this one included. " \
-          "Only a company admin can reconnect it."
-      else
-        "#{integration.name} is already connected to another project of #{@company.name}. " \
-          "A company admin can connect it for the whole company instead."
-      end
-    end
 
     def build_integration
       @company.integrations.build(provider: :slack, connected_by: @connected_by)
@@ -117,13 +100,17 @@ module Slack
       endpoint.save!
     end
 
-    # One install per (company, team_id): reconnecting the same workspace updates
-    # the existing record (refreshed token) rather than duplicating it; a
-    # different team_id yields a separate install.
+    # One install per (company, team_id, scope): reconnecting the same workspace
+    # for the same scope updates the existing record (refreshed token) rather than
+    # duplicating it. A company may hold several project installs of one workspace
+    # plus at most one company-wide (docs/design/shared-chat-workspaces.md §7.1,
+    # decision 25 superseded 2026-12-03); a different team_id or scope yields a
+    # separate install.
     def find_or_build_for_team(team_id)
+      scope_project_id = @company_wide ? nil : @project.id
       @company.integrations
         .where(provider: :slack)
-        .find { |i| i.settings.to_h["team_id"].to_s == team_id } || build_integration
+        .find { |i| i.settings.to_h["team_id"].to_s == team_id && i.project_id == scope_project_id } || build_integration
     end
 
     def refused(message)

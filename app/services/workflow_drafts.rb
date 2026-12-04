@@ -127,7 +127,10 @@ module WorkflowDrafts
     snapshot = Versions::Snapshot.dump(draft)
     {
       "name" => snapshot["name"], "description" => snapshot["description"], "runner_id" => draft.runner_id,
-      "config" => draft.linked_config, "steps" => to_original(draft, workflow).specs(snapshot["steps"])
+      "config" => draft.linked_config, "steps" => to_original(draft, workflow).specs(snapshot["steps"]).map do |spec|
+        # A snapshot leaves out a step's null runner; applied, it clears the original's.
+        { "runner_id" => nil }.merge(spec)
+      end
     }
   end
 

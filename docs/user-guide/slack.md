@@ -1,8 +1,8 @@
 # Connecting Slack
 
-Slack connects for the whole **company** or for **one project**. A company-wide
-install serves every project in the company; a project install serves that
-project alone. From then on:
+Slack connects for the whole **company** or for **one or more of its projects**.
+A company-wide install serves every project in the company; a project install
+serves that project alone, with its own channels. From then on:
 
 - an @mention of the app in a connected channel can start a workflow (a **Chat
   message** trigger for Slack);
@@ -82,19 +82,22 @@ Your triggers stay as they are.
 
 ### One project or the whole company
 
-A company connects each workspace once, either for the whole company or for one
-project:
+A company connects each workspace for the whole company, or for any number of
+its projects:
 
 - A project install is invisible to the company's other projects: their
   triggers, channel lists, agents, `/help` and **Run workflow** list never see
-  it. Connecting the same workspace from another project is refused with
-  *"… is already connected to another project of &lt;company&gt;"*.
-- A company admin can share a project install with every project: the
-  **Share with the whole company** button on its row, or **Connect → Slack**
-  for the whole company. Channels and triggers stay as they are.
-- A company-wide install is never narrowed to one project, because other
-  projects' triggers may depend on it. To narrow it, remove it and connect the
-  workspace again for one project.
+  it. A channel connected through a project install belongs to that project —
+  only its triggers listen there, and only its agents post there. A company-wide
+  channel serves every project.
+- The same workspace can be connected for several projects — staging, UAT and
+  production, each with its own channels on one Slack workspace. Connecting it
+  for a second project reuses the install's bot token; no reinstall is needed.
+- A company admin can also connect it for the whole company. A company-wide
+  install serves every project that has no install of its own, and it can sit
+  alongside project installs.
+- A company-wide install is never narrowed to one project: to scope a project,
+  connect the workspace again for that project.
 - Moving a project to another company switches its project install off. Connect
   the workspace again in the new company.
 
@@ -119,10 +122,11 @@ the channel, by someone who is in it.
 3. In the channel, type `@<app>`, pick the app from the list, and paste the
    rest of the line the dialog shows: `connect aixle-7F3K9QXM`.
 4. The app answers in the thread, for everyone in the channel to see, which
-   company the channel is now connected to and, when the code came from a
-   trigger, what starts it there (`@<app> deploy`). It names no person and no
-   project: a channel may hold guests and other organizations. The dialog in
-   Flow shows the channel as connected.
+   company the channel is now connected to (or, through a project's own
+   connection, that it serves one project of that company) and, when the code
+   came from a trigger, what starts it there (`@<app> deploy`). It names no
+   person and no project: a channel may hold guests and other organizations.
+   The dialog in Flow shows the channel as connected.
 
 A code works once, for ten minutes, and only in the channel it names. Posted
 anywhere else it connects nothing, and still works in its own channel. Anyone
@@ -233,11 +237,12 @@ Flow.
 
 ### One mention, every project
 
-A company-wide install serves every project in the company. So a mention is
-matched against the Slack triggers of all those projects that listen in that
-channel, and it can start one run in each project that matches. To keep projects
-apart, give their triggers different channels, or connect the workspace for one
-project only (see [One project or the whole company](#one-project-or-the-whole-company)).
+A company-wide channel serves every project in the company. So a mention there is
+matched against the Slack triggers of all those projects that listen in it, and
+it can start one run in each project that matches. A channel connected to one
+project reaches only that project. To keep projects apart, connect each one's
+channels through its own project install (see
+[One project or the whole company](#one-project-or-the-whole-company)).
 
 Slack's own retries of one message never start a second run. To limit how
 often people can start one, set the trigger's **Cooldown (s)**.
@@ -374,8 +379,8 @@ gets a message only they can see:
 
 | Tool | What it does |
 | --- | --- |
-| `chat_post_message` | Sends Markdown `text`, Block Kit `slack_blocks`, files, or any mix of them. Each file comes from inline `content`, a `file_path` in the agent's container, or a project `asset_id`. Returns the message id (its `ts`). `new_thread: true` posts at the top of the channel instead of in the thread. |
-| `chat_read_thread` | Reads a thread's parent message and its replies, oldest first: 30 by default, 50 at most. Called with no arguments in a Slack-started run, it reads the thread behind the request. |
+| `chat_post_message` | Sends Markdown `text`, Block Kit `slack_blocks`, files, or any mix of them. Each file comes from inline `content`, a `file_path` in the agent's container, or a project `asset_id`. Returns the message id (its `ts`). `new_thread: true` posts at the top of the channel instead of in the thread. `mentions` (up to 20 Slack user ids) and `mention_thread_starter: true` (whoever wrote the thread's first message) mention people at the start of the message; Slack notifies those in the channel. |
+| `chat_read_thread` | Reads a thread's parent message and its replies, oldest first: 30 by default, 50 at most. Called with no arguments in a Slack-started run, it reads the thread behind the request. Each person's message has their Slack user id in `user_id`, the id `mentions` takes. |
 | `chat_update_message` | Replaces a message the app posted, found by its id. The whole message is replaced. Files already posted cannot be edited. |
 | `chat_delete_message` | Deletes a message the app posted, found by its id. The deletion is permanent. |
 
@@ -537,10 +542,9 @@ The links in status cards are built from `PROTOCOL` and `DOMAIN`.
 | Saving a trigger fails with *"can't name where a message comes from…"* | Its conditions name `channel` or another place (from the API or MCP) | Set the trigger's channel (`chat_channel_id`) instead |
 | The app replies with *"Available commands"* instead of starting a run | The mention matched no pattern | Compare the pattern with what follows the mention. A message that starts with someone else's mention keeps it, so use **contains** for those |
 | A matching mention starts nothing and gets no reply | The trigger's **Cooldown (s)** has not passed since its last run | Wait, or lower the cooldown |
-| Saving a trigger fails with *"Slack is not connected for this project…"* | Neither the company nor the project has an active Slack install, or the install serves another project | Connect Slack, or reconnect an inactive row, then save again. Or save the trigger switched off |
+| Saving a trigger fails with *"Slack is not connected for this project…"* | Neither the company nor this project has an active Slack install | Connect Slack for this project (or company-wide), or reconnect an inactive row, then save again. Or save the trigger switched off |
+| Saving a trigger fails with *"Chat channel is not connected to this project"* | The channel is connected to another project, not to this one or company-wide | Connect the channel from this project, or pick one connected to it |
 | Connecting Slack says *"Only a company admin can connect Slack for the whole company"* | You are not a company admin | Choose **Only this project**, or ask a company admin |
-| Connecting Slack says *"… is already connected to another project of …"* | The company connected that workspace for another project | Ask a company admin to share it with the whole company |
-| Connecting Slack says *"… is already connected for every project of …"* | The workspace is already company-wide, so this project has it | Nothing to do. Only a company admin can reconnect it |
 | Saving a button trigger fails with *"must name the button: set action.id to the button's action_id"* | **Action ID** is empty | Enter the `action_id` the agent gives the button |
 | Saving a button trigger fails with *"can't listen for button clicks in Microsoft Teams yet — only in Slack"* | The trigger's messenger is Teams | Set **Messenger** to **Slack** |
 | A click answers only to the clicker, or does nothing | See [What the clicker sees](#what-the-clicker-sees) | — |

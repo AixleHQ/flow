@@ -90,7 +90,7 @@ class WorkflowTriggers::CreatorTest < ActiveSupport::TestCase
                                .trigger.status_reporting
   end
 
-  test "a chat trigger can't be switched on without a channel connected to its company, nor name one in its conditions" do
+  test "a chat trigger can't be switched on without a channel connected to its project, nor name one in its conditions" do
     create(:integration, provider: :slack, status: :active, company: @project.company, project: nil)
     foreign = connect_chat_channel(company: create(:company), external_id: "C0FOREIGN1")
 
@@ -99,7 +99,7 @@ class WorkflowTriggers::CreatorTest < ActiveSupport::TestCase
     stolen = assert_raises(ActiveRecord::RecordInvalid) do
       create_trigger("chat", chat_provider: "slack", chat_channel_id: foreign.id, enabled: false)
     end
-    assert_match(/Chat channel is not connected to this company/, stolen.message)
+    assert_match(/Chat channel is not connected to this project/, stolen.message)
     named = assert_raises(ActiveRecord::RecordInvalid) do
       create_trigger("chat", chat_provider: "slack", enabled: false, filter_predicate: { "conversation.id" => "C0FOREIGN1" })
     end

@@ -244,7 +244,7 @@ class Gate < ApplicationRecord
   # an operator message naming no repository at all.
   def repository_label
     metadata["repo_full_name"].presence ||
-      (azure_repository_id && Repository.find_by(external_id: azure_repository_id)&.full_name) ||
+      (azure_repository_id && Repository.find_by(external_id: azure_repository_id)&.display_name) ||
       azure_repository_id
   end
 

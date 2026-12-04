@@ -43,7 +43,7 @@ module InternalTools
         end
 
         repositories = Array(session&.repositories).select(&:azure_devops?).map do |repo|
-          { repository_id: repo.id, name: repo.full_name, branch: repo.source_branch,
+          { repository_id: repo.id, name: repo.display_name, branch: repo.source_branch,
             integration_id: repo.integration_id }
         end
 

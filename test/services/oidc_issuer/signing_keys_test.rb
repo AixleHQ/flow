@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-module AwsOidc
+module OidcIssuer
   class SigningKeysTest < ActiveSupport::TestCase
     test "the first use creates a current key and a published next key" do
       current = SigningKeys.current!

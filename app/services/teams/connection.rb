@@ -128,7 +128,8 @@ module Teams
         raise Refused, "This connection already serves another Microsoft 365 organization" if bound.present? && bound != tenant_id
 
         if already_connected?(integration, tenant_id)
-          raise Refused, "#{integration.company.name} has already connected that Microsoft 365 organization"
+          scope = integration.project_id ? "for this project" : "for the whole company"
+          raise Refused, "#{integration.company.name} has already connected that Microsoft 365 organization #{scope}"
         end
 
         integration.update!(status: "active", name: "Microsoft Teams (#{domain_of(claims) || tenant_id})",
@@ -146,12 +147,70 @@ module Teams
       raise Refused, "That Microsoft 365 organization was being connected at the same moment — approve again"
     end
 
-    # Several companies may connect one organization, each once, whether for
-    # the whole company or for one of its projects: two connections in one
-    # company would hear every message twice.
+    # Several companies may connect one organization, and one company may connect
+    # it for several of its projects (plus at most one company-wide) — but each
+    # scope once: two connections of one scope would hear every message twice
+    # (docs/design/shared-chat-workspaces.md §7.2, decision 25 superseded 2026-12-03).
     def already_connected?(integration, tenant_id)
       integration.company.integrations.active.where(provider: "teams").where.not(id: integration.id)
-                 .where("settings->>'tenant_id' = ?", tenant_id).exists?
+                 .where("settings->>'tenant_id' = ?", tenant_id)
+                 .where(project_id: integration.project_id).exists?
+    end
+
+    # A second project install of a tenant the company already approved: it needs
+    # no fresh Microsoft 365 admin sign-in, because the tenant's consent, catalog
+    # and file access are the company's already. `organization` is the tenant the
+    # person means, by its domain or its tenant id: a company may have approved
+    # several, and the page does not list them, because the list would tell every
+    # project which organizations the company works with (the same rule as Azure
+    # DevOps, IntegrationsController#azure_devops_props). Binds the new project
+    # install to that tenant and returns it; the project's install of that tenant
+    # when it has one (so a double-submit reuses rather than stacks); nil when the
+    # company has not approved that organization, so a brand-new one still needs
+    # its admin (decision 14). Locks the company so two submits cannot both build.
+    def reuse_for_project!(project:, user:, organization:)
+      company = project.company
+      company.with_lock do
+        source = approved_install(company, organization)
+        next nil if source.nil?
+
+        tenant_id = source.settings.to_h["tenant_id"]
+        existing = company.integrations.active.where(provider: PROVIDER, project_id: project.id)
+                          .find_by("settings->>'tenant_id' = ?", tenant_id)
+        next existing if existing
+
+        integration = Integration.new(provider: PROVIDER, company: company, project: project, connected_by: user,
+                                      status: "active", name: source.name,
+                                      settings: source.settings.to_h.slice(
+                                        "tenant_id", "tenant_domain", "approved_by", "approved_at",
+                                        "file_access", "file_access_checked_at"
+                                      ))
+        integration.save!
+        provision_endpoint(integration, tenant_id)
+        integration
+      end
+    end
+
+    # The company's install of an approved tenant this installation serves, named
+    # by its domain or its tenant id; nil for any other organization.
+    def approved_install(company, organization)
+      wanted = organization_key(organization)
+      return nil if wanted.empty?
+
+      company.integrations.active.where(provider: PROVIDER).order(:id).find do |candidate|
+        settings = candidate.settings.to_h
+        tenant_id = settings["tenant_id"].to_s.downcase
+        next false if tenant_id.empty?
+        next false if Config.allowed_tenant_ids.any? && Config.allowed_tenant_ids.map(&:downcase).exclude?(tenant_id)
+
+        [ tenant_id, settings["tenant_domain"].to_s.downcase ].include?(wanted)
+      end
+    end
+
+    # "Contoso.com", " https://contoso.com/ " and "megan@contoso.com" all name contoso.com.
+    def organization_key(value)
+      value.to_s.strip.downcase.delete_prefix("https://").delete_prefix("http://").delete_suffix("/")
+           .split("@").last.to_s
     end
 
     # The tenant's one endpoint. It keeps hearing through the install it already
@@ -168,12 +227,22 @@ module Teams
     end
 
     # Microsoft's admin-consent page for the file permission; only a directory
-    # administrator can complete it, and it grants nothing until one does.
+    # administrator can complete it, and it grants nothing until one does. The
+    # `scope` pins the consent to Microsoft Graph: the v1 `/{tenant}/adminconsent`
+    # endpoint, which carries no scope, consents to every resource the app
+    # registration lists, so when one registration also backs Azure DevOps the
+    # file consent asked for its permissions too and failed in a tenant with no
+    # Azure DevOps service principal (AADSTS650052). The v2 `/v2.0/adminconsent`
+    # endpoint consents only the resource named here and answers with the same
+    # `admin_consent`/`tenant` redirect.
+    FILE_ACCESS_CONSENT_SCOPE = "https://graph.microsoft.com/.default"
+
     def file_access_url(integration)
       state = ::Oauth::State.encode(owner_type: "Integration", owner_id: integration.id, user_id: nil, return_to: nil,
                                     code_verifier: nil, provider: "teams_file_access")
-      query = URI.encode_www_form(client_id: Config.app_id, redirect_uri: file_access_redirect_uri, state: state)
-      "#{Config.cloud[:login]}/#{integration.settings.to_h['tenant_id']}/adminconsent?#{query}"
+      query = URI.encode_www_form(client_id: Config.app_id, scope: FILE_ACCESS_CONSENT_SCOPE,
+                                  redirect_uri: file_access_redirect_uri, state: state)
+      "#{Config.cloud[:login]}/#{integration.settings.to_h['tenant_id']}/v2.0/adminconsent?#{query}"
     end
 
     # Asks Entra what the grant now is. A token's roles are fixed when it is

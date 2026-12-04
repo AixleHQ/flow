@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Radio, Stack, Text } from '@mantine/core';
+import { Button, Group, Modal, Radio, Stack, Text, TextInput } from '@mantine/core';
 import { useEffect, useState } from 'react';
 
 export type ChatProvider = 'slack' | 'teams';
@@ -10,7 +10,8 @@ interface Props {
   /** A company admin may connect for every project; anyone else for this one. */
   canManageCompany: boolean;
   onClose: () => void;
-  onConnect: (provider: ChatProvider, scope: ChatScope) => void;
+  /** `organization` is the Microsoft 365 organization a Teams project connection names, or empty. */
+  onConnect: (provider: ChatProvider, scope: ChatScope, organization: string) => void;
 }
 
 const LABELS: Record<ChatProvider, string> = { slack: 'Slack', teams: 'Microsoft Teams' };
@@ -23,10 +24,16 @@ const NEXT_STEP: Record<ChatProvider, string> = {
 export const ChatConnectModal = ({ provider, canManageCompany, onClose, onConnect }: Props) => {
   const defaultScope: ChatScope = canManageCompany ? 'company' : 'project';
   const [scope, setScope] = useState<ChatScope>(defaultScope);
+  const [organization, setOrganization] = useState('');
 
   useEffect(() => {
-    if (provider) setScope(defaultScope);
+    if (provider) {
+      setScope(defaultScope);
+      setOrganization('');
+    }
   }, [provider, defaultScope]);
+
+  const namesOrganization = provider === 'teams' && scope === 'project';
 
   const label = provider ? LABELS[provider] : '';
 
@@ -52,16 +59,28 @@ export const ChatConnectModal = ({ provider, canManageCompany, onClose, onConnec
             />
           </Stack>
         </Radio.Group>
-        {provider && (
-          <Text size="sm" c="dimmed">
-            {NEXT_STEP[provider]}
-          </Text>
+        {namesOrganization ? (
+          <TextInput
+            label="Microsoft 365 organization"
+            placeholder="contoso.com"
+            description="One your company already approved connects at once, with no new approval. Leave it empty, or name a new one, to get a link for its administrator."
+            value={organization}
+            onChange={(event) => setOrganization(event.currentTarget.value)}
+          />
+        ) : (
+          provider && (
+            <Text size="sm" c="dimmed">
+              {NEXT_STEP[provider]}
+            </Text>
+          )
         )}
         <Group justify="flex-end">
           <Button variant="default" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => provider && onConnect(provider, scope)}>Continue</Button>
+          <Button onClick={() => provider && onConnect(provider, scope, namesOrganization ? organization.trim() : '')}>
+            Continue
+          </Button>
         </Group>
       </Stack>
     </Modal>
