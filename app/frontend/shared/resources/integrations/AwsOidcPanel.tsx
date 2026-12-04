@@ -1,5 +1,5 @@
-import { ActionIcon, Alert, Anchor, Button, Group, Modal, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
-import { IconAlertTriangle, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { ActionIcon, Anchor, Button, Group, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
+import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 
 import { formatDateTime } from 'shared/lib/formatDate';
@@ -7,18 +7,14 @@ import { companyProjectWorkflowRunPath } from 'shared/routes';
 
 import {
   type AwsOidcConnection,
-  type AwsOidcProps,
   type AwsOidcRole,
   type AwsOidcVerifyResult,
   confirmAwsOidcRoleDelete,
-  connectAwsOidc,
   verifyAwsOidcRole,
 } from './awsOidcActions';
 import { AwsOidcRoleForm } from './AwsOidcRoleForm';
 import { AwsOidcTrustPolicyPanel } from './AwsOidcTrustPolicyPanel';
 import { CopyValue } from './CopyValue';
-
-export type { AwsOidcProps } from './awsOidcActions';
 
 type Verification =
   { pending: true } | { pending: false; result: AwsOidcVerifyResult } | { pending: false; error: string };
@@ -264,58 +260,31 @@ function ActivitySection({ projectId, connection }: { projectId: number; connect
 }
 
 interface Props {
-  opened: boolean;
-  onClose: () => void;
   projectId: number;
-  awsOidc: AwsOidcProps;
+  connection: AwsOidcConnection;
+  canManage: boolean;
 }
 
-// The project's AWS OIDC integration (docs/design/aws-oidc-integration.md §8).
-export function AwsOidcDialog({ opened, onClose, projectId, awsOidc }: Props) {
-  const { connection } = awsOidc;
-  const canManage = !!awsOidc.canManage;
-
+// The AWS tab of the project's Cloud access (docs/design/aws-oidc-integration.md §8).
+export function AwsOidcPanel({ projectId, connection, canManage }: Props) {
   return (
-    <Modal opened={opened && !!connection} onClose={onClose} title="AWS (OIDC)" size="xl">
-      {connection && (
-        <Stack gap="lg">
-          {connection.status !== 'active' && (
-            <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Disconnected">
-              <Stack gap="xs" align="flex-start">
-                <Text size="sm">AWS refuses every token from this project, so sessions that use these roles fail.</Text>
-                {canManage && (
-                  <Button size="xs" variant="light" onClick={() => connectAwsOidc(projectId)}>
-                    Reconnect
-                  </Button>
-                )}
-              </Stack>
-            </Alert>
-          )}
+    <Stack gap="lg">
+      <Section title="Trust">
+        <Text size="sm" c="dimmed">
+          In AWS IAM, add an OpenID Connect identity provider with this issuer URL as the provider URL and this
+          audience. Each role below must trust that provider.
+        </Text>
+        <TrustValue label="Issuer URL" value={connection.issuerUrl} />
+        <TrustValue label="Audience" value={connection.audience} />
+      </Section>
 
-          <Section title="Trust">
-            <Text size="sm" c="dimmed">
-              In AWS IAM, add an OpenID Connect identity provider with this issuer URL as the provider URL and this
-              audience. Each role below must trust that provider.
-            </Text>
-            <TrustValue label="Issuer URL" value={connection.issuerUrl} />
-            <TrustValue label="Audience" value={connection.audience} />
-          </Section>
+      <RolesSection projectId={projectId} connection={connection} canManage={canManage} />
 
-          <RolesSection projectId={projectId} connection={connection} canManage={canManage} />
+      <Section title="Trust policy">
+        <AwsOidcTrustPolicyPanel connection={connection} />
+      </Section>
 
-          <Section title="Trust policy">
-            <AwsOidcTrustPolicyPanel connection={connection} />
-          </Section>
-
-          <ActivitySection projectId={projectId} connection={connection} />
-
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              Close
-            </Button>
-          </Group>
-        </Stack>
-      )}
-    </Modal>
+      <ActivitySection projectId={projectId} connection={connection} />
+    </Stack>
   );
 }

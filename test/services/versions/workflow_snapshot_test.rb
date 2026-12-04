@@ -170,7 +170,7 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
 
   test "AWS roles are recorded, named and restored like the other resource lists" do
     role = create(:aws_oidc_role, name: "prod-diag",
-                                  integration: create(:integration, :aws_oidc, company: @company, project: @project))
+                                  integration: create(:integration, :cloud_access, company: @company, project: @project))
     Versions.save!(@workflow, actor: @actor) do
       @workflow.merge_config!("base_aws_oidc_role_ids" => [ role.id ])
       @build.update!(aws_oidc_role_ids: [ role.id ])
@@ -195,7 +195,7 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
 
   test "Google roles are recorded, named and restored like the other resource lists" do
     role = create(:google_role, name: "reports",
-                                integration: create(:integration, :google, company: @company, project: @project))
+                                integration: create(:integration, :cloud_access, company: @company, project: @project))
     Versions.save!(@workflow, actor: @actor) do
       @workflow.merge_config!("base_google_role_ids" => [ role.id ])
       @build.update!(google_role_ids: [ role.id ])

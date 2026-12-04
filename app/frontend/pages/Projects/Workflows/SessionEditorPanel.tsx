@@ -34,6 +34,7 @@ import { AGENT_SELECT_OPTIONS } from 'shared/ui/agentRuntimes';
 import { InfoHint } from 'shared/ui/InfoHint';
 
 import classes from './BuilderPage.module.css';
+import { cloudRoleData, cloudRoleValue, splitCloudRoleValue } from './cloudRoles';
 import { type IssueFix, normalizeSpecName, type WorkflowIssue } from './dataFlow';
 import { IssueList } from './IssueList';
 import { type AvailableInput, REFERENCE_GROUPS } from './referenceCatalog';
@@ -606,39 +607,24 @@ export function SessionEditorPanel({
           />
         </div>
 
-        {awsOidcRoles.length > 0 && (
+        {(awsOidcRoles.length > 0 || googleRoles.length > 0) && (
           <div className={classes.resGroup}>
             <div className={classes.resType}>
-              AWS roles <span className={classes.resTypeSub}>— AWS profiles this session can assume</span>
+              Cloud roles{' '}
+              <span className={classes.resTypeSub}>— cloud accounts this session can get credentials for</span>
             </div>
             <MultiSelect
-              data={awsOidcRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountId})` }))}
-              value={toStringArr(step.awsOidcRoleIds ?? [])}
-              onChange={(v) => onFieldChange('awsOidcRoleIds', toNumberArr(v))}
-              disabled={readOnly}
-              searchable
-              placeholder="None added"
-              aria-label="AWS roles"
-              styles={{
-                input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
+              data={cloudRoleData(awsOidcRoles, googleRoles)}
+              value={cloudRoleValue(step.awsOidcRoleIds ?? [], step.googleRoleIds ?? [])}
+              onChange={(v) => {
+                const { awsRoleIds, googleRoleIds } = splitCloudRoleValue(v);
+                onFieldChange('awsOidcRoleIds', awsRoleIds);
+                onFieldChange('googleRoleIds', googleRoleIds);
               }}
-            />
-          </div>
-        )}
-
-        {googleRoles.length > 0 && (
-          <div className={classes.resGroup}>
-            <div className={classes.resType}>
-              Google roles <span className={classes.resTypeSub}>— Google accounts this session can get tokens for</span>
-            </div>
-            <MultiSelect
-              data={googleRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountEmail})` }))}
-              value={toStringArr(step.googleRoleIds ?? [])}
-              onChange={(v) => onFieldChange('googleRoleIds', toNumberArr(v))}
               disabled={readOnly}
               searchable
               placeholder="None added"
-              aria-label="Google roles"
+              aria-label="Cloud roles"
               styles={{
                 input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
               }}

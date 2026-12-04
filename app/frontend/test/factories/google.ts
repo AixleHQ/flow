@@ -3,7 +3,6 @@ import type { GoogleRolePicker } from '@/types/generated';
 import type {
   GoogleActivity,
   GoogleConnection,
-  GoogleProps,
   GoogleRole,
   GoogleVerifyResult,
 } from 'shared/resources/integrations/googleActions';
@@ -48,12 +47,6 @@ export const buildGoogleConnection = (overrides: Partial<GoogleConnection> = {})
     { id: 14, name: 'Nightly export' },
   ],
   activity: [],
-  ...overrides,
-});
-
-export const buildGoogleProps = (overrides: Partial<GoogleProps> = {}): GoogleProps => ({
-  canManage: true,
-  connection: buildGoogleConnection(),
   ...overrides,
 });
 

@@ -12,7 +12,7 @@ class Api::V1::Projects::Workflows::StepsTest < ActionDispatch::IntegrationTest
   end
 
   test "a step is created and updated with the project's AWS roles" do
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     first, second = create_list(:aws_oidc_role, 2, integration: integration)
 
     post api_v1_project_workflow_steps_path(@project, @workflow),
@@ -30,7 +30,7 @@ class Api::V1::Projects::Workflows::StepsTest < ActionDispatch::IntegrationTest
   end
 
   test "a step is created with the project's Google roles" do
-    role = create(:google_role, integration: create(:integration, :google, company: @company, project: @project))
+    role = create(:google_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
 
     post api_v1_project_workflow_steps_path(@project, @workflow),
          params: { step: { name: "Report", googleRoleIds: [ role.id ] } }, as: :json

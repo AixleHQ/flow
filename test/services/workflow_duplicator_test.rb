@@ -334,7 +334,7 @@ class WorkflowDuplicatorTest < ActiveSupport::TestCase
 
   test "a copy into another project drops AWS roles, even one named the same there, and reports them" do
     attach_aws_oidc_role
-    create(:aws_oidc_role, name: "prod-diag", integration: create(:integration, :aws_oidc, company: @company, project: @project))
+    create(:aws_oidc_role, name: "prod-diag", integration: create(:integration, :cloud_access, company: @company, project: @project))
 
     duplicator = WorkflowDuplicator.new(@source, target_scope: @project)
     copy = duplicator.duplicate!
@@ -345,7 +345,7 @@ class WorkflowDuplicatorTest < ActiveSupport::TestCase
   end
 
   test "Google roles stay on a copy inside the project and are dropped and reported in another" do
-    integration = create(:integration, :google, company: @company, project: @source_project)
+    integration = create(:integration, :cloud_access, company: @company, project: @source_project)
     role = create(:google_role, name: "reports", integration: integration)
     @step1.update!(google_role_ids: [ role.id ])
     @source.merge_config!("base_google_role_ids" => [ role.id ])
@@ -364,7 +364,7 @@ class WorkflowDuplicatorTest < ActiveSupport::TestCase
   private
 
   def attach_aws_oidc_role
-    integration = create(:integration, :aws_oidc, company: @company, project: @source_project)
+    integration = create(:integration, :cloud_access, company: @company, project: @source_project)
     create(:aws_oidc_role, name: "prod-diag", integration: integration).tap do |role|
       @step1.update!(aws_oidc_role_ids: [ role.id ])
       @source.merge_config!("base_aws_oidc_role_ids" => [ role.id ])

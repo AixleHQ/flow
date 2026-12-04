@@ -7,7 +7,7 @@ module AwsOidcTestHelper
     company = create(:company)
     user = create(:user, :admin, company: company)
     project = create(:project, company: company, owner: user)
-    integration = create(:integration, :aws_oidc, company: company, project: project)
+    integration = create(:integration, :cloud_access, company: company, project: project)
     role = create(:aws_oidc_role, integration: integration, name: role_name)
     workflow = create(:workflow, scope: project)
     step = create(:step, workflow: workflow, aws_oidc_role_ids: attach ? [ role.id ] : [])

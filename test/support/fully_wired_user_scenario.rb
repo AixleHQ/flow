@@ -24,8 +24,7 @@ class FullyWiredUserScenario
     build_board
     build_workflow
     build_company_records
-    build_aws_oidc
-    build_google
+    build_cloud_access
     self
   end
 
@@ -117,10 +116,15 @@ class FullyWiredUserScenario
                               provider: "github", token: "ghu_heir", target_login: "acme")
   end
 
+  def build_cloud_access
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
+    build_aws_role(integration)
+    build_google_role(integration)
+  end
+
   # An AWS role the user added and an exchange made for them in someone else's session: both
   # outlive the user with the reference cleared.
-  def build_aws_oidc
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+  def build_aws_role(integration)
     role = create(:aws_oidc_role, integration: integration, created_by: @user)
     session = create(:terminal_session, :agent_session, user: @heir, project: @project, state: "finished")
     AwsOidcCredentialIssuance.create!(aws_oidc_role: role, project: @project, terminal_session: session, user: @user,
@@ -130,8 +134,7 @@ class FullyWiredUserScenario
   end
 
   # The same for a Google role and a token vended for the user.
-  def build_google
-    integration = create(:integration, :google, company: @company, project: @project)
+  def build_google_role(integration)
     role = create(:google_role, integration: integration, created_by: @user)
     session = create(:terminal_session, :agent_session, user: @heir, project: @project, state: "finished")
     GoogleCredentialIssuance.create!(google_role: role, project: @project, terminal_session: session, user: @user,

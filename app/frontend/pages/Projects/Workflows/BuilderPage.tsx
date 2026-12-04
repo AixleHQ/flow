@@ -76,9 +76,9 @@ interface Props {
   assets?: AssetPickerItem[];
   repositories?: Picker[];
   configItems?: ConfigItemPicker[];
-  /** Roles of the project's AWS integration; empty without one. */
+  /** AWS roles of the project's Cloud access integration; empty without one. */
   awsOidcRoles?: AwsOidcRolePicker[];
-  /** Roles of the project's Google Workspace & Cloud integration; empty without one. */
+  /** Google Cloud roles of the project's Cloud access integration; empty without one. */
   googleRoles?: GoogleRolePicker[];
   /** Coder, Slack and Teams integrations a workflow or a step can attach. */
   integrations?: IntegrationPicker[];

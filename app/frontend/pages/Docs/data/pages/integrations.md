@@ -19,10 +19,11 @@ Each integration has its own page:
 | **Slack** | Workflows started by mentioning the app, a status card in the thread, the `chat_*` tools | [Slack](/docs/slack) |
 | **Microsoft Teams** | Workflows started from channels, group chats and 1:1 chats, a status card in the thread, files both ways, the `chat_*` tools | [Microsoft Teams](/docs/teams) |
 | **Coder** | Remote workspaces an agent can allocate, run commands on and release | [Coder](/docs/coder) |
-| **AWS (OIDC)** | An IAM role in your AWS account that a workflow step assumes with no access key | [AWS (OIDC)](/docs/aws) |
-| **Google Workspace & Cloud** | A service account in your Google Cloud project that a workflow step acts as with no key, for Google Cloud APIs and the Docs, Sheets, Drive files and calendars shared with it | [Google Workspace & Cloud](/docs/google) |
+| **Cloud access (OIDC)** | Roles in your clouds that a workflow step uses with no key, through one issuer per project: an IAM role in an AWS account, or a service account in a Google Cloud project for Google Cloud APIs and the Docs, Sheets, Drive files and calendars shared with it | [Cloud access (OIDC)](/docs/cloud-access): [AWS](/docs/aws), [Google Cloud](/docs/google) |
 
 Jira and Bitbucket are both under **Connect → Atlassian**: pick Jira for issues as trackers, Bitbucket for repositories. They stay two integrations — a Jira site and a Bitbucket workspace are connected separately — and a run started from a Jira issue puts the issue key in its branch and pull-request names, so Jira links them when your Atlassian organization connects the two products.
+
+AWS and Google Cloud are both under **Connect** too, as two entries of one integration, Cloud access (OIDC). Either entry connects it the first time and opens its dialog on that cloud's tab; the project's AWS accounts and Google Cloud projects all trust its one issuer. Azure is planned as a third cloud.
 
 Azure Boards, Jira, GitHub Projects, GitLab issues, Linear and YouTrack are all **trackers**. What a
 tracker is, the project's **Trackers** page, the one-column intake and tracker

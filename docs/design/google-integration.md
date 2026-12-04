@@ -4,7 +4,10 @@ Proposed 2026-11-27, revised 2026-12-04: acting as any Workspace user (domain-wi
 delegation) dropped (decision 8), a bot user added for mail and invitations (decision 10).
 Spiked 2026-12-04 against a throwaway GCP project and our own Workspace: both kinds work;
 results in §13, the setup guide drafted in §15. Service account roles built 2026-12-04
-(#1006), with the departures in §16; bot roles not built yet.
+(#1006), with the departures in §16; bot roles not built yet. In the same PR the service
+account half became the Google Cloud tab of [Cloud access (OIDC)](./cloud-access-integration.md),
+sharing the AWS issuer, and bot users move to a future, separate Google Workspace integration
+(that document, decision 8).
 
 The sibling of [AWS OIDC](./aws-oidc-integration.md), for Google. A workflow step asks for a
 one-hour Google access token for a **role** of one of two kinds:

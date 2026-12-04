@@ -14,7 +14,7 @@ module AwsOidc
 
     def call
       subject = OidcIssuer::Subject.for_verify(@role.integration)
-      minted = Token.mint(issuer: Issuer.url(@role.integration), subject: subject,
+      minted = Token.mint(issuer: OidcIssuer.integration_url(@role.integration), subject: subject,
                           tags: { flow_project: @role.integration.project_id, flow_verify: "true" })
       sts = StsClient.new(region: @role.region)
       credentials = sts.assume_role_with_web_identity(role_arn: @role.role_arn, session_name: "flow-verify-#{@role.id}",
@@ -33,7 +33,7 @@ module AwsOidc
     end
 
     def explain(error, subject)
-      issuer = Issuer.url(@role.integration)
+      issuer = OidcIssuer.integration_url(@role.integration)
       case error
       when IssuerUnreachableError
         "AWS could not get Flow's signing key from #{issuer}. The issuer must be reachable from the " \

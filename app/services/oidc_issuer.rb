@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 # Flow as an OpenID Connect issuer that a customer's cloud trusts instead of holding a
-# key: AWS OIDC (docs/design/aws-oidc-integration.md §5), Google Workspace & Cloud
-# (docs/design/google-integration.md §5) and Azure DevOps federation
+# key: Cloud access, one issuer per project that its AWS accounts and Google Cloud projects
+# trust (docs/design/cloud-access-integration.md), and Azure DevOps federation
 # (docs/design/azure-devops-integration.md §15). Every issuer lives under PATH_PREFIX on
 # the deployment's own host and signs with the one key set in SigningKeys; only the
 # issuer string, the audience and the subject differ.
@@ -36,7 +36,7 @@ module OidcIssuer
   def find_active_integration(issuer_key)
     return nil if issuer_key.blank?
 
-    Integration.where(provider: Integration::OIDC_ISSUER_PROVIDERS, status: :active)
+    Integration.where(provider: "cloud_access", status: :active)
                .find_by("settings->>'issuer_key' = ?", issuer_key)
   end
 end

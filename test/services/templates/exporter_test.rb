@@ -160,7 +160,7 @@ class Templates::ExporterTest < ActiveSupport::TestCase
   test "AWS roles are left out of the package, which installs with none" do
     workflow = @source.workflows.sole
     role = create(:aws_oidc_role, name: "prod-diag", role_arn: "arn:aws:iam::210987654321:role/prod-diag",
-                                  integration: create(:integration, :aws_oidc, company: @company, project: @source))
+                                  integration: create(:integration, :cloud_access, company: @company, project: @source))
     workflow.steps.order(:position).first.update!(aws_oidc_role_ids: [ role.id ])
     workflow.merge_config!("base_aws_oidc_role_ids" => [ role.id ])
 
@@ -177,7 +177,7 @@ class Templates::ExporterTest < ActiveSupport::TestCase
   test "Google roles are left out of the package, which installs with none" do
     workflow = @source.workflows.sole
     role = create(:google_role, name: "reports", service_account_email: "reports-agent@acme-flow.iam.gserviceaccount.com",
-                                integration: create(:integration, :google, company: @company, project: @source))
+                                integration: create(:integration, :cloud_access, company: @company, project: @source))
     workflow.steps.order(:position).first.update!(google_role_ids: [ role.id ])
     workflow.merge_config!("base_google_role_ids" => [ role.id ])
 

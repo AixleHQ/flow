@@ -2378,54 +2378,44 @@ export function companyProjectInsightsPath(project_id: ScalarType, options?: obj
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "insights" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/connect(.:format) */
-export function connectCompanyProjectAwsOidcPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/connect(.:format) */
+export function connectCompanyProjectCloudAccessPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/disconnect(.:format) */
-export function disconnectCompanyProjectAwsOidcPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "disconnect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/disconnect(.:format) */
+export function disconnectCompanyProjectCloudAccessPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "disconnect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/roles/:id/verify(.:format) */
-export function verifyCompanyProjectAwsOidcRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/aws_roles/:id/verify(.:format) */
+export function verifyCompanyProjectCloudAccessAwsRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "aws_roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/roles(.:format) */
-export function companyProjectAwsOidcRolesPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/aws_roles(.:format) */
+export function companyProjectCloudAccessAwsRolesPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "aws_roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/roles/:id(.:format) */
-export function companyProjectAwsOidcRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/aws_roles/:id(.:format) */
+export function companyProjectCloudAccessAwsRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "aws_roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/google/connect(.:format) */
-export function connectCompanyProjectGooglePath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "google" + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/google_roles/:id/verify(.:format) */
+export function verifyCompanyProjectCloudAccessGoogleRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "google_roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/google/disconnect(.:format) */
-export function disconnectCompanyProjectGooglePath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "google" + "/" + "disconnect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/google_roles(.:format) */
+export function companyProjectCloudAccessGoogleRolesPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "google_roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/google/roles/:id/verify(.:format) */
-export function verifyCompanyProjectGoogleRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "google" + "/" + "roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
-}
-
-/** /company/:company_slug/projects/:project_id/google/roles(.:format) */
-export function companyProjectGoogleRolesPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "google" + "/" + "roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
-}
-
-/** /company/:company_slug/projects/:project_id/google/roles/:id(.:format) */
-export function companyProjectGoogleRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "google" + "/" + "roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/google_roles/:id(.:format) */
+export function companyProjectCloudAccessGoogleRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "google_roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
 /** /company/:company_slug/projects/:project_id/agents(.:format) */

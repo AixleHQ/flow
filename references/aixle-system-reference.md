@@ -67,8 +67,8 @@ the provider never reported (stale stops blocking). Step agents open gates with
 | `base_asset_ids` | files every step gets |
 | `base_repository_ids` | repositories every step gets |
 | `base_config_item_ids` | secrets/variables every step may read |
-| `base_aws_oidc_role_ids` | AWS roles every step may assume (the project's `aws_oidc` integration) |
-| `base_google_role_ids` | Google roles every step may get tokens for (the project's `google` integration) |
+| `base_aws_oidc_role_ids` | AWS roles every step may assume (the project's Cloud access integration) |
+| `base_google_role_ids` | Google roles every step may get tokens for (the project's Cloud access integration) |
 | `base_integration_ids` | Coder, Slack, Teams and Azure DevOps integrations every step may act through. Never inherited by `inherit_all_project_resources`; a session gets only the integrations attached to it, plus its repositories' and the one that started the run |
 | `base_tracker_ids` | Trackers (`list_trackers`) the `tracker_*` tools of every step may work with. Never inherited by `inherit_all_project_resources`; a session gets only the trackers attached to it, plus the one that started the run |
 | `inherit_all_project_resources` | fall back to every project tool, skill, MCP server and repository |
@@ -92,8 +92,8 @@ Unknown config keys are rejected.
 | `repository_ids` | repositories cloned for this step |
 | `runner_id` | the runner this step runs on; empty means the run's runner: the launch pick, else the workflow's, else hosted |
 | `config_item_ids` | secrets/variables this step may read |
-| `aws_oidc_role_ids` | AWS roles this step may assume (the project's `aws_oidc` integration) |
-| `google_role_ids` | Google roles this step may get tokens for (the project's `google` integration) |
+| `aws_oidc_role_ids` | AWS roles this step may assume (the project's Cloud access integration) |
+| `google_role_ids` | Google roles this step may get tokens for (the project's Cloud access integration) |
 | `integration_ids` | Coder, Slack, Teams and Azure DevOps integrations this step may act through, added to the workflow's `base_integration_ids` |
 | `tracker_ids` | Trackers this step's `tracker_*` tools may work with, added to the workflow's `base_tracker_ids` |
 | `preferred_model` | model id override |
@@ -230,18 +230,18 @@ Bitbucket repository get the `pull_request_*` tools. Fields:
 **Config items**: `secret` (stored encrypted) or `variable`. Values are entered
 by users in the UI and never returned by any tool.
 
-**Integrations**: `github`, `gitlab`, `bitbucket`, `slack`, `teams`, `azure_devops`, `jira`, `coder`, `linear`, `youtrack`, `insights`, `aws_oidc`, `google`.
+**Integrations**: `github`, `gitlab`, `bitbucket`, `slack`, `teams`, `azure_devops`, `jira`, `coder`, `linear`, `youtrack`, `insights`, `cloud_access`.
 Users connect them in the browser (`get_integration_setup_url`). Azure DevOps,
 `jira`, `linear` and `youtrack` connections, GitHub Projects and GitLab issues map
 their projects (Linear: teams) in as task trackers. `insights` is the company's
 connection to Aixle Insights, made by a company admin with an Insights owner's
 pairing code; each project then chooses to forward its agents' telemetry there.
-`aws_oidc` lets a project's workflow steps assume IAM roles
-in the customer's AWS account with no stored key; a project admin adds the roles,
-and a step gets only the roles attached to it or to its workflow's base list.
-An AWS role is production access: attach only what the step needs.
-`google` does the same for a service account in the customer's Google Cloud
-project (Workload Identity Federation, no key); each role carries its OAuth scopes.
+`cloud_access` (Cloud access (OIDC), one per project) lets a project's workflow steps
+assume IAM roles in the customer's AWS account and act as service accounts in the
+customer's Google Cloud project (Workload Identity Federation), with no stored key;
+a project admin adds the roles, and a step gets only the roles attached to it or to
+its workflow's base list. Each Google role carries its OAuth scopes. A cloud role is
+production access: attach only what the step needs.
 `inherit_all_project_resources` never adds roles of either kind, and duplicating a
 workflow into another project or exporting it as a template drops them.
 

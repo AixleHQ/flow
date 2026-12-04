@@ -40,7 +40,7 @@ module GoogleAccess
                        .where(id: SessionConfigResolver.new(session).resolve_google_role_ids)
                        .find_by(name: role_name)
       raise NotEntitledError, "Google role #{role_name.inspect} is not attached to this step" if role.nil?
-      raise NotEntitledError, "the project's Google integration is not connected" unless role.integration.active?
+      raise NotEntitledError, "the project's Cloud access integration is not connected" unless role.integration.active?
 
       role
     end

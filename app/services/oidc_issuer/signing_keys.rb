@@ -2,7 +2,7 @@
 
 module OidcIssuer
   # The instance's signing key set (docs/design/aws-oidc-integration.md §5.4), shared by
-  # every issuer Flow serves: AWS OIDC and Azure DevOps federation alike.
+  # every issuer Flow serves: Cloud access and Azure DevOps federation alike.
   #
   # Rotation happens on use rather than on a schedule: a key only matters while
   # tokens are being signed with it, so the signer rotates when it finds the current

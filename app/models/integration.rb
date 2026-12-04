@@ -15,7 +15,7 @@ class Integration < ApplicationRecord
 
   CONNECTABLE_PROVIDERS = %w[github gitlab bitbucket coder slack azure_devops jira linear youtrack].freeze
 
-  enumerize :provider, in: %i[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights aws_oidc google],
+  enumerize :provider, in: %i[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights cloud_access],
                       predicates: true
   enumerize :status, in: %i[active inactive error], default: :inactive, predicates: true, scope: true
 
@@ -301,15 +301,14 @@ class Integration < ApplicationRecord
     settings.to_h["pull_request_merge"] != false
   end
 
-  # ----- OIDC issuer (AWS OIDC, Google Workspace & Cloud) -----
+  # ----- OIDC issuer (Cloud access) -----
 
-  OIDC_ISSUER_PROVIDERS = %w[aws_oidc google].freeze
+  CLOUD_ACCESS_NAME = "Cloud access (OIDC)"
 
-  # Flow is the OpenID Connect issuer the customer's cloud trusts, one issuer per
-  # integration (docs/design/aws-oidc-integration.md §5.1, docs/design/google-integration.md
-  # decision 4).
+  # Flow is the OpenID Connect issuer every cloud of the project trusts, one issuer per
+  # project (docs/design/cloud-access-integration.md).
   def oidc_issuer?
-    OIDC_ISSUER_PROVIDERS.include?(provider.to_s)
+    cloud_access?
   end
 
   def oidc_issuer_key
@@ -436,14 +435,13 @@ class Integration < ApplicationRecord
     deleted.find_each(&:release_integration!)
   end
 
-  # One integration of each issuer kind per project, and never company-wide: its issuer
-  # names one project (docs/design/aws-oidc-integration.md §5.1).
+  # One per project, and never company-wide: its issuer names one project
+  # (docs/design/cloud-access-integration.md).
   def oidc_connection_is_scoped
-    label = aws_oidc? ? "AWS (OIDC)" : "Google Workspace & Cloud"
-    return errors.add(:project, "is required for #{label}") if project_id.nil?
+    return errors.add(:project, "is required for #{CLOUD_ACCESS_NAME}") if project_id.nil?
 
     taken = Integration.where(provider: provider, project_id: project_id).where.not(id: id).exists?
-    errors.add(:provider, "#{label} is already connected for this project") if taken
+    errors.add(:provider, "#{CLOUD_ACCESS_NAME} is already connected for this project") if taken
   end
 
   def assign_oidc_issuer_key
