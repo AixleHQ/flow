@@ -13,7 +13,7 @@ module Versions
                     current_version_number created_at updated_at draft_of_id draft_base_version].freeze
       STEP_FIELDS = %w[id name instructions position agent_id preferred_model reasoning_effort required_agent_runtime
                        skip_policy on_failure max_retries bmad_enabled allow_non_interactive input_asset_specs
-                       output_asset_specs depends_on_step_ids].freeze
+                       output_asset_specs depends_on_step_ids runner_id].freeze
       STEP_EXCLUDED = %w[workflow_id deleted_at created_at updated_at origin_step_id].freeze
       SUB_STEP_FIELDS = %w[id name instructions position required].freeze
       SUB_STEP_EXCLUDED = %w[step_id deleted_at created_at updated_at origin_sub_step_id].freeze
@@ -39,10 +39,13 @@ module Versions
         def dump(record)
           steps = record.steps.not_deleted.reorder(:position).includes(:sub_steps, :resource_links).map do |step|
             sub_steps = step.sub_steps.reject(&:deleted?).sort_by { |s| [ s.position, s.id ] }
-            step.attributes.slice(*STEP_FIELDS).merge(
+            attributes = step.attributes.slice(*STEP_FIELDS).merge(
               STEP_REFERENCES.keys.index_with { |list| step.public_send(list) },
               "sub_steps" => sub_steps.map { |sub| sub.attributes.slice(*SUB_STEP_FIELDS) }
             )
+            # A step on the run's runner has no key, as a hosted workflow has none (below).
+            attributes.delete("runner_id") if attributes["runner_id"].nil?
+            attributes
           end
           super.merge("steps" => steps).tap do |snapshot|
             snapshot["config"] = record.linked_config unless snapshot["config"].nil?
@@ -58,20 +61,21 @@ module Versions
           record.assign_attributes(
             "name" => attrs["name"], "description" => attrs["description"],
             "config" => existing_config(attrs["config"] || {}, record.runner_project),
-            "runner_id" => restorable_runner_id(record, attrs["runner_id"])
+            "runner_id" => restorable_runner_id(record.runner_project, attrs["runner_id"])
           )
           record.save!
-          WorkflowStepSync.new(record, Array(snapshot["steps"]).map { |step| restorable_step(step) }).sync!
+          WorkflowStepSync.new(record, Array(snapshot["steps"]).map { |step| restorable_step(step, record.runner_project) }).sync!
           record.steps.reset
         end
 
         private
 
-        def restorable_step(step)
+        def restorable_step(step, project)
           sub_steps = Array(step["sub_steps"]).map { |sub| with_column_defaults(::SubStep, SUB_STEP_FIELDS, sub) }
           lists = STEP_REFERENCES.keys.index_with { [] }
           attrs = with_column_defaults(::Step, STEP_FIELDS, lists.merge(step)).merge("sub_steps" => sub_steps)
-          attrs.merge("reasoning_effort" => restorable_effort(attrs))
+          attrs.merge("reasoning_effort" => restorable_effort(attrs),
+                      "runner_id" => restorable_runner_id(project, attrs["runner_id"]))
         end
 
         # A level the step's runtime no longer takes (task #324: Cursor CLI and Antigravity
@@ -95,10 +99,9 @@ module Versions
         # A runner the project still owns (TenantScope's Runner rule) is restored
         # as it was, a deleted, disabled or revoked one included, and the builder
         # warns about it (DESIGN.md §3.4). A runner whose row is gone, or one the
-        # project can no longer use, restores Hosted: refusing would leave that
-        # version with no way to revert.
-        def restorable_runner_id(record, id)
-          project = record.runner_project
+        # project can no longer use, restores Hosted (on a step, the run's runner):
+        # refusing would leave that version with no way to revert.
+        def restorable_runner_id(project, id)
           return if id.blank? || project.nil?
 
           id if TenantScope.owned(::Runner, project: project).exists?(id)

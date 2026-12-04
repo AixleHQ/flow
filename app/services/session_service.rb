@@ -144,7 +144,8 @@ class SessionService
           preflight_company_active!(run.project&.company)
           # Before the build, like the credential preflight: a refused runner
           # leaves no session behind (LaunchStepSessionActivity fails the step).
-          Runners::Interface.resolve_selection!(run)
+          # The runner frozen on the step run: its own, or the run's (DESIGN.md §3.3).
+          Runners::Interface.resolve_selection!(run, runner_id: step_run.runner_id, pick_from: step_run.runner_pick_from)
           build_for_workflow_step(step_run: step_run)
         end
       end
@@ -183,7 +184,7 @@ class SessionService
         initial_prompt: prompt,
         requested_model: step.preferred_model.presence || run_model,
         reasoning_effort: step.reasoning_effort,
-        runner_id: workflow_run.runner_id,
+        runner_id: step_run.runner_id,
         metadata: {
           "workflow_run_id" => workflow_run.id,
           "step_run_id" => step_run.id,

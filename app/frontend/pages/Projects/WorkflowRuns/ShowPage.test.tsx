@@ -98,12 +98,35 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
   });
 
   it('says where the run and each of its sessions runs, with the flag on', () => {
-    const run = makeRun({ runnerId: 4, runner: buildRunnerBadge({ id: 4, name: 'Prod VPC' }) });
+    const prod = buildRunnerBadge({ id: 4, name: 'Prod VPC' });
+    const run = makeRun({
+      runnerId: 4,
+      runner: prod,
+      stepRuns: [
+        buildStepRun({ id: 101, stepId: 1, stepName: 'Compile Specs', stepPosition: 1, runnerId: 4, runner: prod }),
+        buildStepRun({ id: 102, stepId: 2, stepName: 'Render Output', stepPosition: 2, runnerId: 4, runner: prod }),
+      ],
+    });
     renderAuthedPage(<ShowPage />, { props: { ...seed({ run }), features: { externalRunners: true } } });
 
     expect(screen.getByText('Runs on')).toBeInTheDocument();
     // The header and the two session cards.
     expect(screen.getAllByRole('link', { name: 'Prod VPC · Manual' })).toHaveLength(3);
+  });
+
+  it('says on each session card where that step ran, whatever runner the run has', () => {
+    const gpu = buildRunnerBadge({ id: 9, name: 'GPU box' });
+    const run = makeRun({
+      stepRuns: [
+        buildStepRun({ id: 101, stepId: 1, stepName: 'Compile Specs', stepPosition: 1 }),
+        buildStepRun({ id: 102, stepId: 2, stepName: 'Render Output', stepPosition: 2, runnerId: 9, runner: gpu }),
+      ],
+    });
+    renderAuthedPage(<ShowPage />, { props: { ...seed({ run }), features: { externalRunners: true } } });
+
+    expect(screen.getAllByRole('link', { name: 'GPU box · Manual' })).toHaveLength(1);
+    // The run header and the first step are hosted.
+    expect(screen.getAllByText('Hosted')).toHaveLength(2);
   });
 
   it('says Hosted for a run without a runner, and nothing without the flag', () => {

@@ -327,7 +327,7 @@ workflow version, a run or a step.
 | `config` | jsonb, not null, default `{}` | Non-secret, per-type schema validated by the adapter's `config_schema`. Every key, its default and the types it applies to are in **§2.7**, the authoritative table. There is no `execution_mode` key in v1: container mode is the only one, and the key arrives with the `host` mode (§6.8). |
 | `max_concurrency` | integer, not null | The runner's concurrency limit. Not enforced by admission while row 9 is deferred (§10). Must be > 0. |
 | `max_environments` | integer, null | `coder`: environment pool size, null means equal to `max_concurrency`. `manual`: always null. Its capacity is the number of registered machines, a physical fact and not a setting (§7.3, §10). Check constraints: null when `runner_type = 'manual'`, and > 0 when set. |
-| `reuse_policy` | string, not null | `reuse`, `reset` or `fresh`, the same names on every type (Alex, 2026-11-13, §7.1). `reuse`: a scrub after every session. `reset`: a reset after every session, on the same machine or workspace. `fresh`: a new machine or workspace for every session. Which values a type takes: `manual` `reuse` and `reset` (a `fresh` it had before 11a became `reset`), `coder` `fresh` only (`reuse` and `reset` on `coder` are row 28, `runner-coder.md` §9.1), `kubernetes` `fresh` only. `Runner` defaults it by type: `reuse` on `manual`, `fresh` on `coder` and `kubernetes` (§2.7). |
+| `reuse_policy` | string, not null | `reuse`, `reset` or `fresh`, the same names on every type (Alex, 2026-11-13, §7.1). `reuse`: a scrub after every session. `reset`: a reset after every session, on the same machine or workspace. `fresh`: a new machine or workspace for every session. Which values a type takes: `manual` `reuse` and `reset` (a `fresh` it had before 11a became `reset`), `coder` `fresh` only (`reuse` and `reset` on `coder` are row 28, `runner-coder.md` §9.1), `kubernetes` `fresh` only. `Runner` defaults it by type: `reset` for a new `manual` runner, and for a new `coder` runner once row 28 builds it (`fresh` until then); `fresh` on `kubernetes` (§2.7). A stored policy is never changed by the default. |
 | `capabilities` | jsonb, not null, default `{}` | Computed by the adapter from type and config (§4), cached for the UI. |
 | `health` | jsonb, not null, default `{}` | Last health-check facts and timestamp. |
 | `last_seen_at` | datetime, null | Last controller heartbeat (`kubernetes`), last heartbeat of any registered machine (`manual`), or last successful health check (`coder`). |
@@ -466,7 +466,9 @@ runner session is read with `exec`, as a hosted one's, so the platform stores no
 | Table | Column | Meaning |
 | --- | --- | --- |
 | `workflows` | `runner_id` | The workflow's declared runner. `NULL` means hosted. It is a real foreign key, not a key in `workflows.config`, so referential checks and "workflows using this runner" are queries rather than JSON scans. It goes into the workflow version snapshot like the other workflow attributes (`docs/design/entity-versioning.md`). |
+| `steps` | `runner_id` | The runner the step names. `NULL` means the run's runner. A real foreign key like `workflows.runner_id`, in the version snapshot of the step (absent while null), checked against the workflow's project by `RunnerReference` (task #289, §3.3). |
 | `workflow_runs` | `runner_id` | The runner this run resolved to, **frozen at run creation** (§3.3). |
+| `step_runs` | `runner_id` | The runner this step run launches on, **frozen when it is created**: the step's, else the run's. `NULL` is hosted (§3.3). |
 | `terminal_sessions` | `runner_id`, `runner_environment_id` | Which runner and environment the session used. Standalone sessions store the user's pick here directly. |
 | `session_admissions` | (existing) `runtime_kind`, `runtime_id` | Already runtime-agnostic. `runtime_kind = "ContainerRuntime::RunnerRuntime"` and `runtime_id = runner-session-<session id>` for external sessions, written before `create_container`, as for every runtime, so a failure or a stop in that phase, where the machine is taken and the image pulled, still reaches the cleanup (task 8a). |
 
@@ -683,7 +685,7 @@ constrained in SQL:
 | `integration_id` | Coder `Integration` id | required | `coder` | §2.6 |
 | `max_concurrency` | integer > 0 | required | all | §10 |
 | `max_environments` | integer > 0, or null | null (= `max_concurrency`) | `coder`; always null on `manual` (check constraint); unused on `kubernetes` | §7.3 |
-| `reuse_policy` | `reuse` \| `reset` \| `fresh` | `reuse` on `manual`; `fresh` (the only value) on `coder` and `kubernetes` | `manual` takes `reuse` and `reset`; `coder` and `kubernetes` take `fresh` only (`reuse` and `reset` on `coder` are row 28, `runner-coder.md` §9.1) | §7.1 |
+| `reuse_policy` | `reuse` \| `reset` \| `fresh` | `reset` on a new `manual` runner, and on a new `coder` runner once row 28 builds it (`fresh` until then); `fresh` (the only value) on `kubernetes` | `manual` takes `reuse` and `reset`; `coder` and `kubernetes` take `fresh` only (`reuse` and `reset` on `coder` are row 28, `runner-coder.md` §9.1) | §7.1 |
 
 **`config` keys in v1:**
 
@@ -735,7 +737,7 @@ Aixle Builder) have no project, so they can only use `hosted`.
 | --- | --- | --- |
 | List and view status | Any active company member | Anyone with `project_accessible?` |
 | Create, edit, disable, delete, revoke | Company `admin?` | Company `admin?` **or the project owner** |
-| Rebuild an environment (not built on `coder` until row 28) | Company `admin?` | Company `admin?` or the project owner |
+| Rebuild an environment (not built on `coder`: Revoke renews a machine, `runner-coder.md` §18.7) | Company `admin?` | Company `admin?` or the project owner |
 | Select on a workflow, run or session | `project_writable?` in a project that can see it | `project_writable?` |
 
 This is stricter than project integrations, where any non-viewer can connect them, and the
@@ -769,6 +771,11 @@ For a workflow run, resolved once in `WorkflowRun` creation:
 2. `workflows.runner_id`
 3. `hosted`
 
+For each step of that run, resolved once when its step run is created:
+
+1. `steps.runner_id`, when the step names one
+2. the run's runner, as above (`hosted` when the run has none)
+
 For a standalone session: the runner picked on the new-session form or the API, otherwise
 `hosted`.
 
@@ -777,10 +784,39 @@ is made by a person at launch. The drawer pre-selects the workflow's runner, so 
 is the workflow's. Automated launches (board-column bindings, tracker and chat triggers)
 carry no override, so they use the workflow's runner.
 
-**There is no step-level runner.** Every step of a run runs on the run's runner. A step that
-needs a different network than its siblings is a different workflow. Step-level choice is
-left for later (§16) because it multiplies the cross-project and credential reasoning in
-§9 by the number of steps.
+**A step may name its own runner** (`steps.runner_id`, decided 2026-12-02, task #289). Empty
+means the run's runner, so a workflow whose steps name none behaves as before. A step that
+needs a machine inside a customer's network names that runner, and its siblings stay where
+the run goes. Choices made here, each the simplest one that fits §3.2 and §9:
+
+- **The step beats the launch pick.** The runner a step names is a requirement of that step
+  (a network it must be in), where the pick at launch is a person moving the run. So a pick
+  moves the steps that name nothing and leaves the others where they are. The drawer's
+  pick, `trigger_workflow` and `trigger_task_workflow` therefore still describe "the run's
+  runner", not "every step". A pick of hosted does not move a step that names a runner
+  either.
+- **A step has no way to ask for hosted** while the run is on a runner. Empty is "the run's
+  runner", and a workflow that needs hosted for one step and a runner for the others puts the
+  runner on those steps. This keeps one meaning for the empty value.
+- **Nothing is checked per step beyond what a run is checked for.** §9 is applied to the
+  runner each step resolves to, by the same code: the flag, visibility to the project, the
+  runner's status and the type's own answer (`Runners::Core::Selection.resolve!`, §3.4), and
+  the tenant rule on the stored id. §9.2's credential rule is unchanged: each step's session
+  sends the launching user's agent credential to the runner that step resolved to, so a run
+  with steps on two runners sends it to both. The run drawer's disclosure (§11) names the run's
+  runner only. A step's runner is set in the builder by someone who can write the workflow
+  (§3.2), so the disclosure of the steps' own runners is the builder's field, not the drawer.
+- **Capabilities per step are not checked.** §4 gives every type `interactive_terminal`, so
+  an interactive step is never refused on a runner. A type that lacks the flag adds the check
+  to `Selection.resolve!`, from the step's mode, with that type.
+
+**What is frozen.** The run's runner is frozen at run creation, as before. Each step run also
+freezes its own, `step_runs.runner_id`: the step's runner, else the run's (null is hosted).
+Editing a step or the workflow moves no run, a retry of a step in the same run
+(`StepRun.next_attempt!`) runs where the attempt before it did, and a run that retries another
+(`retried_from:`, no new pick) keeps the runners the earlier run's steps had. A retry that
+picks a runner takes the pick for the steps that name none. A session built for a step copies
+its step run's runner, not the run's.
 
 **There is no project- or company-level default runner in this iteration.** User story 5
 requires that anything without an explicit choice keeps running where it runs today, and a
@@ -811,8 +847,8 @@ session copies its run's runner.
 A reference is never cleared automatically and never falls back to `hosted`. The one
 exception is a project move, which clears it on the rows that move (below).
 
-- **Workflow builder:** the runner field shows "Runner *X* is disabled / revoked / deleted",
-  with a link to pick another. Publishing a workflow whose runner is not
+- **Workflow builder:** the runner field, on the workflow and on each step, shows "Runner *X* is
+  disabled / revoked / deleted", with a link to pick another. Publishing a workflow whose runner is not
   `connected`/`degraded` is allowed, because the runner may come back, but it shows a
   warning.
 - **Launch** (`SessionService.create_for_workflow_step`, the standalone create, and run
@@ -857,6 +893,9 @@ disabled or revoked one included, and the builder warns. A snapshot runner whose
 or one the project can no longer use, restores Hosted rather than refuse, so that version can
 still be reverted to. The version diff names a snapshot's runner through the same tenant rule
 (`Versions::ReferenceNames`), so another tenant's runner shows only as its id.
+
+A step's `runner_id` and a step run's are cleared by the move too, and dropped from the steps of
+the workflows' version snapshots (a step then takes the run's runner); the report counts neither.
 
 A project move (`ProjectMove`) cannot take a runner reference into another company: a runner
 stays with its company, and `fk_workflows_runner_company`, `fk_terminal_sessions_runner_company`
@@ -905,7 +944,7 @@ container mode, so they are the same across the three external types; the `host`
 | Flag | `hosted` (today) | `manual` | `coder` | `kubernetes` | Used by |
 | --- | --- | --- | --- | --- | --- |
 | `provisionable` | true | **false**: the platform cannot create a machine | true | true | Allocator step 4 (§7.3), waiting-session copy (§10) |
-| `rebuildable` | n/a | **false**: we do not own the machine | true by design; **false as built** until row 28 (`runner-coder.md` §17) | n/a (ephemeral) | Reset escalation (§7.2) |
+| `rebuildable` | n/a | **false**: we do not own the machine | true by design; **false**, row 28 does not build Rebuild: Revoke renews a machine (`runner-coder.md` §18.7) | n/a (ephemeral) | Reset escalation (§7.2) |
 | `reusable` | false | true | false (v1: `fresh` only, `runner-coder.md` §9.1) | false (v1) | Lifecycle (§7), scrub |
 | `persistent_disk` | false | true | true (mounted volumes only) | false (a PVC option is later) | Reset semantics, UI copy |
 | `human_accessible` | false | true (it is the operator's machine; there is no link to open) | true (Coder's own SSH, web terminal, IDE) | false | "Open in Coder" link on the session, when there is a link |
@@ -2845,8 +2884,8 @@ names on every type.**
 | Type | `reuse` | `reset` | `fresh` |
 | --- | --- | --- | --- |
 | `kubernetes` | Not offered | Not offered | Always: a new pod per session. The image provides the warm state. |
-| `coder` | **Not offered yet (row 28, after row 18); `coder` ships with `fresh` only (`runner-coder.md` §9.1).** When built: default. The workspace is kept: the pulled agent image, the `aixle-ws-<key>` volume with its repository clones, and any cache mounts stay warm. | Not offered yet (row 28). When built, container mode only: in the `host` mode the workspace is the unit of isolation (§6.8). The workspace and cache volumes are wiped after every session. | **The only policy on `coder` now, and the default.** A new workspace is taken per session and deleted after it, for hosted-like isolation with the cold start accepted. The workspace may be a free one of the integration's pool that the runner never used (`runner-coder.md` §4.6). |
-| `manual` | Default. The machine keeps the pulled images, the workspace volume and the cache volumes. Scrub after every session. | A new container (always), and a **Reset** of the workspace and cache volumes after every session instead of a scrub (§7.2). Pulled images stay; they are public, the same for every session, and every session pulls its image reference again before it starts. What `fresh` meant on `manual` until 11a. | Not offered: Aixle cannot give a new machine. A `manual` runner that had `fresh` has `reset` (a migration, 11a; there is no compatibility with earlier states, §12.2). |
+| `coder` | **Not offered yet (row 28, designed in `runner-coder.md` §18); `coder` ships with `fresh` only (`runner-coder.md` §9.1).** When built: not the default (a new runner defaults to `reset`). The workspace is kept: the pulled agent image, the `aixle-ws-<key>` volume with its repository clones, and any cache mounts stay warm. A later session of the runner sees the checkouts and caches of the earlier ones: the runner is the trust unit, as on `manual`. | Not offered yet (row 28). When built: **the default of a new runner** (Alex), and container mode only: in the `host` mode the workspace is the unit of isolation (§6.8). The workspace and cache volumes are wiped after every session. | **The only policy on `coder` now, and the default.** A new workspace is taken per session and deleted after it, for hosted-like isolation with the cold start accepted. The workspace may be a free one of the integration's pool that the runner never used (`runner-coder.md` §4.6). |
+| `manual` | The machine keeps the pulled images, the workspace volume and the cache volumes. Scrub after every session. A new runner does not get it by default once row 28 is built (`runner-coder.md` §18.8); an existing one keeps it. | **Default of a new runner** (Alex; an existing runner keeps its stored policy, with no migration). A new container (always), and a **Reset** of the workspace and cache volumes after every session instead of a scrub (§7.2). Pulled images stay; they are public, the same for every session, and every session pulls its image reference again before it starts. What `fresh` meant on `manual` until 11a. | Not offered: Aixle cannot give a new machine. A `manual` runner that had `fresh` has `reset` (a migration, 11a; there is no compatibility with earlier states, §12.2). |
 
 The `manual` form says what each value does, what a scrub removes and keeps, and the
 cross-project note of §9.4 (the form's `reset` copy: "A reset after every session. The workspace and
@@ -2881,7 +2920,7 @@ per-session CA and its logs), the session's processes and its tmux server.
 | --- | --- | --- | --- |
 | **Scrub** (`env.scrub`) | The session container, removed with `docker rm -f`, which takes the agent home, credential files, MCP config, prompt, context files, `/tmp`, the MITM CA and logs, the tmux server and every process with it; then a check by label that no container of the session is left. `/workspace/outputs` on the volume. Anything the strategy itself wrote to a writable cache or home mount. On `kubernetes`, deleting the pod is the scrub | Repository checkouts, package caches, pulled images | **After every session on a reusable environment, always**, before it returns to `idle`. Not optional: it is what makes reuse safe. A failed scrub leads to a rebuild where the type is `rebuildable`, and to a reset on `manual` (built in 11a) |
 | **Reset** (`env.reset`) | Scrub, plus the `aixle-ws-<key>` volume and every `aixle-cache-<key>-*` volume, including repository checkouts | Pulled images. On `manual`, everything on the machine that Aixle did not create | Not started by a user: there is no Reset action on a healthy machine and no "Start from a clean workspace" for one run (removed, Alex 2026-11-13); **automatically after a failed session** on that environment, whatever the policy; on `manual` with `reuse_policy: reset`, after every session. **Return to service** on a `failed` `manual` machine runs one (§5.2) |
-| **Rebuild** (a runner-page action on `coder` from row 28; no adapter `reset level: :rebuild`) | Everything: the environment is torn down and its workspace deleted, and another machine is taken through the integration on demand (retire-and-replace, `runner-coder.md` §6) | Nothing | Manually; automatically when a scrub or reset fails |
+| **Rebuild** (not a runner-page action on `coder`: row 28 does not build one, and Revoke on an idle environment does the same teardown, `runner-coder.md` §18.7; no adapter `reset level: :rebuild`) | Everything: the environment is torn down and its workspace deleted, and another machine is taken through the integration on demand (retire-and-replace, `runner-coder.md` §6) | Nothing | By Revoke; automatically when a scrub or reset fails |
 
 The repository bootstrap that `SessionContextService` already does (clone, or fetch and
 repair) is what makes a kept checkout safe to reuse: an existing clone is fetched and reset
@@ -3448,7 +3487,8 @@ runners. The limit logic may be revisited later (task row 9 of §15 is deferred)
 | **Company → Settings → Runners** (new tab in `pages/Company/Settings/SettingsTabs.tsx`) | List of company runners: name, type, status pill with reason, machines busy/total, last seen. "New runner" for admins. |
 | **Project → Runners** (new page next to Integrations, in the Resources group of the project sidebar) | Two sections: "From your company" (read-only, link to the company page for admins) and "This project". "New runner" for admins and the owner. |
 | **New runner form** | Step 1: pick a type (cards; the type list comes from the adapter registry filtered by the flags, so a new type shows up without UI work, and the Kubernetes card only with `external_runners_kubernetes`). Step 2: the type's form generated from `config_schema`. Manual: the `container` options from §6.8, offered first as "give the agent your toolchain", with the acknowledgement for writable host mounts (§7.2), reuse policy with the per-type wording of §7.1, auto-update. Coder: integration select (visible ones; which scopes can have one follows #295), with a line that the integration's pool and quota are shared with the project's agent tools (a runner has no template of its own), the `container` options, reuse policy, max environments. Kubernetes: namespace, and the `container` resources and image override. The fields per type are exactly the keys of §2.7. Step 3: limits. Then **Connect**: Manual shows the GitHub-style sequence of §6.3 (download, **SHA-256 verification**, `aixle-runner configure --url … --token …`, `aixle-runner service install`) with a one-time token, and waits for the first machine with a live status; Coder runs the config checks + `check_health` inline; Kubernetes shows the one-time registration token and `helm install` command, and waits for the controller. |
-| **Runner page** | Status and health facts, capabilities, the container options that widen access (§6.8), environments table (state, current session link, last used, version; action Rebuild where `rebuildable` (no type is until row 28)), Disable / Revoke / Delete. For `manual` the table is **Machines**: name, online / idle / offline, os/arch, first-seen IP, created by (`created_by_id`), runner version and auto-update; action per-machine Revoke; and "Add machine", which mints a new registration token. The runner page does not show the runner version against `recommended_version` (§14.2), the egress list (§9.5) or the §9.7 disclosure: those two are in the user documentation only. It has no Rotate token, no Reset, no Force release, and no machine facts (Docker version, free disk, images present; check-in still collects them, §2.2). |
+| **Runner page** | Status and health facts, capabilities, the container options that widen access (§6.8), environments table (state, current session link, last used, version; action Rebuild where `rebuildable` (no type is)), Disable / Revoke / Delete. For `manual` the table is **Machines**: name, online / idle / offline, os/arch, first-seen IP, created by (`created_by_id`), runner version and auto-update; action per-machine Revoke; and "Add machine", which mints a new registration token. The runner page does not show the runner version against `recommended_version` (§14.2), the egress list (§9.5) or the §9.7 disclosure: those two are in the user documentation only. It has no Rotate token, no Reset, no Force release, and no machine facts (Docker version, free disk, images present; check-in still collects them, §2.2). |
+| **Workflow builder → a session's editor** (`SessionEditorPanel.tsx`, `StepRunnerField.tsx`) | "Runner" select next to the session's agent runtime and model: `The run's runner (default)` + visible runners with status, shown with the flag only. The same inline warning as Base Resources for a runner that is not usable, because the session fails at launch with its name (§3.3, §3.4). |
 | **Workflow builder → Base Resources** (`BaseResourcesTab.tsx`) | "Runner" select: `Hosted (default)` + visible runners with status. Inline warning when the referenced runner is not usable (§3.4). No warning for an interactive step on a runner without `interactive_terminal`: it is not built, for the reason in §4. |
 | **Run drawer** (`RunWorkflowDrawer.tsx`) | "Runs on" select defaulting to the workflow's runner. For an external runner a one-line note: "Your agent login is used on this runner, which is operated by *Company/Project*." |
 | **New session form** (`SessionNewForm.tsx`) | Same select and note, in both modes (§4, §15 task 16g). |
@@ -3521,7 +3561,8 @@ type, status, `deleted`, `operatedBy`). The badges are fed by the slimmer `Runne
   naming who operates it. **The new-session form** has the same select and note; in both modes
   (until 16g, interactive mode disabled every runner).
 - **"Runs on"** shows `Hosted` or "name · type", linking to the runner, in the session and run
-  headers, on each session card of the run page, and on the board task's run tiles. The badge
+  headers, on each session card of the run page (the runner that step run froze, which can
+  differ from the run's, §3.3), and on the board task's run tiles. The badge
   serializes a runner only when it is in the record's tenant (`RunnerReference#owned_runner`,
   the `TenantScope` rule checked on the preloaded row). A stale `runner_id` that names another
   project's or company's runner sends no name or type, and the badge reads "Runner not
@@ -4249,7 +4290,7 @@ reviewable and lands behind the flags. The number in the second column is the ph
 | 25 | later | **The callback proxy moves into the relay** (`runner-relay.md` §10.3): `POST /runner/v1/proxy-authorizations` answers the route and session-key checks (`Runners::Proxy.holder`) with the upstream address, and the relay streams the request and the answer, so no Rails thread is held. The upstream endpoints (`/action_mcp` and the others) stay as they are. |
 | 26 | later | **Remove the `runner-gateway` deployment** (`runner-relay.md` §10.4): the web app draws and serves `/runner/v1/*`; the 2 MiB body cap moves to a Traefik `buffering` middleware; `config/puma_runner_gateway.rb`, the `runner_gateway` Procfile entry and Compose port, the `AIXLE_PROCESS_MODE` code and `ActionController::Live` go; in `aixle-infra`, the chart and `doc/helm/runner-gateway.md`. |
 | 27 | later, deferred | **More than one relay replica** (`runner-relay.md` §11): a Redis machine-to-pod registry and pod-to-pod forwarding. Cut when a deployment needs it. |
-| 28 | after 18 | **`reuse` and `reset` on `coder`** (`runner-coder.md` §17): the warm environment, the scrub and reset on release, the revival of an idle environment and the reconciler's rules for warm environments, cut once the start time of a `fresh` session is measured in row 18. |
+| 28 | after 18 | **`reuse` and `reset` on `coder`** (`runner-coder.md` §17): the warm environment, the scrub and reset on release, and the reconciler's rule for warm environments (no revival of a stopped idle workspace: it is retired as soon as the runner is not heard, within about 2.5 minutes), designed in [`runner-coder.md`](runner-coder.md) §18 (task #321) from row 18's cold start of 2 min 21 s, and built as one task, with no 28a to 28c split (the warm environment, the cleaning and its escalation, the reconciler's rule, the policies offered, the user guide and the staging measurement; a new `coder` or `manual` runner defaults to `reset`, no Rebuild on `coder`). |
 
 ---
 
@@ -4276,8 +4317,9 @@ reviewable and lands behind the flags. The number in the second column is the ph
 - **Coder control planes not reachable from the platform.** Not served in v1.
   Recommendation: the controller mode with a Coder backend (provisioning from inside, the
   same adapter contract). Settled by the first customer who asks for it.
-- **Step-level runner.** Deliberately out of scope (§3.3). Revisit if users split
-  workflows only to change network.
+- **Done (task #289): step-level runner.** Built as §3.3 describes. Still open: a step that asks
+  for hosted while its run is on a runner, and the interactive-step check, which waits for a
+  runner type without `interactive_terminal` (§4).
 - **Interactive sessions in the first slice.** Decided in §12.2: the `manual` type
   (phase 3) is non-interactive only, and the tunnel is phase 4, ahead of every second type.
   Named companies get the override only after phase 4, so the first customer-usable slice

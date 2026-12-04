@@ -338,7 +338,7 @@ const WorkflowRunShowPage = () => {
     ) : (
       <SessionCard
         key={entry.step.id}
-        runsOn={<RunsOnBadge runner={run.runner} runnerId={run.runnerId} projectId={project.id} />}
+        runsOn={<RunsOnBadge runner={entry.step.runner} runnerId={entry.step.runnerId} projectId={project.id} />}
         data={toCardData(entry.step, entry.index, run.draftTest)}
         live={isActive && liveStepIds.has(entry.step.id)}
         defaultOpen={isActive ? liveStepIds.has(entry.step.id) : isTerminal || entry.step.state === 'failed'}

@@ -43,7 +43,10 @@ class WorkflowService
     # `runner_id` is a pick made at launch (the run drawer, the API, a trigger_*
     # tool): an id, or nil for hosted. Left out, the run takes the runner of the
     # run it retries, otherwise its workflow's (DESIGN.md §3.3). Either way it is
-    # frozen on the run here; retries and later steps read it from the run.
+    # frozen on the run here. Each step run freezes its own too: the step's runner
+    # when it names one, else the run's. A run that retries another, with no pick,
+    # keeps the runners the earlier run's steps had. Retries and later steps read
+    # them from their step run.
     #
     # `team:` hands the run to the member ProjectTeams::Picker chooses. When no
     # member can take it, the run is still created — owned by `user`, the person
@@ -95,10 +98,14 @@ class WorkflowService
       run.failure_reason = TEAM_UNAVAILABLE if pick && !pick.picked?
       return run unless run.save
 
-      step_ids = workflow.steps.not_deleted.order(:position).pluck(:id)
-      if step_ids.any?
-        StepRun.insert_all!(step_ids.map { |step_id| { workflow_run_id: run.id, step_id: step_id } })
-        run.increment!(:step_runs_count, step_ids.size)
+      steps = workflow.steps.not_deleted.order(:position).pluck(:id, :runner_id)
+      if steps.any?
+        frozen = runner_picked ? {} : frozen_step_runners(retried_from)
+        StepRun.insert_all!(steps.map do |step_id, step_runner_id|
+          { workflow_run_id: run.id, step_id: step_id,
+            runner_id: frozen.fetch(step_id) { step_runner_id || run.runner_id } }
+        end)
+        run.increment!(:step_runs_count, steps.size)
       end
 
       if run.failure_reason == TEAM_UNAVAILABLE
@@ -388,9 +395,14 @@ class WorkflowService
     # execution. Each step carries the message, which is what the run page, the
     # tracker comment and the chat card read; the board task gets it as a comment.
     def fail_on_runner_refusal(run)
-      return false if run.runner_id.nil?
-
-      Runners::Interface.resolve_selection!(run)
+      # Every runner a step run launches on is checked, the run's own only while a step uses
+      # it: a workflow whose runner went away still runs when each step names its own.
+      ids = run.step_runs.distinct.pluck(:runner_id)
+      ids = [ run.runner_id ] if ids.empty?
+      ids.compact.each do |runner_id|
+        Runners::Interface.resolve_selection!(run, runner_id: runner_id,
+                                                   pick_from: runner_id == run.runner_id ? "on the workflow" : "on the step")
+      end
       false
     rescue Runners::Errors::Refused => e
       failed = run.with_lock do
@@ -438,6 +450,14 @@ class WorkflowService
       )
     rescue StandardError => e
       Rails.logger.warn("[WorkflowService] failure comment for run ##{run.id} not posted: #{e.message}")
+    end
+
+    # The runner each step of the run being retried launched on (its latest attempt),
+    # so the retry goes where the run did even if a step names another runner now.
+    def frozen_step_runners(retried_from)
+      return {} unless retried_from
+
+      retried_from.step_runs.order(:id).pluck(:step_id, :runner_id).to_h
     end
 
     def post_runner_refusal_comment(run, refusal)
