@@ -1,18 +1,5 @@
-import {
-  ActionIcon,
-  Alert,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  Modal,
-  Stack,
-  Table,
-  Text,
-  Title,
-  Tooltip,
-} from '@mantine/core';
-import { IconAlertTriangle, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { ActionIcon, Anchor, Badge, Button, Group, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
+import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 
 import { formatDateTime } from 'shared/lib/formatDate';
@@ -21,10 +8,7 @@ import { companyProjectWorkflowRunPath } from 'shared/routes';
 import { CopyValue } from './CopyValue';
 import {
   confirmGoogleRoleDelete,
-  connectGoogle,
-  GOOGLE_NAME,
   type GoogleConnection,
-  type GoogleProps,
   type GoogleRole,
   type GoogleVerifyResult,
   shortScope,
@@ -32,8 +16,6 @@ import {
 } from './googleActions';
 import { GoogleRoleForm } from './GoogleRoleForm';
 import { GoogleSetupPanel } from './GoogleSetupPanel';
-
-export type { GoogleProps } from './googleActions';
 
 type Verification =
   { pending: true } | { pending: false; result: GoogleVerifyResult } | { pending: false; error: string };
@@ -94,7 +76,8 @@ function RoleKindsSection() {
     <Section title="Which kind of role">
       <Text size="sm" c="dimmed">
         Use a service account unless the task needs a user. Flow stores nothing for it, so a breach of Flow yields no
-        credential, and everything it can do shows in Google as IAM grants and shares.
+        credential, and everything it can do shows in Google as IAM grants and shares. A task that needs a user gets a
+        bot user from the Google Workspace integration, a separate one that comes next.
       </Text>
       <Table.ScrollContainer minWidth={560}>
         <Table verticalSpacing={6} aria-label="Which kind of role">
@@ -120,6 +103,11 @@ function RoleKindsSection() {
                       </Badge>
                     )}
                   </Group>
+                  {row.kind === 'Bot user' && (
+                    <Text size="xs" c="dimmed">
+                      Google Workspace integration
+                    </Text>
+                  )}
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c="dimmed">
@@ -373,67 +361,38 @@ function ActivitySection({ projectId, connection }: { projectId: number; connect
 }
 
 interface Props {
-  opened: boolean;
-  onClose: () => void;
   projectId: number;
-  google: GoogleProps;
+  connection: GoogleConnection;
+  canManage: boolean;
 }
 
-// The project's Google Workspace & Cloud integration (docs/design/google-integration.md §8).
-export function GoogleDialog({ opened, onClose, projectId, google }: Props) {
-  const { connection } = google;
-  const canManage = !!google.canManage;
-
+// The Google Cloud tab of the project's Cloud access (docs/design/google-integration.md §8).
+export function GooglePanel({ projectId, connection, canManage }: Props) {
   return (
-    <Modal opened={opened && !!connection} onClose={onClose} title={GOOGLE_NAME} size="xl">
-      {connection && (
-        <Stack gap="lg">
-          {connection.status !== 'active' && (
-            <Alert color="yellow" icon={<IconAlertTriangle size={16} />} title="Disconnected">
-              <Stack gap="xs" align="flex-start">
-                <Text size="sm">
-                  Google refuses every token from this project, so sessions that use these roles fail.
-                </Text>
-                {canManage && (
-                  <Button size="xs" variant="light" onClick={() => connectGoogle(projectId)}>
-                    Reconnect
-                  </Button>
-                )}
-              </Stack>
-            </Alert>
-          )}
+    <Stack gap="lg">
+      <Text size="sm">
+        Let workflow steps use Google with nothing stored in Flow. A service account you control reaches Google Cloud
+        and the files and calendars people share with it, with no key anywhere.
+      </Text>
 
-          <Text size="sm">
-            Let workflow steps use Google with nothing stored in Flow. A service account you control reaches Google
-            Cloud and the files and calendars people share with it, with no key anywhere.
-          </Text>
+      <RoleKindsSection />
 
-          <RoleKindsSection />
+      <Section title="Trust">
+        <Text size="sm" c="dimmed">
+          In Google Cloud, a Workload Identity pool with an OpenID Connect provider for this issuer and this attribute
+          mapping lets Flow&apos;s tokens act as your service accounts. The commands below set it up.
+        </Text>
+        <TrustValue label="Issuer URL" value={connection.issuerUrl} />
+        <TrustValue label="Attribute mapping" value={connection.attributeMapping} />
+      </Section>
 
-          <Section title="Trust">
-            <Text size="sm" c="dimmed">
-              In Google Cloud, a Workload Identity pool with an OpenID Connect provider for this issuer and this
-              attribute mapping lets Flow&apos;s tokens act as your service accounts. The commands below set it up.
-            </Text>
-            <TrustValue label="Issuer URL" value={connection.issuerUrl} />
-            <TrustValue label="Attribute mapping" value={connection.attributeMapping} />
-          </Section>
+      <RolesSection projectId={projectId} connection={connection} canManage={canManage} />
 
-          <RolesSection projectId={projectId} connection={connection} canManage={canManage} />
+      <Section title="Set up in Google Cloud">
+        <GoogleSetupPanel projectId={projectId} connection={connection} />
+      </Section>
 
-          <Section title="Set up in Google Cloud">
-            <GoogleSetupPanel projectId={projectId} connection={connection} />
-          </Section>
-
-          <ActivitySection projectId={projectId} connection={connection} />
-
-          <Group justify="flex-end">
-            <Button variant="default" onClick={onClose}>
-              Close
-            </Button>
-          </Group>
-        </Stack>
-      )}
-    </Modal>
+      <ActivitySection projectId={projectId} connection={connection} />
+    </Stack>
   );
 }

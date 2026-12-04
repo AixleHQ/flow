@@ -38,7 +38,7 @@ module OidcIssuer
     end
 
     test "verify has its own subject per integration" do
-      integration = create(:integration, :aws_oidc)
+      integration = create(:integration, :cloud_access)
 
       assert_equal "verify:integration:#{integration.id}", Subject.for_verify(integration)
     end

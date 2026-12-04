@@ -15,11 +15,12 @@ governance, community health — carry none.
 
 ### Added
 
-- **Integrations**: a workflow step can call Google APIs as a service account in your Google Cloud project, with no key stored anywhere. Connect **Google Workspace & Cloud** on a project's Integrations page, point a Workload Identity pool at the issuer it shows, add a role (the service account, its provider and its scopes), run the generated binding command and press **Verify**. Attach the role to steps in the builder (`google_role_ids` and `base_google_role_ids` over the API and MCP, the new `list_google_roles` MCP tool); the step gets a token of an hour at most from `aixle-google-token --role <name>`. The page and the guide say which tasks a service account cannot do (mail, invitations, Meet links, files outside a Shared drive). Works on self-hosted runners too.
+- **Integrations**: a workflow step can call Google APIs as a service account in your Google Cloud project, with no key stored anywhere. Pick **Connect → Google Cloud** on a project's Integrations page, point a Workload Identity pool at the issuer it shows, add a role (the service account, its provider and its scopes), run the generated binding command and press **Verify**. Attach the role to steps under **Cloud roles** in the builder (`google_role_ids` and `base_google_role_ids` over the API and MCP, the new `list_google_roles` MCP tool); the step gets a token of an hour at most from `aixle-google-token --role <name>`. The page and the guide say which tasks a service account cannot do (mail, invitations, Meet links, files outside a Shared drive). Works on self-hosted runners too.
 
 ### Changed
 
-- **Integrations**: the AWS integration is now called **AWS (OIDC)**. A step's AWS role profiles call `/workspace/.aixle/bin/aixle-aws-creds`, which the platform writes when the step starts, so a role works on a self-hosted runner whose agent image is older than the platform.
+- **Integrations**: AWS roles and Google Cloud roles now live in one project integration, **Cloud access (OIDC)**, with one issuer that every cloud of the project trusts. The Connect menu has an entry per cloud that opens its tab in the Cloud access dialog, and the builder has one **Cloud roles** picker instead of one per cloud. An existing AWS connection becomes Cloud access with the same issuer, so AWS trust policies keep working.
+- **Integrations**: a step's AWS role profiles call `/workspace/.aixle/bin/aixle-aws-creds`, which the platform writes when the step starts, so a role works on a self-hosted runner whose agent image is older than the platform.
 
 ### Fixed
 

@@ -48,10 +48,12 @@ class GoogleRoleTest < ActiveSupport::TestCase
     assert build(:google_role, name: "reports").valid?
   end
 
-  test "a role belongs only to a Google integration" do
-    aws = create(:integration, :aws_oidc)
+  test "a role belongs only to a Cloud access integration, the one that also holds the AWS roles" do
+    github = create(:integration, :github)
+    aws_role = create(:aws_oidc_role)
 
-    assert_not build(:google_role, integration: aws).valid?
+    assert_not build(:google_role, integration: github).valid?
+    assert build(:google_role, integration: aws_role.integration).valid?
   end
 
   test "for_project finds the roles of that project's integration only" do
@@ -64,14 +66,6 @@ class GoogleRoleTest < ActiveSupport::TestCase
 end
 
 class IntegrationGoogleTest < ActiveSupport::TestCase
-  test "a Google integration gets its own issuer key, is per project, and one per project" do
-    integration = create(:integration, :google)
-
-    assert_match(/\A[A-Za-z0-9]{32}\z/, integration.oidc_issuer_key)
-    assert_not build(:integration, provider: :google, company: integration.company, project: nil).valid?
-    assert_not build(:integration, provider: :google, company: integration.company, project: integration.project).valid?
-  end
-
   test "removing the integration removes its roles and their attachments" do
     role = create(:google_role)
     workflow = create(:workflow, scope: role.project)

@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :google_role do
-    integration factory: %i[integration google]
+    integration factory: %i[integration cloud_access]
     sequence(:name) { |n| "role-#{n}" }
     kind { "service_account" }
     workload_identity_provider { "projects/123456789/locations/global/workloadIdentityPools/flow-p7/providers/flow" }

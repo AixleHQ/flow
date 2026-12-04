@@ -66,7 +66,7 @@ module PersonalTools
     end
 
     test "reports an AWS role whose integration is no longer active" do
-      integration = create(:integration, :aws_oidc, company: @company, project: @project)
+      integration = create(:integration, :cloud_access, company: @company, project: @project)
       role = create(:aws_oidc_role, integration: integration)
       create(:step, workflow: @workflow, name: "Diagnose", instructions: "Read the logs", aws_oidc_role_ids: [ role.id ])
 
@@ -79,7 +79,7 @@ module PersonalTools
     end
 
     test "reports a Google role whose integration is no longer active" do
-      integration = create(:integration, :google, company: @company, project: @project)
+      integration = create(:integration, :cloud_access, company: @company, project: @project)
       role = create(:google_role, integration: integration)
       create(:step, workflow: @workflow, name: "Report", instructions: "Fill the Sheet", google_role_ids: [ role.id ])
 

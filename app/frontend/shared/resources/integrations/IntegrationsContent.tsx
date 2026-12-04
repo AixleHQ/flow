@@ -29,6 +29,7 @@ import {
   IconCheck,
   IconChevronDown,
   IconChevronRight,
+  IconCloudLock,
   IconCopy,
   IconDownload,
   IconExternalLink,
@@ -64,19 +65,25 @@ import { ResourceCount, ResourceTableShell, ResourceTh } from 'shared/ui/Resourc
 import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { AtlassianConnectModal, type AtlassianConnectionState } from './AtlassianConnectModal';
-import { awsOidcSummary, confirmAwsOidcDisconnect, connectAwsOidc, type AwsOidcProps } from './awsOidcActions';
-import { AwsOidcDialog } from './AwsOidcDialog';
 import { AzureDevopsConnectionModal } from './AzureDevopsConnectionModal';
 import { AzureDevopsConnectModal, type AzureDevopsProps, type AzureSignIn } from './AzureDevopsConnectModal';
 import { type AzureConnectionGrant, azureCapabilitySummary } from './azureDevopsShared';
 import { BitbucketConnectModal, type BitbucketProps } from './BitbucketConnectModal';
 import { ChatConnectModal, type ChatProvider, type ChatScope } from './ChatConnectModal';
+import {
+  CLOUD_ACCESS_NAME,
+  type CloudAccessProps,
+  cloudAccessSummary,
+  type CloudTab,
+  confirmCloudAccessDisconnect,
+  connectCloudAccess,
+  defaultCloudTab,
+} from './cloudAccessActions';
+import { CloudAccessDialog } from './CloudAccessDialog';
 import { GithubConnectModal, type GithubProps } from './GithubConnectModal';
 import { GithubProjectsModal } from './GithubProjectsModal';
 import { GitlabGroupModal } from './GitlabGroupModal';
 import { GitlabTrackersModal } from './GitlabTrackersModal';
-import { confirmGoogleDisconnect, connectGoogle, GOOGLE_NAME, type GoogleProps, googleSummary } from './googleActions';
-import { GoogleDialog } from './GoogleDialog';
 import {
   confirmInsightsDisconnect,
   type InsightsProps,
@@ -90,11 +97,10 @@ import { requestJson } from './requestJson';
 import { TeamsApprovalModal } from './TeamsApprovalModal';
 import { YoutrackConnectModal, type YoutrackProps } from './YoutrackConnectModal';
 
-export type { AwsOidcProps } from './awsOidcActions';
 export type { AzureDevopsProps } from './AzureDevopsConnectModal';
 export type { BitbucketProps } from './BitbucketConnectModal';
+export type { CloudAccessProps } from './cloudAccessActions';
 export type { GithubProps } from './GithubConnectModal';
-export type { GoogleProps } from './googleActions';
 export type { InsightsProps } from './insightsActions';
 export type { JiraProps } from './JiraConnectModal';
 export type { LinearProps } from './LinearConnectModal';
@@ -139,9 +145,7 @@ interface IntegrationsContentProps {
   // Absent on the company page. `enabled: false` is a deployment Insights has not registered.
   insights?: InsightsProps;
   // Absent on the company page.
-  awsOidc?: AwsOidcProps;
-  // Absent on the company page.
-  google?: GoogleProps;
+  cloudAccess?: CloudAccessProps;
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -156,8 +160,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   linear: 'Linear',
   youtrack: 'YouTrack',
   insights: 'Aixle Insights',
-  aws_oidc: 'AWS (OIDC)',
-  google: GOOGLE_NAME,
+  cloud_access: CLOUD_ACCESS_NAME,
 };
 
 const CHAT_PROVIDERS = ['slack', 'teams'];
@@ -220,8 +223,7 @@ export const IntegrationsContent = ({
   slack,
   teams,
   insights,
-  awsOidc,
-  google,
+  cloudAccess,
 }: IntegrationsContentProps) => {
   const { canExecute, canManageCompany } = useProjectPermissions();
   const isProjectContext = basePath.includes('projects');
@@ -304,19 +306,20 @@ export const IntegrationsContent = ({
   const [insightsProjectOpen, setInsightsProjectOpen] = useState(false);
   const insightsAvailable = isProjectContext && !!insights?.enabled && !!insights.canConnect && !insights.connection;
 
-  // One AWS OIDC connection per project: offered until there is one, managed from its row after.
-  const [awsOidcOpen, setAwsOidcOpen] = useState(false);
-  const awsOidcAvailable = isProjectContext && projectId !== undefined && !!awsOidc?.canManage && !awsOidc.connection;
-  const handleConnectAwsOidc = useCallback(() => {
-    if (projectId !== undefined) connectAwsOidc(projectId, () => setAwsOidcOpen(true));
-  }, [projectId]);
-
-  // One Google connection per project, as AWS.
-  const [googleOpen, setGoogleOpen] = useState(false);
-  const googleAvailable = isProjectContext && projectId !== undefined && !!google?.canManage && !google.connection;
-  const handleConnectGoogle = useCallback(() => {
-    if (projectId !== undefined) connectGoogle(projectId, () => setGoogleOpen(true));
-  }, [projectId]);
+  // One Cloud access connection per project, with a Connect entry per cloud: an entry connects
+  // it the first time, and opens that cloud's tab once it is there.
+  const [cloudOpen, setCloudOpen] = useState(false);
+  const [cloudTab, setCloudTab] = useState<CloudTab>('aws');
+  const cloudAvailable = isProjectContext && projectId !== undefined && !!cloudAccess?.canManage;
+  const cloudConnected = !!cloudAccess?.connection;
+  const handleOpenCloud = useCallback(
+    (tab: CloudTab) => {
+      setCloudTab(tab);
+      if (cloudConnected) setCloudOpen(true);
+      else if (projectId !== undefined) connectCloudAccess(projectId, () => setCloudOpen(true));
+    },
+    [cloudConnected, projectId],
+  );
 
   // The Atlassian and Linear apps' callbacks land here with the connection still to finish.
   useEffect(() => {
@@ -781,14 +784,17 @@ export const IntegrationsContent = ({
                     Aixle Insights
                   </Menu.Item>
                 )}
-                {awsOidcAvailable && (
-                  <Menu.Item leftSection={<IconBrandAws size={16} />} onClick={handleConnectAwsOidc}>
-                    AWS (OIDC)
+                {cloudAvailable && (
+                  <Menu.Item leftSection={<IconBrandAws size={16} />} onClick={() => handleOpenCloud('aws')}>
+                    AWS
                   </Menu.Item>
                 )}
-                {googleAvailable && (
-                  <Menu.Item leftSection={<IntegrationLogo provider="google" />} onClick={handleConnectGoogle}>
-                    {GOOGLE_NAME}
+                {cloudAvailable && (
+                  <Menu.Item
+                    leftSection={<IntegrationLogo provider="google" />}
+                    onClick={() => handleOpenCloud('google')}
+                  >
+                    Google Cloud
                   </Menu.Item>
                 )}
               </Menu.Dropdown>
@@ -931,18 +937,22 @@ export const IntegrationsContent = ({
                         Aixle Insights
                       </Button>
                     )}
-                    {awsOidcAvailable && (
-                      <Button variant="outline" leftSection={<IconBrandAws size={16} />} onClick={handleConnectAwsOidc}>
-                        AWS (OIDC)
+                    {cloudAvailable && (
+                      <Button
+                        variant="outline"
+                        leftSection={<IconBrandAws size={16} />}
+                        onClick={() => handleOpenCloud('aws')}
+                      >
+                        AWS
                       </Button>
                     )}
-                    {googleAvailable && (
+                    {cloudAvailable && (
                       <Button
                         variant="outline"
                         leftSection={<IntegrationLogo provider="google" />}
-                        onClick={handleConnectGoogle}
+                        onClick={() => handleOpenCloud('google')}
                       >
-                        {GOOGLE_NAME}
+                        Google Cloud
                       </Button>
                     )}
                   </Group>
@@ -991,7 +1001,11 @@ export const IntegrationsContent = ({
                             provider={integration.provider}
                             size={18}
                             fallback={
-                              integration.provider === 'aws_oidc' ? <IconBrandAws size={18} /> : <IconLink size={18} />
+                              integration.provider === 'cloud_access' ? (
+                                <IconCloudLock size={18} />
+                              ) : (
+                                <IconLink size={18} />
+                              )
                             }
                           />
                         </Box>
@@ -1035,14 +1049,9 @@ export const IntegrationsContent = ({
                               {insightsProjectSummary(insights)}
                             </Text>
                           )}
-                          {integration.provider === 'aws_oidc' && awsOidc?.connection && (
-                            <Text fz={11} c="dimmed" truncate maw={260}>
-                              {awsOidcSummary(awsOidc.connection)}
-                            </Text>
-                          )}
-                          {integration.provider === 'google' && google?.connection && (
-                            <Text fz={11} c="dimmed" truncate maw={260}>
-                              {googleSummary(google.connection)}
+                          {integration.provider === 'cloud_access' && cloudAccess?.connection && (
+                            <Text fz={11} c="dimmed" truncate maw={420}>
+                              {cloudAccessSummary(cloudAccess.connection)}
                             </Text>
                           )}
                           {/* Every Azure project the connection covers, WHOSE identity
@@ -1309,73 +1318,39 @@ export const IntegrationsContent = ({
                             )}
                           </>
                         )}
-                        {integration.provider === 'aws_oidc' && awsOidc?.connection && projectId != null && (
+                        {integration.provider === 'cloud_access' && cloudAccess?.connection && projectId != null && (
                           <>
                             <Button
-                              aria-label="Manage AWS (OIDC)"
+                              aria-label={`Manage ${CLOUD_ACCESS_NAME}`}
                               size="compact-xs"
                               variant="light"
                               leftSection={<IconSettings size={12} />}
-                              onClick={() => setAwsOidcOpen(true)}
+                              onClick={() => {
+                                if (cloudAccess.connection) setCloudTab(defaultCloudTab(cloudAccess.connection));
+                                setCloudOpen(true);
+                              }}
                             >
                               Manage
                             </Button>
-                            {awsOidc.canManage && awsOidc.connection.status === 'active' && (
+                            {cloudAccess.canManage && cloudAccess.connection.status === 'active' && (
                               <Tooltip label="Disconnect">
                                 <ActionIcon
-                                  aria-label="Disconnect AWS (OIDC)"
+                                  aria-label={`Disconnect ${CLOUD_ACCESS_NAME}`}
                                   variant="subtle"
                                   size="sm"
-                                  onClick={() => confirmAwsOidcDisconnect(projectId)}
+                                  onClick={() => confirmCloudAccessDisconnect(projectId)}
                                 >
                                   <IconPlugConnectedX size={16} />
                                 </ActionIcon>
                               </Tooltip>
                             )}
-                            {awsOidc.canManage && awsOidc.connection.status !== 'active' && (
+                            {cloudAccess.canManage && cloudAccess.connection.status !== 'active' && (
                               <Tooltip label="Reconnect">
                                 <ActionIcon
-                                  aria-label="Reconnect AWS (OIDC)"
+                                  aria-label={`Reconnect ${CLOUD_ACCESS_NAME}`}
                                   variant="subtle"
                                   size="sm"
-                                  onClick={() => connectAwsOidc(projectId)}
-                                >
-                                  <IconPlugConnected size={16} />
-                                </ActionIcon>
-                              </Tooltip>
-                            )}
-                          </>
-                        )}
-                        {integration.provider === 'google' && google?.connection && projectId != null && (
-                          <>
-                            <Button
-                              aria-label={`Manage ${GOOGLE_NAME}`}
-                              size="compact-xs"
-                              variant="light"
-                              leftSection={<IconSettings size={12} />}
-                              onClick={() => setGoogleOpen(true)}
-                            >
-                              Manage
-                            </Button>
-                            {google.canManage && google.connection.status === 'active' && (
-                              <Tooltip label="Disconnect">
-                                <ActionIcon
-                                  aria-label={`Disconnect ${GOOGLE_NAME}`}
-                                  variant="subtle"
-                                  size="sm"
-                                  onClick={() => confirmGoogleDisconnect(projectId)}
-                                >
-                                  <IconPlugConnectedX size={16} />
-                                </ActionIcon>
-                              </Tooltip>
-                            )}
-                            {google.canManage && google.connection.status !== 'active' && (
-                              <Tooltip label="Reconnect">
-                                <ActionIcon
-                                  aria-label={`Reconnect ${GOOGLE_NAME}`}
-                                  variant="subtle"
-                                  size="sm"
-                                  onClick={() => connectGoogle(projectId)}
+                                  onClick={() => connectCloudAccess(projectId)}
                                 >
                                   <IconPlugConnected size={16} />
                                 </ActionIcon>
@@ -1849,17 +1824,15 @@ export const IntegrationsContent = ({
         </>
       )}
 
-      {awsOidc && projectId !== undefined && (
-        <AwsOidcDialog
-          opened={awsOidcOpen}
-          onClose={() => setAwsOidcOpen(false)}
+      {cloudAccess && projectId !== undefined && (
+        <CloudAccessDialog
+          opened={cloudOpen}
+          onClose={() => setCloudOpen(false)}
           projectId={projectId}
-          awsOidc={awsOidc}
+          cloudAccess={cloudAccess}
+          tab={cloudTab}
+          onTabChange={setCloudTab}
         />
-      )}
-
-      {google && projectId !== undefined && (
-        <GoogleDialog opened={googleOpen} onClose={() => setGoogleOpen(false)} projectId={projectId} google={google} />
       )}
 
       {azureDevops && (

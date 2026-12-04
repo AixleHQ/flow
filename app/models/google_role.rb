@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# A role of a project's Google Workspace & Cloud integration (docs/design/google-integration.md
+# A role of a project's Cloud access integration (docs/design/google-integration.md
 # §7.1): a customer's service account a workflow step acts as, reached through Workload
 # Identity Federation with no key. `name` is what the step passes to `aixle-google-token --role`.
 class GoogleRole < ApplicationRecord
@@ -33,10 +33,10 @@ class GoogleRole < ApplicationRecord
                                                        ".iam.gserviceaccount.com" }
   validates :token_lifetime_seconds, inclusion: { in: LIFETIMES, message: "must be between 900 and 3600 seconds" }
   validate :scopes_are_google_scopes
-  validate :integration_is_google
+  validate :integration_is_cloud_access
 
   scope :for_project, lambda { |project|
-    joins(:integration).where(integrations: { project_id: project.id, provider: "google" })
+    joins(:integration).where(integrations: { project_id: project.id, provider: "cloud_access" })
   }
 
   def project
@@ -101,7 +101,7 @@ class GoogleRole < ApplicationRecord
     errors.add(:scopes, "#{bad.to_sentence} is not a Google OAuth scope") if bad.any?
   end
 
-  def integration_is_google
-    errors.add(:integration, "must be a Google Workspace & Cloud integration") unless integration&.google?
+  def integration_is_cloud_access
+    errors.add(:integration, "must be a Cloud access integration") unless integration&.cloud_access?
   end
 end

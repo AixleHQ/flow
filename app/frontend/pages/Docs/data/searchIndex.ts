@@ -289,16 +289,22 @@ export const SEARCH_INDEX: SearchResult[] = [
     desc: 'Connect a Coder deployment so agents can allocate remote workspaces, run commands there and release them; locks, health checks and dead-workspace cleanup.',
   },
   {
-    slug: 'aws',
-    title: 'AWS (OIDC)',
+    slug: 'cloud-access',
+    title: 'Cloud access (OIDC)',
     section: 'User guide',
-    desc: 'Let workflow steps assume an IAM role in your AWS account with no access key: a walkthrough from connecting to a first run (console, CLI and Terraform), the trust and permission policies, Verify, what a step sees, subjects and troubleshooting.',
+    desc: 'Let workflow steps reach your AWS accounts and Google Cloud projects with no key: one OIDC issuer per project that every cloud trusts, connecting from the Connect menu, the dialog and its AWS and Google Cloud tabs, the Cloud roles picker, self-hosted runners, Disconnect and Remove, and what changed for AWS (OIDC) and Google Workspace & Cloud connections.',
+  },
+  {
+    slug: 'aws',
+    title: 'Cloud access: AWS',
+    section: 'User guide',
+    desc: 'Let workflow steps assume an IAM role in your AWS account with no access key, through Cloud access (OIDC): a walkthrough from connecting to a first run (console, CLI and Terraform), the trust and permission policies, Verify, what a step sees, subjects and troubleshooting.',
   },
   {
     slug: 'google',
-    title: 'Google Workspace & Cloud',
+    title: 'Cloud access: Google Cloud',
     section: 'User guide',
-    desc: 'Let workflow steps call Google APIs as your service account with no key: which kind of account to use for which task, a walkthrough from connecting to a first run (Workload Identity pool, provider, binding), scopes, Verify, what a step sees, subjects and troubleshooting.',
+    desc: 'Let workflow steps call Google APIs as your service account with no key, through Cloud access (OIDC) and Workload Identity Federation: which kind of account to use for which task, a walkthrough from connecting to a first run (pool, provider, binding), scopes, Verify, what a step sees, subjects and troubleshooting.',
   },
   {
     slug: 'configuration',

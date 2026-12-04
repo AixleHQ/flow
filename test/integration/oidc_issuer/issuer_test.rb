@@ -6,7 +6,7 @@ require "test_helper"
 # connected integration must look like nothing is there.
 class OidcIssuer::IssuerTest < ActionDispatch::IntegrationTest
   setup do
-    @integration = create(:integration, :aws_oidc)
+    @integration = create(:integration, :cloud_access)
     @key = @integration.oidc_issuer_key
   end
 
@@ -21,16 +21,10 @@ class OidcIssuer::IssuerTest < ActionDispatch::IntegrationTest
     assert_match(/public/, response.headers["Cache-Control"])
   end
 
-  test "a Google integration's issuer also lists the claims a provider's mapping reads" do
-    google = create(:integration, :google)
+  test "the discovery document lists the claims a Google Cloud provider's mapping reads" do
+    doc = JSON.parse(get_discovery(@key))
 
-    get "/oidc/#{google.oidc_issuer_key}/.well-known/openid-configuration"
-
-    assert_response :ok
-    doc = JSON.parse(response.body)
-    assert_equal OidcIssuer.integration_url(google), doc["issuer"]
     assert_empty GoogleAccess::Token::CLAIMS - doc["claims_supported"]
-    assert_not_includes JSON.parse(get_discovery(@key))["claims_supported"], "flow_kind"
   end
 
   test "the JWKS lists the instance's published keys" do

@@ -3,10 +3,10 @@
 module Web
   module Company
     module Projects
-      # Google Workspace & Cloud (docs/design/google-integration.md §8). Connecting it decides
-      # which Google projects may trust this project, so it is the project's owner's or a
-      # company admin's.
-      class GooglePolicy < Web::Company::ApplicationPolicy
+      # Cloud access (docs/design/cloud-access-integration.md). Connecting it and adding roles
+      # decide which AWS accounts and Google Cloud projects may trust this project, so it is the
+      # project's owner's or a company admin's.
+      class CloudAccessPolicy < Web::Company::ApplicationPolicy
         # Seeing the roles is what attaching them to a step needs, so anyone on the project may.
         def index? = project_accessible?
         def connect? = manage?

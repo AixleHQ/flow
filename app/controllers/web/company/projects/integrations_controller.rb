@@ -28,8 +28,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       slack: { enabled: Slack::Oauth.enabled? },
       teams: teams_props,
       insights: insights_props,
-      aws_oidc: aws_oidc_props,
-      google: google_props
+      cloud_access: cloud_access_props
     }
   end
 
@@ -472,13 +471,20 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
   private
 
-  # Everything the AWS OIDC dialog needs to generate a trust policy and show what used it
-  # (docs/design/aws-oidc-integration.md §8). Nothing in it is a secret.
-  def aws_oidc_props
-    connection = Integration.find_by(project: current_project, provider: "aws_oidc")
+  # Everything the Cloud access dialog needs to generate each cloud's trust setup and show what
+  # used it (docs/design/cloud-access-integration.md). Nothing in it is a secret. Each cloud's
+  # part repeats the connection's id, issuer and workflows so its tab stands on its own.
+  def cloud_access_props
+    connection = Integration.find_by(project: current_project, provider: "cloud_access")
     {
-      can_manage: Web::Company::Projects::AwsOidcPolicy.new(policy_context, current_project).manage?,
-      connection: connection && aws_oidc_connection_props(connection)
+      can_manage: Web::Company::Projects::CloudAccessPolicy.new(policy_context, current_project).manage?,
+      connection: connection && {
+        id: connection.id,
+        status: connection.status,
+        issuer_url: OidcIssuer.integration_url(connection),
+        aws: aws_oidc_connection_props(connection),
+        google: google_connection_props(connection)
+      }
     }
   end
 
@@ -486,7 +492,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     {
       id: connection.id,
       status: connection.status,
-      issuer_url: AwsOidc::Issuer.url(connection),
+      issuer_url: OidcIssuer.integration_url(connection),
       audience: AwsOidc::Token::AUDIENCE,
       verify_subject: OidcIssuer::Subject.for_verify(connection),
       roles: connection.aws_oidc_roles.order(:name).map do |role|
@@ -509,14 +515,6 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
         workflow_run_id: step_run&.workflow_run_id
       }
     end
-  end
-
-  def google_props
-    connection = Integration.find_by(project: current_project, provider: "google")
-    {
-      can_manage: Web::Company::Projects::GooglePolicy.new(policy_context, current_project).manage?,
-      connection: connection && google_connection_props(connection)
-    }
   end
 
   def google_connection_props(connection)

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The roles of a project's Google integration (docs/design/google-integration.md §7.1, §8).
+# The roles of a project's Cloud access integration (docs/design/google-integration.md §7.1, §8).
 # Entered by hand: Flow holds no permission to list the customer's service accounts, and
 # Verify is what proves one works.
 class Web::Company::Projects::GoogleRolesController < Web::Company::Projects::ApplicationController
@@ -41,7 +41,7 @@ class Web::Company::Projects::GoogleRolesController < Web::Company::Projects::Ap
   end
 
   def connection!
-    @connection ||= Integration.find_by!(project: current_project, provider: "google")
+    @connection ||= Integration.find_by!(project: current_project, provider: "cloud_access")
   end
 
   def role!

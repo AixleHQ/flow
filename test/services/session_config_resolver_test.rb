@@ -477,7 +477,7 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
   # === AWS roles: workflow base + step, never inherited ===
 
   test "workflow session merges workflow base and step AWS roles, and inherit_all adds none" do
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     base = create(:aws_oidc_role, integration: integration)
     step_role = create(:aws_oidc_role, integration: integration)
     create(:aws_oidc_role, integration: integration)
@@ -494,14 +494,14 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
   end
 
   test "a standalone session has no AWS roles" do
-    create(:aws_oidc_role, integration: create(:integration, :aws_oidc, company: @company, project: @project))
+    create(:aws_oidc_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
     session = create(:terminal_session, :agent_session, user: @user, project: @project)
 
     assert_empty SessionConfigResolver.resolve(session)[:aws_oidc_role_ids]
   end
 
   test "workflow session merges workflow base and step Google roles, and inherit_all adds none" do
-    integration = create(:integration, :google, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     base = create(:google_role, integration: integration)
     step_role = create(:google_role, integration: integration)
     create(:google_role, integration: integration)

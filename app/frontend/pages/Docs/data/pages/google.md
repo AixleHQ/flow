@@ -1,13 +1,15 @@
-# Google Workspace & Cloud
+# Cloud access: Google Cloud
 
-The Google Workspace & Cloud integration lets a workflow step call Google APIs as a
-service account of yours without a key. Flow acts as an OpenID Connect identity provider
-that a Workload Identity pool in your Google Cloud project trusts. When a step needs
-Google, Flow exchanges its own signed token for the service account's access token and
-hands the step that token, which lasts at most an hour. No key file exists in Flow, in the
-step's container or in your project.
+The Google Cloud tab of [Cloud access (OIDC)](/docs/cloud-access) lets a workflow step call
+Google APIs as a service account of yours without a key. Flow acts as an OpenID Connect
+identity provider that a Workload Identity pool in your Google Cloud project trusts. When a
+step needs Google, Flow exchanges its own signed token for the service account's access
+token and hands the step that token, which lasts at most an hour. No key file exists in
+Flow, in the step's container or in your project.
 
-It connects per project, from the project's **Integrations** page.
+Cloud access connects per project, from the project's **Integrations** page. Its own page
+covers what every cloud shares: the project's one issuer, the dialog, the **Cloud roles**
+picker, Disconnect and Remove.
 
 This page explains which kind of Google account a step should act as, walks through one
 setup end to end, then covers what a step sees, the subjects a binding can name,
@@ -17,19 +19,20 @@ troubleshooting and limits.
 
 ## Which kind of role
 
-A role is a Google account a step acts as. Today that is a **service account**. A **bot
-user**, a licensed Workspace account the step acts as, is coming next, for the tasks a
-service account cannot do.
+A role is a Google account a step acts as. In Cloud access that is always a **service
+account**, reached through Workload Identity Federation. Some tasks need a **bot user**, a
+licensed Workspace account the step acts as. That is not part of Cloud access: it is coming
+as a separate integration, Google Workspace.
 
 | Task | Role | Why |
 |---|---|---|
 | BigQuery, Cloud Storage, Logging, any Google Cloud API | service account | IAM grants exactly what it may do, and no secret is stored anywhere |
 | Read and edit Docs, Sheets and files shared with it; create files in a Shared drive | service account | It reaches what was shared with it and nothing else |
 | Read a calendar shared with it; keep events without guests on a calendar of its own that people subscribe to | service account | As above |
-| Read, label, archive or send mail | bot user (coming) | A service account has no mailbox |
-| Invitations to people, Meet links | bot user (coming) | Google refuses attendees and conference links from a service account |
-| Add events to a person's or a team's calendar | bot user (coming) | Sharing to a service account is external, and the domain's calendar policy may keep it read-only |
-| Create files when the company has no Shared drives, or forbids sharing outside the domain | bot user (coming) | A service account has no Drive storage, and sharing to it is external |
+| Read, label, archive or send mail | bot user (Google Workspace, coming) | A service account has no mailbox |
+| Invitations to people, Meet links | bot user (Google Workspace, coming) | Google refuses attendees and conference links from a service account |
+| Add events to a person's or a team's calendar | bot user (Google Workspace, coming) | Sharing to a service account is external, and the domain's calendar policy may keep it read-only |
+| Create files when the company has no Shared drives, or forbids sharing outside the domain | bot user (Google Workspace, coming) | A service account has no Drive storage, and sharing to it is external |
 
 Use a service account whenever it can do the task: Flow stores nothing for it, so a breach
 of Flow yields no standing credential; it needs no license, password or second factor; and
@@ -64,7 +67,7 @@ What a service account cannot do, and what Google answers when a step tries:
 
 | Piece | Lives in | What it decides |
 |---|---|---|
-| Issuer | Flow, one per project integration | Which Flow project Google is talking to |
+| Issuer | Flow, one per project, shared with AWS | Which Flow project Google is talking to |
 | Workload Identity pool and its OIDC provider | Your Google Cloud project | That the project trusts this issuer |
 | Service account and its `roles/iam.workloadIdentityUser` binding | Your Google Cloud project | Which workflows may act as it |
 | IAM roles of the service account, and what is shared with it | Your Google Cloud project, Drive, Calendar | What it may do once a step acts as it |
@@ -77,18 +80,20 @@ the service account's binding allows the step's workflow.
 
 ## Walkthrough
 
-### 1. Connect Google Workspace & Cloud
+### 1. Connect Google Cloud
 
-On the project's **Integrations** page, choose **Connect → Google Workspace & Cloud**. Flow
-creates the project's issuer and opens the dialog. **Manage** on the integration's row
-opens it again later. It shows the issuer URL, for example
+On the project's **Integrations** page, choose **Connect → Google Cloud**. Flow connects
+Cloud access (OIDC), if the project does not have it yet, and opens its dialog on the
+**Google Cloud** tab. **Manage** on the **Cloud access (OIDC)** row opens it again later.
+Under **Trust** the tab shows the issuer URL, for example
 `https://flow.example.com/oidc/9fK2…`, and the attribute mapping. Under **Set up in Google
 Cloud** it writes the commands of steps 2, 3 and 5 with your values filled in: pick a role,
 or **A role not added yet** and enter the project number, the service account and the pool
 and provider ids you want, then **Copy commands**.
 
-The issuer belongs to this project's integration only. A Google Cloud project that trusts
-it trusts this project, never another project or company on the same Flow.
+The issuer belongs to this project only. A Google Cloud project that trusts it trusts this
+project, never another project or company on the same Flow. If the project also reaches AWS,
+AWS trusts the same issuer.
 
 ### 2. Enable the APIs
 
@@ -101,7 +106,7 @@ gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.goog
 
 ### 3. Create the pool, the provider and the service account
 
-Create a pool for this integration only: IAM members name the pool, not the provider, so
+Create a pool for this Flow project only: IAM members name the pool, not the provider, so
 a pool shared with another identity provider would let a binding written for one reach the
 other.
 
@@ -138,7 +143,7 @@ resource name, which Flow asks for in step 5, is
 
 ### 5. Add the role in Flow and bind it
 
-In the dialog, choose **Add role** and enter:
+On the dialog's **Google Cloud** tab, choose **Add role** and enter:
 
 | Field | Meaning |
 |---|---|
@@ -186,10 +191,10 @@ how you know a role works before a run needs it.
 
 ### 7. Attach the role to a step
 
-In the workflow builder, pick the role under **Google roles** on the steps that need it,
-or on the **Base Resources** tab to give it to every step of the workflow. A role reaches
-a step only this way: **Inherit all project resources** does not include roles, and a
-session started by hand never has one.
+In the workflow builder, pick the role under **Cloud roles**, in its **Google Cloud** group,
+on the steps that need it, or on the **Base Resources** tab to give it to every step of the
+workflow. A role reaches a step only this way: **Inherit all project resources** does not
+include roles, and a session started by hand never has one.
 
 Over the personal MCP server, `list_google_roles` lists a project's roles with their ids,
 and `create_workflow_step`, `update_workflow_step` and `update_workflow` attach them
@@ -208,8 +213,8 @@ Use the Google role `reports`.
 
 ### 9. Run it and check
 
-Run the workflow. The dialog's **Activity** lists each time a step received a token: when,
-which role and account, which workflow and step, which run and for whom.
+Run the workflow. The **Google Cloud** tab's **Activity** lists each time a step received a
+token: when, which role and account, which workflow and step, which run and for whom.
 
 ---
 
@@ -273,18 +278,17 @@ drafts too.
 | A run: `403 SERVICE_DISABLED` "… has not been used in project … or it is disabled" | The API the agent calls is not enabled in the service account's project | Enable it |
 | A run: `403 insufficientPermissions` "Request had insufficient authentication scopes." | The role lacks the scope the call needs | Add the scope to the role |
 | A run: `403 storageQuotaExceeded` | The step created a file outside a Shared drive | Create it in a Shared drive shared with the account |
-| A run: `403 forbiddenForServiceAccounts`, or "Invalid conference type value." | An event with guests or a Meet link | Leave guests and Meet out; these need a bot user |
+| A run: `403 forbiddenForServiceAccounts`, or "Invalid conference type value." | An event with guests or a Meet link | Leave guests and Meet out; these need a bot user, which Cloud access does not offer |
 | A run: `403 requiredAccessLevel` on a person's calendar | The domain lets outsiders only read calendars | Have the account create its own calendar and share that |
 | A draft's test run is refused, the published workflow works | No binding names drafts | Tick **Allow draft test runs** and run the command again |
 
 ## Disconnect and remove
 
-- **Disconnect** keeps the issuer and the roles, and makes the issuer answer 404: Google
-  refuses every token from the project until you press **Reconnect**, which brings back the
-  same issuer. Use it to stop everything at once.
-- **Remove** on the Integrations page deletes the integration, its roles and their
-  attachments to steps. Connecting again creates a new issuer, so the provider has to be
-  pointed at it again.
+**Disconnect** and **Remove** act on Cloud access as a whole, so they affect the project's
+AWS roles too. Disconnect keeps the issuer and the roles, and Google refuses every token from
+the project until you reconnect. Remove deletes the roles, and connecting again means
+pointing the provider at a new issuer and running the Verify binding again. See
+[Disconnect and remove](/docs/cloud-access#disconnect-and-remove).
 
 ## Limits
 
@@ -295,6 +299,7 @@ drafts too.
 
 ## See also
 
+- [Cloud access (OIDC)](/docs/cloud-access)
+- [Cloud access: AWS](/docs/aws)
 - [Integrations](/docs/integrations)
 - [Workflows](/docs/workflows)
-- [AWS (OIDC)](/docs/aws)

@@ -6,7 +6,7 @@ module PersonalTools
   class ListGoogleRoles < Base
     tool do
       display_name "List Google Roles"
-      description "List the roles of a project's Google Workspace & Cloud integration: the ids a workflow " \
+      description "List the roles of a project's Cloud access (OIDC) integration: the ids a workflow " \
                   "or a step attaches with google_role_ids / base_google_role_ids. Each role is a Google " \
                   "account the step acts as through `aixle-google-token --role <name>`, with its scopes. " \
                   "Says whether the integration is connected. Roles are added on the project's " \
@@ -19,8 +19,8 @@ module PersonalTools
 
     def execute
       project = find_project!
-      authorize!(project, :index?, policy: Web::Company::Projects::GooglePolicy, project: project)
-      integration = Integration.find_by(project: project, provider: "google")
+      authorize!(project, :index?, policy: Web::Company::Projects::CloudAccessPolicy, project: project)
+      integration = Integration.find_by(project: project, provider: "cloud_access")
       success(project_id: project.id, connected: integration&.active? || false,
               issuer_url: integration && OidcIssuer.integration_url(integration), roles: roles(integration))
     end

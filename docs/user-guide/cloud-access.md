@@ -1,0 +1,128 @@
+# Cloud access (OIDC)
+
+Cloud access lets a project's workflow steps reach your clouds without a key. Flow acts as
+an OpenID Connect identity provider that your AWS accounts and Google Cloud projects trust.
+When a step needs a cloud, Flow signs a token that names the step, the cloud exchanges it
+for credentials that last at most an hour, and the step gets those. No long-lived key or
+key file exists in Flow, in the step's container or in your cloud.
+
+It connects per project, from the project's **Integrations** page, and is never
+company-wide. Each cloud has its own page, with a walkthrough from connecting to a first run:
+
+- [Cloud access: AWS](aws.md): an IAM role a step assumes with `AssumeRoleWithWebIdentity`.
+- [Cloud access: Google Cloud](google.md): a service account a step acts as through
+  Workload Identity Federation.
+
+Azure is planned as a third cloud.
+
+---
+
+## One issuer per project
+
+Cloud access gives the project one issuer URL, `https://<flow host>/oidc/<32-character key>`.
+Every AWS account and every Google Cloud project the project's steps reach trusts that same
+URL: as an IAM OIDC identity provider in AWS, as a Workload Identity pool provider in Google
+Cloud.
+
+The issuer belongs to this project only. A cloud that trusts it trusts this project, never
+another project or company on the same Flow. A token meant for one cloud is no use in
+another: Flow signs each one for that cloud's audience, `sts.amazonaws.com` for AWS and the
+provider's own resource name for Google Cloud.
+
+The clouds fetch the issuer's signing keys from the public internet, so the Flow instance
+must be reachable over HTTPS. The hosted platform qualifies; a self-hosted instance behind a
+VPN does not.
+
+## Connect
+
+On the project's **Integrations** page, open **Connect** and pick the cloud: **AWS** or
+**Google Cloud**. The first time, the entry connects Cloud access, creates the project's
+issuer and opens the dialog on its cloud's tab; after that, either entry just opens its tab.
+The integrations list shows one row, **Cloud access (OIDC)**, however many clouds you use,
+and **Manage** on it opens the dialog again.
+
+## The dialog
+
+The dialog is titled **Cloud access (OIDC)** and has a tab per cloud, **AWS** and
+**Google Cloud**. Each tab has the same sections, for its own cloud:
+
+| Section | AWS tab | Google Cloud tab |
+|---|---|---|
+| **Trust** | The issuer URL and the audience for the IAM identity provider | The issuer URL and the attribute mapping for the Workload Identity provider |
+| **Roles** | IAM roles, with **Add role** and **Verify** | Service accounts, with **Add role** and **Verify** |
+| Generated setup | **Trust policy**: the role's trust policy, ready to paste into AWS | **Set up in Google Cloud**: the `gcloud` commands with your values filled in |
+| **Activity** | Each time a step received credentials | Each time a step received a token |
+
+The Google Cloud tab starts with one more section,
+[Which kind of role](google.md#which-kind-of-role).
+
+Flow holds no permission in your clouds, so it cannot list your roles or service accounts.
+**Verify** next to a role gets credentials the way a step would, shows whom the cloud says
+they belong to and drops them: it is how you know a role works before a run needs it.
+
+## Cloud roles in the builder
+
+A role reaches a step only when it is attached in the workflow builder. **Cloud roles** is
+one multi-select, grouped by **AWS** and **Google Cloud**: pick roles on the steps that need
+them, or on the workflow's **Base Resources** tab to give them to every step. **Inherit all
+project resources** does not include roles, and a session started by hand never has one.
+
+## What a run sees
+
+A step with a cloud role gets a helper in `/workspace/.aixle/bin/` that asks Flow for fresh
+credentials as they expire. Nothing is stored in the container:
+
+- **AWS:** one profile per role in `~/.aws/config`, backed by `aixle-aws-creds`, so the AWS
+  CLI and SDKs work unchanged. See [What the step sees](aws.md#what-the-step-sees).
+- **Google Cloud:** `aixle-google-token --role <name>` prints an access token for the role.
+  See [What the step sees](google.md#what-the-step-sees).
+
+The agent can read these credentials, as it can read anything in its container. What bounds
+them is the role's rights and their lifetime, so give each role only what the step needs.
+
+The same holds for a step on a self-hosted runner: the helper asks Flow through the runner's
+callback proxy, and nothing about AWS or Google Cloud is set up on the runner's machine. The
+machine needs to reach the cloud's APIs for the calls the agent makes.
+
+## Disconnect and remove
+
+- **Disconnect** keeps the issuer and every role, and makes the issuer answer 404: every
+  cloud refuses every token from the project until you press **Reconnect**, which brings back
+  the same issuer. Use it to stop everything at once. To stop one cloud alone, do it on that
+  cloud's side: delete the IAM OIDC identity provider in AWS, or disable the Workload Identity
+  provider in Google Cloud.
+- **Remove** on the Integrations page deletes the integration with every role of every cloud
+  and their attachments to steps. Connecting again creates a new issuer, so every AWS identity
+  provider and trust policy has to be set up again, and every Google Cloud provider pointed at
+  the new issuer with its Verify binding run again.
+
+## If you connected AWS (OIDC) or Google Workspace & Cloud before
+
+Those two integrations are now Cloud access. Roles, Verify, the helpers in a step and the
+subjects did not change.
+
+A project that had only one of them kept it as Cloud access, with the same issuer URL and the
+same integration id, so nothing needs doing in your cloud.
+
+A project that had both kept the AWS (OIDC) connection, with its issuer URL and id, and its
+Google roles moved onto it. The old Google issuer stopped answering, so in Google Cloud point
+the Workload Identity provider at the remaining issuer URL, the one both tabs show:
+
+```bash
+gcloud iam workload-identity-pools providers update-oidc \
+  projects/123456789/locations/global/workloadIdentityPools/flow-p7/providers/flow \
+  --issuer-uri="https://flow.example.com/oidc/9fK2..."
+```
+
+The Verify binding's subject becomes `verify:integration:<id>`, with the id of the remaining
+integration; the commands under **Set up in Google Cloud** have it. Bindings on
+`attribute.kind/workflow` and `attribute.workflow/<id>` name the pool, not the issuer, and
+keep working.
+
+## See also
+
+- [Cloud access: AWS](aws.md)
+- [Cloud access: Google Cloud](google.md)
+- [Integrations](integrations.md)
+- [Workflows](workflows.md)
+- [Runners](runners.md)

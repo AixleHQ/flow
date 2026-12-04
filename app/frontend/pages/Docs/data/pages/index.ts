@@ -11,6 +11,7 @@ import bitbucket from './bitbucket.md?raw';
 import board from './board.md?raw';
 import changelogProductAreas from './changelog-product-areas.md?raw';
 import cliRef from './cli-ref.md?raw';
+import cloudAccess from './cloud-access.md?raw';
 import coder from './coder.md?raw';
 import companyWorkspace from './company-workspace.md?raw';
 import configSchema from './config-schema.md?raw';
@@ -376,14 +377,20 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     content: coder,
     toc: extractToc(coder),
   },
+  'cloud-access': {
+    title: 'Cloud access (OIDC)',
+    section: 'User guide',
+    content: cloudAccess,
+    toc: extractToc(cloudAccess),
+  },
   aws: {
-    title: 'AWS (OIDC)',
+    title: 'Cloud access: AWS',
     section: 'User guide',
     content: aws,
     toc: extractToc(aws),
   },
   google: {
-    title: 'Google Workspace & Cloud',
+    title: 'Cloud access: Google Cloud',
     section: 'User guide',
     content: google,
     toc: extractToc(google),

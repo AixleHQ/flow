@@ -77,13 +77,13 @@ module PersonalTools
                          "get_workflow_step first.",
             items: { type: "integer" }
       param :aws_oidc_role_ids, type: :array,
-            description: "AWS role ids (list_aws_oidc_roles) from the project's AWS integration this step may assume, each " \
+            description: "AWS role ids (list_aws_oidc_roles) from the project's Cloud access (OIDC) integration this step may assume, each " \
                          "a named profile in the step's ~/.aws/config. An AWS role is production access: " \
                          "attach only the roles this step needs. Replaces the whole list — read the " \
                          "current value with get_workflow_step first.",
             items: { type: "integer" }
       param :google_role_ids, type: :array,
-            description: "Google role ids (list_google_roles) from the project's Google Workspace & Cloud " \
+            description: "Google role ids (list_google_roles) from the project's Cloud access (OIDC) " \
                          "integration this step may get tokens for with `aixle-google-token --role <name>`. " \
                          "A role reaches whatever its account can: attach only the roles this step needs. " \
                          "Replaces the whole list — read the current value with get_workflow_step first.",

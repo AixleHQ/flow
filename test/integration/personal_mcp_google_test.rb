@@ -22,7 +22,7 @@ class PersonalMCPGoogleTest < ActionDispatch::IntegrationTest
   def payload(body) = JSON.parse(body.dig("result", "content").first["text"])
 
   test "lists the integration's roles with the ids a step attaches" do
-    integration = create(:integration, :google, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     role = create(:google_role, integration: integration, name: "reports")
 
     result = payload(call_tool("list_google_roles", { project_id: @project.id }))
@@ -35,7 +35,7 @@ class PersonalMCPGoogleTest < ActionDispatch::IntegrationTest
   end
 
   test "a step takes the role by id, and get_workflow_step shows it" do
-    role = create(:google_role, integration: create(:integration, :google, company: @company, project: @project))
+    role = create(:google_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
     workflow = create(:workflow, scope: @project)
     step = create(:step, workflow: workflow)
 

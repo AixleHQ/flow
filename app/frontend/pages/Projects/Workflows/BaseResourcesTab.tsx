@@ -20,6 +20,8 @@ import { RunnerSelect } from 'shared/resources/runners/runnerChoice';
 import { runnerUnusableReason } from 'shared/resources/runners/runnerCopy';
 import type { TrackerOption } from 'shared/resources/triggers/trackerTrigger';
 
+import { cloudRoleData, cloudRoleValue, splitCloudRoleValue } from './cloudRoles';
+
 interface NamedItem {
   id: number;
   name: string;
@@ -276,46 +278,24 @@ export function BaseResourcesTab({
             </Field>
           ))}
           {/* "Inherit all" never attaches a role: each one is picked by hand (docs/design/aws-oidc-integration.md §7.2). */}
-          {awsOidcRoles.length > 0 && (
+          {(awsOidcRoles.length > 0 || googleRoles.length > 0) && (
             <Field
-              label="AWS roles"
-              isEmpty={baseAwsOidcRoleIds.length === 0}
+              label="Cloud roles"
+              isEmpty={baseAwsOidcRoleIds.length === 0 && baseGoogleRoleIds.length === 0}
               emptyHint="None added — sessions can attach their own"
             >
               <MultiSelect
-                data={awsOidcRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountId})` }))}
-                value={toStringArr(baseAwsOidcRoleIds)}
-                onChange={(v) => onWorkflowChange('baseAwsOidcRoleIds', toNumberArr(v))}
-                disabled={readOnly}
-                searchable
-                placeholder="Select AWS roles…"
-                aria-label="AWS roles"
-                styles={{
-                  input: {
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border)',
-                    borderRadius: 5,
-                    fontSize: 13,
-                    minHeight: 36,
-                  },
+                data={cloudRoleData(awsOidcRoles, googleRoles)}
+                value={cloudRoleValue(baseAwsOidcRoleIds, baseGoogleRoleIds)}
+                onChange={(v) => {
+                  const { awsRoleIds, googleRoleIds } = splitCloudRoleValue(v);
+                  onWorkflowChange('baseAwsOidcRoleIds', awsRoleIds);
+                  onWorkflowChange('baseGoogleRoleIds', googleRoleIds);
                 }}
-              />
-            </Field>
-          )}
-          {googleRoles.length > 0 && (
-            <Field
-              label="Google roles"
-              isEmpty={baseGoogleRoleIds.length === 0}
-              emptyHint="None added — sessions can attach their own"
-            >
-              <MultiSelect
-                data={googleRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountEmail})` }))}
-                value={toStringArr(baseGoogleRoleIds)}
-                onChange={(v) => onWorkflowChange('baseGoogleRoleIds', toNumberArr(v))}
                 disabled={readOnly}
                 searchable
-                placeholder="Select Google roles…"
-                aria-label="Google roles"
+                placeholder="Select cloud roles…"
+                aria-label="Cloud roles"
                 styles={{
                   input: {
                     background: 'var(--bg-card)',

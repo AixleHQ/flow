@@ -458,10 +458,10 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(aggregate.steps[0].configItemIds).toEqual([11]);
   });
 
-  it('offers AWS roles on a session only when the project has some, and sends the picked one on Save', async () => {
+  it('offers cloud roles on a session only when the project has some, and sends each picked one in its own list on Save', async () => {
     const { unmount } = renderAuthedPage(<BuilderPage />, { props: projectProps() });
     expect(screen.getByRole('combobox', { name: /secrets and variables/i })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'AWS roles' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Cloud roles' })).not.toBeInTheDocument();
     unmount();
 
     const { bodies } = answerSave();
@@ -469,36 +469,20 @@ describe('Projects/Workflows/BuilderPage', () => {
       props: projectProps({
         steps: [makeStep({ id: 1, name: 'Draft spec', position: 1 })],
         awsOidcRoles: [buildAwsOidcRolePicker({ id: 31, name: 'prod-diagnose' })],
-      }),
-    });
-
-    await userEvent.click(screen.getByRole('combobox', { name: 'AWS roles' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'prod-diagnose (123456789012)' }));
-    const aggregate = await save(bodies);
-
-    expect(aggregate.steps[0].awsOidcRoleIds).toEqual([31]);
-  });
-
-  it('offers Google roles on a session only when the project has some, and sends the picked one on Save', async () => {
-    const { unmount } = renderAuthedPage(<BuilderPage />, { props: projectProps() });
-    expect(screen.getByRole('combobox', { name: /secrets and variables/i })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Google roles' })).not.toBeInTheDocument();
-    unmount();
-
-    const { bodies } = answerSave();
-    renderAuthedPage(<BuilderPage />, {
-      props: projectProps({
-        steps: [makeStep({ id: 1, name: 'Draft spec', position: 1 })],
         googleRoles: [buildGoogleRolePicker({ id: 51, name: 'reports' })],
       }),
     });
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Google roles' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Cloud roles' }));
+    expect(await screen.findByText('Google Cloud')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('option', { name: 'prod-diagnose (123456789012)' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Cloud roles' }));
     await userEvent.click(
       await screen.findByRole('option', { name: 'reports (reports-agent@acme-flow.iam.gserviceaccount.com)' }),
     );
     const aggregate = await save(bodies);
 
+    expect(aggregate.steps[0].awsOidcRoleIds).toEqual([31]);
     expect(aggregate.steps[0].googleRoleIds).toEqual([51]);
   });
 
@@ -1014,45 +998,39 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(screen.getByPlaceholderText('Select tools…')).toBeDisabled();
   });
 
-  it('offers no base AWS roles when the project has none', async () => {
-    renderAuthedPage(<BuilderPage />, { props: projectProps({ workflow: makeWorkflow(), awsOidcRoles: [] }) });
+  it('offers no base cloud roles when the project has none', async () => {
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({ workflow: makeWorkflow(), awsOidcRoles: [], googleRoles: [] }),
+    });
 
     await userEvent.click(screen.getByRole('button', { name: /Base Resources/ }));
 
     expect(await screen.findByRole('combobox', { name: 'Tools' })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'AWS roles' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Cloud roles' })).not.toBeInTheDocument();
   });
 
   // "Inherit all" never attaches a role, so the role picker stays usable while it is on.
-  it('a base AWS role is sent in base_aws_oidc_role_ids on Save, with "inherit all" on', async () => {
+  it('base cloud roles are sent in base_aws_oidc_role_ids and base_google_role_ids on Save, with "inherit all" on', async () => {
     const workflow = makeWorkflow({ inheritAllProjectResources: true });
     const { bodies } = answerSave(workflow);
     renderAuthedPage(<BuilderPage />, {
-      props: projectProps({ workflow, awsOidcRoles: [buildAwsOidcRolePicker({ id: 31, name: 'prod-diagnose' })] }),
+      props: projectProps({
+        workflow,
+        awsOidcRoles: [buildAwsOidcRolePicker({ id: 31, name: 'prod-diagnose' })],
+        googleRoles: [buildGoogleRolePicker({ id: 51, name: 'reports' })],
+      }),
     });
 
     await userEvent.click(screen.getByRole('button', { name: /Base Resources/ }));
-    await userEvent.click(await screen.findByRole('combobox', { name: 'AWS roles' }));
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Cloud roles' }));
     await userEvent.click(await screen.findByRole('option', { name: 'prod-diagnose (123456789012)' }));
-    const aggregate = await save(bodies);
-
-    expect(aggregate.config.base_aws_oidc_role_ids).toEqual([31]);
-  });
-
-  it('a base Google role is sent in base_google_role_ids on Save, with "inherit all" on', async () => {
-    const workflow = makeWorkflow({ inheritAllProjectResources: true });
-    const { bodies } = answerSave(workflow);
-    renderAuthedPage(<BuilderPage />, {
-      props: projectProps({ workflow, googleRoles: [buildGoogleRolePicker({ id: 51, name: 'reports' })] }),
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /Base Resources/ }));
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Google roles' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Cloud roles' }));
     await userEvent.click(
       await screen.findByRole('option', { name: 'reports (reports-agent@acme-flow.iam.gserviceaccount.com)' }),
     );
     const aggregate = await save(bodies);
 
+    expect(aggregate.config.base_aws_oidc_role_ids).toEqual([31]);
     expect(aggregate.config.base_google_role_ids).toEqual([51]);
   });
 

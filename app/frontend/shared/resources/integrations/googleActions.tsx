@@ -3,17 +3,12 @@ import { Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 
 import {
-  companyProjectGoogleRolePath,
-  companyProjectGoogleRolesPath,
-  connectCompanyProjectGooglePath,
-  disconnectCompanyProjectGooglePath,
-  verifyCompanyProjectGoogleRolePath,
+  companyProjectCloudAccessGoogleRolePath,
+  companyProjectCloudAccessGoogleRolesPath,
+  verifyCompanyProjectCloudAccessGoogleRolePath,
 } from 'shared/routes';
 
-import { issuerHostPath } from './awsOidcTrustPolicy';
 import { requestJson } from './requestJson';
-
-export const GOOGLE_NAME = 'Google Workspace & Cloud';
 
 export const SCOPE_PREFIX = 'https://www.googleapis.com/auth/';
 
@@ -53,11 +48,6 @@ export interface GoogleConnection {
   activity: GoogleActivity[];
 }
 
-export interface GoogleProps {
-  canManage?: boolean;
-  connection?: GoogleConnection | null;
-}
-
 /** The verify endpoint renders GoogleAccess::Verifier::Result as it is, so its keys stay snake_case. */
 export interface GoogleVerifyResult {
   ok: boolean;
@@ -77,30 +67,6 @@ export interface GoogleRoleInput {
   tokenLifetimeSeconds: number;
 }
 
-export const connectGoogle = (projectId: number, onConnected?: () => void) =>
-  router.post(connectCompanyProjectGooglePath(projectId), {}, { preserveScroll: true, onSuccess: onConnected });
-
-export const confirmGoogleDisconnect = (projectId: number) =>
-  modals.openConfirmModal({
-    title: `Disconnect ${GOOGLE_NAME}`,
-    children: (
-      <Text size="sm">
-        Google refuses every token from this project until you reconnect, so steps that use these roles fail. The roles
-        stay here, and the pool, provider and bindings stay in Google Cloud.
-      </Text>
-    ),
-    labels: { confirm: 'Disconnect', cancel: 'Cancel' },
-    confirmProps: { color: 'red' },
-    onConfirm: () => router.delete(disconnectCompanyProjectGooglePath(projectId), { preserveScroll: true }),
-  });
-
-const roleCount = (count: number) => `${count} ${count === 1 ? 'role' : 'roles'}`;
-
-export const googleSummary = (connection: GoogleConnection) =>
-  connection.status === 'active'
-    ? `${issuerHostPath(connection.issuerUrl)} · ${roleCount(connection.roles.length)}`
-    : `Disconnected: Google refuses its tokens · ${roleCount(connection.roles.length)}`;
-
 const roleBody = (role: GoogleRoleInput) => ({
   google_role: {
     name: role.name.trim(),
@@ -119,8 +85,8 @@ export const saveGoogleRole = (
 ) => {
   const options = { preserveScroll: true, ...callbacks };
   return roleId == null
-    ? router.post(companyProjectGoogleRolesPath(projectId), roleBody(role), options)
-    : router.patch(companyProjectGoogleRolePath(projectId, roleId), roleBody(role), options);
+    ? router.post(companyProjectCloudAccessGoogleRolesPath(projectId), roleBody(role), options)
+    : router.patch(companyProjectCloudAccessGoogleRolePath(projectId, roleId), roleBody(role), options);
 };
 
 export const confirmGoogleRoleDelete = (projectId: number, role: GoogleRole) =>
@@ -134,12 +100,13 @@ export const confirmGoogleRoleDelete = (projectId: number, role: GoogleRole) =>
     ),
     labels: { confirm: 'Delete', cancel: 'Cancel' },
     confirmProps: { color: 'red' },
-    onConfirm: () => router.delete(companyProjectGoogleRolePath(projectId, role.id), { preserveScroll: true }),
+    onConfirm: () =>
+      router.delete(companyProjectCloudAccessGoogleRolePath(projectId, role.id), { preserveScroll: true }),
   });
 
 export const verifyGoogleRole = (projectId: number, roleId: number) =>
   requestJson(
-    verifyCompanyProjectGoogleRolePath(projectId, roleId),
+    verifyCompanyProjectCloudAccessGoogleRolePath(projectId, roleId),
     { method: 'POST' },
     'Flow could not verify the role',
   ) as Promise<GoogleVerifyResult>;

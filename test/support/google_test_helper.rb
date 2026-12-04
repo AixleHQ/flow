@@ -7,7 +7,7 @@ module GoogleTestHelper
     company = create(:company)
     user = create(:user, :admin, company: company)
     project = create(:project, company: company, owner: user)
-    integration = create(:integration, :google, company: company, project: project)
+    integration = create(:integration, :cloud_access, company: company, project: project)
     role = create(:google_role, integration: integration, name: role_name)
     workflow = create(:workflow, scope: project)
     step = create(:step, workflow: workflow, google_role_ids: attach ? [ role.id ] : [])
