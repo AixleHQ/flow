@@ -14,6 +14,7 @@ import {
 import { IconCheck, IconCopy } from '@tabler/icons-react';
 import { useState } from 'react';
 
+import { HINT_BELOW } from './formHints';
 import type { GoogleConnection } from './googleActions';
 import {
   isPoolOrProviderId,
@@ -88,6 +89,7 @@ export function GoogleSetupPanel({ projectId, connection }: Props) {
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <TextInput
             label="Project number"
+            inputWrapperOrder={HINT_BELOW}
             description="The Google Cloud project that holds the pool and the service account."
             placeholder="123456789012"
             value={projectNumber}
@@ -96,6 +98,7 @@ export function GoogleSetupPanel({ projectId, connection }: Props) {
           />
           <TextInput
             label="Service account email"
+            inputWrapperOrder={HINT_BELOW}
             placeholder="reports-agent@acme.iam.gserviceaccount.com"
             value={serviceAccountEmail}
             onChange={(e) => setServiceAccountEmail(e.currentTarget.value)}
@@ -107,6 +110,7 @@ export function GoogleSetupPanel({ projectId, connection }: Props) {
           />
           <TextInput
             label="Pool ID"
+            inputWrapperOrder={HINT_BELOW}
             value={poolId}
             onChange={(e) => setPoolId(e.currentTarget.value)}
             error={
@@ -115,6 +119,7 @@ export function GoogleSetupPanel({ projectId, connection }: Props) {
           />
           <TextInput
             label="Provider ID"
+            inputWrapperOrder={HINT_BELOW}
             value={providerId}
             onChange={(e) => setProviderId(e.currentTarget.value)}
             error={
