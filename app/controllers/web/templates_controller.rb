@@ -9,6 +9,7 @@ class Web::TemplatesController < Web::ApplicationController
 
   skip_before_action :enforce_onboarding
   skip_before_action :redirect_super_admin_to_admin_panel
+  before_action :allow_search_indexing, only: %i[index show]
 
   def index
     templates = CatalogTemplate.listed.order(install_count: :desc, name: :asc)
