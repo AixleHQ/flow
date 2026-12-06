@@ -81,14 +81,11 @@ class PageTest < ActiveSupport::TestCase
     end
   end
 
-  test "the app port and suspend-after are bounded" do
-    @page.app_port = 80
+  test "suspend-after is bounded" do
     @page.suspend_after_minutes = 5
     assert_not @page.valid?
-    assert @page.errors.key?(:app_port)
     assert @page.errors.key?(:suspend_after_minutes)
 
-    @page.app_port = 3000
     @page.suspend_after_minutes = 60
     assert @page.valid?, @page.errors.full_messages.to_sentence
   end

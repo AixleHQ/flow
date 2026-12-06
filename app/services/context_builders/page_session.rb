@@ -5,9 +5,11 @@ module ContextBuilders
   # writes the messages, the canvas rules, then the instructions of the step its setup
   # comes from and the page's brief.
   class PageSession < Base
-    # A page agent has no board tool unless the page's task access allows one, so the
-    # description is given whole up to a limit far past a workflow step's inline one.
+    # A page agent has no board tool unless its setup step has one, so the description
+    # is given whole up to a limit far past a workflow step's inline one.
     DESCRIPTION_LIMIT = 20_000
+    TASK_TOOLS = { "board_get_task" => "read it", "board_get_comments" => "read its comments",
+                   "board_add_comment" => "comment on it" }.freeze
 
     def applicable?
       session.page_agent? && page.present?
@@ -19,7 +21,7 @@ module ContextBuilders
         (section(tag: "page_step_instructions", priority: :important, position_hint: :top, content: step_instructions) if setup_instructions.present?),
         (section(tag: "page_brief", priority: :important, position_hint: :top, content: brief) if page.brief.present?),
         (section(tag: "page_task", priority: :important, position_hint: :top, content: task_context) if page.board_task),
-        (section(tag: "page_live_app", priority: :important, content: live_app) if page.app_port.present?)
+        section(tag: "page_live_app", priority: :important, content: live_app)
       ].compact
     end
 
@@ -102,12 +104,15 @@ module ContextBuilders
       <<~MD
         # The page's live app
 
-        The page has an App tab that shows port #{page.app_port} of this container to
-        everyone with the password. Serve what your instructions call the app on that
-        port, bound to `0.0.0.0` (a server on `127.0.0.1` is unreachable), in the
-        background so your terminal stays free, then tell visitors to open the App tab.
-        A tab already open keeps what it loaded: after you restart the server, tell them
-        to press Reload app. The tab works only while this session runs.
+        When your instructions call for a web app (a tool's UI, a preview of what you
+        build), the page can show it in an App tab, to everyone with the password. Serve
+        it on port #{::Pages::AppTarget::PORT} of this container, bound to `0.0.0.0` (a server on
+        `127.0.0.1` is unreachable), in the background so your terminal stays free. Then
+        open the tab: `page_reply` with `app: true`, telling visitors to open it. Pass
+        `app: false` when you stop serving. A tab already open keeps what it loaded:
+        after you restart the server, tell them to press Reload app. A suspension stops
+        your server and leaves the tab open: when you wake, serve the app again. The tab
+        closes when this session ends.
       MD
     end
 
@@ -134,11 +139,12 @@ module ContextBuilders
     end
 
     def task_tools(task)
-      return "Its comments are not given to you, and you have no board tools." if page.task_access_none?
+      names = session.available_tools.map(&:name)
+      given = TASK_TOOLS.select { |name, _| names.include?(name) }
+      return "Its comments are not given to you, and you have no board tools." if given.empty?
 
-      comment = page.task_access_comment? ? " and post comments on it with `board_add_comment`" : ""
-      "You may read task ##{task.number}, its comments included, with `board_get_task` and " \
-        "`board_get_comments`#{comment}. No other task."
+      uses = given.map { |name, use| "#{use} with `#{name}`" }
+      "You may #{uses.to_sentence} on task ##{task.number}. No other task."
     end
   end
 end

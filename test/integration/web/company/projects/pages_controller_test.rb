@@ -100,10 +100,10 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     @page.update!(chat_enabled: true, current_session: session)
 
     patch company_project_page_path(@project, @page),
-          params: { title: "Launch plan v2", task_access: "comment", app_port: "3000", state: "off" }
+          params: { title: "Launch plan v2", suspend_after_minutes: "60", state: "off" }
 
     @page.reload
-    assert_equal [ "Launch plan v2", "comment", 3000, "off" ], [ @page.title, @page.task_access, @page.app_port, @page.state ]
+    assert_equal [ "Launch plan v2", 60, "off" ], [ @page.title, @page.suspend_after_minutes, @page.state ]
     assert_nil @page.current_session
     assert_equal "finished", session.reload.state
   end
@@ -114,9 +114,9 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     patch company_project_page_path(@project, @page), params: { state: "enabled" }
     assert_equal [ "enabled", 0 ], [ @page.reload.state, @page.session_failures ]
 
-    patch company_project_page_path(@project, @page), params: { app_port: "80" }
-    assert_match(/App port/, flash[:alert])
-    assert_nil @page.reload.app_port
+    patch company_project_page_path(@project, @page), params: { suspend_after_minutes: "5" }
+    assert_match(/Suspend after/, flash[:alert])
+    assert_nil @page.reload.suspend_after_minutes
   end
 
   test "the password is shown, regenerated and set only as JSON" do

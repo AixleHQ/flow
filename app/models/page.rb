@@ -35,14 +35,12 @@ class Page < ApplicationRecord
   has_many :session_pages, dependent: :delete_all
 
   enumerize :state, in: %i[enabled paused off], default: :enabled, predicates: true, scope: true
-  enumerize :task_access, in: %i[none read comment], default: :none, predicates: { prefix: true }
   enumerize :chat_enabled_via, in: %i[person step]
 
   validates :title, presence: true, length: { maximum: 200 }
   validates :public_id, presence: true, uniqueness: true, format: { with: PUBLIC_ID_FORMAT }
   validates :encrypted_password, presence: true
   validates :brief, length: { maximum: 4_000 }
-  validates :app_port, numericality: { only_integer: true, in: 1024..65_535 }, allow_nil: true
   validates :suspend_after_minutes, numericality: { only_integer: true, in: 15..1_380 }, allow_nil: true
   validates :expires_at, presence: true
   validate :setup_step_belongs_to_project

@@ -91,8 +91,14 @@ starts again.
 
 A page a run made from a board task belongs to that task, and its page agent
 starts with the task's title, description, column and assignee, the way a
-workflow step does. What more it may do with the task is the page's **Task
-access**: nothing more, read its comments, or read them and comment.
+workflow step does. The board tools its step has reach that task and no other:
+`board_get_task` and `board_get_comments` read it, `board_add_comment` comments
+on it. A step without them leaves the agent with the task's text only.
+
+A page agent can also show a web app it serves, such as a review tool's UI or a
+preview of what it builds, in the page's **App** tab. It serves the app on port
+7700 of its container and opens the tab itself; the tab closes when the session
+ends.
 
 ## Reviews
 

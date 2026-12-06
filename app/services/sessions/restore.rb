@@ -32,7 +32,7 @@ module Sessions
         [ param, kept.map(&:id) ]
       end
 
-      metadata = session.metadata.to_h.slice("aixle_builder", "page_id", "page_app_port")
+      metadata = session.metadata.to_h.slice("aixle_builder", "page_id")
       metadata[METADATA_KEY] = { "notes" => notes } if notes.any?
       {
         mode: "interactive", requested_model: session.requested_model, reasoning_effort: session.reasoning_effort,

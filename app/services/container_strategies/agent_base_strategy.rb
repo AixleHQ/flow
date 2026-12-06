@@ -234,16 +234,14 @@ module ContainerStrategies
 
     def build_exposed_ports
       ports = { "7681/tcp" => {}, "4040/tcp" => {}, "4041/tcp" => {}, "8443/tcp" => {}, "7682/tcp" => {} }
-      app_port = page_app_port
-      ports["#{app_port}/tcp"] = {} if app_port
+      ports["#{Pages::AppTarget::PORT}/tcp"] = {} if page_agent_session?
       ports
     end
 
-    # A page agent's live app (docs/design/interactive-pages.md §6.5): the one port its
-    # page names, reachable only through the `pages` proxy.
-    def page_app_port
-      port = TerminalSession.find_by(id: input[:session_id])&.metadata.to_h["page_app_port"].to_i
-      port.between?(1024, 65_535) ? port : nil
+    # A page agent's live app (docs/design/interactive-pages.md §6.5), reachable only
+    # through the `pages` proxy.
+    def page_agent_session?
+      TerminalSession.find_by(id: input[:session_id])&.page_agent? || false
     end
 
     protected

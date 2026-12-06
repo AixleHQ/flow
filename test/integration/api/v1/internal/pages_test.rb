@@ -148,12 +148,12 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     assert_empty review.submissions
   end
 
-  test "the app target exists only for a page with an app port and a running agent" do
+  test "the app target exists only for a page whose agent opened the App tab, while that agent runs" do
     get app_target_api_v1_internal_page_path(@page.public_id), headers: auth
     assert_response :not_found
 
     chat_on!
-    @page.update!(app_port: 3000)
+    @page.update!(app_open: true)
     get app_target_api_v1_internal_page_path(@page.public_id), headers: auth
     assert_response :conflict
   end

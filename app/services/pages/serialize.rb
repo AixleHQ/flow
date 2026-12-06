@@ -18,7 +18,7 @@ module Pages
         status: page.chat_status,
         waiting: page.waiting_count,
         review: open_review(page),
-        app: page.app_port.present? && page.chat_enabled?,
+        app: page.app_open? && page.chat_enabled?,
         app_available: Pages::AppTarget.available?(page)
       }
     end

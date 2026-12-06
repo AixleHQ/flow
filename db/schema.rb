@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_123608) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_143521) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1554,8 +1554,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_123608) do
     t.string "chat_enabled_via"
     t.bigint "setup_step_id"
     t.text "brief"
-    t.string "task_access", default: "none", null: false
-    t.integer "app_port"
     t.integer "suspend_after_minutes"
     t.bigint "owner_id"
     t.bigint "created_by_id"
@@ -1573,6 +1571,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_123608) do
     t.string "taken_down_reason"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "app_open", default: false, null: false
     t.index ["author_session_id"], name: "index_pages_on_author_session_id"
     t.index ["author_step_run_id"], name: "index_pages_on_author_step_run_id"
     t.index ["board_task_id"], name: "index_pages_on_board_task_id"

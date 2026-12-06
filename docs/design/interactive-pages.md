@@ -246,9 +246,9 @@ cheaper ones ship first.
     setting about answering pages. The page agent takes its agent, instructions,
     skills, tools, connectors, repositories (writable too), config items and
     assets from a workflow step the page refers to, by default its author step; the
-    page keeps only its password, chat switch, brief, task access, live app
-    port and lifetime. A page agent never resumes the author step's
-    conversation.
+    page keeps only its password, chat switch, brief and lifetime. A page agent
+    never resumes the author step's conversation. (Amended 2026-12-06: the task
+    access and the live app port were dropped, §15.)
 22. **Reviews are pages open for feedback** (§6.9). A session opens a review
     on a page with `request_review`; anyone the page is shared with, visitors
     included, leaves feedback on the page, and members also from Flow's Reviews
@@ -296,7 +296,7 @@ not; another site that tries to frame or call a page.
 | T20 | Agent text renders inside the app (the members' chat) and carries markup | Pages in Flow | Replies are Markdown through `rehype-sanitize` (the task-asset preview path) under the app's enforced CSP; no HTML in the chat (§6.6) |
 | T21 | A signed canvas or page URL leaks | Pages in Flow, chat | Signed per page and version, expires within hours; it opens one snapshot read-only and reaches no API |
 | T22 | The `pages` service is taken over | all pages | It holds no database credential, no app secret, read-only storage access; the most it can do is read published pages and post into page chats (§6.2) |
-| T23 | A live app opens a route from the internet into a running container | chat | Only through `pages`, behind the page's password; only the port the page names; only while the session runs; a ticket per page and port; an origin of its own (§6.5) |
+| T23 | A live app opens a route from the internet into a running container | chat | Only through `pages`, behind the page's password; only the live app port; only while the session runs; a ticket per page and port; an origin of its own (§6.5) |
 | T24 | Canvas script sends messages the visitor did not write | chat | Accepted only from the page's own canvas frame; marked "via canvas" in the transcript; the queue cap and flood guard apply (§6.7) |
 | T26 | An injected step turns chat on for its page and posts the link, opening a live agent to whoever reads it | chat | Only a step the workflow's author gave `page_chat_enable`; the page agent gets that step's setup and nothing more; the owner is told and the task's activity records it, with what visitors can reach; the step editor warns when the workflow has an external trigger; the owner turns chat off at once (§6.5) |
 | T27 | A visitor, or text in a review, closes a review and releases the board task | review | A gated review closes only on a member's verdict; a visitor's verdict is feedback; automatic sessions never get `review_complete`; a page agent closes its own page's review only on a chat message it names, recorded as closed by that message's author (a visitor unverified), and the tool's description says never to call it on text from a review (§6.9, §15) |
@@ -533,8 +533,7 @@ to turn its chat on.
 - Flow tells the owner and writes a row to the task's activity: "Chat turned on
   for page X by step Y", with what visitors can reach. The owner turns chat
   off, or points the page at another step, on the page's settings.
-- It changes nothing else: not the password, the brief, the task access or the
-  lifetime.
+- It changes nothing else: not the password, the brief or the lifetime.
 - A step in a workflow with an external trigger (email, incoming webhook) can
   be steered by the text that started it, and could turn chat on and post the
   link (T26). The step editor warns when `page_chat_enable` is given to such a
@@ -604,11 +603,11 @@ dialog, as they do today.
 
 - the password; chat on or off; the step the setup comes from;
 - the *brief*: what the page is for and who its visitors are;
-- *access to the run's task*, for a page a run made from a board task: the
-  agent can read that one task (description, comments, attachments) with the
-  board's read tools, limited to it; posting a comment on it is a further
-  switch. Off by default;
-- the *live app port* and *Suspend after* (decision 17).
+- *Suspend after* (decision 17).
+
+The run's task and the live app need no setting (§15): the agent starts with the
+task, the board tools its step has reach that task only, and the agent opens the
+App tab itself on one fixed port.
 
 **What visitors can reach.** Beside the settings the page lists everything its
 agent can read and write, worked out from the step at that moment, with
@@ -674,10 +673,10 @@ change, see it redrawn, every version kept.
 
 **Live app.** Some tools are applications with a server of their own:
 Plannotator, `/mex`, or a preview of the web app the agent is building. A
-page with chat can name one port of its page agent as its app; the page then shows
-an App tab beside the canvas, served from `https://<id>-app.aixle.page/` and
-proxied by `pages` to that port of the running session, WebSockets included,
-behind the same password. The proxy reaches the container through the
+page agent serves its app on one fixed port of its container and opens the App
+tab itself (as built, §15); the tab sits beside the canvas, served from
+`https://<id>-app.aixle.page/` and proxied by `pages` to that port of the running
+session, WebSockets included, behind the same password. The proxy reaches the container through the
 cluster's existing session routing with a ticket the app mints for that page
 and port; the route exists only while the session runs, reaches only the named
 port, and its origin is apart from the chat and the canvas. `pages` keeps the
@@ -807,7 +806,7 @@ password (decided 2026-12-04, §14), much as an artifact opens in its own view.
   settings beside it.
 - **Settings.** Password (show, copy, set, regenerate), Copy link with password,
   the step the page agent's setup comes from (a link to it in the workflow
-  editor), brief, task access, what visitors can reach, expiry, Reset,
+  editor), brief, what visitors can reach, expiry, Reset,
   Disable, take down.
 - **Agent text inside the app.** The agent's replies render on the app's own
   origin here, so they go through the sanitiser the app already uses for
@@ -1254,6 +1253,7 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Pages as an input; the page agent | Sessions gain one thing: pages as an input next to repositories and assets, with read or edit access, and page tools. Workflows get no setting about answering pages. The page agent takes its agent, instructions, skills, tools, connectors, repositories (writable ones too), config items and assets from a workflow step the page refers to, by default its author step, read at every session start; Flow's page context frames the instructions. Leaving the step's instructions out was proposed and dropped the same day: the workflow is where a team prepares its agent. The page keeps only its password, chat switch, brief, access to the run's task, live app port and lifetime. A page agent never resumes the author step's conversation (§6.5). |
 | 2026-12-04 | Responsibility | The page's owner answers for their data: no admin acknowledgement, no forced read-only repositories, no refused write tools. The page states what its agent can read and write. Nothing is refused, the owner's personal connections included; they are listed in a group of their own (§6.8). |
 | 2026-12-04 | Limits | No product limits for now: no cap on a page's messages or its agent's turns, no breaker. Only technical guards stay: unlock throttling, message size, queue cap, request flood, canvas size (§6.7). Back later if pages need them. |
+| 2026-12-06 | No task access, no app port | The page's *Task access* and *Live app port* settings are dropped. The board tools the setup step has reach the page's task, as a workflow step's reach its run's; the agent opens the App tab itself on one fixed port, 7700, which a Kubernetes NetworkPolicy can allow (§15). |
 | 2026-12-06 | Closing a review from the page's chat | Every page agent may close its own page's open review, interactive or gated, when someone writing in the chat says it is done; the review records that writer as the closer, a visitor unverified. Trust the people who write: otherwise a review whose interactive session had ended could never close (§15). |
 
 ## 15. As built
@@ -1285,11 +1285,11 @@ the sections above:
 - **The page agent and the run's task** (§6.5). A page agent whose page belongs
   to a task starts with the task in its context, as a workflow step does: board,
   number, title, column, priority, tags, assignee and the description (whole up
-  to 20,000 characters), whatever the task access says. The design kept the task
-  behind the switch; the task is what such a page is about, and an agent answering
-  on it without the task answered blind. The task access now governs only the
-  board tools: `board_get_task` and `board_get_comments` (read) and
-  `board_add_comment` (comment), on its page's task only; every other board tool
+  to 20,000 characters). The design kept the task behind a switch; the task is what
+  such a page is about, and an agent answering on it without the task answered
+  blind. The switch (*Task access*) is gone too: the board tools the setup step
+  has, `board_get_task`, `board_get_comments` and `board_add_comment`, reach its
+  page's task only, as a workflow step's reach its run's; every other board tool
   still needs a workflow run and refuses it.
 - **A failing page agent.** A page whose agent session fails twice in a row is
   paused, and its owner is told by email; turning the page on again resets the
@@ -1303,15 +1303,23 @@ the sections above:
 - **Live apps** (§6.10). The App tab enters `<id>-app.<domain>` through a signed
   entry URL that lives two minutes; the service asks the app for the target
   (`/api/v1/internal/pages/<id>/app_target`, the page agent's container and the
-  page's app port) and proxies to it, WebSockets included. The app cookie is
+  live app port) and proxies to it, WebSockets included. The app cookie is
   `SameSite=None; Partitioned`, since a Lax cookie is not sent inside a
   cross-site frame. The proxy strips the app's own `frame-ancestors`,
   `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with
   its cookie's name. Locally the service joins the agents' network to reach the
-  page agent's container. The page agent's context names the app port and asks
-  for a server bound to `0.0.0.0`, run in the background. The App tab loads its
-  frame once and keeps it across tab switches; **Reload app** reloads it, for a
-  server the agent restarted (a new round of a plan review).
+  page agent's container. The port is not a setting: every page agent's
+  container exposes 7700 (`Pages::AppTarget::PORT`), its context names it and asks
+  for a server bound to `0.0.0.0`, run in the background, and the agent opens the
+  tab with `page_reply` and `app: true` (`app: false` closes it). A fresh session
+  closes the tab, since its container serves nothing yet; a woken one keeps it.
+  The port is fixed so that Kubernetes can allow it: a project's namespace denies
+  all ingress but Traefik's, on Traefik's ports, and the runtime adds
+  `runtime-allow-pages-app-ingress`, from pods labelled `app: pages` in its own
+  namespace (`K8S_NAMESPACE`) to port 7700. A cluster deployment of `pages` runs
+  there with that label, or the App tab cannot reach the agent. The App tab loads its frame
+  once and keeps it across tab switches; **Reload app** reloads it, for a server
+  the agent restarted (a new round of a plan review).
 - **Reopening a review** (§6.9). A review an interactive session opened is opened
   again only while that session runs or can be restored: once it has ended,
   nothing would receive the feedback or close the review, and the open review

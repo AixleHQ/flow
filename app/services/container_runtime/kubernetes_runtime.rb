@@ -1617,6 +1617,7 @@ module ContainerRuntime
         build_traefik_ingress_network_policy(namespace),
         build_traefik_ingress_network_policy(namespace, name: "runtime-allow-traefik-view-ingress", ports: [ VIEW_PORT ]),
         build_traefik_ingress_network_policy(namespace, name: "runtime-allow-traefik-upload-ingress", ports: [ UPLOAD_PORT ]),
+        build_pages_app_ingress_network_policy(namespace),
         build_dns_egress_network_policy(namespace),
         build_aixle_service_egress_network_policy(namespace),
         build_public_internet_egress_network_policy(namespace)
@@ -1715,6 +1716,34 @@ module ContainerRuntime
                 { protocol: "UDP", port: 53 },
                 { protocol: "TCP", port: 53 }
               ]
+            }
+          ]
+        }
+      )
+    end
+
+    # `pages` proxies a page's App tab straight to its page agent's pod, on the one live
+    # app port (docs/design/interactive-pages.md §15).
+    def build_pages_app_ingress_network_policy(namespace)
+      Kubeclient::Resource.new(
+        apiVersion: "networking.k8s.io/v1",
+        kind: "NetworkPolicy",
+        metadata: {
+          name: "runtime-allow-pages-app-ingress",
+          namespace: namespace
+        },
+        spec: {
+          podSelector: {},
+          policyTypes: [ "Ingress" ],
+          ingress: [
+            {
+              from: [
+                {
+                  namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name" => runtime_namespace } },
+                  podSelector: { matchLabels: { "app" => "pages" } }
+                }
+              ],
+              ports: [ { protocol: "TCP", port: Pages::AppTarget::PORT } ]
             }
           ]
         }

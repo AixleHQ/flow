@@ -2,7 +2,8 @@
 
 module InternalTools
   # The page agent's answer to the messages it was given (docs/design/interactive-pages.md
-  # §6.5): Markdown for the chat and, with `canvas`, the content folder as the next version.
+  # §6.5): Markdown for the chat and, with `canvas`, the content folder as the next version;
+  # `app` opens or closes the page's App tab.
   class PageReply < Base
     tool do
       display_name "Reply on Page"
@@ -16,6 +17,9 @@ module InternalTools
       always_load
       param :text, type: :string, required: true, description: "Your reply, in Markdown."
       param :canvas, type: :boolean, description: "Publish the content folder as the next version with this reply."
+      param :app, type: :boolean,
+                  description: "true opens the page's App tab on the app you serve on port #{Pages::AppTarget::PORT}; " \
+                               "false closes it. Leave it out to keep the tab as it is."
     end
 
     def execute
@@ -28,8 +32,10 @@ module InternalTools
       return error("The reply is too long (at most #{PageMessage::REPLY_MAX_BYTES / 1024} KB)") if text.bytesize > PageMessage::REPLY_MAX_BYTES
 
       version = publish_canvas(page) if ActiveModel::Type::Boolean.new.cast(params[:canvas])
-      message = record_reply(page, text, version)
+      app = ActiveModel::Type::Boolean.new.cast(params[:app]) unless params[:app].nil?
+      message = record_reply(page, text, version, app)
       Pages::Events.message(message)
+      Pages::Events.state(page) if page.saved_change_to_app_open?
       Pages::DeliveryJob.kick("messages", page.id)
       success({ n: message.n, version: version&.number }.compact.to_json)
     rescue Pages::Snapshot::Failed, Pages::Bundle::Invalid => e
@@ -43,10 +49,10 @@ module InternalTools
                             source: "reply", session: session)
     end
 
-    def record_reply(page, text, version)
+    def record_reply(page, text, version, app)
       page.with_lock do
         page.messages.where(state: "delivered").update_all(state: "answered")
-        page.update!(session_failures: 0)
+        page.update!({ session_failures: 0, app_open: app }.compact)
         page.messages.create!(n: page.next_message_number!, role: "agent", author_name: "Agent", body: text,
                               via: "page", state: "answered", canvas_version: version&.number,
                               conversation: page.conversation_number)

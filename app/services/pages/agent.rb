@@ -41,7 +41,7 @@ module Pages
         record_failure! if current&.failed?
         requeue_unanswered
         fresh = current&.suspended? && Sessions::Suspension.restorable?(current) ? wake(current) : start
-        @page.update!(current_session: fresh)
+        @page.update!(current_session: fresh, app_open: @page.app_open? && fresh.restored_from_session_id.present?)
       ensure
         Rails.cache.delete(start_claim_key)
       end
@@ -61,7 +61,7 @@ module Pages
     def stop
       session = @page.current_session
       Sessions::Lifecycle.finish(session) if session&.active?
-      @page.update!(current_session: nil)
+      @page.update!(current_session: nil, app_open: false)
       Pages::Events.status(@page)
     rescue TerminalSession::InvalidStateError, AASM::InvalidTransition => e
       Rails.logger.warn("[Pages::Agent] page=#{@page.id} could not stop session=#{session&.id}: #{e.message}")
@@ -119,7 +119,7 @@ module Pages
         agent_type: setup.runtime, configured_agent: setup.configured_agent,
         params: setup.params.merge(
           mode: "interactive", requested_model: setup.model, reasoning_effort: setup.reasoning_effort,
-          metadata: { "page_id" => @page.id, "page_app_port" => @page.app_port }.compact
+          metadata: { "page_id" => @page.id }
         )
       )
       raise Refused, session.errors.full_messages.to_sentence.presence || "The page agent could not start" unless session.persisted?

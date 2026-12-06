@@ -153,6 +153,18 @@ module InternalTools
       assert_equal [ 2, "reply" ], [ page.messages.find_by!(role: "agent").canvas_version, page.reload.latest.source ]
     end
 
+    test "page_reply opens the App tab and closes it again, and leaves it be when app is not given" do
+      page = create(:page, :published, project: @project, chat_enabled: true)
+      agent = page_agent_session(page)
+
+      payload(call(PageReply, session: agent, text: "Plannotator is open in the App tab", app: true))
+      assert page.reload.app_open?
+      payload(call(PageReply, session: agent, text: "Revised"))
+      assert page.reload.app_open?
+      payload(call(PageReply, session: agent, text: "Approved", app: false))
+      assert_not page.reload.app_open?
+    end
+
     test "page_reply refuses a session that is no page's agent, a page no longer live, and a bad reply" do
       page = create(:page, :published, project: @project, chat_enabled: true)
       agent = page_agent_session(page)

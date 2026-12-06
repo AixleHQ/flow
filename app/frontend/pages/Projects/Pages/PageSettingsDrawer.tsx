@@ -8,7 +8,6 @@ import {
   Group,
   NumberInput,
   PasswordInput,
-  SegmentedControl,
   Select,
   Stack,
   Switch,
@@ -59,18 +58,10 @@ const REACH_GROUPS: [keyof PageReach, string][] = [
   ['pages', 'Pages'],
 ];
 
-const TASK_ACCESS = [
-  { value: 'none', label: 'None' },
-  { value: 'read', label: 'Read' },
-  { value: 'comment', label: 'Read and comment' },
-];
-
 interface SettingsForm {
   title: string;
   brief: string;
   setupStepId: string | null;
-  taskAccess: string;
-  appPort: number | string;
   suspendAfterMinutes: number | string;
 }
 
@@ -78,8 +69,6 @@ const formFrom = (page: Page): SettingsForm => ({
   title: page.title,
   brief: page.brief ?? '',
   setupStepId: page.setupStepId ? String(page.setupStepId) : null,
-  taskAccess: page.taskAccess,
-  appPort: page.appPort ?? '',
   suspendAfterMinutes: page.suspendAfterMinutes ?? '',
 });
 
@@ -272,8 +261,6 @@ export function PageSettingsDrawer({
         title: form.title.trim(),
         brief: form.brief.trim(),
         setup_step_id: form.setupStepId ? Number(form.setupStepId) : '',
-        task_access: form.taskAccess,
-        app_port: form.appPort === '' ? '' : Number(form.appPort),
         suspend_after_minutes: form.suspendAfterMinutes === '' ? '' : Number(form.suspendAfterMinutes),
       },
       { ...visit, onFinish: () => setSaving(false) },
@@ -336,34 +323,6 @@ export function PageSettingsDrawer({
               Open {page.setupStepName ?? 'the step'} in the workflow editor
             </Anchor>
           )}
-          <Stack gap={4}>
-            <Text size="sm" fw={500}>
-              Task access
-            </Text>
-            <Text size="xs" c="dimmed">
-              {page.boardTaskNumber
-                ? `The agent starts with task #${page.boardTaskNumber}'s title and description. Read adds its comments; Read and comment lets it post one.`
-                : 'Only for a page a run made from a board task.'}
-            </Text>
-            <SegmentedControl
-              aria-label="Task access"
-              data={TASK_ACCESS}
-              value={form.taskAccess}
-              onChange={(value) => set('taskAccess', value)}
-              disabled={!canManage || !page.boardTaskNumber}
-            />
-          </Stack>
-          <NumberInput
-            label="Live app port"
-            description="A port of the page agent's container shown in an App tab beside the canvas"
-            placeholder="No app"
-            min={1024}
-            max={65535}
-            allowDecimal={false}
-            value={form.appPort}
-            disabled={!canManage}
-            onChange={(value) => set('appPort', value)}
-          />
           <NumberInput
             label="Suspend after (minutes)"
             description="From the session's start or its last wake, 15 to 1380. Empty means 23 hours."

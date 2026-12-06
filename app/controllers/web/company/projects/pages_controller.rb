@@ -51,8 +51,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def update
-    attrs = params.permit(:title, :brief, :task_access, :app_port, :suspend_after_minutes, :state).to_h
-    attrs["app_port"] = attrs["app_port"].presence&.to_i if attrs.key?("app_port")
+    attrs = params.permit(:title, :brief, :suspend_after_minutes, :state).to_h
     attrs["suspend_after_minutes"] = attrs["suspend_after_minutes"].presence&.to_i if attrs.key?("suspend_after_minutes")
     attrs["setup_step"] = project_step(params[:setup_step_id]) if params.key?(:setup_step_id)
     attrs["chat_enabled"] = false if attrs.key?("setup_step") && attrs["setup_step"].nil?

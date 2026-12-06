@@ -27,7 +27,7 @@ module InternalTools
 
     def execute
       if session&.page_agent?
-        task, refusal = page_agent_task(:read)
+        task, refusal = page_agent_task
         return error(refusal) unless task
       else
         require_workflow_context!

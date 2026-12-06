@@ -13,8 +13,6 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   state: 'enabled',
   chatEnabled: true,
   brief: 'A pricing page for the sales team to discuss with clients',
-  taskAccess: 'none',
-  appPort: null,
   suspendAfterMinutes: null,
   latestVersion: 2,
   conversationNumber: 1,

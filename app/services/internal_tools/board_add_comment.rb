@@ -37,7 +37,7 @@ module InternalTools
 
     def execute
       if session&.page_agent?
-        task, refusal = page_agent_task(:comment)
+        task, refusal = page_agent_task
         return error(refusal) unless task
 
         board = task.board

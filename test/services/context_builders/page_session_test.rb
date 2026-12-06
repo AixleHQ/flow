@@ -31,7 +31,7 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
     assert_not built.key?("page_task")
   end
 
-  test "gives the agent its page's task, as a workflow step gets its run's, whatever the task access" do
+  test "gives the agent its page's task, as a workflow step gets its run's, with or without board tools" do
     @task.update!(title: "Fix login", description: "Users are logged out after 5 minutes.")
     @page.update!(board_task: @task)
 
@@ -42,13 +42,13 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
     assert_includes content, "no board tools"
   end
 
-  test "tells the agent which board tools reach the task, by the page's task access" do
-    @page.update!(board_task: @task, task_access: "comment")
+  test "tells the agent which board tools reach the task: those its step gives it" do
+    @page.update!(board_task: @task)
+    @session.tools << Tool.shadow_rows_for_names(%w[board_get_comments board_add_comment])
 
-    content = sections["page_task"].content
-
-    assert_includes content, "`board_get_comments`"
-    assert_includes content, "board_add_comment"
+    assert_includes sections["page_task"].content,
+                    "You may read its comments with `board_get_comments` and comment on it with `board_add_comment` " \
+                    "on task ##{@task.number}. No other task."
   end
 
   test "cuts a description longer than the limit and says so" do
@@ -58,13 +58,11 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
     assert_includes sections["page_task"].content, "(The description is cut here; it goes on.)"
   end
 
-  test "tells the agent which port its page's App tab shows, only when the page names one" do
-    assert_not sections.key?("page_live_app")
-
-    @page.update!(app_port: 7700)
-
+  test "tells the agent the port its App tab shows and how to open it" do
     content = sections["page_live_app"].content
-    assert_includes content, "port 7700"
+
+    assert_includes content, "port #{Pages::AppTarget::PORT}"
     assert_includes content, "0.0.0.0"
+    assert_includes content, "`app: true`"
   end
 end

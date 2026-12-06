@@ -79,7 +79,7 @@ module Api
         end
 
         def app_target
-          return head :not_found unless @page.app_port.present? && @page.chat_enabled?
+          return head :not_found unless @page.app_open? && @page.chat_enabled?
 
           target = Pages::AppTarget.for(@page)
           return head :conflict unless target

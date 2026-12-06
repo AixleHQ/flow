@@ -48,10 +48,11 @@ module Pages
       assert_nil @page.reload.current_session
     end
 
-    test "the first message starts an interactive agent session run as the owner, with the page to edit" do
+    test "the first message starts an interactive agent session run as the owner, with the page to edit and the App tab closed" do
       mock_temporal_start
       create(:agent_credential, user: @owner, company: @company, agent_type: "claude_code")
       stale = create(:page_message, :delivered, page: @page)
+      @page.update!(app_open: true)
 
       session = Agent.ensure_running(@page)
 
@@ -60,6 +61,7 @@ module Pages
       assert_equal @page.id, session.page_agent_page_id
       assert_equal({ @page.id => "edit" }, session.session_pages.pluck(:page_id, :access).to_h)
       assert_equal session, @page.reload.current_session
+      assert_not @page.app_open?, "a new container serves nothing until the agent opens the App tab again"
       assert_equal "queued", stale.reload.state
 
       assert_no_difference -> { TerminalSession.count } do
@@ -84,14 +86,26 @@ module Pages
       assert_nil @page.current_session
     end
 
-    test "stop finishes the agent's session and forgets it" do
+    test "a suspended agent wakes as the session that continues it, and its App tab stays open" do
+      suspended = agent_session(:suspended)
+      woken = agent_session(:running, restored_from_session: suspended)
+      @page.update!(current_session: suspended, app_open: true)
+      Sessions::Suspension.stubs(:restorable?).with(suspended).returns(true)
+      SessionService.expects(:restore).with(session: suspended, user: @owner).returns(woken)
+
+      assert_equal woken, Agent.ensure_running(@page)
+      assert @page.reload.app_open?
+    end
+
+    test "stop finishes the agent's session, forgets it and closes the App tab" do
       session = agent_session(:running, container_id: "container-1")
-      @page.update!(current_session: session)
+      @page.update!(current_session: session, app_open: true)
 
       Agent.stop(@page)
 
       assert_equal "finished", session.reload.state
       assert_nil @page.reload.current_session
+      assert_not @page.app_open?
     end
 
     test "reset starts a clean conversation: what was waiting counts as answered and failures are forgotten" do

@@ -3,8 +3,8 @@
 # A page as the Pages section and the page screen show it. Never the password: the
 # settings ask for it on demand (Projects::PagesController#password).
 class PageResource < ApplicationResource
-  attributes :id, :public_id, :title, :state, :chat_enabled, :brief, :task_access, :app_port,
-             :suspend_after_minutes, :latest_version, :conversation_number, :setup_step_id
+  attributes :id, :public_id, :title, :state, :chat_enabled, :brief, :suspend_after_minutes, :latest_version,
+             :conversation_number, :setup_step_id
 
   typelize :string
   attribute :url, &:url
