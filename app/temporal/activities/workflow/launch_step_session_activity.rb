@@ -6,6 +6,7 @@ module Activities
       def execute(input)
         step_run = StepRun.find(input["step_run_id"])
         session = SessionService.create_for_workflow_step(step_run: step_run)
+        announce_decision(step_run) if awaits_decision?(step_run)
 
         { "terminal_session_id" => session.id, "step_run_id" => step_run.id }
       rescue AgentCredential::PreflightError => e
@@ -22,6 +23,23 @@ module Activities
         # The run was cancelled, or its company stopped, before this step launched;
         # a retry finds the same thing.
         raise TemporalExceptions.non_retryable(e, benign: true)
+      end
+
+      private
+
+      # The same rule as PrepareStepListActivity and WorkflowExecutionWorkflow#auto_advance?: a
+      # step that does not advance on its own waits for its owner to approve, skip or retry.
+      def awaits_decision?(step_run)
+        run = step_run.workflow_run
+        return false if run.non_interactive?
+        return true if run.interactive?
+
+        override = (run.step_overrides || {})[step_run.step_id.to_s] || {}
+        !(override.key?("auto_run") ? override["auto_run"] : step_run.step.allow_non_interactive)
+      end
+
+      def announce_decision(step_run)
+        Notifications.publish("step.awaiting_decision", subject: step_run, project: step_run.workflow_run.project)
       end
     end
   end

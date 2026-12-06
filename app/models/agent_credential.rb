@@ -52,6 +52,7 @@ class AgentCredential < ApplicationRecord
   before_save :sync_expires_at, if: :will_save_change_to_encrypted_config_data?
   before_save :retire_replaced_refresh_tokens, if: :will_save_change_to_encrypted_config_data?
   after_commit :fan_out_rotation, on: %i[create update], if: :rotation_to_fan_out?
+  after_update_commit :resolve_login_notice, if: -> { saved_change_to_status? && active? }
 
   broadcasts_to :user
 
@@ -616,10 +617,15 @@ class AgentCredential < ApplicationRecord
     return if user&.email.blank?
 
     AgentCredentialMailer.refresh_failed(self).deliver_later
+    Notifications.publish("agent_credential.needs_login", subject: self, company: company)
   rescue StandardError => e
     # A credential that cannot be renewed is already the problem; failing to post the
     # letter about it must not also fail the sweep that discovered it.
     Rails.logger.warn("[AgentCredential] refresh-failure notice not sent for #{id}: #{e.message}")
+  end
+
+  def resolve_login_notice
+    Notifications.resolve("agent_credential.needs_login", subject: self, resolution: "reconnected")
   end
 
   # The default is per membership, so a credential can only ever become the

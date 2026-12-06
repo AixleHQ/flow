@@ -735,7 +735,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
 
   test "cancel_workflow_run delegates to WorkflowService.cancel" do
     run = @workflow.runs.create!(project: @project, user: @user, state: "running")
-    WorkflowService.expects(:cancel).with(run: run)
+    WorkflowService.expects(:cancel).with(run: run, by: @user)
 
     body = call_tool("cancel_workflow_run", { project_id: @project.id, run_id: run.id })
     assert_not error?(body)
@@ -748,10 +748,10 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     # (state IN pending/running/waiting_input, newest) resolves to it on the reloaded
     # run the tool looks up — no stubbing of the class under test needed (R5/R6).
 
-    WorkflowService.expects(:approve_step).with(step_run: sr)
+    WorkflowService.expects(:approve_step).with(step_run: sr, by: @user)
     assert_not error?(call_tool("approve_step_run", { project_id: @project.id, run_id: run.id }))
 
-    WorkflowService.expects(:skip_step).with(step_run: sr, reason: "n/a")
+    WorkflowService.expects(:skip_step).with(step_run: sr, reason: "n/a", by: @user)
     assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))
   end
 

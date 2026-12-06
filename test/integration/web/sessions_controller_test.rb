@@ -64,6 +64,15 @@ class Web::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
+  test "create signs in when the address carries stray spaces" do
+    post login_path, params: {
+      user: { email: "  #{@user.email} ", password: AuthHelper::TEST_PASSWORD }
+    }
+
+    assert_response :redirect
+    assert_equal @user, UserSession.live.sole.user
+  end
+
   # A refusal stays on the step the password was typed on. Redirecting to /login
   # would land on the ADDRESS step and make the person retype what they had
   # already given.

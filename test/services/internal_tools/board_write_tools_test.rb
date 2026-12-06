@@ -3,6 +3,8 @@
 require "test_helper"
 
 class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @company = create(:company)
     @user = create(:user, company: @company)
@@ -338,6 +340,21 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
 
     assert_equal 0, result[:exit_code]
     assert_equal @user.id, TaskComment.last.author_id
+  end
+
+  test "an agent's comment and assignment reach the people on the task, the session's user included" do
+    @task.update!(assignee: assignee_on_card)
+
+    perform_enqueued_jobs(only: Notifications::FanOutJob) do
+      InternalTools::BoardAddComment.new(params: { task_id: @task.id, body: "Ready for review" }, session: @session).execute
+      InternalTools::BoardUpdateTask.new(params: { task_id: @task.id, assignee_id: @user.id }, session: @session).execute
+    end
+
+    comment = Notification.find_by!(user: assignee_on_card, kind: "task.commented")
+    assert_equal "Claude Code (agent) commented on #1 Test task",
+                 comment.kind_definition.title(comment).pluck(:text).join.sub(/#\d+/, "#1")
+    assigned = Notification.find_by!(user: @user, kind: "task.assigned")
+    assert_match(/\AClaude Code assigned you /, assigned.kind_definition.title(assigned).pluck(:text).join)
   end
 
   test "board_add_comment answers with an error when the session has no user" do

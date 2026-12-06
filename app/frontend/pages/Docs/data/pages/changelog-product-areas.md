@@ -38,6 +38,7 @@ they name a flow users would recognize.
 | **Companies & projects** | Workspaces, switching between companies, creating and listing projects |
 | **Sign-in & onboarding** | Login, invitations, first-run setup: role, language, connecting an agent |
 | **Profile** | Personal agent credentials (connecting a runtime account), personal usage, personal access so Aixle can be used from an external agent |
+| **Inbox** | The **Inbox** item at the top of the sidebar: one person's notifications from every workspace (runs, tasks, teams, logins, join requests), what still needs their action, and the switches for what they are notified about (**Profile → Notifications**) |
 
 ### Project — Work
 
@@ -142,6 +143,7 @@ Every area above is documented in one chapter of the
 | Companies & projects | 20. The company workspace |
 | Sign-in & onboarding | 2. Your first session |
 | Profile | 2. Your first session |
+| Inbox | 21. Inbox & notifications |
 | Overview | 4. Overview |
 | Tasks | 5. Tasks — the board |
 | Workflows | 6. Workflows |

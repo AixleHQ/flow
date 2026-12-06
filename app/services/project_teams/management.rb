@@ -49,7 +49,12 @@ module ProjectTeams
         end
       end
       notify_added(team, added)
-      removed.each { |user| TeamMailer.removed(user, team, @actor).deliver_later unless user == @actor }
+      removed.each do |user|
+        next if user == @actor
+
+        TeamMailer.removed(user, team, @actor).deliver_later
+        self.class.announce(team, user, "removed", actor: @actor)
+      end
       team
     end
 
@@ -97,9 +102,17 @@ module ProjectTeams
       if user.exclude_from_teams?
         notify_owners_of_opt_out(user, removed.map(&:project_team))
       else
-        removed.each { |membership| TeamMailer.removed(user, membership.project_team, nil, reason: reason).deliver_later }
+        removed.each do |membership|
+          TeamMailer.removed(user, membership.project_team, nil, reason: reason).deliver_later
+          announce(membership.project_team, user, "removed", reason: reason)
+        end
       end
       removed.map(&:project_team)
+    end
+
+    def self.announce(team, user, change, actor: nil, reason: nil)
+      Notifications.publish("team.membership_changed", subject: team, project: team.project, actor: actor,
+                                                       user_id: user.id, change: change, reason: reason)
     end
 
     def self.notify_owners_of_opt_out(user, teams)
@@ -149,7 +162,12 @@ module ProjectTeams
     end
 
     def notify_added(team, users)
-      users.each { |user| TeamMailer.added(user, team, @actor).deliver_later unless user == @actor }
+      users.each do |user|
+        next if user == @actor
+
+        TeamMailer.added(user, team, @actor).deliver_later
+        self.class.announce(team, user, "added", actor: @actor)
+      end
     end
 
     def audit!(team, action, changes)

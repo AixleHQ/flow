@@ -8,6 +8,7 @@ class BoardTask < ApplicationRecord
   belongs_to :board_column
   belongs_to :assignee, class_name: "User", optional: true
   belongs_to :assignee_team, class_name: "ProjectTeam", optional: true, inverse_of: :assigned_tasks
+  belongs_to :created_by, class_name: "User", optional: true
   belongs_to :parent_task, class_name: "BoardTask", optional: true
   has_many :child_tasks, class_name: "BoardTask", foreign_key: :parent_task_id, dependent: :nullify
   has_many :task_comments, dependent: :destroy

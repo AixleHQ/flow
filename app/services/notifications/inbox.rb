@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+module Notifications
+  # What a person's Inbox shows. An item stays stored when its reader leaves a company or loses a
+  # project, but it is not shown: visibility is checked on every read, like every other page.
+  module Inbox
+    TABS = %w[all unread needs_action].freeze
+    COUNT_CAP = 99
+
+    module_function
+
+    def visible(user)
+      mine = Notification.active.where(user_id: user.id, kind: Registry.keys,
+                                       company_id: user.company_memberships.active.select(:company_id))
+      mine.where(project_id: nil).or(mine.where(project_id: Project.for_user(user).select(:id)))
+    end
+
+    def filtered(user, tab: "all", company_id: nil, project_id: nil)
+      scope = visible(user)
+      scope = scope.unread if tab == "unread"
+      scope = scope.open_actions if tab == "needs_action"
+      scope = scope.where(company_id: company_id) if company_id.present?
+      scope = scope.where(project_id: project_id) if project_id.present?
+      scope.recent_first
+    end
+
+    # Capped: the sidebar shows "99+" past it, and a capped count never scans a long backlog.
+    def unread_count(user)
+      visible(user).unread.limit(COUNT_CAP + 1).count
+    end
+
+    def needs_action_count(user)
+      visible(user).open_actions.limit(COUNT_CAP + 1).count
+    end
+
+    def mark_all_read(user, company_id: nil, project_id: nil)
+      now = Time.current
+      changed = filtered(user, company_id: company_id, project_id: project_id).unread.unscope(:order)
+                                                                             .update_all(read_at: now, updated_at: now)
+      Notifications.broadcast([ user.id ]) if changed.positive?
+      changed
+    end
+
+    # The companies and projects the filters offer: the ones the person can see items from.
+    def filter_options(user)
+      scope = visible(user).unscope(:order)
+      company_ids = scope.distinct.pluck(:company_id)
+      project_ids = scope.where.not(project_id: nil).distinct.pluck(:project_id)
+      {
+        companies: Company.where(id: company_ids).order(:name).map { |c| { id: c.id, name: c.name } },
+        projects: Project.where(id: project_ids).order(:name).map { |p| { id: p.id, name: p.name, company_id: p.company_id } }
+      }
+    end
+  end
+end

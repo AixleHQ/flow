@@ -544,6 +544,14 @@ scope module: :web, defaults: { format: :html } do
     end
     # Apps connected to the personal MCP through OAuth (MCPAuthGrant).
     resources :mcp_apps, only: :destroy
+    resource :notifications, only: %i[show update] do
+      post :reset, on: :member
+    end
+    resources :notification_mutes, only: %i[create destroy], param: :project_id
+  end
+  # The person's Inbox, across every company they belong to (docs/design/notifications.md).
+  resources :notifications, only: %i[index show update] do
+    post :mark_all_read, on: :collection
   end
   get "mcp-oauth/authorize", to: "mcp_authorizations#new", as: :mcp_oauth_authorize
   post "mcp-oauth/authorize", to: "mcp_authorizations#create"

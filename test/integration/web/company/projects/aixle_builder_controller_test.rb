@@ -91,7 +91,9 @@ class Web::Company::Projects::AixleBuilderControllerTest < ActionDispatch::Integ
     # null store, so the suite counts them; in production they come from Redis.
     # 25 -> 26 with project overrides: the flag snapshot reads them in a third
     # SELECT, once per request.
-    assert_operator query_count, :<=, 26, "Expected bounded content query count, got #{query_count}"
+    # 26 -> 27 with the Inbox: the shared `inbox` prop counts unread notifications in one
+    # query, once per request.
+    assert_operator query_count, :<=, 27, "Expected bounded content query count, got #{query_count}"
   end
 
   # ── start ─────────────────────────────────────────

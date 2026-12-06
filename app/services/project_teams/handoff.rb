@@ -32,6 +32,9 @@ module ProjectTeams
         run.update!(user: pick.user, failure_reason: nil, failed_agent_credential_id: nil)
         audit!(run, previous, pick.user, step_run)
       end
+      Notifications.publish("run.handed_off", subject: run, project: run.project,
+                                              previous_user_id: previous&.id, new_user_id: pick.user.id,
+                                              reason: "after #{STOPS.fetch(step_run&.error_category.to_s, 'a stop')}")
       true
     end
 
