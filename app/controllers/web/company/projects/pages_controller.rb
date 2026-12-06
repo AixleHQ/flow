@@ -21,6 +21,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def show
+    read_notifications_about(@page.open_review)
     version = selected_version
     render inertia: "Projects/Pages/PageScreen", props: {
       page: PageResource.new(@page).to_h,
@@ -206,7 +207,8 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
 
     setup = Pages::AgentSetup.for(@page).params
     {
-      tools: Tool.where(id: setup[:tool_ids]).order(:name).pluck(:name),
+      # Every page agent can also close its page's review (`review_complete`, by injection).
+      tools: (Tool.where(id: setup[:tool_ids]).pluck(:name) + %w[review_complete]).uniq.sort,
       skills: Skill.where(id: setup[:skill_ids]).order(:name).pluck(:name),
       mcp_servers: MCPServer.where(id: setup[:mcp_server_ids]).order(:name).pluck(:name),
       repositories: Repository.where(id: setup[:repository_ids]).order(:full_name).pluck(:full_name),

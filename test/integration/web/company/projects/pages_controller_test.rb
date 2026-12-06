@@ -54,6 +54,18 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_not_includes response.body, @page.password
   end
 
+  test "show reads what the Inbox said about the page's open review, and says visitors can have it closed" do
+    review = create(:page_review, :gated, page: @page)
+    item = create(:notification, user: @user, company: @company, project: @project, kind: "review.requested",
+                                 subject: review, params: { "review_id" => review.id, "page_title" => "Launch plan" })
+    @page.update!(setup_step: @step)
+
+    get company_project_page_path(@project, @page)
+
+    assert_not item.reload.unread?
+    assert_inertia_props { |props| assert_includes props[:reach][:tools], "review_complete" }
+  end
+
   test "a page of another project is not found" do
     get company_project_page_path(@project, create(:page, :published))
 
