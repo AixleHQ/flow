@@ -68,6 +68,30 @@ class Chat::TeamsProviderTest < ActiveSupport::TestCase
     assert_equal "@Aixle Flow deploy", normalized(activity)[:data]["text"]
   end
 
+  test "a link Teams shows by its page's title keeps its address" do
+    listing = "https://rentals.example.com/listing/42?ref=chat&amp;nights=3"
+    html = %(<p><span itemtype="http://schema.skype.com/Mention" itemid="0">Aixle Flow</span>&nbsp;price ) +
+           %(<a href="#{listing}" title="#{listing}">Beach House | Sleeps 8 - Rentals</a> next to ) +
+           %(<a href="https://example.org/plain">https://example.org/plain</a>, ask <a href="mailto:ana@example.com">ana@example.com</a></p>)
+    activity = teams_activity(text: "price Beach House | Sleeps 8 - Rentals next to https://example.org/plain, ask ana@example.com",
+                              attachments: [ { "contentType" => "text/html", "content" => html } ])
+
+    data = normalized(activity)[:data]
+
+    with_address = "price Beach House | Sleeps 8 - Rentals (https://rentals.example.com/listing/42?ref=chat&nights=3) " \
+                   "next to https://example.org/plain, ask ana@example.com"
+    assert_equal with_address, data["text"]
+    assert_equal "<at>Aixle Flow</at> #{with_address}", data["raw_text"]
+  end
+
+  test "a link whose title is not in the text is added at its end" do
+    activity = teams_activity(text: "price this one", attachments: [
+      { "contentType" => "text/html", "content" => '<p>price <a href="https://rentals.example.com/7">this one</a> <a href="https://rentals.example.com/8">Lake Cabin</a></p>' }
+    ])
+
+    assert_equal "price this one (https://rentals.example.com/7)\nhttps://rentals.example.com/8", normalized(activity)[:data]["text"]
+  end
+
   test "chats have no threads; a 1:1 file's link travels apart from what describes it" do
     activity = teams_activity(conversation_type: "personal", mention: false, attachments: [
       { "contentType" => "application/vnd.microsoft.teams.file.download.info", "name" => "brief.pdf",

@@ -3,8 +3,8 @@
 module Web
   module Company
     module Projects
-      # The roles of a project's AWS OIDC integration: the same people who may connect it.
-      class AwsOidcRolesPolicy < Web::Company::Projects::AwsOidcPolicy
+      # The roles of a project's Cloud access integration: the same people who may connect it.
+      class AwsOidcRolesPolicy < Web::Company::Projects::CloudAccessPolicy
         def create? = manage?
         def update? = manage?
         def destroy? = manage?

@@ -35,6 +35,8 @@ export interface SessionCardData {
   errorMessage: string | null;
   skipReason: string | null;
   steps: SessionCardStep[];
+  /** Why a queued session waits for a worker and where it stands, in words; where we host only. */
+  waiting?: string | null;
 }
 
 const STEP_STATE_LABELS: Record<string, string> = {
@@ -134,6 +136,7 @@ export function SessionCard({
         {data.totalTokens > 0 && <span className={classes.num}>{formatTokens(data.totalTokens)} tokens</span>}
         {data.costCents > 0 && <span className={classes.num}>{formatCost(data.costCents)}</span>}
         <span className={`${classes.num} ${classes.dim}`}>{duration}</span>
+        {data.waiting && <span className={classes.num}>{data.waiting}</span>}
       </div>
 
       {!open && data.excerpt && <p className={classes.excerpt}>{data.excerpt}</p>}

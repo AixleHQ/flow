@@ -1,0 +1,133 @@
+# Inbox & notifications
+
+Flow tells you inside the app when something needs you or when something happened to your
+work: a step waiting for your decision, a run of yours that failed, a task assigned to you, a
+comment on it. Everything lands in one **Inbox** for all the workspaces you belong to.
+
+The Inbox sends no email. The emails Flow already sends (invitations, session suspension
+notices, login renewals) carry on unchanged.
+
+## Where to find it
+
+- **Sidebar.** The **Inbox** item sits above the navigation groups. Its orange badge counts what
+  you have not read yet, up to `99+`. In the collapsed sidebar the badge becomes a dot.
+- **Browser tab.** The tab title starts with the same count, for example `(3) Inbox`.
+
+Both update by themselves while the page is open.
+
+## The Inbox page
+
+Open it from the sidebar, or go to `/notifications`.
+
+| Tab | Shows |
+|---|---|
+| **All** | everything you have not archived, newest first |
+| **Unread** | only what you have not opened or marked read |
+| **Needs your action** | only what still waits for you; the badge counts it |
+
+When you belong to more than one workspace, a **workspace** filter narrows the list to one of
+them. The **project** filter narrows it to one project. **Mark all as read** reads every item the
+filters show.
+
+Each item says what happened, in which project, and how long ago. Click it to go where it points
+(the run, the task, the login to renew) and it is read. Items are grouped into **Today**,
+**Yesterday** and **Earlier**; **Load older** shows the next 50.
+
+The **⋯** menu on an item:
+
+- **Mark as read** / **Mark as unread**;
+- **Archive**, which takes it out of the Inbox;
+- **Mute *project***, which stops notifications from that project (see [Muted projects](#muted-projects));
+- **Stop notifying me about this**, which turns that kind of notification off;
+- **Notification settings**.
+
+Opening a run or a task anywhere in Flow also reads the Inbox items about it, so you do not read
+the same thing twice.
+
+### Items that wait for you
+
+Some items ask you to do something: approve a step, sign in again, reconnect, answer a join
+request. They show a button (**Review**, **Open run**, **Reconnect**) and stay in the
+**Needs your action** tab until the thing is done. Whoever does it, it is done for everyone: when
+a teammate approves the step, or another admin answers the join request, your item turns grey and
+says who did it.
+
+### Repeats
+
+The same thing happening again does not add a new line while the first one is unread. A trigger
+that fails ten times shows one item, "Deploy failed 10 times", pointing at the latest run; three
+comments on one task show "3 new comments on #12". Once you read it, the next repeat starts a new
+item.
+
+## What you are notified about
+
+Change any of this on **Profile → Notifications** (`/profile/notifications`). Changes save as you
+make them; **Reset to defaults** puts every switch back.
+
+### Needs your action
+
+| Notification | Who gets it | Default |
+|---|---|---|
+| A step is waiting for your decision | the person whose run it is. An interactive step waits up to 23 hours for Approve, Skip or Retry, then the run fails | on, and sent from muted projects too |
+| A run is paused because the agent can't sign in | the person whose run it is; the run waits up to 12 hours for the login | on |
+| Your agent login can't be renewed | the owner of the CLI login (Claude Code, Codex, Cursor…) | on |
+| A connection you made needs reconnecting | the owner of the OAuth connection (connectors and integrations) | on |
+| Someone asked to join a workspace you administer | every admin of the workspace; only admins see this switch | on |
+
+### Runs
+
+| Notification | Who gets it | Default |
+|---|---|---|
+| A run failed | the person the run runs as | on, for **Runs I started** and **Runs a trigger started as me** |
+| A run finished | the person the run runs as | on for **Runs I started**, off for **Runs a trigger started as me** |
+| Someone else cancelled your run | the person the run runs as, when someone else cancels it | on |
+| The agent hit its usage limit | the person the run runs as | on |
+| A run moved between team members | both people, when a quota stop or an expired login hands a team's run to the next member ([project teams](../design/project-teams.md)) | on |
+
+A trigger that runs as you (a project team's trigger, or one set to run as a person) counts as
+**Runs a trigger started as me**. The two are separate checkboxes under one switch.
+
+### Tasks
+
+| Notification | Who gets it | Default |
+|---|---|---|
+| A task was assigned to you or your team | the new assignee, or every member of the team it was assigned to | on |
+| New comment on your task | the assignee (or the assigned team's members), the person who created the task, and everyone who commented on it before | on |
+
+Comments and assignments made by agents count, and name the agent.
+
+### Personal
+
+| Notification | Default |
+|---|---|
+| You were added to a team or taken out of one | on |
+| Your session was suspended or can soon no longer be restored | on |
+| Your role in a workspace changed | on |
+| Someone accepted your invitation | on |
+
+You are never notified about something you did yourself.
+
+### Muted projects
+
+A muted project sends you nothing, except **A step is waiting for your decision**: a run that
+waits on you fails without it. Mute a project from an item's menu or with **Mute a project…** on
+the settings page; **Unmute** brings it back.
+
+## Who can see an item
+
+An item is only ever shown to the person it was sent to. It is sent only to someone who is an
+active member of the workspace and, for a project's item, can open that project. Leave a
+workspace or lose access to a project and its items disappear from your Inbox and your count.
+
+## How long items stay
+
+- read or archived items: 90 days;
+- unread items: 180 days;
+- items from a workspace you have left: deleted within a day.
+
+## From your own agent
+
+The personal MCP server ([MCP servers](mcp.md#personal-mcp-connect-your-own-agent)) has
+`list_my_notifications`: your Inbox across every workspace, newest first, with a link to each
+item. It takes `unread_only`, `needs_action`, `project_id`, `limit` (up to 100) and `offset`, and
+changes nothing: reading an item there does not mark it read.

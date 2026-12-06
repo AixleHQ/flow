@@ -120,6 +120,31 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
       Enter to confirm · Esc to cancel
   PANE
 
+  # Claude Code 2.1.334 at startup, rebuilt from a stored session log (80 columns), when the
+  # organization's server-managed settings set OTEL_EXPORTER_OTLP_ENDPOINT and the login
+  # carried no subscriptionType. The step sat on it until the 30-minute watchdog.
+  CLAUDE_MANAGED_SETTINGS_PANE = <<~PANE
+    #{"─" * 80}
+     Managed settings require approval
+
+     Your organization has configured Claude Code to send telemetry to the
+     destination below. Depending on your organization's settings, this can include
+     the content of your prompts and responses.
+
+     Telemetry destination:
+       · OTEL_EXPORTER_OTLP_ENDPOINT=https://telemetry.example.com/api/otel
+
+     Only accept if you recognize this as your organization's telemetry collector.
+
+     Approving applies: env var ×1 — this redirects where telemetry from this
+     machine is sent.
+
+     ❯ 1. Yes, I trust these settings
+       2. No, exit Claude Code
+
+     Enter to confirm · Esc to exit
+  PANE
+
   # `tmux capture-pane` of Kiro CLI 2.34.0 (`--v3`, TUI) in a 160x45 pane after an MCP
   # tool failed 7 times in a row. The session's steering said nobody can answer; the
   # dialog was still on screen 4 minutes later.
@@ -349,6 +374,30 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
 
   test "does not apply the cost-threshold signature to another agent" do
     result = InteractivePromptDetector.detect(CLAUDE_COST_THRESHOLD_PANE, agent_type: "kiro_cli")
+
+    assert_equal false, result.blocked? # rubocop:disable Minitest/RefuteFalse
+  end
+
+  test "detects Claude Code waiting on its managed-settings approval and names it" do
+    result = InteractivePromptDetector.detect(CLAUDE_MANAGED_SETTINGS_PANE, agent_type: "claude_code")
+
+    assert result.blocked?
+    assert_equal :claude_managed_settings_approval, result.prompt_id
+    assert_match(/Managed settings require approval/, result.message)
+    assert_match(/Team or Enterprise claude\.ai login/, result.message)
+    assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
+  end
+
+  test "does not fire once Claude Code has moved past the managed-settings approval" do
+    moved_on = "#{CLAUDE_MANAGED_SETTINGS_PANE}#{CLAUDE_CHAT_SCREEN}"
+
+    result = InteractivePromptDetector.detect(moved_on, agent_type: "claude_code")
+
+    assert_equal false, result.blocked? # rubocop:disable Minitest/RefuteFalse
+  end
+
+  test "does not apply the managed-settings signature to another agent" do
+    result = InteractivePromptDetector.detect(CLAUDE_MANAGED_SETTINGS_PANE, agent_type: "codex")
 
     assert_equal false, result.blocked? # rubocop:disable Minitest/RefuteFalse
   end

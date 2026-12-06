@@ -178,6 +178,8 @@ choose **Chat message**, then:
   there instead.
 
 The pattern is matched against the message without the mention, ignoring case.
+A link that Teams shows as its page's title reaches the workflow as the title
+followed by its address in brackets, and the pattern sees it that way too.
 
 ### Asking what is available: help
 

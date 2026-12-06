@@ -8,6 +8,7 @@ class BoardTask < ApplicationRecord
   belongs_to :board_column
   belongs_to :assignee, class_name: "User", optional: true
   belongs_to :assignee_team, class_name: "ProjectTeam", optional: true, inverse_of: :assigned_tasks
+  belongs_to :created_by, class_name: "User", optional: true
   belongs_to :parent_task, class_name: "BoardTask", optional: true
   has_many :child_tasks, class_name: "BoardTask", foreign_key: :parent_task_id, dependent: :nullify
   has_many :task_comments, dependent: :destroy
@@ -39,6 +40,7 @@ class BoardTask < ApplicationRecord
   before_create :assign_number
   after_commit :touch_board
   after_commit :broadcast_task_updates
+  after_update_commit :reorder_waiting_sessions, if: :moves_waiting_sessions?
 
   # How many tasks one board column loads at a time — the size of the first page
   # the board page ships in its props, and of every page the column then pulls in
@@ -108,6 +110,19 @@ class BoardTask < ApplicationRecord
   end
 
   private
+
+  # Under furthest along or task priority first, the task's place decides
+  # where its waiting sessions stand in the project's queue.
+  def moves_waiting_sessions?
+    saved_change_to_board_column_id? || saved_change_to_position? || saved_change_to_priority?
+  end
+
+  def reorder_waiting_sessions
+    return unless Deployment.saas?
+
+    project = board.project
+    SessionAdmissionKey.recompute!(project) if project.queue_order.in?(%w[furthest_along task_priority])
+  end
 
   def touch_board
     BoardRefresh.request(board)

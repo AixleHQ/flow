@@ -31,8 +31,12 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
 
   private
 
+  # Where we host, anyone who may change the project's settings sets the order
+  # its own sessions get its workers in.
   def project_params
-    params.require(:project).permit(:name, :description, :preferred_artifacts_language, :state, :interactive_pages_enabled)
+    permitted = %i[name description preferred_artifacts_language state interactive_pages_enabled]
+    permitted << :queue_order if Deployment.saas?
+    params.require(:project).permit(*permitted)
   end
 
   def settings_policy
@@ -46,25 +50,24 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   # Returns the errors to report, empty when there was nothing to refuse. The
   # single-word key survives prop camelization unchanged, which a
   # `session_concurrency_limit` would not.
+  #
+  # One number is both the project's guarantee and its cap, as it was before
+  # the two were separate. The page sends it outside SaaS, and a page loaded
+  # before a deploy sends it everywhere. Where we host, a company admin sets the
+  # two apart on the company's Workers page.
   def apply_concurrency_limit
-    return { concurrency: Web::Company::SettingsController::TRIAL_REFUSAL } if Billing::Trial.workers_fixed?(current_company)
-    return { concurrency: "Only a company admin can change the session limit" } unless settings_policy.manage_concurrency?
+    refusal = limit_refusal
+    return { concurrency: refusal } if refusal
 
-    requested = params[:concurrency].to_s.strip
+    requested = params[:concurrency].to_s.strip.presence
+    errors = ProjectWorkerSettings.new(current_project).save_limits(guaranteed: requested, max: requested)
+    errors.empty? ? {} : { concurrency: errors.values.join(", ") }
+  end
 
-    # Cleared field means "no reservation of my own" — the project falls back to
-    # the deployment default and stops holding part of its company's budget.
-    if requested.empty?
-      concurrency_limit_record&.destroy
-      return {}
-    end
+  def limit_refusal
+    return Web::Company::SettingsController::TRIAL_REFUSAL if Billing::Trial.workers_fixed?(current_company)
 
-    record = concurrency_limit_record ||
-             SessionConcurrencyLimit.new(scope_type: "Project", scope_id: current_project.id)
-    record.max_sessions = requested
-    return {} if record.save
-
-    { concurrency: record.errors[:max_sessions].to_sentence.presence || record.errors.full_messages.to_sentence }
+    "Only a company admin can change the session limit" unless settings_policy.manage_concurrency?
   end
 
   def concurrency_props
@@ -75,11 +78,25 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
 
     {
       max_sessions: concurrency_limit_record&.max_sessions,
+      guaranteed_sessions: concurrency_limit_record&.guaranteed_sessions,
+      set_before_split: concurrency_limit_record&.set_before_split || false,
+      # Where we host, a project's guarantee and its cap are set apart, with its
+      # priority, on the company's Workers page.
+      split: Deployment.saas?,
+      worker_priority: current_project.worker_priority,
+      queue_order: current_project.queue_order,
+      can_set_queue_order: settings_policy.update?,
+      overdue_minutes: SessionAdmissionPolicy.max_wait.in_minutes.to_i,
       default: SessionAdmissionPolicy.scope_default("Project"),
+      # What a project with no cap of its own runs at most.
+      default_cap: SessionAdmissionPolicy.default_project_cap(current_project.company_id),
       company_limit: budget.company_limit,
       # What this project could be raised to right now. Nil means no limit.
       available: headroom,
       allocations: budget.breakdown,
+      reservations_paused: budget.paused?,
+      reserved_by_all: budget.reserved_by_all,
+      effective_limit: budget.effective_limit,
       trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company)),
       can_manage: settings_policy.manage_concurrency?
     }

@@ -7,7 +7,6 @@ module Admin
   class SessionAdmissionsController < Admin::ApplicationController
     def show
       @scope_defaults = SessionAdmissionPolicy.scope_defaults
-      @reserved_total = SessionConcurrencyLimit.for_projects.sum(:max_sessions)
       @company_limits = SessionConcurrencyLimit.for_companies.order(:scope_id)
       @overcommitted = SessionConcurrencyLimit.overcommitted_companies
       @company_names = Company.where(id: @overcommitted.map { |row| row[:company_id] }).pluck(:id, :name).to_h

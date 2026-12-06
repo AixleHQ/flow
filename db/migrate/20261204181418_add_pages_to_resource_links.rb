@@ -2,7 +2,7 @@
 
 class AddPagesToResourceLinks < ActiveRecord::Migration[8.1]
   RESOURCES = %w[tool_id skill_id mcp_server_id asset_id repository_id config_item_id aws_oidc_role_id integration_id
-                 project_tracker_id].freeze
+                 project_tracker_id google_role_id azure_role_id].freeze
 
   def up
     %i[step workflow].each do |owner|

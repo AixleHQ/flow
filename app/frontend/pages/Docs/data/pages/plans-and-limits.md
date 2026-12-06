@@ -97,7 +97,7 @@ invoice**. A new card can be added once it is paid.
 | | |
 | --- | --- |
 | The number of workers | Any **administrator** of the workspace, on Settings → General |
-| Reserving some of them for one project | Any administrator, on that project's settings |
+| Guaranteeing some of them to one project, or capping one | Any administrator, on that project's settings |
 | Removing the limit entirely | Nobody — a workspace without a limit is one nobody is invoiced for. Ask us |
 | Adding a card, paying an unpaid invoice | Anyone in the workspace who can make changes (not a viewer), from the banner; administrators also on Settings → Billing |
 | Cancelling | Any administrator, on Settings → Billing |
@@ -115,6 +115,6 @@ built from. If a figure ever looks wrong, ask us: we can show you the hours.
 ## See also
 
 - [Session queues](/docs/session-queues) — why a session says **Queued**, and how
-  a project reservation differs from a cap
+  a project's guaranteed workers differ from its maximum
 - [Team & access](/docs/people-and-access) — who gets into the workspace, and what
   verifying your domain changes

@@ -1025,3 +1025,45 @@
   font-size: var(--mantine-font-size-xs);
   color: var(--app-text-tertiary);
 }
+
+/* ── Inbox ───────────────────────────────────────────────────────────────── */
+
+.inboxArea {
+  padding: 10px 10px 0;
+  flex-shrink: 0;
+}
+
+.inboxAreaCollapsed {
+  padding: 8px 0 0;
+}
+
+.inboxBadge {
+  flex-shrink: 0;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--app-primary);
+  color: var(--app-on-primary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.inboxIcon {
+  position: relative;
+  display: inline-flex;
+}
+
+.inboxDot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--app-primary);
+  box-shadow: 0 0 0 2px var(--app-bg-paper);
+}

@@ -200,7 +200,9 @@ module ContainerStrategies
       session = TerminalSession.find(input[:session_id])
       agent_service = AgentCredentialsService.for(input[:agent_type])
 
+      flush_agent_telemetry(container, session, agent_service.adapter)
       logs_count, log_contents = collect_logs(container, session, agent_service)
+      Insights::Relay.capture_logs(session, log_contents, agent_service.adapter)
       terminal = collect_terminal_output(container, session)
       checkpoint = suspend && take_checkpoint(container, session, agent_service.adapter)
       outputs = checkpoint ? Collection.none : collect_outputs(container, session)
@@ -222,6 +224,9 @@ module ContainerStrategies
 
     # At most this many lines of the cleanup's uncollected-files report are written.
     MAX_UNCOLLECTED_NOTES = 50
+
+    # Seconds the cleanup waits for a stopped CLI to export what it holds and exit.
+    FLUSH_TIMEOUT = 5
 
     protected
 
@@ -569,6 +574,22 @@ module ContainerStrategies
       end
     rescue StandardError => e
       Rails.logger.warn("[AgentSession] Failed to report the files not collected whole: #{e.message}")
+    end
+
+    # Stops a CLI that exports its telemetry only at a turn's end or on shutdown
+    # (Agents::BaseAdapter#telemetry_flush_process), so the session's last turn reaches the
+    # collector, and Insights, before the logs are read. Not while the session is running or
+    # ready: Sessions::Checks::AgentExited fails a step whose CLI exits, and a suspended
+    # session's checkpoint is taken from a ready one.
+    def flush_agent_telemetry(container, session, adapter)
+      pattern = adapter.telemetry_flush_process
+      return if pattern.blank? || session.reload.container_up?
+
+      quoted = Shellwords.shellescape(pattern)
+      runtime.exec(container, [ "sh", "-c", "pkill -TERM -f #{quoted} || exit 0; for i in $(seq 1 #{FLUSH_TIMEOUT * 10}); " \
+                                            "do pgrep -f #{quoted} >/dev/null || exit 0; sleep 0.1; done" ])
+    rescue StandardError => e
+      Rails.logger.warn("[AgentSession] session=#{session.id} could not stop the CLI for its telemetry: #{e.message}")
     end
 
     def collect_usage(session, agent_service, log_contents = {})

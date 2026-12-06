@@ -186,7 +186,7 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
   end
 
   test "a save attaches the project's AWS roles to a step and to the base list" do
-    role = create(:aws_oidc_role, integration: create(:integration, :aws_oidc, company: @company, project: @project))
+    role = create(:aws_oidc_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
 
     save([ { id: @build.id, name: "Build", awsOidcRoleIds: [ role.id ] }, { id: @test.id, name: "Test" } ],
          config: { baseAwsOidcRoleIds: [ role.id ] })

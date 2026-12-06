@@ -1,6 +1,6 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Box, Button, Group, SegmentedControl, Select, Text, TextInput } from '@mantine/core';
-import { IconArrowsSort, IconFilterOff, IconFolder, IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconArrowsSort, IconClock, IconFilterOff, IconFolder, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 
 import type { Project } from '@/types/generated';
@@ -8,15 +8,25 @@ import { AuthLayout } from 'layouts/AuthLayout';
 
 import { CreateProjectModal } from 'shared/components/CreateProjectModal';
 import { useCanWrite } from 'shared/lib/hooks/useCanWrite';
-import { companyProjectFavoritePath, companyProjectPath } from 'shared/routes';
-import { EmptyState } from 'shared/ui';
+import { waitedFor } from 'shared/lib/launchStatus';
+import { companyProjectFavoritePath, companyProjectPath, companyWorkersPath } from 'shared/routes';
+import { type AddWorkers, AddWorkersPrompt, EmptyState } from 'shared/ui';
 import { PageHeader } from 'shared/ui/PageHeader';
 
 import classes from './IndexPage.module.css';
 import { ProjectCard } from './ProjectCard';
 
+/** Sessions waiting for a worker, where we host; absent while nothing waits. */
+interface Waiting {
+  count: number;
+  oldestSince: string;
+  projects: { projectId: number; count: number }[];
+  addWorkers?: AddWorkers | null;
+}
+
 interface PageProps {
   projects: Project[];
+  waiting?: Waiting | null;
   [key: string]: unknown;
 }
 
@@ -54,7 +64,8 @@ const compareFavoritesFirst = (a: Project, b: Project, sortBy: SortKey): number 
   Number(b.favorite) - Number(a.favorite) || COMPARATORS[sortBy](a, b);
 
 const IndexPage = () => {
-  const { projects } = usePage<PageProps>().props;
+  const { projects, waiting } = usePage<PageProps>().props;
+  const waitingIn = useMemo(() => new Map((waiting?.projects ?? []).map((p) => [p.projectId, p.count])), [waiting]);
   const canWrite = useCanWrite();
   const [createOpened, setCreateOpened] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -150,6 +161,22 @@ const IndexPage = () => {
           </Group>
         )}
 
+        {waiting && (
+          <Link href={companyWorkersPath()} className={classes.waiting}>
+            <IconClock size={16} color="var(--app-warning-fg)" aria-hidden style={{ flex: 'none' }} />
+            <span className={classes.waitingText}>
+              {waiting.count} {waiting.count === 1 ? 'session is' : 'sessions are'} waiting for a worker, the longest
+              for {waitedFor(waiting.oldestSince)}.
+            </span>
+            <span className={classes.waitingLink}>See workers →</span>
+          </Link>
+        )}
+        {waiting?.addWorkers && (
+          <Box mb={20}>
+            <AddWorkersPrompt prompt={waiting.addWorkers} />
+          </Box>
+        )}
+
         {projects.length === 0 ? (
           <EmptyState
             icon={<IconFolder size={22} />}
@@ -175,6 +202,7 @@ const IndexPage = () => {
               <ProjectCard
                 key={project.id}
                 project={project}
+                waiting={waitingIn.get(project.id)}
                 onClick={() => handleProjectClick(project.id)}
                 onToggleFavorite={() => handleToggleFavorite(project)}
               />

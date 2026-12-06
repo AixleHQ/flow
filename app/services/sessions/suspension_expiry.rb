@@ -26,6 +26,7 @@ module Sessions
                      .find_each.count do |session|
         session.change_jsonb!(:metadata) { |doc| doc[Suspension::REMINDED_KEY] = now.utc.iso8601 }
         SessionMailer.restore_expiring(session.id).deliver_later
+        Sessions::Lifecycle.announce_suspension(session, "restore_expiring")
       end
     end
 

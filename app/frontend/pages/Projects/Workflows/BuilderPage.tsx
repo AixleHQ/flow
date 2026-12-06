@@ -7,7 +7,9 @@ import { useCallback, useMemo, useState } from 'react';
 
 import type {
   AwsOidcRolePicker,
+  AzureRolePicker,
   ConfigItemPicker,
+  GoogleRolePicker,
   IntegrationPicker,
   MCPServerPicker,
   Picker,
@@ -75,8 +77,12 @@ interface Props {
   assets?: AssetPickerItem[];
   repositories?: Picker[];
   configItems?: ConfigItemPicker[];
-  /** Roles of the project's AWS integration; empty without one. */
+  /** AWS roles of the project's Cloud access integration; empty without one. */
   awsOidcRoles?: AwsOidcRolePicker[];
+  /** Google Cloud roles of the project's Cloud access integration; empty without one. */
+  googleRoles?: GoogleRolePicker[];
+  /** Azure roles of the project's Cloud access integration; empty without one. */
+  azureRoles?: AzureRolePicker[];
   /** Coder, Slack and Teams integrations a workflow or a step can attach. */
   integrations?: IntegrationPicker[];
   agentModels?: AgentModelsEntry[];
@@ -124,6 +130,8 @@ const BuilderPage = () => {
     repositories: rawRepositories,
     configItems: rawConfigItems,
     awsOidcRoles: rawAwsOidcRoles,
+    googleRoles: rawGoogleRoles,
+    azureRoles: rawAzureRoles,
     integrations: rawIntegrations,
     agentModels: rawAgentModels,
     runners: rawRunners,
@@ -155,6 +163,8 @@ const BuilderPage = () => {
   const configItems = useMemo(() => rawConfigItems ?? [], [rawConfigItems]);
   const repositories = rawRepositories ?? [];
   const awsOidcRoles = rawAwsOidcRoles ?? [];
+  const googleRoles = rawGoogleRoles ?? [];
+  const azureRoles = rawAzureRoles ?? [];
   const integrations = rawIntegrations ?? [];
   const agentModels = rawAgentModels ?? [];
   const runners = rawRunners ?? [];
@@ -707,6 +717,8 @@ const BuilderPage = () => {
                       repositories={repositories}
                       configItems={configItems}
                       awsOidcRoles={awsOidcRoles}
+                      googleRoles={googleRoles}
+                      azureRoles={azureRoles}
                       integrations={integrations}
                       trackers={trackers ?? []}
                       pages={pages ?? []}
@@ -782,6 +794,8 @@ const BuilderPage = () => {
               repositories={repositories}
               configItems={configItems}
               awsOidcRoles={awsOidcRoles}
+              googleRoles={googleRoles}
+              azureRoles={azureRoles}
               integrations={integrations}
               trackers={trackers ?? []}
               pages={pages ?? []}

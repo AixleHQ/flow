@@ -66,7 +66,7 @@ module PersonalTools
     end
 
     test "reports an AWS role whose integration is no longer active" do
-      integration = create(:integration, :aws_oidc, company: @company, project: @project)
+      integration = create(:integration, :cloud_access, company: @company, project: @project)
       role = create(:aws_oidc_role, integration: integration)
       create(:step, workflow: @workflow, name: "Diagnose", instructions: "Read the logs", aws_oidc_role_ids: [ role.id ])
 
@@ -76,6 +76,32 @@ module PersonalTools
 
       assert_includes validate["errors"],
                       "Step 'Diagnose' links aws oidc role #{role.id}, which is missing, disabled or not in this project"
+    end
+
+    test "reports a Google role whose integration is no longer active" do
+      integration = create(:integration, :cloud_access, company: @company, project: @project)
+      role = create(:google_role, integration: integration)
+      create(:step, workflow: @workflow, name: "Report", instructions: "Fill the Sheet", google_role_ids: [ role.id ])
+
+      assert_empty validate["errors"]
+
+      integration.update!(status: :inactive)
+
+      assert_includes validate["errors"],
+                      "Step 'Report' links google role #{role.id}, which is missing, disabled or not in this project"
+    end
+
+    test "reports an Azure role whose integration is no longer active" do
+      integration = create(:integration, :cloud_access, company: @company, project: @project)
+      role = create(:azure_role, integration: integration)
+      create(:step, workflow: @workflow, name: "Deploy", instructions: "Roll out", azure_role_ids: [ role.id ])
+
+      assert_empty validate["errors"]
+
+      integration.update!(status: :inactive)
+
+      assert_includes validate["errors"],
+                      "Step 'Deploy' links azure role #{role.id}, which is missing, disabled or not in this project"
     end
 
     # The trigger is saved first: a step whose auto-run goes off later is what

@@ -109,12 +109,12 @@ export function azureDevopsOidcJwksPath(options?: object): string {
 }
 
 /** /oidc/:issuer_key/.well-known/openid-configuration */
-export function awsOidcDiscoveryPath(issuer_key: ScalarType, options?: object): string {
+export function oidcIssuerDiscoveryPath(issuer_key: ScalarType, options?: object): string {
   return "/" + "oidc" + "/" + issuer_key + "/" + "." + "well-known" + "/" + "openid-configuration" + $buildOptions(options, ["issuer_key"]);
 }
 
 /** /oidc/:issuer_key/jwks */
-export function awsOidcJwksPath(issuer_key: ScalarType, options?: object): string {
+export function oidcIssuerJwksPath(issuer_key: ScalarType, options?: object): string {
   return "/" + "oidc" + "/" + issuer_key + "/" + "jwks" + $buildOptions(options, ["issuer_key"]);
 }
 
@@ -1248,6 +1248,26 @@ export function adminRepositoryPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "repositories" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/pages/:id/take_down(.:format) */
+export function takeDownAdminPagePath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "pages" + "/" + id + "/" + "take_down" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/pages/:id/restore(.:format) */
+export function restoreAdminPagePath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "pages" + "/" + id + "/" + "restore" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/pages(.:format) */
+export function adminPagesPath(options?: object): string {
+  return "/" + "admin" + "/" + "pages" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/pages/:id(.:format) */
+export function adminPagePath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "pages" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/skills(.:format) */
 export function adminSkillsPath(options?: object): string {
   return "/" + "admin" + "/" + "skills" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1723,6 +1743,41 @@ export function profileMCPAppPath(id: ScalarType, options?: object): string {
   return "/" + "profile" + "/" + "mcp_apps" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /profile/notifications/reset(.:format) */
+export function resetProfileNotificationsPath(options?: object): string {
+  return "/" + "profile" + "/" + "notifications" + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /profile/notifications(.:format) */
+export function profileNotificationsPath(options?: object): string {
+  return "/" + "profile" + "/" + "notifications" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /profile/notification_mutes(.:format) */
+export function profileNotificationMutesPath(options?: object): string {
+  return "/" + "profile" + "/" + "notification_mutes" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /profile/notification_mutes/:project_id(.:format) */
+export function profileNotificationMutePath(project_id: ScalarType, options?: object): string {
+  return "/" + "profile" + "/" + "notification_mutes" + "/" + project_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","format"]);
+}
+
+/** /notifications/mark_all_read(.:format) */
+export function markAllReadNotificationsPath(options?: object): string {
+  return "/" + "notifications" + "/" + "mark_all_read" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /notifications(.:format) */
+export function notificationsPath(options?: object): string {
+  return "/" + "notifications" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /notifications/:id(.:format) */
+export function notificationPath(id: ScalarType, options?: object): string {
+  return "/" + "notifications" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /mcp-oauth/authorize(.:format) */
 export function mcpOauthAuthorizePath(options?: object): string {
   return "/" + "mcp-oauth" + "/" + "authorize" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1946,6 +2001,21 @@ export function companyMemberPath(id: ScalarType, options?: object): string {
 /** /company/:company_slug/settings(.:format) */
 export function companySettingsPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/workers(.:format) */
+export function companyWorkersPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/workers/projects(.:format) */
+export function companyWorkersProjectsPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/workers/waiting/:id/move_to_top(.:format) */
+export function companyWorkersMoveToTopPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "waiting" + "/" + id + "/" + "move_to_top" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
 }
 
 /** /company/:company_slug/settings/access(.:format) */
@@ -2478,29 +2548,59 @@ export function companyProjectInsightsPath(project_id: ScalarType, options?: obj
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "insights" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/connect(.:format) */
-export function connectCompanyProjectAwsOidcPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/connect(.:format) */
+export function connectCompanyProjectCloudAccessPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/disconnect(.:format) */
-export function disconnectCompanyProjectAwsOidcPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "disconnect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/disconnect(.:format) */
+export function disconnectCompanyProjectCloudAccessPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "disconnect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/roles/:id/verify(.:format) */
-export function verifyCompanyProjectAwsOidcRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/aws_roles/:id/verify(.:format) */
+export function verifyCompanyProjectCloudAccessAwsRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "aws_roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/roles(.:format) */
-export function companyProjectAwsOidcRolesPath(project_id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/aws_roles(.:format) */
+export function companyProjectCloudAccessAwsRolesPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "aws_roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
 }
 
-/** /company/:company_slug/projects/:project_id/aws_oidc/roles/:id(.:format) */
-export function companyProjectAwsOidcRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aws_oidc" + "/" + "roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+/** /company/:company_slug/projects/:project_id/cloud_access/aws_roles/:id(.:format) */
+export function companyProjectCloudAccessAwsRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "aws_roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/cloud_access/google_roles/:id/verify(.:format) */
+export function verifyCompanyProjectCloudAccessGoogleRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "google_roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/cloud_access/google_roles(.:format) */
+export function companyProjectCloudAccessGoogleRolesPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "google_roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/cloud_access/google_roles/:id(.:format) */
+export function companyProjectCloudAccessGoogleRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "google_roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/cloud_access/azure_roles/:id/verify(.:format) */
+export function verifyCompanyProjectCloudAccessAzureRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "azure_roles" + "/" + id + "/" + "verify" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/cloud_access/azure_roles(.:format) */
+export function companyProjectCloudAccessAzureRolesPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "azure_roles" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/cloud_access/azure_roles/:id(.:format) */
+export function companyProjectCloudAccessAzureRolePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "cloud_access" + "/" + "azure_roles" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
 /** /company/:company_slug/projects/:project_id/agents(.:format) */

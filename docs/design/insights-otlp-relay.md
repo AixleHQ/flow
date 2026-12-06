@@ -1,7 +1,8 @@
 # Aixle Insights: relaying agent telemetry
 
-Status: implemented (the relay). Insights takes logs today; metrics, traces and parsing the
-agents' own records are Insights' to build (§7).
+Status: implemented (the relay). Insights takes logs today and parses five runtimes' records;
+metrics, traces and the rest are Insights' to build (§7). Proxy log and transcript records, the
+Copilot CLI stop at cleanup and the single retry policy built 2026-12-06.
 
 Aixle Insights reports AI usage per organization, project and person. Companies that run
 agents in Flow want those agents in Insights too. Flow already receives each agent's
@@ -13,7 +14,11 @@ where attached.
 
 1. **The agents' own OTLP, not a Flow-made record.** Insights receives the logs, metrics and
    traces each CLI emits, unchanged except for §4. Insights parses each vendor's format; a new
-   runtime in Flow is a new format for Insights.
+   runtime in Flow is a new format for Insights. Where a vendor's reply or an agent's own
+   transcript carries what its CLI's telemetry leaves out, it goes too, line by line as it
+   was written (§6): the proxy's entries of model replies, Antigravity's and Kiro's
+   transcripts. Transcripts that repeat the telemetry (Claude Code's, Copilot CLI's) stay out,
+   or Insights would count their calls twice.
 2. **Flow names the person, the project and the session.** The container sets its own
    resource attributes and the agent controls its environment, so identity is never taken
    from there. Flow attaches it after the batch has proven its session (§4).
@@ -23,11 +28,10 @@ where attached.
    turn on the agents' full telemetry (`docs/design/agent-telemetry.md` §4).
 4. **Each connection has its own credential,** issued by Insights when an owner's one-time
    pairing code is redeemed (§3). A deployment credential exists only to redeem codes.
-5. **Through an outbox.** The ingest writes; a sender on a one-minute cron delivers (§5).
-   Insights' answer is final by default: only an Insights that does not answer is tried
-   again. `INSIGHTS_RESEND=true` makes the relay at-least-once — it retries what Insights
-   failed to take and keeps what it refused. There is no history to replay: a project switched
-   on starts with the activity that follows.
+5. **Through an outbox.** The ingest writes; a sender on a one-minute cron delivers (§5). What
+   Insights fails to take is tried again for about four hours, a rate limit is waited out for
+   up to a day, and what Insights refuses is never sent again. There is no history to replay: a
+   project switched on starts with the activity that follows.
 
 ## 2. The path of one batch
 
@@ -50,6 +54,10 @@ agent CLI ──OTLP──▶ otlp-ingest (Go) ──JSON──▶ POST /api/v1/
 
 The capture never fails the ingest: Flow records its own usage either way, and an error in
 the relay is reported and dropped.
+
+At a session's cleanup, once its logs are collected, `Insights::Relay.capture_logs` puts the
+collected logs that carry what the telemetry leaves out through the same envelope into the
+same outbox (§6).
 
 ## 3. Connection and project switch
 
@@ -113,22 +121,26 @@ Insights must attribute by the resource's `user.email`.
 signal, gzipped payload, record count, state, attempts, next attempt, lease, last error.
 
 `Insights::Relay.drain` runs every minute (`insights_relay_workflow`, overlap skip). Per
-active connection it claims up to 500 due rows with a ten-minute lease. Rows of the same
+active connection it claims up to 2 000 due rows with a ten-minute lease (Claude Code exports
+each signal every two seconds, about 90 rows a minute per session). Rows of the same
 signal and the same resource are merged into one request — one resource entry with all their
 scopes — of at most 1 000 records and 4 MB gzipped. A connection gets at most 50 requests per
 drain (Insights allows 60 a minute), the signals taking turns; the rest waits for the next
 drain.
 
-| Insights answers | Default | `INSIGHTS_RESEND=true` |
-| --- | --- | --- |
-| 2xx, nothing rejected | deletes the rows | deletes the rows |
-| 2xx with `partialSuccess` rejections | deletes the rows, logs the count | marks the rows `failed` with Insights' message; never retried |
-| 401 / 403 | marks the integration `error`; rows wait for a new code | same |
-| 413 | deletes the rows, logs the answer | splits the request in half; a single row too large is `failed` |
-| 400 / 422 | deletes the rows, logs the answer | marks the rows `failed` |
-| 429 | deletes the rows, logs the answer | holds the rows until `Retry-After` (else one minute); stops this connection's drain |
-| any other status (404, 5xx, …) | deletes the rows, logs the answer | backs off 1 min, doubling to 6 h; rows older than 7 days turn `failed` |
-| no answer (unreachable, timeout) | backs off 1 min, doubling to 6 h; rows older than 7 days turn `failed` | same |
+| Insights answers | The relay |
+| --- | --- |
+| 2xx, nothing rejected | deletes the rows |
+| 2xx with `partialSuccess` rejections | marks the rows `failed` with Insights' message; never sent again |
+| 401 / 403 | marks the integration `error`; rows wait for a new code |
+| 413 | splits the request in half; a single row too large is `failed` |
+| 400 / 422 | marks the rows `failed` |
+| 429 | holds the rows until `Retry-After` (else one minute) and stops this connection's drain; rows rate limited for a day turn `failed` |
+| any other status (404, 5xx, …), or no answer | backs off 1, 2, 4 … 128 minutes; a row that fails again after the eighth retry, about four hours, turns `failed` |
+
+Insights answers a condition on its own side with 5xx or 429 and keeps 422 and `partialSuccess`
+for data that is wrong (its contract, amended 2026-12-04), so a refusal is final and a failure
+is not. A `failed` row is reported to Sentry when it fails.
 
 `failed` rows are deleted seven days after they failed. Disconnecting deletes the
 connection's rows with it. The row's **This project** dialog shows how many batches wait,
@@ -138,29 +150,70 @@ since when, how many were not accepted, and the last error.
 
 The relay forwards whatever each runtime emits to `otlp-ingest`; it neither adds nor
 filters records. What each runtime emits, and the switches its adapter sets, belong to the
-runtime adapters. Insights should expect the formats of every runtime in
-`config/agent_runtimes.json`.
+runtime adapters (`docs/design/agent-telemetry.md`). Insights should expect the formats of
+every runtime in `config/agent_runtimes.json`.
+
+- **Copilot CLI** exports a turn's spans when the turn ends. The turn that calls
+  `finish_session` is still open when the session's container stops, so cleanup sends the CLI
+  a SIGTERM first (`Agents::BaseAdapter#telemetry_flush_process`) and waits up to five
+  seconds: the CLI closes the turn and exports it (1.0.114, measured in the TUI). A session
+  cleaned up while still ready, or being suspended, is left alone, since
+  `Sessions::Checks::AgentExited` fails a step whose CLI exits.
+- **otlp-ingest** answers an agent 503 when the batch did not reach Flow (Flow down, slow or
+  overloaded), which OTLP exporters retry, and 400 when Flow refused it (an unknown session, a
+  wrong key), which no retry would change.
+
+**Session log records.** `Insights::LogRecords` turns two kinds of collected log into OTLP
+log records, one per line, sealed as in §4. They arrive once, at cleanup, at most 200 to an
+outbox row.
+
+- **The proxy's log, entries with a body.** The proxy in each agent container logs the model
+  API calls of its runtime and keeps the body only of those its usage is read from
+  (`Agents::BaseAdapter#mitm_logged_bodies`): Grok's and Kiro's model replies, Codex's replies
+  and metrics. A reply can carry what the CLI's telemetry does not: Grok's
+  `usage.cost_in_usd_ticks` (the CLI reports no cost), Kiro's `usage["kiro:credits"]` per call.
+  An entry logged without its body (`<omitted: …>`) is left out. Codex's are the same calls
+  its telemetry already reports.
+- **Transcripts, every line** (`Agents::BaseAdapter#transcript_for_insights?`):
+  Antigravity's conversation transcript (`<conversation id>.transcript.jsonl`), whose
+  `PLANNER_RESPONSE` lines hold each call's model and tokens, which its hooks lack; Kiro's
+  session transcripts (`sess_<id>.messages.jsonl`, a sub-agent's `sess_<id>.sub-<uuid>.jsonl`),
+  whose `creditSplit` entries hold the session's cost for both of its model APIs, one of which
+  the proxy does not keep. Their prompts and tool calls repeat the hooks'. A session restored
+  from a suspended one gets its transcripts back from the checkpoint, lines its predecessor
+  already sent included, so it sends only the lines written since it started.
+
+| Field | Proxy entry | Transcript line |
+| --- | --- | --- |
+| resource | the session's, as in §4; `aixle_flow.agent.service.name` = `aixle-flow-proxy` | the same, with `aixle-flow-transcript` |
+| `body.stringValue` | the entry's JSON line as the proxy wrote it: `ts`, `direction`, `host`, `path`, `url`, `method` or `status_code`, `headers` (credential headers `<redacted>`), `content_length`, `body`, `body_encoding` (`text` or `base64`), `body_truncated`; a streamed reply is the whole SSE stream | the line as the CLI wrote it |
+| `event.name` | `aixle_flow.http_log` | `aixle_flow.transcript` |
+| `aixle_flow.log.name` | `http.log` | the stored name above |
+| `timeUnixNano` | the entry's `ts` | Antigravity's `created_at`, Kiro's `timestamp` |
+| `aixle_flow.record.id` | as for every log record | as for every log record |
 
 ## 7. What Insights has to provide
 
 In place: `POST /partner/v1/connections/claim` (deployment Basic auth, the company id as a
 string), `GET /partner/v1/connection/projects`, `POST /partner/v1/connection/rotate`,
-`DELETE /partner/v1/connection` and `POST /partner/v1/aixle_flow/logs` (connection Bearer). The
-logs endpoint takes one resource per request, named `aixle-flow`, of at most 1 000 records
-and 5 MB gzipped, 60 requests a minute per connection; Flow sends that (§4, §5). It stores
-only Flow-made usage records today and refuses the agents' own records one by one in
-`partialSuccess`, which Flow lets go (§5).
+`DELETE /partner/v1/connection` and `POST /partner/v1/aixle_flow/{logs,metrics,traces}`
+(connection Bearer). Each takes one resource per request, named `aixle-flow`, of at most
+1 000 records and 5 MB gzipped, 60 requests a minute per connection; Flow sends that (§4, §5).
+The logs endpoint stores the agents' own records, deduplicated on `aixle_flow.record.id`, and
+parses those of Claude Code, Codex, Gemini CLI, Kiro and Cursor; the others' are skipped, not
+refused. Metrics and traces are answered 200 and not stored.
 
 Still to come:
 
-- `POST /partner/v1/aixle_flow/{metrics,traces}`, in the same shape. Flow already sends both;
-  until they exist, Insights refuses them (400) and Flow lets the rows go.
-- Taking and persisting the agents' own records in all three signals, attributed by the
-  resource's `user.email`, `insights.project.id` or `vcs.repository.url.full` — not by
-  record-level identity.
-- Dropping a log record whose `aixle_flow.record.id` it already holds, a span whose ids it
-  holds, a metric point it holds.
-- Parsing every runtime Flow runs (`config/agent_runtimes.json`), each in its vendor's format.
+- Storing and parsing metrics and traces. Copilot CLI reports only those two: until traces
+  are parsed, Insights has none of its usage.
+- Parsing Copilot CLI, Grok and Antigravity, and the session log records (§6): usage and cost
+  from Grok's replies, which are the same calls as `grok_code.api_request`, so counted from
+  one of the two; credits per call from Kiro's; tokens per call from Antigravity's
+  transcript, activity from its hooks; Kiro's session cost from its transcripts'
+  `creditSplit`, a running total per Kiro session (`sess_<id>` in `aixle_flow.log.name`) that
+  already covers the calls its replies priced and keeps growing when a restored Flow session
+  continues the Kiro session.
 
 ## 8. Security and privacy
 
@@ -171,8 +224,12 @@ Still to come:
   Insights URL, id or secret reaches it.
 - **The connection secret** is stored encrypted, read only by the sender, never shown or
   logged. It writes into one organization.
-- **The outbox** holds masked payloads for at most a minute in the normal case and up to a
-  week while Insights does not answer; with `INSIGHTS_RESEND`, also a week after a refusal.
+- **The outbox** holds masked payloads for at most a minute in the normal case, about four
+  hours while Insights fails (a day while it rate limits), and a week after a row turns
+  `failed`.
+- **Session log records** carry model requests and replies as the proxy logged them
+  (credential headers redacted) and transcripts with the model's replies and tool output; the
+  session's secrets are masked twice, in the container and by §4.
 
 ## 9. Alternatives considered
 

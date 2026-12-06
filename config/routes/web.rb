@@ -19,11 +19,11 @@ get "/oidc/azure-devops/.well-known/openid-configuration", to: "azure_devops/iss
                                                            as: :azure_devops_oidc_discovery
 get "/oidc/azure-devops/jwks", to: "azure_devops/issuer#jwks", format: false, as: :azure_devops_oidc_jwks
 
-# The OpenID Connect issuer of each AWS OIDC integration (docs/design/aws-oidc-integration.md §5.1),
-# fetched by AWS STS without credentials.
-get "/oidc/:issuer_key/.well-known/openid-configuration", to: "aws_oidc/issuer#discovery", format: false,
-                                                        as: :aws_oidc_discovery
-get "/oidc/:issuer_key/jwks", to: "aws_oidc/issuer#jwks", format: false, as: :aws_oidc_jwks
+# The OpenID Connect issuer of each Cloud access integration
+# (docs/design/cloud-access-integration.md), fetched by AWS STS and Google STS without credentials.
+get "/oidc/:issuer_key/.well-known/openid-configuration", to: "oidc_issuer/issuer#discovery", format: false,
+                                                        as: :oidc_issuer_discovery
+get "/oidc/:issuer_key/jwks", to: "oidc_issuer/issuer#jwks", format: false, as: :oidc_issuer_jwks
 
 # Git credential vending for Azure DevOps repositories, posted to by the
 # in-container `git-credential-aixle-azure` helper. Authenticated by a derived
@@ -561,6 +561,14 @@ scope module: :web, defaults: { format: :html } do
     end
     # Apps connected to the personal MCP through OAuth (MCPAuthGrant).
     resources :mcp_apps, only: :destroy
+    resource :notifications, only: %i[show update] do
+      post :reset, on: :member
+    end
+    resources :notification_mutes, only: %i[create destroy], param: :project_id
+  end
+  # The person's Inbox, across every company they belong to (docs/design/notifications.md).
+  resources :notifications, only: %i[index show update] do
+    post :mark_all_read, on: :collection
   end
   get "mcp-oauth/authorize", to: "mcp_authorizations#new", as: :mcp_oauth_authorize
   post "mcp-oauth/authorize", to: "mcp_authorizations#create"
@@ -666,6 +674,10 @@ scope module: :web, defaults: { format: :html } do
       post :resend, on: :member
     end
     resource :settings, only: %i[show update], controller: "settings"
+    # What waits for a worker and how the projects get workers. Hosted product only.
+    resource :workers, only: :show, controller: "workers"
+    patch "workers/projects", to: "workers#update", as: :workers_projects
+    post "workers/waiting/:id/move_to_top", to: "workers#move_to_top", as: :workers_move_to_top
     # The second tab of company settings: everything that decides how a person
     # gets into this workspace. It reads as settings, so it lives under them —
     # but its controls apply on the spot, which is why it is a page of its own
@@ -849,11 +861,18 @@ scope module: :web, defaults: { format: :html } do
           delete :disconnect
           get :projects
         end
-        # AWS OIDC: the project's issuer and the IAM roles its workflow steps may assume.
-        resource :aws_oidc, only: [], controller: "aws_oidc" do
+        # Cloud access: the project's issuer, the AWS roles its workflow steps may assume and
+        # the Google service accounts they may act as.
+        resource :cloud_access, only: [], controller: "cloud_access" do
           post :connect
           delete :disconnect
-          resources :roles, only: %i[create update destroy], controller: "aws_oidc_roles" do
+          resources :aws_roles, only: %i[create update destroy], controller: "aws_oidc_roles" do
+            post :verify, on: :member
+          end
+          resources :google_roles, only: %i[create update destroy], controller: "google_roles" do
+            post :verify, on: :member
+          end
+          resources :azure_roles, only: %i[create update destroy], controller: "azure_roles" do
             post :verify, on: :member
           end
         end

@@ -15,13 +15,23 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
                        workflow_run_assets: { produced_by_step_run: :step }
                      )
                      .find(params[:id])
+    read_notifications_about(run, *run.step_runs)
 
     render inertia: "Projects/WorkflowRuns/ShowPage", props: {
       project: project_props,
       run: WorkflowRunResource.new(run, params: { viewer: current_user }).to_h,
       assets: run.workflow_run_assets.map { |wra| WorkflowRunAssetResource.new(wra).to_h },
+      admission_waits: admission_waits_for(run),
       cable_stream: inertia_cable_stream(run)
     }
+  end
+
+  # Why each of the run's queued sessions waits and where it stands, by
+  # session id; where we host only.
+  def admission_waits_for(run)
+    queued = run.step_runs.filter_map(&:terminal_session).select { |session| session.state == "queued" }
+    SessionAdmissionForecast.waits_by_session(current_project.company_id, queued.map(&:id))
+                            .map { |session_id, wait| wait.merge(session_id: session_id) }
   end
 
   # Polled by the product tour to tell the member when their first run is done.
@@ -60,7 +70,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
 
   def cancel
     run = current_project.workflow_runs.find(params[:id])
-    WorkflowService.cancel(run: run)
+    WorkflowService.cancel(run: run, by: current_user)
     redirect_to company_project_workflow_run_path(current_project, run)
   end
 
@@ -68,7 +78,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
     run = current_project.workflow_runs.find(params[:id])
     current_step = resolve_step_run(run)
     if current_step
-      WorkflowService.approve_step(step_run: current_step)
+      WorkflowService.approve_step(step_run: current_step, by: current_user)
     end
     redirect_to company_project_workflow_run_path(current_project, run)
   end
@@ -78,7 +88,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
     step_run = resolve_step_run(run) || run.latest_failed_step_run
 
     if step_run&.retryable?
-      result = WorkflowService.retry_step(step_run: step_run)
+      result = WorkflowService.retry_step(step_run: step_run, by: current_user)
       # A retry on an already-closed run starts a brand-new run (result[:run]);
       # a live in-place retry stays on the same run.
       redirect_to company_project_workflow_run_path(current_project, result[:run] || run),
@@ -92,7 +102,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
     run = current_project.workflow_runs.find(params[:id])
     current_step = resolve_step_run(run)
     if current_step
-      WorkflowService.skip_step(step_run: current_step, reason: params[:reason])
+      WorkflowService.skip_step(step_run: current_step, reason: params[:reason], by: current_user)
     end
     redirect_to company_project_workflow_run_path(current_project, run)
   end

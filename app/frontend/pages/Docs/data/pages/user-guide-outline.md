@@ -311,6 +311,41 @@ Round off with the shared layer above projects.
 
 ---
 
+## 21. Inbox & notifications
+
+What reaches you without opening a project.
+
+- **The Inbox** — the item at the top of the sidebar, with the unread count
+  (also in the browser tab title). One list for every workspace: tabs **All**,
+  **Unread** and **Needs your action**, a workspace and a project filter,
+  **Mark all as read**.
+- **Needs your action** — a step waiting for your decision, a run paused on a
+  login, an agent login or a connection to renew, a join request (admins).
+  Each one is done for everyone once anyone handles it.
+- **What you are notified about** — **Profile → Notifications**: a switch per
+  kind, the two run sources (runs I started, runs a trigger started as me),
+  muted projects, reset to defaults.
+- Repeats collapse into one item while it is unread. Detail:
+  [Inbox & notifications](/docs/notifications).
+
+---
+
+## 22. Pages & reviews
+
+- **What it is.** Pages agents publish for people to look at and use: a report,
+  a plan, a small app. Each page lives at its own address behind a password, and
+  can have a chat that a page agent answers.
+- **When to use it.** Share what an agent made with the team or with someone
+  outside it; collect feedback on it; let visitors ask the page's agent to change it.
+- **What you do.** Open a page from the project's **Pages** section or from its
+  task; share its link and password; turn its chat on with the step whose setup
+  the page agent takes; review a page from **Reviews** by marking places on it
+  and giving a verdict.
+- *Afterwards:* the page keeps every version; a review's feedback goes to the
+  session that asked, and a member's verdict runs a waiting task's workflow again.
+
+---
+
 ## End-to-end stories
 
 Two closing chapters that retell the loop as narratives. Each one names every

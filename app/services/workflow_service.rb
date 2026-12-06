@@ -178,16 +178,18 @@ class WorkflowService
       raise DispatchFailed, "WorkflowRun ##{run.id} was not dispatched to Temporal: #{error}"
     end
 
-    def cancel(run:)
+    # `by` is the person who cancelled, told to the run's owner when it is someone else.
+    def cancel(run:, by: nil)
       SessionAdmissionService.transaction do
         run.lock!
         run.update!(stop_requested_at: run.stop_requested_at || Time.current)
       end
       send_signal(run, "workflow_cancelled")
       cancel_active_step_runs(run)
-      run.cancel! if run.may_cancel?
+      cancelled = run.may_cancel? && run.cancel!
       record_activity(run, :workflow_cancelled)
       broadcast_task_updated(run)
+      Notifications.publish("run.cancelled", subject: run, project: run.project, actor: by) if cancelled && by
     end
 
     # Cancellation fan-out that crashed halfway leaves a run carrying a stop
@@ -233,8 +235,8 @@ class WorkflowService
       post_runner_refusal_comment(run, refusal) if first
     end
 
-    def approve_step(step_run:)
-      step_run.mark_completed!
+    def approve_step(step_run:, by: nil)
+      decide(step_run, by, "approved") { step_run.mark_completed! }
       send_signal(step_run.workflow_run, "step_completed", step_run.id)
     end
 
@@ -247,8 +249,9 @@ class WorkflowService
     # instead of trying to resume the closed one, reusing the original run's
     # parameters. The old failed run is left as-is; the new run runs every
     # step fresh.
-    def retry_step(step_run:)
+    def retry_step(step_run:, by: nil)
       run = step_run.workflow_run
+      decide(step_run, by, "retried")
 
       if TemporalService.workflow_open?(workflow_execution_id(run))
         retry_step_in_place(run, step_run)
@@ -257,8 +260,8 @@ class WorkflowService
       end
     end
 
-    def skip_step(step_run:, reason: nil)
-      step_run.mark_skipped!(reason || "Skipped by user")
+    def skip_step(step_run:, reason: nil, by: nil)
+      decide(step_run, by, "skipped") { step_run.mark_skipped!(reason || "Skipped by user") }
       send_signal(step_run.workflow_run, "step_skipped", step_run.id)
     end
 
@@ -281,6 +284,15 @@ class WorkflowService
     end
 
     private
+
+    # Resolves the step's "waiting for your decision" item naming who decided, in the same
+    # transaction as the state change, which would otherwise resolve it without a name.
+    def decide(step_run, by, resolution)
+      StepRun.transaction do
+        Notifications.resolve("step.awaiting_decision", subject: step_run, by: by, resolution: resolution)
+        yield if block_given?
+      end
+    end
 
     def retry_step_in_place(run, step_run)
       new_step_run = StepRun.next_attempt!(workflow_run: run, step: step_run.step)

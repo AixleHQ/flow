@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 
+import { useInboxCount, useInboxStream, useInboxTitle } from 'shared/lib/hooks/useInbox';
 import { docsPath } from 'shared/routes';
 import {
   AppSidebar,
@@ -29,6 +30,9 @@ export function AuthLayout({ children, projectId: propProjectId, noPadding }: Au
     project?: { id: number; name: string };
   };
   const { currentUser, flash, projects = [], permissions } = pageProps;
+  const unreadCount = useInboxCount();
+  useInboxStream();
+  useInboxTitle(currentUser ? unreadCount : 0);
 
   const projectId = propProjectId ?? (pageProps.project ? String(pageProps.project.id) : undefined);
   const context = projectId ? 'project' : 'company';

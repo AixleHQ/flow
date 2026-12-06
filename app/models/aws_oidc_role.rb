@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# An IAM role a project's AWS OIDC integration can assume for a workflow step
+# An IAM role a project's Cloud access integration can assume for a workflow step
 # (docs/design/aws-oidc-integration.md §7.1). `name` is the profile name the step's
 # container sees in ~/.aws/config.
 class AwsOidcRole < ApplicationRecord
@@ -17,10 +17,10 @@ class AwsOidcRole < ApplicationRecord
   validates :role_arn, presence: true, format: { with: ARN_FORMAT, message: "must be an IAM role ARN" }
   validates :region, presence: true, format: { with: REGION_FORMAT, message: "must be an AWS region such as eu-west-1" }
   validates :session_duration_seconds, inclusion: { in: DURATIONS, message: "must be between 900 and 3600 seconds" }
-  validate :integration_is_aws_oidc
+  validate :integration_is_cloud_access
 
   scope :for_project, lambda { |project|
-    joins(:integration).where(integrations: { project_id: project.id, provider: "aws_oidc" })
+    joins(:integration).where(integrations: { project_id: project.id, provider: "cloud_access" })
   }
 
   def account_id
@@ -33,7 +33,7 @@ class AwsOidcRole < ApplicationRecord
 
   private
 
-  def integration_is_aws_oidc
-    errors.add(:integration, "must be an AWS integration") unless integration&.aws_oidc?
+  def integration_is_cloud_access
+    errors.add(:integration, "must be a Cloud access integration") unless integration&.cloud_access?
   end
 end

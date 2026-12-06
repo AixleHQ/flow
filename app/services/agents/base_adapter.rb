@@ -917,6 +917,19 @@ module Agents
       %w[/var/log/context.log]
     end
 
+    # The CLI process to stop before a session's logs are collected, as a `pgrep -f`
+    # pattern, for a CLI that exports its telemetry only when a turn ends or it shuts down:
+    # the turn that calls finish_session is still open when the container stops.
+    # @return [String, nil]
+    def telemetry_flush_process = nil
+
+    # Whether a collected log (its #session_log_name) is a transcript of the agent's that
+    # Insights gets whole (Insights::LogRecords): one that carries what the runtime's
+    # telemetry and hooks do not. A transcript that repeats them stays out, or Insights would
+    # count its calls twice.
+    # @return [Boolean]
+    def transcript_for_insights?(_name) = false
+
     # The subset of #session_log_paths written through the container's own redaction
     # filters (docker/base/logger/aixle_redact.py), and so masked already: the proxy's
     # log. Sessions::LogCollector masks every other collected log inside the container

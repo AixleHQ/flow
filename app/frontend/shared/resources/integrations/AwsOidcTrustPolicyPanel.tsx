@@ -3,7 +3,8 @@ import { IconCheck, IconCopy } from '@tabler/icons-react';
 import { useState } from 'react';
 
 import type { AwsOidcConnection } from './awsOidcActions';
-import { arnPartition, isAccountId, trustPolicyJson } from './awsOidcTrustPolicy';
+import { arnPartition, isAccountId, permissionCommand, roleNameFromArn, trustPolicyJson } from './awsOidcTrustPolicy';
+import { RolePermissions } from './RolePermissions';
 
 const NEW_ROLE = 'new';
 
@@ -104,6 +105,19 @@ export function AwsOidcTrustPolicyPanel({ connection }: { connection: AwsOidcCon
           Enter the AWS account ID of the role to see its trust policy.
         </Text>
       )}
+      <RolePermissions
+        trust="trust policy"
+        cloud="AWS"
+        label={`Permission command for ${role?.name ?? 'the new role'}`}
+        command={permissionCommand({
+          roleName: role ? roleNameFromArn(role.roleArn) : '<ROLE_NAME>',
+          partition: role ? arnPartition(role.roleArn) : 'aws',
+        })}
+      >
+        <Text size="sm" c="dimmed">
+          ReadOnlyAccess is an example: attach the managed or inline policies the steps need.
+        </Text>
+      </RolePermissions>
     </Stack>
   );
 }

@@ -2,7 +2,7 @@
 
 FactoryBot.define do
   factory :aws_oidc_role do
-    integration factory: %i[integration aws_oidc]
+    integration factory: %i[integration cloud_access]
     sequence(:name) { |n| "role-#{n}" }
     role_arn { "arn:aws:iam::123456789012:role/flow-diagnostics" }
     region { "eu-west-1" }

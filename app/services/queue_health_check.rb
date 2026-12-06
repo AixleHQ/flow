@@ -54,6 +54,9 @@ class QueueHealthCheck
       waiting = SessionAdmission.unreleased.where(admitted_at: nil, stop_requested_at: nil)
 
       {
+        # Logged, never alerted: reservations that no longer fit are paused
+        # (SessionAdmissionBudget), nothing starves, and the company's own
+        # settings tell its admins.
         overcommitted_companies: SessionConcurrencyLimit.overcommitted_companies,
         unstarted_runs: unstarted.count,
         oldest_unstarted_seconds: age(unstarted.minimum(:created_at), now),
@@ -83,14 +86,6 @@ class QueueHealthCheck
         problems << "#{stats[:unstarted_runs]} run(s) unstarted for over " \
                     "#{UNSTARTED_RUN_THRESHOLD.inspect} (oldest #{stats[:oldest_unstarted_seconds]}s) — " \
                     "nothing is executing the queue"
-      end
-      # The model allows a company to be lowered below its own reservations, so
-      # the drain keeps the company hard and the reservations are the promise
-      # being broken. Nothing else tells anyone.
-      stats[:overcommitted_companies].each do |row|
-        problems << "company ##{row[:company_id]} has project reservations totalling #{row[:reserved]}, " \
-                    "above its limit of #{row[:limit]} — the company limit is being honoured and the " \
-                    "reservations are not"
       end
       # A pin on its own is not news any more: the reconciler releases one after a
       # few minutes of proven absence, so reporting every pin would page somebody

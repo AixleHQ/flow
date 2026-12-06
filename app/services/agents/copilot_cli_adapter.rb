@@ -278,9 +278,9 @@ module Agents
       UsageStatistics::Accumulator.record(terminal_session: terminal_session, events: events, source: OTEL_SOURCE)
     end
 
-    # The CLI exports its spans on a timer, and the container is stopped soon after
-    # finish_session, so the spans of a session's last calls never leave it: 2 of 4 calls
-    # arrived for a step on 2026-11-18, none for a 10-second one. Its transcript records
+    # Spans can still miss: a session cleaned up while ready, or a CLI that did not exit in
+    # time (#telemetry_flush_process); on 2026-11-18, before the CLI was stopped at cleanup,
+    # 2 of 4 calls arrived for a step and none for a 10-second one. Its transcript records
     # every call (`session.usage_record`) with the same tokens and AI credits, so cleanup
     # counts the calls OTLP did not deliver. The session is marked first, so a span that
     # arrives from then on is dropped instead of counted a second time.
@@ -301,6 +301,12 @@ module Agents
 
       UsageStatistics::Accumulator.record(terminal_session: terminal_session, events: missing, source: TRANSCRIPT_SOURCE)
     end
+
+    # The CLI exports a turn's spans when the turn ends, so the last turn's never left the
+    # container (1.0.114: nothing exported during a 12-second tool call; every span of the
+    # open turn within 0.2 s of a SIGTERM, in the TUI too). The native binary is matched,
+    # not its node launcher; the bracket keeps `pgrep -f` off the shell that runs it.
+    def telemetry_flush_process = "[@]github/copilot-linux-"
 
     # The CLI's own transcript: every user and assistant message, tool call and result
     # (1.0.108). It is the only full record of a Copilot session, because the TUI always

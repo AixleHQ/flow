@@ -105,7 +105,9 @@ and test fall back to fixed non-secret values.
 | `STRIPE_PRICE_ID`                     | no       | unset   | The metered price capacity is billed against. The meter counts worker-MINUTES and the price buys them sixty at a time, so its unit amount is `PRICING_QUEUE_HOURLY_RATE` itself — the two are copies of one number and drift if nobody checks. |
 | `STRIPE_WEBHOOK_SECRET`               | no       | unset   | Signing secret for `/webhooks/stripe`, shown once when the endpoint is created. Without it every delivery is refused, which is the right default: the URL is not a secret, so the signature is the whole of the authentication. |
 | `TRIAL_DAYS`                          | no       | `14`    | How long the free trial of a company that signed itself up lasts, in days. Hosted (`saas`) deployments only. A trialing company runs one worker whatever limit it has, and the trial is counted in worker-hours from the same hourly measurement an invoice is made from, so 14 days is at most 336 hours: the signup day is the first, and the trial ends with the last day's end (UTC). A company keeps the length of the trial it started; a platform administrator moves a company's last day from its admin page. When it ends the company is stopped until a card is added. |
-| `SESSION_PROJECT_CONCURRENCY_DEFAULT` | no       | `4`     | Workers a project may use when it has set no limit of its own. Read live — takes effect on the next boot of each pod. |
+| `SESSION_PROJECT_CONCURRENCY_DEFAULT` | no       | `4`     | Workers a project may use when it has set no maximum of its own. In SaaS only for a company with no limit: otherwise such a project may use all of its company's workers. Read live — takes effect on the next boot of each pod. |
+| `SESSION_MAX_WAIT_MINUTES` | no       | `60`    | SaaS only. After this many minutes a waiting session gets the next shared worker ahead of projects of higher priority that have not waited as long, and goes ahead of its own project's queue order. Not a positive integer means 60. Read on the next boot of each pod. |
+| `SESSION_ADD_WORKERS_PROMPT_MINUTES` | no       | `5`     | SaaS only. How many minutes sessions wait because every worker of the company is busy before Flow suggests adding workers. Not a positive integer means 5. Read on the next boot of each pod. |
 | `SESSION_PINNED_RELEASE_ENABLED` | no | `true` | `false` stops the reconciler from ending a pinned reservation on its own, leaving it for an operator. A reservation is pinned when a create or start never reported its outcome; the slot is held so a late Pod cannot land on someone else's. |
 | `SESSION_PINNED_RELEASE_CONFIRMATION_MINUTES` | no | `5` | How long the reconciler must keep re-proving that no workload exists before it abandons such an operation and releases the slot. A pass that sees the workload again resets the clock. |
 
@@ -433,7 +435,6 @@ owner's pairing code; each connection then gets its own secret, stored encrypted
 | `INSIGHTS_URL`               | no       | unset   | The Insights API host (not its OTLP collector). |
 | `INSIGHTS_DEPLOYMENT_ID`     | no       | unset   | This deployment's id, issued by Insights. |
 | `INSIGHTS_DEPLOYMENT_SECRET` | no       | unset   | This deployment's secret, issued by Insights. Rotated by Insights on request; two are valid for a day during the switch. |
-| `INSIGHTS_RESEND`            | no       | `false` | `true`: a batch Insights failed to take is sent again and one it refused is kept for a week. Otherwise Insights' answer is final and only an Insights that does not answer is tried again. |
 
 ## Auth & OAuth providers
 

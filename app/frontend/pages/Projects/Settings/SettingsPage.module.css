@@ -206,3 +206,20 @@
     gap: 14px;
   }
 }
+
+.orderCard {
+  padding: 12px 14px;
+  border: 1px solid var(--app-border-default);
+  background: var(--app-bg-default);
+}
+
+.orderCard[data-checked] {
+  border-color: var(--app-primary);
+  background: var(--app-action-selected);
+}
+
+.tile {
+  padding: 12px 14px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+}

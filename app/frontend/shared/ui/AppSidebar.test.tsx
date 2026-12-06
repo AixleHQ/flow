@@ -23,6 +23,21 @@ describe('AppSidebar', () => {
   // file — clear it so a collapsing test cannot decide the next test's layout.
   beforeEach(() => localStorage.clear());
 
+  it('links to the Inbox with the unread count, capped at 99+', () => {
+    const { unmount } = renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: { inbox: { unreadCount: 3, stream: 'signed' } },
+    });
+    const inbox = screen.getByRole('link', { name: 'Inbox, 3 unread' });
+    expect(inbox).toHaveAttribute('href', '/notifications');
+    expect(within(inbox).getByText('3')).toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: { inbox: { unreadCount: 100, stream: 'signed' } },
+    });
+    expect(within(screen.getByRole('link', { name: 'Inbox, 100 unread' })).getByText('99+')).toBeInTheDocument();
+  });
+
   it('renders company-level navigation with the user footer name and company name', () => {
     renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
       props: {
@@ -93,6 +108,20 @@ describe('AppSidebar', () => {
 
     // Admin-only items must not be rendered.
     expect(screen.queryByRole('link', { name: 'Assets' })).not.toBeInTheDocument();
+  });
+
+  it('lists Workers for every member where we host, and nowhere else', () => {
+    const { unmount } = renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: {
+        permissions: { isAdmin: false, canManageMembers: false, canManageProjects: false },
+        settings: { ...buildSharedProps().settings, workersPage: true },
+      },
+    });
+    expect(screen.getByRole('link', { name: 'Workers' })).toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />);
+    expect(screen.queryByRole('link', { name: 'Workers' })).not.toBeInTheDocument();
   });
 
   it('shows admin-only links when the viewer is an admin', () => {

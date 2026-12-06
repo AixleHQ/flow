@@ -38,6 +38,7 @@ they name a flow users would recognize.
 | **Companies & projects** | Workspaces, switching between companies, creating and listing projects |
 | **Sign-in & onboarding** | Login, invitations, first-run setup: role, language, connecting an agent |
 | **Profile** | Personal agent credentials (connecting a runtime account), personal usage, personal access so Aixle can be used from an external agent |
+| **Inbox** | The **Inbox** item at the top of the sidebar: one person's notifications from every workspace (runs, tasks, teams, logins, join requests), what still needs their action, and the switches for what they are notified about (**Profile → Notifications**) |
 
 ### Project — Work
 
@@ -62,7 +63,7 @@ they name a flow users would recognize.
 | **Connectors** | External tool servers agents can call, from a catalog or added by hand |
 | **Repositories** | Linked Git repos the agent can work in and push to |
 | **Trackers** | Task trackers the project works with — GitHub Projects, GitLab issues, Azure Boards, Jira, Linear, YouTrack — primary or read-only, mapped to board columns |
-| **Integrations** | Connected accounts: GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, AWS |
+| **Integrations** | Connected accounts: GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, Cloud access (AWS, Google Cloud, Azure) |
 
 ### Project — Admin
 
@@ -72,7 +73,7 @@ they name a flow users would recognize.
 | **Members** | Who is on the project and with what access (roles: Admin, Employee, Viewer) |
 | **Teams** | Named groups of project members a card can be assigned to and a trigger can run as; each run goes to one member, picked by the team's strategy |
 | **Analytics** | Spend, sessions, tokens, success — by project, agent, and source |
-| **Settings** | Project name, language, archive, delete |
+| **Settings** | Project name, language, workers, archive, delete |
 
 ### Build with AI
 
@@ -144,13 +145,14 @@ Every area above is documented in one chapter of the
 | Companies & projects | 20. The company workspace |
 | Sign-in & onboarding | 2. Your first session |
 | Profile | 2. Your first session |
+| Inbox | 21. Inbox & notifications |
 | Overview | 4. Overview |
 | Tasks | 5. Tasks — the board |
 | Workflows | 6. Workflows |
 | Triggers & gates | 7. Triggers & gates |
 | Sessions & Runs | 8. Sessions & Runs |
 | Assets | 9. Assets |
-| Pages, Reviews | 21. Pages & reviews |
+| Pages, Reviews | 22. Pages & reviews |
 | Agents | 10. Agents |
 | Wrappers | 11. Wrappers |
 | Skills | 12. Skills |

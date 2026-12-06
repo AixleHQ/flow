@@ -68,7 +68,7 @@ module ProjectMove
     end
 
     def cancel_waiting_work!(preflight)
-      preflight.runs_to_cancel.each { |run| WorkflowService.cancel(run: run) }
+      preflight.runs_to_cancel.each { |run| WorkflowService.cancel(run: run, by: @actor) }
       preflight.waiting_sessions.find_each { |session| Sessions::Lifecycle.cancel(session) }
     end
 
@@ -86,7 +86,7 @@ module ProjectMove
       copier.rewrite_references!
       detach_links!(preflight)
       clear_runner_references!
-      preflight.reservation&.destroy! if preflight.reservation_dropped?
+      drop_guarantee!(preflight.reservation) if preflight.reservation_dropped?
       reparent!(preflight)
       report.merge!(resolve_people!(preflight, previous_owner_id))
       verify_tenant_columns!
@@ -156,6 +156,14 @@ module ProjectMove
                        (SELECT COALESCE(jsonb_agg(step - 'runner_id'), '[]'::jsonb)
                           FROM jsonb_array_elements(snapshot -> 'steps') AS step))
                    SQL
+    end
+
+    # The target has no room for the guarantee. A maximum takes nothing from a
+    # company, so it moves with the project.
+    def drop_guarantee!(reservation)
+      return reservation.destroy! if reservation.max_sessions.nil?
+
+      reservation.update!(guaranteed_sessions: nil, set_before_split: false)
     end
 
     def reparent!(preflight)

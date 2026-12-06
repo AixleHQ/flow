@@ -1,0 +1,54 @@
+#!/bin/sh
+# Prints a Google access token for a role attached to this workflow step
+# (docs/design/google-integration.md §6.2):
+#
+#   curl -H "Authorization: Bearer $(aixle-google-token --role reports)" https://…
+#   aixle-google-token --role reports --json   # {"access_token", "expires_in", "token_type"}
+#
+# The container holds no Google material: the platform exchanges its own signed token for
+# the role's access token and hands back only that. One attempt, fail fast.
+#
+# The platform writes this file into the container when a step with Google roles starts,
+# so a runner image older than the platform still has it; the image keeps a copy too.
+set -eu
+
+usage() {
+  echo "usage: aixle-google-token --role <name> [--json]" >&2
+  exit 2
+}
+
+role=""
+json=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --role) [ "$#" -ge 2 ] || usage; role="$2"; shift 2 ;;
+    --json) json=1; shift ;;
+    *) usage ;;
+  esac
+done
+[ -n "$role" ] || usage
+
+: "${AIXLE_CLOUD_CREDENTIALS_URL:?not set: this step has no Google role}"
+: "${AIXLE_CLOUD_KEY:?not set: this step has no Google role}"
+: "${SESSION_ID:?not set}"
+
+if ! body=$(curl -sS --fail-with-body --max-time 30 -X POST \
+    -H "X-Session-Id: ${SESSION_ID}" \
+    -H "X-Cloud-Key: ${AIXLE_CLOUD_KEY}" \
+    -H "X-Aixle-Google-Role: ${role}" \
+    "${AIXLE_CLOUD_CREDENTIALS_URL}"); then
+  echo "aixle-google-token: no token for role ${role}: ${body:-no answer}" >&2
+  exit 1
+fi
+
+if [ "$json" -eq 1 ]; then
+  printf '%s\n' "$body"
+  exit 0
+fi
+
+token=$(printf '%s' "$body" | sed -n 's/.*"access_token" *: *"\([^"]*\)".*/\1/p')
+if [ -z "$token" ]; then
+  echo "aixle-google-token: the platform's answer carried no token" >&2
+  exit 1
+fi
+printf '%s\n' "$token"

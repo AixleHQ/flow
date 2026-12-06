@@ -36,10 +36,60 @@ async function typeWorkers(value: string) {
 }
 
 describe('Company settings page', () => {
+  it('UC-5.1: focuses the Workers field when the add-workers prompt sent the admin here', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: { company, capacity, canManage: true },
+      url: '/company/settings?focus=workers',
+    });
+
+    expect(screen.getByLabelText(/Workers/)).toHaveFocus();
+  });
+
   it('reports the capacity and how the projects spent it', () => {
     renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 
     expect(screen.getByText(/6 of 20 is reserved by projects, leaving 14/)).toBeInTheDocument();
+    expect(screen.getByText(/Reserved: Gateway 6/)).toBeInTheDocument();
+  });
+
+  it('speaks of guarantees where a project’s guarantee and its max are set apart', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: {
+        company,
+        capacity: {
+          ...capacity,
+          split: true,
+          canManage: false,
+          allocations: [{ name: 'Gateway', guaranteedSessions: 6, maxSessions: null }],
+        },
+        canManage: true,
+      },
+    });
+
+    expect(screen.getByText(/6 of 20 is guaranteed to projects, leaving 14/)).toBeInTheDocument();
+    expect(screen.getByText(/Guaranteed: Gateway 6/)).toBeInTheDocument();
+  });
+
+  it('says the reservations are paused when they add up to more than the company may run', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: {
+        company,
+        capacity: {
+          ...capacity,
+          maxSessions: 4,
+          reserved: 6,
+          available: 0,
+          reservationsPaused: true,
+          effectiveLimit: 4,
+        },
+        canManage: true,
+      },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Projects reserve 6 workers, more than the company’s 4 workers',
+    );
+    expect(screen.queryByText(/is reserved by projects, leaving/)).not.toBeInTheDocument();
     expect(screen.getByText(/Reserved: Gateway 6/)).toBeInTheDocument();
   });
 

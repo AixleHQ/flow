@@ -21,6 +21,7 @@ import {
   IconCheck,
   IconChevronLeft,
   IconChevronRight,
+  IconClock,
   IconCopy,
   IconEye,
   IconMaximize,
@@ -40,7 +41,14 @@ import { useElapsedTimer } from 'shared/lib/hooks/useElapsedTimer';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { ideThemeUrl, ideUrlWithScheme } from 'shared/lib/ideTheme';
-import { isWaitingForSlot, launchWaitMessage } from 'shared/lib/launchStatus';
+import {
+  type AdmissionWait,
+  admissionWaitCause,
+  inLine,
+  isWaitingForSlot,
+  launchWaitMessage,
+  shortWait,
+} from 'shared/lib/launchStatus';
 import { costColor, formatCost, formatDuration, formatTokens, shortModelName } from 'shared/lib/sessionFormat';
 import { restoreDaysLeft, restoreSession } from 'shared/lib/sessionRestore';
 import { useRunsOnMeta } from 'shared/resources/runners/useRunsOnMeta';
@@ -50,6 +58,7 @@ import {
   finishApiV1TerminalSessionPath,
   suspendApiV1TerminalSessionPath,
 } from 'shared/routes';
+import { type AddWorkers, AddWorkersPrompt } from 'shared/ui/AddWorkersPrompt';
 import { ContainerFrame } from 'shared/ui/ContainerFrame';
 import {
   agentLabel,
@@ -89,6 +98,10 @@ interface Props {
   cableStream: string;
   context: SessionShowContext;
   workflowContext?: SessionWorkflowContext | null;
+  /** Why the session waits for a worker and where it stands; where we host only. */
+  admissionWait?: AdmissionWait | null;
+  /** Whether to suggest adding workers, while this session waits for the company's. */
+  addWorkers?: AddWorkers | null;
 }
 
 const SESSION_STATE_LABELS: Record<string, string> = {
@@ -121,11 +134,21 @@ function sessionTitle(s: TerminalSession, workflowContext?: SessionWorkflowConte
   return 'Interactive session';
 }
 
-export function SessionShowContent({ session: s, cableStream, context: ctx, workflowContext = null }: Props) {
+export function SessionShowContent({
+  session: s,
+  cableStream,
+  context: ctx,
+  workflowContext = null,
+  admissionWait = null,
+  addWorkers = null,
+}: Props) {
   const { canExecute } = useProjectPermissions();
   const isTerminal = ['finished', 'failed', 'cancelled', 'suspended', 'restored'].includes(s.state);
   const isQueued = s.state === 'queued';
   const waitingForSlot = isWaitingForSlot(s.launchPhase);
+  const waitCause = waitingForSlot ? admissionWaitCause(admissionWait) : null;
+  // Where we host, the queue says where the session stands and why.
+  const queuedForWorker = waitingForSlot && admissionWait != null;
   const isFinishing = s.state === 'finishing';
   const isReady = s.state === 'ready';
   const isActive = isReady || s.state === 'running';
@@ -414,15 +437,36 @@ export function SessionShowContent({ session: s, cableStream, context: ctx, work
       return (
         <Center className={classes.workspace}>
           <Stack align="center" gap="md">
-            <Loader size="md" />
-            <Text size="lg" fw={500}>
-              {launchWaitMessage(s.launchPhase)}
+            {queuedForWorker ? (
+              <IconClock size={28} color="var(--app-text-secondary)" aria-hidden />
+            ) : (
+              <Loader size="md" />
+            )}
+            <Text size="lg" fw={queuedForWorker ? 600 : 500}>
+              {waitCause ?? launchWaitMessage(s.launchPhase)}
             </Text>
-            <StatusTag state={s.state}>{SESSION_STATE_LABELS[s.state]}</StatusTag>
-            {waitingForSlot && (
+            {queuedForWorker ? (
+              <Text size="sm" c="var(--app-text-secondary)" ta="center">
+                {[
+                  inLine(admissionWait),
+                  s.queuedAt && `waiting ${shortWait(s.queuedAt)}`,
+                  'starts by itself when a worker frees up',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            ) : (
+              <StatusTag state={s.state}>{SESSION_STATE_LABELS[s.state]}</StatusTag>
+            )}
+            {waitingForSlot && !queuedForWorker && (
               <Text size="sm" c="dimmed">
                 Your session will start automatically when a slot frees up.
               </Text>
+            )}
+            {queuedForWorker && (
+              <Box maw={560} w="100%">
+                <AddWorkersPrompt prompt={addWorkers} />
+              </Box>
             )}
             {/* The launch's own reason for not being up — a refused preflight, a
                 failed dispatch, a capacity refusal. Silence here is what made
@@ -432,7 +476,7 @@ export function SessionShowContent({ session: s, cableStream, context: ctx, work
                 {s.launchError}
               </Text>
             )}
-            {waitingForSlot && s.queuedAt && (
+            {waitingForSlot && !queuedForWorker && s.queuedAt && (
               <Text size="xs" c="dimmed">
                 Queued at {new Date(s.queuedAt).toLocaleString()}
               </Text>

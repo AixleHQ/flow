@@ -122,4 +122,35 @@ class Web::Company::Projects::SessionsControllerTest < ActionDispatch::Integrati
       assert_not listed[workflow.name].key?("runsCount")
     end
   end
+
+  # == waiting for a worker (docs/design/worker-priorities.md §6.5) ==
+
+  test "UC-2.4: where we host, a queued session's page says why it waits and where it stands" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    with_company_limit(@company, 1)
+    2.times { SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project)) }
+    SessionAdmissionService.drain!
+    queued = SessionAdmission.queued.sole.terminal_session
+
+    get company_project_session_path(@project, queued)
+
+    assert_inertia_props do |props|
+      assert_equal({ "cause" => "company_full", "position" => 1, "workers" => 1, "projectMax" => 1 }, props[:admissionWait])
+      assert_nil props[:addWorkers], "a wait under 5 minutes suggests nothing"
+    end
+  end
+
+  test "UC-5.1: a session that has waited 5 minutes for the company's workers suggests adding one" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    with_company_limit(@company, 1)
+    SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project))
+    SessionAdmissionService.drain!
+    queued = travel_to(6.minutes.ago) do
+      SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project)).terminal_session
+    end
+
+    get company_project_session_path(@project, queued)
+
+    assert_inertia_props { |props| assert_equal "card", props[:addWorkers]["kind"] }
+  end
 end

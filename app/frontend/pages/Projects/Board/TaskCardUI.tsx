@@ -5,6 +5,7 @@ import {
   IconBolt,
   IconCheck,
   IconCircleCheck,
+  IconClock,
   IconHourglass,
   IconMessage,
   IconRefresh,
@@ -12,6 +13,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 
+import { admissionWaitCause, inLine } from 'shared/lib/launchStatus';
 import { truncateText } from 'shared/lib/truncateText';
 
 import { formatDuration } from './boardFormat';
@@ -214,27 +216,43 @@ export function TaskCardUI({
           so the tooltip keeps listing every recent run as it did before the board redesign. */}
       {latestRun && dotColor && runLabel && (
         <RecentRunsTooltip runs={task.recentWorkflowRuns ?? []}>
-          <Group gap={4} mt={6} align="center">
-            <ActionIcon size="xs" variant="subtle" color="orange" style={{ cursor: 'default', flexShrink: 0 }}>
-              <IconBolt size={11} />
-            </ActionIcon>
-            <Badge
-              size="xs"
-              variant="filled"
-              color={isFailed ? 'red' : isQueued ? 'blue' : isRunning ? 'orange' : 'green'}
-              leftSection={
-                <Box
-                  w={5}
-                  h={5}
-                  className={isRunning && !isQueued ? styles.workflowDotActive : undefined}
-                  style={{ borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.7)', flexShrink: 0 }}
-                />
-              }
-              style={{ fontSize: 10, cursor: 'default', textTransform: 'uppercase', letterSpacing: 0.3 }}
-            >
-              {isFailed ? 'Failed' : isQueued ? 'Queued' : isRunning ? 'Running' : 'Succeeded'}
-            </Badge>
-          </Group>
+          {isQueued && latestRun.wait ? (
+            <Group gap={8} mt={6} wrap="nowrap" align="center" className={styles.queuedRun}>
+              <IconClock size={14} color="var(--app-info-fg)" aria-hidden style={{ flexShrink: 0 }} />
+              <Box style={{ minWidth: 0 }}>
+                <Text size="xs" fw={600} c="var(--app-info-fg)">
+                  Queued · {inLine(latestRun.wait)}
+                </Text>
+                {admissionWaitCause(latestRun.wait) && (
+                  <Text size="xs" c="dimmed" lineClamp={1}>
+                    {admissionWaitCause(latestRun.wait)}
+                  </Text>
+                )}
+              </Box>
+            </Group>
+          ) : (
+            <Group gap={4} mt={6} align="center">
+              <ActionIcon size="xs" variant="subtle" color="orange" style={{ cursor: 'default', flexShrink: 0 }}>
+                <IconBolt size={11} />
+              </ActionIcon>
+              <Badge
+                size="xs"
+                variant="filled"
+                color={isFailed ? 'red' : isQueued ? 'blue' : isRunning ? 'orange' : 'green'}
+                leftSection={
+                  <Box
+                    w={5}
+                    h={5}
+                    className={isRunning && !isQueued ? styles.workflowDotActive : undefined}
+                    style={{ borderRadius: '50%', backgroundColor: 'rgba(255,255,255,0.7)', flexShrink: 0 }}
+                  />
+                }
+                style={{ fontSize: 10, cursor: 'default', textTransform: 'uppercase', letterSpacing: 0.3 }}
+              >
+                {isFailed ? 'Failed' : isQueued ? 'Queued' : isRunning ? 'Running' : 'Succeeded'}
+              </Badge>
+            </Group>
+          )}
         </RecentRunsTooltip>
       )}
 

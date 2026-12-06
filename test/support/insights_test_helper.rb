@@ -3,9 +3,9 @@
 # A project connected to Aixle Insights through its company, and exported
 # (docs/design/insights-otlp-relay.md §3).
 module InsightsTestHelper
-  def insights_deployment!(resend: false)
+  def insights_deployment!
     Settings.stubs(:insights).returns(OpenStruct.new(url: "https://insights.example.com", deployment_id: "dep-1",
-                                                     deployment_secret: "dep-secret", resend: resend))
+                                                     deployment_secret: "dep-secret"))
   end
 
   def connect_to_insights!(project, insights_project_id: nil)

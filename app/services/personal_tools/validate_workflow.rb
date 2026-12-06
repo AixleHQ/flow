@@ -27,6 +27,8 @@ module PersonalTools
       repository_ids: ->(project) { Repository.visible_for_project(project) },
       config_item_ids: ->(project) { ConfigItem.visible_for_project(project) },
       aws_oidc_role_ids: ->(project) { AwsOidcRole.for_project(project).where(integrations: { status: "active" }) },
+      google_role_ids: ->(project) { GoogleRole.for_project(project).where(integrations: { status: "active" }) },
+      azure_role_ids: ->(project) { AzureRole.for_project(project).where(integrations: { status: "active" }) },
       integration_ids: ->(project) { TenantScope.owned(Integration, project: project).attachable.active },
       tracker_ids: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached },
       page_ids: ->(project) { Page.live.where(project: project) },

@@ -94,8 +94,42 @@ module Teams
     def text(content, type)
       return content.to_s.strip unless type.to_s == "html"
 
-      html = content.to_s.gsub(%r{<br\s*/?>|</p>}i, "\n")
-      Nokogiri::HTML5.fragment(html).text.tr("\u00A0", " ").gsub(/[ \t]+/, " ").gsub(/ *\n */, "\n").strip
+      fragment = Nokogiri::HTML5.fragment(content.to_s.gsub(%r{<br\s*/?>|</p>}i, "\n"))
+      fragment.css("a[href]").each do |anchor|
+        href, label = link(anchor)
+        anchor.content = label.blank? || label == href ? href : "#{label} (#{href})" if href
+      end
+      fragment.text.tr("\u00A0", " ").gsub(/[ \t]+/, " ").gsub(/ *\n */, "\n").strip
+    end
+
+    # A pasted link that Teams shows as its page's title reaches the bot as that
+    # title alone: the address is only in the HTML copy of the message. Each
+    # address missing from the text goes in after its title, or at the end when
+    # the title is not found.
+    def with_links(text, html)
+      return text if html.blank?
+
+      result = text.to_s.dup
+      from = 0
+      Nokogiri::HTML5.fragment(html).css("a[href]").each do |anchor|
+        href, label = link(anchor)
+        next if href.nil? || result.include?(href)
+
+        at = result.index(label, from) if label.present? && label != href
+        if at
+          from = at + label.length
+          result.insert(from, " (#{href})")
+          from += href.length + 3
+        else
+          result << "\n#{href}"
+        end
+      end
+      result == text.to_s ? text : result
+    end
+
+    def link(anchor)
+      href = anchor["href"].to_s.strip
+      [ href, anchor.text.tr("\u00A0", " ").squish ] if href.match?(%r{\Ahttps?://}i)
     end
 
     def thread_path(conversation, thread_id)

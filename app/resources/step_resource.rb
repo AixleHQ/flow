@@ -62,6 +62,16 @@ class StepResource < ApplicationResource
   end
 
   typelize "number[]"
+  attribute :google_role_ids do |step|
+    step.google_role_ids || []
+  end
+
+  typelize "number[]"
+  attribute :azure_role_ids do |step|
+    step.azure_role_ids || []
+  end
+
+  typelize "number[]"
   attribute :page_ids do |step|
     step.page_ids || []
   end

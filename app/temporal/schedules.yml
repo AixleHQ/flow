@@ -50,6 +50,13 @@ schedules:
     cron: "0 3 * * *"
     enabled: true
 
+  # Inbox retention: read items after 90 days, unread after 180, and a removed
+  # member's items at once (docs/design/notifications.md).
+  - workflow: notification_prune_workflow
+    cron: "25 4 * * *"
+    enabled: true
+    overlap: skip
+
   # Expires tool output past TOOL_RESULTS_RETENTION_DAYS and fails results stuck
   # in processing. Hourly so a stuck result is settled within two hours.
   - workflow: tool_result_cleanup_workflow

@@ -17,6 +17,9 @@ class SessionAdmission < ApplicationRecord
   has_many :session_runtime_operations, dependent: :destroy
   scope :unreleased, -> { where(released_at: nil) }
   scope :occupied, -> { unreleased.where.not(admitted_at: nil) }
+  # Still in the queue: no worker granted, nobody stopped it.
+  scope :queued, -> { unreleased.where(admitted_at: nil, stop_requested_at: nil) }
+  scope :of_company, ->(company_id) { joins(terminal_session: :project).where(projects: { company_id: company_id }) }
   scope :waiting, -> { unreleased.where(wait_reason: WAIT_REASONS) }
 
   # Whether this reservation waits for a machine of its session's runner: every

@@ -147,6 +147,20 @@ module Runners
         end
       end
 
+      # An idle environment that no session holds and that is not heard (runner-coder.md
+      # §18.6) is retired: out of rotation with the reason, and its teardown begins. Checked
+      # again under the row's lock, so a session that took it or a heartbeat that arrived
+      # meanwhile leaves it alone. Answers whether it was retired.
+      def retire_unheard!(environment, now: Time.current)
+        environments.locked(environment) do |locked|
+          next false unless locked.idle? && locked.current_session_id.nil? && !locked.heard?(now)
+
+          environments.apply!(locked, :mark_failed, :begin_teardown,
+                              reason: "#{locked.key} was not heard for #{RunnerEnvironment::ONLINE_WINDOW.to_i} seconds while idle")
+          true
+        end || false
+      end
+
       # A provisioned environment is not reset: the one held by a session whose
       # cleanup will never run begins its teardown. Answers `:released`, or
       # `:untouched` when it no longer qualifies.

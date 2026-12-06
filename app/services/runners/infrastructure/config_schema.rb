@@ -117,14 +117,15 @@ module Runners
       # runner-layers.md §10): the values of `reuse_policy`, the one a new runner gets,
       # whether `max_environments` and an `integration` are there. Data, so `Runner`'s
       # validation reads one table and names no type. `manual` takes `reuse` and `reset`;
-      # `kubernetes` and `coder` take `fresh` only: a pod or a workspace per session and
-      # nothing else.
+      # `coder` takes `reuse`, `reset` and `fresh` (a warm workspace, or one per session, runner-coder.md §18);
+      # `kubernetes` takes `fresh` only: a pod per session and nothing else. A new `manual` or `coder` runner
+      # defaults to `reset`.
       RecordRules = Data.define(:reuse_policies, :default_reuse_policy, :max_environments, :integration)
 
       RECORD_RULES = {
-        "manual" => RecordRules.new(reuse_policies: %w[reuse reset], default_reuse_policy: "reuse",
+        "manual" => RecordRules.new(reuse_policies: %w[reuse reset], default_reuse_policy: "reset",
                                     max_environments: false, integration: false),
-        "coder" => RecordRules.new(reuse_policies: %w[fresh], default_reuse_policy: "fresh",
+        "coder" => RecordRules.new(reuse_policies: %w[reuse reset fresh], default_reuse_policy: "reset",
                                    max_environments: true, integration: true),
         "kubernetes" => RecordRules.new(reuse_policies: %w[fresh], default_reuse_policy: "fresh",
                                         max_environments: true, integration: false)

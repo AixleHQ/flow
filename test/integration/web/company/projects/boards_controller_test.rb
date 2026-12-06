@@ -35,6 +35,25 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
     assert_equal [ @user.id, collaborator.id ].sort, ids.sort
   end
 
+  test "UC-2.7: where we host, a card whose run waits for a worker says why and where it stands" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    with_company_limit(@company, 1)
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project))
+    run = create(:workflow_run, project: @project, user: @user, board_task: task)
+    session = create(:terminal_session, user: @user, project: @project)
+    create(:step_run, workflow_run: run, terminal_session: session)
+    SessionAdmissionService.enqueue!(session)
+    SessionAdmissionService.drain!
+
+    get company_project_board_path(@project)
+
+    card = inertia.props[:tasks].find { |t| t["id"] == task.id }
+    assert_equal({ "cause" => "company_full", "position" => 1, "workers" => 1, "projectMax" => 1 },
+                 card["recentWorkflowRuns"].sole["wait"])
+  end
+
   test "show renders board page with selected task" do
     board = create(:board, project: @project)
     col = create(:board_column, board: board)

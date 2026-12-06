@@ -64,10 +64,28 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_nil @s.company_repository.reload.integration_id
     assert_equal @s.project_integration, @s.project_repository.reload.integration
     assert_equal "cancelled", @s.pending_run.reload.state
-    assert_nil @s.project.reload.session_concurrency_limit, "the target cannot hold the reservation"
+    assert_equal [ nil, 2 ], @s.project.reload.session_concurrency_limit.values_at(:guaranteed_sessions, :max_sessions),
+                 "the target cannot hold the guarantee; the maximum takes nothing from it"
     assert_equal [ "northwind/site" ], report["detached_repositories"].pluck("full_name")
     assert_equal [ @s.pending_run.id ], report["cancelled_runs"].pluck("id")
-    assert_equal({ "max_sessions" => 2 }, report["dropped_reservation"])
+    assert_equal({ "guaranteed_sessions" => 2, "max_sessions" => 2 }, report["dropped_reservation"])
+  end
+
+  test "a guarantee with no maximum leaves no row behind" do
+    @s.project.session_concurrency_limit.update!(max_sessions: nil)
+
+    move(member_policy: "add")
+
+    assert_nil @s.project.reload.session_concurrency_limit
+  end
+
+  test "a maximum alone moves with the project, taking nothing from the target" do
+    @s.project.session_concurrency_limit.update!(guaranteed_sessions: nil)
+
+    report = move(member_policy: "add")
+
+    assert_equal 2, @s.project.reload.session_concurrency_limit.max_sessions
+    assert_nil report["dropped_reservation"]
   end
 
   test "keeps a reservation the target can hold" do

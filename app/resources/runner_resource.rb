@@ -42,8 +42,8 @@ class RunnerResource < ApplicationResource
 
   # Machines busy/total of a `manual` runner, and environments busy/total of a provisioned one
   # (DESIGN.md §11, runner-coder.md §12), from the environments the list loaded
-  # (`includes(:environments)`).
-  typelize "{ busy: number; total: number } | null"
+  # (`includes(:environments)`). A provisioned runner adds `idle`, its warm environments.
+  typelize "{ busy: number; total: number; idle?: number } | null"
   attribute :machines do |runner|
     Runners::Interface.machine_counts(runner)
   end
