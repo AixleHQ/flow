@@ -4,7 +4,7 @@ require "test_helper"
 
 # Insights::Relay and Insights::OtlpEnvelope (docs/design/insights-otlp-relay.md §4–§5):
 # what an exported session's agent sends reaches the outbox enriched and masked, and the
-# outbox reaches Insights — once, or until Insights takes it when INSIGHTS_RESEND is on.
+# outbox reaches Insights, tried again while Insights fails to take it.
 class Insights::RelayTest < ActiveSupport::TestCase
   setup do
     @company = create(:company)
@@ -93,6 +93,79 @@ class Insights::RelayTest < ActiveSupport::TestCase
     assert_nil Insights::Relay.capture({ "resourceLogs" => "garbage" }, [ @session ])
   end
 
+  test "a session's proxy log goes out as one record per entry that kept its body, in rows of at most MAX_RECORDS" do
+    log = Array.new(Insights::LogRecords::MAX_RECORDS + 1) { |index| proxy_entry(body: %({"usage":{"n":#{index}}})) } +
+          [ proxy_entry(body: "<omitted: not logged>"), proxy_entry(body: ""), "not json" ]
+
+    Insights::Relay.capture_logs(@session, { "logs/http.log" => "#{log.join("\n")}\n" }, adapter_for(@session))
+
+    rows = InsightsOtlpBatch.order(:id).to_a
+    assert_equal [ Insights::LogRecords::MAX_RECORDS, 1 ], rows.map(&:record_count)
+    record = rows.first.request.dig("resourceLogs", 0, "scopeLogs", 0, "logRecords", 0)
+    assert_equal({ "event.name" => "aixle_flow.http_log", "aixle_flow.log.name" => "http.log" },
+                 attributes(record["attributes"]).except("aixle_flow.record.id"))
+    assert_match(/\A\h{32}\z/, attributes(record["attributes"])["aixle_flow.record.id"])
+  end
+
+  test "the transcripts an adapter names go out whole, timed by their own entries, and its other logs stay out" do
+    kiro = create(:terminal_session, :running, user: @user, project: @project, agent_type: "kiro_cli")
+    transcript = [ { timestamp: "2026-12-06T09:00:01Z", payload: { type: "prompt", content: "deploy it" } },
+                   { timestamp: "2026-12-06T09:00:09Z",
+                     payload: { type: "session_metadata", key: "creditSplit", value: { main: 0.42 } } } ].map(&:to_json)
+    logs = { "logs/sess_ab12.messages.jsonl" => "#{transcript.join("\n")}\n",
+             "logs/sess_ab12.sub-77.jsonl" => "#{transcript.first}\n",
+             "logs/20261206T0900-kiro.log" => %({"level":"error"}\n),
+             "logs/context.log" => "injected context\n" }
+
+    Insights::Relay.capture_logs(kiro, logs, adapter_for(kiro))
+
+    records = InsightsOtlpBatch.order(:id).flat_map { |row| row.request.dig("resourceLogs", 0, "scopeLogs", 0, "logRecords") }
+    assert_equal transcript + [ transcript.first ], records.map { |record| record.dig("body", "stringValue") }
+    assert_equal [ "aixle_flow.transcript" ] * 3, records.map { |record| attributes(record["attributes"])["event.name"] }
+    assert_equal %w[sess_ab12.messages.jsonl sess_ab12.messages.jsonl sess_ab12.sub-77.jsonl],
+                 records.map { |record| attributes(record["attributes"])["aixle_flow.log.name"] }
+    assert_equal "1796547601000000000", records.first["timeUnixNano"]
+  end
+
+  test "an Antigravity conversation transcript goes out, a Claude Code transcript does not" do
+    agy = create(:terminal_session, :running, user: @user, project: @project, agent_type: "antigravity_cli")
+    line = { step_index: 1, type: "PLANNER_RESPONSE", created_at: "2026-12-06T09:00:00Z", model: "gemini-3.8-flash-high",
+             input_tokens: 10_353, cache_read_tokens: 0, output_tokens: 186 }.to_json
+
+    Insights::Relay.capture_logs(agy, { "logs/c0ffee.transcript.jsonl" => "#{line}\n" }, adapter_for(agy))
+    Insights::Relay.capture_logs(@session, { "logs/c0ffee.jsonl" => "#{line}\n" }, adapter_for(@session))
+
+    batch = InsightsOtlpBatch.sole
+    assert_equal agy, batch.terminal_session
+    assert_equal line, batch.request.dig("resourceLogs", 0, "scopeLogs", 0, "logRecords", 0, "body", "stringValue")
+  end
+
+  test "a restored session sends only the transcript lines written since it started" do
+    restored = create(:terminal_session, :running, user: @user, project: @project, agent_type: "antigravity_cli",
+                                                   restored_from_session_id: @session.id, started_at: Time.iso8601("2026-12-06T10:00:00Z"))
+    lines = %w[2026-12-06T09:59:59Z 2026-12-06T10:00:01Z].map { |at| { type: "PLANNER_RESPONSE", created_at: at, input_tokens: 5 }.to_json }
+
+    Insights::Relay.capture_logs(restored, { "logs/c0ffee.transcript.jsonl" => "#{lines.join("\n")}\n" }, adapter_for(restored))
+
+    assert_equal [ lines.last ], InsightsOtlpBatch.sole.request.dig("resourceLogs", 0, "scopeLogs", 0, "logRecords")
+                                                 .map { |record| record.dig("body", "stringValue") }
+  end
+
+  test "session logs are masked like the agents' records, kept only for an exported project, and a broken one costs only itself" do
+    secret = create(:config_item, :secret, scope: @project, name: "DEPLOY_TOKEN", value: "tok_live_9f8e7d6c5b4a")
+    @session.config_items << secret
+    other = create(:terminal_session, :running, user: @user, project: create(:project, company: @company, owner: @user))
+    broken = Object.new
+    def broken.blank? = raise(IOError, "storage went away")
+    logs = { "logs/http.log" => "#{proxy_entry(body: 'deploy with tok_live_9f8e7d6c5b4a')}\n" }
+
+    Insights::Relay.capture_logs(@session.reload, { "logs/sess_1.messages.jsonl" => broken }.merge(logs),
+                                 AgentCredentialsService.for("kiro_cli").adapter)
+    Insights::Relay.capture_logs(other, logs, adapter_for(other))
+
+    assert_not_includes Zlib.gunzip(InsightsOtlpBatch.sole.payload), "tok_live_9f8e7d6c5b4a"
+  end
+
   test "due rows of one resource are merged into one request with that resource, and deleted once accepted" do
     3.times { Insights::Relay.capture(logs_payload(@session), [ @session ]) }
 
@@ -129,34 +202,7 @@ class Insights::RelayTest < ActiveSupport::TestCase
     assert_equal [ [ "pending", nil ] ] * 2, InsightsOtlpBatch.pluck(:state, :claimed_until)
   end
 
-  test "without INSIGHTS_RESEND whatever Insights answers is final: what it refused is let go, not sent again" do
-    Insights::Relay.capture(logs_payload(@session), [ @session ])
-    Insights::Relay.capture(metrics_payload(@session), [ @session ])
-    Insights::Relay.capture(spans_payload(@session), [ @session ])
-    @insights.export_results = [ Insights::Client::ExportResult.new(status: 200, rejected: 1, message: "record 0: event.name"),
-                                 Insights::Client::ExportResult.new(status: 404),
-                                 Insights::Client::ExportResult.new(status: 429, retry_after: 60) ]
-
-    outcome = Insights::Relay.drain(client: @insights)
-
-    assert_equal %w[logs metrics traces], @insights.calls.map { |_method, args| args[:signal] }
-    assert_equal({ "delivered" => 1, "records_refused" => 1, "let_go" => 2, "claimed" => 3 }, outcome[@integration.id])
-    assert_equal 0, InsightsOtlpBatch.count
-  end
-
-  test "without INSIGHTS_RESEND an Insights that does not answer is still tried again" do
-    Insights::Relay.capture(logs_payload(@session), [ @session ])
-    @insights.fail_next(:export, Insights::Client::Error.new("Insights is unreachable: SocketError"))
-
-    Insights::Relay.drain(client: @insights)
-
-    batch = InsightsOtlpBatch.sole
-    assert_equal [ "pending", 1 ], [ batch.state, batch.attempts ]
-    assert_operator batch.next_attempt_at, :>, Time.current
-  end
-
-  test "with INSIGHTS_RESEND a rate limit holds the rows until Retry-After and stops the drain" do
-    insights_deployment!(resend: true)
+  test "a rate limit holds the rows until Retry-After and stops the drain" do
     Insights::Relay.capture(logs_payload(@session), [ @session ])
     Insights::Relay.capture(metrics_payload(@session), [ @session ])
     @insights.export_results = [ Insights::Client::ExportResult.new(status: 429, retry_after: 120) ]
@@ -169,20 +215,54 @@ class Insights::RelayTest < ActiveSupport::TestCase
     assert_equal 2, InsightsOtlpBatch.where(state: "pending", claimed_until: nil).count
   end
 
-  test "with INSIGHTS_RESEND a failing Insights backs the rows off, and a week of failures gives up" do
-    insights_deployment!(resend: true)
+  test "rows rate limited for a day are given up" do
     Insights::Relay.capture(logs_payload(@session), [ @session ])
-    old = InsightsOtlpBatch.sole
-    Insights::Relay.capture(logs_payload(@session, prompt: "later"), [ @session ])
-    old.update_columns(created_at: 8.days.ago)
-    @insights.export_results = [ Insights::Client::ExportResult.new(status: 503) ]
+    InsightsOtlpBatch.update_all(created_at: (Insights::Relay::RATE_LIMIT_PATIENCE + 1.minute).ago)
+    @insights.export_results = [ Insights::Client::ExportResult.new(status: 429, retry_after: 60) ]
 
     Insights::Relay.drain(client: @insights)
 
-    assert_equal "failed", old.reload.state
-    fresh = InsightsOtlpBatch.where.not(id: old.id).sole
-    assert_equal [ "pending", 1, "Insights answered 503" ], [ fresh.state, fresh.attempts, fresh.last_error ]
-    assert_operator fresh.next_attempt_at, :>, Time.current
+    batch = InsightsOtlpBatch.sole
+    assert_equal "failed", batch.state
+    assert_match(/rate limiting/, batch.last_error)
+  end
+
+  test "a failing Insights backs the rows off, doubling the wait each time" do
+    Insights::Relay.capture(logs_payload(@session), [ @session ])
+    InsightsOtlpBatch.update_all(attempts: 3)
+    @insights.export_results = [ Insights::Client::ExportResult.new(status: 503) ]
+    now = Time.current
+
+    Insights::Relay.drain(client: @insights, now: now)
+
+    batch = InsightsOtlpBatch.sole
+    assert_equal [ "pending", 4, "Insights answered 503" ], [ batch.state, batch.attempts, batch.last_error ]
+    assert_in_delta now + 8.minutes, batch.next_attempt_at, 1.second
+  end
+
+  test "an Insights that does not answer is tried again" do
+    Insights::Relay.capture(logs_payload(@session), [ @session ])
+    @insights.fail_next(:export, Insights::Client::Error.new("Insights is unreachable: SocketError"))
+
+    Insights::Relay.drain(client: @insights)
+
+    batch = InsightsOtlpBatch.sole
+    assert_equal [ "pending", 1 ], [ batch.state, batch.attempts ]
+    assert_operator batch.next_attempt_at, :>, Time.current
+  end
+
+  test "rows that failed every retry are given up, the rest wait for their next one" do
+    Insights::Relay.capture(logs_payload(@session), [ @session ])
+    spent = InsightsOtlpBatch.sole
+    spent.update_columns(attempts: Insights::Relay::RETRIES)
+    Insights::Relay.capture(logs_payload(@session, prompt: "later"), [ @session ])
+    @insights.export_results = [ Insights::Client::ExportResult.new(status: 500) ]
+
+    Insights::Relay.drain(client: @insights)
+
+    assert_equal "failed", spent.reload.state
+    assert_match(/Gave up after 8 retries: Insights answered 500/, spent.last_error)
+    assert_equal [ "pending", 1 ], InsightsOtlpBatch.where.not(id: spent.id).sole.slice(:state, :attempts).values
   end
 
   test "a refused secret marks the connection broken and keeps the rows for the new one" do
@@ -195,20 +275,22 @@ class Insights::RelayTest < ActiveSupport::TestCase
     assert_equal [ "pending", nil ], InsightsOtlpBatch.sole.slice(:state, :claimed_until).values
   end
 
-  test "with INSIGHTS_RESEND records Insights refuses are kept as failed, not retried, and say why" do
-    insights_deployment!(resend: true)
+  test "what Insights refuses is never sent again, and says why" do
     Insights::Relay.capture(logs_payload(@session), [ @session ])
-    @insights.export_results = [ Insights::Client::ExportResult.new(status: 200, rejected: 1, message: "unknown event") ]
+    Insights::Relay.capture(metrics_payload(@session), [ @session ])
+    @insights.export_results = [ Insights::Client::ExportResult.new(status: 200, rejected: 1, message: "unknown event"),
+                                 Insights::Client::ExportResult.new(status: 422, message: "two resources") ]
 
+    outcome = Insights::Relay.drain(client: @insights)
     Insights::Relay.drain(client: @insights)
 
-    batch = InsightsOtlpBatch.sole
-    assert_equal "failed", batch.state
-    assert_match(/refused 1 of 1 logs records: unknown event/, batch.last_error)
+    assert_equal 2, @insights.calls.size
+    assert_equal({ "failed" => 2, "claimed" => 2 }, outcome[@integration.id])
+    assert_match(/refused 1 of 1 logs records: unknown event/, InsightsOtlpBatch.find_by(signal: "logs").last_error)
+    assert_equal "Insights refused the metrics batch: 422 two resources", InsightsOtlpBatch.find_by(signal: "metrics").last_error
   end
 
-  test "with INSIGHTS_RESEND a request too large for Insights is split in half" do
-    insights_deployment!(resend: true)
+  test "a request too large for Insights is split in half" do
     2.times { Insights::Relay.capture(logs_payload(@session), [ @session ]) }
     @insights.export_results = [ Insights::Client::ExportResult.new(status: 413) ]
 
@@ -262,6 +344,13 @@ class Insights::RelayTest < ActiveSupport::TestCase
     { "resourceMetrics" => [ { "resource" => { "attributes" => session_attributes(session) },
                                "scopeMetrics" => [ { "metrics" => [ { "name" => "claude_code.cost.usage",
                                                                       "sum" => { "dataPoints" => [ { "asDouble" => 0.1 } ] } } ] } ] } ] }
+  end
+
+  def adapter_for(session) = AgentCredentialsService.for(session.agent_type).adapter
+
+  def proxy_entry(body:)
+    { ts: "2026-12-06T09:00:00Z", direction: "response", host: "api.x.ai", path: "/v1/responses", status_code: 200,
+      body: body, body_encoding: "text" }.to_json
   end
 
   def attributes(list)

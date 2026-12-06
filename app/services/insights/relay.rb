@@ -5,23 +5,29 @@ module Insights
   #
   # .capture runs in the usage ingest, once a batch has proven its sessions: what belongs
   # to a session of an exported project is enriched, masked and written to the outbox.
+  # .capture_logs does the same at a session's cleanup for the collected logs that carry
+  # what the agent's telemetry leaves out (LogRecords).
   # .drain, on a Temporal cron, sends each connection's due rows — rows of one resource
-  # merged into one request, up to MAX_RECORDS — and deletes what Insights accepted. Unless
-  # INSIGHTS_RESEND is on, it deletes what Insights refused too. A row is claimed with a
-  # lease, so no lock is held while Insights is called and a sender that dies is picked up
-  # later.
+  # merged into one request, up to MAX_RECORDS — and deletes what Insights accepted. What
+  # Insights refused, and what it failed to take RETRIES times or would not take for
+  # RATE_LIMIT_PATIENCE, turns `failed`: never sent again, shown on the project's Insights
+  # card, swept after KEEP_FAILED. A row is claimed with a lease, so no lock is held while
+  # Insights is called and a sender that dies is picked up later.
   class Relay
     LEASE = 10.minutes
     FIRST_RETRY = 1.minute
-    LAST_RETRY = 6.hours
-    GIVE_UP_AFTER = 7.days
+    # 1, 2, 4 … 128 minutes apart: about four hours of an Insights that fails or does not answer.
+    RETRIES = 8
+    RATE_LIMIT_PATIENCE = 1.day
     KEEP_FAILED = 7.days
     MAX_RECORDS = 1_000
     # Insights takes at most 5 MB gzipped and 50 MB inflated per request. Claude Code's raw
     # API bodies repeat the conversation and compress far better than 10:1.
     MAX_BYTES = 4.megabytes
     MAX_JSON_BYTES = 40.megabytes
-    ROWS_PER_DRAIN = 500
+    # Enough for MAX_REQUESTS requests of busy sessions: Claude Code exports each signal
+    # every 2 seconds, about 90 rows a minute per session.
+    ROWS_PER_DRAIN = 2_000
     # Insights takes 60 requests a minute per connection, and a drain starts every minute.
     MAX_REQUESTS = 50
     ERROR_LIMIT = 255
@@ -34,15 +40,37 @@ module Insights
       exported = sessions.select { |session| session.project&.exports_to_insights? }
       return if exported.empty?
 
-      OtlpEnvelope.parts(payload, exported.index_by(&:route_token)).each do |part|
-        project = part.session.project
-        InsightsOtlpBatch.create!(integration: project.insights_connection, project: project,
-                                  terminal_session: part.session, signal: part.signal,
-                                  payload: InsightsOtlpBatch.wrap(part.request), record_count: part.record_count)
-      end
+      OtlpEnvelope.parts(payload, exported.index_by(&:route_token)).each { |part| store(part) }
     rescue StandardError => e
       Rails.error.report(e, handled: true, severity: :error, source: "insights.relay")
     end
+
+    # `logs` as Sessions::LogCollector hands them back, keyed `logs/<name>`. Never lets the
+    # relay fail the cleanup, and a log that breaks costs only its own records.
+    def self.capture_logs(session, logs, adapter)
+      return unless session.project&.exports_to_insights?
+
+      since = session.started_at if session.restored_from_session_id.present?
+      logs.each do |key, log|
+        name = key.to_s.delete_prefix("logs/")
+        kind = LogRecords.kind_of(name, adapter)
+        next unless kind
+
+        LogRecords.each_resource(log, kind: kind, name: name, since: since) do |resource|
+          store(OtlpEnvelope.part(session, resource))
+        end
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, severity: :error, source: "insights.relay", context: { session_id: session.id, log: name })
+      end
+    end
+
+    def self.store(part)
+      project = part.session.project
+      InsightsOtlpBatch.create!(integration: project.insights_connection, project: project,
+                                terminal_session: part.session, signal: part.signal,
+                                payload: InsightsOtlpBatch.wrap(part.request), record_count: part.record_count)
+    end
+    private_class_method :store
 
     def self.drain(now: Time.current, client: Client.build)
       InsightsOtlpBatch.where(state: "failed").where(updated_at: ...(now - KEEP_FAILED)).delete_all
@@ -121,8 +149,6 @@ module Insights
         done(rows)
       elsif [ 401, 403 ].include?(result.status)
         refused_connection(rows)
-      elsif !Config.resend?
-        let_go(signal, rows, result)
       elsif result.partially_rejected?
         failed(rows, "Insights refused #{result.rejected} of #{rows.sum(&:record_count)} #{signal} records: #{result.message}")
       elsif result.status == 413 && rows.size > 1
@@ -130,7 +156,7 @@ module Insights
       elsif [ 400, 413, 422 ].include?(result.status)
         failed(rows, "Insights refused the #{signal} batch: #{result.status} #{result.message}".strip)
       elsif result.status == 429
-        wait(rows, @now + (result.retry_after || FIRST_RETRY.to_i).seconds, "rate limited")
+        rate_limited(rows, result)
       else
         back_off(rows, "Insights answered #{result.status}")
       end
@@ -154,22 +180,6 @@ module Insights
       @outcome["delivered"] += rows.size
     end
 
-    # Without INSIGHTS_RESEND, Insights' answer is final: the rows go, and the answer is logged.
-    def let_go(signal, rows, result)
-      InsightsOtlpBatch.where(id: rows.map(&:id)).delete_all
-      records = rows.sum(&:record_count)
-      if result.partially_rejected?
-        @outcome["delivered"] += rows.size
-        @outcome["records_refused"] += result.rejected
-        lost = "#{result.rejected} of #{records}"
-      else
-        @outcome["let_go"] += rows.size
-        lost = records.to_s
-      end
-      Rails.logger.info("[InsightsRelay] integration ##{@integration.id}: Insights answered #{result.status}, " \
-                        "#{lost} #{signal} records not taken #{result.message.to_s.truncate(ERROR_LIMIT)}".strip)
-    end
-
     def failed(rows, message)
       InsightsOtlpBatch.where(id: rows.map(&:id))
                        .update_all(state: "failed", last_error: message.truncate(ERROR_LIMIT), claimed_until: nil, updated_at: @now)
@@ -186,18 +196,19 @@ module Insights
       @halted = true
     end
 
-    def wait(rows, time, message)
-      release(rows, message, next_attempt_at: time)
+    def rate_limited(rows, result)
+      expired, waiting = rows.partition { |row| row.created_at < @now - RATE_LIMIT_PATIENCE }
+      failed(expired, "Gave up after #{RATE_LIMIT_PATIENCE.inspect} of rate limiting") if expired.any?
+      release(waiting, "rate limited", next_attempt_at: @now + (result.retry_after || FIRST_RETRY.to_i).seconds)
       @halted = true
     end
 
     def back_off(rows, message)
-      expired, waiting = rows.partition { |row| row.created_at < @now - GIVE_UP_AFTER }
-      failed(expired, "Gave up after #{GIVE_UP_AFTER.inspect}: #{message}") if expired.any?
+      exhausted, waiting = rows.partition { |row| row.attempts >= RETRIES }
+      failed(exhausted, "Gave up after #{RETRIES} retries: #{message}") if exhausted.any?
       waiting.group_by(&:attempts).each do |attempts, same|
-        delay = [ FIRST_RETRY * (2**attempts), LAST_RETRY ].min
         InsightsOtlpBatch.where(id: same.map(&:id))
-                         .update_all(attempts: attempts + 1, next_attempt_at: @now + delay,
+                         .update_all(attempts: attempts + 1, next_attempt_at: @now + (FIRST_RETRY * (2**attempts)),
                                      last_error: message.truncate(ERROR_LIMIT), claimed_until: nil, updated_at: @now)
       end
       @halted = true
