@@ -91,7 +91,7 @@ export const RUNNER_TYPE_COPY: Record<string, { title: string; description: stri
   coder: {
     title: 'Coder',
     description:
-      'Workspaces from a Coder integration. A new workspace for every session, deleted after it. Needs an active Coder integration.',
+      'Workspaces from a Coder integration. A workspace stays warm for the next session of the runner, or is deleted after every session. Needs an active Coder integration.',
   },
   kubernetes: { title: 'Kubernetes', description: 'A pod per session in your cluster.' },
 };
@@ -108,13 +108,19 @@ export const REUSE_POLICY_COPY: Partial<Record<Runner['runnerType'], Partial<Rec
         'A reset after every session. The workspace and cache volumes are wiped, so every session clones its repositories again. Pulled images stay, and so does the machine.',
     },
     kubernetes: { fresh: 'A new pod for every session.' },
-    coder: { fresh: 'A workspace for every session, deleted after it.' },
+    coder: {
+      reuse:
+        'A warm workspace, scrubbed after every session. Repository checkouts, package caches and pulled images stay on it for the next session of this runner. The session container, its home and credentials, and /workspace/outputs are removed.',
+      reset:
+        'A warm workspace, reset after every session. The workspace and cache volumes are wiped, so every session clones its repositories again. Pulled images, the template’s own disk and the virtual machine stay.',
+      fresh: 'A new workspace for every session, deleted after it. Every session waits for the workspace to build.',
+    },
   };
 
 /** The values the runner form offers for a type; `kubernetes` has one. */
 export const REUSE_POLICIES: Record<Runner['runnerType'], Runner['reusePolicy'][]> = {
   manual: ['reuse', 'reset'],
-  coder: ['fresh'],
+  coder: ['reuse', 'reset', 'fresh'],
   kubernetes: ['fresh'],
 };
 
@@ -132,8 +138,8 @@ export const SCRUB_NOTES: string[] = [
 
 /** The type's own default when the runner does not set one (Runner::DEFAULT_REUSE_POLICY). */
 export const DEFAULT_REUSE_POLICY: Record<Runner['runnerType'], Runner['reusePolicy']> = {
-  manual: 'reuse',
-  coder: 'fresh',
+  manual: 'reset',
+  coder: 'reset',
   kubernetes: 'fresh',
 };
 
@@ -152,9 +158,19 @@ export function runnerUnusableReason(runner: RunnerSummary): string | null {
 export const CODER_INTEGRATION_NOTES: string[] = [
   'The integration’s workspace pool and quota are shared with whatever else uses it, such as agents that run commands in Coder workspaces.',
   'A fresh runner takes free workspaces of the pool and deletes them after each session.',
+  'With reuse or reset, the runner’s workspace stays after a session. It keeps running and counts against the integration’s quota and cost until it is revoked, the runner is deleted, or the policy becomes fresh.',
+  'A warm workspace needs the template’s autostop off, or longer than the gap between sessions: a workspace that Coder stopped is retired and the next session builds a new one.',
   'Workspaces come from the integration’s default template.',
 ];
 
-/** A `coder` runner takes one reuse policy; the form says so instead of asking. */
-export const CODER_FRESH_ONLY =
-  'Coder runners are fresh only: every session gets its own workspace, and it is deleted afterwards.';
+/** What the runner form says beside a `coder` runner's reuse policy (runner-coder.md §18.5, §18.11). */
+export const CODER_POLICY_NOTES: string[] = [
+  'Reset is not a wipe of the virtual machine: it removes what Aixle created on it. Use fresh for a new machine on every session.',
+  'Changing the policy deletes the runner’s idle workspaces: the next session builds a new one.',
+  'Under reuse, a later session of this runner sees the repository checkouts and caches that earlier sessions left. Use reset or fresh to keep sessions apart.',
+  'Give a runner that keeps workspaces an integration of its own, so idle workspaces do not use up the quota other sessions need.',
+];
+
+/** What the runner page says of the idle workspaces of a disabled runner (runner-coder.md §18.5). */
+export const idleWhileDisabled = (idle: number): string =>
+  `${idle} idle ${idle === 1 ? 'workspace stays' : 'workspaces stay'} while the runner is disabled. ${idle === 1 ? 'It keeps' : 'They keep'} costing until the runner is enabled and used, or deleted.`;

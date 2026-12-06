@@ -12,7 +12,7 @@ class Api::V1::Projects::Workflows::StepsTest < ActionDispatch::IntegrationTest
   end
 
   test "a step is created and updated with the project's AWS roles" do
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     first, second = create_list(:aws_oidc_role, 2, integration: integration)
 
     post api_v1_project_workflow_steps_path(@project, @workflow),
@@ -27,5 +27,25 @@ class Api::V1::Projects::Workflows::StepsTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal [ second.id, first.id ], step.reload.aws_oidc_role_ids
+  end
+
+  test "a step is created with the project's Google roles" do
+    role = create(:google_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
+
+    post api_v1_project_workflow_steps_path(@project, @workflow),
+         params: { step: { name: "Report", googleRoleIds: [ role.id ] } }, as: :json
+
+    assert_response :created
+    assert_equal [ role.id ], response.parsed_body["googleRoleIds"]
+  end
+
+  test "a step is created with the project's Azure roles" do
+    role = create(:azure_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
+
+    post api_v1_project_workflow_steps_path(@project, @workflow),
+         params: { step: { name: "Deploy", azureRoleIds: [ role.id ] } }, as: :json
+
+    assert_response :created
+    assert_equal [ role.id ], response.parsed_body["azureRoleIds"]
   end
 end

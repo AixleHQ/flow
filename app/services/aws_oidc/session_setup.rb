@@ -3,9 +3,11 @@
 module AwsOidc
   # What a workflow step's container needs to use its AWS roles
   # (docs/design/aws-oidc-integration.md §6.2, §6.3): the vending env and one
-  # ~/.aws/config profile per role, whose credential_process asks the platform.
+  # ~/.aws/config profile per role, whose credential_process asks the platform through the
+  # helper the platform writes into the container (CloudRoleHelpers).
   module SessionSetup
-    HELPER = "/usr/local/bin/aixle-aws-creds"
+    HELPER_NAME = "aixle-aws-creds"
+    HELPER = CloudRoleHelpers.path(HELPER_NAME)
 
     module_function
 

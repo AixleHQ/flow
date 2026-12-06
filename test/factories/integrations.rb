@@ -273,15 +273,15 @@ FactoryBot.define do
       auth_mode { "oauth" }
     end
 
-    # A company's connection to an Insights organization; the secret is the connection's own.
-    # A project's AWS OIDC integration: connected, with its issuer key assigned on create.
-    trait :aws_oidc do
-      provider { :aws_oidc }
+    # A project's Cloud access integration, issuer key assigned on create.
+    trait :cloud_access do
+      provider { :cloud_access }
       status { :active }
-      name { "AWS" }
+      name { "Cloud access (OIDC)" }
       project { association(:project, company: company, owner: association(:user, company: company)) }
     end
 
+    # A company's connection to an Insights organization; the secret is the connection's own.
     trait :insights do
       provider { :insights }
       status { :active }

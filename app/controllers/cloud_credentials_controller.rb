@@ -17,6 +17,12 @@ class CloudCredentialsController < ActionController::API
   # than the company's Bedrock connection. A header and not a path, because the runner's
   # callback proxy forwards this route with no path below it.
   ROLE_HEADER = "X-Aixle-Aws-Role"
+  # Set by `aixle-google-token --role <name>` (docs/design/google-integration.md §6.2).
+  GOOGLE_ROLE_HEADER = "X-Aixle-Google-Role"
+  # Set by `aixle-azure-token --role <name>`, with the resource of the access token it wants or
+  # none for the signed assertion itself (docs/design/cloud-access-integration.md §4.2).
+  AZURE_ROLE_HEADER = "X-Aixle-Azure-Role"
+  AZURE_RESOURCE_HEADER = "X-Aixle-Azure-Resource"
 
   def create
     session = TerminalSession.find_by(id: request.headers["X-Session-Id"])
@@ -24,6 +30,8 @@ class CloudCredentialsController < ActionController::API
     return unauthorized unless CloudAuth::SessionKey.valid?(session, request.headers[CloudAuth::SessionKey::HEADER])
     return unauthorized unless session.owner_entitled?
     return vend_aws_oidc_role(session) if request.headers[ROLE_HEADER].present?
+    return vend_google_role(session) if request.headers[GOOGLE_ROLE_HEADER].present?
+    return vend_azure_role(session) if request.headers[AZURE_ROLE_HEADER].present?
 
     # An auth session must start with nothing connected. Vending a connection made earlier
     # would silently log the user in to the account they are trying to change, and the
@@ -66,6 +74,30 @@ class CloudCredentialsController < ActionController::API
     fail_with(session, :bad_gateway, "aws_oidc_#{e.class.name.demodulize.underscore.delete_suffix('_error')}", e)
   end
 
+  # Unlike the AWS SDK, which drops a credential_process's output on failure, the Google
+  # helper prints this body to the agent, so it carries what to fix.
+  def vend_google_role(session)
+    vendor = GoogleAccess::TokenVendor.new(session: session, role_name: request.headers[GOOGLE_ROLE_HEADER])
+    render plain: vendor.to_token_json, content_type: "application/json"
+  rescue GoogleAccess::NotEntitledError => e
+    fail_with(session, :forbidden, "not_entitled", e, message: e.message)
+  rescue GoogleAccess::Error => e
+    fail_with(session, :bad_gateway, "google_#{GoogleAccess::Explanation.failure_kind(e)}", e, message: e.message)
+  end
+
+  # Printed to the agent by the helper, like Google's, so it carries what to fix.
+  def vend_azure_role(session)
+    vendor = AzureAccess::CredentialVendor.new(session: session, role_name: request.headers[AZURE_ROLE_HEADER],
+                                               resource: request.headers[AZURE_RESOURCE_HEADER])
+    render plain: vendor.to_response_json, content_type: "application/json"
+  rescue AzureAccess::NotEntitledError => e
+    fail_with(session, :forbidden, "not_entitled", e, message: e.message)
+  rescue AzureAccess::ResourceError => e
+    fail_with(session, :unprocessable_content, "azure_resource", e, message: e.message)
+  rescue AzureAccess::Error => e
+    fail_with(session, :bad_gateway, "azure_#{AzureAccess::Explanation.failure_kind(e)}", e, message: e.message)
+  end
+
   def unauthorized
     render json: { error: "unauthorized" }, status: :unauthorized
   end
@@ -97,10 +129,10 @@ class CloudCredentialsController < ActionController::API
     end
   end
 
-  def fail_with(session, status, code, error)
+  def fail_with(session, status, code, error, message: nil)
     Rails.logger.error(
       "[CloudCredentials] session=#{session&.id} #{code}: #{error.class.name.demodulize} #{error.message}"
     )
-    render json: { error: code }, status: status
+    render json: { error: code, message: message }.compact, status: status
   end
 end

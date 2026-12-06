@@ -2,6 +2,8 @@
 
 class Web::Company::Projects::IntegrationsController < Web::Company::Projects::ApplicationController
   AWS_OIDC_ACTIVITY_LIMIT = 20
+  GOOGLE_ACTIVITY_LIMIT = 20
+  AZURE_ACTIVITY_LIMIT = 20
 
   PROVIDER_ASSOCIATIONS = {
     [ { azure_devops_installation: :approved_by }, :azure_devops_subscriptions ] => :azure_devops?,
@@ -27,7 +29,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       slack: { enabled: Slack::Oauth.enabled? },
       teams: teams_props,
       insights: insights_props,
-      aws_oidc: aws_oidc_props
+      cloud_access: cloud_access_props
     }
   end
 
@@ -470,13 +472,21 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
   private
 
-  # Everything the AWS OIDC dialog needs to generate a trust policy and show what used it
-  # (docs/design/aws-oidc-integration.md §8). Nothing in it is a secret.
-  def aws_oidc_props
-    connection = Integration.find_by(project: current_project, provider: "aws_oidc")
+  # Everything the Cloud access dialog needs to generate each cloud's trust setup and show what
+  # used it (docs/design/cloud-access-integration.md). Nothing in it is a secret. Each cloud's
+  # part repeats the connection's id, issuer and workflows so its tab stands on its own.
+  def cloud_access_props
+    connection = Integration.find_by(project: current_project, provider: "cloud_access")
     {
-      can_manage: Web::Company::Projects::AwsOidcPolicy.new(policy_context, current_project).manage?,
-      connection: connection && aws_oidc_connection_props(connection)
+      can_manage: Web::Company::Projects::CloudAccessPolicy.new(policy_context, current_project).manage?,
+      connection: connection && {
+        id: connection.id,
+        status: connection.status,
+        issuer_url: OidcIssuer.integration_url(connection),
+        aws: aws_oidc_connection_props(connection),
+        google: google_connection_props(connection),
+        azure: azure_cloud_props(connection)
+      }
     }
   end
 
@@ -484,9 +494,9 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     {
       id: connection.id,
       status: connection.status,
-      issuer_url: AwsOidc::Issuer.url(connection),
+      issuer_url: OidcIssuer.integration_url(connection),
       audience: AwsOidc::Token::AUDIENCE,
-      verify_subject: AwsOidc::Subject.for_verify(connection),
+      verify_subject: OidcIssuer::Subject.for_verify(connection),
       roles: connection.aws_oidc_roles.order(:name).map do |role|
         role.slice(:id, :name, :role_arn, :region, :session_duration_seconds).merge(account_id: role.account_id)
       end,
@@ -503,6 +513,64 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       {
         id: issuance.id, created_at: issuance.created_at.iso8601, role_name: issuance.role_name,
         subject: issuance.subject, user_name: issuance.user&.name,
+        workflow_name: step_run&.workflow_run&.workflow&.name, step_name: step_run&.step&.name,
+        workflow_run_id: step_run&.workflow_run_id
+      }
+    end
+  end
+
+  def google_connection_props(connection)
+    {
+      id: connection.id,
+      status: connection.status,
+      issuer_url: OidcIssuer.integration_url(connection),
+      attribute_mapping: GoogleAccess::Token::ATTRIBUTE_MAPPING,
+      verify_subject: OidcIssuer::Subject.for_verify(connection),
+      roles: connection.google_roles.order(:name).map do |role|
+        role.slice(:id, :name, :kind, :workload_identity_provider, :service_account_email, :scopes,
+                   :token_lifetime_seconds).merge(account_email: role.account_email)
+      end,
+      workflows: current_project.workflows.active.not_drafts.order(:name).map { |w| w.slice(:id, :name) },
+      activity: google_activity
+    }
+  end
+
+  def azure_cloud_props(connection)
+    {
+      id: connection.id,
+      status: connection.status,
+      issuer_url: OidcIssuer.integration_url(connection),
+      audience: AzureRole::AUDIENCE,
+      roles: connection.azure_roles.order(:name).map do |role|
+        role.slice(:id, :name, :kind, :tenant_id, :client_id, :subscription_id, :token_lifetime_seconds,
+                   :allow_drafts).merge(subject: role.subject)
+      end,
+      activity: azure_activity
+    }
+  end
+
+  def azure_activity
+    AzureCredentialIssuance.where(project: current_project)
+                           .includes(:user, step_run: [ :step, { workflow_run: :workflow } ])
+                           .order(created_at: :desc).limit(AZURE_ACTIVITY_LIMIT).map do |issuance|
+      step_run = issuance.step_run
+      {
+        id: issuance.id, created_at: issuance.created_at.iso8601, role_name: issuance.role_name,
+        client_id: issuance.client_id, resource: issuance.resource, user_name: issuance.user&.name,
+        workflow_name: step_run&.workflow_run&.workflow&.name, step_name: step_run&.step&.name,
+        workflow_run_id: step_run&.workflow_run_id
+      }
+    end
+  end
+
+  def google_activity
+    GoogleCredentialIssuance.where(project: current_project)
+                            .includes(:user, step_run: [ :step, { workflow_run: :workflow } ])
+                            .order(created_at: :desc).limit(GOOGLE_ACTIVITY_LIMIT).map do |issuance|
+      step_run = issuance.step_run
+      {
+        id: issuance.id, created_at: issuance.created_at.iso8601, role_name: issuance.role_name,
+        account_email: issuance.account_email, subject: issuance.subject, user_name: issuance.user&.name,
         workflow_name: step_run&.workflow_run&.workflow&.name, step_name: step_run&.step&.name,
         workflow_run_id: step_run&.workflow_run_id
       }

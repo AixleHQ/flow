@@ -160,7 +160,7 @@ class Templates::ExporterTest < ActiveSupport::TestCase
   test "AWS roles are left out of the package, which installs with none" do
     workflow = @source.workflows.sole
     role = create(:aws_oidc_role, name: "prod-diag", role_arn: "arn:aws:iam::210987654321:role/prod-diag",
-                                  integration: create(:integration, :aws_oidc, company: @company, project: @source))
+                                  integration: create(:integration, :cloud_access, company: @company, project: @source))
     workflow.steps.order(:position).first.update!(aws_oidc_role_ids: [ role.id ])
     workflow.merge_config!("base_aws_oidc_role_ids" => [ role.id ])
 
@@ -172,6 +172,38 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     copy = install(result.package).project.workflows.sole
     assert_empty copy.base_aws_oidc_role_ids
     assert(copy.steps.all? { |step| step.aws_oidc_role_ids.empty? })
+  end
+
+  test "Google roles are left out of the package, which installs with none" do
+    workflow = @source.workflows.sole
+    role = create(:google_role, name: "reports", service_account_email: "reports-agent@acme-flow.iam.gserviceaccount.com",
+                                integration: create(:integration, :cloud_access, company: @company, project: @source))
+    workflow.steps.order(:position).first.update!(google_role_ids: [ role.id ])
+    workflow.merge_config!("base_google_role_ids" => [ role.id ])
+
+    result = export
+
+    assert_not_includes result.template_yaml, "reports-agent"
+    assert_match(/uses Google roles, which are not exported/, result.notes.join)
+    copy = install(result.package).project.workflows.sole
+    assert_empty copy.base_google_role_ids
+    assert(copy.steps.all? { |step| step.google_role_ids.empty? })
+  end
+
+  test "Azure roles are left out of the package, which installs with none" do
+    workflow = @source.workflows.sole
+    role = create(:azure_role, name: "ops", client_id: "6f1e2d3c-4b5a-4968-8776-5a4b3c2d1e0f",
+                               integration: create(:integration, :cloud_access, company: @company, project: @source))
+    workflow.steps.order(:position).first.update!(azure_role_ids: [ role.id ])
+    workflow.merge_config!("base_azure_role_ids" => [ role.id ])
+
+    result = export
+
+    assert_not_includes result.template_yaml, role.client_id
+    assert_match(/uses Azure roles, which are not exported/, result.notes.join)
+    copy = install(result.package).project.workflows.sole
+    assert_empty copy.base_azure_role_ids
+    assert(copy.steps.all? { |step| step.azure_role_ids.empty? })
   end
 
   test "a single agent exports on its own as an agent template" do

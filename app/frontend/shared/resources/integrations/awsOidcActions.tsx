@@ -3,14 +3,11 @@ import { Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 
 import {
-  companyProjectAwsOidcRolePath,
-  companyProjectAwsOidcRolesPath,
-  connectCompanyProjectAwsOidcPath,
-  disconnectCompanyProjectAwsOidcPath,
-  verifyCompanyProjectAwsOidcRolePath,
+  companyProjectCloudAccessAwsRolePath,
+  companyProjectCloudAccessAwsRolesPath,
+  verifyCompanyProjectCloudAccessAwsRolePath,
 } from 'shared/routes';
 
-import { issuerHostPath } from './awsOidcTrustPolicy';
 import { requestJson } from './requestJson';
 
 export interface AwsOidcRole {
@@ -44,11 +41,6 @@ export interface AwsOidcConnection {
   activity: AwsOidcActivity[];
 }
 
-export interface AwsOidcProps {
-  canManage?: boolean;
-  connection?: AwsOidcConnection | null;
-}
-
 /** The verify endpoint renders AwsOidc::Verifier::Result as it is, so its keys stay snake_case. */
 export interface AwsOidcVerifyResult {
   ok: boolean;
@@ -64,30 +56,6 @@ export interface AwsOidcRoleInput {
   region: string;
   sessionDurationSeconds: number;
 }
-
-export const connectAwsOidc = (projectId: number, onConnected?: () => void) =>
-  router.post(connectCompanyProjectAwsOidcPath(projectId), {}, { preserveScroll: true, onSuccess: onConnected });
-
-export const confirmAwsOidcDisconnect = (projectId: number) =>
-  modals.openConfirmModal({
-    title: 'Disconnect AWS',
-    children: (
-      <Text size="sm">
-        AWS refuses every token from this project until you reconnect, so steps that use these roles fail. The roles
-        stay here, and the trust policies stay in AWS.
-      </Text>
-    ),
-    labels: { confirm: 'Disconnect', cancel: 'Cancel' },
-    confirmProps: { color: 'red' },
-    onConfirm: () => router.delete(disconnectCompanyProjectAwsOidcPath(projectId), { preserveScroll: true }),
-  });
-
-const roleCount = (count: number) => `${count} ${count === 1 ? 'role' : 'roles'}`;
-
-export const awsOidcSummary = (connection: AwsOidcConnection) =>
-  connection.status === 'active'
-    ? `${issuerHostPath(connection.issuerUrl)} · ${roleCount(connection.roles.length)}`
-    : `Disconnected: AWS refuses its tokens · ${roleCount(connection.roles.length)}`;
 
 const roleBody = (role: AwsOidcRoleInput) => ({
   aws_oidc_role: {
@@ -106,8 +74,8 @@ export const saveAwsOidcRole = (
 ) => {
   const options = { preserveScroll: true, ...callbacks };
   return roleId == null
-    ? router.post(companyProjectAwsOidcRolesPath(projectId), roleBody(role), options)
-    : router.patch(companyProjectAwsOidcRolePath(projectId, roleId), roleBody(role), options);
+    ? router.post(companyProjectCloudAccessAwsRolesPath(projectId), roleBody(role), options)
+    : router.patch(companyProjectCloudAccessAwsRolePath(projectId, roleId), roleBody(role), options);
 };
 
 export const confirmAwsOidcRoleDelete = (projectId: number, role: AwsOidcRole) =>
@@ -120,12 +88,12 @@ export const confirmAwsOidcRoleDelete = (projectId: number, role: AwsOidcRole) =
     ),
     labels: { confirm: 'Delete', cancel: 'Cancel' },
     confirmProps: { color: 'red' },
-    onConfirm: () => router.delete(companyProjectAwsOidcRolePath(projectId, role.id), { preserveScroll: true }),
+    onConfirm: () => router.delete(companyProjectCloudAccessAwsRolePath(projectId, role.id), { preserveScroll: true }),
   });
 
 export const verifyAwsOidcRole = (projectId: number, roleId: number) =>
   requestJson(
-    verifyCompanyProjectAwsOidcRolePath(projectId, roleId),
+    verifyCompanyProjectCloudAccessAwsRolePath(projectId, roleId),
     { method: 'POST' },
     'Flow could not verify the role',
   ) as Promise<AwsOidcVerifyResult>;

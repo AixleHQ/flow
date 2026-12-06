@@ -5,6 +5,8 @@ module Runners
     # A machine the operator installed `aixle-runner` on. The platform creates,
     # rebuilds and calls nothing (docs/design/agent-runtimes/DESIGN.md §5.1).
     class Manual < Adapter
+      include Cleaning
+
       # §2.5: with no registered machine heard for this long, the runner is
       # unreachable. Between RunnerEnvironment::ONLINE_WINDOW and this, a machine
       # that is not heard is offline and the runner is degraded.
@@ -155,46 +157,20 @@ module Runners
         )
       end
 
-      # The machine is cleaned by the runner's policy and returns to rotation, or
-      # leaves it. `container.stop` was sent by the caller. Under `reuse`,
-      # `env.scrub`: the machine's containers and the session's outputs go, the
-      # checkouts, caches and images stay. Under `reset`, or after a `failed`
-      # session under either policy, `env.reset`: the workspace and cache volumes go
-      # too. A failed scrub is followed by a reset, and the machine is free again
-      # once either succeeded. A failed reset, a machine that does not answer
-      # included, takes the machine out of rotation with the reason. The exception
-      # is a session that lost contact whose reset expired while the machine was not
-      # heard: the session keeps the machine and the cleanup sends a new reset when
-      # the machine is heard again. A machine heard throughout the reset's deadline
-      # that still did not answer is failed.
+      # The machine is cleaned by the runner's policy (Cleaning#clean!) and returns to
+      # rotation, or leaves it. `container.stop` was sent by the caller. The machine is
+      # free again once the cleaning succeeded. A failed reset, a machine that does not
+      # answer included, takes the machine out of rotation with the reason. The
+      # exception is a session that lost contact whose reset expired while the machine
+      # was not heard: the session keeps the machine and the cleanup sends a new reset
+      # when the machine is heard again.
       def release!(environment, session, context)
         Infrastructure::Store::Transactions.none_open!("Adapters::Manual#release!")
-        if !context.failed && session.runner.reuse_policy == "reuse"
-          scrub = lifecycle_op(environment, session, context, "env.scrub", { "image" => context.scrub_image })
-          return Infrastructure::Store::Environments.free!(environment, session) if scrub.ok?
-
-          Rails.logger.warn("[Runners::Adapters::Manual] session #{session.id}: #{scrub.message}; machine #{environment.key} is reset instead")
+        case (cleaned = clean!(environment, session, context))
+        when :cleaned then Infrastructure::Store::Environments.free!(environment, session)
+        when :deferred then nil
+        else fail!(environment, cleaned.fetch(:failed), holder: session)
         end
-
-        reset = lifecycle_op(environment, session, context, "env.reset", {})
-        return Infrastructure::Store::Environments.free!(environment, session) if reset.ok?
-
-        # A machine that is not heard when its reset expires is still away (or
-        # went quiet again before it took the reset: DESIGN.md §6.7). The reset it
-        # never answered says nothing of the machine's state, so the session keeps
-        # the machine and the cleanup waits until it is heard again. A machine that
-        # is heard and still left the reset unanswered is not away, so it is failed
-        # below; otherwise a runner that heartbeats but never runs ops would hold
-        # its slot and be reset without end.
-        if reset.expired? && session.contact_lost? && !RunnerEnvironment.find(environment.id).heard?
-          Rails.logger.warn("[Runners::Adapters::Manual] session #{session.id}: #{reset.message}; machine #{environment.key} " \
-                            "is not heard, so its reset is sent again when it is heard")
-          return
-        end
-
-        Rails.logger.warn("[Runners::Adapters::Manual] session #{session.id}: #{reset.message}; machine #{environment.key} is failed")
-        reason = reset.expired? ? "the runner did not answer" : Infrastructure::Operations::Outcome.failure_text(reset.result)
-        fail!(environment, "#{environment.label} failed to reset after session #{session.id}: #{reason}", holder: session)
       end
 
       # Takes the machine out of rotation: `failed`, held by no session, with the
@@ -209,43 +185,9 @@ module Runners
       end
 
       # The machines held by a session whose cleanup will never run, settled by
-      # Core::Allocation.sweep_abandoned!: one machine of a stale session, under its row
-      # lock, which an enqueue takes too, so two runs never send two resets. The
-      # latest `env.reset` sent for that session says what is next:
-      #
-      # - none: a reset is sent as the session if the machine is heard now
-      #   (`:reset_sent`), else nothing, and the next run looks again;
-      # - still open: nothing;
-      # - completed: the machine is free (`:released`);
-      # - answered with an error: the machine is `failed`, with that error;
-      # - expired: `failed`, "the runner did not answer", whether or not the
-      #   runner took the reset and whether or not the machine was heard at the
-      #   deadline. The sweep sends a reset only to a machine it hears, so carrying
-      #   it out is the machine's own job; a runner stuck in an earlier op
-      #   heartbeats but never polls ops, and would otherwise be sent a new reset
-      #   every `lifecycle_op_timeout` for ever.
-      #
-      # Answers `:reset_sent`, `:released`, `:failed`, or `:untouched`: the machine
-      # no longer qualifies (a Revoke let it go, or its session's cleanup is alive
-      # after all), or nothing is to be done now. The reset's wake follows the
-      # transaction that created it.
-      def settle_abandoned!(environment_id)
-        Infrastructure::Store::Transactions.none_open!("Adapters::Manual#settle_abandoned!")
-        sent = nil
-        outcome = RunnerEnvironment.transaction do
-          environment = RunnerEnvironment.held_by_abandoned_session.lock.find_by(id: environment_id)
-          next :untouched if environment.nil?
-
-          session = environment.current_session
-          operation = RunnerOperation.latest_reset(environment, session)
-          next :untouched if operation&.deliverable?
-
-          result, sent = settle_by(environment, session, operation)
-          result
-        end
-        Infrastructure::Operations::Queue.wake(sent) if sent
-        outcome
-      end
+      # Core::Allocation.sweep_abandoned!, by the reset the session left or sends
+      # (Cleaning#settle_abandoned_by_reset!).
+      def settle_abandoned!(environment_id) = settle_abandoned_by_reset!(environment_id)
 
       private
 
@@ -263,36 +205,6 @@ module Runners
           Infrastructure::Store::Environments.apply!(locked, :unregister, reason: reason)
           Infrastructure::Credentials::Revocation.revoke_environment!(locked)
           held
-        end
-      end
-
-      # One op of the session's cleanup on the machine it holds, with its own
-      # lifecycle deadline.
-      def lifecycle_op(environment, session, context, op, payload)
-        Infrastructure::Operations::Run.call(environment, session, op: op, payload: payload,
-                                                                   deadline_at: context.deadline_at.call, on_wait: context.on_wait)
-      end
-
-      # Answers the outcome and the op created, when one was: its wake follows the
-      # caller's transaction.
-      def settle_by(environment, session, operation)
-        if operation&.completed?
-          Infrastructure::Store::Environments.free!(environment, session)
-          [ :released, nil ]
-        elsif operation&.failed?
-          fail!(environment, "#{environment.label} failed to reset after stale session #{session.id}: " \
-                             "#{Infrastructure::Operations::Outcome.failure_text(operation.result)}", holder: session)
-          [ :failed, nil ]
-        elsif operation&.expired?
-          fail!(environment, "#{environment.label} failed to reset after stale session #{session.id}: " \
-                             "the runner did not answer", holder: session)
-          [ :failed, nil ]
-        elsif environment.heard?
-          deadline = Settings.runners.lifecycle_op_timeout.to_f.seconds.from_now
-          sent = Infrastructure::Operations::Queue.enqueue!(environment, op: "env.reset", payload: {}, deadline_at: deadline, session: session)
-          [ :reset_sent, sent ]
-        else
-          [ :untouched, nil ]
         end
       end
 

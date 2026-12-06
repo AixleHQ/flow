@@ -22,7 +22,7 @@ const displayState = (environment: RunnerEnvironment): DisplayState =>
 const STATE_HINT: Record<DisplayState, string> = {
   provisioning: 'Creating the workspace and installing the runner on it',
   booting: 'Waiting for the runner on the workspace to check in',
-  idle: 'Connected, no session',
+  idle: 'Warm: connected, waiting for the next session',
   busy: 'Running a session',
   failed: 'Taken out of rotation; its workspace is deleted',
   tearing_down: 'Deleting the workspace',
@@ -45,10 +45,10 @@ interface RunnerEnvironmentsProps {
 }
 
 /**
- * The environments of a `coder` runner (runner-coder.md §12): a workspace each, made for a session
- * and deleted after it. The page asks again every ENVIRONMENTS_REFRESH_MS while the tab is visible,
+ * The environments of a `coder` runner (runner-coder.md §12, §18): a workspace each, made for a session
+ * and deleted after it, or kept warm (`idle`) for the runner's next session. The page asks again every ENVIRONMENTS_REFRESH_MS while the tab is visible,
  * as the states change on their own. Revoke deletes the workspace and ends the session the
- * environment holds. There is no Rebuild until `reuse` and `reset` exist (runner-coder.md §14, row 28).
+ * environment holds; it is how a machine is renewed, as there is no Rebuild (runner-coder.md §18.7).
  */
 export function RunnerEnvironments({ environments, runner, paths, canManage }: RunnerEnvironmentsProps) {
   const [confirming, setConfirming] = useState<RunnerEnvironment | null>(null);
