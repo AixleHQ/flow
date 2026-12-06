@@ -59,7 +59,9 @@ type Refusal struct {
 	Body   []byte
 }
 
-func (r *Refusal) Error() string { return fmt.Sprintf("rails: the gateway refused the authorization with %d", r.Status) }
+func (r *Refusal) Error() string {
+	return fmt.Sprintf("rails: the gateway refused the authorization with %d", r.Status)
+}
 
 // Gateway calls the runner gateway: its calls carry the runner's own bearer, not the
 // internal token.
