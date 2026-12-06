@@ -109,7 +109,7 @@ func TestProxyForwardsTheRequestAndTheAnswerWithTheGatewaysHeaders(t *testing.T)
 	}
 	for name, want := range map[string]string{
 		"X-Aixle-Runner-Environment": "42", "X-Session-Key": "key-1", "Content-Type": "application/json",
-		"Accept": "application/json, text/event-stream", "X-Kept": "kept", "Accept-Encoding": "identity",
+		"Accept": "application/json, text/event-stream", "X-Kept": "kept",
 	} {
 		if v := got.Header.Get(name); v != want {
 			t.Errorf("upstream %s = %q, want %q", name, v, want)
@@ -131,6 +131,19 @@ func TestProxyForwardsTheRequestAndTheAnswerWithTheGatewaysHeaders(t *testing.T)
 	}
 	if v := testutil.ToFloat64(h.metrics.ProxyRequests.WithLabelValues(ProxyForwarded)); v != 1 {
 		t.Fatalf("forwarded = %v", v)
+	}
+}
+
+func TestProxyAsksForIdentityWhenTheAgentAsksForNoEncoding(t *testing.T) {
+	var got string
+	h, _, _ := proxyHarness(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = r.Header.Get("Accept-Encoding") }), 0)
+
+	// Not through http.Client, which adds `Accept-Encoding: gzip` of its own.
+	rec := httptest.NewRecorder()
+	h.server.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/runner/v1/proxy/mcp", nil))
+
+	if rec.Code != http.StatusOK || got != "identity" {
+		t.Fatalf("status %d, Accept-Encoding = %q", rec.Code, got)
 	}
 }
 
