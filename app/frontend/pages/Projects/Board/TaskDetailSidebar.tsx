@@ -1233,11 +1233,11 @@ export function TaskDetailSidebar({
                       style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}
                       lineClamp={1}
                     >
-                      A member&apos;s verdict on the page moves this task on
+                      A member&apos;s verdict on the page runs this column&apos;s workflow again
                     </Text>
                   ) : (
                     <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }} lineClamp={1}>
-                      A member&apos;s verdict moves this task on
+                      A member&apos;s verdict runs this column&apos;s workflow again
                     </Text>
                   )}
                   <Text size="xs" c="dimmed" style={{ fontSize: 11, flexShrink: 0 }}>

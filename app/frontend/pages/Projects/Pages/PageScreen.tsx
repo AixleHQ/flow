@@ -121,6 +121,7 @@ const PageScreen = () => {
   // The canvas's own controls (flow.send / choose / set) write to the chat as this member, marked
   // "via canvas" (docs/design/interactive-pages.md §6.5).
   const chatOpen = canExecute && page.live && page.chatEnabled;
+  const showSide = page.chatEnabled || messages.length > 0 || openReview !== null;
   useEffect(() => {
     if (!chatOpen) return;
     const onMessage = (event: MessageEvent) => {
@@ -238,29 +239,31 @@ const PageScreen = () => {
         </header>
 
         <div className={classes.body}>
-          <aside className={classes.side} aria-label="Chat">
-            <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
-              <Tabs.List>
-                <Tabs.Tab value="chat">Chat</Tabs.Tab>
-                {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
-              </Tabs.List>
-              <Tabs.Panel value="chat">
-                <PageChat
-                  projectId={project.id}
-                  page={page}
-                  messages={messages}
-                  canvasVersion={canvasVersion}
-                  canWrite={canExecute}
-                  onShowVersion={showVersion}
-                />
-              </Tabs.Panel>
-              {openReview && (
-                <Tabs.Panel value="review">
-                  <ReviewPanel projectId={project.id} review={openReview} />
+          {showSide && (
+            <aside className={classes.side} aria-label="Chat">
+              <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
+                <Tabs.List>
+                  <Tabs.Tab value="chat">Chat</Tabs.Tab>
+                  {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
+                </Tabs.List>
+                <Tabs.Panel value="chat">
+                  <PageChat
+                    projectId={project.id}
+                    page={page}
+                    messages={messages}
+                    canvasVersion={canvasVersion}
+                    canWrite={canExecute}
+                    onShowVersion={showVersion}
+                  />
                 </Tabs.Panel>
-              )}
-            </Tabs>
-          </aside>
+                {openReview && (
+                  <Tabs.Panel value="review">
+                    <ReviewPanel projectId={project.id} review={openReview} />
+                  </Tabs.Panel>
+                )}
+              </Tabs>
+            </aside>
+          )}
 
           <section className={classes.canvas} aria-label="Canvas">
             <div className={classes.canvasBar}>

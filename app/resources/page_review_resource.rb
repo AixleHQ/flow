@@ -56,9 +56,11 @@ class PageReviewResource < ApplicationResource
     review.gate_id.present?
   end
 
+  # length, not size: size answers from a preloaded association without reading it, and
+  # Bullet then reports the preload as unused.
   typelize :number
   attribute :submissions_count do |review|
-    review.submissions.size
+    review.submissions.length
   end
 
   typelize :string

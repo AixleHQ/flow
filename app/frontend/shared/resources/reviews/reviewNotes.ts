@@ -27,4 +27,7 @@ export const REVIEW_VERDICTS: Record<string, { label: string; tone: StatusTone }
   changes_requested: { label: 'Changes requested', tone: 'warning' },
 };
 
+// A quote picked from the page often carries its own quotation marks (a testimonial).
+export const quoted = (text: string) => (/^["'“‘«„]/.test(text) ? text : `“${text}”`);
+
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;

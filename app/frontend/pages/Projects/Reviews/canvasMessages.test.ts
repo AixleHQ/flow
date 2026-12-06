@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { noteFromCanvas } from './canvasMessages';
+import { anchorLabel, noteFromCanvas } from './canvasMessages';
 
 describe('noteFromCanvas', () => {
   it('turns a comment into a note on its place, keeping only the known anchor keys', () => {
@@ -73,5 +73,13 @@ describe('noteFromCanvas', () => {
     expect(noteFromCanvas({ type: 'flow:review', kind: 'send', text: 'hi' })).toBeNull();
     expect(noteFromCanvas({ type: 'flow:canvas', kind: 'navigate', text: 'hi' })).toBeNull();
     expect(noteFromCanvas({ type: 'flow:canvas', kind: 'send', text: 42 })).toBeNull();
+  });
+});
+
+describe('anchorLabel', () => {
+  it('quotes the text a note points at, unless the page already quoted it', () => {
+    expect(anchorLabel({ quote: 'Choose a plan' })).toBe('“Choose a plan”');
+    expect(anchorLabel({ quote: '“Arrives a few days after roasting.”' })).toBe('“Arrives a few days after roasting.”');
+    expect(anchorLabel({ flow_id: 'pricing' })).toBe('pricing');
   });
 });

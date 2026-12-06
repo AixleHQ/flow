@@ -105,8 +105,18 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
-  it('closes the composer with a hint while chat is off', () => {
+  it('gives the canvas the whole width while chat is off and nothing was said', () => {
     renderScreen({ page: buildPage({ chatEnabled: false, chatStatus: 'none' }) });
+
+    expect(screen.queryByRole('complementary', { name: 'Chat' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Canvas' })).toBeInTheDocument();
+  });
+
+  it('closes the composer with a hint while chat is off', () => {
+    renderScreen({
+      page: buildPage({ chatEnabled: false, chatStatus: 'none' }),
+      messages: [buildPageMessage({ id: 1, role: 'visitor', authorName: 'Ivan', body: 'Hello' })],
+    });
 
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled();
     expect(screen.getByText('Chat is off on this page. A project admin turns it on in Settings.')).toBeInTheDocument();

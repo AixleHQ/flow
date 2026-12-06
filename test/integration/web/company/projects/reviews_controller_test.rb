@@ -88,4 +88,15 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert_match(/session that opened this review is gone/, flash[:alert])
     assert_nil @page.reload.open_review
   end
+
+  test "an interactive review whose session has finished is not reopened: nothing would receive or close it" do
+    @review.update!(state: "completed")
+    finished = create(:terminal_session, :agent_session, user: @user, project: @project, mode: "interactive", state: "finished")
+    interactive = create(:page_review, page: @page, session: finished, state: "completed")
+
+    post reopen_company_project_review_path(@project, interactive)
+
+    assert_match(/session that opened this review is gone/, flash[:alert])
+    assert_nil @page.reload.open_review
+  end
 end

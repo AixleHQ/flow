@@ -1,4 +1,4 @@
-import { isNoteLabel, type NoteLabel } from 'shared/resources/reviews/reviewNotes';
+import { isNoteLabel, type NoteLabel, quoted } from 'shared/resources/reviews/reviewNotes';
 
 export const MAX_NOTES = 200;
 const MAX_TEXT = 4000;
@@ -67,4 +67,4 @@ export function noteFromCanvas(data: unknown): CanvasNote | null {
 }
 
 export const anchorLabel = (anchor: CanvasAnchor) =>
-  anchor.quote ? `“${anchor.quote}”` : (anchor.flow_id ?? anchor.selector ?? '');
+  anchor.quote ? quoted(anchor.quote) : (anchor.flow_id ?? anchor.selector ?? '');

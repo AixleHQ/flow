@@ -39,4 +39,14 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
     assert_includes content, "task ##{@task.number}"
     assert_includes content, "board_add_comment"
   end
+
+  test "tells the agent which port its page's App tab shows, only when the page names one" do
+    assert_not sections.key?("page_live_app")
+
+    @page.update!(app_port: 7700)
+
+    content = sections["page_live_app"].content
+    assert_includes content, "port 7700"
+    assert_includes content, "0.0.0.0"
+  end
 end

@@ -164,7 +164,9 @@ describe('Projects/Reviews/ReviewScreen', () => {
 
     expect(screen.getAllByText('Holds task #12').length).toBeGreaterThan(0);
     expect(
-      screen.getByText(/A member's verdict closes this review and moves task #12 on\. Notes alone do not\./),
+      screen.getByText(
+        /A member's verdict closes this review and runs the workflow of task #12 again\. Notes alone do not\./,
+      ),
     ).toBeInTheDocument();
   });
 

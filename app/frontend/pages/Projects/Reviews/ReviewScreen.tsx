@@ -98,7 +98,7 @@ function PendingNotes({
         const missingText = needsText(note.label) && !note.text.trim();
         return (
           <div key={note.key} role="listitem" className={classes.note}>
-            <Group gap="xs" wrap="nowrap" align="flex-start">
+            <Group gap="xs" wrap="nowrap" align="center">
               <NativeSelect
                 aria-label={`Kind of note ${index + 1}`}
                 size="xs"
@@ -110,28 +110,19 @@ function PendingNotes({
                 }}
                 w={130}
               />
-              <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 {note.anchor && (
                   <UnstyledButton
                     onClick={() => note.anchor && onHighlight(note.anchor)}
                     aria-label={`Show note ${index + 1} on the page`}
+                    maw="100%"
                   >
                     <Text size="xs" c="var(--app-primary)" truncate>
                       {anchorLabel(note.anchor)}
                     </Text>
                   </UnstyledButton>
                 )}
-                <Textarea
-                  aria-label={`Note ${index + 1}`}
-                  size="xs"
-                  autosize
-                  minRows={1}
-                  maxRows={5}
-                  value={note.text}
-                  error={missingText ? 'Say what to change or ask' : undefined}
-                  onChange={(event) => onChange(note.key, { text: event.currentTarget.value })}
-                />
-              </Stack>
+              </div>
               <ActionIcon
                 variant="subtle"
                 color="gray"
@@ -142,6 +133,17 @@ function PendingNotes({
                 <IconX size={14} />
               </ActionIcon>
             </Group>
+            <Textarea
+              mt={6}
+              aria-label={`Note ${index + 1}`}
+              size="xs"
+              autosize
+              minRows={1}
+              maxRows={5}
+              value={note.text}
+              error={missingText ? 'Say what to change or ask' : undefined}
+              onChange={(event) => onChange(note.key, { text: event.currentTarget.value })}
+            />
           </div>
         );
       })}
@@ -236,7 +238,7 @@ const ReviewScreen = () => {
   let explanation = 'The session that asked gets your feedback; its person closes the review.';
   if (review.gated) {
     explanation = canClose
-      ? `A member's verdict closes this review and moves task #${review.boardTaskNumber} on. Notes alone do not.`
+      ? `A member's verdict closes this review and runs the workflow of task #${review.boardTaskNumber} again. Notes alone do not.`
       : `This review held task #${review.boardTaskNumber}.`;
   } else if (review.mode === 'gated') {
     explanation = 'This review collects feedback and holds no task.';

@@ -14,7 +14,8 @@ module ContextBuilders
         section(tag: "page_agent_role", priority: :critical, position_hint: :top, content: role),
         (section(tag: "page_step_instructions", priority: :important, position_hint: :top, content: step_instructions) if setup_instructions.present?),
         (section(tag: "page_brief", priority: :important, position_hint: :top, content: brief) if page.brief.present?),
-        (section(tag: "page_task_access", priority: :important, content: task_access) unless page.task_access_none?)
+        (section(tag: "page_task_access", priority: :important, content: task_access) unless page.task_access_none?),
+        (section(tag: "page_live_app", priority: :important, content: live_app) if page.app_port.present?)
       ].compact
     end
 
@@ -81,6 +82,19 @@ module ContextBuilders
         # The page's brief
 
         #{page.brief}
+      MD
+    end
+
+    def live_app
+      <<~MD
+        # The page's live app
+
+        The page has an App tab that shows port #{page.app_port} of this container to
+        everyone with the password. Serve what your instructions call the app on that
+        port, bound to `0.0.0.0` (a server on `127.0.0.1` is unreachable), in the
+        background so your terminal stays free, then tell visitors to open the App tab.
+        A tab already open keeps what it loaded: after you restart the server, tell them
+        to press Reload app. The tab works only while this session runs.
       MD
     end
 

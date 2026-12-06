@@ -13,6 +13,7 @@
     tabCanvas: $("tab-canvas"), tabApp: $("tab-app"), panelCanvas: $("panel-canvas"), panelApp: $("panel-app"),
     canvas: $("canvas"), canvasEmpty: $("canvas-empty"), commentToggle: $("comment-toggle"), commentHint: $("comment-hint"),
     appFrame: $("app-frame"), appAsleep: $("app-asleep"), appAsleepText: $("app-asleep-text"), wake: $("wake"),
+    appReload: $("app-reload"),
     side: $("side"), sideTabs: $("side-tabs"), sideTabReview: $("side-tab-review"), sideTabChat: $("side-tab-chat"),
     review: $("review"), reviewRequest: $("review-request"), reviewNotes: $("review-notes"), reviewNote: $("review-note"),
     reviewName: $("review-name"), reviewError: $("review-error"), reviewDone: $("review-done"), reviewSubmit: $("review-submit"),
@@ -346,10 +347,15 @@
     return anchor.selector || anchor.flow_id || anchor.quote ? anchor : null;
   }
 
+  // A quote picked from the page often carries its own quotation marks (a testimonial).
+  function quoted(s) {
+    return /^["'“‘«„]/.test(s) ? s : "“" + s + "”";
+  }
+
   function commentText(anchor, label, text) {
     const l = LABELS[label];
     let s = l.emoji + " " + l.text;
-    if (anchor.quote) s += ' on "' + anchor.quote + '"';
+    if (anchor.quote) s += " on " + quoted(anchor.quote);
     const ref = anchor.flow_id || anchor.selector;
     if (ref) s += " (" + ref + ")";
     if (text) s += ": " + text;
@@ -427,11 +433,20 @@
     el.panelCanvas.hidden = name !== "canvas";
     el.panelApp.hidden = name !== "app";
     if (name === "app" && commentMode) setCommentMode(false);
+    el.appReload.hidden = true;
+    renderApp();
+  }
+
+  // The frame is loaded once and kept across tab switches, so a server the agent restarts
+  // behind it (a new round of a plan review) shows only after a reload.
+  function reloadApp() {
+    appLoaded = false;
     renderApp();
   }
 
   async function renderApp() {
     if (!state || !state.app || activeTab !== "app") return;
+    el.appReload.hidden = true;
     const st = effectiveStatus();
     if (st === "suspended" || st === "none" || st === "paused") {
       el.appFrame.hidden = true;
@@ -452,6 +467,7 @@
     }
     el.appAsleep.hidden = true;
     el.appFrame.hidden = false;
+    el.appReload.hidden = false;
     if (appLoaded) return;
     appLoaded = true;
     try {
@@ -716,7 +732,7 @@
       anchor.type = "button";
       anchor.className = "note-anchor";
       anchor.title = "Show it on the page";
-      anchor.textContent = note.anchor.quote ? "“" + note.anchor.quote + "”" : note.anchor.flow_id || note.anchor.selector;
+      anchor.textContent = note.anchor.quote ? quoted(note.anchor.quote) : note.anchor.flow_id || note.anchor.selector;
       anchor.addEventListener("click", () => {
         showTab("canvas");
         postToCanvas({ type: "flow:highlight", anchor: note.anchor });
@@ -888,6 +904,7 @@
 
   el.tabCanvas.addEventListener("click", () => showTab("canvas"));
   el.tabApp.addEventListener("click", () => showTab("app"));
+  el.appReload.addEventListener("click", reloadApp);
   el.sideTabReview.addEventListener("click", () => showPane("review"));
   el.sideTabChat.addEventListener("click", () => showPane("chat"));
   el.version.addEventListener("change", () => selectVersion(Number(el.version.value)));

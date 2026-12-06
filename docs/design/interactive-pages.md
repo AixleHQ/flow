@@ -1302,7 +1302,14 @@ the sections above:
   cross-site frame. The proxy strips the app's own `frame-ancestors`,
   `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with
   its cookie's name. Locally the service joins the agents' network to reach the
-  page agent's container.
+  page agent's container. The page agent's context names the app port and asks
+  for a server bound to `0.0.0.0`, run in the background. The App tab loads its
+  frame once and keeps it across tab switches; **Reload app** reloads it, for a
+  server the agent restarted (a new round of a plan review).
+- **Reopening a review** (§6.9). A review an interactive session opened is opened
+  again only while that session runs or can be restored: once it has ended,
+  nothing would receive the feedback or close the review, and the open review
+  would block the page's next one.
 - **The canvas toolkit** writes the allowed parent origins (the shell and
   `PAGES_APP_ORIGIN`, for Flow's review screen) into `canvas.js` when serving it.
   Notes made with `flow.send`, `flow.choose` and `flow.set` carry no anchor.

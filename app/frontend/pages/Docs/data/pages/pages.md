@@ -120,7 +120,9 @@ Where the feedback goes depends on who opened the review:
   and the verdict beside the page's content. A visitor's verdict is feedback
   only. A review gate never goes stale; a person can clear it from the task.
 
-A closed review can be opened again from its screen.
+A closed review can be opened again from its screen. One an interactive session
+opened reopens only while that session runs or can be restored; once it has
+ended, the next review comes from a new session.
 
 ## Activity
 

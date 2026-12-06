@@ -5,13 +5,13 @@ import type { PageReviewSubmission } from '@/types/generated';
 import { formatDateTimeShort } from 'shared/lib/formatDate';
 import { StatusBadge } from 'shared/ui/StatusBadge';
 
-import { NOTE_LABEL_ORDER, NOTE_LABELS, SUBMISSION_VERDICTS } from './reviewNotes';
+import { NOTE_LABEL_ORDER, NOTE_LABELS, quoted, SUBMISSION_VERDICTS } from './reviewNotes';
 
 type SubmittedNote = PageReviewSubmission['notes'][number];
 
 const anchorText = (anchor: SubmittedNote['anchor']) => {
   if (!anchor) return null;
-  if (anchor.quote) return `“${anchor.quote}”`;
+  if (anchor.quote) return quoted(anchor.quote);
   return anchor.flowId ?? anchor.selector ?? null;
 };
 

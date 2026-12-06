@@ -47,6 +47,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
     return redirect_back(fallback_location: company_project_reviews_path(current_project), alert: "This review is open") if review.open?
 
     session = review.session || review.page.author_session
+    session = Pages::Delivery.reachable(session) if review.interactive?
     unless session
       return redirect_back(fallback_location: company_project_reviews_path(current_project),
                            alert: "The session that opened this review is gone; a new one opens the next review")

@@ -66,10 +66,8 @@ module Pages
 
     # The session that opened the review, or the one that continues it after a restore.
     def review_session(review)
-      session = review.session
-      session = session.restored_session while session&.restored? && session.restored_session
-      return session if session && !session.ended?
-      return nil unless session&.suspended? && Sessions::Suspension.restorable?(session)
+      session = reachable(review.session)
+      return session unless session&.suspended?
 
       restored = SessionService.restore(session: session, user: session.user)
       review.update!(session: restored)
@@ -77,6 +75,15 @@ module Pages
     rescue TerminalSession::InvalidStateError, *SessionService::PREFLIGHT_REFUSALS => e
       Rails.logger.info("[Pages::Delivery] review=#{review.id} session not woken: #{e.message}")
       nil
+    end
+
+    # The session that continues `session` after its restores, if feedback can still reach
+    # it: running, or suspended and restorable.
+    def reachable(session)
+      session = session.restored_session while session&.restored? && session.restored_session
+      return session if session && !session.ended?
+
+      session if session&.suspended? && Sessions::Suspension.restorable?(session)
     end
 
     def deliverable?(session)

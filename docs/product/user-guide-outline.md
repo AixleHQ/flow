@@ -323,7 +323,7 @@ Round off with the shared layer above projects.
   the page agent takes; review a page from **Reviews** by marking places on it
   and giving a verdict.
 - *Afterwards:* the page keeps every version; a review's feedback goes to the
-  session that asked, and a member's verdict moves a waiting task on.
+  session that asked, and a member's verdict runs a waiting task's workflow again.
 
 ## End-to-end stories
 

@@ -140,6 +140,7 @@ export function PageChat({
               </Text>
               <Button
                 size="xs"
+                style={{ flexShrink: 0 }}
                 leftSection={<IconSend size={14} />}
                 onClick={send}
                 loading={sending}

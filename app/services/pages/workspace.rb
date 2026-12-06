@@ -55,6 +55,7 @@ module Pages
 
     def inject_page(page, edit:)
       dir = self.class.dir(page)
+      make_dir(dir)
       write("#{dir}/page.md", page_markdown(page, edit: edit))
       extract_content(page, edit: edit)
       page.reviews.includes(:submissions).order(:created_at).last(3).each do |review|
@@ -62,7 +63,14 @@ module Pages
       end
     end
 
-    # Read access leaves the folder root's, so the agent (uid 1001) cannot change it.
+    # Exec runs as the container's user while a file write creates the folders it lacks as
+    # root, so the page's folder is made by exec first: under a root folder the agent could
+    # not create content/, and a page agent could never redraw its page.
+    def make_dir(dir)
+      @service.runtime.exec(@service.container_id, [ "mkdir", "-p", dir ])
+    end
+
+    # Read access only marks content/ read-only: publishing checks edit access itself.
     def extract_content(page, edit:)
       version = page.latest
       target = self.class.content_dir(page)

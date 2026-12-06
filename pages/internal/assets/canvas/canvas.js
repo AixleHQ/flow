@@ -291,7 +291,8 @@
     pending = anchor;
     ui.sel.hidden = true;
     ui.outline.hidden = true;
-    ui.quote.textContent = anchor.quote ? "“" + (anchor.quote.length > 140 ? anchor.quote.slice(0, 140) + "…" : anchor.quote) + "”" : anchor.selector;
+    const text = anchor.quote && anchor.quote.length > 140 ? anchor.quote.slice(0, 140) + "…" : anchor.quote;
+    ui.quote.textContent = text ? (/^["'“‘«„]/.test(text) ? text : "“" + text + "”") : anchor.selector;
     ui.textarea.value = "";
     setLabel("change");
     ui.box.hidden = false;
