@@ -6,7 +6,8 @@ module Pages
   # An interactive session gets the feedback as it comes and its person closes the
   # review. An automatic step leaves its board task waiting on a review gate; the first
   # member's verdict closes the review and resolves the gate, which fires the column's
-  # workflow again. A visitor's verdict is feedback only.
+  # workflow again. A visitor's verdict is feedback only. Anyone writing in the page's
+  # chat can have its page agent close the review, gated or not.
   module Reviews
     class Refused < StandardError; end
 
@@ -59,21 +60,24 @@ module Pages
       submission
     end
 
-    # Closes the review: by the interactive session's person (through `review_complete`)
-    # or by the first member's verdict on a gated one.
-    def close!(review:, user:, verdict: nil)
+    # Closes the review: by the interactive session's person or by someone writing in the
+    # page's chat (both through `review_complete`), or by the first member's verdict on a
+    # gated one. `name` is who closed it when they have no account: a visitor in the chat.
+    def close!(review:, user:, verdict: nil, name: nil)
       closed = PageReview.transaction do
         review.lock!
         next false unless review.open?
 
-        review.update!(state: "completed", verdict: verdict.presence, closed_by: user, closed_at: Time.current)
+        review.update!(state: "completed", verdict: verdict.presence, closed_by: user,
+                       closed_by_name: (name.to_s.strip.truncate(80).presence unless user), closed_at: Time.current)
         true
       end
       return review unless closed
 
       resolve_gate(review)
-      Notifications.resolve("review.requested", subject: review, by: user, resolution: review.verdict&.to_s)
-      activity(review, :review_completed, user, extra: { "verdict" => review.verdict.to_s })
+      Notifications.resolve("review.requested", subject: review, by: user || review.closer_name,
+                                                resolution: review.verdict&.to_s)
+      activity(review, :review_completed, user, extra: { "verdict" => review.verdict.to_s, "closed_by" => review.closer_name }.compact)
       Pages::Events.review(review.page)
       review
     end
@@ -92,7 +96,7 @@ module Pages
 
       TaskService.resolve_gate(gate: gate, resolution_data: {
         "outcome" => review.verdict.to_s, "page_id" => review.page_id, "review_id" => review.id,
-        "closed_by" => review.closed_by&.name
+        "closed_by" => review.closer_name
       })
     end
 

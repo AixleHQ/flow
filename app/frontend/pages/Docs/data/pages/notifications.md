@@ -69,7 +69,7 @@ make them; **Reset to defaults** puts every switch back.
 | Notification | Who gets it | Default |
 |---|---|---|
 | A step is waiting for your decision | the person whose run it is. An interactive step waits up to 23 hours for Approve, Skip or Retry, then the run fails | on, and sent from muted projects too |
-| A page waits for your review | the assignee of the task (or the assigned team's members) and the person whose run it is, when an automatic step opens a [review](/docs/pages#reviews); its task waits on it. Done for everyone once a member gives a verdict | on, and sent from muted projects too |
+| A page waits for your review | the assignee of the task (or the assigned team's members) and the person whose run it is, when an automatic step opens a [review](/docs/pages#reviews); its task waits on it. Done for everyone once the review closes: a member's verdict, or someone in the page's chat | on, and sent from muted projects too |
 | A run is paused because the agent can't sign in | the person whose run it is; the run waits up to 12 hours for the login | on |
 | Your agent login can't be renewed | the owner of the CLI login (Claude Code, Codex, Cursor…) | on |
 | A connection you made needs reconnecting | the owner of the OAuth connection (connectors and integrations) | on |

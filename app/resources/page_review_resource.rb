@@ -42,9 +42,7 @@ class PageReviewResource < ApplicationResource
   end
 
   typelize "string | null"
-  attribute :closed_by_name do |review|
-    review.closed_by&.name
-  end
+  attribute :closed_by_name, &:closer_name
 
   typelize "string | null"
   attribute :closed_at do |review|

@@ -41,7 +41,7 @@ module Pages
       elsif inputs.any?(&:edit?) || tool?("page_create")
         write_skill
       end
-      write_review_command if tool?("review_complete")
+      write_review_command if tool?("review_complete") && !@session.page_agent?
       inputs.map { |input| input.page.public_id }
     end
 

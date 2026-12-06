@@ -61,7 +61,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
 | `read_tool_result` | Fetch the result of an async container tool. |
 | `page_create` / `page_publish` | Make a page from a folder of files, and publish a folder as a page's next version (see [Pages and reviews](pages.md)). |
-| `request_review` / `review_complete` | Open a review of a page; close the open review on the session's person's word (interactive sessions only). |
+| `request_review` / `review_complete` | Open a review of a page; close the open review on the session's person's word (interactive sessions only). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
 | `page_chat_enable` | Turn a page's chat on, its page agent set up from this step (workflow steps only). |
 
 Messaging tools answer where a run came from. The `chat_*` tools post to Slack

@@ -121,6 +121,11 @@ Where the feedback goes depends on who opened the review:
   gate, which fires the column's workflow again; the new run finds the feedback
   and the verdict beside the page's content. A visitor's verdict is feedback
   only. A review gate never goes stale; a person can clear it from the task.
+- **Anyone writing in the page's chat** can tell its page agent the review is
+  done, interactive or gated, with or without a verdict. The agent closes it, and
+  the review is recorded as closed by them: a member by their account, a visitor
+  by the name they gave, marked unverified. A gated review's task then runs its
+  column's workflow again, as after a member's verdict.
 
 The [Inbox](/docs/notifications) tells people about reviews. A review an automatic step opened
 asks the task's assignee (or its team) and the person whose run it is, even from a

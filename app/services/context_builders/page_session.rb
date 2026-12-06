@@ -63,6 +63,15 @@ module ContextBuilders
         how to draw it, how to give reviewers anchors (`data-flow-id`) and how to wire
         controls to the chat (`flow.send`, `flow.choose`, `flow.set`). A message sent
         from the canvas says so and names the version the visitor was looking at.
+
+        ## Reviews
+
+        While the page is open for review, `#{dir}/page.md` says so and its feedback is in
+        `#{dir}/reviews/`. When someone writing to you says the review is done, close it
+        with `review_complete`, passing the number of their message and their verdict
+        (`approved` or `changes_requested`) if they gave one. They answer for that word:
+        the review is recorded as closed by them, and a task waiting on it runs its
+        column's workflow again.
       MD
     end
 

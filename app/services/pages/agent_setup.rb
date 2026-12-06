@@ -4,9 +4,10 @@ module Pages
   # What a page agent's session is built from (docs/design/interactive-pages.md
   # §6.5): the agent, instructions, skills, tools, connectors, repositories, config
   # items and assets of the workflow step the page refers to, read at every start.
-  # A page agent never gets the review tools, nor the tool that turns chat on.
+  # A page agent never opens a review nor turns chat on; it gets `review_complete` by
+  # injection, to close its page's review when someone in the chat says so.
   class AgentSetup
-    EXCLUDED_TOOLS = %w[request_review review_complete page_chat_enable].freeze
+    EXCLUDED_TOOLS = %w[request_review page_chat_enable].freeze
 
     Result = Data.define(:runtime, :configured_agent, :model, :reasoning_effort, :params, :instructions)
 

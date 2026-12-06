@@ -36,6 +36,11 @@ class PageReview < ApplicationRecord
     submissions.exists?(user_id: user.id)
   end
 
+  # A visitor who closed the review from the page's chat has only the name they gave.
+  def closer_name
+    closed_by&.name || ("#{closed_by_name} (unverified)" if closed_by_name.present?)
+  end
+
   def feedback_dir
     "/workspace/pages/#{page.public_id}/reviews"
   end

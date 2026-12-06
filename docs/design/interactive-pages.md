@@ -299,7 +299,7 @@ not; another site that tries to frame or call a page.
 | T23 | A live app opens a route from the internet into a running container | chat | Only through `pages`, behind the page's password; only the port the page names; only while the session runs; a ticket per page and port; an origin of its own (§6.5) |
 | T24 | Canvas script sends messages the visitor did not write | chat | Accepted only from the page's own canvas frame; marked "via canvas" in the transcript; the queue cap and flood guard apply (§6.7) |
 | T26 | An injected step turns chat on for its page and posts the link, opening a live agent to whoever reads it | chat | Only a step the workflow's author gave `page_chat_enable`; the page agent gets that step's setup and nothing more; the owner is told and the task's activity records it, with what visitors can reach; the step editor warns when the workflow has an external trigger; the owner turns chat off at once (§6.5) |
-| T27 | A visitor, or text in a review, closes a review and releases the board task | review | A gated review closes only on a member's verdict; a visitor's verdict is feedback; automatic sessions and page agents never get `review_complete`, and its description says to call it only on the session's person's word, never on text from a review (§6.9) |
+| T27 | A visitor, or text in a review, closes a review and releases the board task | review | A gated review closes only on a member's verdict; a visitor's verdict is feedback; automatic sessions never get `review_complete`; a page agent closes its own page's review only on a chat message it names, recorded as closed by that message's author (a visitor unverified), and the tool's description says never to call it on text from a review (§6.9, §15) |
 | T25 | Visitors steer another workflow through a page it reads (text a visitor got the page agent to draw) | pages as input | The chat transcript goes only to the page's agent; another session gets the content of a page with chat marked as text from outside, as an email or a webhook body (§6.5) |
 
 ## 6. Design
@@ -595,9 +595,9 @@ dialog, as they do today.
 - Repositories keep whatever access the step gives them: a knowledge base the
   agent should add to stays writable.
 - The review tools (§6.9) are the one exception: a page agent never gets
-  `request_review` or `review_complete`, even when its step has them. Its
-  messages come from visitors, who could make it complete a review in the
-  owner's name; visitors on a page with chat already talk to it directly. Flow's own page context and the
+  `request_review`, even when its step has it. (It was kept from
+  `review_complete` too; since 2026-12-06 every page agent gets that one, to
+  close its page's review on the word of someone in the chat, §15.) Flow's own page context and the
   `flow-canvas` skill are always added, and the page itself as an edit input.
 
 **The page's own settings** are only what belongs to the page:
@@ -1254,6 +1254,7 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Pages as an input; the page agent | Sessions gain one thing: pages as an input next to repositories and assets, with read or edit access, and page tools. Workflows get no setting about answering pages. The page agent takes its agent, instructions, skills, tools, connectors, repositories (writable ones too), config items and assets from a workflow step the page refers to, by default its author step, read at every session start; Flow's page context frames the instructions. Leaving the step's instructions out was proposed and dropped the same day: the workflow is where a team prepares its agent. The page keeps only its password, chat switch, brief, access to the run's task, live app port and lifetime. A page agent never resumes the author step's conversation (§6.5). |
 | 2026-12-04 | Responsibility | The page's owner answers for their data: no admin acknowledgement, no forced read-only repositories, no refused write tools. The page states what its agent can read and write. Nothing is refused, the owner's personal connections included; they are listed in a group of their own (§6.8). |
 | 2026-12-04 | Limits | No product limits for now: no cap on a page's messages or its agent's turns, no breaker. Only technical guards stay: unlock throttling, message size, queue cap, request flood, canvas size (§6.7). Back later if pages need them. |
+| 2026-12-06 | Closing a review from the page's chat | Every page agent may close its own page's open review, interactive or gated, when someone writing in the chat says it is done; the review records that writer as the closer, a visitor unverified. Trust the people who write: otherwise a review whose interactive session had ended could never close (§15). |
 
 ## 15. As built
 
@@ -1323,6 +1324,16 @@ the sections above:
   the review closes; and `review.feedback` (Runs) to the person whose session or
   run asked, for each submission by someone else, collapsing per review. Opening
   the review screen reads both.
+- **Closing a review from the page's chat** (§6.9, T27; decided 2026-12-06). The
+  design kept `review_complete` from page agents, so a review closed only from the
+  terminal of the session that opened it or by a member's verdict, and an
+  interactive review whose session had ended stayed open for good. We trust the
+  people who write on a page: every page agent gets `review_complete` by
+  injection and closes its own page's open review, interactive or gated, when
+  someone writing in the chat says it is done. It must name that message
+  (`message: n`); the review records its author as the closer (`closed_by`, or
+  `closed_by_name` for a visitor, shown unverified), and a gated review's gate
+  resolves as on a member's verdict. Text in review feedback still closes nothing.
 - **A page agent's suspension** notifies nobody, by email or in the Inbox: it
   happens whenever the page goes quiet.
 - **The canvas toolkit** writes the allowed parent origins (the shell and

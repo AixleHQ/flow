@@ -97,5 +97,59 @@ module InternalTools
       assert_match(/verdict must be one of/, call(ReviewComplete, opener, page_id: @page.public_id, verdict: "great")[:stderr])
       assert @page.open_review.open?
     end
+
+    # == review_complete from a page's chat ==
+
+    def page_agent(page = @page)
+      create(:terminal_session, :agent_session, :running, user: @owner, project: @project, mode: "interactive",
+                                                          metadata: { "page_id" => page.id })
+    end
+
+    test "every page's agent is given review_complete, and no tool that opens a review" do
+      names = page_agent.available_tools.map(&:name)
+
+      assert_includes names, "review_complete"
+      assert_not_includes names, "request_review"
+    end
+
+    test "a page's agent closes its page's review on the word of a member writing in the chat, and the gate opens" do
+      payload(call(RequestReview, step_session("non_interactive"), page_id: @page.public_id))
+      member = create(:user, company: @company, name: "Lee Park")
+      message = create(:page_message, page: @page, role: "member", user: member, author_name: "Lee Park")
+
+      payload(call(ReviewComplete, page_agent, page_id: @page.public_id, verdict: "approved", message: message.n))
+
+      review = @page.reviews.last
+      assert_equal [ "completed", "approved", member ], [ review.state, review.verdict, review.closed_by ]
+      gate = review.gate.reload
+      assert gate.resolved?
+      assert_equal "Lee Park", gate.resolution_data["closed_by"]
+    end
+
+    test "a visitor's word closes it too, recorded under the name they gave" do
+      payload(call(RequestReview, step_session("interactive"), page_id: @page.public_id))
+      message = create(:page_message, page: @page, role: "visitor", author_name: "Pat")
+
+      payload(call(ReviewComplete, page_agent, page_id: @page.public_id, message: message.n))
+
+      review = @page.reviews.last
+      assert review.completed?
+      assert_equal [ nil, "Pat (unverified)" ], [ review.closed_by, review.closer_name ]
+    end
+
+    test "a page's agent needs a person's message, and closes only its own page's review" do
+      payload(call(RequestReview, step_session("interactive"), page_id: @page.public_id))
+      reply = create(:page_message, :agent, page: @page)
+      asked = create(:page_message, page: @page, author_name: "Pat")
+
+      [ {}, { message: reply.n }, { message: asked.n + 1 } ].each do |extra|
+        assert_equal "Pass the number of the chat message that asked to close the review",
+                     call(ReviewComplete, page_agent, page_id: @page.public_id, **extra)[:stderr]
+      end
+      other_agent = page_agent(create(:page, :published, project: @project))
+      assert_equal "A page's agent closes only its own page's review",
+                   call(ReviewComplete, other_agent, page_id: @page.public_id, message: asked.n)[:stderr]
+      assert @page.open_review.open?
+    end
   end
 end
