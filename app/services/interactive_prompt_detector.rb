@@ -118,6 +118,26 @@ class InteractivePromptDetector
                "(Agents::ClaudeCodeAdapter#generate_config); this CLI version showed it anyway."
     },
     {
+      # Claude Code (2.1.334) asks before applying server-managed settings that redirect
+      # traffic or telemetry (OTEL_EXPORTER_OTLP_ENDPOINT, a proxy, a base URL). Since
+      # 2.1.315 it applies them silently for a Team or Enterprise claude.ai login, which
+      # it recognises by subscriptionType in .credentials.json; any other login gets the
+      # dialog, in every session, because a container keeps no approval.
+      id: :claude_managed_settings_approval,
+      agent_types: %w[claude_code],
+      markers: [
+        /Managed settings require approval/,
+        /Yes, I trust these settings/
+      ],
+      footer: /\A\s*Enter to confirm · Esc to exit\z/,
+      message: "Claude Code is blocked on its \"Managed settings require approval\" dialog, " \
+               "which a non_interactive session cannot answer: the Claude organization's " \
+               "managed settings set a telemetry endpoint, proxy or base URL that needs a " \
+               "person's approval. Claude Code skips the dialog for a Team or Enterprise " \
+               "claude.ai login; connect Claude Code with one, or ask the organization's " \
+               "admin to drop that setting."
+    },
+    {
       # Kiro's agent server opens this itself when a tool has failed 7 times in a row
       # (2.34.0, FailureDetectionNode), whatever the session's instructions say; the
       # model has no part in it and no setting turns it off. Headless mode would carry
