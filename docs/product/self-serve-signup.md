@@ -106,13 +106,14 @@ already strain. DNS takes minutes to publish, so "not found" means *not yet*.
 ## 3. What a workspace may run
 
 **A worker runs one session at a time.** A workspace with four workers runs four
-sessions side by side; the fifth waits. Projects inside it can reserve part of
-that limit for themselves, and the rest share what is left.
+sessions side by side; the fifth waits. Projects inside it can be guaranteed part
+of that limit, and every project shares the rest, each up to its own maximum
+([Session queues](../user-guide/session-queues.md)).
 
 The limit is the **company admin's** to set, on Settings → General, and they may
 raise or lower it whenever they like — once they pay. On the free trial it is
 read-only, and stays so once the trial has ended, until a card is added: the
-trial runs one worker. So are its projects' reservations. A platform
+trial runs one worker. So are its projects' guarantees and maxima. A platform
 administrator cannot set another number either (`Company` and
 `SessionConcurrencyLimit` refuse it); a company that needs more is ticked
 Managed by Aixle, and going onto a trial sets the limit back to one. They may not clear it: a company with no
@@ -257,6 +258,6 @@ over the first ledger, and a sum cannot drift from the thing it sums.
 | `REGISTRATION_ENABLED` | `false` | Whether a stranger may sign a company up |
 | `PRICING_QUEUE_HOURLY_RATE` | `5` | The list price shown on `/how-it-works` |
 | `TRIAL_DAYS` | `14` | How long a new company's free trial lasts |
-| `SESSION_PROJECT_CONCURRENCY_DEFAULT` | `4` | A project's share when it has reserved none |
+| `SESSION_PROJECT_CONCURRENCY_DEFAULT` | `4` | A project's maximum when neither it nor its company has a limit |
 
 Full descriptions in [reference/configuration.md](../reference/configuration.md).

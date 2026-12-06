@@ -36,6 +36,17 @@ module Billing
       configured
     end
 
+    # The same number for one company, for the screens that need it.
+    def for_company(company_id)
+      configured = SessionConcurrencyLimit.for_company(company_id)
+      return configured unless Deployment.saas?
+
+      state = Company.where(id: company_id).pick(:billing_state)
+      return configured if state.nil? || state == "active"
+
+      clamp(configured, Trial.ceiling_for(state))
+    end
+
     # An unbounded company under a ceiling is bounded by it: "no limit set" is not
     # a way past one.
     def clamp(configured, ceiling)

@@ -1918,6 +1918,21 @@ export function companySettingsPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
 }
 
+/** /company/:company_slug/workers(.:format) */
+export function companyWorkersPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/workers/projects(.:format) */
+export function companyWorkersProjectsPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/workers/waiting/:id/move_to_top(.:format) */
+export function companyWorkersMoveToTopPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "workers" + "/" + "waiting" + "/" + id + "/" + "move_to_top" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
+}
+
 /** /company/:company_slug/settings/access(.:format) */
 export function companySettingsAccessPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "access" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);

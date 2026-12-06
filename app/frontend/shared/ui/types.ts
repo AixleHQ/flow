@@ -32,6 +32,8 @@ export interface SharedSettings {
   /** Whether /legal publishes anything here: where we host only. Optional: a page served by an older pod does not send it. */
   legalPages?: boolean;
   feedbackEnabled?: boolean;
+  /** Company → Workers and the waiting signals: where we host only. Optional: a page served by an older pod does not send it. */
+  workersPage?: boolean;
 }
 
 export interface SharedPermissions {

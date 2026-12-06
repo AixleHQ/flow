@@ -19,13 +19,14 @@ import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconLock, IconPalette, IconUpload } from '@tabler/icons-react';
 import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companySettingsPath } from 'shared/routes';
+import { ReservationsPausedAlert } from 'shared/ui';
 
 import { SettingsTabs } from './SettingsTabs';
 
@@ -56,7 +57,8 @@ interface CompanyProps {
 
 interface CapacityAllocation {
   name: string;
-  maxSessions: number;
+  guaranteedSessions?: number | null;
+  maxSessions: number | null;
 }
 
 interface Capacity {
@@ -71,6 +73,12 @@ interface Capacity {
   projectDefault: number;
   /** What the company runs on the free trial, where it has no number to choose; absent otherwise. */
   trialWorkers?: number | null;
+  /** The projects reserve more than the company may run, so no reservation is kept. */
+  reservationsPaused?: boolean;
+  /** What the company may run right now: its limit under a trial or a spent allowance. */
+  effectiveLimit?: number | null;
+  /** A project's guarantee and its max are set apart (where we host). */
+  split?: boolean;
   /** False in the hosted product: the number we invoice for is not self-serve. */
   canManage: boolean;
   /** This installation invoices for the number, so changing it asks first. */
@@ -86,6 +94,12 @@ interface Props {
 const SettingsPage = () => {
   const { company, capacity, canManage } = usePage<{ props: Props }>().props as unknown as Props;
   const pageErrors = (usePage().props as unknown as { errors?: Record<string, string> }).errors;
+  const pageUrl = usePage().url;
+  // The add-workers prompt links here with ?focus=workers.
+  const workersInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (new URLSearchParams(pageUrl.split('?')[1] ?? '').get('focus') === 'workers') workersInput.current?.focus();
+  }, [pageUrl]);
 
   const form = useForm({
     initialValues: {
@@ -284,8 +298,9 @@ const SettingsPage = () => {
             <Stack gap="md">
               {capacity.canManage ? (
                 <NumberInput
+                  ref={workersInput}
                   label="Workers"
-                  description={`How many sessions this company may run at once — each worker runs one. Projects reserve workers out of it; those without a reservation share what is left, up to ${capacity.projectDefault} each. ${capacity.minimum > 1 ? `At least ${capacity.minimum} in this installation.` : 'Leave empty for no limit.'}`}
+                  description={`How many sessions this company may run at once — each worker runs one. ${capacity.split ? 'Projects can be guaranteed workers out of it; the rest is shared by every project, each up to its own max.' : `Projects reserve workers out of it; those without a reservation share what is left, up to ${capacity.projectDefault} each.`} ${capacity.minimum > 1 ? `At least ${capacity.minimum} in this installation.` : 'Leave empty for no limit.'}`}
                   placeholder="No limit"
                   min={capacity.minimum}
                   allowDecimal={false}
@@ -315,16 +330,28 @@ const SettingsPage = () => {
                 </Box>
               )}
 
+              {capacity.reservationsPaused && capacity.effectiveLimit != null && (
+                <ReservationsPausedAlert
+                  reserved={capacity.reserved}
+                  workers={capacity.effectiveLimit}
+                  split={capacity.split}
+                />
+              )}
+
               {capacity.maxSessions != null && capacity.trialWorkers == null && (
                 <Box>
                   <Divider mb="xs" />
-                  <Text fz="xs" c="dimmed">
-                    {capacity.reserved} of {capacity.maxSessions} is reserved by projects, leaving {capacity.available}{' '}
-                    shared by every project that has no reservation of its own.
-                  </Text>
+                  {!capacity.reservationsPaused && (
+                    <Text fz="xs" c="dimmed">
+                      {capacity.split
+                        ? `${capacity.reserved} of ${capacity.maxSessions} is guaranteed to projects, leaving ${capacity.available} shared by every project, each up to its own max.`
+                        : `${capacity.reserved} of ${capacity.maxSessions} is reserved by projects, leaving ${capacity.available} shared by every project that has no reservation of its own.`}
+                    </Text>
+                  )}
                   {capacity.allocations.length > 0 && (
                     <Text fz="xs" c="dimmed" mt={4}>
-                      Reserved: {capacity.allocations.map((a) => `${a.name} ${a.maxSessions}`).join(', ')}
+                      {capacity.split ? 'Guaranteed' : 'Reserved'}:{' '}
+                      {capacity.allocations.map((a) => `${a.name} ${a.guaranteedSessions ?? a.maxSessions}`).join(', ')}
                     </Text>
                   )}
                 </Box>

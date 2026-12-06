@@ -40,6 +40,20 @@ class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "show says when the projects' reservations are paused" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 6)
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+
+    get company_settings_path
+
+    assert_inertia_props do |props|
+      assert props[:capacity][:reservationsPaused]
+      assert_equal 4, props[:capacity][:effectiveLimit]
+      assert_equal 6, props[:capacity][:reserved]
+    end
+  end
+
   test "an admin updates the company's branding" do
     patch company_settings_path, params: { company: { display_name: "Acme Robotics" } }
 
@@ -152,6 +166,21 @@ class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
 
   # Raising it raises what they are charged for, so the number costs them what it
   # gives them — which is why this is theirs to set in every deployment.
+  test "where we host, the page speaks of guarantees, counting only projects that have one" do
+    saas!
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 8)
+    SessionConcurrencyLimit.set!(scope: @project, max_sessions: nil, guaranteed_sessions: 2)
+    SessionConcurrencyLimit.set!(scope: create(:project, company: @company, owner: @user), max_sessions: 5, guaranteed_sessions: nil)
+
+    get company_settings_path
+
+    assert_inertia_props do |props|
+      assert props[:capacity][:split]
+      assert_equal 2, props[:capacity][:reserved]
+      assert_equal [ [ @project.name, 2 ] ], props[:capacity][:allocations].map { |a| a.values_at(:name, :guaranteedSessions) }
+    end
+  end
+
   test "a saas admin sets their own company's session limit" do
     saas!
 

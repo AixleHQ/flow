@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_164417) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1490,6 +1490,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_164417) do
     t.string "slug", null: false
     t.string "state", null: false
     t.datetime "updated_at", null: false
+    t.string "worker_priority", default: "normal", null: false
+    t.string "queue_order", default: "arrival", null: false
     t.index ["company_id", "name"], name: "index_projects_on_company_id_and_name", unique: true
     t.index ["company_id", "slug"], name: "index_projects_on_company_id_and_slug", unique: true
     t.index ["company_id"], name: "index_projects_on_company_id"
@@ -1722,10 +1724,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_164417) do
     t.bigint "terminal_session_id", null: false
     t.datetime "updated_at", null: false
     t.string "wait_reason", default: "concurrency_limit"
+    t.integer "queue_class", limit: 2, default: 2, null: false
+    t.integer "order_bucket", limit: 2, default: 0, null: false
+    t.bigint "order_key", default: 0, null: false
     t.index ["permit_token"], name: "index_session_admissions_on_permit_token", unique: true
     t.index ["released_at"], name: "index_session_admissions_on_released_at"
     t.index ["runtime_id"], name: "index_session_admissions_on_runner_runtime_id", where: "((runtime_kind)::text = 'ContainerRuntime::RunnerRuntime'::text)"
     t.index ["session_admission_pool_id", "id"], name: "session_admission_fifo", where: "(released_at IS NULL)"
+    t.index ["session_admission_pool_id", "queue_class", "order_bucket", "order_key", "id"], name: "session_admission_order", where: "((released_at IS NULL) AND (admitted_at IS NULL))"
     t.index ["session_admission_pool_id"], name: "index_session_admissions_on_session_admission_pool_id"
     t.index ["terminal_session_id"], name: "index_session_admissions_on_terminal_session_id", unique: true
   end
@@ -1743,15 +1749,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_164417) do
   create_table "session_concurrency_limits", force: :cascade do |t|
     t.bigint "company_id"
     t.datetime "created_at", null: false
-    t.integer "max_sessions", null: false
+    t.integer "max_sessions"
     t.bigint "project_id"
     t.bigint "scope_id", null: false
     t.string "scope_type", null: false
     t.datetime "updated_at", null: false
+    t.integer "guaranteed_sessions"
+    t.boolean "set_before_split", default: false, null: false
     t.index ["company_id"], name: "index_session_concurrency_limits_on_company_id"
     t.index ["project_id"], name: "index_session_concurrency_limits_on_project_id"
     t.index ["scope_type", "scope_id"], name: "index_session_concurrency_limits_on_scope_type_and_scope_id", unique: true
-    t.check_constraint "max_sessions > 0 AND (scope_type::text = ANY (ARRAY['Project'::character varying::text, 'Company'::character varying::text]))", name: "valid_session_scope_limit"
+    t.check_constraint "(scope_type::text = ANY (ARRAY['Project'::character varying, 'Company'::character varying]::text[])) AND (max_sessions IS NULL OR max_sessions > 0) AND (guaranteed_sessions IS NULL OR guaranteed_sessions > 0) AND (scope_type::text = 'Project'::text OR max_sessions IS NOT NULL AND guaranteed_sessions IS NULL) AND (max_sessions IS NOT NULL OR guaranteed_sessions IS NOT NULL) AND (max_sessions IS NULL OR guaranteed_sessions IS NULL OR guaranteed_sessions <= max_sessions)", name: "valid_session_scope_limit"
   end
 
   add_check_constraint "session_concurrency_limits", "project_id IS NULL AND company_id IS NULL OR scope_type::text = 'Project'::text AND project_id = scope_id AND company_id IS NOT NULL OR scope_type::text = 'Company'::text AND project_id IS NULL AND company_id = scope_id", name: "session_concurrency_limits_tenant_columns", validate: false

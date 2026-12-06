@@ -9,6 +9,24 @@ class Web::Company::SessionsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@user)
   end
 
+  test "UC-5.1: a queued session's page suggests adding workers once it has waited 5 minutes for them" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    project = create(:project, company: @company, owner: @user)
+    with_company_limit(@company, 1)
+    SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: project))
+    SessionAdmissionService.drain!
+    queued = travel_to(6.minutes.ago) do
+      SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: project)).terminal_session
+    end
+
+    get company_session_path(queued)
+
+    assert_inertia_props do |props|
+      assert_equal "company_full", props[:admissionWait]["cause"]
+      assert_equal "card", props[:addWorkers]["kind"]
+    end
+  end
+
   test "index renders sessions page" do
     get company_sessions_path
     assert_inertia_page "Company/Sessions/Index"
