@@ -339,7 +339,9 @@ func TestProxyKeepsForwardingTheBodyWhenTheUpstreamAnswersEarly(t *testing.T) {
 	const total = 1 << 20
 	var got atomic.Int64
 	h, _, _ := proxyHarness(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// The answer starts before the request is read.
+		// The answer starts before the request is read (the upstream's own server needs full
+		// duplex for that as well).
+		_ = http.NewResponseController(w).EnableFullDuplex()
 		io.WriteString(w, "early;")
 		w.(http.Flusher).Flush()
 		n, _ := io.Copy(io.Discard, r.Body)
