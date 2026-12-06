@@ -871,6 +871,11 @@ streamed the answer. The first is short and stays in Rails; the other two are th
    - the agent's `Accept-Encoding`, or `identity`, and no decompression;
    - 5 s to open the connection, and 900 s without data (`DefaultProxyReadIdle`), counted in both directions.
      Before the answer has started the cut is `502 upstream_unavailable`; after it, the stream ends;
+   - full duplex (`ResponseController.EnableFullDuplex`), so an upstream that answers before it has read the whole
+     request does not have the forward cut when the relay writes the answer's header;
+   - a write deadline of 60 s on each write of the answer to the runner (`DefaultProxyWriteTimeout`): a runner that
+     stops reading ends the request, and does not hold the relay's goroutine, the upstream connection and the
+     upstream's thread until TCP gives up;
    - the 2 MiB cap of PROTOCOL.md §2: the `413` (plain text, not the JSON shape, no refusal header) is answered
      before the gateway is asked when the request declares a longer body, and when a body of unknown length passes
      the cap while it streams. The gateway's Puma no longer sees these bodies.
