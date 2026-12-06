@@ -558,7 +558,7 @@ module Agents
       files = {}
       creds_file = {}
       oauth = credentials["claudeAiOauth"]
-      creds_file["claudeAiOauth"] = oauth if oauth.is_a?(Hash) && oauth["accessToken"].present?
+      creds_file["claudeAiOauth"] = with_subscription_type(oauth, credentials["oauthAccount"]) if oauth.is_a?(Hash) && oauth["accessToken"].present?
       design = credentials["designOauth"]
       creds_file["designOauth"] = design if design.is_a?(Hash) && design["accessToken"].present?
       files["#{home_dir}/.claude/.credentials.json"] = creds_file.to_json if creds_file.any?
@@ -570,6 +570,22 @@ module Agents
       end
 
       files
+    end
+
+    # The CLI's own mapping from the profile's organization_type, which oauthAccount keeps
+    # as organizationType (read from the 2.1.337 bundle).
+    SUBSCRIPTION_TYPES = {
+      "claude_max" => "max", "claude_pro" => "pro",
+      "claude_enterprise" => "enterprise", "claude_team" => "team"
+    }.freeze
+
+    # Logins refreshed server-side before the refresh kept the block's other fields lost
+    # subscriptionType, so it is restored here from the same profile the CLI derives it from.
+    def with_subscription_type(oauth, account)
+      return oauth if oauth["subscriptionType"].present? || !account.is_a?(Hash)
+
+      type = SUBSCRIPTION_TYPES[account["organizationType"]]
+      type ? oauth.merge("subscriptionType" => type) : oauth
     end
 
     # The two profile files are told apart by shape: CredentialCapture hands the adapter a
@@ -1200,10 +1216,12 @@ module Agents
     end
 
     # Exchange a refresh token for a fresh OAuth block via the token endpoint.
-    # Returns the rebuilt block (accessToken/refreshToken/expiresAt/scopes/clientId),
-    # or nil on any network / non-2xx / parse failure (logged). Preserves the block's
-    # refreshToken when the server omits a rotated one, and its clientId (designOauth
-    # carries its own; claudeAiOauth's is typically nil and dropped by .compact).
+    # Returns the previous block with new tokens, or nil on any network / non-2xx / parse
+    # failure (logged). Only the token fields change: the rest is what the CLI wrote at
+    # sign-in and the token endpoint never returns it — subscriptionType above all, which
+    # Claude Code reads to apply a Team or Enterprise organization's managed settings
+    # without its approval dialog. Keeps the refreshToken when the server omits a rotated
+    # one, and refreshTokenExpiresAt as it is, as the CLI's own refresh does.
     # `block_name` also picks the endpoint (a platformOauth login refreshes against the API
     # host); with `credential_id` it makes the log line: a refresh failure
     # is only diagnosable if it says WHICH block of WHICH credential died and how old
@@ -1224,14 +1242,12 @@ module Agents
         return nil
       end
       data = JSON.parse(response.body)
-      {
+      previous.merge(
         "accessToken"  => data["access_token"],
-        "refreshToken" => data["refresh_token"].presence || refresh_token, # rotation: keep old if server omits
+        "refreshToken" => data["refresh_token"].presence || refresh_token,
         "expiresAt"    => now_ms + (data["expires_in"].to_i * 1000),
-        "scopes"       => (data["scope"].present? ? data["scope"].split(" ") : previous["scopes"]),
-        "clientId"     => previous["clientId"], # preserve (designOauth carries its own; claudeAiOauth may be nil → compacted)
-        "account"      => previous["account"] # platformOauth: the profile fields rendered back beside the tokens
-      }.compact
+        "scopes"       => (data["scope"].present? ? data["scope"].split(" ") : previous["scopes"])
+      ).compact
     rescue StandardError => e
       Rails.logger.warn("[ClaudeCodeAdapter] Token refresh error: #{e.class}: #{e.message} " \
                         "(#{refresh_context(block_name, credential_id, previous, now_ms)})")
