@@ -27,6 +27,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Integrations**: a link pasted into a Microsoft Teams message that Teams shows as its page's title keeps its address. A run the message starts, its card on the board, and `chat_read_thread` see the title followed by the address in brackets, where before they got the title alone.
 - **Triggers & gates**: an email trigger's replies show how their delivery went. SES had never matched its delivery events to a reply, so every reply read **Sent**, and bounces and spam reports never paused replies. Recent emails now marks a reply **Bounced** when any recipient was refused and names that recipient with the receiving server's reason, lists the copied recipients, and shows a bounce report that reached the address as **Bounce report** with the recipient, the reason and the reply's run. An address SES refuses because an earlier reply to it bounced is named too, and counts toward no pause.
 - **Integrations**: connecting Microsoft Teams for one project asks for the Microsoft 365 organization, by its domain or tenant id. One the company already approved connects the project at once, with no new administrator approval, now also when the company has approved several organizations; and a project can add a further organization. Leave it empty, or name a new one, to get an approval link as before. The page no longer names the organization the company approved.
 
