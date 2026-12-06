@@ -118,7 +118,11 @@ module Sessions
         session.update_jsonb_keys!(:metadata, set: { "auth_paused_at" => Time.current.iso8601,
                                                      "auth_pause_reason" => banner },
                                               remove: %w[auth_renewed_at])
-        run.pause! if run&.may_pause?
+        if run&.may_pause?
+          run.pause!
+          Notifications.publish("run.paused_on_login", subject: run, project: run.project,
+                                                       agent_name: adapter_label)
+        end
         true
       end
       return false unless paused

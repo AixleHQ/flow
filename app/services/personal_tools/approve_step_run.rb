@@ -19,7 +19,7 @@ module PersonalTools
       step_run = run.current_step_run
       return error("No current step to approve") unless step_run
 
-      WorkflowService.approve_step(step_run: step_run)
+      WorkflowService.approve_step(step_run: step_run, by: user)
       success(run_id: run.id, approved_step_run_id: step_run.id)
     end
   end

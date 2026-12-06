@@ -96,5 +96,12 @@ export interface SharedProps {
    */
   features?: Partial<Features>;
   marketplace?: SharedMarketplace | null;
+  /** The signed-in person's Inbox: unread count (capped at 100) and its live stream. */
+  inbox?: SharedInbox;
   [key: string]: unknown;
+}
+
+export interface SharedInbox {
+  unreadCount: number;
+  stream: string;
 }

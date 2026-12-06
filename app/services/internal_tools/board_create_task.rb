@@ -67,6 +67,7 @@ module InternalTools
         assignee_team_id: params[:assignee_team_id].presence,
         tags: params[:tags] || []
       )
+      TaskService.announce_assignment(task, before: [ nil, nil ], actor: nil, agent_name: agent_label)
 
       success({
         id: task.id,

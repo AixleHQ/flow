@@ -6,6 +6,7 @@ class TaskService
   class << self
     def create(board:, params:, actor:)
       task = board.board_tasks.build(params)
+      task.created_by = actor if actor.is_a?(User)
 
       pending_event = nil
       saved = false
@@ -20,6 +21,7 @@ class TaskService
 
       record_activity(board, :task_created, actor, task: task,
         metadata: { title: task.title, task_type: task.task_type })
+      announce_assignment(task, before: [ nil, nil ], actor: actor)
       TriggerEngine.dispatch_pending(pending_event) if pending_event
 
       task
@@ -35,6 +37,7 @@ class TaskService
     def update(task:, params:, actor:)
       attrs = (params.respond_to?(:to_unsafe_h) ? params.to_h : params).with_indifferent_access
       to_column = extract_move_target(task, attrs)
+      before = [ task.assignee_id, task.assignee_team_id ]
 
       task.assign_attributes(attrs)
       changes = task.changes.except("updated_at")
@@ -42,6 +45,7 @@ class TaskService
       return task unless task.save
 
       record_activity(task.board, :task_updated, actor, task: task, metadata: { changes: changes }) if changes.any?
+      announce_assignment(task, before: before, actor: actor)
       return task if to_column.nil?
 
       move(task: task, to_column: to_column, actor: actor)
@@ -144,8 +148,7 @@ class TaskService
         when :archive       then archive(task: task, actor: actor)
         when :move_to_column then move(task: task, to_column: to_column, actor: actor)
         when :set_priority  then task.update!(priority: extra_params[:priority])
-        when :set_assignee  then task.update!(assignee_id: extra_params[:assignee_id],
-                                              assignee_team_id: extra_params[:assignee_team_id])
+        when :set_assignee  then assign!(task, extra_params, actor)
         when :add_tag       then task.with_lock { task.update!(tags: (task.tags + [ extra_params[:tag] ]).uniq) }
         end
 
@@ -166,9 +169,28 @@ class TaskService
       if comment.save
         record_activity(task.board, :comment_added, actor, task: task,
           metadata: { tag: comment.tags&.first, preview: comment.body.to_s.truncate(100) })
+        announce_comment(comment, actor: actor)
       end
 
       comment
+    end
+
+    # Tells whoever a task was just given to. `before` is its [assignee_id, assignee_team_id]
+    # before the change. An agent's change has no `actor`: it names the agent instead, and the
+    # person whose run the agent works in hears about it too.
+    def announce_assignment(task, before:, actor:, agent_name: nil)
+      after = [ task.assignee_id, task.assignee_team_id ]
+      return if after == before || after.none?
+
+      Notifications.publish("task.assigned", subject: task, project: task.board.project, actor: actor,
+                                             assignee_id: task.assignee_id, assignee_team_id: task.assignee_team_id,
+                                             agent_name: agent_name)
+    end
+
+    def announce_comment(comment, actor:, agent_name: nil)
+      task = comment.board_task
+      Notifications.publish("task.commented", subject: task, project: task.board.project, actor: actor,
+                                              comment_id: comment.id, agent_name: agent_name)
     end
 
     def update_comment(task:, comment:, params:, actor:)
@@ -511,6 +533,12 @@ class TaskService
     def can_own_runs?(candidate, task)
       company_id = task.board&.project&.company_id
       company_id.present? && can_own_runs_in?(candidate, company_id)
+    end
+
+    def assign!(task, extra_params, actor)
+      before = [ task.assignee_id, task.assignee_team_id ]
+      task.update!(assignee_id: extra_params[:assignee_id], assignee_team_id: extra_params[:assignee_team_id])
+      announce_assignment(task, before: before, actor: actor)
     end
 
     def record_activity(board, event_type, actor, task: nil, metadata: {}, actor_type: :human)
