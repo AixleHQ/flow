@@ -137,6 +137,18 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert @page.reload.password_matches?("a-long-shared-secret")
   end
 
+  test "the App tab gets an entry link to the live app only while the page agent serves one" do
+    post app_company_project_page_path(@project, @page)
+    assert_response :not_found
+
+    session = create(:terminal_session, :agent_session, :running, state: "ready", user: @user, project: @project)
+    @page.update!(chat_enabled: true, setup_step: @step, current_session: session, app_open: true)
+    post app_company_project_page_path(@project, @page)
+
+    assert_response :success
+    assert_match %r{\Ahttps://#{@page.public_id}-app\.pages\.test/_flow/enter/\d+\.[\w-]+\z}, response.parsed_body["url"]
+  end
+
   test "chat is turned on with a Claude Code step, as the member, and off again with its agent stopped" do
     post chat_company_project_page_path(@project, @page), params: { enabled: "true", setup_step_id: @step.id }
 

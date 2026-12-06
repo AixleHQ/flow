@@ -902,8 +902,18 @@
     rememberName(value.trim());
   }
 
-  el.tabCanvas.addEventListener("click", () => showTab("canvas"));
-  el.tabApp.addEventListener("click", () => showTab("app"));
+  // Focus goes into the frame, so the page's own keyboard shortcuts work at once.
+  el.tabCanvas.addEventListener("click", () => {
+    showTab("canvas");
+    el.canvas.focus();
+  });
+  el.tabApp.addEventListener("click", () => {
+    showTab("app");
+    if (!el.appFrame.hidden) el.appFrame.focus();
+  });
+  el.appFrame.addEventListener("load", () => {
+    if (activeTab === "app") el.appFrame.focus();
+  });
   el.appReload.addEventListener("click", reloadApp);
   el.sideTabReview.addEventListener("click", () => showPane("review"));
   el.sideTabChat.addEventListener("click", () => showPane("chat"));

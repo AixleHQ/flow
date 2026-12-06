@@ -20,6 +20,16 @@ module Pages
       assert_equal "https://#{@page.public_id}-c.pages.test/v/3/#{exp}.#{signature}/index.html", url
     end
 
+    test "the live app's entry link names an expiry two minutes on, signed the way the pages service checks it" do
+      now = Time.utc(2026, 12, 6, 10)
+      exp = (now + 2.minutes).to_i
+
+      signature = Base64.urlsafe_encode64(
+        OpenSSL::HMAC.digest("SHA256", "test-pages-signing-key", "app|#{@page.public_id}|#{exp}"), padding: false
+      )
+      assert_equal "https://#{@page.public_id}-app.pages.test/_flow/enter/#{exp}.#{signature}", Urls.app_entry_url(@page, now: now)
+    end
+
     test "pages frame from any subdomain of the pages domain, and nothing without one" do
       assert_equal [ "https://*.pages.test" ], Urls.frame_src
 

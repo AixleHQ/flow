@@ -2288,6 +2288,11 @@ export function wakeCompanyProjectPagePath(project_id: ScalarType, id: ScalarTyp
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "wake" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
+/** /company/:company_slug/projects/:project_id/pages/:id/app(.:format) */
+export function appCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "app" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
 /** /company/:company_slug/projects/:project_id/pages/:id/reset(.:format) */
 export function resetCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);

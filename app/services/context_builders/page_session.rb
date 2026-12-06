@@ -43,8 +43,10 @@ module ContextBuilders
         ## The loop
 
         1. A prompt names new files in `#{dir}/messages/`. Read each one.
-        2. Answer with `page_reply`: Markdown for the chat. When you changed the canvas,
-           pass `canvas: true` and Flow publishes `#{dir}/content/` as the next version.
+        2. Answer with `page_reply`: Markdown for the chat. Change the canvas only when a
+           message asks for a change to it or the instructions below say so: a question is
+           answered in the chat, not with a new version. When you changed the canvas, pass
+           `canvas: true` and Flow publishes `#{dir}/content/` as the next version.
         3. Wait for the next prompt. Do not start work no message asked for.
 
         The conversation so far, when this session started, is in `#{dir}/chat.md`.

@@ -33,6 +33,13 @@ class Web::Company::Projects::PagesAuthorizationTest < ActionDispatch::Integrati
     assert_project_write { post messages_company_project_page_path(@project, @page), params: { text: "Hello" } }
   end
 
+  test "opening the live app is a project write" do
+    session = create(:terminal_session, :agent_session, :running, state: "ready", user: @owner, project: @project)
+    @page.update!(current_session: session, app_open: true)
+
+    assert_project_write(allowed: :success) { post app_company_project_page_path(@project, @page) }
+  end
+
   test "settings, chat and disabling are for the project's owner and company admins" do
     assert_role_matrix(MANAGER_ONLY, transport: :web) do
       patch company_project_page_path(@project, @page), params: { title: "Renamed" }

@@ -9,8 +9,8 @@ module InternalTools
       display_name "Reply on Page"
       description "Answer the page's visitors: your reply (Markdown) appears in the page's chat for everyone " \
                   "with the password. Pass canvas: true when you changed /workspace/pages/<id>/content/, and " \
-                  "Flow publishes it as the next version with your reply. Call it once per prompt, after you " \
-                  "have read every message the prompt named."
+                  "Flow publishes it as the next version with your reply; the same files as the latest version " \
+                  "make no new one. Call it once per prompt, after you have read every message the prompt named."
       tags :pages
       inject_when :page_agent
       user_attachable false
@@ -32,12 +32,14 @@ module InternalTools
       return error("The reply is too long (at most #{PageMessage::REPLY_MAX_BYTES / 1024} KB)") if text.bytesize > PageMessage::REPLY_MAX_BYTES
 
       version = publish_canvas(page) if ActiveModel::Type::Boolean.new.cast(params[:canvas])
+      unchanged = version.present? && !version.previously_new_record?
+      version = nil if unchanged
       app = ActiveModel::Type::Boolean.new.cast(params[:app]) unless params[:app].nil?
       message = record_reply(page, text, version, app)
       Pages::Events.message(message)
       Pages::Events.state(page) if page.saved_change_to_app_open?
       Pages::DeliveryJob.kick("messages", page.id)
-      success({ n: message.n, version: version&.number }.compact.to_json)
+      success({ n: message.n, version: version&.number, canvas_unchanged: (true if unchanged) }.compact.to_json)
     rescue Pages::Snapshot::Failed, Pages::Bundle::Invalid => e
       error("The canvas was not published: #{e.message}. Fix the folder and reply again.")
     end

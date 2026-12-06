@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aixlehq/aixle-pages/internal/host"
 	"github.com/aixlehq/aixle-pages/internal/rails"
 )
 
@@ -459,5 +460,25 @@ func TestInsecureDevelopmentCookies(t *testing.T) {
 	}
 	if csp := h.do(req{url: shellURL + "/"}).Header().Get("Content-Security-Policy"); !strings.Contains(csp, "frame-src http://abcdefghij-c.aixle.page") {
 		t.Fatal(csp)
+	}
+}
+
+func TestInsecureDevelopmentAppCookieOnLocalhost(t *testing.T) {
+	for domain, partitioned := range map[string]bool{"pages.localhost:4006": true, "aixle.page": false} {
+		t.Run(domain, func(t *testing.T) {
+			h := newHarness(t, func(o *Options) {
+				o.Insecure = true
+				o.Domain = host.NewDomain(domain)
+			})
+			entry := h.signer.AppEntry(pageID, h.clock().Add(2*time.Minute))
+			res := h.do(req{url: "http://" + pageID + "-app." + domain + "/_flow/enter/" + entry}).Result()
+			if len(res.Cookies()) == 0 {
+				t.Fatalf("no cookie: %d", res.StatusCode)
+			}
+			c := res.Cookies()[0]
+			if c.Name != "flow_app" || c.Secure != partitioned || c.Partitioned != partitioned {
+				t.Fatalf("%+v", c)
+			}
+		})
 	}
 }

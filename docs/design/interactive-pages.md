@@ -1257,6 +1257,7 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Pages as an input; the page agent | Sessions gain one thing: pages as an input next to repositories and assets, with read or edit access, and page tools. Workflows get no setting about answering pages. The page agent takes its agent, instructions, skills, tools, connectors, repositories (writable ones too), config items and assets from a workflow step the page refers to, by default its author step, read at every session start; Flow's page context frames the instructions. Leaving the step's instructions out was proposed and dropped the same day: the workflow is where a team prepares its agent. The page keeps only its password, chat switch, brief, access to the run's task, live app port and lifetime. A page agent never resumes the author step's conversation (§6.5). |
 | 2026-12-04 | Responsibility | The page's owner answers for their data: no admin acknowledgement, no forced read-only repositories, no refused write tools. The page states what its agent can read and write. Nothing is refused, the owner's personal connections included; they are listed in a group of their own (§6.8). |
 | 2026-12-04 | Limits | No product limits for now: no cap on a page's messages or its agent's turns, no breaker. Only technical guards stay: unlock throttling, message size, queue cap, request flood, canvas size (§6.7). Back later if pages need them. |
+| 2026-12-06 | App tab in Flow; no version without a change | Members open a page's live app on its screen in Flow, as on the page; asking questions on a page makes no new versions (§15). |
 | 2026-12-06 | No task access, no app port | The page's *Task access* and *Live app port* settings are dropped. The board tools the setup step has reach the page's task, as a workflow step's reach its run's; the agent opens the App tab itself on one fixed port, 7700, which a Kubernetes NetworkPolicy can allow (§15). |
 | 2026-12-06 | Closing a review from the page's chat | Every page agent may close its own page's open review, interactive or gated, when someone writing in the chat says it is done; the review records that writer as the closer, a visitor unverified. Trust the people who write: otherwise a review whose interactive session had ended could never close (§15). |
 
@@ -1323,7 +1324,22 @@ the sections above:
   namespace (`K8S_NAMESPACE`) to port 7700. A cluster deployment of `pages` runs
   there with that label, or the App tab cannot reach the agent. The App tab loads its frame
   once and keeps it across tab switches; **Reload app** reloads it, for a server
-  the agent restarted (a new round of a plan review).
+  the agent restarted (a new round of a plan review). Flow's page screen has the
+  App tab too (phase 3's surface for members), for members who can write: the app
+  mints the entry URL when the tab opens (`POST …/pages/<id>/app`,
+  `Pages::Urls.app_entry_url`, signed as the service signs its own), and Flow's
+  `frame-src` already covers the pages domain. Locally (`PAGES_INSECURE`) the app
+  cookie is the same partitioned one on a `*.localhost` host, a secure context over
+  plain http, because Flow frames the app from another site; on any other insecure
+  host it stays Lax. Opening a tab, in the shell or in Flow, moves the keyboard into
+  its frame, so the page's or the app's own shortcuts work at once.
+- **Unchanged content makes no version** (§6.4, §6.5). The manifest records each
+  file's SHA-256; publishing the same files as the latest version returns that
+  version instead of a new one. `page_publish` says `unchanged`, and a `page_reply`
+  with `canvas: true` posts its reply without a version (`canvas_unchanged`). The
+  page agent's context tells it to answer a question in the chat and to change the
+  canvas only when a message asks or its instructions say so: a knowledge-base page
+  whose step redrew an answer panel on every reply made a version per question.
 - **Reopening a review** (§6.9). A review an interactive session opened is opened
   again only while that session runs or can be restored: once it has ended,
   nothing would receive the feedback or close the review, and the open review

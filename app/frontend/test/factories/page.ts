@@ -29,6 +29,8 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   boardTaskNumber: null,
   openReviewId: null,
   live: true,
+  app: false,
+  appAvailable: false,
   updatedAt: '2026-12-01T10:00:00Z',
   ...overrides,
 });

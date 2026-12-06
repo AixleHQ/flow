@@ -7,6 +7,7 @@ module Pages
   # Turns a gzipped tar of a folder into the page's next version: every file under
   # the version's prefix, where `pages` serves it, and the bundle itself, which a
   # session's workspace is filled from (docs/design/interactive-pages.md §6.4).
+  # The same files as the latest version make no new one: that version is returned.
   class Bundle
     class Invalid < StandardError; end
 
@@ -37,6 +38,9 @@ module Pages
 
       entries = read_entries
       validate!(entries)
+      latest = @page.reload.latest
+      return latest if latest && same_files?(latest, entries)
+
       attempts = 0
       begin
         attempts += 1
@@ -110,7 +114,15 @@ module Pages
     end
 
     def manifest(entries)
-      entries.map { |e| { "path" => e.path, "size" => e.content.bytesize, "content_type" => content_type(e.path) } }
+      entries.map do |e|
+        { "path" => e.path, "size" => e.content.bytesize, "content_type" => content_type(e.path),
+          "sha256" => Digest::SHA256.hexdigest(e.content) }
+      end
+    end
+
+    def same_files?(version, entries)
+      digests = ->(list) { list.to_h { |file| [ file["path"], file["sha256"] ] } }
+      digests.call(Array(version.manifest)) == digests.call(manifest(entries))
     end
 
     def content_type(path)

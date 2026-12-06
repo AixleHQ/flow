@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -78,11 +79,12 @@ func (s *Server) enterApp(w http.ResponseWriter, r *http.Request, id, token stri
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
 	}
-	if !s.opt.Insecure {
-		// The app origin is always framed by the page's shell, another site once the
-		// pages domain is on the Public Suffix List: a Lax cookie would not be sent in
-		// the frame, and a plain third-party cookie is blocked by more and more browsers.
-		// A partitioned one is kept for the shell's site alone.
+	if !s.opt.Insecure || isLocalhost(r.Host) {
+		// The app origin is always framed by another site: the page's shell once the
+		// pages domain is on the Public Suffix List, or Flow. A Lax cookie would not be
+		// sent in the frame, and a plain third-party cookie is blocked by more and more
+		// browsers; a partitioned one is kept for the framing site alone. Plain http on a
+		// localhost name is a secure context, where browsers keep it too.
 		cookie.Secure = true
 		cookie.SameSite = http.SameSiteNoneMode
 		cookie.Partitioned = true
@@ -90,6 +92,15 @@ func (s *Server) enterApp(w http.ResponseWriter, r *http.Request, id, token stri
 	http.SetCookie(w, cookie)
 	w.Header().Set("Cache-Control", "no-store")
 	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+func isLocalhost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	host = strings.ToLower(host)
+	return host == "localhost" || strings.HasSuffix(host, ".localhost")
 }
 
 func (s *Server) hasAppCookie(r *http.Request, id string) bool {

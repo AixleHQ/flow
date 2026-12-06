@@ -11,7 +11,7 @@ import {
 } from 'test/factories/page';
 import { buildProject } from 'test/factories/project';
 import { answerFetch } from 'test/fetchStub';
-import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
+import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import PageScreen from './PageScreen';
 
@@ -153,6 +153,51 @@ describe('Projects/Pages/PageScreen', () => {
       { v: 1 },
       expect.objectContaining({ preserveState: true }),
     );
+  });
+
+  it('opens the live app in its own view through an entry link fetched on demand, focused, and reloads it', async () => {
+    const user = userEvent.setup();
+    let entries = 0;
+    answerFetch({
+      'POST /company/projects/7/pages/31/app': () => {
+        entries += 1;
+        return { url: `https://abc123def456-app.pages.test/_flow/enter/${entries}.sig` };
+      },
+    });
+    renderScreen({ page: buildPage({ app: true, appAvailable: true }) });
+    expect(screen.queryByTitle('Pricing page draft — app')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'App' }));
+
+    const frame = await screen.findByTitle('Pricing page draft — app');
+    expect(frame).toHaveAttribute('src', 'https://abc123def456-app.pages.test/_flow/enter/1.sig');
+    expect(frame).toHaveFocus();
+    expect(screen.getByTitle('Pricing page draft — canvas')).not.toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Version' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reload app' }));
+    await waitFor(() =>
+      expect(screen.getByTitle('Pricing page draft — app')).toHaveAttribute(
+        'src',
+        'https://abc123def456-app.pages.test/_flow/enter/2.sig',
+      ),
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'Canvas' }));
+    expect(screen.getByTitle('Pricing page draft — canvas')).toHaveFocus();
+    expect(screen.getByTitle('Pricing page draft — app')).not.toBeVisible();
+  });
+
+  it('says the app is asleep while its session is, and offers no App view before the agent opens one', async () => {
+    const { unmount } = renderScreen();
+    expect(screen.queryByRole('radio', { name: 'App' })).not.toBeInTheDocument();
+    unmount();
+
+    renderScreen({ page: buildPage({ app: true, appAvailable: false, chatStatus: 'suspended' }) });
+    await userEvent.click(screen.getByRole('radio', { name: 'App' }));
+
+    expect(screen.getByText('The session behind this app is asleep.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload app' })).not.toBeInTheDocument();
   });
 
   it('copies the link with the password, fetched on demand', async () => {

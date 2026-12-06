@@ -6,6 +6,7 @@ module Pages
   # the `pages` service (pages/internal/signing): change both or neither.
   module Urls
     CANVAS_TTL = 4.hours
+    APP_ENTRY_TTL = 2.minutes
 
     module_function
 
@@ -22,6 +23,17 @@ module Pages
 
     def canvas_origin(page)
       "#{scheme}://#{page.public_id}-c.#{domain}"
+    end
+
+    def app_origin(page)
+      "#{scheme}://#{page.public_id}-app.#{domain}"
+    end
+
+    # The live app's entry link: `pages` swaps it for the app origin's own cookie, so it
+    # only has to live until the frame loads it.
+    def app_entry_url(page, expires_in: APP_ENTRY_TTL, now: Time.current)
+      exp = (now + expires_in).to_i
+      "#{app_origin(page)}/_flow/enter/#{exp}.#{sign("app|#{page.public_id}|#{exp}")}"
     end
 
     # A signed address of one version's folder, for Flow's own screens; the

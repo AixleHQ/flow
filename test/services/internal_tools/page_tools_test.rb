@@ -108,6 +108,19 @@ module InternalTools
       assert(@runtime.execs.any? { |cmd| Array(cmd).join(" ").include?("-C /workspace/pages/#{page.public_id}/content") })
     end
 
+    test "page_publish of the same files as the latest version makes no new version" do
+      page = create(:page, :published, project: @project)
+      create(:session_page, page: page, terminal_session: @session, access: "edit")
+      serve_folder("index.html" => "<h1>v2</h1>")
+      assert_equal 2, payload(call(PagePublish, page_id: page.public_id))["version"]
+
+      serve_folder("index.html" => "<h1>v2</h1>")
+      data = payload(call(PagePublish, page_id: page.public_id))
+
+      assert_equal [ 2, true ], data.values_at("version", "unchanged")
+      assert_equal 2, page.reload.versions.count
+    end
+
     test "page_publish reaches only a live page of this project the session may edit, or the agent's own page" do
       readable = create(:page, :published, project: @project)
       create(:session_page, page: readable, terminal_session: @session, access: "read")
@@ -151,6 +164,21 @@ module InternalTools
 
       assert_equal 2, data["version"]
       assert_equal [ 2, "reply" ], [ page.messages.find_by!(role: "agent").canvas_version, page.reload.latest.source ]
+    end
+
+    test "page_reply with an unchanged canvas answers in the chat and makes no version" do
+      page = create(:page, :published, project: @project, chat_enabled: true)
+      agent = page_agent_session(page)
+      serve_folder("index.html" => "<h1>Q3 added</h1>")
+      payload(call(PageReply, session: agent, text: "Added Q3", canvas: "true"))
+
+      serve_folder("index.html" => "<h1>Q3 added</h1>")
+      data = payload(call(PageReply, session: agent, text: "Q3 is the third quarter", canvas: "true"))
+
+      assert_nil data["version"]
+      assert data["canvas_unchanged"]
+      assert_nil page.messages.find_by!(body: "Q3 is the third quarter").canvas_version
+      assert_equal 2, page.reload.latest_version
     end
 
     test "page_reply opens the App tab and closes it again, and leaves it be when app is not given" do

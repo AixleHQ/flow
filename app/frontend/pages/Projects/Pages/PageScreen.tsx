@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Anchor, Badge, Button, Group, Select, Stack, Tabs, Text } from '@mantine/core';
+import { Anchor, Badge, Button, Group, SegmentedControl, Select, Stack, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconBrowser,
@@ -7,6 +7,7 @@ import {
   IconCopy,
   IconPlayerPause,
   IconPlayerPlay,
+  IconRefresh,
   IconSettings,
 } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
@@ -33,6 +34,7 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 import { persistentProjectLayoutNoPadding, setPageLayout } from '../ProjectLayout';
 
 import { chatTextFromCanvas } from './canvasChat';
+import { PageAppFrame } from './PageAppFrame';
 import { PageChat } from './PageChat';
 import { requestPagePassword } from './pagePassword';
 import classes from './PageScreen.module.css';
@@ -106,6 +108,11 @@ const PageScreen = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [copying, setCopying] = useState(false);
   const [tab, setTab] = useState<string | null>('chat');
+  const [requestedView, setRequestedView] = useState<'canvas' | 'app'>('canvas');
+  const [appOpened, setAppOpened] = useState(false);
+  const [appReload, setAppReload] = useState(0);
+  const view = page.app ? requestedView : 'canvas';
+  const focusCanvas = useRef(false);
 
   // A refresh re-signs the canvas URL; keep the frame on its address until the version changes,
   // so a chat message does not reload the drawing under the reader.
@@ -117,6 +124,18 @@ const PageScreen = () => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useInertiaCableStream(cableStream, { only: LIVE_PROPS });
+
+  useEffect(() => {
+    if (view !== 'canvas' || !focusCanvas.current) return;
+    focusCanvas.current = false;
+    iframeRef.current?.focus();
+  }, [view]);
+
+  const showView = (next: string) => {
+    if (next === 'app') setAppOpened(true);
+    else focusCanvas.current = true;
+    setRequestedView(next === 'app' ? 'app' : 'canvas');
+  };
 
   // The canvas's own controls (flow.send / choose / set) write to the chat as this member, marked
   // "via canvas" (docs/design/interactive-pages.md §6.5).
@@ -142,11 +161,13 @@ const PageScreen = () => {
   const chat = chatStatus(page);
   const state = pageState(page);
 
-  const showVersion = (n: number) =>
+  const showVersion = (n: number) => {
+    setRequestedView('canvas');
     router.get(companyProjectPagePath(project.id, page.id), n === page.latestVersion ? {} : { v: n }, {
       ...visit,
       only: ['canvas_version', 'canvas_url'],
     });
+  };
 
   const copyLink = async () => {
     setCopying(true);
@@ -267,10 +288,36 @@ const PageScreen = () => {
 
           <section className={classes.canvas} aria-label="Canvas">
             <div className={classes.canvasBar}>
-              <Text size="xs" c="dimmed">
-                {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
-              </Text>
-              {versions.length > 0 && (
+              <Group gap="sm" wrap="nowrap">
+                {page.app && (
+                  <SegmentedControl
+                    aria-label="View"
+                    size="xs"
+                    value={view}
+                    onChange={showView}
+                    data={[
+                      { value: 'canvas', label: 'Canvas' },
+                      { value: 'app', label: 'App' },
+                    ]}
+                  />
+                )}
+                {view === 'canvas' && (
+                  <Text size="xs" c="dimmed">
+                    {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
+                  </Text>
+                )}
+              </Group>
+              {view === 'app' && page.appAvailable && (
+                <Button
+                  variant="default"
+                  size="xs"
+                  leftSection={<IconRefresh size={14} />}
+                  onClick={() => setAppReload((n) => n + 1)}
+                >
+                  Reload app
+                </Button>
+              )}
+              {view === 'canvas' && versions.length > 0 && (
                 <Select
                   aria-label="Version"
                   size="xs"
@@ -286,26 +333,32 @@ const PageScreen = () => {
               <iframe
                 ref={iframeRef}
                 src={frameUrl}
+                hidden={view !== 'canvas'}
                 title={`${page.title} — canvas`}
                 sandbox="allow-scripts allow-same-origin"
                 className={classes.frame}
               />
             ) : (
-              <div className={classes.empty}>
-                <EmptyState
-                  icon={<IconBrowser size={22} />}
-                  title={
-                    page.chatEnabled
-                      ? 'Nothing drawn yet — the first message starts the agent'
-                      : 'Nothing published yet'
-                  }
-                  description={
-                    page.chatEnabled
-                      ? 'The agent draws the first version when it answers.'
-                      : 'A step publishes a version with page_publish, or turn chat on and ask the agent to draw one.'
-                  }
-                />
-              </div>
+              view === 'canvas' && (
+                <div className={classes.empty}>
+                  <EmptyState
+                    icon={<IconBrowser size={22} />}
+                    title={
+                      page.chatEnabled
+                        ? 'Nothing drawn yet — the first message starts the agent'
+                        : 'Nothing published yet'
+                    }
+                    description={
+                      page.chatEnabled
+                        ? 'The agent draws the first version when it answers.'
+                        : 'A step publishes a version with page_publish, or turn chat on and ask the agent to draw one.'
+                    }
+                  />
+                </div>
+              )
+            )}
+            {page.app && appOpened && (
+              <PageAppFrame projectId={project.id} page={page} active={view === 'app'} reload={appReload} />
             )}
           </section>
         </div>

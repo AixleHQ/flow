@@ -59,6 +59,16 @@ class PageResource < ApplicationResource
   typelize :boolean
   attribute :live, &:live?
 
+  typelize :boolean
+  attribute :app do |page|
+    page.app_open? && page.chat_enabled?
+  end
+
+  typelize :boolean
+  attribute :app_available do |page|
+    Pages::AppTarget.available?(page)
+  end
+
   typelize :string
   attribute :updated_at do |page|
     page.updated_at.iso8601

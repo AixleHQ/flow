@@ -82,6 +82,13 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     render json: { password: @page.password, link: @page.link_with_password, password_version: @page.password_version }
   end
 
+  # The App tab (§6.5): an entry link to the live app, minted when the tab opens.
+  def app
+    return render json: { error: "This page has no app open" }, status: :not_found unless @page.live? && Pages::AppTarget.available?(@page)
+
+    render json: { url: Pages::Urls.app_entry_url(@page) }
+  end
+
   def chat
     if ActiveModel::Type::Boolean.new.cast(params[:enabled])
       step = project_step(params[:setup_step_id]) || @page.setup_step

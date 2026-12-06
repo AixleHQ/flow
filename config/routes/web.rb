@@ -780,6 +780,7 @@ scope module: :web, defaults: { format: :html } do
             post :chat
             post :suspend
             post :wake
+            post :app
             post :reset
             post :renew
             post :messages, action: :create_message

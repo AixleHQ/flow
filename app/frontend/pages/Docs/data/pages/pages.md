@@ -38,7 +38,8 @@ off, no page of the project is served and no new page can be made.
 A step makes a page with the `page_create` tool and publishes new versions with
 `page_publish`: the agent writes the page's files (HTML, CSS, JavaScript,
 images; no network calls) into `/workspace/pages/<id>/content/` and publishes
-the folder. The step needs the tools attached like any other. The `flow-canvas`
+the folder. Publishing the same files as the latest version makes no new one.
+The step needs the tools attached like any other. The `flow-canvas`
 skill, which tells the agent how to lay a page out and what a page may not do,
 comes with them.
 
@@ -55,7 +56,8 @@ in its form.
 **Pages** in the project's sidebar lists the project's pages. A page's screen
 shows:
 
-- the page itself, framed from its own address, with its versions;
+- the page itself, framed from its own address, with its versions, and its
+  **App** tab while its page agent serves an app;
 - its link and password. A person with the link and the password can open the
   page; members open it here without the password. Regenerate the password to
   shut everyone else out;
@@ -71,8 +73,9 @@ The pages made for a task are listed on the task, beside its assets.
 
 ## Chat and the page agent
 
-With the chat on, a visitor writes on the page and a **page agent** answers, and
-may redraw the page as it goes. The page agent is an interactive session that
+With the chat on, a visitor writes on the page and a **page agent** answers in
+the chat. It redraws the page when a message asks for a change or its step's
+instructions say so, not to answer a question. The page agent is an interactive session that
 takes its runtime, tools, skills, connectors and access from a workflow step you
 pick: give it only what anyone with the password may use. It starts on the first
 message, is suspended when the page goes quiet, and wakes on the next message.
@@ -98,7 +101,9 @@ on it. A step without them leaves the agent with the task's text only.
 A page agent can also show a web app it serves, such as a review tool's UI or a
 preview of what it builds, in the page's **App** tab. It serves the app on port
 7700 of its container and opens the tab itself; the tab closes when the session
-ends.
+ends. The tab is on the page and on its screen in Flow, where members who can
+write in the project open it. Opening it moves the keyboard into the app, so its
+own shortcuts work at once.
 
 ## Reviews
 
