@@ -20,7 +20,7 @@ class Auth::ClaimedDomainTest < ActiveSupport::TestCase
 
     assert_equal(
       { domain: "claimed-acme.test", workspace_name: "Claimed Acme", join_methods: [ "Google" ],
-        approval_required: false },
+        approval_required: false, member: false },
       Auth::ClaimedDomain.for(outsider).to_h
     )
   end
@@ -94,5 +94,29 @@ class Auth::ClaimedDomainTest < ActiveSupport::TestCase
     assert_nil Auth::ClaimedDomain.for(member)
     assert_nil Auth::ClaimedDomain.for(create(:user, :super_admin, email: "operator@claimed-acme.test"))
     assert_nil Auth::ClaimedDomain.for(create(:user, email: "someone@unclaimed-#{SecureRandom.hex(3)}.test"))
+  end
+
+  # Auto-join takes only people with no workspace, so a sign-in would add a
+  # member of another workspace to nothing.
+  test "a member of another workspace is offered no sign-in, only an invitation" do
+    member = create(:user, email: "member@claimed-acme.test")
+    create(:company_membership, user: member, company: create(:company))
+
+    claim = Auth::ClaimedDomain.for_member(member).to_h
+
+    assert_equal "Claimed Acme", claim[:workspace_name]
+    assert_empty claim[:join_methods]
+    assert_equal false, claim[:member] # rubocop:disable Minitest/RefuteFalse
+  end
+
+  test "a member is told the workspace at their domain is their own, proved or not" do
+    @company.update!(domain_verified_at: nil)
+    member = create(:user, email: "member@claimed-acme.test")
+    create(:company_membership, user: member, company: @company)
+
+    claim = Auth::ClaimedDomain.for_member(member).to_h
+
+    assert_equal "Claimed Acme", claim[:workspace_name]
+    assert_equal true, claim[:member] # rubocop:disable Minitest/AssertTruthy
   end
 end
