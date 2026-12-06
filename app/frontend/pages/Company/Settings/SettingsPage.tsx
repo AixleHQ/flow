@@ -19,7 +19,7 @@ import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { IconAdjustments, IconLock, IconPalette, IconUpload } from '@tabler/icons-react';
 import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { AuthLayout } from 'layouts/AuthLayout';
@@ -94,6 +94,12 @@ interface Props {
 const SettingsPage = () => {
   const { company, capacity, canManage } = usePage<{ props: Props }>().props as unknown as Props;
   const pageErrors = (usePage().props as unknown as { errors?: Record<string, string> }).errors;
+  const pageUrl = usePage().url;
+  // The add-workers prompt links here with ?focus=workers.
+  const workersInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (new URLSearchParams(pageUrl.split('?')[1] ?? '').get('focus') === 'workers') workersInput.current?.focus();
+  }, [pageUrl]);
 
   const form = useForm({
     initialValues: {
@@ -292,6 +298,7 @@ const SettingsPage = () => {
             <Stack gap="md">
               {capacity.canManage ? (
                 <NumberInput
+                  ref={workersInput}
                   label="Workers"
                   description={`How many sessions this company may run at once — each worker runs one. ${capacity.split ? 'Projects can be guaranteed workers out of it; the rest is shared by every project, each up to its own max.' : `Projects reserve workers out of it; those without a reservation share what is left, up to ${capacity.projectDefault} each.`} ${capacity.minimum > 1 ? `At least ${capacity.minimum} in this installation.` : 'Leave empty for no limit.'}`}
                   placeholder="No limit"

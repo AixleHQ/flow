@@ -27,18 +27,19 @@ takes no worker.
 | | set by | what it means |
 |---|---|---|
 | **Workers** | an administrator, on **Settings → General** | how many sessions all of the company's projects may run at once |
-| **Guaranteed workers** | an administrator, in the project's **Settings** | how many of those workers are kept for this one project |
-| **Max at once** | an administrator, in the project's **Settings** | the most this project runs at once |
+| **Priority** | an administrator, on the company's **Workers** page | which project gets a shared worker first: High, Normal or Low |
+| **Guaranteed workers** | an administrator, on the company's **Workers** page | how many of those workers are kept for this one project |
+| **Max at once** | an administrator, on the company's **Workers** page | the most this project runs at once |
 
-A project can have either, both or neither. This is how it works on
-flow.aixle.com. A self-hosted or AWS Marketplace installation has one number per
+A project's settings show its three. A project can have a guarantee, a maximum,
+both or neither. This is how it works on flow.aixle.com. A self-hosted or AWS Marketplace installation has one number per
 project instead, described [below](#outside-the-hosted-product-reserved-workers).
 
 ### Projects with nothing set
 
-They share every worker no project is guaranteed. A worker that frees up goes to
-the session that has waited longest, whichever of these projects it belongs to.
-Each of them can use every worker the company has.
+They share every worker no project is guaranteed, and take turns on them by
+priority ([below](#prioritising-projects)). Each of them can use every worker the
+company has.
 
 ### Guaranteed workers
 
@@ -58,8 +59,9 @@ empty, the project can use every worker the company has.
 ### Numbers set before the two were separate
 
 A project's number from before became both: guaranteed workers and its maximum,
-the same value, so it works as it did. Its settings say so. If the project only
-needed to run more at once, clear **Guaranteed workers** and keep the maximum.
+the same value, so it works as it did. The **Workers** page says so. If the
+project only needed to run more at once, clear **Guaranteed workers** and keep
+the maximum.
 
 ### Outside the hosted product: reserved workers
 
@@ -75,11 +77,25 @@ can never be used.
 
 ## Prioritising projects
 
-Flow does not rank projects against each other, and a session cannot jump the
-queue. You set priority through capacity instead: guarantee workers to the
-projects that must never wait, and let the rest share what is left.
+On flow.aixle.com two settings decide who goes first.
 
-Ten workers across eight projects, two of which must never wait:
+**Priority** decides which project gets a shared worker when several wait. It
+costs nothing: an idle High project holds nothing back. A shared worker that
+frees up goes to the project
+
+1. where a person is waiting: its next session is an agent session someone
+   opened;
+2. whose next session has waited more than an hour, whatever its priority (the
+   longest wait first);
+3. of the highest priority;
+4. whose next session has waited longest.
+
+So a Low project is never held back for long. When workers are short for hours,
+every project has waited that long, the order becomes longest wait first, and
+that is the time to add workers.
+
+**Guaranteed workers** are for the projects that must never wait at all. Ten
+workers across eight projects, two of which must never wait:
 
 ```
 workers                     10
@@ -97,13 +113,40 @@ What this costs you:
 
 - **A guaranteed worker sits idle when its project does.** Nobody else may
   borrow it, and you pay for it either way.
-- **The shared workers are first come, first served.** None of the projects
-  sharing them goes ahead of another.
 - **Outside the hosted product, a reserved project cannot burst.** In the
   example, SDLC would run 4 at most, even when nobody is using the shared 4.
 
-A board task's **priority** does not change where its session sits in the
-queue.
+Outside the hosted product Flow does not rank projects: the shared workers are
+first come, first served, and guarantees (reserved workers) are the only way to
+put one project first.
+
+### Inside a project
+
+On flow.aixle.com the session a project starts next, when it gets a worker, is
+
+1. one a person opened and is waiting on;
+2. one someone moved with **Move to top** on the **Workers** page, the latest
+   move first;
+3. one that has waited more than an hour, the longest wait first;
+4. the next in the project's **Queue order**, set in the project's settings:
+
+| Queue order | Next session |
+|---|---|
+| **Oldest work first** | the one whose board task was created first; a run with no task counts from when the run started |
+| **Furthest along first** | the one whose task sits furthest right on the board, then highest in its column; runs with no task go after every task, the oldest first |
+| **Task priority first** | the one whose task has the highest priority (Critical, High, Medium, Low; a task with none counts as Medium), then the oldest work |
+| **Order of arrival** | the one that asked for a worker first |
+
+A new project starts with Oldest work first. A project created before the
+setting existed keeps Order of arrival until someone changes it.
+
+Changing the order puts the sessions already waiting in the new order at once.
+So does moving a waiting session's task on the board, or changing its
+priority, when the order depends on it. Move to top only reorders the project's
+own queue: the session does not pass another project's sessions.
+
+Outside the hosted product a project's sessions start in the order they were
+asked for, and there is no queue order to set.
 
 ## The budget rule
 
@@ -126,7 +169,7 @@ guaranteed. Outside the hosted product the same rule applies to reservations.
 The company's workers can drop below what its projects are guaranteed: an
 administrator lowers the number, or the company falls back to the free trial's
 one worker. Flow then keeps **no** guarantee until they fit again. Every project
-shares the company's workers, longest-waiting session first, each up to its own
+shares the company's workers, by priority as above, each up to its own
 maximum. The company's settings and each project's settings say so.
 
 Nothing you set is changed. Once the workers cover the guarantees again, or the
@@ -139,9 +182,13 @@ reserved number only caps it until they fit.
 - **The number of workers:** an administrator, on **Settings → General**. The
   free trial runs one worker, and the number can be changed once a card is
   added.
-- **A project's guaranteed workers and its maximum** (reserved workers outside
-  the hosted product): an administrator, in that project's settings. Not during
-  the free trial.
+- **A project's priority, guaranteed workers and maximum:** an administrator,
+  on the company's **Workers** page. During the free trial only the priority.
+- **A project's queue order:** anyone who can edit the project, in its settings.
+- **Move to top:** anyone who can edit the session's project, on the **Workers**
+  page, on any waiting session but the one its project starts next.
+- **A project's reserved workers** outside the hosted product: an administrator,
+  in that project's settings. Not during the free trial.
 - **A platform admin** can change either in the admin area.
 
 Everyone else sees the numbers but cannot change them.
@@ -157,7 +204,9 @@ A session that is not running yet tells you which of these it is waiting for:
 | **Waiting for a free machine** | The project runs on its own [runner](/docs/runners), and every machine of it is busy. |
 | **Starting session…** | A worker is granted and the container is coming up. |
 
-Sessions start in the order they were asked for, across all of a company's
+On flow.aixle.com a worker that frees up goes to the project whose turn it is
+([Prioritising projects](#prioritising-projects)). Outside the hosted product,
+sessions start in the order they were asked for, across all of a company's
 projects: a worker that frees up goes to the session that has waited longest,
 unless that session's own project is at its limit. Cancelling a queued session
 gives its place to the next one immediately.
@@ -175,12 +224,35 @@ the board say the same.
 | **The free workers are guaranteed to other projects** | Workers are idle, but they are kept for projects with guaranteed workers. |
 
 **Workers**, in the company sidebar under Monitoring, shows the whole picture to
-every member of the company: each project's guaranteed workers and maximum, what
-is waiting in the order it will start, and what each busy worker runs. A session
-of a project you cannot open shows as "Another project", with nothing about its
-work. Changes to a project's numbers apply to sessions that start after them: a
-running session keeps its worker. While sessions wait, the **Projects** page
+every member of the company: each project's priority, guaranteed workers and
+maximum, what is waiting in the order it will start, and what each busy worker
+runs. An administrator edits the projects' numbers in the table and saves them
+together with **Save changes**; if one of them is refused, none is saved. A
+session a person opened is marked **A person is waiting**, with their name. A
+session of a project you cannot open shows as "Another project", with nothing
+about its work. Someone who can edit a project can move one of its waiting
+sessions to the top of the project's queue. Changes apply to sessions that
+start after them: a running session keeps its worker. While sessions wait, the **Projects** page
 says how many and for how long, and marks the projects they wait in.
+
+### On flow.aixle.com: when to add workers
+
+Once sessions have waited 5 minutes because every worker of the company is
+busy, the **Workers** page, the **Projects** page and the waiting session's own
+page suggest adding workers:
+
+| Who reads it | Where it leads |
+|---|---|
+| An administrator paying by card | **Settings → General**, to the **Workers** field |
+| An administrator on the free trial | **Billing**, to add a card |
+| An administrator paying through AWS Marketplace | the listing, where the subscription is changed |
+| Anyone else | nowhere: it asks them to ask an administrator |
+
+It never appears while a project waits at its own maximum, or while the free
+workers are guaranteed to other projects: raising the maximum or reviewing the
+guarantees costs nothing. Nor does it appear for a company Aixle runs for you.
+Closed with its **Hide for 7 days** button, it stays hidden from you in that
+browser for 7 days.
 
 ## Things worth knowing
 
@@ -221,6 +293,12 @@ The per-project default is `SESSION_PROJECT_CONCURRENCY_DEFAULT`, read live — 
 config change applies as each pod restarts, with nothing to run afterwards.
 Where we host it applies only to a company with no limit; otherwise a project
 with no maximum of its own may use all of its company's workers.
+
+Where we host, a session counts as waiting too long after 60 minutes, when it
+goes ahead of projects of higher priority and of its own project's queue order.
+`SESSION_MAX_WAIT_MINUTES` changes that, read as each pod starts. The suggestion
+to add workers appears after 5 minutes; `SESSION_ADD_WORKERS_PROMPT_MINUTES`
+changes that.
 
 A project row from before guarantees and maxima were separate keeps its number
 as both, marked `set_before_split` for a review with the customer; the mark goes

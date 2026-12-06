@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -109,12 +110,34 @@ func (s *server) exportHandler(signal string, newRequest func() proto.Message) h
 
 		if err := s.postUsage(r.Context(), jsonBody); err != nil {
 			log.Printf("forward error: %v", err)
-			http.Error(w, "failed to forward "+signal, http.StatusInternalServerError)
+			http.Error(w, "failed to forward "+signal, forwardStatus(err))
 			return
 		}
 
 		w.WriteHeader(http.StatusOK)
 	}
+}
+
+// webError is a refusal the web app answered with a status.
+type webError struct {
+	status int
+	body   string
+}
+
+func (e *webError) Error() string {
+	return fmt.Sprintf("web api error: status=%d body=%s", e.status, e.body)
+}
+
+// forwardStatus is what the agent's exporter is told when the batch did not reach the web
+// app. OTLP/HTTP exporters retry 429, 502, 503 and 504 and drop everything else, so a web
+// app that is down or overloaded answers 503, and one that refused the batch itself (an
+// unknown session, a wrong key) answers 400, which no retry would change.
+func forwardStatus(err error) int {
+	var refused *webError
+	if errors.As(err, &refused) && refused.status < 500 && refused.status != http.StatusTooManyRequests {
+		return http.StatusBadRequest
+	}
+	return http.StatusServiceUnavailable
 }
 
 // sessionHeaders name a batch's session for CLIs that ignore OTEL_RESOURCE_ATTRIBUTES
@@ -199,7 +222,7 @@ func (s *server) postUsage(ctx context.Context, body []byte) error {
 
 	if response.StatusCode >= 300 {
 		snippet, _ := io.ReadAll(io.LimitReader(response.Body, 4096))
-		return fmt.Errorf("web api error: status=%d body=%s", response.StatusCode, strings.TrimSpace(string(snippet)))
+		return &webError{status: response.StatusCode, body: strings.TrimSpace(string(snippet))}
 	}
 
 	return nil

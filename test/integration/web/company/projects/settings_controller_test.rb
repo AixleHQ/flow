@@ -144,71 +144,72 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
 
   def saas! = Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
 
-  def save_limits(guaranteed:, max:, name: @project.name)
-    patch company_project_settings_path(@project), params: {
-      project: { name: name }, worker_limits: { guaranteed: guaranteed, max: max }
-    }
-  end
-
-  test "where we host, the page sets a project's guarantee and its maximum apart" do
+  test "where we host, the page shows the priority, guarantee and maximum set on the Workers page" do
     saas!
     with_company_limit(@company, 8)
+    @project.update!(worker_priority: :high)
 
     get company_project_settings_path(@project)
 
     assert_inertia_props do |props|
       assert props[:concurrency][:split]
+      assert_equal "high", props[:concurrency][:workerPriority]
       assert_equal 8, props[:concurrency][:defaultCap], "a project with no max of its own runs up to the company's workers"
     end
-
-    save_limits(guaranteed: "2", max: "6")
-
-    assert_equal [ 2, 6 ], limit_for(@project).values_at(:guaranteed_sessions, :max_sessions)
   end
 
-  test "UC-1.5: a maximum takes nothing from the company, so it saves when every worker is guaranteed elsewhere" do
-    saas!
-    with_company_limit(@company, 4)
-    SessionConcurrencyLimit.set!(scope: create(:project, company: @company, owner: @user), max_sessions: 4)
+  # == queue order (§5) ==
 
-    save_limits(guaranteed: "", max: "3")
-
-    assert_response :redirect
-    assert_equal [ nil, 3 ], limit_for(@project).values_at(:guaranteed_sessions, :max_sessions)
+  def writer
+    member = create(:user, :employee, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    @project.add_collaborator(member)
+    member
   end
 
-  test "UC-1.6: a guarantee above the maximum is refused under the guarantee" do
+  test "UC-4.12: a project writer sets the queue order; a viewer sees it and cannot" do
     saas!
-    with_company_limit(@company, 8)
+    viewer = create(:user, :viewer, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    @project.add_collaborator(viewer)
 
-    save_limits(guaranteed: "5", max: "3")
-
-    assert_nil limit_for(@project)
-    assert_match(/more than the maximum of 3/, Array(session["inertia_errors"][:guaranteed]).to_sentence)
-  end
-
-  test "clearing both numbers removes the project's own row" do
-    saas!
-    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 6, guaranteed_sessions: 2)
-
-    save_limits(guaranteed: "", max: "")
-
-    assert_nil limit_for(@project)
-  end
-
-  test "a reservation from before the split keeps its mark until one of its numbers changes" do
-    saas!
-    SessionConcurrencyLimit.set!(scope: @project, max_sessions: 3)
-    limit_for(@project).update!(set_before_split: true)
-
+    sign_in_as(viewer)
     get company_project_settings_path(@project)
-    assert_inertia_props { |props| assert props[:concurrency][:setBeforeSplit] }
+    assert_inertia_props { |props| assert_not props[:concurrency][:canSetQueueOrder] }
+    patch company_project_settings_path(@project), params: { project: { queue_order: "task_priority" } }
+    assert_equal "arrival", @project.reload.queue_order
 
-    save_limits(guaranteed: "3", max: "3", name: "Renamed Project")
-    assert limit_for(@project).set_before_split, "saving the name is not a review of the numbers"
+    sign_in_as(writer)
+    get company_project_settings_path(@project)
+    assert_inertia_props { |props| assert props[:concurrency][:canSetQueueOrder] }
+    patch company_project_settings_path(@project), params: { project: { queue_order: "task_priority" } }
+    assert_equal "task_priority", @project.reload.queue_order
+  end
 
-    save_limits(guaranteed: "", max: "3")
-    assert_equal [ nil, 3, false ], limit_for(@project).values_at(:guaranteed_sessions, :max_sessions, :set_before_split)
+  test "UC-4.9: a writer switching the order puts the sessions already waiting in the new order" do
+    saas!
+    @project.update!(queue_order: :arrival)
+    with_company_limit(@company, 1)
+    SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: @project))
+    SessionAdmissionService.drain!
+    column = create(:board_column, board: create(:board, project: @project))
+    tasks = [ 2.days.ago, 3.days.ago ].map { |at| create(:board_task, board: column.board, board_column: column, created_at: at) }
+    newer, older = tasks.map do |task|
+      session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step")
+      create(:step_run, workflow_run: create(:workflow_run, project: @project, user: @user, board_task: task), terminal_session: session)
+      SessionAdmissionService.enqueue!(session)
+    end
+    sign_in_as(writer)
+
+    patch company_project_settings_path(@project), params: { project: { queue_order: "oldest_work" } }
+
+    SessionAdmissionService.release!(SessionAdmission.occupied.sole)
+    assert_equal [ older.id ], SessionAdmissionService.drain!
+    assert_nil newer.reload.admitted_at
+  end
+
+  test "outside SaaS the queue order is not offered and a sent one is ignored" do
+    patch company_project_settings_path(@project), params: { project: { queue_order: "task_priority" } }
+
+    assert_equal "arrival", @project.reload.queue_order
   end
 
   test "outside SaaS the page keeps one number" do

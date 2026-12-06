@@ -63,7 +63,11 @@ Notes:
   first export for up to 30 seconds.
 - **Copilot CLI** documents that an `http://` endpoint disables export; its 1.0.106 changelog
   narrows that to when TLS certificate variables are set, and 1.0.108 exports to Flow's plain
-  `http://` collector.
+  `http://` collector. It exports a turn's spans only when the turn ends (1.0.114: nothing
+  during a 12-second tool call, `OTEL_BSP_SCHEDULE_DELAY` or not), so the turn that calls
+  `finish_session` would never leave the container: cleanup stops the CLI with a SIGTERM
+  first, and it closes and exports the turn within a second
+  (`Agents::BaseAdapter#telemetry_flush_process`).
 - **Claude Code** reads these variables from the process environment only; since 2.1.282 a
   project's settings cannot set them.
 

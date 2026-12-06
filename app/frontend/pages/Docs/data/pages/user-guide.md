@@ -34,6 +34,7 @@ Read in any order:
 - **[MCP servers](/docs/mcp)** — transports, the internal `aixle-tools` server, Config Items credentials, and the personal token that turns Aixle itself into an MCP server.
 - **[Integrations](/docs/integrations)** — GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, [Cloud access (OIDC)](/docs/cloud-access) for AWS, Google Cloud and Azure, the trackers they provide, and webhooks.
 - **[Session queues](/docs/session-queues)** — why a session waits before its container starts, and the limits behind it.
+- **[Inbox & notifications](/docs/notifications)** — the Inbox, what you are notified about, muted projects and how long items stay.
 - **[Configuration](/docs/configuration)** — env vars, OAuth, agent credentials, and other knobs.
 - **[Configuring sign-in methods](/docs/configuring-sso)** — Google, Microsoft Entra and per-company OpenID Connect on your installation.
 

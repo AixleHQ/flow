@@ -544,6 +544,14 @@ scope module: :web, defaults: { format: :html } do
     end
     # Apps connected to the personal MCP through OAuth (MCPAuthGrant).
     resources :mcp_apps, only: :destroy
+    resource :notifications, only: %i[show update] do
+      post :reset, on: :member
+    end
+    resources :notification_mutes, only: %i[create destroy], param: :project_id
+  end
+  # The person's Inbox, across every company they belong to (docs/design/notifications.md).
+  resources :notifications, only: %i[index show update] do
+    post :mark_all_read, on: :collection
   end
   get "mcp-oauth/authorize", to: "mcp_authorizations#new", as: :mcp_oauth_authorize
   post "mcp-oauth/authorize", to: "mcp_authorizations#create"
@@ -651,6 +659,8 @@ scope module: :web, defaults: { format: :html } do
     resource :settings, only: %i[show update], controller: "settings"
     # What waits for a worker and how the projects get workers. Hosted product only.
     resource :workers, only: :show, controller: "workers"
+    patch "workers/projects", to: "workers#update", as: :workers_projects
+    post "workers/waiting/:id/move_to_top", to: "workers#move_to_top", as: :workers_move_to_top
     # The second tab of company settings: everything that decides how a person
     # gets into this workspace. It reads as settings, so it lives under them —
     # but its controls apply on the spot, which is why it is a page of its own

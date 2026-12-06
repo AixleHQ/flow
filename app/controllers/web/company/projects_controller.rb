@@ -64,7 +64,8 @@ class Web::Company::ProjectsController < Web::Company::ApplicationController
     {
       count: by_project.values.sum,
       oldest_since: queued.minimum(:created_at).iso8601,
-      projects: by_project.map { |project_id, count| { project_id: project_id, count: count } }
+      projects: by_project.map { |project_id, count| { project_id: project_id, count: count } },
+      add_workers: add_workers_prompt.for_company(SessionAdmissionForecast.new(current_company.id))
     }
   end
 

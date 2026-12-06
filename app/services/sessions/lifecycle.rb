@@ -293,6 +293,15 @@ module Sessions
       transition!(session, :mark_suspended)
       session.step_run&.mark_suspended! if session.workflow_step?
       ActiveRecord.after_all_transactions_commit { SessionMailer.suspended(session.id).deliver_later }
+      announce_suspension(session, "suspended")
+    end
+
+    def announce_suspension(session, stage)
+      company = session.project&.company || session.company
+      return unless company
+
+      Notifications.publish("session.suspended", subject: session, project: session.project, company: company,
+                                                 stage: stage)
     end
 
     # The session that continued a suspended one reached `ready`: the suspended one is

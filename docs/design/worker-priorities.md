@@ -2,10 +2,10 @@
 
 **Status:** Accepted 2026-12-04, every decision taken (§13). Covers board tasks #380 (decouple the per-project cap from
 the reservation) and #381 (configurable queue order), and feedback from the field on explaining
-workers to customers. Being built piece by piece (§12): pieces 0 (#1007), 1 and 2 built
-2026-12-04, pieces 3–5 not started. Amends AD-1 and AD-3 of
-[session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md);
-AD-1 already says what pieces 0 and 1 changed.
+workers to customers. Being built piece by piece (§12), all in #1007: pieces 0–2 built
+2026-12-04, pieces 3 to 5 built 2026-12-05. Amends AD-1 and AD-3 of
+[session-admission-queue/ARCHITECTURE-SPINE.md](session-admission-queue/ARCHITECTURE-SPINE.md),
+which already say what pieces 0, 1, 3 and 4 changed.
 
 Where the build departs from this proposal so far:
 
@@ -18,10 +18,37 @@ Where the build departs from this proposal so far:
   place in line with no cause.
 - `project_max` is named only when the project's maximum is below the company's workers. A project
   whose maximum is the whole company waits because the company is full, and says so.
-- The Workers page lists the projects the viewer can open, and edits Guaranteed and Max through an
-  Edit link to the project's settings until piece 3 brings editing onto the page. Its parts come
-  in the order How projects get workers, Waiting, Running now, with a note that changes apply to
-  sessions that start after them.
+- The Workers page lists the projects the viewer can open. Its parts come in the order How
+  projects get workers, Waiting, Running now, with a note that changes apply to sessions that start
+  after them. A company admin edits every project's Priority, Guaranteed and Max in the table and
+  saves them with one **Save changes**, all or nothing; during the free trial only Priority. A
+  session a person waits on has no Move to top: it goes first already. Neither has the session its
+  project starts next, which a move would not change.
+- The project's settings have no tabs, so Queue order and How this project gets workers are two
+  cards under General rather than a Workers tab.
+- Picking the next grant (`SessionAdmissionOrder`) is shared by the drain and the forecast. The
+  drain reads each pool's first waiting admissions in the project's order, and its oldest, with
+  one window query (`queue_heads`), not a `LATERAL` join.
+- The forecast lists the sessions the next drain starts first, then the rest in the order the same
+  ranking would start them as workers free up. A project still owed guaranteed workers comes first
+  in that rest, as many sessions as it is owed, since the drain gives it whichever worker frees.
+- The maximum wait is `SESSION_MAX_WAIT_MINUTES`, read at boot.
+- A change to a waiting task's column, position or priority recomputes every waiting session of
+  its project, not only that task's, in one short writer-lock transaction; under Oldest work first
+  and Order of arrival it recomputes nothing. Reordering the board's columns recomputes nothing
+  either: the sessions already waiting keep their places until the next recompute.
+- A session queued by a pod from before the deploy carries the default key (2, 0, 0), so in a
+  project with an order other than Order of arrival it goes first among the ordinary sessions. Only
+  during the rollout.
+- The project's settings offer the Queue order during the free trial too: one worker still has a
+  queue.
+- The add-workers prompt (§8) counts the longest wait among the sessions waiting for the company's
+  workers (`company_full`), and the deployment setting is `SESSION_ADD_WORKERS_PROMPT_MINUTES`. On a
+  session's own page it shows only while that session itself waits for them.
+- Dismissing the prompt is kept in the browser (local storage, per person and company), not on the
+  server: another browser shows it again.
+- No analytics events: Flow has no product analytics yet (the PostHog PR is still open). Shown,
+  clicked and workers changed after a click are to be recorded when it lands.
 
 ## 1. Why
 

@@ -1,0 +1,16 @@
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--app-action-selected);
+  border: 1px solid var(--app-accent-muted);
+  text-align: left;
+}
+
+.text {
+  flex: 1 1 240px;
+  min-width: 0;
+}

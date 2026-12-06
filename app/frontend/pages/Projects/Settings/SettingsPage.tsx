@@ -42,8 +42,8 @@ import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 import { TransferOwnershipModal } from '../TransferOwnershipModal';
 
+import { ProjectWorkersSection } from './ProjectWorkersSection';
 import classes from './SettingsPage.module.css';
-import { type WorkerLimits, WorkerLimitsFields } from './WorkerLimitsFields';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -77,8 +77,6 @@ const schema = z.object({
   // Empty means "no number of my own" — the project falls back to the default.
   // The budget arithmetic is the server's to judge.
   concurrency: workerCount,
-  guaranteed: workerCount,
-  max: workerCount,
 });
 
 interface ProjectSettings {
@@ -101,9 +99,25 @@ interface ConcurrencyAllocation {
   maxSessions: number | null;
 }
 
-interface Concurrency extends WorkerLimits {
-  /** Guaranteed and Max are set apart (where we host); otherwise one number is both. */
+interface Concurrency {
+  maxSessions: number | null;
+  guaranteedSessions?: number | null;
+  /** What the project runs at most with no maximum of its own. */
+  defaultCap?: number;
+  /** A reservation saved before the two numbers were separate, kept as both. */
+  setBeforeSplit?: boolean;
+  canManage: boolean;
+  /**
+   * Where we host, a company admin sets the project's priority, guarantee and maximum
+   * on the company's Workers page, and this page shows them; otherwise one number is both.
+   */
   split?: boolean;
+  workerPriority?: string;
+  /** Which of the project's waiting sessions gets the next worker it receives (where we host). */
+  queueOrder?: string;
+  canSetQueueOrder?: boolean;
+  /** How long a session waits before it goes ahead of the project's order. */
+  overdueMinutes?: number;
   default: number;
   /** The company's own limit, shared by its projects, or null when it has none. */
   companyLimit: number | null;
@@ -149,8 +163,6 @@ const SettingsPage = () => {
       description: project.description || '',
       preferredArtifactsLanguage: project.preferredArtifactsLanguage || 'en',
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
-      guaranteed: concurrency.guaranteedSessions != null ? String(concurrency.guaranteedSessions) : '',
-      max: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
     },
     validate: zodResolver(schema),
   });
@@ -171,11 +183,7 @@ const SettingsPage = () => {
           },
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
-          ...(concurrency.canManage
-            ? concurrency.split
-              ? { workerLimits: { guaranteed: values.guaranteed.trim(), max: values.max.trim() } }
-              : { concurrency: values.concurrency.trim() }
-            : {}),
+          ...(concurrency.canManage && !concurrency.split ? { concurrency: values.concurrency.trim() } : {}),
         } as Record<string, FormDataConvertible>,
         {
           preserveScroll: true,
@@ -266,159 +274,148 @@ const SettingsPage = () => {
       </Box>
 
       <div className={classes.grid2}>
-        {/* LEFT COLUMN: General (editable) */}
-        <Card p={22} withBorder radius={8}>
-          <div className={classes.secLabel}>
-            <IconAdjustments size={14} className={classes.secLabelIcon} />
-            General
-          </div>
+        {/* LEFT COLUMN: General (editable), and where we host the project's workers */}
+        <div className={classes.colSide}>
+          <Card p={22} withBorder radius={8}>
+            <div className={classes.secLabel}>
+              <IconAdjustments size={14} className={classes.secLabelIcon} />
+              General
+            </div>
 
-          <form onSubmit={form.onSubmit(handleSubmit)}>
-            <Stack gap="md">
-              <TextInput
-                label="Project Name"
-                placeholder="Enter project name"
-                {...form.getInputProps('name')}
-                onChange={(e) => {
-                  form.getInputProps('name').onChange(e);
-                  setSaved(false);
-                }}
-              />
-
-              <Textarea
-                label="Description"
-                placeholder="Enter project description"
-                minRows={3}
-                {...form.getInputProps('description')}
-                onChange={(e) => {
-                  form.getInputProps('description').onChange(e);
-                  setSaved(false);
-                }}
-              />
-
-              <Box>
-                <Text size="sm" fw={500} mb={4}>
-                  Artifacts Language
-                </Text>
-                <Text size="xs" c="dimmed" mb={6}>
-                  Language AI agents use when generating artifacts and summaries
-                </Text>
-                <Select
-                  data={LANGUAGE_OPTIONS}
-                  {...form.getInputProps('preferredArtifactsLanguage')}
-                  onChange={(v) => {
-                    form.getInputProps('preferredArtifactsLanguage').onChange(v);
+            <form onSubmit={form.onSubmit(handleSubmit)}>
+              <Stack gap="md">
+                <TextInput
+                  label="Project Name"
+                  placeholder="Enter project name"
+                  {...form.getInputProps('name')}
+                  onChange={(e) => {
+                    form.getInputProps('name').onChange(e);
                     setSaved(false);
                   }}
                 />
-              </Box>
 
-              <Box>
-                {concurrency.split && concurrency.trialWorkers == null ? (
-                  <WorkerLimitsFields
-                    limits={concurrency}
-                    guaranteed={form.values.guaranteed}
-                    max={form.values.max}
-                    errors={{
-                      guaranteed: (form.errors.guaranteed as string | undefined) || pageErrors?.guaranteed,
-                      max: (form.errors.max as string | undefined) || pageErrors?.max,
-                    }}
-                    onChange={(field, value) => {
-                      form.setFieldValue(field, value);
-                      setSaved(false);
-                    }}
-                  />
-                ) : concurrency.canManage ? (
-                  <NumberInput
-                    label="Reserved workers"
-                    description={`A reservation: this project can always run this many sessions at once, one per worker, and nothing else may occupy them. Leave empty to share the company's unreserved workers instead, up to ${concurrency.default} at a time.`}
-                    min={1}
-                    allowDecimal={false}
-                    allowNegative={false}
-                    placeholder={`Default (${concurrency.default})`}
-                    value={form.values.concurrency}
-                    error={form.errors.concurrency || pageErrors?.concurrency}
+                <Textarea
+                  label="Description"
+                  placeholder="Enter project description"
+                  minRows={3}
+                  {...form.getInputProps('description')}
+                  onChange={(e) => {
+                    form.getInputProps('description').onChange(e);
+                    setSaved(false);
+                  }}
+                />
+
+                <Box>
+                  <Text size="sm" fw={500} mb={4}>
+                    Artifacts Language
+                  </Text>
+                  <Text size="xs" c="dimmed" mb={6}>
+                    Language AI agents use when generating artifacts and summaries
+                  </Text>
+                  <Select
+                    data={LANGUAGE_OPTIONS}
+                    {...form.getInputProps('preferredArtifactsLanguage')}
                     onChange={(v) => {
-                      form.setFieldValue('concurrency', v === '' || v == null ? '' : String(v));
+                      form.getInputProps('preferredArtifactsLanguage').onChange(v);
                       setSaved(false);
                     }}
                   />
-                ) : concurrency.trialWorkers != null ? (
-                  <>
-                    <Text size="sm" fw={500} mb={4}>
-                      {concurrency.split ? 'Workers' : 'Reserved workers'}
-                    </Text>
-                    <Text size="sm">
-                      {concurrency.trialWorkers}
-                      <Text span size="xs" c="dimmed" ml={6}>
-                        the company&rsquo;s one worker until a card is added — then choose how many
-                      </Text>
-                    </Text>
-                  </>
-                ) : (
-                  <>
-                    <Text size="sm" fw={500} mb={4}>
-                      Reserved workers
-                    </Text>
-                    <Text size="sm">
-                      {concurrency.maxSessions ?? concurrency.default}
-                      <Text span size="xs" c="dimmed" ml={6}>
-                        {concurrency.maxSessions == null ? 'from the shared pool — ' : 'reserved — '}
-                        only a company admin can change this
-                      </Text>
-                    </Text>
-                  </>
-                )}
+                </Box>
 
-                {concurrency.reservationsPaused && concurrency.effectiveLimit != null && (
-                  <Box mt={8}>
-                    <ReservationsPausedAlert
-                      reserved={concurrency.reservedByAll ?? 0}
-                      workers={concurrency.effectiveLimit}
-                      split={concurrency.split}
-                    />
+                {!concurrency.split && (
+                  <Box>
+                    {concurrency.canManage ? (
+                      <NumberInput
+                        label="Reserved workers"
+                        description={`A reservation: this project can always run this many sessions at once, one per worker, and nothing else may occupy them. Leave empty to share the company's unreserved workers instead, up to ${concurrency.default} at a time.`}
+                        min={1}
+                        allowDecimal={false}
+                        allowNegative={false}
+                        placeholder={`Default (${concurrency.default})`}
+                        value={form.values.concurrency}
+                        error={form.errors.concurrency || pageErrors?.concurrency}
+                        onChange={(v) => {
+                          form.setFieldValue('concurrency', v === '' || v == null ? '' : String(v));
+                          setSaved(false);
+                        }}
+                      />
+                    ) : concurrency.trialWorkers != null ? (
+                      <>
+                        <Text size="sm" fw={500} mb={4}>
+                          Reserved workers
+                        </Text>
+                        <Text size="sm">
+                          {concurrency.trialWorkers}
+                          <Text span size="xs" c="dimmed" ml={6}>
+                            the company&rsquo;s one worker until a card is added — then choose how many
+                          </Text>
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text size="sm" fw={500} mb={4}>
+                          Reserved workers
+                        </Text>
+                        <Text size="sm">
+                          {concurrency.maxSessions ?? concurrency.default}
+                          <Text span size="xs" c="dimmed" ml={6}>
+                            {concurrency.maxSessions == null ? 'from the shared pool — ' : 'reserved — '}
+                            only a company admin can change this
+                          </Text>
+                        </Text>
+                      </>
+                    )}
+
+                    {concurrency.reservationsPaused && concurrency.effectiveLimit != null && (
+                      <Box mt={8}>
+                        <ReservationsPausedAlert
+                          reserved={concurrency.reservedByAll ?? 0}
+                          workers={concurrency.effectiveLimit}
+                          split={false}
+                        />
+                      </Box>
+                    )}
+
+                    {concurrency.companyLimit != null && concurrency.trialWorkers == null && (
+                      <Box mt={8}>
+                        {!concurrency.reservationsPaused && (
+                          <Text size="xs" c="dimmed">
+                            {`${concurrency.available} of the company’s ${concurrency.companyLimit} is unreserved — shared by every project that has no limit of its own.`}
+                          </Text>
+                        )}
+                        {concurrency.allocations.length > 0 && (
+                          <Text size="xs" c="dimmed">
+                            Reserved:{' '}
+                            {concurrency.allocations
+                              .map((a) => `${a.name} ${a.guaranteedSessions ?? a.maxSessions}`)
+                              .join(', ')}
+                          </Text>
+                        )}
+                      </Box>
+                    )}
                   </Box>
                 )}
 
-                {concurrency.companyLimit != null && concurrency.trialWorkers == null && (
-                  <Box mt={8}>
-                    {!concurrency.reservationsPaused && (
-                      <Text size="xs" c="dimmed">
-                        {concurrency.split
-                          ? `${concurrency.available} of the company’s ${concurrency.companyLimit} is guaranteed to no project — shared by every project, up to its own max.`
-                          : `${concurrency.available} of the company’s ${concurrency.companyLimit} is unreserved — shared by every project that has no limit of its own.`}
-                      </Text>
-                    )}
-                    {concurrency.allocations.length > 0 && (
-                      <Text size="xs" c="dimmed">
-                        {concurrency.split ? 'Guaranteed' : 'Reserved'}:{' '}
-                        {concurrency.allocations
-                          .map((a) => `${a.name} ${a.guaranteedSessions ?? a.maxSessions}`)
-                          .join(', ')}
-                      </Text>
-                    )}
-                  </Box>
-                )}
-              </Box>
-
-              <div className={classes.saveRow}>
-                {saved && (
-                  <span className={classes.savedChip}>
-                    <IconCheck size={12} /> Saved
-                  </span>
-                )}
-                <Button
-                  type="submit"
-                  size="compact-sm"
-                  disabled={!form.isDirty() || !form.values.name.trim() || isSubmitting}
-                  loading={isSubmitting}
-                >
-                  Save Changes
-                </Button>
-              </div>
-            </Stack>
-          </form>
-        </Card>
+                <div className={classes.saveRow}>
+                  {saved && (
+                    <span className={classes.savedChip}>
+                      <IconCheck size={12} /> Saved
+                    </span>
+                  )}
+                  <Button
+                    type="submit"
+                    size="compact-sm"
+                    disabled={!form.isDirty() || !form.values.name.trim() || isSubmitting}
+                    loading={isSubmitting}
+                  >
+                    Save Changes
+                  </Button>
+                </div>
+              </Stack>
+            </form>
+          </Card>
+          {concurrency.split && <ProjectWorkersSection projectId={project.id} concurrency={concurrency} />}
+        </div>
 
         {/* RIGHT COLUMN: Details + Danger Zone */}
         <div className={classes.colSide}>

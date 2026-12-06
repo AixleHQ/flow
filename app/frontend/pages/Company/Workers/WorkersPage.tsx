@@ -1,19 +1,34 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { Anchor, Card, Stack, Table, Text } from '@mantine/core';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Anchor, Button, Card, Group, Stack, Table, Text, Title } from '@mantine/core';
+import { IconPlayerPause } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
-import { type AdmissionWait, admissionWaitCause, launchWaitMessage, ordinal, waitedFor } from 'shared/lib/launchStatus';
-import { companyProjectSessionPath, companyProjectSettingsPath } from 'shared/routes';
-import { ReservationsPausedAlert } from 'shared/ui';
+import {
+  type AdmissionWait,
+  admissionWaitCause,
+  launchWaitMessage,
+  shortWait,
+  waitedFor,
+} from 'shared/lib/launchStatus';
+import { companyProjectSessionPath, companySettingsPath, companyWorkersMoveToTopPath } from 'shared/routes';
+import { type AddWorkers, AddWorkersPrompt, StatusBadge } from 'shared/ui';
 import { PageHeader } from 'shared/ui/PageHeader';
+import { ResourceTh } from 'shared/ui/ResourceTable';
+
+import { type ProjectWorkers, ProjectWorkersCard } from './ProjectWorkersCard';
+import { priorityLabel } from './workerPriority';
+import classes from './WorkersPage.module.css';
 
 /** A session holding or waiting for a worker. `project` is null for one the viewer cannot open. */
 interface SessionRow {
   id: number;
   project: { id: number; name: string } | null;
   sessionId?: number;
-  agentType?: string | null;
+  /** Opened by a person, who waits for it. */
+  agentSession?: boolean;
+  person?: string | null;
   workflowName?: string | null;
   stepName?: string | null;
   task?: { number: number; title: string } | null;
@@ -24,13 +39,8 @@ interface WaitingRow extends SessionRow {
   position: number;
   cause: AdmissionWait['cause'];
   projectMax: number | null;
-}
-
-interface ProjectRow {
-  id: number;
-  name: string;
-  guaranteedSessions: number | null;
-  maxSessions: number | null;
+  /** Whether the viewer may put it first in its own project's queue. */
+  canMove: boolean;
 }
 
 interface Props {
@@ -38,23 +48,47 @@ interface Props {
   running: SessionRow[];
   /** What the company may run; null when it has no limit. */
   workers: number | null;
-  projects: ProjectRow[];
+  projects: ProjectWorkers[];
   /** Every project's guarantee added up. */
   guaranteed: number;
   guaranteesPaused: boolean;
+  addWorkers: AddWorkers | null;
+  /** How long a session waits before its project goes ahead whatever the priorities. */
+  overdueMinutes: number;
   canManage: boolean;
+  /** Set while the company is on the free trial, which runs one worker whatever is set. */
+  trialWorkers: number | null;
   [key: string]: unknown;
 }
 
 const ANOTHER_PROJECT = 'Another project';
 
-function Work({ row }: { row: SessionRow }) {
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function CardHead({ id, title, aside }: { id: string; title: ReactNode; aside?: ReactNode }) {
+  return (
+    <Group justify="space-between" align="baseline" wrap="wrap" gap={8} px={16} pt={14} pb={10}>
+      <Title order={2} fz={16} fw={600} id={id}>
+        {title}
+      </Title>
+      {aside && (
+        <Text size="xs" c="var(--app-text-tertiary)">
+          {aside}
+        </Text>
+      )}
+    </Group>
+  );
+}
+
+function Work({ row, waiting }: { row: SessionRow; waiting?: boolean }) {
   if (!row.project) return <Text size="sm">—</Text>;
   const what = row.workflowName
-    ? [row.workflowName, row.stepName].filter(Boolean).join(' · ')
-    : `Session${row.agentType ? ` (${row.agentType})` : ''}`;
+    ? [row.workflowName, row.stepName].filter(Boolean).join(' › ')
+    : row.agentSession
+      ? 'Agent session'
+      : 'Session';
   return (
-    <Stack gap={0}>
+    <>
       {row.sessionId ? (
         <Anchor component={Link} href={companyProjectSessionPath(row.project.id, row.sessionId)} size="sm">
           {what}
@@ -62,147 +96,263 @@ function Work({ row }: { row: SessionRow }) {
       ) : (
         <Text size="sm">{what}</Text>
       )}
-      {row.task && (
-        <Text size="xs" c="dimmed">
-          #{row.task.number} {row.task.title}
+      {waiting && row.agentSession && row.person && (
+        <Text size="xs" c="var(--app-text-tertiary)">
+          {row.person} is waiting
         </Text>
       )}
-    </Stack>
+    </>
   );
 }
 
-function Cause({ row, workers }: { row: WaitingRow; workers: number | null }) {
-  const text =
+function Task({ row }: { row: SessionRow }) {
+  if (row.task) return <Text size="sm">{`#${row.task.number} ${row.task.title}`}</Text>;
+  return (
+    <Text size="sm" c="var(--app-text-tertiary)">
+      {row.project && row.workflowName ? 'Started by hand' : '—'}
+    </Text>
+  );
+}
+
+function Why({ row, workers }: { row: WaitingRow; workers: number | null }) {
+  const cause =
     admissionWaitCause({ cause: row.cause, position: row.position, workers, projectMax: row.projectMax }) ??
     launchWaitMessage('queued_for_slot');
-  return <Text size="sm">{text}</Text>;
+  if (!row.agentSession) {
+    return (
+      <Text size="xs" c="var(--app-text-tertiary)">
+        {cause}
+      </Text>
+    );
+  }
+  return (
+    <>
+      <StatusBadge tone="info" tt="none">
+        A person is waiting
+      </StatusBadge>
+      <Text size="xs" c="var(--app-text-tertiary)" mt={4}>
+        {cause}
+      </Text>
+    </>
+  );
+}
+
+function WaitingCard({
+  waiting,
+  workers,
+  projects,
+  overdueMinutes,
+}: Pick<Props, 'waiting' | 'workers' | 'projects' | 'overdueMinutes'>) {
+  if (waiting.length === 0) {
+    return (
+      <Card withBorder padding={16} radius={10} component="section" aria-labelledby="waiting-heading">
+        <Group gap={12} align="center" wrap="wrap">
+          <Title order={2} fz={16} fw={600} id="waiting-heading">
+            Waiting
+          </Title>
+          <Text size="sm" c="var(--app-text-secondary)">
+            Nothing is waiting for a worker.
+          </Text>
+        </Group>
+      </Card>
+    );
+  }
+
+  const priorityOf = new Map(projects.map((project) => [project.id, priorityLabel(project.priority)]));
+
+  return (
+    <Card withBorder padding={0} radius={10} component="section" aria-labelledby="waiting-heading">
+      <CardHead
+        id="waiting-heading"
+        title={
+          <>
+            Waiting{' '}
+            <StatusBadge tone="warning" ml={6}>
+              {waiting.length}
+            </StatusBadge>
+          </>
+        }
+        aside={`Next worker goes to: a person waiting → waited over ${overdueMinutes} min → priority → longest wait`}
+      />
+      <Table.ScrollContainer minWidth={860}>
+        <Table horizontalSpacing={14} verticalSpacing={11}>
+          <Table.Thead>
+            <Table.Tr>
+              <ResourceTh>Next</ResourceTh>
+              <ResourceTh>Project</ResourceTh>
+              <ResourceTh>Workflow › step</ResourceTh>
+              <ResourceTh>Task</ResourceTh>
+              <ResourceTh>Waiting</ResourceTh>
+              <ResourceTh>Why</ResourceTh>
+              <Table.Th />
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {waiting.map((row) => (
+              <Table.Tr key={row.id}>
+                <Table.Td className={`${classes.cell} ${classes.next}`}>{row.position}</Table.Td>
+                <Table.Td className={classes.cell}>
+                  <Text size="sm">{row.project?.name ?? ANOTHER_PROJECT}</Text>
+                  {row.project && priorityOf.has(row.project.id) && (
+                    <Text size="xs" c="var(--app-text-tertiary)">
+                      {priorityOf.get(row.project.id)}
+                    </Text>
+                  )}
+                </Table.Td>
+                <Table.Td className={classes.cell}>
+                  <Work row={row} waiting />
+                </Table.Td>
+                <Table.Td className={classes.cell}>
+                  <Task row={row} />
+                </Table.Td>
+                <Table.Td className={classes.cell}>{shortWait(row.since)}</Table.Td>
+                <Table.Td className={classes.cell}>
+                  <Why row={row} workers={workers} />
+                </Table.Td>
+                <Table.Td className={classes.cell} ta="right">
+                  {row.canMove && (
+                    <Button
+                      variant="default"
+                      size="compact-xs"
+                      title="First in its project's queue. Other projects keep their turn."
+                      onClick={() => router.post(companyWorkersMoveToTopPath(row.id), {}, { preserveScroll: true })}
+                    >
+                      Move to top
+                    </Button>
+                  )}
+                </Table.Td>
+              </Table.Tr>
+            ))}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </Card>
+  );
+}
+
+function RunningCard({ running }: { running: SessionRow[] }) {
+  return (
+    <Card withBorder padding={0} radius={10} component="section" aria-labelledby="running-heading">
+      <CardHead id="running-heading" title="Running now" aside="What each busy worker is doing" />
+      {running.length === 0 ? (
+        <Text size="sm" c="var(--app-text-secondary)" px={16} pb={14}>
+          No session is running.
+        </Text>
+      ) : (
+        <Table.ScrollContainer minWidth={760}>
+          <Table horizontalSpacing={14} verticalSpacing={11}>
+            <Table.Thead>
+              <Table.Tr>
+                <ResourceTh>Project</ResourceTh>
+                <ResourceTh>Workflow › step</ResourceTh>
+                <ResourceTh>Task</ResourceTh>
+                <ResourceTh>Running for</ResourceTh>
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {running.map((row) => (
+                <Table.Tr key={row.id}>
+                  <Table.Td className={classes.cell}>
+                    <span className={classes.dot} aria-hidden />
+                    {row.project?.name ?? ANOTHER_PROJECT}
+                  </Table.Td>
+                  <Table.Td className={classes.cell}>
+                    <Work row={row} />
+                  </Table.Td>
+                  <Table.Td className={classes.cell}>
+                    <Task row={row} />
+                  </Table.Td>
+                  <Table.Td className={classes.cell}>{shortWait(row.since)}</Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+    </Card>
+  );
+}
+
+function GuaranteesPaused({ guaranteed, workers, change }: { guaranteed: number; workers: number; change: ReactNode }) {
+  return (
+    <section role="status" aria-label="Guarantees paused" className={classes.paused}>
+      <IconPlayerPause size={18} color="var(--app-warning-fg)" style={{ marginTop: 2, flex: 'none' }} aria-hidden />
+      <div className={classes.pausedText}>
+        <Text size="sm" fw={600} c="var(--app-warning-fg)">
+          Guarantees are paused: they add up to {guaranteed}, the company has {workers}.
+        </Text>
+        <Text size="xs" c="var(--app-text-secondary)" mt={4} lh={1.5}>
+          Until they fit again, every project shares {workers === 1 ? 'the one worker' : `the ${workers} workers`} by
+          priority, each still up to its Max. The numbers are kept: raise the workers or lower a guarantee and they
+          apply again.
+        </Text>
+      </div>
+      {change}
+    </section>
+  );
 }
 
 const WorkersPage = () => {
-  const { waiting, running, workers, projects, guaranteed, guaranteesPaused, canManage } = usePage<Props>().props;
-  const all = workers != null ? `All (${workers})` : 'All';
+  const {
+    waiting,
+    running,
+    workers,
+    projects,
+    guaranteed,
+    guaranteesPaused,
+    addWorkers,
+    overdueMinutes,
+    canManage,
+    trialWorkers,
+  } = usePage<Props>().props;
+
+  const changeWorkers = canManage && (
+    <Button variant="default" size="xs" component={Link} href={companySettingsPath({ focus: 'workers' })}>
+      Change workers
+    </Button>
+  );
+  const longest = waiting.reduce<string | null>(
+    (oldest, row) => (!oldest || row.since < oldest ? row.since : oldest),
+    null,
+  );
+  const busy = admissionWaitCause({ cause: 'company_full', position: 0, workers, projectMax: null });
+  const promptDetail =
+    longest &&
+    [
+      busy && `${busy}.`,
+      `${plural(waiting.length, 'session is', 'sessions are')} waiting, the longest for ${waitedFor(longest)}.`,
+    ]
+      .filter(Boolean)
+      .join(' ');
 
   return (
     <AuthLayout>
       <Head title="Workers" />
       <PageHeader
         title="Workers"
-        subtitle="What is waiting for a worker, what each worker is doing, and how your projects get workers."
+        subtitle={
+          workers != null
+            ? `Your company runs ${plural(workers, 'worker', 'workers')}. Each runs one session at a time, and projects share them as set below.`
+            : 'Each worker runs one session at a time, and projects share them as set below.'
+        }
+        actions={changeWorkers}
       />
-      <Stack gap="lg">
-        <Card withBorder padding="lg">
-          <Text fw={600} mb="sm">
-            How projects get workers
-          </Text>
-          <Table verticalSpacing="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Project</Table.Th>
-                <Table.Th>Guaranteed</Table.Th>
-                <Table.Th>Max at once</Table.Th>
-                {canManage && <Table.Th />}
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {projects.map((project) => (
-                <Table.Tr key={project.id}>
-                  <Table.Td>{project.name}</Table.Td>
-                  <Table.Td>{project.guaranteedSessions ?? '—'}</Table.Td>
-                  <Table.Td>{project.maxSessions ?? all}</Table.Td>
-                  {canManage && (
-                    <Table.Td>
-                      <Anchor component={Link} href={companyProjectSettingsPath(project.id)} size="sm">
-                        Edit
-                      </Anchor>
-                    </Table.Td>
-                  )}
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-          <Text size="xs" c="dimmed" mt="sm">
-            {guaranteed > 0
-              ? `${guaranteed} ${guaranteed === 1 ? 'worker is' : 'workers are'} guaranteed to projects, the rest shared.`
-              : 'No worker is guaranteed to a project: every project shares them.'}
-          </Text>
-          <Text size="xs" c="dimmed">
-            Changes apply to sessions that start after them. A running session keeps its worker.
-          </Text>
-          {guaranteesPaused && workers != null && (
-            <Stack mt="sm">
-              <ReservationsPausedAlert reserved={guaranteed} workers={workers} split />
-            </Stack>
-          )}
-        </Card>
-        <Card withBorder padding="lg">
-          <Text fw={600} mb="sm">
-            Waiting
-          </Text>
-          {waiting.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              Nothing is waiting for a worker.
-            </Text>
-          ) : (
-            <Table verticalSpacing="xs">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Next</Table.Th>
-                  <Table.Th>Project</Table.Th>
-                  <Table.Th>Work</Table.Th>
-                  <Table.Th>Waiting for</Table.Th>
-                  <Table.Th>Why</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {waiting.map((row) => (
-                  <Table.Tr key={row.id}>
-                    <Table.Td>{ordinal(row.position)}</Table.Td>
-                    <Table.Td>{row.project?.name ?? ANOTHER_PROJECT}</Table.Td>
-                    <Table.Td>
-                      <Work row={row} />
-                    </Table.Td>
-                    <Table.Td>{waitedFor(row.since)}</Table.Td>
-                    <Table.Td>
-                      <Cause row={row} workers={workers} />
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          )}
-        </Card>
-
-        <Card withBorder padding="lg">
-          <Text fw={600} mb="sm">
-            Running now
-          </Text>
-          {running.length === 0 ? (
-            <Text size="sm" c="dimmed">
-              No session is running.
-            </Text>
-          ) : (
-            <Table verticalSpacing="xs">
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Project</Table.Th>
-                  <Table.Th>Work</Table.Th>
-                  <Table.Th>Running for</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {running.map((row) => (
-                  <Table.Tr key={row.id}>
-                    <Table.Td>{row.project?.name ?? ANOTHER_PROJECT}</Table.Td>
-                    <Table.Td>
-                      <Work row={row} />
-                    </Table.Td>
-                    <Table.Td>{waitedFor(row.since)}</Table.Td>
-                  </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
-          )}
-        </Card>
+      <Stack gap={20}>
+        {waiting.length > 0 && <AddWorkersPrompt prompt={addWorkers} detail={promptDetail} />}
+        {guaranteesPaused && workers != null && (
+          <GuaranteesPaused guaranteed={guaranteed} workers={workers} change={changeWorkers} />
+        )}
+        <ProjectWorkersCard
+          key={JSON.stringify(projects)}
+          projects={projects}
+          workers={workers}
+          guaranteed={guaranteed}
+          guaranteesPaused={guaranteesPaused}
+          canManage={canManage}
+          trialWorkers={trialWorkers}
+        />
+        <WaitingCard waiting={waiting} workers={workers} projects={projects} overdueMinutes={overdueMinutes} />
+        <RunningCard running={running} />
       </Stack>
     </AuthLayout>
   );

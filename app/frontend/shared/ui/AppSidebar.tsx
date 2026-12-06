@@ -13,6 +13,7 @@ import {
   IconFiles,
   IconGitBranch,
   IconGitMerge,
+  IconInbox,
   IconKey,
   IconLayoutDashboard,
   IconLayoutGrid,
@@ -47,6 +48,7 @@ import { FeedbackModal } from 'shared/components/FeedbackModal';
 import { getInitials } from 'shared/lib/getInitials';
 import { useCompanySlug } from 'shared/lib/hooks/useCompanySlug';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
+import { inboxCountLabel, useInboxCount } from 'shared/lib/hooks/useInbox';
 import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
@@ -82,6 +84,7 @@ import {
   companyWorkflowCatalogIndexPath,
   dashboardPath,
   docsPath,
+  notificationsPath,
   profilePath,
   templatesPath,
 } from 'shared/routes';
@@ -451,6 +454,46 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
         );
       })}
     </>
+  );
+}
+
+// ─── SidebarInbox ─────────────────────────────────────────────────────────────
+
+// The person's Inbox, above the company or project menu because it belongs to neither
+// (docs/design/notifications.md).
+function SidebarInbox({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: () => void }) {
+  const unreadCount = useInboxCount();
+  const currentPath = usePage().url.split('?')[0];
+  const path = notificationsPath();
+  const isActive = currentPath === path;
+  const label = unreadCount > 0 ? `Inbox, ${unreadCount} unread` : 'Inbox';
+  const icon = (
+    <span className={classes.inboxIcon}>
+      <IconInbox size={16} />
+      {collapsed && unreadCount > 0 && <span className={classes.inboxDot} data-testid="inbox-dot" />}
+    </span>
+  );
+
+  return (
+    <div className={`${classes.inboxArea} ${collapsed ? classes.inboxAreaCollapsed : ''}`}>
+      <Tooltip label={label} position="right" withArrow disabled={!collapsed}>
+        <Link
+          href={path}
+          onClick={onNavigate}
+          aria-label={label}
+          aria-current={isActive ? 'page' : undefined}
+          className={[
+            classes.navItem,
+            collapsed ? classes.navItemCollapsed : '',
+            isActive ? classes.navItemActive : '',
+          ].join(' ')}
+        >
+          <span className={collapsed ? classes.navItemIconCollapsed : classes.navItemIcon}>{icon}</span>
+          {!collapsed && <span className={classes.navItemLabel}>Inbox</span>}
+          {!collapsed && unreadCount > 0 && <span className={classes.inboxBadge}>{inboxCountLabel(unreadCount)}</span>}
+        </Link>
+      </Tooltip>
+    </div>
   );
 }
 
@@ -852,6 +895,8 @@ function SidebarContent({
         canCreateProject={permissions?.canWrite ?? true}
         onExpand={onExpand}
       />
+
+      <SidebarInbox collapsed={collapsed} onNavigate={onNavigate} />
 
       <ScrollArea className={classes.scrollArea} type="never" data-tour="sidebar-nav">
         <SidebarNav

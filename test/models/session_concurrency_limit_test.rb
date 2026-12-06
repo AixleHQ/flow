@@ -46,7 +46,7 @@ class SessionConcurrencyLimitTest < ActiveSupport::TestCase
     assert_includes limit.errors[:scope_type].to_sentence, "is not included"
   end
 
-  # Only a guarantee takes workers out of the company (#406, UC-1.5).
+  # Only a guarantee takes workers out of the company (#380, UC-1.5).
   test "a project's maximum takes nothing from the company, its guarantee does" do
     SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
     other = create(:project, owner: @user, company: @company)

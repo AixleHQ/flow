@@ -68,7 +68,7 @@ module ProjectMove
     end
 
     def cancel_waiting_work!(preflight)
-      preflight.runs_to_cancel.each { |run| WorkflowService.cancel(run: run) }
+      preflight.runs_to_cancel.each { |run| WorkflowService.cancel(run: run, by: @actor) }
       preflight.waiting_sessions.find_each { |session| Sessions::Lifecycle.cancel(session) }
     end
 

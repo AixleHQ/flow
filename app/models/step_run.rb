@@ -19,6 +19,7 @@ class StepRun < ApplicationRecord
                     predicates: true, scope: true
 
   broadcasts_to :workflow_run, on: :update
+  after_update :resolve_awaiting_decision, if: -> { saved_change_to_state? && state.in?(ENDED_STATES) }
 
   scope :ordered, -> { joins(:step).order("steps.position ASC") }
 
@@ -26,6 +27,7 @@ class StepRun < ApplicationRecord
   # suspended with its session until someone restores it (Sessions::Suspension).
   UNFINISHED_STATES = %w[pending running waiting_input suspended].freeze
   scope :unfinished, -> { where(state: UNFINISHED_STATES) }
+  ENDED_STATES = %w[completed failed skipped cancelled].freeze
   # Completed or skipped: nothing left for the agent to do on it.
   scope :done, -> { where(state: %w[completed skipped]) }
 
@@ -121,6 +123,12 @@ class StepRun < ApplicationRecord
   def mark_cancelled!(reason = nil)
     update!(state: :cancelled, completed_at: Time.current,
             error_message: reason.presence || error_message)
+  end
+
+  # An ended step no longer waits for anyone. The person who decided is named by
+  # WorkflowService, which resolves before it changes the state.
+  def resolve_awaiting_decision
+    Notifications.resolve("step.awaiting_decision", subject: self)
   end
 
   def create_sub_step_runs!

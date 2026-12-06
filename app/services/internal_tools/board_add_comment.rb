@@ -52,6 +52,7 @@ module InternalTools
       )
 
       board.touch
+      TaskService.announce_comment(comment, actor: nil, agent_name: agent_label)
 
       success({
         id: comment.id,

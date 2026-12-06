@@ -15,19 +15,53 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     allocation = SessionConcurrencyAllocation.new(company_id: current_company.id)
     running = forecast.running.to_a
     preload_details(forecast.waiting.map(&:admission) + running)
+    first = first_in_project(forecast.waiting)
 
     render inertia: "Company/Workers/WorkersPage", props: {
       waiting: forecast.waiting.map do |entry|
         session_row(entry.admission).merge(position: entry.position, cause: entry.cause, project_max: entry.project_cap,
-                                           since: entry.admission.created_at.iso8601)
+                                           since: entry.admission.created_at.iso8601,
+                                           can_move: !first.include?(entry.admission.id) && can_move?(entry.admission))
       end,
       running: running.map { |admission| session_row(admission).merge(since: admission.admitted_at.iso8601) },
       workers: forecast.workers,
       projects: project_rows,
       guaranteed: allocation.reserved_by_all,
       guarantees_paused: allocation.paused?,
-      can_manage: settings_policy.update?
+      add_workers: add_workers_prompt.for_company(forecast),
+      overdue_minutes: SessionAdmissionPolicy.max_wait.in_minutes.to_i,
+      can_manage: Web::Company::WorkersPolicy.new(policy_context, :workers).update?,
+      trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company))
     }
+  end
+
+  # Every changed project's priority, guarantee and maximum, saved together or
+  # not at all. During the free trial the company runs one worker whatever is
+  # set, so only the priorities change.
+  def update
+    rows = params.require(:projects).map { |row| row.permit(:id, :priority, :guaranteed, :max) }
+    projects = current_company.projects.find(rows.pluck(:id)).index_by(&:id)
+    changes = rows.map do |row|
+      [ projects.fetch(row[:id].to_i),
+        { priority: row[:priority].presence, guaranteed: row[:guaranteed].to_s.strip.presence,
+          max: row[:max].to_s.strip.presence } ]
+    end
+    errors = ProjectWorkerSettings.update(changes, limits: !Billing::Trial.workers_fixed?(current_company))
+
+    if errors.any?
+      redirect_to company_workers_path, inertia: { errors: errors }
+    else
+      redirect_to company_workers_path, notice: saved_notice(changes.map(&:first))
+    end
+  end
+
+  # First in its own project's queue; other projects are not passed.
+  def move_to_top
+    admission = SessionAdmission.queued.of_company(current_company.id).find(params[:id])
+    raise Pundit::NotAuthorizedError unless can_move?(admission)
+
+    SessionAdmissionService.move_to_top!(admission)
+    redirect_to company_workers_path, notice: "Moved to the top of #{admission.terminal_session.project.name}'s queue"
   end
 
   private
@@ -36,8 +70,26 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     raise ActionController::RoutingError, "Not Found" unless Deployment.saas?
   end
 
-  def settings_policy
-    @settings_policy ||= Web::Company::SettingsPolicy.new(policy_context, current_company)
+  # The session each project starts next, sessions a person waits on aside:
+  # moving it to the top would change nothing.
+  def first_in_project(waiting)
+    waiting.map(&:admission)
+           .reject { |admission| admission.queue_class == SessionAdmissionKey::PERSON_WAITING }
+           .uniq(&:session_admission_pool_id)
+           .to_set(&:id)
+  end
+
+  # A session a person waits on is ahead of every move already.
+  def can_move?(admission)
+    Web::Company::WorkersPolicy.new(policy_context, :workers).move_to_top? &&
+      admission.queue_class != SessionAdmissionKey::PERSON_WAITING &&
+      accessible_project_ids.include?(admission.terminal_session.project_id)
+  end
+
+  def saved_notice(projects)
+    return "Saved how #{projects.sole.name} gets workers" if projects.one?
+
+    "Saved how #{projects.size} projects get workers"
   end
 
   def accessible_project_ids
@@ -50,6 +102,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     preload(admissions, :terminal_session)
     visible = admissions.map(&:terminal_session).select { |session| accessible_project_ids.include?(session.project_id) }
     preload(visible, [ :project, { step_run: [ :step, { workflow_run: %i[workflow board_task] } ] } ])
+    preload(visible.select(&:agent_session?), :user)
   end
 
   def preload(records, associations)
@@ -67,7 +120,8 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       id: admission.id,
       project: { id: session.project_id, name: session.project.name },
       session_id: session.id,
-      agent_type: session.agent_type,
+      agent_session: session.agent_session?,
+      person: (session.user&.name if session.agent_session?),
       workflow_name: run&.workflow&.name,
       step_name: step_run&.step&.name,
       task: task && { number: task.number, title: task.title }
@@ -77,11 +131,12 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
   def project_rows
     projects = Project.for_user(current_user).for_company(current_company).order(:name)
     limits = SessionConcurrencyLimit.for_projects.where(scope_id: projects.select(:id))
-                                    .pluck(:scope_id, :guaranteed_sessions, :max_sessions)
-                                    .to_h { |id, guaranteed, max| [ id, [ guaranteed, max ] ] }
+                                    .pluck(:scope_id, :guaranteed_sessions, :max_sessions, :set_before_split)
+                                    .to_h { |id, *numbers| [ id, numbers ] }
     projects.map do |project|
-      guaranteed, max = limits[project.id]
-      { id: project.id, name: project.name, guaranteed_sessions: guaranteed, max_sessions: max }
+      guaranteed, max, set_before_split = limits[project.id]
+      { id: project.id, name: project.name, priority: project.worker_priority, guaranteed_sessions: guaranteed,
+        max_sessions: max, set_before_split: set_before_split || false }
     end
   end
 end

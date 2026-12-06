@@ -155,7 +155,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
       return ready ? children : (fallback ?? null);
     },
     InfiniteScroll: ({ children }: { children?: ReactNode }) => children ?? null,
-    usePage: () => ({ props: inertiaState.pageProps, url: '/', component: 'Test', version: '1' }),
+    usePage: () => ({ props: inertiaState.pageProps, url: inertiaState.url, component: 'Test', version: '1' }),
     useForm: (arg1?: unknown, arg2?: unknown) => resolveForm(arg1, arg2),
     router: {
       visit: vi.fn(),

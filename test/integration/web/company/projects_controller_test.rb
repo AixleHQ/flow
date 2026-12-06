@@ -190,6 +190,33 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ { "projectId" => marketing.id, "count" => 3 } ], waiting[:projects]
   end
 
+  # == the prompt to add workers (§8) ==
+
+  def wait_for_workers(minutes)
+    saas!
+    with_company_limit(@company, 1)
+    project = create(:project, company: @company, owner: @user)
+    enqueue(project)
+    SessionAdmissionService.drain!
+    travel_to(minutes.minutes.ago) { enqueue(project) }
+  end
+
+  test "UC-5.1: once every worker has been busy 5 minutes, the waiting line suggests adding one" do
+    wait_for_workers(6)
+
+    get company_projects_path
+
+    assert_equal({ "kind" => "card", "listingUrl" => nil }, inertia.props[:waiting][:addWorkers])
+  end
+
+  test "UC-5.2: a shorter wait suggests nothing" do
+    wait_for_workers(3)
+
+    get company_projects_path
+
+    assert_nil inertia.props[:waiting][:addWorkers]
+  end
+
   test "UC-2.11: outside SaaS the page carries nothing about workers" do
     with_company_limit(@company, 1)
     2.times { enqueue(create(:project, company: @company, owner: @user)) }

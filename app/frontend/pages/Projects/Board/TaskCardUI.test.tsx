@@ -45,7 +45,7 @@ describe('TaskCardUI queued run', () => {
 
     renderPage(<TaskCardUI task={task} />);
 
-    expect(screen.getByText('Queued')).toBeInTheDocument();
-    expect(screen.getByText('This project runs at most 2 at once · 3rd in line')).toBeInTheDocument();
+    expect(screen.getByText('Queued · 3rd in line')).toBeInTheDocument();
+    expect(screen.getByText('This project runs at most 2 at once')).toBeInTheDocument();
   });
 });

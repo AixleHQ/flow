@@ -60,6 +60,27 @@ class SessionAdmissionBudget
     !company.nil? && company <= 0
   end
 
+  # How many guaranteed workers the project still has free, ones nobody else
+  # may use.
+  def guaranteed_room(pool_key)
+    project_id = project_id_for(pool_key)
+    return 0 if project_id.nil? || @company_headroom[@project_company[project_id]].nil?
+
+    own_headroom(project_id)
+  end
+
+  def guaranteed_room?(pool_key) = guaranteed_room(pool_key).positive?
+
+  def company_id_for(pool_key)
+    project_id = project_id_for(pool_key)
+    project_id && @project_company[project_id]
+  end
+
+  def project_id_for(pool_key)
+    match = POOL_KEY.match(pool_key.to_s)
+    match && match[1].to_i
+  end
+
   def spend!(pool_key)
     project_id = project_id_for(pool_key)
     company_id = project_id && @project_company[project_id]
@@ -71,11 +92,6 @@ class SessionAdmissionBudget
   end
 
   private
-
-  def project_id_for(pool_key)
-    match = POOL_KEY.match(pool_key.to_s)
-    match && match[1].to_i
-  end
 
   def guarantee(project_id)
     return 0 if @paused_companies.include?(@project_company[project_id])

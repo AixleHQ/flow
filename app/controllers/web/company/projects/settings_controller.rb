@@ -18,7 +18,6 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     ActiveRecord::Base.transaction do
       errors.merge!(current_project.errors.to_hash) unless current_project.update(project_params)
       errors.merge!(apply_concurrency_limit) if params.key?(:concurrency)
-      errors.merge!(apply_worker_limits) if params.key?(:worker_limits)
       raise ActiveRecord::Rollback if errors.any?
     end
 
@@ -32,8 +31,12 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
 
   private
 
+  # Where we host, anyone who may change the project's settings sets the order
+  # its own sessions get its workers in.
   def project_params
-    params.require(:project).permit(:name, :description, :preferred_artifacts_language, :state)
+    permitted = %i[name description preferred_artifacts_language state]
+    permitted << :queue_order if Deployment.saas?
+    params.require(:project).permit(*permitted)
   end
 
   def settings_policy
@@ -49,53 +52,22 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   # `session_concurrency_limit` would not.
   #
   # One number is both the project's guarantee and its cap, as it was before
-  # the two were separate. The page still sends it outside SaaS, and a page
-  # loaded before a deploy sends it everywhere.
+  # the two were separate. The page sends it outside SaaS, and a page loaded
+  # before a deploy sends it everywhere. Where we host, a company admin sets the
+  # two apart on the company's Workers page.
   def apply_concurrency_limit
     refusal = limit_refusal
     return { concurrency: refusal } if refusal
 
     requested = params[:concurrency].to_s.strip.presence
-    errors = save_limits(guaranteed: requested, max: requested)
+    errors = ProjectWorkerSettings.new(current_project).save_limits(guaranteed: requested, max: requested)
     errors.empty? ? {} : { concurrency: errors.values.join(", ") }
-  end
-
-  def apply_worker_limits
-    refusal = limit_refusal
-    return { guaranteed: refusal } if refusal
-
-    limits = params.require(:worker_limits)
-    save_limits(guaranteed: limits[:guaranteed].to_s.strip.presence, max: limits[:max].to_s.strip.presence)
   end
 
   def limit_refusal
     return Web::Company::SettingsController::TRIAL_REFUSAL if Billing::Trial.workers_fixed?(current_company)
 
     "Only a company admin can change the session limit" unless settings_policy.manage_concurrency?
-  end
-
-  # Neither number means the project has no row: it is guaranteed nothing and
-  # capped by the default.
-  def save_limits(guaranteed:, max:)
-    if guaranteed.nil? && max.nil?
-      concurrency_limit_record&.destroy
-      return {}
-    end
-
-    record = concurrency_limit_record ||
-             SessionConcurrencyLimit.new(scope_type: "Project", scope_id: current_project.id)
-    record.assign_attributes(guaranteed_sessions: guaranteed, max_sessions: max)
-    # The mark asks for a review of the numbers; saving the name keeps it.
-    if record.will_save_change_to_guaranteed_sessions? || record.will_save_change_to_max_sessions?
-      record.set_before_split = false
-    end
-    return {} if record.save
-
-    errors = {
-      guaranteed: record.errors[:guaranteed_sessions].to_sentence.presence,
-      max: record.errors[:max_sessions].to_sentence.presence
-    }.compact
-    errors.presence || { guaranteed: record.errors.full_messages.to_sentence }
   end
 
   def concurrency_props
@@ -108,8 +80,13 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       max_sessions: concurrency_limit_record&.max_sessions,
       guaranteed_sessions: concurrency_limit_record&.guaranteed_sessions,
       set_before_split: concurrency_limit_record&.set_before_split || false,
-      # Where we host, a project's guarantee and its cap are set apart.
+      # Where we host, a project's guarantee and its cap are set apart, with its
+      # priority, on the company's Workers page.
       split: Deployment.saas?,
+      worker_priority: current_project.worker_priority,
+      queue_order: current_project.queue_order,
+      can_set_queue_order: settings_policy.update?,
+      overdue_minutes: SessionAdmissionPolicy.max_wait.in_minutes.to_i,
       default: SessionAdmissionPolicy.scope_default("Project"),
       # What a project with no cap of its own runs at most.
       default_cap: SessionAdmissionPolicy.default_project_cap(current_project.company_id),

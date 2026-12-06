@@ -48,7 +48,7 @@ module PersonalTools
       # session through Sessions::Lifecycle.cancel, and that Temporal cancellation
       # still runs the container workflow's cleanup phase — so the pod is
       # reclaimed and the terminal log collected before the retrigger.
-      WorkflowService.cancel(run: active_run) if active_run
+      WorkflowService.cancel(run: active_run, by: user) if active_run
 
       result = TaskService.trigger_workflow(task: task, binding: task.board_column.column_workflow_binding, actor: user,
                                             **runner_pick)

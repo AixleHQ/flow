@@ -36,6 +36,15 @@ async function typeWorkers(value: string) {
 }
 
 describe('Company settings page', () => {
+  it('UC-5.1: focuses the Workers field when the add-workers prompt sent the admin here', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: { company, capacity, canManage: true },
+      url: '/company/settings?focus=workers',
+    });
+
+    expect(screen.getByLabelText(/Workers/)).toHaveFocus();
+  });
+
   it('reports the capacity and how the projects spent it', () => {
     renderAuthedPage(<SettingsPage />, { props: { company, capacity, canManage: true } });
 

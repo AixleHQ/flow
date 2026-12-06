@@ -626,6 +626,11 @@ so it is a documented contract:
 
 - **Mention removal.** Remove the `<at>…</at>` span of the entity whose `mentioned.id` is our
   `recipient.id`. Leave other mentions in `text` as their display names. Decode HTML entities.
+- **Links.** A pasted link that Teams shows as its page's title reaches the bot as the title alone: the
+  address is only in the activity's `text/html` attachment. Each `http(s)` address missing from the text
+  goes in after its title, as `Title (https://…)`, in both `text` and `raw_text`; one whose title is not
+  in the text goes on a line of its own at the end. Messages read from Graph (`chat_read_thread`, **Run
+  workflow**) render their links the same way.
 - **Conversation id.** `conversation.id` without the `;messageid=` suffix.
   - In a channel, `thread_id` is the suffix, which is the root message id. If there is no suffix, the
     activity is the root, and `thread_id` is its own id.

@@ -328,6 +328,25 @@ module Agents
       assert_equal "u@x.com", main.dig("oauthAccount", "emailAddress")
     end
 
+    test "credential_files restores the subscription type a server-side refresh dropped, from the account's organization" do
+      login = { "accessToken" => "at", "refreshToken" => "rt", "expiresAt" => 1_777_000_000_000 }
+
+      team = JSON.parse(@adapter.credential_files(
+        "oauthAccount" => { "organizationType" => "claude_team" }, "claudeAiOauth" => login
+      )["/home/claude/.claude/.credentials.json"])
+      written = JSON.parse(@adapter.credential_files(
+        "oauthAccount" => { "organizationType" => "claude_team" },
+        "claudeAiOauth" => login.merge("subscriptionType" => "enterprise")
+      )["/home/claude/.claude/.credentials.json"])
+      unknown = JSON.parse(@adapter.credential_files(
+        "oauthAccount" => { "organizationType" => "something_new" }, "claudeAiOauth" => login
+      )["/home/claude/.claude/.credentials.json"])
+
+      assert_equal "team", team.dig("claudeAiOauth", "subscriptionType")
+      assert_equal "enterprise", written.dig("claudeAiOauth", "subscriptionType")
+      refute unknown["claudeAiOauth"].key?("subscriptionType")
+    end
+
     test "config_files skips .credentials.json when claudeAiOauth has no accessToken" do
       credentials = { "primaryApiKey" => "sk", "claudeAiOauth" => { "refreshToken" => "only-refresh" } }
 
@@ -861,6 +880,29 @@ module Agents
       assert_equal "new-a", block["accessToken"]
       assert_equal "new-r", block["refreshToken"]
       assert_operator block["expiresAt"], :>, soon
+    end
+
+    test "refresh! keeps the fields of the login the token endpoint does not return" do
+      soon = ms_from_now(5 * 60 * 1000)
+      cred = create(:agent_credential, :claude_code, user: @user, config_data: {
+        "claudeAiOauth" => {
+          "accessToken" => "old-a", "refreshToken" => "old-r", "expiresAt" => soon,
+          "refreshTokenExpiresAt" => 1_800_000_000_000, "scopes" => %w[user:inference],
+          "subscriptionType" => "team", "rateLimitTier" => "default_claude_max_5x"
+        }
+      })
+      stub_request(:post, ClaudeCodeAdapter::OAUTH_TOKEN_URL)
+        .to_return(status: 200,
+                   body: { access_token: "new-a", refresh_token: "new-r", expires_in: 28_800, scope: "user:inference" }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      @adapter.refresh!(cred)
+
+      block = cred.reload.config_data["claudeAiOauth"]
+      assert_equal "new-a", block["accessToken"]
+      assert_equal "team", block["subscriptionType"]
+      assert_equal "default_claude_max_5x", block["rateLimitTier"]
+      assert_equal 1_800_000_000_000, block["refreshTokenExpiresAt"]
     end
 
     test "refresh! logs a successful rotation with the credential and both expiries" do

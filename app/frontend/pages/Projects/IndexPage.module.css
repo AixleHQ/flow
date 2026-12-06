@@ -20,3 +20,27 @@
   font-family: var(--app-font-mono);
   color: var(--app-text-secondary);
 }
+
+.waiting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 20px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  background: var(--app-warning-bg);
+  border: 1px solid var(--app-warning-border);
+  color: var(--app-text-primary);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+
+.waitingText {
+  flex: 1 1 300px;
+}
+
+.waitingLink {
+  color: var(--app-primary-strong);
+  font-weight: 600;
+}

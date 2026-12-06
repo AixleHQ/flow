@@ -8,6 +8,7 @@ import {
   isWaitingForSlot,
   launchWaitMessage,
   ordinal,
+  shortWait,
   waitedFor,
 } from './launchStatus';
 
@@ -104,5 +105,11 @@ describe('waitedFor', () => {
     expect(waitedFor('2026-12-04T11:59:40Z', now)).toBe('less than a minute');
     expect(waitedFor('2026-12-04T11:18:00Z', now)).toBe('42 minutes');
     expect(waitedFor('2026-12-04T09:55:00Z', now)).toBe('2 h 5 min');
+  });
+
+  it('says it short for a table cell', () => {
+    expect(shortWait('2026-12-04T11:59:40Z', now)).toBe('<1 min');
+    expect(shortWait('2026-12-04T11:51:00Z', now)).toBe('9 min');
+    expect(shortWait('2026-12-04T09:55:00Z', now)).toBe('2 h 5 min');
   });
 });

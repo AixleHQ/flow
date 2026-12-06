@@ -873,6 +873,10 @@ module Agents
       super + %w[/var/log/mitm/http.log] + agent_log_paths
     end
 
+    # A session's cost covering both model APIs is only in its transcripts' `creditSplit`
+    # (#collect_usage); a sub-agent's transcript holds its own calls. The server logs stay out.
+    def transcript_for_insights?(name) = name.match?(/\Asess_[^\/]+\.(?:messages|sub-[^\/]+)\.jsonl\z/)
+
     # Kiro keeps the ids in directory names and gives every file the same basename, so
     # the bare basename would store every transcript as `messages.jsonl` and every server
     # log as `kiro.log` — rows that neither tell sessions apart nor match the
