@@ -127,7 +127,7 @@ class InternalTools::ChatToolsTest < ActiveSupport::TestCase
     base = "#{GRAPH}/teams/1b22f251-0000-4000-8000-000000000001/channels/19%3Aabc%40thread.tacv2/messages/1700000000001"
     stub_request(:get, base).to_return(status: 200, headers: { "Content-Type" => "application/json" }, body: {
       id: "1700000000001", createdDateTime: "2026-10-06T10:00:00Z", from: { user: { id: OLO, displayName: "Olo" } },
-      body: { contentType: "html", content: "<p>Can we ship &amp; tag?</p>" }
+      body: { contentType: "html", content: '<p>Can we ship &amp; tag? <a href="https://ci.example.com/runs/7?job=a&amp;b=1">Build #7</a></p>' }
     }.to_json)
     stub_request(:get, "#{base}/replies?%24top=30").to_return(status: 200, headers: { "Content-Type" => "application/json" }, body: {
       value: [
@@ -141,7 +141,8 @@ class InternalTools::ChatToolsTest < ActiveSupport::TestCase
     result = run_tool(InternalTools::ChatReadThread, {})
 
     messages = JSON.parse(result[:stdout])["messages"]
-    assert_equal [ "Can we ship & tag?", "Aixle Flow deploy", "On it" ], messages.pluck("text")
+    assert_equal [ "Can we ship & tag? Build #7 (https://ci.example.com/runs/7?job=a&b=1)", "Aixle Flow deploy", "On it" ],
+                 messages.pluck("text")
     assert_equal [ false, false, true ], messages.pluck("bot")
     assert_equal [ [ "Olo", OLO ], [ "Ana", ANA ], [ "Aixle Flow", nil ] ], messages.pluck("from", "user_id")
     assert_equal [ "notes.pdf" ], messages.second["files"]

@@ -26,6 +26,7 @@ module Chat
       # The key the conversation registry keeps a channel under (ChatConversation.record_teams!).
       conversation_id = channel_data.dig("channel", "id").presence || conversation_id if kind == "channel"
       tenant_id = channel_data.dig("tenant", "id") || conversation["tenantId"]
+      activity = activity.merge("text" => Teams::Messages.with_links(activity["text"], html_copy(activity)))
       files, file_refs = attached_files(endpoint, activity, kind)
       {
         event_type: Chat::EVENT_TYPE,
@@ -208,11 +209,14 @@ module Chat
     def attached_files(endpoint, activity, kind)
       return direct_files(activity["attachments"]) if kind == "direct"
 
-      html = Array(activity["attachments"]).find { |a| a.is_a?(Hash) && a["contentType"] == "text/html" }.to_h["content"].to_s
       file_access = Integration.find_by(id: endpoint.config.to_h["integration_id"])&.settings.to_h["file_access"]
-      return [ nil, nil ] unless file_access || html.include?("hostedContents")
+      return [ nil, nil ] unless file_access || html_copy(activity).include?("hostedContents")
 
       graph_files(endpoint, activity, kind)
+    end
+
+    def html_copy(activity)
+      Array(activity["attachments"]).find { |a| a.is_a?(Hash) && a["contentType"] == "text/html" }.to_h["content"].to_s
     end
 
     def direct_files(attachments)
