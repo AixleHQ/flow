@@ -53,6 +53,11 @@ type Options struct {
 	// Rails answers the short calls of §8.2; nil leaves the browser path with the
 	// registry alone, and the reconcile pass off.
 	Rails RailsAPI
+	// Gateway authorizes the callback proxy's requests (§10.3); nil leaves
+	// `/runner/v1/proxy/` unserved.
+	Gateway ProxyAuthorizer
+	// ProxyReadIdle is how long a proxied request may go without data; zero is 900 s.
+	ProxyReadIdle time.Duration
 	// CheckInterval is the reconcile pass's period; zero is 60 s.
 	CheckInterval time.Duration
 	// SignalIdle is how long the subscription may be quiet before it is pinged; zero is 15 s.
@@ -90,6 +95,9 @@ type Server struct {
 	routeMu  sync.Mutex
 	routeGen uint64
 
+	// proxyTransport carries the callback proxy's forwards.
+	proxyTransport *http.Transport
+
 	mu       sync.Mutex
 	draining bool
 	wg       sync.WaitGroup // one per connected machine, until its session ended
@@ -120,7 +128,10 @@ func New(opts Options) *Server {
 	if opts.Registry == nil {
 		opts.Registry = NewRegistry()
 	}
-	return &Server{opts: opts, log: opts.Logger, registry: opts.Registry, metrics: opts.Metrics, reconcileNow: make(chan struct{}, 1)}
+	if opts.ProxyReadIdle == 0 {
+		opts.ProxyReadIdle = DefaultProxyReadIdle
+	}
+	return &Server{proxyTransport: newProxyTransport(), opts: opts, log: opts.Logger, registry: opts.Registry, metrics: opts.Metrics, reconcileNow: make(chan struct{}, 1)}
 }
 
 type discard struct{}
@@ -130,12 +141,23 @@ func (discard) Write(p []byte) (int, error) { return len(p), nil }
 // Registry is the connected machines.
 func (s *Server) Registry() Registry { return s.registry }
 
-// Handler serves the tunnel upgrade and the browser's edge.
+// Handler serves the tunnel upgrade, the browser's edge and the callback proxy.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Path, s.upgrade)
 	mux.HandleFunc(EdgePrefix, s.edge)
-	return mux
+	if s.opts.Gateway == nil {
+		return mux
+	}
+	// Ahead of the mux, which would redirect a path with `..` or `//` to its cleaned
+	// form: the path is the agent's, and the gateway decides whether it passes.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.EscapedPath(), ProxyPrefix) {
+			s.proxy(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // Ready says whether the service takes new connections: Redis answers (a ticket

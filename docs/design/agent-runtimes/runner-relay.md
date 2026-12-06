@@ -78,6 +78,7 @@ environment variables only, read once at start; the service never reads `config/
 | `RUNNER_RELAY_LISTEN`, `RUNNER_RELAY_ADMIN_LISTEN` | Listen addresses | `:8080`, `:9090` |
 | `RUNNER_RELAY_REDIS_URL`, `RUNNER_RELAY_REDIS_CHANNEL_PREFIX` | The platform's Redis. The prefix is `config/cable.yml`'s `channel_prefix` as it is (`aixle_<env>`, no colon), because Rails publishes through `ActionCable.server.pubsub`, which names the channel `<prefix>:<channel>` | none, none |
 | `RUNNER_RELAY_RAILS_URL` | The web app's internal URL, for the short calls of §8.2 | none |
+| `RUNNER_RELAY_GATEWAY_URL` | The runner gateway's in-cluster address (`http://runner-gateway:4003`), for the callback proxy's authorization (§10.3). Required | none |
 | `RUNNER_RELAY_INTERNAL_TOKEN` | Bearer for those calls (§8.2) | none |
 | `RUNNER_RELAY_TICKET_KEY` | HMAC key that verifies tunnel tickets (§3.1) | none |
 | `RUNNER_RELAY_MAX_STREAMS`, `RUNNER_RELAY_MAX_FRAME`, `RUNNER_RELAY_STREAM_WINDOW` | The caps of §6, offered to the runner in `hello` | `64`, `32768`, `262144` |
@@ -834,26 +835,58 @@ drift. It remains open if the request load above is ever a problem (§16).
 
 ### 10.3 The callback proxy
 
-`RunnerGateway::V1::ProxiesController` does three things in one thread today: it authenticates and checks the
-route and the session key (`Runners::Proxy.holder`), it forwards the request, and it streams the answer. The
-first is short and stays in Rails; the other two move to the relay.
+*Built in row 25.* `RunnerGateway::V1::ProxiesController` did three things in one thread: it authenticated and
+checked the route and the session key (`Runners::Interface.proxy_holder`), it forwarded the request, and it
+streamed the answer. The first is short and stays in Rails; the other two are the relay's.
 
-1. The relay sends Rails **an authorization request** carrying the bearer, the three runner headers, the route,
-   the method, the path below the route and the headers `Runners::Proxy.holder` reads (`X-Session-Key`,
-   `X-Session-Id`, `X-Agent-Key`, `X-Git-Key`, `X-Azure-Git-Key`, `X-Cloud-Key`), no body. The endpoint is
-   `POST /runner/v1/proxy-authorizations` (a gateway endpoint, so the standard check order, flag and
-   `Rack::Attack` apply: it counts as the request it replaces). The service takes named parameters and never
-   sees the request (§6.1), so the controller change is small.
-2. Rails answers a refusal (the existing `route_not_allowed`, `session_not_on_environment` and the
-   `X-Aixle-Runner-Refusal` header) or `200` with `{"upstream": "<the route's hosted address>", "headers":
-   {"X-Aixle-Runner-Environment": "…"}}`.
-3. The relay forwards the original request, body streamed, to that address (the bearer and gateway headers left
-   out), and streams the answer back. No thread or database connection of Rails is held while it streams.
+1. **The authorization.** The relay sends the gateway `POST /runner/v1/proxy-authorizations`
+   (`RUNNER_RELAY_GATEWAY_URL`, the in-cluster address, since it carries the runner's own bearer and not the
+   internal token). It is a gateway endpoint, so the standard check order, the flag and `Rack::Attack` apply, and
+   it counts as the request it replaces. It takes no body. It carries:
+   - the runner's headers as the request had them: `Authorization`, `X-Aixle-Runner-Protocol`,
+     `X-Aixle-Runner-Version`, and the headers the route's key is read from (`X-Session-Id`, `X-Session-Key`,
+     `X-Agent-Key`, `X-Git-Key`, `X-Azure-Git-Key`, `X-Cloud-Key`);
+   - in the query, `route`, `method` and `path`, the path below the route as it was sent (percent-encoded);
+   - `X-Forwarded-For`: the request's own, with the address it came from added, so that `Rack::Attack` counts the
+     authorization per runner IP.
+
+   `ProxyAuthorizable` holds the checks both controllers make: `Runners::Interface.proxy_route` and the route's
+   `allows?`, then `proxy_holder` with `proxy_key_header`. (This section named `Runners::Proxy.holder` before
+   the layering of `runner-layers.md`; the code's names win.)
+2. **The answer.** A refusal is the existing one (`404 route_not_allowed`, `403 session_not_on_environment`, the
+   common ones of PROTOCOL.md §3), with `X-Aixle-Runner-Refusal`. Otherwise `200` with `Cache-Control: no-store` and
+   `{"upstream": "<the route's hosted address, with the path below a prefix route>", "headers":
+   {"X-Aixle-Runner-Environment": "<environment id>"}}`, with no query: the relay adds the request's own.
+   The relay passes any answer but `200` on exactly as Rails gave it (status, `Content-Type`,
+   `X-Aixle-Runner-Refusal`, `Cache-Control`, `Retry-After`, `WWW-Authenticate`, body), a `429` included. A gateway
+   that does not answer, or answers what the relay cannot read, is `502 upstream_unavailable` with the refusal
+   header.
+3. **The forward.** The relay serves `ANY /runner/v1/proxy/:route/*` (ahead of its router, which would redirect a
+   path with `..` or `//`: the path is the agent's, and the gateway decides). It forwards the request, body
+   streamed, to the address, and streams the answer back, flushing each chunk. No thread or database connection of
+   Rails is held while it streams. On the wire it keeps what the controller did:
+   - the methods `GET`, `HEAD`, `POST` and `DELETE` (the gateway refuses the others);
+   - the hop-by-hop headers and the ones `Connection` names, the bearer and the `X-Aixle-Runner-*` headers dropped
+     from the request, and the hop-by-hop headers and `Content-Length` from the answer;
+   - the agent's `Accept-Encoding`, or `identity`, and no decompression;
+   - 5 s to open the connection, and 900 s without data (`DefaultProxyReadIdle`), counted in both directions.
+     Before the answer has started the cut is `502 upstream_unavailable`; after it, the stream ends;
+   - the 2 MiB cap of PROTOCOL.md §2: the `413` (plain text, not the JSON shape, no refusal header) is answered
+     before the gateway is asked when the request declares a longer body, and when a body of unknown length passes
+     the cap while it streams. The gateway's Puma no longer sees these bodies.
+
+   `runner_relay_proxy_requests_total{result}` (`forwarded`, `refused`, `too_large`, `unavailable`) and
+   `runner_relay_proxy_in_flight` count them, and each request is logged with its route, method, status and
+   duration, never its path or query.
 
 **What does not move:** the upstream endpoints themselves. An MCP call that runs 15 minutes still holds a
 thread in the process that serves `/action_mcp`; the takeover moves the *proxy's* wait out of the gateway and
 leaves the upstream's cost where hosted agents already put it (the MCP process, `config/puma_mcp.rb`). The
 relay's forward to `mcp` targets that process's address as the gateway's does today.
+
+**The rollout.** `ProxiesController` keeps its own forward until row 26: it is the way back if the ingress route of
+`/runner/v1/proxy/` is moved back to the gateway. The route is an `aixle-infra` change made outside the row, with
+the relay's `RUNNER_RELAY_GATEWAY_URL`. A runner does not change.
 
 ### 10.4 Removing the `runner-gateway` deployment
 
@@ -949,7 +982,7 @@ design) and 16b to 16g. The takeover rows 24 to 26 follow in the same table.
 | **16f** | **`aixle-infra`.** The Deployment, Service, Secret and ConfigMap, the two ingress routes of §2.3 (on `TRAEFIK_ENTRYPOINT`; `/t/` on `route_domain_host`, the tunnel on the gateway's hosts; explicit priorities), the NetworkPolicy ingress rules, the scrape and the alerts. A separate repository's task, which can start once 16c's image exists. Requirements from 16e: the relay's edge listener trusts `X-Session-Id` as proof that `ws_auth` ran, so it must be reachable only through the ingress and `terminal-auth` (for example by a NetworkPolicy), and the admin port is never published; `RUNNER_RELAY_RAILS_URL` and `RUNNER_RELAY_INTERNAL_TOKEN` are required; `RUNNER_RELAY_TICKET_KEY` has the same value as the platform's `RUNNERS_RELAY_TICKET_KEY` | 16c |
 | **16g** | **Parity and the first customers.** Lift `interactive_terminal` (`Runners::Selection`, the capability table, the form's disabled runners and the builder); the session page; the user guide text; the staging validation of the interactive path on a real machine (QA); then `external_runners` can go to the first named companies (`DESIGN.md` §12.2, phase 4). `PROTOCOL.md` is checked against what was built | 16e, 16f |
 | **24** | **The ops long-poll moves into the relay** (§10.2): `X-Aixle-Runner-Wake` on the empty `wait=0` answer, the relay's `/runner/v1/ops` handler with the subscription, the per-machine subscription kept between polls, the replace rule, the trusted `X-Forwarded-For`, the ingress route; the gateway keeps answering the path until the ingress moves. **Decides first whether commands go over the runner's persistent WebSocket instead (§10.2.1); variant (a), a wake frame and one short `wait=0` read, is preferred (Alex, 2026-11-19), and the decision is made when this row is cut** | 16g |
-| **25** | **The callback proxy moves into the relay** (§10.3): `POST /runner/v1/proxy-authorizations`, the relay's streaming forward, the ingress route; `ProxiesController` keeps its forward for the rollout and loses it in 26 | 24 |
+| **25** | **Built.** **The callback proxy moves into the relay** (§10.3): `POST /runner/v1/proxy-authorizations`, the relay's streaming forward, `RUNNER_RELAY_GATEWAY_URL`; `ProxiesController` keeps its forward for the rollout and loses it in 26. The ingress route is `aixle-infra`'s | 24 |
 | **26** | **Remove the `runner-gateway` deployment** (§10.4), with the `aixle-infra` part: the web app serves `/runner/v1/*`, the body cap in Traefik, the Puma file, the Procfile, the Compose port, the process-mode code, `ActionController::Live`, the chart and its doc | 25 |
 | 27 (deferred) | **More than one relay replica** (§11): the Redis registry and forwarding. Cut when a deployment needs it | 16g |
 
