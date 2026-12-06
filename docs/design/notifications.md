@@ -1,6 +1,6 @@
 # In-app notifications: an Inbox for what needs you and what happened to your work
 
-**Status:** Built 2026-12-06 (#PR_NUMBER). Where the build departs from this proposal: §13.
+**Status:** Built 2026-12-06 (#1016). Where the build departs from this proposal: §13.
 **Date:** 2026-12-06
 **Baseline:** `develop` @ `bb1eba22b`
 **Related:** [project-teams.md](./project-teams.md) (run hand-off between team members),
