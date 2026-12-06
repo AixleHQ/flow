@@ -39,6 +39,26 @@ class SessionAdmissionForecastTest < ActiveSupport::TestCase
     assert_equal predicted.map { |entry| entry.admission.id }, started
   end
 
+  test "UC-2.3: with every worker busy, a project still owed its guarantee is listed next, whatever the priorities" do
+    with_company_limit(@company, 2)
+    2.times { enqueue(@marketing) }
+    SessionAdmissionService.drain!
+    @marketing.update!(worker_priority: "high")
+    @sdlc.update!(worker_priority: "low")
+    SessionConcurrencyLimit.set!(scope: @sdlc, max_sessions: nil, guaranteed_sessions: 1)
+    marketing = enqueue(@marketing)
+    sdlc = enqueue(@sdlc)
+
+    predicted = forecast.waiting
+    assert_equal [ sdlc, marketing ], predicted.map(&:admission)
+
+    started = predicted.size.times.flat_map do
+      finish_oldest_running
+      SessionAdmissionService.drain!
+    end
+    assert_equal predicted.map { |entry| entry.admission.id }, started
+  end
+
   test "the sessions the next drain starts come first, with no cause, then the rest" do
     with_company_limit(@company, 3)
     SessionConcurrencyLimit.set!(scope: @sdlc, max_sessions: 1, guaranteed_sessions: nil)

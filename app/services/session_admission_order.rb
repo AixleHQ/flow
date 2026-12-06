@@ -67,10 +67,18 @@ class SessionAdmissionOrder
   def dropped!(admission) = take!(admission)
 
   # What is left once nothing more can be granted, in the order it would start
-  # as workers free up: the same ranking, room and budget aside.
+  # as workers free up: the same ranking, room and budget aside, except that a
+  # project still owed guaranteed workers takes the next ones, as the drain
+  # would give it whichever worker frees first.
   def remaining
+    owed = @pools.to_h { |pool| [ pool.id, @budget.guaranteed_room(pool.key) ] }
     rest = []
-    while (pool = head(@pools.select { |candidate| @queues[candidate.id].any? }).last)
+    loop do
+      waiting = @pools.select { |candidate| @queues[candidate.id].any? }
+      pool = head(waiting.select { |candidate| owed[candidate.id].positive? }.presence || waiting).last
+      break unless pool
+
+      owed[pool.id] -= 1 if owed[pool.id].positive?
       rest << @queues[pool.id].shift
     end
     rest

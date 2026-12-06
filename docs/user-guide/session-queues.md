@@ -186,7 +186,7 @@ reserved number only caps it until they fit.
   on the company's **Workers** page. During the free trial only the priority.
 - **A project's queue order:** anyone who can edit the project, in its settings.
 - **Move to top:** anyone who can edit the session's project, on the **Workers**
-  page.
+  page, on any waiting session but the one its project starts next.
 - **A project's reserved workers** outside the hosted product: an administrator,
   in that project's settings. Not during the free trial.
 - **A platform admin** can change either in the admin area.

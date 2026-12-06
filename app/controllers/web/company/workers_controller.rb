@@ -15,12 +15,13 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     allocation = SessionConcurrencyAllocation.new(company_id: current_company.id)
     running = forecast.running.to_a
     preload_details(forecast.waiting.map(&:admission) + running)
+    first = first_in_project(forecast.waiting)
 
     render inertia: "Company/Workers/WorkersPage", props: {
       waiting: forecast.waiting.map do |entry|
         session_row(entry.admission).merge(position: entry.position, cause: entry.cause, project_max: entry.project_cap,
                                            since: entry.admission.created_at.iso8601,
-                                           can_move: can_move?(entry.admission))
+                                           can_move: !first.include?(entry.admission.id) && can_move?(entry.admission))
       end,
       running: running.map { |admission| session_row(admission).merge(since: admission.admitted_at.iso8601) },
       workers: forecast.workers,
@@ -67,6 +68,15 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
 
   def require_saas
     raise ActionController::RoutingError, "Not Found" unless Deployment.saas?
+  end
+
+  # The session each project starts next, sessions a person waits on aside:
+  # moving it to the top would change nothing.
+  def first_in_project(waiting)
+    waiting.map(&:admission)
+           .reject { |admission| admission.queue_class == SessionAdmissionKey::PERSON_WAITING }
+           .uniq(&:session_admission_pool_id)
+           .to_set(&:id)
   end
 
   # A session a person waits on is ahead of every move already.

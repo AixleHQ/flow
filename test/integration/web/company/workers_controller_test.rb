@@ -259,12 +259,17 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     sign_in_as(@employee)
 
     get company_workers_path
-    assert_inertia_props { |props| assert_equal [ true, true ], props[:waiting].pluck("canMove") }
+    assert_inertia_props do |props|
+      assert_equal [ [ first.id, false ], [ second.id, true ] ], props[:waiting].map { |row| row.values_at("id", "canMove") },
+                   "the session its project starts next gains nothing from a move"
+    end
 
     post company_workers_move_to_top_path(second)
 
     assert_redirected_to company_workers_path
     assert_equal "Moved to the top of SDLC's queue", flash[:notice]
+    get company_workers_path
+    assert_inertia_props { |props| assert_equal [ [ second.id, false ], [ first.id, true ] ], props[:waiting].map { |row| row.values_at("id", "canMove") } }
     SessionAdmissionService.release!(SessionAdmission.occupied.sole)
     assert_equal [ second.id ], SessionAdmissionService.drain!
     assert_nil first.reload.admitted_at

@@ -22,14 +22,16 @@ Where the build departs from this proposal so far:
   projects get workers, Waiting, Running now, with a note that changes apply to sessions that start
   after them. A company admin edits every project's Priority, Guaranteed and Max in the table and
   saves them with one **Save changes**, all or nothing; during the free trial only Priority. A
-  session a person waits on has no Move to top: it goes first already.
+  session a person waits on has no Move to top: it goes first already. Neither has the session its
+  project starts next, which a move would not change.
 - The project's settings have no tabs, so Queue order and How this project gets workers are two
   cards under General rather than a Workers tab.
 - Picking the next grant (`SessionAdmissionOrder`) is shared by the drain and the forecast. The
   drain reads each pool's first waiting admissions in the project's order, and its oldest, with
   one window query (`queue_heads`), not a `LATERAL` join.
 - The forecast lists the sessions the next drain starts first, then the rest in the order the same
-  ranking would start them as workers free up.
+  ranking would start them as workers free up. A project still owed guaranteed workers comes first
+  in that rest, as many sessions as it is owed, since the drain gives it whichever worker frees.
 - The maximum wait is `SESSION_MAX_WAIT_MINUTES`, read at boot.
 - A change to a waiting task's column, position or priority recomputes every waiting session of
   its project, not only that task's, in one short writer-lock transaction; under Oldest work first

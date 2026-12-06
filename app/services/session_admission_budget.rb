@@ -60,12 +60,16 @@ class SessionAdmissionBudget
     !company.nil? && company <= 0
   end
 
-  # Whether the project still has a guaranteed worker free, one nobody else
+  # How many guaranteed workers the project still has free, ones nobody else
   # may use.
-  def guaranteed_room?(pool_key)
+  def guaranteed_room(pool_key)
     project_id = project_id_for(pool_key)
-    !project_id.nil? && !@company_headroom[@project_company[project_id]].nil? && own_headroom(project_id).positive?
+    return 0 if project_id.nil? || @company_headroom[@project_company[project_id]].nil?
+
+    own_headroom(project_id)
   end
+
+  def guaranteed_room?(pool_key) = guaranteed_room(pool_key).positive?
 
   def company_id_for(pool_key)
     project_id = project_id_for(pool_key)
