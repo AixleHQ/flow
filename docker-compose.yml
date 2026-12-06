@@ -291,6 +291,8 @@ services:
       RUNNER_RELAY_REDIS_URL: redis://redis:6379/1
       RUNNER_RELAY_REDIS_CHANNEL_PREFIX: aixle_development
       RUNNER_RELAY_RAILS_URL: http://127.0.0.1:${PORT:-4000}
+      # The runner gateway's address, for the callback proxy's authorization (runner-relay.md §10.3).
+      RUNNER_RELAY_GATEWAY_URL: http://127.0.0.1:${RUNNER_GATEWAY_PORT:-4003}
       # The development fallback of Settings.runners.relay.ticket_key: the same value, or no
       # ticket the app mints verifies here.
       RUNNER_RELAY_TICKET_KEY: ${RUNNERS_RELAY_TICKET_KEY:-runner relay development ticket key}

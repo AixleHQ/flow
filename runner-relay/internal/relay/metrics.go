@@ -12,6 +12,14 @@ const (
 	ResultHandshake   = "handshake_failed"
 )
 
+// The results of runner_relay_proxy_requests_total.
+const (
+	ProxyForwarded   = "forwarded"   // the upstream answered, whatever its status
+	ProxyRefused     = "refused"     // the gateway refused the authorization
+	ProxyTooLarge    = "too_large"   // the body was over the cap
+	ProxyUnavailable = "unavailable" // the gateway or the upstream did not answer
+)
+
 // Metrics are the service's Prometheus metrics (§2.4). The frame and byte counters and
 // the write queue are the multiplexer's, which exposes no hook for them yet.
 type Metrics struct {
@@ -35,6 +43,10 @@ type Metrics struct {
 	ReconcilePasses      *prometheus.CounterVec
 	RailsRequestSeconds  *prometheus.HistogramVec
 	EdgeRequests         *prometheus.CounterVec
+	// ProxyRequests counts the callback proxy's requests by result, and ProxyInFlight
+	// the ones being forwarded now (§10.3).
+	ProxyRequests *prometheus.CounterVec
+	ProxyInFlight prometheus.Gauge
 }
 
 // NewMetrics registers the metrics in a registry of their own, so a test does not
@@ -83,7 +95,13 @@ func NewMetrics() *Metrics {
 	m.EdgeRequests = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Name: "runner_relay_edge_requests_total", Help: "Browser requests the edge handler refused or proxied, by result.",
 	}, []string{"result"})
-	m.Registry.MustRegister(m.MachinesConnected, m.TunnelConnects, m.Replaced, m.StreamsOpen, m.StreamResets,
+	m.ProxyRequests = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "runner_relay_proxy_requests_total", Help: "Callback proxy requests, by result.",
+	}, []string{"result"})
+	m.ProxyInFlight = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "runner_relay_proxy_in_flight", Help: "Callback proxy requests being forwarded.",
+	})
+	m.Registry.MustRegister(m.ProxyRequests, m.ProxyInFlight, m.MachinesConnected, m.TunnelConnects, m.Replaced, m.StreamsOpen, m.StreamResets,
 		dial, lag, m.SignalsReceived, m.ReconcileRevocations, m.ReconcilePasses, m.RailsRequestSeconds, m.EdgeRequests)
 	for _, sf := range Surfaces {
 		m.StreamsOpen.WithLabelValues(sf)
@@ -94,6 +112,9 @@ func NewMetrics() *Metrics {
 	// Every result exists from the start, so a rate() over one that has not happened is 0, not absent.
 	for _, r := range []string{ResultOK, ResultBadTicket, ResultReplayed, ResultVersion, ResultUnavailable, ResultHandshake} {
 		m.TunnelConnects.WithLabelValues(r)
+	}
+	for _, r := range []string{ProxyForwarded, ProxyRefused, ProxyTooLarge, ProxyUnavailable} {
+		m.ProxyRequests.WithLabelValues(r)
 	}
 	return m
 }
