@@ -1,0 +1,240 @@
+import '@testing-library/jest-dom/vitest';
+import { router } from '@inertiajs/react';
+import { describe, expect, it } from 'vitest';
+
+import {
+  buildPage,
+  buildPageMessage,
+  buildPageReview,
+  buildPageReviewSubmission,
+  buildPageVersion,
+} from 'test/factories/page';
+import { buildProject } from 'test/factories/project';
+import { answerFetch } from 'test/fetchStub';
+import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
+
+import PageScreen from './PageScreen';
+
+const project = buildProject({ id: 7, name: 'Apollo' });
+const canvasOrigin = 'https://abc123def456-c.pages.test';
+const canvasUrl = `${canvasOrigin}/v/2/1767225600.sig/index.html`;
+
+const renderScreen = (props: Record<string, unknown> = {}) =>
+  renderAuthedPage(<PageScreen />, {
+    props: {
+      project,
+      projectPermissions: { canExecute: true, canManage: true },
+      page: buildPage(),
+      messages: [],
+      versions: [buildPageVersion({ number: 1 }), buildPageVersion({ number: 2 })],
+      canvasVersion: 2,
+      canvasUrl,
+      canvasOrigin,
+      openReview: null,
+      reach: null,
+      steps: [{ id: 501, name: 'Draw the page', workflowName: 'Design', workflowId: 41 }],
+      chatRuntimes: ['claude_code'],
+      cableStream: 'signed-stream',
+      ...props,
+    },
+  });
+
+describe('Projects/Pages/PageScreen', () => {
+  it('renders an agent reply as Markdown and a visitor message as plain, unverified text', () => {
+    renderScreen({
+      messages: [
+        buildPageMessage({ id: 1, role: 'visitor', authorName: 'Ivan', body: 'Make it **bold**', via: 'canvas' }),
+        buildPageMessage({
+          id: 2,
+          role: 'agent',
+          authorName: null,
+          body: 'Here is the **new layout**:\n\n- shorter table\n- one column',
+          canvasVersion: 2,
+          verified: true,
+        }),
+      ],
+    });
+
+    const visitor = screen.getByRole('article', { name: 'Message from Ivan' });
+    expect(within(visitor).getByText('Make it **bold**')).toBeInTheDocument();
+    expect(within(visitor).getByText('unverified')).toBeInTheDocument();
+    expect(within(visitor).getByText('via canvas')).toBeInTheDocument();
+
+    const agent = screen.getByRole('article', { name: 'Message from Page agent' });
+    expect(within(agent).getByText('new layout', { selector: 'strong' })).toBeInTheDocument();
+    expect(
+      within(agent)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['shorter table', 'one column']);
+    expect(within(agent).getByRole('button', { name: 'Drew version 2' })).toBeInTheDocument();
+    expect(within(agent).queryByText('unverified')).not.toBeInTheDocument();
+  });
+
+  it('frames the canvas from its own origin, sandboxed', () => {
+    renderScreen();
+
+    const frame = screen.getByTitle('Pricing page draft — canvas');
+    expect(frame).toHaveAttribute('src', canvasUrl);
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
+  });
+
+  it('refuses to frame a canvas URL from any other origin', () => {
+    renderScreen({ canvasUrl: 'https://elsewhere.test/v/2/x/index.html' });
+
+    expect(screen.queryByTitle('Pricing page draft — canvas')).not.toBeInTheDocument();
+  });
+
+  it('says nothing is drawn yet when the page has no version', () => {
+    renderScreen({ page: buildPage({ latestVersion: 0 }), versions: [], canvasVersion: null, canvasUrl: null });
+
+    expect(screen.getByText('Nothing drawn yet — the first message starts the agent')).toBeInTheDocument();
+    expect(screen.getByText('No messages yet')).toBeInTheDocument();
+  });
+
+  it('posts a member message with the canvas version they are looking at', async () => {
+    renderScreen();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Add a FAQ');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      { text: 'Add a FAQ', canvas_version: 2 },
+      expect.objectContaining({ preserveScroll: true }),
+    );
+  });
+
+  it('closes the composer with a hint while chat is off', () => {
+    renderScreen({ page: buildPage({ chatEnabled: false, chatStatus: 'none' }) });
+
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled();
+    expect(screen.getByText('Chat is off on this page. A project admin turns it on in Settings.')).toBeInTheDocument();
+  });
+
+  it('gives a viewer no composer and no page actions', () => {
+    renderScreen({ projectPermissions: { canExecute: false, canManage: false } });
+
+    expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy link with password' })).not.toBeInTheDocument();
+  });
+
+  it('suspends a running page agent and wakes a suspended one', async () => {
+    const { unmount } = renderScreen({ page: buildPage({ chatStatus: 'ready' }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+    expect(router.post).toHaveBeenCalledWith('/company/projects/7/pages/31/suspend', {}, expect.anything());
+    unmount();
+
+    renderScreen({ page: buildPage({ chatStatus: 'suspended' }) });
+    expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Wake' }));
+    expect(router.post).toHaveBeenCalledWith('/company/projects/7/pages/31/wake', {}, expect.anything());
+  });
+
+  it('shows an earlier version through the version picker', async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Version' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Version 1' }));
+
+    expect(router.get).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { v: 1 },
+      expect.objectContaining({ preserveState: true }),
+    );
+  });
+
+  it('copies the link with the password, fetched on demand', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = answerFetch({
+      'POST /company/projects/7/pages/31/password': {
+        password: 'p4ssw0rd-long-enough',
+        link: 'https://abc123def456.pages.test/#key=p4ssw0rd-long-enough',
+      },
+    });
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Copy link with password' }));
+
+    expect(await screen.findByText('Link with password copied')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe('https://abc123def456.pages.test/#key=p4ssw0rd-long-enough');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/password',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('lists what visitors can reach in the settings', async () => {
+    renderScreen({
+      reach: {
+        tools: ['github_pr'],
+        skills: [],
+        mcpServers: ['Knowledge base'],
+        repositories: ['acme/site'],
+        configItems: [],
+        assets: [],
+        pages: [],
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const reach = await screen.findByRole('region', { name: 'What visitors can reach' });
+
+    expect(
+      within(reach).getByText(
+        'Everyone with the password can get anything these can read, and can make the agent use anything that writes.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(reach).getByText((_, element) => element?.textContent === 'Connectors: Knowledge base'),
+    ).toBeInTheDocument();
+    expect(within(reach).queryByText('Skills:')).not.toBeInTheDocument();
+  });
+
+  it('shows the password in the settings only when asked', async () => {
+    answerFetch({
+      'POST /company/projects/7/pages/31/password': {
+        password: 'p4ssw0rd-long-enough',
+        link: 'https://abc123def456.pages.test/#key=p4ssw0rd-long-enough',
+      },
+    });
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    expect(within(section).queryByDisplayValue('p4ssw0rd-long-enough')).not.toBeInTheDocument();
+
+    await userEvent.click(within(section).getByRole('button', { name: 'Show password' }));
+
+    expect(await within(section).findByDisplayValue('p4ssw0rd-long-enough')).toBeInTheDocument();
+  });
+
+  it('shows the open review’s feedback grouped by label', async () => {
+    renderScreen({
+      openReview: {
+        ...buildPageReview({ submissionsCount: 1 }),
+        submissions: [
+          buildPageReviewSubmission({
+            reviewerName: 'Visitor Bob',
+            verified: false,
+            verdict: 'needs_changes',
+            notes: [
+              { label: 'change', text: 'Bigger price', anchor: { quote: '$49' } },
+              { label: 'like', text: '', anchor: { flowId: 'hero' } },
+            ],
+          }),
+        ],
+      },
+    });
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Review (1)' }));
+    const feedback = screen.getByRole('listitem', { name: 'Feedback from Visitor Bob' });
+
+    expect(within(feedback).getByText('unverified')).toBeInTheDocument();
+    expect(within(feedback).getByText('Needs changes')).toBeInTheDocument();
+    expect(within(feedback).getByText('Change (1)')).toBeInTheDocument();
+    expect(within(feedback).getByText('Keep (1)')).toBeInTheDocument();
+    expect(within(feedback).getByText('Bigger price')).toBeInTheDocument();
+  });
+});

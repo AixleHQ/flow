@@ -2,6 +2,25 @@ import { formatElapsedTime } from 'shared/lib/formatElapsedTime';
 
 import type { Gate, Task } from './types';
 
+// A review gate waits for a member's verdict on a page (docs/design/interactive-pages.md §6.9), not
+// for CI: it has no TTL and no CI state, so the CI panel and the CI chip leave it out.
+export function isReviewGate(gate: Gate): boolean {
+  return gate.gateType === 'review';
+}
+
+// The page a review gate is waiting on, by its Flow id.
+export function reviewGatePageId(gate: Gate): number | null {
+  const pageId = gate.metadata.pageId;
+  return typeof pageId === 'number' ? pageId : null;
+}
+
+// What a card says while its task waits for a review: null when it does not.
+export function reviewGateSummary(task: Task): { label: string; tooltip: string } | null {
+  const gate = (task.pendingGates ?? []).find(isReviewGate);
+  if (!gate) return null;
+  return { label: 'Review', tooltip: `Waiting for a member's verdict — ${formatElapsedTime(gate.createdAt)}` };
+}
+
 // What a gate's CI state is, tolerating a payload that predates ciStatus: a gate the server did not
 // classify is pending unless it says otherwise.
 export function gateCiStatus(gate: Gate): string {

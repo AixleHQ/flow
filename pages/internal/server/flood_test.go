@@ -1,0 +1,63 @@
+package server
+
+import (
+	"net/http"
+	"testing"
+
+	"github.com/aixlehq/aixle-pages/internal/ratelimit"
+)
+
+func TestTheFloodGuard(t *testing.T) {
+	h := newHarness(t)
+	limiter := ratelimit.New(h.rdb, 3)
+	limiter.Now = h.clock
+	h.s.opt.Limiter = limiter
+	h.advance(-h.clock().Sub(h.clock().Truncate(60e9))) // the start of a window
+
+	from := func(remote, path string, headers map[string]string) int {
+		return h.do(req{url: shellURL + path, remote: remote, headers: headers}).Code
+	}
+	for i := range 3 {
+		if code := from("198.51.100.1:1000", "/_flow/static/shell.css", nil); code != http.StatusOK {
+			t.Fatalf("request %d: %d", i+1, code)
+		}
+	}
+	rec := h.do(req{url: shellURL + "/_flow/state", remote: "198.51.100.1:2000", headers: map[string]string{"X-Flow-Page": "1"}})
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "60" {
+		t.Fatalf("the fourth: %d Retry-After=%q", rec.Code, rec.Header().Get("Retry-After"))
+	}
+	if code := from("198.51.100.1:1000", "/", nil); code != http.StatusTooManyRequests {
+		t.Fatalf("the page itself: %d", code)
+	}
+	if code := from("198.51.100.2:1000", "/_flow/static/shell.css", nil); code != http.StatusOK {
+		t.Fatalf("another address: %d", code)
+	}
+	// The canvas is not counted: a signed URL is its own guard.
+	if code := h.do(req{url: canvasURL + "/_flow/canvas.js", remote: "198.51.100.1:1000"}).Code; code != http.StatusOK {
+		t.Fatalf("the canvas: %d", code)
+	}
+
+	// Behind a proxy the address is the first X-Forwarded-For hop, and only then.
+	xff := map[string]string{"X-Forwarded-For": "203.0.113.7, 10.0.0.1"}
+	if code := from("10.0.0.1:1", "/_flow/static/shell.css", xff); code != http.StatusOK {
+		t.Fatalf("an untrusted XFF still counted as 10.0.0.1's first: %d", code)
+	}
+	h.s.opt.TrustProxy = true
+	for range 3 {
+		from("10.0.0.2:1", "/_flow/static/shell.css", xff)
+	}
+	if code := from("10.0.0.3:1", "/_flow/static/shell.css", xff); code != http.StatusTooManyRequests {
+		t.Fatalf("the first hop is not the client: %d", code)
+	}
+	if code := from("10.0.0.3:1", "/_flow/static/shell.css", map[string]string{"X-Forwarded-For": "not an address"}); code != http.StatusOK {
+		t.Fatalf("a malformed XFF: %d", code)
+	}
+}
+
+func TestTheFloodGuardLetsRequestsThroughWithoutRedis(t *testing.T) {
+	h := newHarness(t)
+	h.mr.Close()
+	if code := h.do(req{url: shellURL + "/_flow/static/shell.css"}).Code; code != http.StatusOK {
+		t.Fatalf("%d", code)
+	}
+}

@@ -183,6 +183,10 @@ class SessionContextService
     measure_step("repositories") { inject_repositories }
     context_log.record(:repositories, session.repositories.pluck(:full_name))
 
+    # Step 6b: Pages given to the session, and a page agent's own page
+    page_ids = measure_step("pages") { Pages::Workspace.new(self).inject! }
+    context_log.record(:pages, page_ids)
+
     # Step 7: BMAD Method (install after repos, before context file)
     if SessionConfigResolver.new(session).resolve_bmad_enabled
       measure_step("bmad_method") do

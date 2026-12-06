@@ -15,6 +15,12 @@ governance, community health — carry none.
 
 ### Added
 
+- **Pages**: agents publish pages that run JavaScript, each at its own address on the pages domain behind a password. A step makes one with `page_create` and publishes new versions with `page_publish`; the project's **Pages** section lists them, and a page's screen shows its versions, its link and password, and who can reach what. Pages expire after 30 days unless renewed. Off until an operator sets `PAGES_DOMAIN` and runs the `pages` service, then turned on per company and per project under **Interactive pages** in Settings.
+- **Pages**: a page can have a chat. Visitors write on the page and a page agent answers and redraws it; it takes its tools, skills and access from a workflow step you pick, runs only while the page is used, and is suspended when idle. A person turns the chat on from the page's screen; a step given the `page_chat_enable` tool turns it on itself and the page's owner is told. Chat runs on Claude Code steps.
+- **Reviews**: a step opens a review of a page with `request_review`. Anyone the page is shared with marks places on it (an element, a selection, a diagram node) as keep, change, question or remove, adds a note and gives a verdict, on the page, from the project's **Reviews** screen, or through the personal MCP (`list_my_reviews`, `list_project_reviews`, `submit_review`). An interactive session gets the feedback as it comes and its person closes the review with `/review-complete`; an automatic step leaves its task waiting on a review gate until a member's verdict closes the review and fires the column's workflow again.
+- **Workflows**: a workflow and a step can take pages as inputs, to read or to edit (the builder's **Pages to read** and **Pages to edit**, `page_ids` / `edit_page_ids` and `base_page_ids` / `base_edit_page_ids` over the API and MCP, the new `list_pages` MCP tool); a new session picks them in its form. A step that needs a person records who completed it on the task.
+- **Tasks**: a task shows the pages made for it beside its assets, and a card waiting on a review shows **Review**.
+
 - **Admin**: a feature flag declared `scope: project` takes overrides per project, beside the overrides per company. A super admin sets, audits and removes them on `/admin/feature_flags`. A project's override wins over its company's, on or off. Client flags answer for the current project on project pages, and "Turn off everywhere" removes the project overrides too. No shipped flag is project-scoped yet.
 
 ### Fixed

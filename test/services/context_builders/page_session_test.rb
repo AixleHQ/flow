@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
+  setup do
+    @owner = create(:user, :with_company)
+    @project = create(:project, company: @owner.companies.first, owner: @owner)
+    board = create(:board, project: @project)
+    @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    @step = create(:step, workflow: create(:workflow, scope: @project), name: "Quote", instructions: "Answer pricing questions.")
+    @page = create(:page, project: @project, title: "Pricing", brief: "For prospects", setup_step: @step, chat_enabled: true)
+    @session = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
+                                                         metadata: { "page_id" => @page.id })
+  end
+
+  def sections = ContextBuilders::PageSession.new(@session).build.index_by(&:tag)
+
+  test "applies only to a page's agent" do
+    assert ContextBuilders::PageSession.new(@session).applicable?
+    assert_not ContextBuilders::PageSession.new(create(:terminal_session, :agent_session, user: @owner, project: @project)).applicable?
+  end
+
+  test "tells the agent its loop, then its step's instructions and the page's brief" do
+    built = sections
+
+    assert_includes built["page_agent_role"].content, %(You are the agent of the page "Pricing")
+    assert_includes built["page_agent_role"].content, "/workspace/pages/#{@page.public_id}/messages/"
+    assert_includes built["page_step_instructions"].content, "Answer pricing questions."
+    assert_includes built["page_brief"].content, "For prospects"
+    assert_not built.key?("page_task_access")
+  end
+
+  test "names the one task the agent may read, and whether it may comment" do
+    @page.update!(board_task: @task, task_access: "comment")
+
+    content = sections["page_task_access"].content
+
+    assert_includes content, "task ##{@task.number}"
+    assert_includes content, "board_add_comment"
+  end
+end

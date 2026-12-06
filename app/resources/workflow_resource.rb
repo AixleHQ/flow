@@ -91,6 +91,16 @@ class WorkflowResource < ApplicationResource
   end
 
   typelize "number[]"
+  attribute :base_page_ids do |workflow|
+    workflow.base_page_ids
+  end
+
+  typelize "number[]"
+  attribute :base_edit_page_ids do |workflow|
+    workflow.base_edit_page_ids
+  end
+
+  typelize "number[]"
   attribute :base_integration_ids do |workflow|
     workflow.base_integration_ids
   end

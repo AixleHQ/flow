@@ -107,6 +107,11 @@ class RecentActivityService
     when "human_help_requested"  then "Human help requested for \"#{task_title}\""
     when "gate_reconciled"       then "CI gate reconciled for \"#{task_title}\""
     when "gate_stale"            then "CI gate went stale for \"#{task_title}\""
+    when "review_requested"      then "Review opened for \"#{task_title}\""
+    when "review_submitted"      then "Review feedback on \"#{task_title}\""
+    when "review_completed"      then "Review closed for \"#{task_title}\""
+    when "page_chat_enabled"     then "Page chat turned on for \"#{task_title}\""
+    when "step_completed_by_person" then "Step completed by a person on \"#{task_title}\""
     else                              "Activity on \"#{task_title}\""
     end
 

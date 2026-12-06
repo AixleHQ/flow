@@ -94,5 +94,7 @@ export interface SharedProps {
    */
   features?: Partial<Features>;
   marketplace?: SharedMarketplace | null;
+  /** A project page's Pages and Reviews entries: shown while pages are on, with the open reviews. */
+  projectPages?: { available: boolean; openReviews: number };
   [key: string]: unknown;
 }

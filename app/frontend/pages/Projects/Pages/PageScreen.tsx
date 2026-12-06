@@ -1,0 +1,327 @@
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Anchor, Badge, Button, Group, Select, Stack, Tabs, Text } from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import {
+  IconBrowser,
+  IconChevronLeft,
+  IconCopy,
+  IconPlayerPause,
+  IconPlayerPlay,
+  IconSettings,
+} from '@tabler/icons-react';
+import { useEffect, useRef, useState } from 'react';
+
+import type { Page, PageMessage, PageReview, PageReviewSubmission, PageVersion, Project } from '@/types/generated';
+
+import { notifyApiFailure } from 'shared/lib/apiFetch';
+import { frameableCanvasUrl } from 'shared/lib/canvasFrame';
+import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
+import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
+import { ReviewSubmissionList } from 'shared/resources/reviews/ReviewSubmissionList';
+import {
+  companyProjectPagePath,
+  companyProjectPagesPath,
+  companyProjectReviewPath,
+  messagesCompanyProjectPagePath,
+  suspendCompanyProjectPagePath,
+  wakeCompanyProjectPagePath,
+} from 'shared/routes';
+import type { SharedProps } from 'shared/ui';
+import { EmptyState } from 'shared/ui/EmptyState';
+import { StatusBadge } from 'shared/ui/StatusBadge';
+
+import { persistentProjectLayoutNoPadding, setPageLayout } from '../ProjectLayout';
+
+import { chatTextFromCanvas } from './canvasChat';
+import { PageChat } from './PageChat';
+import { requestPagePassword } from './pagePassword';
+import classes from './PageScreen.module.css';
+import { type PageReach, PageSettingsDrawer } from './PageSettingsDrawer';
+import { chatStatus, pageState, RUNNING_STATUSES, type SetupStep } from './pageStatus';
+
+type OpenReview = PageReview & { submissions: PageReviewSubmission[] };
+
+interface Props extends SharedProps {
+  project: Project;
+  page: Page;
+  messages: PageMessage[];
+  versions: PageVersion[];
+  canvasVersion: number | null;
+  canvasUrl: string | null;
+  canvasOrigin: string;
+  openReview: OpenReview | null;
+  reach: PageReach | null;
+  steps?: SetupStep[];
+  chatRuntimes: string[];
+  cableStream: string;
+}
+
+const LIVE_PROPS = ['page', 'messages', 'versions', 'open_review', 'canvas_version', 'canvas_url'];
+const visit = { preserveScroll: true, preserveState: true } as const;
+
+function ReviewPanel({ projectId, review }: { projectId: number; review: OpenReview }) {
+  return (
+    <div className={classes.reviewPanel}>
+      <Stack gap="sm">
+        <Group justify="space-between" gap="xs">
+          <Text size="sm" fw={600}>
+            Open review of version {review.pageVersion}
+          </Text>
+          <Anchor component={Link} href={companyProjectReviewPath(projectId, review.id)} size="sm">
+            Review it
+          </Anchor>
+        </Group>
+        {review.gated && review.boardTaskNumber !== null && (
+          <Badge variant="outline" color="orange" tt="none" w="fit-content">
+            Holds task #{review.boardTaskNumber}
+          </Badge>
+        )}
+        {review.note && (
+          <Text size="sm" c="dimmed" style={{ whiteSpace: 'pre-wrap' }}>
+            {review.note}
+          </Text>
+        )}
+        <ReviewSubmissionList submissions={review.submissions} />
+      </Stack>
+    </div>
+  );
+}
+
+const PageScreen = () => {
+  const {
+    project,
+    page,
+    messages,
+    versions,
+    canvasVersion,
+    canvasUrl,
+    canvasOrigin,
+    openReview,
+    reach,
+    steps,
+    chatRuntimes,
+    cableStream,
+  } = usePage<Props>().props;
+  const { canExecute, canManage } = useProjectPermissions();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [tab, setTab] = useState<string | null>('chat');
+
+  // A refresh re-signs the canvas URL; keep the frame on its address until the version changes,
+  // so a chat message does not reload the drawing under the reader.
+  const [frame, setFrame] = useState({ version: canvasVersion, url: canvasUrl });
+  if (frame.version !== canvasVersion || (frame.url === null) !== (canvasUrl === null)) {
+    setFrame({ version: canvasVersion, url: canvasUrl });
+  }
+  const frameUrl = frameableCanvasUrl(frame.url, canvasOrigin);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useInertiaCableStream(cableStream, { only: LIVE_PROPS });
+
+  // The canvas's own controls (flow.send / choose / set) write to the chat as this member, marked
+  // "via canvas" (docs/design/interactive-pages.md §6.5).
+  const chatOpen = canExecute && page.live && page.chatEnabled;
+  useEffect(() => {
+    if (!chatOpen) return;
+    const onMessage = (event: MessageEvent) => {
+      const source = iframeRef.current?.contentWindow;
+      if (!source || event.source !== source || event.origin !== canvasOrigin) return;
+      const text = chatTextFromCanvas(event.data);
+      if (!text) return;
+      router.post(
+        messagesCompanyProjectPagePath(project.id, page.id),
+        { text, canvas_version: canvasVersion, via: 'canvas' },
+        { preserveScroll: true, preserveState: true },
+      );
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [chatOpen, canvasOrigin, canvasVersion, project.id, page.id]);
+
+  const chat = chatStatus(page);
+  const state = pageState(page);
+
+  const showVersion = (n: number) =>
+    router.get(companyProjectPagePath(project.id, page.id), n === page.latestVersion ? {} : { v: n }, {
+      ...visit,
+      only: ['canvas_version', 'canvas_url'],
+    });
+
+  const copyLink = async () => {
+    setCopying(true);
+    try {
+      const { link } = await requestPagePassword(project.id, page.id);
+      await navigator.clipboard.writeText(link);
+      notifications.show({ color: 'green', message: 'Link with password copied' });
+    } catch (error) {
+      notifyApiFailure(error, 'The link could not be copied. Settings shows it.');
+    } finally {
+      setCopying(false);
+    }
+  };
+
+  const versionOptions = versions.map((v) => ({
+    value: String(v.number),
+    label: v.number === page.latestVersion ? `Version ${v.number} (latest)` : `Version ${v.number}`,
+  }));
+
+  return (
+    <>
+      <Head title={`${page.title} — ${project.name}`} />
+      <div className={classes.root}>
+        <header className={classes.header}>
+          <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+            <Button
+              component={Link}
+              href={companyProjectPagesPath(project.id)}
+              variant="subtle"
+              size="xs"
+              leftSection={<IconChevronLeft size={14} />}
+            >
+              Pages
+            </Button>
+            <Stack gap={2} style={{ minWidth: 0 }}>
+              <Group gap="xs" wrap="nowrap">
+                <Text component="h1" fw={600} size="md" truncate m={0}>
+                  {page.title}
+                </Text>
+                <StatusBadge tone={chat.tone}>{chat.label}</StatusBadge>
+                {state.label !== 'Live' && <StatusBadge tone={state.tone}>{state.label}</StatusBadge>}
+              </Group>
+              <Text size="xs" c="dimmed" truncate>
+                {page.ownerName ? `Runs as ${page.ownerName}` : 'Nobody has turned chat on yet'}
+                {page.chatEnabled && ' · holds one worker while its session runs'}
+              </Text>
+            </Stack>
+          </Group>
+          <Group gap="xs" wrap="nowrap">
+            {canExecute && RUNNING_STATUSES.includes(page.chatStatus) && (
+              <Button
+                variant="default"
+                size="xs"
+                leftSection={<IconPlayerPause size={14} />}
+                onClick={() => router.post(suspendCompanyProjectPagePath(project.id, page.id), {}, visit)}
+              >
+                Suspend
+              </Button>
+            )}
+            {canExecute && page.chatStatus === 'suspended' && (
+              <Button
+                variant="default"
+                size="xs"
+                leftSection={<IconPlayerPlay size={14} />}
+                onClick={() => router.post(wakeCompanyProjectPagePath(project.id, page.id), {}, visit)}
+              >
+                Wake
+              </Button>
+            )}
+            {canManage && (
+              <Button
+                variant="default"
+                size="xs"
+                leftSection={<IconCopy size={14} />}
+                onClick={copyLink}
+                loading={copying}
+              >
+                Copy link with password
+              </Button>
+            )}
+            <Button
+              variant="default"
+              size="xs"
+              leftSection={<IconSettings size={14} />}
+              onClick={() => setSettingsOpen(true)}
+            >
+              Settings
+            </Button>
+          </Group>
+        </header>
+
+        <div className={classes.body}>
+          <aside className={classes.side} aria-label="Chat">
+            <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
+              <Tabs.List>
+                <Tabs.Tab value="chat">Chat</Tabs.Tab>
+                {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
+              </Tabs.List>
+              <Tabs.Panel value="chat">
+                <PageChat
+                  projectId={project.id}
+                  page={page}
+                  messages={messages}
+                  canvasVersion={canvasVersion}
+                  canWrite={canExecute}
+                  onShowVersion={showVersion}
+                />
+              </Tabs.Panel>
+              {openReview && (
+                <Tabs.Panel value="review">
+                  <ReviewPanel projectId={project.id} review={openReview} />
+                </Tabs.Panel>
+              )}
+            </Tabs>
+          </aside>
+
+          <section className={classes.canvas} aria-label="Canvas">
+            <div className={classes.canvasBar}>
+              <Text size="xs" c="dimmed">
+                {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
+              </Text>
+              {versions.length > 0 && (
+                <Select
+                  aria-label="Version"
+                  size="xs"
+                  w={180}
+                  data={versionOptions}
+                  value={canvasVersion ? String(canvasVersion) : null}
+                  onChange={(value) => value && showVersion(Number(value))}
+                  allowDeselect={false}
+                />
+              )}
+            </div>
+            {frameUrl ? (
+              <iframe
+                ref={iframeRef}
+                src={frameUrl}
+                title={`${page.title} — canvas`}
+                sandbox="allow-scripts allow-same-origin"
+                className={classes.frame}
+              />
+            ) : (
+              <div className={classes.empty}>
+                <EmptyState
+                  icon={<IconBrowser size={22} />}
+                  title={
+                    page.chatEnabled
+                      ? 'Nothing drawn yet — the first message starts the agent'
+                      : 'Nothing published yet'
+                  }
+                  description={
+                    page.chatEnabled
+                      ? 'The agent draws the first version when it answers.'
+                      : 'A step publishes a version with page_publish, or turn chat on and ask the agent to draw one.'
+                  }
+                />
+              </div>
+            )}
+          </section>
+        </div>
+
+        <PageSettingsDrawer
+          opened={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          projectId={project.id}
+          page={page}
+          steps={steps ?? []}
+          reach={reach}
+          chatRuntimes={chatRuntimes}
+          canManage={canManage}
+        />
+      </div>
+    </>
+  );
+};
+
+setPageLayout(PageScreen, persistentProjectLayoutNoPadding);
+
+export default PageScreen;

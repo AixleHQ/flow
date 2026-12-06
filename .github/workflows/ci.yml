@@ -188,7 +188,7 @@ jobs:
   checks:
     name: Checks
     if: ${{ !cancelled() }}
-    needs: [ lint, system, rails, vitest, coverage, secret-scan, runner, runner-relay ]
+    needs: [ lint, system, rails, vitest, coverage, secret-scan, runner, runner-relay, pages ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -386,6 +386,48 @@ jobs:
 
       - name: Build
         run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/aixle-runner-relay" ./cmd/aixle-runner-relay
+
+  pages:
+    name: pages (Go)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pages
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # The version pinned in go.mod's `go` line.
+          go-version-file: pages/go.mod
+          cache: false
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt would reformat these files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      # go.mod and go.sum must be what `go mod tidy` would write: the Docker build
+      # downloads exactly what go.sum lists.
+      - name: go mod tidy
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+      - name: go test
+        run: go test -race ./...
+
+      - name: Build
+        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$RUNNER_TEMP/aixle-pages" ./cmd/aixle-pages
 
   secret-scan:
     name: Secret Scan

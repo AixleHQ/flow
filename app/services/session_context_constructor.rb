@@ -4,6 +4,7 @@ class SessionContextConstructor
   BUILDERS = [
     ContextBuilders::CriticalRules,
     ContextBuilders::AixleBuilder,
+    ContextBuilders::PageSession,
     ContextBuilders::AgentRole,
     ContextBuilders::SessionInfo,
     ContextBuilders::Workspace,
@@ -15,6 +16,7 @@ class SessionContextConstructor
     ContextBuilders::BoardContext,
     ContextBuilders::Tools,
     ContextBuilders::Resources,
+    ContextBuilders::Pages,
     ContextBuilders::Integrations,
     ContextBuilders::AvailableTrackers,
     ContextBuilders::ConfigItems,

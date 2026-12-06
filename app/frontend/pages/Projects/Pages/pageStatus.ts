@@ -1,0 +1,47 @@
+import type { Page } from '@/types/generated';
+
+import type { StatusTone } from 'shared/ui/StatusBadge';
+
+export interface SetupStep {
+  id: number;
+  name: string;
+  workflowName: string;
+  workflowId: number;
+}
+
+const CHAT_STATUS: Record<Page['chatStatus'], { label: string; tone: StatusTone }> = {
+  none: { label: 'Not started', tone: 'neutral' },
+  starting: { label: 'Starting', tone: 'running' },
+  ready: { label: 'Ready', tone: 'success' },
+  working: { label: 'Working', tone: 'running' },
+  suspended: { label: 'Suspended', tone: 'warning' },
+  waking: { label: 'Waking up', tone: 'running' },
+  paused: { label: 'Paused', tone: 'warning' },
+};
+
+export function chatStatus(page: Page): { label: string; tone: StatusTone } {
+  if (page.chatStatus === 'paused') return CHAT_STATUS.paused;
+  if (!page.chatEnabled) return { label: 'Chat off', tone: 'neutral' };
+  const status = CHAT_STATUS[page.chatStatus] ?? CHAT_STATUS.none;
+  return page.waiting > 0 ? { ...status, label: `${status.label} · ${page.waiting} waiting` } : status;
+}
+
+export function pageState(page: Page, now: Date = new Date()): { label: string; tone: StatusTone } {
+  if (page.takenDownAt) return { label: 'Taken down', tone: 'danger' };
+  if (page.state === 'off') return { label: 'Disabled', tone: 'neutral' };
+  if (new Date(page.expiresAt).getTime() <= now.getTime()) return { label: 'Expired', tone: 'neutral' };
+  if (page.state === 'paused') return { label: 'Paused', tone: 'warning' };
+  return { label: 'Live', tone: 'success' };
+}
+
+export const RUNNING_STATUSES: Page['chatStatus'][] = ['starting', 'ready', 'working'];
+
+export function stepOptions(steps: SetupStep[]) {
+  const groups = new Map<number, { group: string; items: { value: string; label: string }[] }>();
+  for (const step of steps) {
+    const entry = groups.get(step.workflowId) ?? { group: step.workflowName, items: [] };
+    entry.items.push({ value: String(step.id), label: step.name });
+    groups.set(step.workflowId, entry);
+  }
+  return [...groups.values()];
+}

@@ -1,0 +1,228 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+	"net/http/httputil"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/aixlehq/aixle-pages/internal/rails"
+)
+
+type appTargetResult struct {
+	target rails.AppTarget
+	err    error
+}
+
+// serveApp answers a page's live app origin (§6.5): the entry link, which trades a
+// short signed token from the shell for this origin's own cookie, and a reverse proxy,
+// WebSockets included, to the port the app names for the page's running session.
+func (s *Server) serveApp(w http.ResponseWriter, r *http.Request, id string) {
+	if token, ok := strings.CutPrefix(r.URL.Path, "/_flow/enter/"); ok {
+		s.enterApp(w, r, id, token)
+		return
+	}
+	if !s.hasAppCookie(r, id) {
+		w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
+		s.message(w, http.StatusForbidden, "Open this app from its page", "The app opens in the App tab of the page it belongs to.")
+		return
+	}
+	page, err := s.opt.Pages.Get(r.Context(), id, rails.PageTTL)
+	if err != nil {
+		w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
+		s.pageErrorHTML(w, id, err)
+		return
+	}
+	if !page.App {
+		w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
+		s.message(w, http.StatusNotFound, "This page has no app", "There is no app to show here.")
+		return
+	}
+	target, err := s.appTarget(r, id)
+	if err != nil {
+		w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
+		switch {
+		case rails.Status(err) == http.StatusConflict:
+			s.message(w, http.StatusConflict, "The session is asleep", "Open the page and press Wake.")
+		case errors.Is(err, rails.ErrNotFound):
+			s.message(w, http.StatusNotFound, "This page has no app", "There is no app to show here.")
+		case errors.Is(err, rails.ErrGone):
+			s.message(w, http.StatusGone, "This page is no longer available", "It was turned off, expired or taken down.")
+		default:
+			s.upstreamFailed(id, "app_target", err)
+			s.message(w, http.StatusBadGateway, "Flow is not answering", "Try again in a moment.")
+		}
+		return
+	}
+	s.proxy(w, r, id, target)
+}
+
+func (s *Server) enterApp(w http.ResponseWriter, r *http.Request, id, token string) {
+	w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		plain(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	if s.opt.Signer.VerifyAppEntry(id, token) != nil {
+		s.message(w, http.StatusForbidden, "This link has expired", "Open the app again from its page.")
+		return
+	}
+	cookie := &http.Cookie{
+		Name:     s.appCookieName(),
+		Value:    s.opt.Signer.AppCookie(id, s.now().Add(AppCookieLifetime)),
+		Path:     "/",
+		MaxAge:   int(AppCookieLifetime / time.Second),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+	}
+	if !s.opt.Insecure {
+		// The app origin is always framed by the page's shell, another site once the
+		// pages domain is on the Public Suffix List: a Lax cookie would not be sent in
+		// the frame, and a plain third-party cookie is blocked by more and more browsers.
+		// A partitioned one is kept for the shell's site alone.
+		cookie.Secure = true
+		cookie.SameSite = http.SameSiteNoneMode
+		cookie.Partitioned = true
+	}
+	http.SetCookie(w, cookie)
+	w.Header().Set("Cache-Control", "no-store")
+	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+func (s *Server) hasAppCookie(r *http.Request, id string) bool {
+	for _, c := range r.Cookies() {
+		if c.Name == s.appCookieName() && s.opt.Signer.VerifyAppCookie(id, c.Value) == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// appTarget asks the app where the page's app answers, reusing an answer for a few
+// seconds: an app's page loads many files.
+func (s *Server) appTarget(r *http.Request, id string) (rails.AppTarget, error) {
+	if res, ok := s.appTargets.get(id); ok {
+		return res.target, res.err
+	}
+	target, err := s.opt.Rails.AppTarget(r.Context(), id)
+	if err == nil || rails.Status(err) != 0 || errors.Is(err, rails.ErrNotFound) || errors.Is(err, rails.ErrGone) {
+		s.appTargets.put(id, appTargetResult{target: target, err: err})
+	}
+	return target, err
+}
+
+func (s *Server) proxy(w http.ResponseWriter, r *http.Request, id string, t rails.AppTarget) {
+	upstream, err := url.Parse(t.URL)
+	if err != nil {
+		s.message(w, http.StatusBadGateway, "The app is not answering", "Try again in a moment.")
+		return
+	}
+	rp := &httputil.ReverseProxy{
+		Rewrite: func(pr *httputil.ProxyRequest) {
+			pr.SetURL(upstream)
+			stripCookies(pr.Out.Header, s.appCookieName())
+			for k, v := range t.Headers {
+				if strings.EqualFold(k, "Host") {
+					pr.Out.Host = v
+					continue
+				}
+				pr.Out.Header.Set(k, v)
+			}
+		},
+		Transport: s.transport,
+		ModifyResponse: func(resp *http.Response) error {
+			h := resp.Header
+			// The service's own headers are already on the response; the app's copies
+			// would send them twice.
+			for k := range baseHeaders {
+				h.Del(k)
+			}
+			h.Del("X-Frame-Options")
+			h.Del("Cross-Origin-Opener-Policy")
+			var policies []string
+			for _, v := range h.Values("Content-Security-Policy") {
+				if p := withoutFrameAncestors(v); p != "" {
+					policies = append(policies, p)
+				}
+			}
+			h.Del("Content-Security-Policy")
+			for _, p := range policies {
+				h.Add("Content-Security-Policy", p)
+			}
+			h.Add("Content-Security-Policy", "frame-ancestors "+s.framedAncestors(id))
+			dropSetCookies(h, s.appCookieName())
+			return nil
+		},
+		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			s.appTargets.del(id)
+			s.log.Warn("the live app did not answer", "page", id, "error", err.Error())
+			w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
+			s.message(w, http.StatusBadGateway, "The app is not answering", "It may be starting. Try again in a moment.")
+		},
+	}
+	rp.ServeHTTP(w, r)
+}
+
+// stripCookies takes the cookies named name out of the Cookie headers: the app cookie
+// is the service's, never the proxied app's.
+func stripCookies(h http.Header, name string) {
+	lines := h.Values("Cookie")
+	if len(lines) == 0 {
+		return
+	}
+	var kept []string
+	for _, line := range lines {
+		for _, part := range strings.Split(line, ";") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			n, _, _ := strings.Cut(part, "=")
+			if strings.TrimSpace(n) == name {
+				continue
+			}
+			kept = append(kept, part)
+		}
+	}
+	h.Del("Cookie")
+	if len(kept) > 0 {
+		h.Set("Cookie", strings.Join(kept, "; "))
+	}
+}
+
+// dropSetCookies removes Set-Cookie headers of the app that would replace the
+// service's cookie.
+func dropSetCookies(h http.Header, name string) {
+	lines := h.Values("Set-Cookie")
+	if len(lines) == 0 {
+		return
+	}
+	h.Del("Set-Cookie")
+	for _, line := range lines {
+		n, _, _ := strings.Cut(line, "=")
+		if strings.TrimSpace(n) != name {
+			h.Add("Set-Cookie", line)
+		}
+	}
+}
+
+// withoutFrameAncestors drops the frame-ancestors directive of a policy: the app's own
+// would keep the page from framing it, and policies only add up.
+func withoutFrameAncestors(policy string) string {
+	var kept []string
+	for _, d := range strings.Split(policy, ";") {
+		d = strings.TrimSpace(d)
+		if d == "" {
+			continue
+		}
+		name, _, _ := strings.Cut(d, " ")
+		if strings.EqualFold(name, "frame-ancestors") {
+			continue
+		}
+		kept = append(kept, d)
+	}
+	return strings.Join(kept, "; ")
+}

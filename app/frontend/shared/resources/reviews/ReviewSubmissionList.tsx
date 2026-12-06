@@ -1,0 +1,121 @@
+import { Badge, Group, Paper, Stack, Text } from '@mantine/core';
+
+import type { PageReviewSubmission } from '@/types/generated';
+
+import { formatDateTimeShort } from 'shared/lib/formatDate';
+import { StatusBadge } from 'shared/ui/StatusBadge';
+
+import { NOTE_LABEL_ORDER, NOTE_LABELS, SUBMISSION_VERDICTS } from './reviewNotes';
+
+type SubmittedNote = PageReviewSubmission['notes'][number];
+
+const anchorText = (anchor: SubmittedNote['anchor']) => {
+  if (!anchor) return null;
+  if (anchor.quote) return `“${anchor.quote}”`;
+  return anchor.flowId ?? anchor.selector ?? null;
+};
+
+function GroupedNotes({ notes }: { notes: SubmittedNote[] }) {
+  return (
+    <Stack gap="xs">
+      {NOTE_LABEL_ORDER.map((label) => {
+        const items = notes.filter((note) => note.label === label);
+        if (items.length === 0) return null;
+        return (
+          <Stack key={label} gap={4}>
+            <Text size="xs" fw={600} c="var(--app-text-secondary)">
+              {NOTE_LABELS[label].group} ({items.length})
+            </Text>
+            <Stack gap={4} component="ul" m={0} p={0} style={{ listStyle: 'none' }}>
+              {items.map((note, index) => {
+                const place = anchorText(note.anchor);
+                return (
+                  <Text
+                    key={index}
+                    component="li"
+                    size="sm"
+                    style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                  >
+                    {place && (
+                      <Text span size="xs" c="dimmed">
+                        {place}
+                        {note.text ? ' — ' : ''}
+                      </Text>
+                    )}
+                    {note.text}
+                  </Text>
+                );
+              })}
+            </Stack>
+          </Stack>
+        );
+      })}
+    </Stack>
+  );
+}
+
+export function ReviewSubmissionList({
+  submissions,
+  emptyText = 'No feedback yet',
+}: {
+  submissions: PageReviewSubmission[];
+  emptyText?: string;
+}) {
+  if (submissions.length === 0) {
+    return (
+      <Text size="sm" c="dimmed">
+        {emptyText}
+      </Text>
+    );
+  }
+
+  return (
+    <Stack gap="sm" role="list" aria-label="Feedback">
+      {submissions.map((submission) => {
+        const verdict = SUBMISSION_VERDICTS[submission.verdict];
+        return (
+          <Paper
+            key={submission.id}
+            withBorder
+            radius="md"
+            p="sm"
+            role="listitem"
+            aria-label={`Feedback from ${submission.reviewerName}`}
+          >
+            <Stack gap="xs">
+              <Group justify="space-between" gap="xs" wrap="nowrap">
+                <Group gap={6} wrap="wrap" style={{ minWidth: 0 }}>
+                  <Text size="sm" fw={600}>
+                    {submission.reviewerName}
+                  </Text>
+                  {!submission.verified && (
+                    <Badge size="xs" variant="outline" color="gray" tt="none">
+                      unverified
+                    </Badge>
+                  )}
+                  {submission.via === 'mcp' && (
+                    <Text size="xs" c="dimmed">
+                      via MCP
+                    </Text>
+                  )}
+                </Group>
+                {verdict && submission.verdict !== 'none' && (
+                  <StatusBadge tone={verdict.tone}>{verdict.label}</StatusBadge>
+                )}
+              </Group>
+              <Text size="xs" c="dimmed">
+                {formatDateTimeShort(submission.createdAt)}
+              </Text>
+              {submission.note && (
+                <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                  {submission.note}
+                </Text>
+              )}
+              {submission.notes.length > 0 && <GroupedNotes notes={submission.notes} />}
+            </Stack>
+          </Paper>
+        );
+      })}
+    </Stack>
+  );
+}

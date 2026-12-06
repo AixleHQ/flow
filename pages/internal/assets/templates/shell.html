@@ -1,0 +1,84 @@
+{{define "shell.html"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/_flow/static/shell.css">
+<script src="/_flow/static/shell.js" defer></script>
+</head>
+<body class="shell" data-canvas-origin="{{.CanvasOrigin}}" data-app-origin="{{.AppOrigin}}" data-page="{{.ID}}">
+<header class="bar">
+  <div class="bar-title">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <h1 id="title">{{.Title}}</h1>
+    <span id="status" class="chip" role="status" aria-live="polite" hidden></span>
+  </div>
+  <div class="bar-controls">
+    <div class="tabs" role="tablist" aria-label="View">
+      <button type="button" role="tab" id="tab-canvas" class="tab" aria-selected="true" aria-controls="panel-canvas">Canvas</button>
+      <button type="button" role="tab" id="tab-app" class="tab" aria-selected="false" aria-controls="panel-app" hidden>App</button>
+    </div>
+    <select id="version" class="select" aria-label="Canvas version" hidden></select>
+    <button type="button" id="comment-toggle" class="btn" aria-pressed="false" hidden>Comment</button>
+    {{if .ReportHref}}<a class="report" href="{{.ReportHref}}">Report this page</a>{{end}}
+  </div>
+</header>
+<div class="layout">
+  <main class="stage">
+    <section id="panel-canvas" class="panel" role="tabpanel" aria-labelledby="tab-canvas">
+      <div id="comment-hint" class="hint" hidden>Comment mode: click an element or select text on the page.</div>
+      <iframe id="canvas" class="frame" title="Page content" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+      <p id="canvas-empty" class="empty" hidden>Nothing has been published on this page yet.</p>
+    </section>
+    <section id="panel-app" class="panel" role="tabpanel" aria-labelledby="tab-app" hidden>
+      <iframe id="app-frame" class="frame" title="Live app" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads" referrerpolicy="no-referrer" hidden></iframe>
+      <div id="app-asleep" class="empty" hidden>
+        <p id="app-asleep-text">The session behind this app is asleep.</p>
+        <button type="button" id="wake" class="btn primary">Wake</button>
+      </div>
+    </section>
+  </main>
+  <aside id="side" class="side" aria-label="Conversation and review" hidden>
+    <div id="side-tabs" class="side-tabs" role="tablist" aria-label="Panel" hidden>
+      <button type="button" role="tab" id="side-tab-review" class="tab" aria-selected="true" aria-controls="review">Review</button>
+      <button type="button" role="tab" id="side-tab-chat" class="tab" aria-selected="false" aria-controls="chat">Chat</button>
+    </div>
+    <section id="review" class="pane review" role="tabpanel" aria-labelledby="side-tab-review" hidden>
+      <h2>Review requested</h2>
+      <p id="review-request" class="review-request"></p>
+      <p class="muted small">Turn on <strong>Comment</strong>, then click or select anything on the page to add a note. Nothing is sent until you press Submit.</p>
+      <div id="review-notes" class="notes"></div>
+      <fieldset class="verdict">
+        <legend>Your verdict</legend>
+        <label><input type="radio" name="verdict" value="looks_good"> Looks good</label>
+        <label><input type="radio" name="verdict" value="needs_changes"> Needs changes</label>
+      </fieldset>
+      <label class="field"><span>General note</span><textarea id="review-note" rows="3"></textarea></label>
+      <label class="field"><span>Your name</span><input id="review-name" class="name-input" autocomplete="name" maxlength="80" placeholder="Shown as unverified"></label>
+      <p id="review-error" class="error" role="alert" hidden></p>
+      <p id="review-done" class="done" role="status" hidden></p>
+      <button type="button" id="review-submit" class="btn primary wide">Submit review</button>
+    </section>
+    <section id="chat" class="pane chat" role="tabpanel" aria-labelledby="side-tab-chat" hidden>
+      <div id="transcript" class="transcript" role="log" aria-label="Conversation"></div>
+      <p id="chat-status" class="chat-status" aria-live="polite"></p>
+      <div class="composer">
+        <label class="sr-only" for="chat-name">Your name</label>
+        <input id="chat-name" class="name-input" autocomplete="name" maxlength="80" placeholder="Your name (shown as unverified)">
+        <label class="sr-only" for="chat-text">Message</label>
+        <textarea id="chat-text" rows="3" placeholder="Write a message. Enter sends, Shift+Enter adds a line."></textarea>
+        <div class="composer-row">
+          <p id="chat-error" class="error" role="alert" hidden></p>
+          <button type="button" id="chat-send" class="btn primary">Send</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
+{{end}}

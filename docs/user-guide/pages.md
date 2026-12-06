@@ -1,0 +1,129 @@
+# Pages and reviews
+
+A **page** is something an agent made for people to look at and use: a report, a
+plan, a diagram, a small app. Flow serves each page at its own address on the
+**pages domain**, behind a password, and keeps every version an agent publishes.
+A page can have a **chat**, answered by a page agent that changes the page as
+visitors ask, and it can be opened for a **review**, where people mark places on
+it and give a verdict.
+
+The design, with the threat model behind each rule, is
+[docs/design/interactive-pages.md](../design/interactive-pages.md).
+
+---
+
+## Turning pages on
+
+Pages run JavaScript, so they are never served from the app's own domain. An
+operator runs the `pages` service on a registrable domain of its own (for
+example `aixle.page`), with a wildcard DNS record and certificate for
+`*.<domain>`, and sets on both the app and the service:
+
+| Variable | What it is |
+| --- | --- |
+| `PAGES_DOMAIN` | The pages domain. Blank means no pages at all. |
+| `PAGES_INTERNAL_TOKEN` | The bearer the service presents on its calls to the app. |
+| `PAGES_SIGNING_KEY` | The key of signed canvas URLs and access cookies. |
+
+Every variable, with its default, is in [Configuration](../reference/configuration.md). In
+development `docker compose --profile pages up -d pages` serves
+`*.pages.localhost:4006` with the app's defaults.
+
+Then a company admin turns on **Interactive pages** in the company's
+**Settings**, and a project admin in the project's **Settings**. With either
+off, no page of the project is served and no new page can be made.
+
+## How a page is made
+
+A step makes a page with the `page_create` tool and publishes new versions with
+`page_publish`: the agent writes the page's files (HTML, CSS, JavaScript,
+images; no network calls) into `/workspace/pages/<id>/content/` and publishes
+the folder. The step needs the tools attached like any other. The `flow-canvas`
+skill, which tells the agent how to lay a page out and what a page may not do,
+comes with them.
+
+A workflow and a step can also take existing pages as inputs, in the builder's
+**Pages to read** and **Pages to edit** lists (`page_ids` / `edit_page_ids`,
+`base_page_ids` / `base_edit_page_ids` over the API and MCP; `list_pages` lists
+a project's pages). A session gets each page's latest content in
+`/workspace/pages/<id>/content/`, read-only unless it may edit. Pages the run,
+or its task, made are editable without being listed. A new session picks pages
+in its form.
+
+## The Pages section
+
+**Pages** in the project's sidebar lists the project's pages. A page's screen
+shows:
+
+- the page itself, framed from its own address, with its versions;
+- its link and password. A person with the link and the password can open the
+  page; members open it here without the password. Regenerate the password to
+  shut everyone else out;
+- what the page's visitors can reach through its agent: the tools, skills,
+  connectors, repositories, secrets, files and pages of the step it takes its
+  setup from;
+- its chat, and the open review if there is one.
+
+A page expires 30 days after it was made unless someone renews it. Disabling a
+page stops serving it at once; a platform admin can take a page down.
+
+The pages made for a task are listed on the task, beside its assets.
+
+## Chat and the page agent
+
+With the chat on, a visitor writes on the page and a **page agent** answers, and
+may redraw the page as it goes. The page agent is an interactive session that
+takes its runtime, tools, skills, connectors and access from a workflow step you
+pick: give it only what anyone with the password may use. It starts on the first
+message, is suspended when the page goes quiet, and wakes on the next message.
+Chat runs on Claude Code steps.
+
+- **A person** turns the chat on from the page's screen, picking the step.
+- **A step** given the `page_chat_enable` tool turns the chat on for a page its
+  run made. The page's owner is told by email and the task's activity says so.
+  The builder warns when a workflow started by an email or a webhook gives a
+  step this tool: text from outside could ask it to open a chat and post the link.
+
+Visitors' messages reach the agent as files, never typed into its terminal, and
+the page's own instructions win over what a message asks. A page whose agent
+fails twice in a row is paused and its owner told; turning the page back on
+starts again.
+
+What a page agent may do with the page's task is the page's **Task access**:
+none, read the task, or read it and comment.
+
+## Reviews
+
+A step opens a review of a page with `request_review`. While it is open:
+
+- anyone the page is shared with marks places on it: an element, a text
+  selection or a node of a diagram, each as **Keep**, **Change**, **Question** or
+  **Remove**, with a note;
+- they give a verdict, **Looks good** or **Needs changes**, and submit. A member
+  signed in to Flow is named from their account; a visitor gives a name, shown
+  as unverified.
+
+Members review from the page, from the project's **Reviews** screen (open
+reviews, with a filter for the ones you have not reviewed, and completed ones),
+or through their personal MCP: `list_my_reviews`, `list_project_reviews` and
+`submit_review`.
+
+Where the feedback goes depends on who opened the review:
+
+- **An interactive session** gets each review's feedback as it comes, grouped by
+  label with where on the page each note points. Its person closes the review
+  in their own words, or with `/review-complete`.
+- **An automatic step** in a run made from a task puts a **review gate** on the
+  task. The card shows **Review**, and the column's workflow does not fire while
+  the gate waits. The first member's verdict closes the review and resolves the
+  gate, which fires the column's workflow again; the new run finds the feedback
+  and the verdict beside the page's content. A visitor's verdict is feedback
+  only. A review gate never goes stale; a person can clear it from the task.
+
+A closed review can be opened again from its screen.
+
+## Activity
+
+A task's activity records each review opened, each review submitted and who
+closed it, a chat turned on by a step, and, for a step that needs a person, who
+completed it.

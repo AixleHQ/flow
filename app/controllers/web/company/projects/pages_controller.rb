@@ -1,0 +1,221 @@
+# frozen_string_literal: true
+
+# Pages in Flow (docs/design/interactive-pages.md §6.6): the project's Pages section and
+# a page's screen. Members open a page here without its password: the chat goes through
+# the app with the Flow session, and only the canvas is framed, through a signed URL.
+class Web::Company::Projects::PagesController < Web::Company::Projects::ApplicationController
+  MESSAGES_SHOWN = 300
+
+  before_action :require_pages_available, only: %i[create]
+  before_action :load_page, except: %i[index create]
+
+  def index
+    pages = Page.where(project: current_project).includes(:owner, :current_session, setup_step: :workflow)
+                .order(updated_at: :desc)
+    render inertia: "Projects/Pages/PagesPage", props: {
+      pages: pages.map { |page| PageResource.new(page).to_h },
+      available: Pages::Availability.enabled_for?(current_project),
+      unavailable_reason: Pages::Availability.refusal(current_project),
+      steps: -> { setup_steps }
+    }
+  end
+
+  def show
+    version = selected_version
+    render inertia: "Projects/Pages/PageScreen", props: {
+      page: PageResource.new(@page).to_h,
+      messages: -> { transcript.map { |message| PageMessageResource.new(message).to_h } },
+      versions: -> { @page.versions.map { |v| PageVersionResource.new(v).to_h } },
+      canvas_version: version&.number,
+      canvas_url: version && Pages::Urls.canvas_url(@page, version.number),
+      canvas_origin: Pages::Urls.canvas_origin(@page),
+      open_review: -> { review_props(@page.open_review) },
+      reach: -> { reach },
+      steps: -> { setup_steps },
+      chat_runtimes: Page::CHAT_RUNTIMES,
+      cable_stream: inertia_cable_stream(@page)
+    }
+  end
+
+  def create
+    page = Page.new(project: current_project, title: params[:title].to_s.strip, brief: params[:brief].to_s.strip.presence,
+                    owner: current_user, created_by: current_user, setup_step: project_step(params[:setup_step_id]))
+    page.chat_enabled = page.setup_step.present? && ActiveModel::Type::Boolean.new.cast(params[:chat_enabled])
+    page.chat_enabled_via = "person" if page.chat_enabled
+    if page.save
+      redirect_to company_project_page_path(current_project, page), notice: "Page created"
+    else
+      redirect_to company_project_pages_path(current_project), alert: page.errors.full_messages.to_sentence
+    end
+  end
+
+  def update
+    attrs = params.permit(:title, :brief, :task_access, :app_port, :suspend_after_minutes, :state).to_h
+    attrs["app_port"] = attrs["app_port"].presence&.to_i if attrs.key?("app_port")
+    attrs["suspend_after_minutes"] = attrs["suspend_after_minutes"].presence&.to_i if attrs.key?("suspend_after_minutes")
+    attrs["setup_step"] = project_step(params[:setup_step_id]) if params.key?(:setup_step_id)
+    attrs["chat_enabled"] = false if attrs.key?("setup_step") && attrs["setup_step"].nil?
+    attrs["session_failures"] = 0 if attrs["state"] == "enabled"
+    if @page.update(attrs)
+      Pages::Agent.stop(@page) unless @page.live? && @page.chat_enabled?
+      Pages::Events.state(@page)
+      redirect_back fallback_location: page_path, notice: "Page updated"
+    else
+      redirect_back fallback_location: page_path, alert: @page.errors.full_messages.to_sentence
+    end
+  end
+
+  # Show, regenerate or set the password (§6.3). Answers JSON: the password never
+  # rides in Inertia props.
+  def password
+    case params[:op].to_s
+    when "regenerate" then @page.regenerate_password!
+    when "set"
+      value = params[:password].to_s
+      if value.length < Page::MIN_PASSWORD_LENGTH
+        return render json: { error: "At least #{Page::MIN_PASSWORD_LENGTH} characters" }, status: :unprocessable_content
+      end
+
+      @page.update!(password: value)
+    end
+    Pages::Events.state(@page) if params[:op].present?
+    render json: { password: @page.password, link: @page.link_with_password, password_version: @page.password_version }
+  end
+
+  def chat
+    if ActiveModel::Type::Boolean.new.cast(params[:enabled])
+      step = project_step(params[:setup_step_id]) || @page.setup_step
+      return redirect_back(fallback_location: page_path, alert: "Pick the step the page agent takes its setup from") unless step
+
+      runtime = Pages::AgentSetup.new(@page.tap { |page| page.assign_attributes(setup_step: step, owner: current_user) }).call.runtime
+      unless Page::CHAT_RUNTIMES.include?(runtime)
+        return redirect_back(fallback_location: page_path, alert: "Chat is available for Claude Code steps only; that step runs #{runtime}")
+      end
+
+      @page.update!(chat_enabled: true, chat_enabled_via: "person", setup_step: step, owner: current_user, session_failures: 0)
+    else
+      @page.update!(chat_enabled: false)
+      Pages::Agent.stop(@page)
+    end
+    Pages::Events.state(@page)
+    redirect_back fallback_location: page_path, notice: @page.chat_enabled? ? "Chat is on" : "Chat is off"
+  end
+
+  def suspend
+    Pages::Agent.suspend(@page)
+    redirect_back fallback_location: page_path, notice: "Suspending the page agent"
+  rescue TerminalSession::InvalidStateError => e
+    redirect_back fallback_location: page_path, alert: e.message
+  end
+
+  def wake
+    Pages::Agent.ensure_running(@page)
+    redirect_back fallback_location: page_path, notice: "Waking the page agent"
+  rescue Pages::Agent::Refused => e
+    redirect_back fallback_location: page_path, alert: e.message
+  end
+
+  def reset
+    Pages::Agent.reset(@page)
+    redirect_back fallback_location: page_path, notice: "The conversation starts over"
+  end
+
+  def renew
+    @page.update!(expires_at: Settings.pages.expiry_days.to_i.days.from_now)
+    redirect_back fallback_location: page_path, notice: "Page renewed until #{@page.expires_at.to_date.to_fs(:long)}"
+  end
+
+  # Disable: the page stops being served and its agent stops. Turning it back on is an update.
+  def destroy
+    @page.update!(state: "off")
+    Pages::Agent.stop(@page)
+    Pages::Events.state(@page)
+    redirect_to company_project_pages_path(current_project), notice: "Page disabled"
+  end
+
+  def create_message
+    return redirect_back(fallback_location: page_path, alert: "Chat is off on this page") unless @page.live? && @page.chat_enabled?
+
+    text = params[:text].to_s.strip
+    return redirect_back(fallback_location: page_path, alert: "Write a message") if text.blank?
+
+    message = @page.messages.create(n: @page.next_message_number!, role: "member", author_name: current_user.name,
+                                    user: current_user, body: text, via: params[:via] == "canvas" ? "canvas" : "flow",
+                                    state: "queued",
+                                    canvas_version: params[:canvas_version].presence&.to_i,
+                                    conversation: @page.conversation_number)
+    return redirect_back(fallback_location: page_path, alert: message.errors.full_messages.to_sentence) unless message.persisted?
+
+    Pages::Events.message(message)
+    Pages::DeliveryJob.kick("messages", @page.id)
+    redirect_back fallback_location: page_path
+  end
+
+  private
+
+  def load_page
+    @page = Page.where(project: current_project).find(params[:id])
+  end
+
+  def page_path
+    company_project_page_path(current_project, @page)
+  end
+
+  def require_pages_available
+    refusal = Pages::Availability.refusal(current_project)
+    redirect_to company_project_pages_path(current_project), alert: refusal if refusal
+  end
+
+  def selected_version
+    number = params[:v].presence&.to_i
+    (number && @page.versions.find_by(number: number)) || @page.latest
+  end
+
+  def transcript
+    @page.messages.current_conversation(@page).order(n: :desc).limit(MESSAGES_SHOWN).to_a.reverse
+  end
+
+  def project_steps
+    Step.not_deleted.joins(:workflow)
+        .merge(Workflow.active.not_drafts.for_project(current_project))
+        .includes(:workflow).order("workflows.name", :position)
+  end
+
+  def project_step(id)
+    return nil if id.blank?
+
+    project_steps.find_by(id: id)
+  end
+
+  def setup_steps
+    project_steps.map { |step| { id: step.id, name: step.name, workflow_name: step.workflow.name, workflow_id: step.workflow_id } }
+  end
+
+  def review_props(review)
+    return nil unless review
+
+    PageReviewResource.new(review).to_h.merge(
+      submissions: review.submissions.map { |submission| PageReviewSubmissionResource.new(submission).to_h }
+    )
+  end
+
+  # What visitors can reach (§6.5): everything the page agent can read and write, worked
+  # out from the setup step now. A statement, not a form.
+  def reach
+    return nil unless @page.setup_step && @page.owner
+
+    setup = Pages::AgentSetup.for(@page).params
+    {
+      tools: Tool.where(id: setup[:tool_ids]).order(:name).pluck(:name),
+      skills: Skill.where(id: setup[:skill_ids]).order(:name).pluck(:name),
+      mcp_servers: MCPServer.where(id: setup[:mcp_server_ids]).order(:name).pluck(:name),
+      repositories: Repository.where(id: setup[:repository_ids]).order(:full_name).pluck(:full_name),
+      config_items: ConfigItem.where(id: setup[:config_item_ids]).order(:name).pluck(:name),
+      assets: Asset.where(id: setup[:input_asset_ids]).order(:name).pluck(:name),
+      pages: Page.where(id: setup[:page_inputs].keys).order(:title).pluck(:title)
+    }
+  rescue StandardError => e
+    Rails.logger.warn("[PagesController] reach for page=#{@page.id} failed: #{e.message}")
+    nil
+  end
+end

@@ -160,6 +160,18 @@
   overflow: hidden;
 }
 
+.navItemCount {
+  flex-shrink: 0;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  background: var(--app-bg-subtle, rgba(127, 127, 127, 0.15));
+  color: var(--app-text-secondary, inherit);
+}
+
 /* Collapsed nav items */
 
 .navOverviewCollapsed {

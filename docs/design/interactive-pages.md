@@ -1,7 +1,8 @@
 # Pages: interactive pages, chat and the page agent
 
-**Status:** Proposal, 2026-12-04. Not built. Written from client feedback (a "Use Case
-Navigator" POC), the wish to host review UIs such as Plannotator and Martian
+**Status:** Built 2026-12-05 (#1009), all four phases of §9 in one change; §15
+says where the build departs from this proposal. Proposal of 2026-12-04, written
+from client feedback (a "Use Case Navigator" POC), the wish to host review UIs such as Plannotator and Martian
 Explainer inside Flow, and design sessions with an agent that draws while you
 talk. The direction was walked through with the product owner on 2026-12-04;
 §14 records each decision, §12 what is still open.
@@ -1253,3 +1254,59 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Pages as an input; the page agent | Sessions gain one thing: pages as an input next to repositories and assets, with read or edit access, and page tools. Workflows get no setting about answering pages. The page agent takes its agent, instructions, skills, tools, connectors, repositories (writable ones too), config items and assets from a workflow step the page refers to, by default its author step, read at every session start; Flow's page context frames the instructions. Leaving the step's instructions out was proposed and dropped the same day: the workflow is where a team prepares its agent. The page keeps only its password, chat switch, brief, access to the run's task, live app port and lifetime. A page agent never resumes the author step's conversation (§6.5). |
 | 2026-12-04 | Responsibility | The page's owner answers for their data: no admin acknowledgement, no forced read-only repositories, no refused write tools. The page states what its agent can read and write. Nothing is refused, the owner's personal connections included; they are listed in a group of their own (§6.8). |
 | 2026-12-04 | Limits | No product limits for now: no cap on a page's messages or its agent's turns, no breaker. Only technical guards stay: unlock throttling, message size, queue cap, request flood, canvas size (§6.7). Back later if pages need them. |
+
+## 15. As built
+
+Built 2026-12-05 in #1009, phases 1 to 4 together. Where the build departs from
+the sections above:
+
+- **Names in the model.** Versions are `PageVersion`; the chat switch is
+  `chat_enabled`, with `chat_enabled_via` (`person` or `step`). A page agent's
+  session is an ordinary interactive agent session carrying the page's id in its
+  metadata (`metadata["page_id"]`), not a session with a new `page` source;
+  `TerminalSession#page_agent?` reads it. Session page inputs are a table of
+  their own, `session_pages` (page, access).
+- **Idle is "answered", not the turn end** (§6.5, steps 2 and 4). The agent is
+  busy while a message it was given has no `page_reply` after it; delivery waits
+  until then. A message left unanswered for 20 minutes no longer holds the
+  queue. `TurnEndDetector` is not read and a turn without a reply gets no
+  reminder. Delivery is a job, `Pages::DeliveryJob`, that tries every 5 seconds
+  while something waits, one chain per page or review.
+- **Reviews' notes** (§6.9). Each note has a label, `like`, `change`,
+  `question` or `remove` (shown as Keep, Change, Questions, Remove), a text, and
+  an anchor: the element's `data-flow-id` when the agent set one (the
+  `flow-canvas` skill asks it to, and Mermaid node ids count), else a CSS
+  selector, with the quoted text and the text before and after it. The feedback
+  reaches the agent as Markdown grouped by label, each note with where it points.
+  `like` and `remove` need no text.
+- **Pages a run's task made** are edit inputs of the run's steps, as well as
+  those the run made.
+- **The page agent and the run's task** (§6.5). With the page's task access on,
+  the page agent may use `board_get_task` and `board_get_comments` (read) and
+  `board_add_comment` (comment) on its page's task only; every other board tool
+  still needs a workflow run and refuses it.
+- **A failing page agent.** A page whose agent session fails twice in a row is
+  paused, and its owner is told by email; turning the page on again resets the
+  count.
+- **A step that needs a person** writes `step_completed_by_person` when its
+  interactive session completes the step (§6.9, Activity).
+- **The `pages` service** (§6.2) is `pages/` in this repository, image
+  `ghcr.io/aixlehq/flow-pages`, behind the `pages` compose profile locally. Redis
+  is required, for the event stream and the flood guard; the flood guard covers
+  the shell origin only. Its variables are in `pages/README.md`.
+- **Live apps** (§6.10). The App tab enters `<id>-app.<domain>` through a signed
+  entry URL that lives two minutes; the service asks the app for the target
+  (`/api/v1/internal/pages/<id>/app_target`, the page agent's container and the
+  page's app port) and proxies to it, WebSockets included. The app cookie is
+  `SameSite=None; Partitioned`, since a Lax cookie is not sent inside a
+  cross-site frame. The proxy strips the app's own `frame-ancestors`,
+  `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with
+  its cookie's name. Locally the service joins the agents' network to reach the
+  page agent's container.
+- **The canvas toolkit** writes the allowed parent origins (the shell and
+  `PAGES_APP_ORIGIN`, for Flow's review screen) into `canvas.js` when serving it.
+  Notes made with `flow.send`, `flow.choose` and `flow.set` carry no anchor.
+- **The `flow-canvas` skill** is in the repository (`skills/flow-canvas/`) and
+  is written into every session that has `page_create`, an edit input, or is a
+  page agent.
+

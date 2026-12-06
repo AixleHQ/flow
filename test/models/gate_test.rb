@@ -37,6 +37,16 @@ class GateTest < ActiveSupport::TestCase
     assert_not gate.expired?(2.hours.ago)
   end
 
+  test "a review gate has no TTL to speak of and the CI reconciler never reads it" do
+    gate = create_gate(gate_type: :review, metadata: { "page_id" => 1 }, created_at: 2.days.ago)
+
+    travel 1.year do
+      assert_not gate.expired?
+      assert_not_includes Gate.reconcilable.pluck(:id), gate.id
+    end
+    assert_operator gate.expires_at, :>, 50.years.from_now
+  end
+
   test "age_seconds measures the wait from creation" do
     gate = create_gate(created_at: 90.minutes.ago)
 

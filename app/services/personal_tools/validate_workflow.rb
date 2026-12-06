@@ -28,7 +28,9 @@ module PersonalTools
       config_item_ids: ->(project) { ConfigItem.visible_for_project(project) },
       aws_oidc_role_ids: ->(project) { AwsOidcRole.for_project(project).where(integrations: { status: "active" }) },
       integration_ids: ->(project) { TenantScope.owned(Integration, project: project).attachable.active },
-      tracker_ids: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached }
+      tracker_ids: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached },
+      page_ids: ->(project) { Page.live.where(project: project) },
+      edit_page_ids: ->(project) { Page.live.where(project: project) }
     }.freeze
 
     # The providers a tool's `requires_integration` can be met by from an attached integration.

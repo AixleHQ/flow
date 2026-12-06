@@ -288,6 +288,11 @@ auto-trigger re-evaluates — firing only once the **last** gate clears.
 | **Created by** | a person, in config | a workflow step (`board_create_gate`) |
 | **Cleared by** | — | a matching CI event, or reconciliation (see below) |
 
+A **review gate** is the other kind: an automatic step that opens a review of a
+page with `request_review` puts one on its task. It has no TTL and never goes
+stale; the first member's verdict on the review resolves it, or a person clears
+it from the task. See [Pages and reviews](pages.md#reviews).
+
 ### TTL and reconciliation
 
 A gate must not be able to park a card forever. Every CI gate therefore carries a

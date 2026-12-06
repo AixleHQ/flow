@@ -281,6 +281,28 @@ stored on the integration row, not environment variables.
 | `GATES_RECONCILE_AFTER_MINUTES`  | no       | `10`    | Grace before the first provider probe, and the minimum gap between probes. |
 | `GATES_RECONCILE_BATCH_SIZE`     | no       | `100`   | Gates probed per reconciliation sweep.                              |
 
+## Interactive pages
+
+Pages that run JavaScript, with a chat answered by a page agent and reviews
+(docs/design/interactive-pages.md). The `pages` service serves them on a registrable
+domain of their own; the app links to it and answers its internal calls. With
+`PAGES_DOMAIN` blank there are no interactive pages, and the company and project
+switches stay off.
+
+| Variable               | Required | Default | Purpose |
+| ---------------------- | -------- | ------- | ------- |
+| `PAGES_DOMAIN`         | no       | none (development: `pages.localhost:4006`) | The pages domain. Each page is served at `<id>.<domain>`. Never a subdomain of the app's domain. |
+| `PAGES_SCHEME`         | no       | `https` (development: `http`) | The scheme of page links. |
+| `PAGES_INTERNAL_TOKEN` | with `PAGES_DOMAIN` | none | The bearer `pages` presents on its calls to `/api/v1/internal/pages/*`, which refuse every call while it is blank. Set the same value on both. |
+| `PAGES_SIGNING_KEY`    | with `PAGES_DOMAIN` | none | The HMAC key of signed canvas URLs, access cookies and live app entries, shared with `pages`. |
+| `PAGES_EXPIRY_DAYS`    | no       | `30`    | How long a page lives before a person renews it. |
+
+The `pages` service has variables of its own (the app's URL, Redis, where it
+reads page files from, its listen addresses and rate limit), listed in
+[`pages/README.md`](../../pages/README.md). Its `PAGES_DOMAIN`, `PAGES_INTERNAL_TOKEN` and `PAGES_SIGNING_KEY`
+must be the app's. In development the `pages` compose profile
+(`docker compose --profile pages up -d pages`) runs it with the app's defaults.
+
 ## Git host integration
 
 | Variable                       | Required | Default                       | Purpose                                                    |

@@ -292,7 +292,8 @@ module Sessions
       session.restore_expires_at = Sessions::Suspension.window_end(session, now)
       transition!(session, :mark_suspended)
       session.step_run&.mark_suspended! if session.workflow_step?
-      ActiveRecord.after_all_transactions_commit { SessionMailer.suspended(session.id).deliver_later }
+      # A page agent suspends whenever its page goes quiet; its owner is not mailed each time.
+      ActiveRecord.after_all_transactions_commit { SessionMailer.suspended(session.id).deliver_later } unless session.page_agent?
     end
 
     # The session that continued a suspended one reached `ready`: the suspended one is

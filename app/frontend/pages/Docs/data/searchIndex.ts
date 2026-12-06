@@ -265,6 +265,12 @@ export const SEARCH_INDEX: SearchResult[] = [
     desc: 'Connect YouTrack Cloud or a self-hosted instance through the Aixle Flow app from JetBrains Marketplace, and how the state field becomes statuses.',
   },
   {
+    slug: 'pages',
+    title: 'Pages and reviews',
+    section: 'User guide',
+    desc: 'Pages agents publish on the pages domain behind a password: turning them on, the Pages section, versions, the chat answered by a page agent, reviews with notes on places of a page, and the review gate on a task.',
+  },
+  {
     slug: 'trackers',
     title: 'Trackers',
     section: 'User guide',

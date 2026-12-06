@@ -23,3 +23,11 @@ runners:
   relay:
     ticket_key: <%= ENV['RUNNERS_RELAY_TICKET_KEY'] || 'runner relay development ticket key' %>
     internal_token: <%= ENV['RUNNERS_RELAY_INTERNAL_TOKEN'] || 'runner relay development internal token' %>
+
+# Pages served by the `pages` compose service on port 4006; subdomains of
+# localhost resolve to loopback without DNS (docs/design/interactive-pages.md §6.2).
+pages:
+  domain: <%= ENV.fetch('PAGES_DOMAIN', 'pages.localhost:4006') %>
+  scheme: <%= ENV['PAGES_SCHEME'] || 'http' %>
+  internal_token: <%= ENV['PAGES_INTERNAL_TOKEN'] || 'dev-pages-internal-token' %>
+  signing_key: <%= ENV['PAGES_SIGNING_KEY'] || 'dev-pages-signing-key' %>

@@ -29,7 +29,7 @@ class Workflow < ApplicationRecord
   ALLOWED_CONFIG_KEYS = %w[
     base_tool_ids base_skill_ids base_mcp_server_ids
     base_asset_ids base_repository_ids base_config_item_ids base_aws_oidc_role_ids base_integration_ids
-    base_tracker_ids
+    base_tracker_ids base_page_ids base_edit_page_ids
     inherit_all_project_resources
   ].freeze
 
@@ -258,7 +258,7 @@ class Workflow < ApplicationRecord
     "base_tool_ids" => :tools, "base_skill_ids" => :skills, "base_mcp_server_ids" => :mcp_servers,
     "base_asset_ids" => :assets, "base_repository_ids" => :repositories,
     "base_aws_oidc_role_ids" => :aws_oidc_roles, "base_integration_ids" => :integrations,
-    "base_tracker_ids" => :trackers
+    "base_tracker_ids" => :trackers, "base_page_ids" => :pages, "base_edit_page_ids" => :pages
   }.freeze
 
   def base_resource_ids_belong_to_project

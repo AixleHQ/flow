@@ -60,6 +60,7 @@ export const NAV_STRUCTURE: NavSection[] = [
       { slug: 'prompt-guide', label: 'Prompt guide' },
       { slug: 'triggers-and-gates', label: 'Triggers and gates' },
       { slug: 'email-triggers', label: 'Email triggers' },
+      { slug: 'pages', label: 'Pages and reviews' },
       { slug: 'integrations', label: 'Integrations' },
       { slug: 'github', label: 'GitHub' },
       { slug: 'gitlab', label: 'GitLab' },

@@ -16,7 +16,7 @@ import { truncateText } from 'shared/lib/truncateText';
 
 import { formatDuration } from './boardFormat';
 import styles from './BoardPage.module.css';
-import { ciGateSummary } from './gates';
+import { ciGateSummary, reviewGateSummary } from './gates';
 import { RecentRunsTooltip } from './RecentRunsTooltip';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
 import { PRIORITY_COLORS, TASK_TYPE_COLORS, type Task } from './types';
@@ -67,6 +67,7 @@ export function TaskCardUI({
   const overflowCount = cardTags.length - 3;
 
   const ciSummary = ciGateSummary(task);
+  const reviewSummary = reviewGateSummary(task);
   const latestRun = (task.recentWorkflowRuns ?? [])[0] ?? null;
   const isRunning = latestRun && WORKFLOW_ACTIVE_STATES.has(latestRun.state);
   const isQueued = latestRun?.state === 'queued';
@@ -260,6 +261,22 @@ export function TaskCardUI({
               style={{ fontSize: 10, cursor: 'default', textTransform: 'uppercase', letterSpacing: 0.3 }}
             >
               {ciSummary.label}
+            </Badge>
+          </Group>
+        </Tooltip>
+      )}
+
+      {reviewSummary && (
+        <Tooltip label={reviewSummary.tooltip} multiline maw={320}>
+          <Group gap={4} mt={6} align="center">
+            <Badge
+              size="xs"
+              variant="filled"
+              color="violet"
+              leftSection={<IconHourglass size={9} />}
+              style={{ fontSize: 10, cursor: 'default', textTransform: 'uppercase', letterSpacing: 0.3 }}
+            >
+              {reviewSummary.label}
             </Badge>
           </Group>
         </Tooltip>

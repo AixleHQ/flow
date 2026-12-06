@@ -5,9 +5,11 @@ import {
   IconAlertTriangle,
   IconBolt,
   IconBook,
+  IconBrowser,
   IconChartBar,
   IconCheck,
   IconCheckbox,
+  IconClipboardCheck,
   IconChevronDown,
   IconFiles,
   IconGitBranch,
@@ -64,8 +66,10 @@ import {
   companyProjectMCPServersPath,
   companyProjectMembersPath,
   companyProjectOverviewIndexPath,
+  companyProjectPagesPath,
   companyProjectPath,
   companyProjectRepositoriesPath,
+  companyProjectReviewsPath,
   companyProjectRunnersPath,
   companyProjectTrackersPath,
   companyProjectTriggersPath,
@@ -128,6 +132,8 @@ interface NavItem {
   tourId?: string;
   // Opens in a new tab as a plain anchor: an Inertia <Link> intercepts the click and visits in place.
   external?: boolean;
+  /** A count shown after the label, when above zero. */
+  count?: number;
 }
 
 interface NavGroup {
@@ -137,7 +143,10 @@ interface NavGroup {
 
 // ─── Project-level nav ────────────────────────────────────────────────────────
 
-const buildProjectNavGroups = (projectId: string, { externalRunners }: { externalRunners: boolean }): NavGroup[] => [
+const buildProjectNavGroups = (
+  projectId: string,
+  { externalRunners, pages }: { externalRunners: boolean; pages: { available: boolean; openReviews: number } },
+): NavGroup[] => [
   {
     items: [
       { label: 'Overview', icon: <IconLayoutDashboard size={18} />, path: companyProjectOverviewIndexPath(projectId) },
@@ -152,6 +161,17 @@ const buildProjectNavGroups = (projectId: string, { externalRunners }: { externa
       // One entry: agent sessions and workflow runs share a single list.
       { label: 'Sessions & Runs', icon: <IconTerminal2 size={18} />, path: companyProjectSessionsPath(projectId) },
       { label: 'Assets', icon: <IconFiles size={18} />, path: companyProjectAssetsPath(projectId) },
+      ...(pages.available
+        ? [
+            { label: 'Pages', icon: <IconBrowser size={18} />, path: companyProjectPagesPath(projectId) },
+            {
+              label: 'Reviews',
+              icon: <IconClipboardCheck size={18} />,
+              path: companyProjectReviewsPath(projectId),
+              count: pages.openReviews,
+            },
+          ]
+        : []),
     ],
   },
   {
@@ -441,6 +461,11 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
                   >
                     <span className={classes.navItemIcon}>{item.icon}</span>
                     <span className={classes.navItemLabel}>{item.label}</span>
+                    {item.count ? (
+                      <span className={classes.navItemCount} aria-label={`${item.count} open`}>
+                        {item.count}
+                      </span>
+                    ) : null}
                   </LinkEl>
                 );
               })}
@@ -793,14 +818,17 @@ function SidebarContent({
   toggleCollapsed: () => void;
   onNavigate?: () => void;
 }) {
-  const { currentUser, settings } = usePage<SharedProps>().props;
+  const { currentUser, settings, projectPages } = usePage<SharedProps>().props;
   const isAdmin = permissions?.isAdmin ?? false;
   const companyName = currentUser?.currentCompany?.name ?? '';
 
   const externalRunners = useFeatureFlag('externalRunners');
   const navGroups =
     context === 'project' && projectId
-      ? buildProjectNavGroups(projectId, { externalRunners })
+      ? buildProjectNavGroups(projectId, {
+          externalRunners,
+          pages: projectPages ?? { available: false, openReviews: 0 },
+        })
       : buildCompanyNavGroups();
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => readCollapsedGroups());

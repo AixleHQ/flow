@@ -36,6 +36,8 @@ type BaseResources = Pick<
   | 'baseAwsOidcRoleIds'
   | 'baseIntegrationIds'
   | 'baseTrackerIds'
+  | 'basePageIds'
+  | 'baseEditPageIds'
   | 'runnerId'
 >;
 
@@ -54,6 +56,8 @@ interface BaseResourcesTabProps {
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
   trackers?: TrackerOption[];
+  /** The project's pages; the pickers show only when it has one. */
+  pages?: NamedItem[];
   runners: RunnerSummary[];
   readOnly: boolean;
   onWorkflowChange: (field: string, value: unknown) => void;
@@ -71,6 +75,7 @@ export function BaseResourcesTab({
   awsOidcRoles = [],
   integrations = [],
   trackers = [],
+  pages = [],
   runners,
   readOnly,
   onWorkflowChange,
@@ -96,6 +101,17 @@ export function BaseResourcesTab({
   const baseIntegrationIds = workflow.baseIntegrationIds ?? [];
   const baseTrackerIds = workflow.baseTrackerIds ?? [];
   const trackerChoices = attachableTrackers(trackers, baseTrackerIds);
+  const basePageIds = workflow.basePageIds ?? [];
+  const baseEditPageIds = workflow.baseEditPageIds ?? [];
+  const pageSelectStyles = {
+    input: {
+      background: 'var(--bg-card)',
+      border: '1px solid var(--border)',
+      borderRadius: 5,
+      fontSize: 13,
+      minHeight: 36,
+    },
+  };
 
   return (
     <div style={{ overflowY: 'auto', height: '100%', background: 'var(--bg)' }}>
@@ -354,6 +370,36 @@ export function BaseResourcesTab({
                 }}
               />
             </Field>
+          )}
+          {pages.length > 0 && (
+            <>
+              <Field label="Pages to read" isEmpty={basePageIds.length === 0} emptyHint="None added">
+                <MultiSelect
+                  data={toSelectData(pages)}
+                  value={toStringArr(basePageIds)}
+                  onChange={(v) => onWorkflowChange('basePageIds', toNumberArr(v))}
+                  disabled={readOnly}
+                  searchable
+                  placeholder="Select pages…"
+                  aria-label="Pages to read"
+                  description="Each session gets the page's latest content in /workspace/pages/<id>/content/."
+                  styles={pageSelectStyles}
+                />
+              </Field>
+              <Field label="Pages to edit" isEmpty={baseEditPageIds.length === 0} emptyHint="None added">
+                <MultiSelect
+                  data={toSelectData(pages)}
+                  value={toStringArr(baseEditPageIds)}
+                  onChange={(v) => onWorkflowChange('baseEditPageIds', toNumberArr(v))}
+                  disabled={readOnly}
+                  searchable
+                  placeholder="Select pages…"
+                  aria-label="Pages to edit"
+                  description="Sessions may publish new versions with page_publish. Pages a run makes come in by themselves."
+                  styles={pageSelectStyles}
+                />
+              </Field>
+            </>
           )}
         </div>
       </div>

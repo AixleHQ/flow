@@ -1,0 +1,151 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+module Pages
+  class ReviewsTest < ActiveSupport::TestCase
+    include ActiveJob::TestHelper
+
+    setup do
+      @company = create(:company)
+      @owner = create(:user, company: @company, name: "Dana Kim")
+      @project = create(:project, company: @company, owner: @owner)
+      board = create(:board, project: @project)
+      @task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+      @workflow = create(:workflow, scope: @project)
+      @step = create(:step, workflow: @workflow)
+      @page = create(:page, :published, project: @project, title: "Launch plan")
+    end
+
+    def session_for(mode, task: @task)
+      run = create(:workflow_run, workflow: @workflow, project: @project, user: @owner, board_task: task)
+      step_run = create(:step_run, workflow_run: run, step: @step)
+      session = create(:terminal_session, :agent_session, :running, user: @owner, project: @project, mode: mode,
+                                                                    initial_prompt: "go")
+      step_run.update!(terminal_session: session)
+      session.reload
+    end
+
+    def gated_review
+      Reviews.open!(page: @page, session: session_for("non_interactive"))
+    end
+
+    def submit(review, user: nil, verdict: "none", name: "Pat", notes: [])
+      Reviews.submit!(review: review, reviewer_name: name, verdict: verdict, note: nil, notes: notes, via: "page",
+                      user: user)
+    end
+
+    test "an automatic step on a board task opens a gated review and puts a review gate on the task" do
+      review = Reviews.open!(page: @page, session: session_for("non_interactive"), note: "  Check the numbers ")
+
+      assert review.gated?
+      assert review.open?
+      assert_equal [ "Check the numbers", 1, @task ], [ review.note, review.page_version, review.board_task ]
+      gate = review.gate
+      assert gate.review?
+      assert gate.pending?
+      assert_equal [ @task, @owner, @page.id ], [ gate.board_task, gate.creator, gate.metadata["page_id"] ]
+      activity = BoardActivity.find_by!(board_task: @task, event_type: "review_requested")
+      assert_equal "agent", activity.actor_type
+      assert_equal({ "page_title" => "Launch plan", "page_id" => @page.public_id, "review_id" => review.id }, activity.metadata)
+    end
+
+    test "an interactive session's review, and an automatic run's without a task, put no gate on anything" do
+      interactive = Reviews.open!(page: @page, session: session_for("interactive"))
+      assert interactive.interactive?
+      assert_nil interactive.gate
+      Reviews.close!(review: interactive, user: @owner)
+
+      taskless = Reviews.open!(page: @page, session: session_for("non_interactive", task: nil))
+      assert taskless.gated?
+      assert_nil taskless.gate
+      assert_equal 0, Gate.count
+    end
+
+    test "a page with nothing published, or with a review already open, is refused" do
+      unpublished = create(:page, project: @project)
+      error = assert_raises(Reviews::Refused) { Reviews.open!(page: unpublished, session: session_for("interactive")) }
+      assert_match(/no published version/, error.message)
+
+      gated_review
+      error = assert_raises(Reviews::Refused) { Reviews.open!(page: @page, session: session_for("interactive")) }
+      assert_match(/already open/, error.message)
+    end
+
+    test "a member's verdict closes a gated review and resolves its gate with that verdict" do
+      review = gated_review
+      member = create(:user, company: @company, name: "Lee Park")
+      @project.add_collaborator(member)
+
+      submission = submit(review, user: member, verdict: "looks_good", name: "Someone else",
+                                  notes: [ { label: "like", anchor: { selector: "h1" } } ])
+
+      assert_equal [ "Lee Park", true ], [ submission.reviewer_name, submission.verified? ]
+      assert_equal [ { "label" => "like", "anchor" => { "selector" => "h1" } } ], submission.notes
+      review.reload
+      assert review.completed?
+      assert_equal [ "approved", member ], [ review.verdict, review.closed_by ]
+      assert_not_nil review.closed_at
+      gate = review.gate.reload
+      assert gate.resolved?
+      assert_equal({ "outcome" => "approved", "page_id" => @page.id, "review_id" => review.id, "closed_by" => "Lee Park" },
+                   gate.resolution_data)
+      assert_equal %w[review_requested review_submitted review_completed],
+                   BoardActivity.where(board_task: @task).order(:id).pluck(:event_type)
+    end
+
+    test "needs changes closes a gated review as changes requested" do
+      review = gated_review
+
+      submit(review, user: @owner, verdict: "needs_changes")
+
+      assert_equal "changes_requested", review.reload.verdict
+      assert_equal "changes_requested", review.gate.reload.resolution_data["outcome"]
+    end
+
+    test "a visitor's verdict, a member's notes alone and an outsider's verdict leave a gated review open" do
+      review = gated_review
+      outsider = create(:user, company: create(:company))
+
+      visitor = submit(review, verdict: "looks_good", name: "  Pat  ")
+      submit(review, user: @owner, verdict: "none", notes: [ { label: "question", text: "Why Q3?" } ])
+      submit(review, user: outsider, verdict: "looks_good")
+
+      assert review.reload.open?
+      assert review.gate.reload.pending?
+      assert_equal [ "Pat", false ], [ visitor.reviewer_name, visitor.verified? ]
+      submitted = BoardActivity.where(board_task: @task, event_type: "review_submitted").order(:id).first
+      assert_equal [ "system", "Pat", false, "looks_good" ],
+                   [ submitted.actor_type, *submitted.metadata.values_at("reviewer_name", "verified", "verdict") ]
+    end
+
+    test "feedback on an interactive review is sent on to its session and never closes it" do
+      review = Reviews.open!(page: @page, session: session_for("interactive"))
+
+      assert_enqueued_with(job: Pages::DeliveryJob, args: [ "review", review.id, 0 ]) do
+        submit(review, user: @owner, verdict: "looks_good")
+      end
+      assert review.reload.open?
+    end
+
+    test "a closed review takes no more feedback" do
+      review = gated_review
+      Reviews.close!(review: review, user: @owner, verdict: "approved")
+
+      error = assert_raises(Reviews::Refused) { submit(review, user: @owner, verdict: "looks_good") }
+      assert_match(/closed/, error.message)
+    end
+
+    test "closing is done once: a second close changes nothing and records nothing" do
+      review = Reviews.open!(page: @page, session: session_for("interactive"))
+
+      Reviews.close!(review: review, user: @owner, verdict: "approved")
+      closed_at = review.reload.closed_at
+      Reviews.close!(review: review, user: create(:user, company: @company), verdict: "changes_requested")
+
+      review.reload
+      assert_equal [ "approved", @owner, closed_at ], [ review.verdict, review.closed_by, review.closed_at ]
+      assert_equal 1, BoardActivity.where(board_task: @task, event_type: "review_completed").count
+    end
+  end
+end

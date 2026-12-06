@@ -86,6 +86,9 @@ interface Props {
   defaultAgentRuntime?: string | null;
   boardColumns?: { id: number; name: string; boundWorkflowName?: string | null }[];
   trackers?: TrackerOption[];
+  pages?: Picker[];
+  pageChatEnableToolId?: number | null;
+  externalTrigger?: boolean;
   // Not `repositories`: that deferred prop is the step pickers' list.
   triggerRepositories?: TriggerRepository[];
   chatProviders?: ChatProviderOption[];
@@ -129,6 +132,9 @@ const BuilderPage = () => {
     defaultAgentRuntime,
     boardColumns,
     trackers,
+    pages,
+    pageChatEnableToolId = null,
+    externalTrigger = false,
     triggerRepositories,
     chatProviders,
     emailTriggersAvailable,
@@ -703,6 +709,9 @@ const BuilderPage = () => {
                       awsOidcRoles={awsOidcRoles}
                       integrations={integrations}
                       trackers={trackers ?? []}
+                      pages={pages ?? []}
+                      pageChatEnableToolId={pageChatEnableToolId}
+                      externalTrigger={externalTrigger}
                       agentModels={agentModels}
                       runners={runners}
                       readOnly={readOnly}
@@ -775,6 +784,7 @@ const BuilderPage = () => {
               awsOidcRoles={awsOidcRoles}
               integrations={integrations}
               trackers={trackers ?? []}
+              pages={pages ?? []}
               runners={runners}
               readOnly={readOnly}
               onWorkflowChange={updateWorkflowField}

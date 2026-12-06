@@ -25,6 +25,11 @@ class Gate < ApplicationRecord
   # a gate that went stale without letting the column grow unbounded.
   RECONCILIATION_LOG_LIMIT = 20
 
+  # A review gate waits until a member closes the review or a person clears it
+  # (docs/design/interactive-pages.md §6.9): it has no TTL, and the CI reconciler
+  # never reads it.
+  REVIEW_EXPIRES_IN = 100.years
+
   belongs_to :board_task
   belongs_to :creator, class_name: "User", optional: true
 
@@ -35,7 +40,8 @@ class Gate < ApplicationRecord
   # and carries `diagnostic_reason` so the board can say why.
   enumerize :gate_type,
             in: %i[github_checks_completed github_workflow_completed gitlab_pipeline_completed
-                   azure_devops_build_completed azure_devops_pr_policies_satisfied bitbucket_pr_statuses_completed],
+                   azure_devops_build_completed azure_devops_pr_policies_satisfied bitbucket_pr_statuses_completed
+                   review],
             predicates: true
   enumerize :status, in: %i[pending resolved stale], default: :pending, predicates: true, scope: true
 
@@ -276,6 +282,6 @@ class Gate < ApplicationRecord
   private
 
   def set_expires_at
-    self.expires_at ||= (created_at || Time.current) + self.class.ttl
+    self.expires_at ||= (created_at || Time.current) + (review? ? REVIEW_EXPIRES_IN : self.class.ttl)
   end
 end

@@ -60,6 +60,9 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `list_sub_steps` / `mark_sub_step` | Track progress within a step. |
 | `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
 | `read_tool_result` | Fetch the result of an async container tool. |
+| `page_create` / `page_publish` | Make a page from a folder of files, and publish a folder as a page's next version (see [Pages and reviews](pages.md)). |
+| `request_review` / `review_complete` | Open a review of a page; close the open review on the session's person's word (interactive sessions only). |
+| `page_chat_enable` | Turn a page's chat on, its page agent set up from this step (workflow steps only). |
 
 Messaging tools answer where a run came from. The `chat_*` tools post to Slack
 and Microsoft Teams (see [Slack](slack.md)). `email_reply` and `email_read_thread`

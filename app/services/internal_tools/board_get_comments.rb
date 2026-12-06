@@ -2,6 +2,8 @@
 
 module InternalTools
   class BoardGetComments < Base
+    include Concerns::PageTaskAccess
+
     tool do
       display_name "Board Get Comments"
       description "List comments for a task on the current board, newest first, with optional tag or " \
@@ -37,12 +39,17 @@ module InternalTools
     end
 
     def execute
-      require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      if session&.page_agent?
+        task, refusal = page_agent_task(:read)
+        return error(refusal) unless task
+      else
+        require_workflow_context!
+        board = BoardContextResolver.resolve(session)
+        return error("No board available in current context") unless board
 
-      task = find_task(board.board_tasks)
-      return error(task_not_found) unless task
+        task = find_task(board.board_tasks)
+        return error(task_not_found) unless task
+      end
 
       comments = task.task_comments.includes(:author).order(created_at: :desc)
       comments = comments.with_tag(params[:tag]) if params[:tag].present?

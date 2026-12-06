@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+module InternalTools
+  # Publishes a folder of the workspace as version 1 of a new page on the pages domain
+  # (docs/design/interactive-pages.md §6.4). The page gets its password at creation;
+  # the agent gets the address without it, and a person hands out the link.
+  class PageCreate < Base
+    include Concerns::PageScope
+
+    tool do
+      display_name "Create Page"
+      description "Publish a folder of your workspace (one index.html and everything it loads, no network) as " \
+                  "version 1 of a new page on the pages domain, behind a password a person hands out. The page " \
+                  "then is in /workspace/pages/<id>/content/; change it there and call page_publish for the next " \
+                  "version. Returns the page's id and address (never the password). Only use this tool when " \
+                  "your instructions ask you to publish a page."
+      tags :pages
+      availability ->(ctx) { ctx.project.present? && Pages::Availability.enabled_for?(ctx.project) }
+      unavailable_message "Interactive pages are off for this project: an admin turns them on in the company's " \
+                          "and the project's settings, on an installation with a pages domain."
+      param :title, type: :string, required: true, description: "The page's title, shown to its visitors."
+      param :folder, type: :string, required: true,
+                     description: "The folder to publish, inside /workspace (e.g. /workspace/outputs/design)."
+      param :brief, type: :string, description: "What the page is for and who its visitors are."
+    end
+
+    def execute
+      refusal = project ? Pages::Availability.refusal(project) : "No project in the current context"
+      return error(refusal) if refusal
+      return error("title is required") if params[:title].to_s.strip.blank?
+
+      tarball = snapshot(params[:folder])
+      page = build_page
+      return error(page.errors.full_messages.to_sentence) unless page.save
+
+      begin
+        Pages::Bundle.ingest!(page: page, tarball: tarball, source: "create", session: session)
+      rescue Pages::Bundle::Invalid => e
+        page.destroy
+        return error(e.message)
+      end
+      SessionPage.create!(terminal_session: session, page: page, access: "edit")
+      copy_into_workspace(page)
+      success(page_json(page.reload))
+    rescue Pages::Snapshot::Failed => e
+      error(e.message)
+    end
+
+    private
+
+    def build_page
+      run = workflow_run
+      Page.new(
+        project: project, title: params[:title].to_s.strip.truncate(200), brief: params[:brief].to_s.strip.presence,
+        owner: run&.user || session_user, created_by: session_user, author_session: session,
+        author_step_run: step_run, workflow_run: run, board_task: run&.board_task,
+        setup_step: (step_run&.step unless draft_test_run?)
+      )
+    end
+
+    def copy_into_workspace(page)
+      source = Pages::Snapshot.workspace_path(params[:folder])
+      target = Pages::Workspace.content_dir(page)
+      script = "mkdir -p #{Shellwords.escape(target)} && cp -a #{Shellwords.escape(source)}/. #{Shellwords.escape(target)}/"
+      ContainerRuntime.for_session(session).exec(session.container_id, [ "sh", "-c", script ], timeout: 60)
+    rescue StandardError => e
+      Rails.logger.warn("[PageCreate] session=#{session.id} could not copy the page into the workspace: #{e.message}")
+    end
+  end
+end
