@@ -30,6 +30,7 @@ module Pages
                            mode: mode, page_version: page.latest_version)
       end
       activity(review, :review_requested, session.user, actor_type: :agent)
+      Notifications.publish("review.requested", subject: review, project: review.project) if review.gated?
       Pages::Events.review(page)
       review
     rescue ActiveRecord::RecordNotUnique
@@ -49,6 +50,9 @@ module Pages
       activity(review, :review_submitted, user, actor_type: user ? :human : :system,
                extra: { "reviewer_name" => submission.reviewer_name, "verified" => submission.verified?,
                         "verdict" => submission.verdict.to_s })
+      Notifications.publish("review.feedback", subject: review, project: review.project, actor: user,
+                                               submission_id: submission.id, reviewer_name: submission.reviewer_name,
+                                               verified: submission.verified?, verdict: submission.verdict.to_s)
       close!(review: review, user: user, verdict: VERDICT_FOR.fetch(submission.verdict.to_s)) if closes_gated?(review, submission)
       Pages::DeliveryJob.kick("review", review.id) if review.reload.interactive? && review.open?
       Pages::Events.review(review.page)
@@ -68,6 +72,7 @@ module Pages
       return review unless closed
 
       resolve_gate(review)
+      Notifications.resolve("review.requested", subject: review, by: user, resolution: review.verdict&.to_s)
       activity(review, :review_completed, user, extra: { "verdict" => review.verdict.to_s })
       Pages::Events.review(review.page)
       review

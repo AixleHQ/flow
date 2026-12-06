@@ -342,7 +342,7 @@ export function PageSettingsDrawer({
             </Text>
             <Text size="xs" c="dimmed">
               {page.boardTaskNumber
-                ? `The agent can read task #${page.boardTaskNumber}, and comment on it if allowed.`
+                ? `The agent starts with task #${page.boardTaskNumber}'s title and description. Read adds its comments; Read and comment lets it post one.`
                 : 'Only for a page a run made from a board task.'}
             </Text>
             <SegmentedControl

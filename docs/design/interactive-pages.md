@@ -1281,9 +1281,14 @@ the sections above:
   `like` and `remove` need no text.
 - **Pages a run's task made** are edit inputs of the run's steps, as well as
   those the run made.
-- **The page agent and the run's task** (§6.5). With the page's task access on,
-  the page agent may use `board_get_task` and `board_get_comments` (read) and
-  `board_add_comment` (comment) on its page's task only; every other board tool
+- **The page agent and the run's task** (§6.5). A page agent whose page belongs
+  to a task starts with the task in its context, as a workflow step does: board,
+  number, title, column, priority, tags, assignee and the description (whole up
+  to 20,000 characters), whatever the task access says. The design kept the task
+  behind the switch; the task is what such a page is about, and an agent answering
+  on it without the task answered blind. The task access now governs only the
+  board tools: `board_get_task` and `board_get_comments` (read) and
+  `board_add_comment` (comment), on its page's task only; every other board tool
   still needs a workflow run and refuses it.
 - **A failing page agent.** A page whose agent session fails twice in a row is
   paused, and its owner is told by email; turning the page on again resets the
@@ -1310,6 +1315,16 @@ the sections above:
   again only while that session runs or can be restored: once it has ended,
   nothing would receive the feedback or close the review, and the open review
   would block the page's next one.
+- **Reviews in the Inbox** ([notifications](notifications.md)). The design
+  told nobody about a review but the Reviews count and the task's activity. Two
+  notification kinds do now: `review.requested` (Needs your action, passes a
+  project mute) to the task's assignee or team and the run's owner when an
+  automatic step opens a review, resolved with the verdict and who gave it when
+  the review closes; and `review.feedback` (Runs) to the person whose session or
+  run asked, for each submission by someone else, collapsing per review. Opening
+  the review screen reads both.
+- **A page agent's suspension** notifies nobody, by email or in the Inbox: it
+  happens whenever the page goes quiet.
 - **The canvas toolkit** writes the allowed parent origins (the shell and
   `PAGES_APP_ORIGIN`, for Flow's review screen) into `canvas.js` when serving it.
   Notes made with `flow.send`, `flow.choose` and `flow.set` carry no anchor.

@@ -17,6 +17,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
 
   def show
     review = load_review
+    read_notifications_about(review)
     page = review.page
     render inertia: "Projects/Reviews/ReviewScreen", props: {
       review: PageReviewResource.new(review).to_h,

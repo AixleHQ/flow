@@ -43,6 +43,15 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert_not_includes response.body, @page.password
   end
 
+  test "opening a review reads what the Inbox said about it" do
+    item = create(:notification, user: @user, company: @company, project: @project, kind: "review.requested",
+                                 subject: @review, params: { "review_id" => @review.id, "page_title" => "Launch plan" })
+
+    get company_project_review_path(@project, @review)
+
+    assert_not item.reload.unread?
+  end
+
   test "a member's verdict closes a gated review and resolves the gate; notes keep their anchors" do
     post submit_company_project_review_path(@project, @review), params: {
       verdict: "needs_changes", note: "Shorter please",

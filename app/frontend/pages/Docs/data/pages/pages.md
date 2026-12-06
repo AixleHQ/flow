@@ -89,8 +89,10 @@ the page's own instructions win over what a message asks. A page whose agent
 fails twice in a row is paused and its owner told; turning the page back on
 starts again.
 
-What a page agent may do with the page's task is the page's **Task access**:
-none, read the task, or read it and comment.
+A page a run made from a board task belongs to that task, and its page agent
+starts with the task's title, description, column and assignee, the way a
+workflow step does. What more it may do with the task is the page's **Task
+access**: nothing more, read its comments, or read them and comment.
 
 ## Reviews
 
@@ -119,6 +121,12 @@ Where the feedback goes depends on who opened the review:
   gate, which fires the column's workflow again; the new run finds the feedback
   and the verdict beside the page's content. A visitor's verdict is feedback
   only. A review gate never goes stale; a person can clear it from the task.
+
+The [Inbox](/docs/notifications) tells people about reviews. A review an automatic step opened
+asks the task's assignee (or its team) and the person whose run it is, even from a
+muted project, and turns grey with the verdict once a member gives one. Feedback
+on any review reaches the person whose session or run opened it, visitors' feedback
+included; repeats collapse into one item.
 
 A closed review can be opened again from its screen. One an interactive session
 opened reopens only while that session runs or can be restored; once it has

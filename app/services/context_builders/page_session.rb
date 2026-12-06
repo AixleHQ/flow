@@ -5,6 +5,10 @@ module ContextBuilders
   # writes the messages, the canvas rules, then the instructions of the step its setup
   # comes from and the page's brief.
   class PageSession < Base
+    # A page agent has no board tool unless the page's task access allows one, so the
+    # description is given whole up to a limit far past a workflow step's inline one.
+    DESCRIPTION_LIMIT = 20_000
+
     def applicable?
       session.page_agent? && page.present?
     end
@@ -14,7 +18,7 @@ module ContextBuilders
         section(tag: "page_agent_role", priority: :critical, position_hint: :top, content: role),
         (section(tag: "page_step_instructions", priority: :important, position_hint: :top, content: step_instructions) if setup_instructions.present?),
         (section(tag: "page_brief", priority: :important, position_hint: :top, content: brief) if page.brief.present?),
-        (section(tag: "page_task_access", priority: :important, content: task_access) unless page.task_access_none?),
+        (section(tag: "page_task", priority: :important, position_hint: :top, content: task_context) if page.board_task),
         (section(tag: "page_live_app", priority: :important, content: live_app) if page.app_port.present?)
       ].compact
     end
@@ -98,16 +102,34 @@ module ContextBuilders
       MD
     end
 
-    def task_access
+    def task_context
       task = page.board_task
-      return "" unless task
+      lines = [ "# The board task this page belongs to", "",
+                "The page was made for this task: it is what the page is about.", "",
+                "- **Board:** #{task.board.name}",
+                "- **Task:** ##{task.number} #{task.title}" ]
+      lines << "- **Column:** #{task.board_column.name}" if task.board_column
+      lines << "- **Priority:** #{task.priority}" if task.priority.present?
+      lines << "- **Tags:** #{task.tags.join(', ')}" if task.tags.present?
+      lines << "- **Assignee:** #{task.assignee.name}" if task.assignee
+      lines.push("", "## Description", "", description(task)) if task.description.present?
+      lines.push("", task_tools(task))
+      "#{lines.join("\n")}\n"
+    end
+
+    def description(task)
+      text = task.description.to_s
+      return text if text.length <= DESCRIPTION_LIMIT
+
+      "#{text.first(DESCRIPTION_LIMIT)}\n\n(The description is cut here; it goes on.)"
+    end
+
+    def task_tools(task)
+      return "Its comments are not given to you, and you have no board tools." if page.task_access_none?
 
       comment = page.task_access_comment? ? " and post comments on it with `board_add_comment`" : ""
-      <<~MD
-        # The board task this page belongs to
-
-        You may read task ##{task.number} with the board tools#{comment}. No other task.
-      MD
+      "You may read task ##{task.number}, its comments included, with `board_get_task` and " \
+        "`board_get_comments`#{comment}. No other task."
     end
   end
 end

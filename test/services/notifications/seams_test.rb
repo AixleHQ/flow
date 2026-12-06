@@ -212,6 +212,73 @@ class Notifications::SeamsTest < ActiveSupport::TestCase
     assert_match(/login works again\z/, text(inbox(@owner).sole))
   end
 
+  # == Reviews ==
+
+  def review_session(mode, task: nil)
+    session = create(:terminal_session, :agent_session, :running, user: @owner, project: @project, mode: mode,
+                                                                  initial_prompt: "go")
+    create(:step_run, :running, workflow_run: running_run(board_task: task), step: @step, terminal_session: session)
+    session.reload
+  end
+
+  def open_review(mode, task: nil)
+    page = create(:page, :published, project: @project, title: "Launch plan")
+    Pages::Reviews.open!(page: page, session: review_session(mode, task: task))
+  end
+
+  def review_by(user, review, verdict: "none", name: "Pat")
+    Pages::Reviews.submit!(review: review, reviewer_name: name, verdict: verdict, note: "Numbers look off",
+                           notes: [], via: "page", user: user)
+  end
+
+  test "a gated review asks the task's assignee and the run's owner, and says who approved it" do
+    task = board_task(assignee: @teammate)
+
+    review = fan_out { open_review("non_interactive", task: task) }
+
+    [ @owner, @teammate ].each do |person|
+      item = inbox(person).sole
+      assert item.needs_action?
+      assert_equal "Review Launch plan for ##{task.number} Fix login", text(item)
+      assert_equal [ "Review", "/company/#{@company.slug}/projects/#{@project.id}/reviews/#{review.id}" ],
+                   [ item.kind_definition.action_label(item), item.kind_definition.target_path(item) ]
+    end
+
+    fan_out { review_by(@teammate, review, verdict: "looks_good") }
+
+    assert_equal "Launch plan for ##{task.number} Fix login was approved by Tom",
+                 text(inbox(@teammate).sole.reload)
+    requested, feedback = inbox(@owner).to_a
+    assert requested.resolved?
+    assert_equal [ "Tom reviewed Launch plan: looks good", "Numbers look off" ],
+                 [ text(feedback), feedback.kind_definition.quote(feedback) ]
+  end
+
+  test "a review request reaches a person who muted the project, and says when changes were requested" do
+    NotificationProjectMute.create!(user: @owner, project: @project)
+
+    review = fan_out { open_review("non_interactive", task: board_task) }
+    fan_out { review_by(@teammate, review, verdict: "needs_changes") }
+
+    item = inbox(@owner).sole
+    assert_equal "review.requested", item.kind
+    assert_match(/: changes requested by Tom\z/, text(item))
+  end
+
+  test "an interactive review asks nobody; feedback from others reaches the person who asked and collapses" do
+    review = fan_out { open_review("interactive") }
+    assert_empty Notification.all
+
+    fan_out { review_by(nil, review) }
+    assert_equal "Pat (unverified) reviewed Launch plan", text(inbox(@owner).sole)
+
+    fan_out do
+      review_by(nil, review, name: "Sam")
+      review_by(@owner, review)
+    end
+    assert_equal "2 new reviews on Launch plan", text(inbox(@owner).sole.reload)
+  end
+
   # == Reading ==
 
   test "opening a run reads what the Inbox said about it and its steps" do

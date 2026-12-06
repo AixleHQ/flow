@@ -28,16 +28,34 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
     assert_includes built["page_agent_role"].content, "/workspace/pages/#{@page.public_id}/messages/"
     assert_includes built["page_step_instructions"].content, "Answer pricing questions."
     assert_includes built["page_brief"].content, "For prospects"
-    assert_not built.key?("page_task_access")
+    assert_not built.key?("page_task")
   end
 
-  test "names the one task the agent may read, and whether it may comment" do
+  test "gives the agent its page's task, as a workflow step gets its run's, whatever the task access" do
+    @task.update!(title: "Fix login", description: "Users are logged out after 5 minutes.")
+    @page.update!(board_task: @task)
+
+    content = sections["page_task"].content
+
+    assert_includes content, "##{@task.number} Fix login"
+    assert_includes content, "Users are logged out after 5 minutes."
+    assert_includes content, "no board tools"
+  end
+
+  test "tells the agent which board tools reach the task, by the page's task access" do
     @page.update!(board_task: @task, task_access: "comment")
 
-    content = sections["page_task_access"].content
+    content = sections["page_task"].content
 
-    assert_includes content, "task ##{@task.number}"
+    assert_includes content, "`board_get_comments`"
     assert_includes content, "board_add_comment"
+  end
+
+  test "cuts a description longer than the limit and says so" do
+    @task.update!(description: "x" * (ContextBuilders::PageSession::DESCRIPTION_LIMIT + 10))
+    @page.update!(board_task: @task)
+
+    assert_includes sections["page_task"].content, "(The description is cut here; it goes on.)"
   end
 
   test "tells the agent which port its page's App tab shows, only when the page names one" do

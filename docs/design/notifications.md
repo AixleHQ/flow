@@ -58,6 +58,7 @@ of it.
 | Kind | Recipients | Default | Resolves when | Published from |
 |---|---|---|---|---|
 | `step.awaiting_decision` | run owner | on, passes mute | the step run leaves `running` (approved, skipped, retried, completed by its session, failed, cancelled) | `LaunchStepSessionActivity`, when the step does not auto-advance (`interactive`, or `mixed` without `auto_run`) |
+| `review.requested` (added with interactive pages, #1009) | the task's assignee or assigned team members, and the run owner | on, passes mute | the review closes (a member's verdict), naming who and the verdict | `Pages::Reviews.open!`, for a review an automatic step opens |
 | `run.paused_on_login` | run owner | on | the run resumes or ends | `Sessions::AuthPause#pause!` |
 | `agent_credential.needs_login` | credential owner | on | the credential works again | where `AgentCredentialMailer.refresh_failed` is sent today |
 | `oauth_credential.needs_reconnect` | credential owner (user-owned credentials) | on | the credential is reconnected | where `OauthMailer.refresh_failed` is sent today |
@@ -72,6 +73,7 @@ of it.
 | `run.cancelled` | run owner, when someone else cancelled | on | — | `WorkflowService.cancel` (needs the actor, §9) |
 | `run.quota_exceeded` | run owner | on | run | `CompleteStepActivity`, the quota branch |
 | `run.handed_off` | the previous and the new owner | on | — | `ProjectTeams::Handoff#reassign!` |
+| `review.feedback` (#1009) | whoever opened the review (`requested_by`), when someone else submits, visitors included | on | review ("3 new reviews") | `Pages::Reviews.submit!` |
 
 ### Tasks
 
