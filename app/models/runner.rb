@@ -12,7 +12,9 @@ class Runner < ApplicationRecord
   # session. Which a type takes, and the default, are data of the type
   # (Runners::Infrastructure::ConfigSchema.record_rules).
   enumerize :runner_type, in: %i[manual coder kubernetes], predicates: true
-  enumerize :reuse_policy, in: %i[reuse reset fresh]
+  enumerize :reuse_policy, in: %i[reuse reset fresh], predicates: true
+  # The policies under which the workspace outlives the session.
+  WARM_POLICIES = %w[reuse reset].freeze
 
   belongs_to :company
   belongs_to :project, optional: true
@@ -72,6 +74,21 @@ class Runner < ApplicationRecord
   scope :visible_for_project, ->(project) {
     where(company_id: project.company_id, project_id: nil).or(where(project_id: project.id)).not_deleted
   }
+
+  # The same questions for a raw `reuse_policy` value, where there is no record at hand
+  # (a plucked column). The record predicates call them.
+  def self.warm_policy?(policy) = WARM_POLICIES.include?(policy.to_s)
+
+  def self.reuse_policy?(policy) = policy.to_s == "reuse"
+
+  # The runner's `reuse_policy` as it is stored now, with no record loaded and no cache:
+  # a release reads it at the moment it decides.
+  def self.reuse_policy_of(id) = where(id: id).pick(:reuse_policy)
+
+  # The workspace outlives the session: `reuse` or `reset`, as against `fresh`.
+  def warm?
+    self.class.warm_policy?(reuse_policy)
+  end
 
   # Who runs the machines a session's credential goes to (§3.2, §11).
   def operated_by

@@ -50,7 +50,7 @@ module Runners
         capabilities = Adapter.for(runner).capabilities(runner)
         runner.capabilities = capabilities.to_h
         created = runner.new_record?
-        return false unless runner.save
+        return false unless save_with_idle_environments(runner)
 
         check_created!(runner) if created && capabilities.provisionable
         true
@@ -62,6 +62,20 @@ module Runners
         runner.errors.add(:name, :taken)
         false
       end
+
+      # A changed `reuse_policy` moves the runner's idle environments that no session holds to
+      # teardown (runner-coder.md §18.5), in the transaction that saves the runner: both
+      # happen or neither. Busy environments follow the new policy at their release.
+      def save_with_idle_environments(runner)
+        return runner.save unless runner.persisted? && runner.will_save_change_to_reuse_policy?
+
+        Runner.transaction do
+          saved = runner.save
+          Adapter.for(runner).retire_idle_environments!(runner) if saved
+          saved
+        end
+      end
+      private_class_method :save_with_idle_environments
 
       # The first health check of a runner whose environments the platform makes, run as the
       # runner is created (runner-coder.md §12): its integration is checked at once, so the

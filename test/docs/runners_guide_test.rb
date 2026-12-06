@@ -18,6 +18,18 @@ class RunnersGuideTest < ActiveSupport::TestCase
     "autostop must be off or longer than a session" => "Autostop off, or longer than a session",
     "when workspaces are deleted" => "when you Revoke an environment or the runner, and when you delete the runner",
     "keeping the integrations apart is the customer's job" => "is your job",
+    "the three policies" => "### The three policies",
+    "reset is the default" => "**Reset** (default)",
+    "reset is not a wipe of the machine" => "Reset is not a wipe of the virtual machine",
+    "a warm workspace costs until it is deleted" => "keeps running and costs until it is deleted",
+    "warm reuse needs autostop off or longer than the gap between sessions" => "longer than the gap between sessions",
+    "a stopped workspace is retired, not started" => "a workspace that Coder stopped is not started again",
+    "an own integration for a warm runner" => "Give a Reset or Reuse runner an integration of its own",
+    "a changed policy deletes idle workspaces" => "deletes the runner's idle workspaces",
+    "Disable leaves idle workspaces running" => "Disable leaves idle workspaces running",
+    "lowering max environments is prospective" => "limits new environments only",
+    "Revoke renews a machine" => "Revoke is how you renew a machine",
+    "reuse shows earlier sessions to later ones" => "Reuse shows earlier sessions to later ones",
     "the egress" => "### Egress"
   }.freeze
 

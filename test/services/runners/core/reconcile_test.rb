@@ -33,6 +33,39 @@ class Runners::Core::ReconcileTest < ActiveSupport::TestCase
 
   def hold_of(row) = @locks.held_by(holder: Coder::Holder.environment(row.id))
 
+  test "an idle environment that no session holds and nobody hears is retired, and its workspace is deleted" do
+    row = environment(state: "idle", last_heartbeat_at: 3.minutes.ago)
+
+    counts = reconcile
+
+    assert_equal "tearing_down", row.reload.state
+    assert_equal "#{row.key} was not heard for 90 seconds while idle", row.state_reason
+    assert_equal [ row.external_id ], @coder.deleted
+    assert_equal 1, counts[:retired]
+  end
+
+  test "an idle environment heard within 90 seconds, and a held one, are not retired" do
+    heard = environment(state: "idle", last_heartbeat_at: 60.seconds.ago)
+    held = environment(state: "idle", last_heartbeat_at: 10.minutes.ago)
+    held.update!(current_session: create(:runner_session, environment: held, runner_environment: nil))
+
+    counts = reconcile
+
+    assert_equal "idle", heard.reload.state
+    assert_equal "idle", held.reload.state
+    assert_equal 0, counts[:retired]
+    assert_empty @coder.deleted
+  end
+
+  test "the retirement of silent idle environments is capped by the teardowns of a run" do
+    rows = Array.new(5) { environment(state: "idle", last_heartbeat_at: 1.hour.ago) }
+
+    reconcile
+
+    assert_equal 5, rows.count { |row| row.reload.tearing_down? }
+    assert_equal 3, @coder.deleted.size
+  end
+
   test "a failed environment begins its teardown, and its workspace is deleted" do
     row = environment(state: "failed", state_reason: "The install failed")
 

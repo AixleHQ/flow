@@ -61,8 +61,8 @@ describe('RunnerFormModal', () => {
     expect(within(fieldset).getByRole('radio', { name: 'private (default)' })).toBeChecked();
     expect(within(dialog).getByRole('switch', { name: /^Auto-update/ })).toBeChecked();
     expect(within(dialog).queryByRole('textbox', { name: /Reconnect grace/ })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('radio', { name: /Reuse \(default\)/ })).toBeChecked();
-    expect(within(dialog).getByRole('radio', { name: /^Reset/ })).not.toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /Reset \(default\)/ })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /^Reuse/ })).not.toBeChecked();
     expect(within(dialog).queryByRole('radio', { name: /^Fresh/ })).not.toBeInTheDocument();
     expect(
       within(dialog).getByText(/A reset after every session\. The workspace and cache volumes are wiped/),
@@ -276,20 +276,40 @@ describe('RunnerFormModal for a coder runner', () => {
     return dialog;
   }
 
-  it('offers the integrations, the container options and a line that coder is fresh only, with no reuse choice', async () => {
+  it('offers the integrations, the container options and the three policies with the cost line, reset by default', async () => {
     const user = userEvent.setup();
     renderCoder();
     const dialog = await pickCoder(user);
 
     expect(within(dialog).getByRole('combobox', { name: /^Coder integration/ })).toBeInTheDocument();
     expect(within(dialog).getByRole('group', { name: 'Give the agent your toolchain' })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('radio', { name: /Reuse|Reset|Fresh/ })).not.toBeInTheDocument();
-    expect(within(dialog).queryByText('Reuse policy')).not.toBeInTheDocument();
-    expect(within(dialog).getByText(/Coder runners are fresh only/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('radio', { name: /Reset \(default\)/ })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /^Reuse/ })).not.toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /^Fresh/ })).not.toBeChecked();
+    expect(
+      within(dialog).getByText(/counts against the integration’s quota and cost until it is revoked/),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Reset is not a wipe of the virtual machine/)).toBeInTheDocument();
     expect(within(dialog).getByText(/pool and quota are shared with whatever else uses it/)).toBeInTheDocument();
     expect(within(dialog).getByText(/takes free workspaces of the pool and deletes them/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Workspaces come from the integration’s default template/)).toBeInTheDocument();
     expect(within(dialog).queryByText('What a scrub keeps')).not.toBeInTheDocument();
+  });
+
+  it('sends the policy a person chose for a new coder runner', async () => {
+    const user = userEvent.setup();
+    renderCoder();
+    const dialog = await pickCoder(user);
+
+    await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
+    await user.click(
+      await screen.findByRole('option', { name: 'Coder (shared) · shared-runner (coder.example.com), company-wide' }),
+    );
+    await user.click(within(dialog).getByRole('radio', { name: /^Reuse/ }));
+    await fillLimits(user, dialog, 'cloud');
+    await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
+
+    expect(sentRunner()).toMatchObject({ runner_type: 'coder', reuse_policy: 'reuse' });
   });
 
   it('requires an integration, then sends its id with the runner and no reuse policy', async () => {

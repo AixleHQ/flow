@@ -28,5 +28,15 @@ describe('RunnersTable', () => {
     expect(within(row).getByText('Coder')).toBeInTheDocument();
     expect(within(row).getByText('Connected')).toBeInTheDocument();
     expect(within(row).getByText('2/4')).toBeInTheDocument();
+    expect(within(row).queryByText(/idle/)).not.toBeInTheDocument();
+  });
+
+  it('shows how many idle environments a coder runner has beside its name', () => {
+    renderAuthedPage(
+      <RunnersTable runners={[buildCoderRunner({ machines: { busy: 1, total: 4, idle: 2 } })]} pathFor={pathFor} />,
+    );
+
+    const row = screen.getByRole('row', { name: /cloud-farm/ });
+    expect(within(row).getByText('2 idle')).toBeInTheDocument();
   });
 });

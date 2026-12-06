@@ -26,7 +26,14 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { AddMachine } from './AddMachine';
 import { accessWideners, humanize, setKeys, type RunnerPaths, type RunnerTypeOption } from './runnerConfig';
-import { DEFAULT_REUSE_POLICY, lastSeen, REUSE_POLICY_COPY, runnerTypeTitle, SCRUB_NOTES } from './runnerCopy';
+import {
+  DEFAULT_REUSE_POLICY,
+  idleWhileDisabled,
+  lastSeen,
+  REUSE_POLICY_COPY,
+  runnerTypeTitle,
+  SCRUB_NOTES,
+} from './runnerCopy';
 import { RunnerEnvironments } from './RunnerEnvironments';
 import { RunnerFormModal } from './RunnerFormModal';
 import { RunnerMachines } from './RunnerMachines';
@@ -91,6 +98,9 @@ export function RunnerDetails({
   const keys = setKeys(runner.config, option?.configSchema ?? {});
   const wideners = accessWideners(runner.config);
   const reuseCopy = REUSE_POLICY_COPY[runner.runnerType]?.[runner.reusePolicy];
+  const idleCount = (environments ?? []).filter(
+    (environment) => environment.state === 'idle' && !environment.busy,
+  ).length;
 
   const lifecycle = (path: string) => {
     setBusy(true);
@@ -193,6 +203,11 @@ export function RunnerDetails({
 
       {runner.runnerType === 'coder' && (
         <Section title="Environments">
+          {runner.status === 'disabled' && idleCount > 0 && (
+            <Text fz="sm" c="dimmed" mb="sm">
+              {idleWhileDisabled(idleCount)}
+            </Text>
+          )}
           <RunnerEnvironments
             environments={environments ?? []}
             runner={runner}

@@ -52,7 +52,7 @@ describe('RunnerEnvironments', () => {
     expect(within(rows[0]).getByText('Never')).toBeInTheDocument();
     expect(within(rows[1]).getByText('Booting')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Idle')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('Connected, no session')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('Warm: connected, waiting for the next session')).toBeInTheDocument();
     expect(within(rows[3]).getByText('Busy')).toBeInTheDocument();
     expect(within(rows[4]).getByText('Failed')).toBeInTheDocument();
     expect(
