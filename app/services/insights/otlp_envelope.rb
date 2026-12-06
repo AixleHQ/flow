@@ -40,6 +40,12 @@ module Insights
       new(payload, sessions_by_token).parts
     end
 
+    # A logs resource Flow made for a session it already knows (Insights::LogRecords), sealed
+    # like an agent's.
+    def self.part(session, resource)
+      new({}, {}).part(session, "resourceLogs", resource)
+    end
+
     def initialize(payload, sessions_by_token)
       @payload = payload
       @sessions = sessions_by_token
@@ -50,13 +56,16 @@ module Insights
         Array(@payload[key]).filter_map do |resource|
           token = owner(resource, shape)
           session = token && @sessions[token]
-          next unless session
-
-          sealed = seal(resource, session, shape)
-          Part.new(session: session, signal: shape[:signal], request: { key => [ sealed ] },
-                   record_count: items(sealed, shape).size)
+          part(session, key, resource) if session
         end
       end
+    end
+
+    def part(session, key, resource)
+      shape = SIGNALS.fetch(key)
+      sealed = seal(resource, session, shape)
+      Part.new(session: session, signal: shape[:signal], request: { key => [ sealed ] },
+               record_count: items(sealed, shape).size)
     end
 
     private

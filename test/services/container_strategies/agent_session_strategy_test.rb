@@ -546,6 +546,7 @@ module ContainerStrategies
       mock_adapter = mock("adapter")
       mock_adapter.stubs(:respond_to?).with(:session_log_paths).returns(false)
       mock_adapter.stubs(:respond_to?).with(:collect_usage).returns(false)
+      mock_adapter.stubs(:telemetry_flush_process).returns(nil)
 
       mock_service = mock("service")
       mock_service.stubs(:adapter).returns(mock_adapter)
@@ -685,6 +686,57 @@ module ContainerStrategies
       cleanup_runtime_overrides
     end
 
+    # Copilot CLI exports a turn's spans when the turn ends, and the turn that called
+    # finish_session is still open at cleanup.
+    test "before_cleanup stops the Copilot CLI of a finishing session before reading its logs" do
+      runtime = stub_container_runtime(agent_type: "copilot_cli")
+      put_session_in_state!(@session, :finishing, agent_type: "copilot_cli")
+
+      cleanup_strategy(agent_type: "copilot_cli").before_cleanup(container_id: "abc123")
+
+      commands = runtime.execs.map { |cmd| Array(cmd).join(" ") }
+      stop = commands.index { |cmd| cmd.include?("pkill -TERM -f \\[@\\]github/copilot-linux-") }
+      assert stop, "the CLI was not stopped: #{commands.inspect}"
+      assert_operator stop, :<, commands.index { |cmd| cmd.include?("stat -c %s") }
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    test "before_cleanup leaves the CLI of a ready session alone" do
+      runtime = stub_container_runtime(agent_type: "copilot_cli")
+      put_session_in_state!(@session, :ready, agent_type: "copilot_cli")
+
+      cleanup_strategy(agent_type: "copilot_cli").before_cleanup(container_id: "abc123")
+
+      assert_not runtime.execs.any? { |cmd| Array(cmd).join(" ").include?("pkill") }
+    ensure
+      cleanup_runtime_overrides
+    end
+
+    test "before_cleanup sends an exported project's Insights what the proxy logged with a body" do
+      runtime = stub_container_runtime
+      project = create(:project, company: @company, owner: @user)
+      @session.update!(project: project)
+      connect_to_insights!(project)
+      reply = { ts: "2026-12-06T09:00:00.5Z", direction: "response", host: "api.x.ai", path: "/v1/responses",
+                status_code: 200, body: %({"usage":{"cost_in_usd_ticks":320640000}}), body_encoding: "text" }.to_json
+      headers_only = { ts: "2026-12-06T09:00:00Z", direction: "request", host: "api.x.ai", path: "/v1/responses",
+                       body: "<omitted: not logged>", body_encoding: "text" }.to_json
+      runtime.fs["/var/log/mitm/http.log"] = "#{headers_only}\n#{reply}\n"
+
+      cleanup_strategy.before_cleanup(container_id: "abc123")
+
+      resource = InsightsOtlpBatch.sole.request.dig("resourceLogs", 0)
+      record = resource.dig("scopeLogs", 0, "logRecords").sole
+      assert_equal reply, record.dig("body", "stringValue")
+      assert_equal "1796547600500000000", record["timeUnixNano"]
+      attrs = resource.dig("resource", "attributes").to_h { |kv| [ kv["key"], kv.dig("value", "stringValue") ] }
+      assert_equal [ "aixle-flow", "aixle-flow-proxy", @session.id.to_s ],
+                   attrs.values_at("service.name", "aixle_flow.agent.service.name", "aixle_flow.session.id")
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "before_cleanup persists nothing for a declared log that is empty" do
       runtime = stub_container_runtime
       runtime.fs["/var/log/context.log"] = ""
@@ -707,6 +759,7 @@ module ContainerStrategies
       mock_adapter.stubs(:respond_to?).with(:session_log_paths).returns(false)
       mock_adapter.stubs(:respond_to?).with(:collect_usage).returns(true)
       mock_adapter.expects(:collect_usage).with(@session, is_a(Hash))
+      mock_adapter.stubs(:telemetry_flush_process).returns(nil)
 
       mock_service = mock("service")
       mock_service.stubs(:adapter).returns(mock_adapter)
@@ -1239,8 +1292,8 @@ module ContainerStrategies
 
     # before_cleanup does five things; these tests are about one of them, so the other
     # four are stubbed and the collector is left real.
-    def cleanup_strategy
-      strategy = build_strategy
+    def cleanup_strategy(agent_type: "claude_code")
+      strategy = build_strategy(agent_type: agent_type)
       strategy.stubs(:collect_outputs).returns(ContainerStrategies::Collection.none)
       strategy.stubs(:collect_terminal_output).returns(ContainerStrategies::Collection.none)
       strategy.stubs(:persist_refreshed_credentials)

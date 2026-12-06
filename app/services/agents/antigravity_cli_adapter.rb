@@ -334,6 +334,9 @@ module Agents
       super + [ "/var/log/mitm/http.log", TRANSCRIPT_GLOB ]
     end
 
+    # The token counts are only here: the hooks carry none.
+    def transcript_for_insights?(name) = name.end_with?(TRANSCRIPT_SUFFIX)
+
     # brain/<conversation id>/.system_generated/logs/transcript.jsonl → <id>.transcript.jsonl
     def session_log_name(path)
       match = TRANSCRIPT_PATH.match(path)

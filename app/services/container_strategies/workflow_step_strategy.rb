@@ -18,7 +18,9 @@ module ContainerStrategies
       session = TerminalSession.find(input[:session_id])
       agent_service = AgentCredentialsService.for(input[:agent_type])
 
+      flush_agent_telemetry(container, session, agent_service.adapter)
       logs_count, log_contents = collect_logs(container, session, agent_service)
+      Insights::Relay.capture_logs(session, log_contents, agent_service.adapter)
       terminal = collect_terminal_output(container, session)
       checkpoint = suspend && take_checkpoint(container, session, agent_service.adapter)
       logs_count += terminal.count
