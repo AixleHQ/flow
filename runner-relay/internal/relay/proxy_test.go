@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -217,10 +218,10 @@ func TestProxyAnswers502WhenTheGatewayOrTheUpstreamDoesNotAnswer(t *testing.T) {
 }
 
 func TestProxyRefusesABodyOverTheCapWith413AndPassesOneAtTheCap(t *testing.T) {
-	var size int
+	var size atomic.Int64
 	h, gw, _ := proxyHarness(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
-		size = len(b)
+		size.Store(int64(len(b)))
 	}), 0)
 
 	// Declared over the cap: refused before the gateway is asked.
@@ -245,8 +246,8 @@ func TestProxyRefusesABodyOverTheCapWith413AndPassesOneAtTheCap(t *testing.T) {
 	}
 
 	resp = proxyDo(t, h, http.MethodPost, "/runner/v1/proxy/mcp", bytes.NewReader(make([]byte, MaxProxyBody)), nil)
-	if resp.StatusCode != http.StatusOK || size != MaxProxyBody {
-		t.Fatalf("at the cap: %d, upstream read %d", resp.StatusCode, size)
+	if resp.StatusCode != http.StatusOK || size.Load() != MaxProxyBody {
+		t.Fatalf("at the cap: %d, upstream read %d", resp.StatusCode, size.Load())
 	}
 	if v := testutil.ToFloat64(h.metrics.ProxyRequests.WithLabelValues(ProxyTooLarge)); v != 2 {
 		t.Fatalf("too_large = %v", v)
