@@ -1693,6 +1693,41 @@ export function profileMCPAppPath(id: ScalarType, options?: object): string {
   return "/" + "profile" + "/" + "mcp_apps" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /profile/notifications/reset(.:format) */
+export function resetProfileNotificationsPath(options?: object): string {
+  return "/" + "profile" + "/" + "notifications" + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /profile/notifications(.:format) */
+export function profileNotificationsPath(options?: object): string {
+  return "/" + "profile" + "/" + "notifications" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /profile/notification_mutes(.:format) */
+export function profileNotificationMutesPath(options?: object): string {
+  return "/" + "profile" + "/" + "notification_mutes" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /profile/notification_mutes/:project_id(.:format) */
+export function profileNotificationMutePath(project_id: ScalarType, options?: object): string {
+  return "/" + "profile" + "/" + "notification_mutes" + "/" + project_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","format"]);
+}
+
+/** /notifications/mark_all_read(.:format) */
+export function markAllReadNotificationsPath(options?: object): string {
+  return "/" + "notifications" + "/" + "mark_all_read" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /notifications(.:format) */
+export function notificationsPath(options?: object): string {
+  return "/" + "notifications" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /notifications/:id(.:format) */
+export function notificationPath(id: ScalarType, options?: object): string {
+  return "/" + "notifications" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /mcp-oauth/authorize(.:format) */
 export function mcpOauthAuthorizePath(options?: object): string {
   return "/" + "mcp-oauth" + "/" + "authorize" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);

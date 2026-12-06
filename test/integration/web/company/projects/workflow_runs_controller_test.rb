@@ -122,7 +122,7 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     create(:step_run, workflow_run: run, step: step_a, state: "running")
     second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "waiting_input")
 
-    WorkflowService.expects(:approve_step).with(step_run: second_step_run)
+    WorkflowService.expects(:approve_step).with(step_run: second_step_run, by: @user)
 
     post approve_step_company_project_workflow_run_path(@project, run), params: { step_run_id: second_step_run.id }
     assert_response :redirect
@@ -135,7 +135,7 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     create(:step_run, workflow_run: run, step: step_a, state: "running")
     second_step_run = create(:step_run, workflow_run: run, step: step_b, state: "waiting_input")
 
-    WorkflowService.expects(:skip_step).with(step_run: second_step_run, reason: "not needed")
+    WorkflowService.expects(:skip_step).with(step_run: second_step_run, reason: "not needed", by: @user)
 
     post skip_step_company_project_workflow_run_path(@project, run),
          params: { step_run_id: second_step_run.id, reason: "not needed" }

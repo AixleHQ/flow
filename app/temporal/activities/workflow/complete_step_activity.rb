@@ -152,6 +152,11 @@ module Activities
         step_run.workflow_run.mark_quota_failed!(credential_id: credential&.id)
         hold_credential(credential, detection)
         ProjectTeams::QuotaEvent.publish(step_run.workflow_run, credential)
+        Notifications.publish("run.quota_exceeded", subject: step_run.workflow_run,
+                                                    project: step_run.workflow_run.project,
+                                                    step_name: step_run.step&.name,
+                                                    agent_name: session&.configured_agent&.name ||
+                                                                session&.agent_type.to_s.titleize.presence)
         {
           "step_run_id" => step_run.id,
           "valid" => false,

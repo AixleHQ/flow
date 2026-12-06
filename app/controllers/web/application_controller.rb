@@ -83,7 +83,12 @@ class Web::ApplicationController < ApplicationController
         # Present only while a free trial is running or spent, so every screen
         # can say so rather than leaving a person to work out why nothing starts.
         trial: InertiaRails.always { trial_share },
-        marketplace: InertiaRails.always { marketplace_share }
+        marketplace: InertiaRails.always { marketplace_share },
+        # The sidebar's Inbox count and the browser tab title (docs/design/notifications.md).
+        inbox: InertiaRails.always {
+          { unread_count: Notifications::Inbox.unread_count(current_user),
+            stream: inertia_cable_stream(*Notifications.stream_for(current_user)) }
+        }
       )
     else
       shared
@@ -132,6 +137,15 @@ class Web::ApplicationController < ApplicationController
       # credentials must offer a button that leads somewhere, so it offers none.
       can_pay: ::Billing::StripeClient.new.configured?
     }
+  end
+
+  # A person opening a page has seen what the Inbox said about it. A partial reload has not
+  # been opened: a tab left open in the background reloads its props on every live update, and
+  # would read each new comment before anyone saw it.
+  def read_notifications_about(*subjects)
+    return if request.headers["X-Inertia-Partial-Component"].present?
+
+    Notifications.mark_read(current_user, *subjects)
   end
 
   # Inertia picks a partial reload's props by the server's own key names, before

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_102512) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -406,12 +406,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
     t.string "title", null: false
     t.datetime "updated_at", null: false
     t.bigint "assignee_team_id"
+    t.bigint "created_by_id"
     t.index ["assignee_id"], name: "index_board_tasks_on_assignee_id"
     t.index ["assignee_team_id"], name: "index_board_tasks_on_assignee_team_id"
     t.index ["board_column_id"], name: "index_board_tasks_on_board_column_id"
     t.index ["board_id", "archived_at"], name: "index_board_tasks_on_board_id_and_archived_at"
     t.index ["board_id", "number"], name: "index_board_tasks_on_board_id_and_number", unique: true
     t.index ["board_id"], name: "index_board_tasks_on_board_id"
+    t.index ["created_by_id"], name: "index_board_tasks_on_created_by_id"
     t.index ["parent_task_id"], name: "index_board_tasks_on_parent_task_id"
     t.check_constraint "num_nonnulls(assignee_id, assignee_team_id) <= 1", name: "board_tasks_one_assignee"
     t.check_constraint "number > 0", name: "board_tasks_number_positive"
@@ -1326,6 +1328,50 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
   end
 
   add_check_constraint "mcp_servers", "project_id IS NULL AND company_id IS NULL OR scope_type IS NULL AND scope_id IS NULL AND project_id IS NULL AND company_id IS NULL OR scope_type::text = 'Project'::text AND project_id = scope_id AND company_id IS NOT NULL", name: "mcp_servers_tenant_columns", validate: false
+
+  create_table "notification_preferences", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "kind", null: false
+    t.boolean "enabled", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "kind"], name: "index_notification_preferences_on_user_id_and_kind", unique: true
+  end
+
+  create_table "notification_project_mutes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "project_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id"], name: "index_notification_project_mutes_on_project_id"
+    t.index ["user_id", "project_id"], name: "index_notification_project_mutes_on_user_id_and_project_id", unique: true
+  end
+
+  create_table "notifications", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "company_id", null: false
+    t.bigint "project_id"
+    t.string "kind", null: false
+    t.string "subject_type"
+    t.bigint "subject_id"
+    t.bigint "actor_id"
+    t.jsonb "params", default: {}, null: false
+    t.string "group_key"
+    t.integer "count", default: 1, null: false
+    t.datetime "last_occurred_at", null: false
+    t.datetime "read_at"
+    t.datetime "archived_at"
+    t.datetime "resolved_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id"], name: "index_notifications_on_company_id"
+    t.index ["project_id"], name: "index_notifications_on_project_id"
+    t.index ["subject_type", "subject_id"], name: "index_notifications_on_subject"
+    t.index ["user_id", "group_key"], name: "index_notifications_open_group", unique: true, where: "((group_key IS NOT NULL) AND (read_at IS NULL) AND (archived_at IS NULL))"
+    t.index ["user_id", "last_occurred_at"], name: "index_notifications_inbox", order: { last_occurred_at: :desc }, where: "(archived_at IS NULL)"
+    t.index ["user_id"], name: "index_notifications_unread", where: "((read_at IS NULL) AND (archived_at IS NULL))"
+    t.check_constraint "count > 0", name: "notifications_count_positive"
+  end
 
   create_table "oauth_clients", force: :cascade do |t|
     t.string "authorization_endpoint"
@@ -2851,6 +2897,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
   add_foreign_key "board_tasks", "boards", on_delete: :cascade
   add_foreign_key "board_tasks", "project_teams", column: "assignee_team_id", on_delete: :nullify
   add_foreign_key "board_tasks", "users", column: "assignee_id", on_delete: :nullify
+  add_foreign_key "board_tasks", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "board_view_presets", "boards", on_delete: :cascade
   add_foreign_key "board_view_presets", "users"
   add_foreign_key "boards", "projects", on_delete: :cascade
@@ -2949,6 +2996,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_174326) do
   add_foreign_key "mcp_servers", "companies", on_delete: :cascade, validate: false
   add_foreign_key "mcp_servers", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_mcp_servers_project_company", on_delete: :cascade, validate: false
   add_foreign_key "mcp_servers", "projects", on_delete: :cascade, validate: false
+  add_foreign_key "notification_preferences", "users", on_delete: :cascade
+  add_foreign_key "notification_project_mutes", "projects", on_delete: :cascade
+  add_foreign_key "notification_project_mutes", "users", on_delete: :cascade
+  add_foreign_key "notifications", "companies", on_delete: :cascade
+  add_foreign_key "notifications", "projects", on_delete: :cascade
+  add_foreign_key "notifications", "users", column: "actor_id", on_delete: :nullify
+  add_foreign_key "notifications", "users", on_delete: :cascade
   add_foreign_key "oauth_clients", "mcp_servers", on_delete: :cascade
   add_foreign_key "oauth_credentials", "mcp_servers", on_delete: :cascade
   add_foreign_key "oauth_credentials", "oauth_clients"

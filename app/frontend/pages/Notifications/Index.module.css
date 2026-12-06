@@ -1,0 +1,151 @@
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-paper);
+  overflow: hidden;
+}
+
+.dayLabel {
+  letter-spacing: 0.04em;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 8px 32px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 14px 12px 10px;
+  border-top: 1px solid var(--app-border-subtle);
+}
+
+.row:first-child {
+  border-top: 0;
+}
+
+.row:hover {
+  background: var(--app-bg-hover);
+}
+
+.rowUnread {
+  background: var(--app-bg-card);
+}
+
+.unreadDot {
+  width: 8px;
+  height: 8px;
+  margin-top: 12px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.rowUnread .unreadDot {
+  background: var(--app-primary);
+}
+
+.iconChip {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--app-border-default);
+  background: var(--app-bg-elevated);
+  color: var(--app-text-secondary);
+}
+
+.toneAction {
+  background: var(--app-warning-bg);
+  border-color: var(--app-warning-border);
+  color: var(--app-warning-fg);
+}
+
+.toneDanger {
+  background: var(--app-danger-bg);
+  border-color: var(--app-danger-border);
+  color: var(--app-danger-fg);
+}
+
+.toneSuccess {
+  background: var(--app-success-bg);
+  border-color: var(--app-success-border);
+  color: var(--app-success-fg);
+}
+
+.toneInfo {
+  background: var(--app-info-bg);
+  border-color: var(--app-info-border);
+  color: var(--app-info-fg);
+}
+
+.toneTip {
+  background: var(--app-tip-bg);
+  border-color: var(--app-tip-border);
+  color: var(--app-tip-fg);
+}
+
+.body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 5px;
+}
+
+.title {
+  color: var(--app-text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.title strong {
+  color: var(--app-text-primary);
+  font-weight: 600;
+}
+
+.rowUnread .title {
+  color: var(--app-text-primary);
+}
+
+.title:hover {
+  text-decoration: underline;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.quote {
+  margin: 2px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--app-bg-elevated);
+  color: var(--app-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  padding-top: 2px;
+}
+
+@media (max-width: 600px) {
+  .row {
+    grid-template-columns: 8px 32px minmax(0, 1fr);
+  }
+
+  .actions {
+    grid-column: 3;
+  }
+}

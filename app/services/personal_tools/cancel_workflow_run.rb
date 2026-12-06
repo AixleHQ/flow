@@ -16,7 +16,7 @@ module PersonalTools
       authorize!(project, :cancel?, policy: Web::Company::Projects::WorkflowRunsPolicy, project: project)
       run = find_controllable_run!(project)
 
-      WorkflowService.cancel(run: run)
+      WorkflowService.cancel(run: run, by: user)
       success(run_id: run.id, state: run.reload.state)
     end
   end

@@ -4,12 +4,13 @@ import { Tabs } from '@mantine/core';
 import {
   profileConnectionsPath,
   mcpProfilePath,
+  profileNotificationsPath,
   profilePath,
   securityProfilePath,
   usageProfilePath,
 } from 'shared/routes';
 
-export type ProfileTab = 'account' | 'usage' | 'mcp' | 'security' | 'connections';
+export type ProfileTab = 'account' | 'usage' | 'mcp' | 'security' | 'connections' | 'notifications';
 
 const TAB_PATHS: Record<ProfileTab, () => string> = {
   account: profilePath,
@@ -17,6 +18,7 @@ const TAB_PATHS: Record<ProfileTab, () => string> = {
   mcp: mcpProfilePath,
   security: securityProfilePath,
   connections: profileConnectionsPath,
+  notifications: profileNotificationsPath,
 };
 
 // One tab bar for the profile pages. Each tab is a full page visit — they
@@ -37,6 +39,7 @@ export function ProfileTabs({ active }: { active: ProfileTab }) {
         <Tabs.Tab value="mcp">MCP</Tabs.Tab>
         <Tabs.Tab value="security">Security</Tabs.Tab>
         <Tabs.Tab value="connections">Connected accounts</Tabs.Tab>
+        <Tabs.Tab value="notifications">Notifications</Tabs.Tab>
       </Tabs.List>
     </Tabs>
   );

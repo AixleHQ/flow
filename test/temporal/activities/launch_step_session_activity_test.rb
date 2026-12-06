@@ -5,6 +5,8 @@ require "test_helper"
 module Activities
   module Workflow
     class LaunchStepSessionActivityTest < ActiveSupport::TestCase
+      include ActiveJob::TestHelper
+
       setup do
         @company = create(:company)
         @user = create(:user, company: @company)
@@ -12,6 +14,30 @@ module Activities
         workflow = create(:workflow, scope: @project)
         @run = create(:workflow_run, :running, project: @project, workflow: workflow, user: @user)
         @step_run = create(:step_run, workflow_run: @run, step: create(:step, workflow: workflow))
+      end
+
+      test "a launched step that waits for its owner's decision puts it in their Inbox" do
+        SessionService.stubs(:create_for_workflow_step).returns(create(:terminal_session, user: @user, project: @project))
+        auto = create(:step, workflow: @run.workflow, allow_non_interactive: true)
+        mixed = create(:workflow_run, :running, :mixed, project: @project, workflow: @run.workflow, user: @user,
+                                                        step_overrides: { auto.id.to_s => { "auto_run" => false } })
+        launched = [
+          @step_run,
+          create(:step_run, workflow_run: create(:workflow_run, :running, :non_interactive, project: @project,
+                                                                          workflow: @run.workflow, user: @user),
+                            step: auto),
+          create(:step_run, workflow_run: create(:workflow_run, :running, :mixed, project: @project,
+                                                                          workflow: @run.workflow, user: @user),
+                            step: auto),
+          create(:step_run, workflow_run: mixed, step: auto)
+        ]
+
+        perform_enqueued_jobs(only: Notifications::FanOutJob) do
+          launched.each { |step_run| run_activity(LaunchStepSessionActivity, { "step_run_id" => step_run.id }) }
+        end
+
+        assert_equal [ launched[0], launched[3] ].map(&:id),
+                     Notification.where(user: @user, kind: "step.awaiting_decision").order(:id).pluck(:subject_id)
       end
 
       test "an expired agent login fails the step as an expected, final error" do
