@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -331,5 +332,81 @@ func TestForwardedForAddsTheAddressItCameFrom(t *testing.T) {
 	r.Header.Set("X-Forwarded-For", "203.0.113.9")
 	if got := forwardedFor(r); got != "203.0.113.9, 10.1.2.3" {
 		t.Fatalf("with header: %q", got)
+	}
+}
+
+func TestProxyKeepsForwardingTheBodyWhenTheUpstreamAnswersEarly(t *testing.T) {
+	const total = 1 << 20
+	var got atomic.Int64
+	h, _, _ := proxyHarness(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The answer starts before the request is read.
+		io.WriteString(w, "early;")
+		w.(http.Flusher).Flush()
+		n, _ := io.Copy(io.Discard, r.Body)
+		got.Store(n)
+		io.WriteString(w, "done")
+	}), 0)
+
+	pr, pw := io.Pipe()
+	req, _ := http.NewRequest(http.MethodPost, h.http.URL+"/runner/v1/proxy/mcp", pr) // chunked
+	type result struct {
+		resp *http.Response
+		err  error
+	}
+	resCh := make(chan result, 1)
+	go func() {
+		resp, err := http.DefaultClient.Do(req)
+		resCh <- result{resp, err}
+	}()
+	go func() {
+		defer pw.Close()
+		chunk := make([]byte, 64*1024)
+		pw.Write(chunk)
+		// Hold the rest back until the answer has begun, so the relay has written its header.
+		time.Sleep(300 * time.Millisecond)
+		for sent := len(chunk); sent < total; sent += len(chunk) {
+			if _, err := pw.Write(chunk); err != nil {
+				return
+			}
+		}
+	}()
+
+	res := <-resCh
+	if res.err != nil {
+		t.Fatal(res.err)
+	}
+	defer res.resp.Body.Close()
+	body, _ := io.ReadAll(res.resp.Body)
+	if string(body) != "early;done" || got.Load() != total {
+		t.Fatalf("answer = %q, upstream read %d of %d", body, got.Load(), total)
+	}
+}
+
+func TestProxyEndsARequestWhoseRunnerStopsReading(t *testing.T) {
+	finished := make(chan struct{})
+	h, _, _ := proxyHarness(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(finished)
+		chunk := make([]byte, 64*1024)
+		for r.Context().Err() == nil {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+			w.(http.Flusher).Flush()
+		}
+	}), 0)
+	h.server.opts.ProxyWriteTimeout = 200 * time.Millisecond
+
+	// A client that sends the request and never reads the answer.
+	conn, err := net.Dial("tcp", strings.TrimPrefix(h.http.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	io.WriteString(conn, "GET /runner/v1/proxy/mcp HTTP/1.1\r\nHost: relay\r\n\r\n")
+
+	select {
+	case <-finished:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the upstream request was still running: the relay held it for a runner that does not read")
 	}
 }

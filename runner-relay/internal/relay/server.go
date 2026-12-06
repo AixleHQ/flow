@@ -58,6 +58,9 @@ type Options struct {
 	Gateway ProxyAuthorizer
 	// ProxyReadIdle is how long a proxied request may go without data; zero is 900 s.
 	ProxyReadIdle time.Duration
+	// ProxyWriteTimeout is how long one write of a proxied answer to the runner may take;
+	// zero is 60 s.
+	ProxyWriteTimeout time.Duration
 	// CheckInterval is the reconcile pass's period; zero is 60 s.
 	CheckInterval time.Duration
 	// SignalIdle is how long the subscription may be quiet before it is pinged; zero is 15 s.
@@ -127,6 +130,9 @@ func New(opts Options) *Server {
 	}
 	if opts.Registry == nil {
 		opts.Registry = NewRegistry()
+	}
+	if opts.ProxyWriteTimeout == 0 {
+		opts.ProxyWriteTimeout = DefaultProxyWriteTimeout
 	}
 	if opts.ProxyReadIdle == 0 {
 		opts.ProxyReadIdle = DefaultProxyReadIdle

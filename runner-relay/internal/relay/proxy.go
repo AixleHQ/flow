@@ -33,6 +33,11 @@ const (
 	// stays finite so a silent upstream does not hold a connection for good.
 	DefaultProxyReadIdle = 900 * time.Second
 
+	// DefaultProxyWriteTimeout is how long one write of the answer to the runner may take.
+	// A runner that stops reading mid-stream would otherwise hold the relay's goroutine, the
+	// upstream connection and the upstream's thread until TCP gives up.
+	DefaultProxyWriteTimeout = 60 * time.Second
+
 	proxyOpenTimeout = 5 * time.Second
 
 	refusalHeader     = "X-Aixle-Runner-Refusal"
@@ -211,8 +216,16 @@ func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request, route, below
 			w.Header()[name] = values
 		}
 	}
-	w.WriteHeader(resp.StatusCode)
 	controller := http.NewResponseController(w)
+	// An upstream may answer before it has read the whole request: without full duplex, Go's
+	// HTTP/1 server stops reading the request body once the header is written and the
+	// forward is cut. Not supported on every protocol; the error then changes nothing.
+	_ = controller.EnableFullDuplex()
+	writeTimeout := s.opts.ProxyWriteTimeout
+	// Each write has its own deadline, so a runner that stops reading ends the request.
+	armWrite := func() { _ = controller.SetWriteDeadline(time.Now().Add(writeTimeout)) }
+	armWrite()
+	w.WriteHeader(resp.StatusCode)
 	controller.Flush()
 
 	buf := make([]byte, 32*1024)
@@ -220,11 +233,15 @@ func (s *Server) serveProxy(w http.ResponseWriter, r *http.Request, route, below
 		n, readErr := resp.Body.Read(buf)
 		if n > 0 {
 			touch()
+			armWrite()
 			if _, err := w.Write(buf[:n]); err != nil {
-				s.log.Info("the runner disconnected during the answer")
+				s.log.Info("the runner disconnected or stopped reading during the answer")
 				return proxyOutcome{ProxyForwarded, resp.StatusCode}
 			}
-			controller.Flush()
+			if err := controller.Flush(); err != nil {
+				s.log.Info("the runner disconnected or stopped reading during the answer")
+				return proxyOutcome{ProxyForwarded, resp.StatusCode}
+			}
 		}
 		if readErr != nil {
 			if !errors.Is(readErr, io.EOF) && r.Context().Err() == nil {
