@@ -52,7 +52,7 @@ type Config struct {
 
 	// Insecure is local development: http, and cookies without Secure or the __Host- prefix.
 	Insecure bool
-	// TrustProxy takes the client's address from the first X-Forwarded-For hop.
+	// TrustProxy takes the client's address from X-Forwarded-For: its rightmost public hop.
 	TrustProxy bool
 	AbuseEmail string
 	RatePerMin int

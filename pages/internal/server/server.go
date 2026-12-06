@@ -43,7 +43,7 @@ type Options struct {
 	Domain    host.Domain
 	Insecure  bool
 	AppOrigin string // the Flow app's origin, allowed to frame pages; may be empty
-	// TrustProxy takes the client's address from the first X-Forwarded-For hop.
+	// TrustProxy takes the client's address from X-Forwarded-For (forwardedClient).
 	TrustProxy bool
 	AbuseEmail string
 
@@ -231,11 +231,8 @@ func (s *Server) reportHref(id string) string {
 
 func (s *Server) clientIP(r *http.Request) string {
 	if s.opt.TrustProxy {
-		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-			first, _, _ := strings.Cut(xff, ",")
-			if addr, err := netip.ParseAddr(strings.TrimSpace(first)); err == nil {
-				return addr.Unmap().String()
-			}
+		if addr, ok := forwardedClient(r.Header.Values("X-Forwarded-For")); ok {
+			return addr.String()
 		}
 	}
 	h, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -243,6 +240,30 @@ func (s *Server) clientIP(r *http.Request) string {
 		return r.RemoteAddr
 	}
 	return h
+}
+
+// forwardedClient is the rightmost X-Forwarded-For hop outside the private ranges. A
+// load balancer appends the address it saw to what the client sent, so the hops to the
+// left of it are whatever the client wrote; the proxies behind it have private addresses.
+// With no public hop it is the leftmost one, as with Rails' remote_ip.
+func forwardedClient(headers []string) (netip.Addr, bool) {
+	var hops []netip.Addr
+	for _, header := range headers {
+		for _, part := range strings.Split(header, ",") {
+			if addr, err := netip.ParseAddr(strings.TrimSpace(part)); err == nil {
+				hops = append(hops, addr.Unmap())
+			}
+		}
+	}
+	for i := len(hops) - 1; i >= 0; i-- {
+		if hop := hops[i]; !hop.IsPrivate() && !hop.IsLoopback() && !hop.IsLinkLocalUnicast() {
+			return hop, true
+		}
+	}
+	if len(hops) > 0 {
+		return hops[0], true
+	}
+	return netip.Addr{}, false
 }
 
 // flooded counts the request and answers 429 when its address is over the limit. A

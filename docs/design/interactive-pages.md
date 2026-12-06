@@ -307,8 +307,9 @@ not; another site that tries to frame or call a page.
 ### 6.1 The pages origin
 
 - **Domain.** `Settings.pages.domain` (`PAGES_DOMAIN`): `aixle.page` on our
-  deployment. Wildcard DNS and a wildcard certificate (cert-manager DNS-01 on the
-  `aixle.page` zone in aixle-infra `terraform/live/global`). `.page` is on the
+  deployment, `staging.aixle.page` on staging. Wildcard DNS in the `aixle.page`
+  zone (aixle-infra `terraform/live/global`) and a wildcard ACM certificate on the
+  public load balancer, which terminates TLS in front of Traefik. `.page` is on the
   browsers' HSTS preload list, so every page is HTTPS-only. Unset → no
   interactive, session or review pages; static shares unchanged.
 - **One origin per page.** `https://<page_id>.aixle.page/`, plus
@@ -390,8 +391,11 @@ image of its own, on the pattern of `runner-relay` (decision 13).
   mount of what the app writes). The app takes the same domain, token and key.
   With `PAGES_DOMAIN` unset the features are off and the service is not needed.
 - **Our deployment.** A release in aixle-infra: Deployment, Service, an ingress
-  rule for `*.aixle.page`, the wildcard certificate (cert-manager DNS-01 on the
-  `aixle.page` zone), and an IAM role read-only on the pages prefix.
+  rule for `*.aixle.page`, the wildcard ACM certificate on the public load
+  balancer, and an IAM role read-only on the pages prefix. `PAGES_TRUST_PROXY` is
+  on: the load balancer appends the client's address to `X-Forwarded-For`, and
+  `pages` counts the rightmost hop outside the private ranges, never the first,
+  which the client writes.
 - **Self-hosted.** The same image, a domain of the operator's own (not a
   subdomain of the app's), wildcard DNS and a certificate pointed at it, and the
   variables above.

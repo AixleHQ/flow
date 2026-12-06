@@ -37,7 +37,7 @@ func TestTheFloodGuard(t *testing.T) {
 		t.Fatalf("the canvas: %d", code)
 	}
 
-	// Behind a proxy the address is the first X-Forwarded-For hop, and only then.
+	// Behind a proxy the address comes from X-Forwarded-For, and only then.
 	xff := map[string]string{"X-Forwarded-For": "203.0.113.7, 10.0.0.1"}
 	if code := from("10.0.0.1:1", "/_flow/static/shell.css", xff); code != http.StatusOK {
 		t.Fatalf("an untrusted XFF still counted as 10.0.0.1's first: %d", code)
@@ -47,7 +47,18 @@ func TestTheFloodGuard(t *testing.T) {
 		from("10.0.0.2:1", "/_flow/static/shell.css", xff)
 	}
 	if code := from("10.0.0.3:1", "/_flow/static/shell.css", xff); code != http.StatusTooManyRequests {
-		t.Fatalf("the first hop is not the client: %d", code)
+		t.Fatalf("the forwarded client is not counted: %d", code)
+	}
+	// A client that writes its own X-Forwarded-For still has the address the load
+	// balancer appended after it.
+	spoofed := func(fake string) map[string]string {
+		return map[string]string{"X-Forwarded-For": fake + ", 198.51.100.9, 10.10.101.5"}
+	}
+	for _, fake := range []string{"192.0.2.1", "192.0.2.2", "192.0.2.3"} {
+		from("10.0.0.4:1", "/_flow/static/shell.css", spoofed(fake))
+	}
+	if code := from("10.0.0.4:1", "/_flow/static/shell.css", spoofed("192.0.2.4")); code != http.StatusTooManyRequests {
+		t.Fatalf("a written X-Forwarded-For escaped the guard: %d", code)
 	}
 	if code := from("10.0.0.3:1", "/_flow/static/shell.css", map[string]string{"X-Forwarded-For": "not an address"}); code != http.StatusOK {
 		t.Fatalf("a malformed XFF: %d", code)
@@ -59,5 +70,31 @@ func TestTheFloodGuardLetsRequestsThroughWithoutRedis(t *testing.T) {
 	h.mr.Close()
 	if code := h.do(req{url: shellURL + "/_flow/static/shell.css"}).Code; code != http.StatusOK {
 		t.Fatalf("%d", code)
+	}
+}
+
+func TestTheForwardedClient(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		headers []string
+		want    string
+	}{
+		{"the load balancer's hop", []string{"203.0.113.7, 10.10.101.5"}, "203.0.113.7"},
+		{"what the client wrote is ignored", []string{"192.0.2.1, 203.0.113.7, 10.10.101.5"}, "203.0.113.7"},
+		{"a client that names a private address", []string{"10.0.0.9, 203.0.113.7, 10.10.101.5"}, "203.0.113.7"},
+		{"headers in order", []string{"192.0.2.1", "203.0.113.7, 10.10.101.5"}, "203.0.113.7"},
+		{"an IPv6 client", []string{"2001:db8::1, 10.10.101.5"}, "2001:db8::1"},
+		{"an IPv4-mapped hop", []string{"::ffff:203.0.113.7, 10.10.101.5"}, "203.0.113.7"},
+		{"a malformed hop is skipped", []string{"203.0.113.7, junk, 10.10.101.5"}, "203.0.113.7"},
+		{"only private hops: the leftmost", []string{"10.0.0.9, 10.10.101.5"}, "10.0.0.9"},
+		{"no address", []string{"junk"}, ""},
+		{"no header", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			addr, ok := forwardedClient(tc.headers)
+			if got := map[bool]string{true: addr.String(), false: ""}[ok]; got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
