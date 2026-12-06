@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The IAM roles of a project's AWS OIDC integration (docs/design/aws-oidc-integration.md §7.1,
+# The IAM roles of a project's Cloud access integration (docs/design/aws-oidc-integration.md §7.1,
 # §8). Roles are entered by hand: Flow holds no permission to list them in the customer's
 # account, and Verify is what proves one works.
 class Web::Company::Projects::AwsOidcRolesController < Web::Company::Projects::ApplicationController
@@ -40,7 +40,7 @@ class Web::Company::Projects::AwsOidcRolesController < Web::Company::Projects::A
   end
 
   def connection!
-    @connection ||= Integration.find_by!(project: current_project, provider: "aws_oidc")
+    @connection ||= Integration.find_by!(project: current_project, provider: "cloud_access")
   end
 
   def role!

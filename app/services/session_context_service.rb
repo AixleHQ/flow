@@ -160,8 +160,10 @@ class SessionContextService
     end
 
     # Step 1b: AWS OIDC role profiles, unless the agent's own ~/.aws/config (written in
-    # step 1) already carries them
+    # step 1) already carries them, and the helpers of the step's AWS, Google and Azure roles
     measure_step("aws_oidc_config") { inject_aws_oidc_config(credential) }
+    measure_step("google_roles") { inject_google_role_helper }
+    measure_step("azure_roles") { inject_azure_role_helper }
 
     # Step 2: Config files
     measure_step("config_files") { inject_config_files }
@@ -225,11 +227,23 @@ class SessionContextService
     return if roles.empty?
 
     adapter = agent_adapter
+    CloudRoleHelpers.install!(runtime: runtime, container_id: container_id, name: AwsOidc::SessionSetup::HELPER_NAME,
+                              uid: adapter.container_uid, roles: roles)
     data = credential&.config_data || {}
     return if adapter.writes_aws_config?(data)
 
     content = AwsOidc::SessionSetup.config_file(roles, default: !adapter.sets_aws_env?(data))
     write_file("#{adapter.home_dir}/.aws/config", content, adapter.container_uid)
+  end
+
+  def inject_google_role_helper
+    GoogleAccess::SessionSetup.install_helper!(runtime: runtime, container_id: container_id, session: session,
+                                               uid: agent_adapter.container_uid)
+  end
+
+  def inject_azure_role_helper
+    AzureAccess::SessionSetup.install_helper!(runtime: runtime, container_id: container_id, session: session,
+                                              uid: agent_adapter.container_uid)
   end
 
   # == Story 9.2: Config File Injection ==

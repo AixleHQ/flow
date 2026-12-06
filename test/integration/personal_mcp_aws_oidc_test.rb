@@ -22,20 +22,20 @@ class PersonalMCPAwsOidcTest < ActionDispatch::IntegrationTest
   def payload(body) = JSON.parse(body.dig("result", "content").first["text"])
 
   test "lists the integration's roles with the ids a step attaches" do
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     role = create(:aws_oidc_role, integration: integration, name: "prod-diag")
 
     result = payload(call_tool("list_aws_oidc_roles", { project_id: @project.id }))
 
     assert result["connected"]
-    assert_equal AwsOidc::Issuer.url(integration), result["issuer_url"]
+    assert_equal OidcIssuer.integration_url(integration), result["issuer_url"]
     assert_equal [ { "id" => role.id, "name" => "prod-diag", "role_arn" => role.role_arn,
                      "account_id" => "123456789012", "region" => "eu-west-1",
                      "session_duration_seconds" => 3600 } ], result["roles"]
   end
 
   test "a disconnected integration still lists its roles and says it is not connected" do
-    integration = create(:integration, :aws_oidc, company: @company, project: @project, status: :inactive)
+    integration = create(:integration, :cloud_access, company: @company, project: @project, status: :inactive)
     create(:aws_oidc_role, integration: integration)
 
     result = payload(call_tool("list_aws_oidc_roles", { project_id: @project.id }))

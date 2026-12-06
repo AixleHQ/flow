@@ -5,8 +5,8 @@ import type { Integration, Project } from '@/types/generated';
 import type { AzureDevopsProps } from 'shared/resources/integrations/AzureDevopsConnectModal';
 import type { GithubProps } from 'shared/resources/integrations/GithubConnectModal';
 import {
-  type AwsOidcProps,
   type BitbucketProps,
+  type CloudAccessProps,
   type InsightsProps,
   IntegrationsContent,
   type SlackProps,
@@ -32,7 +32,7 @@ interface Props {
   slack?: SlackProps;
   teams?: TeamsProps;
   insights?: InsightsProps;
-  awsOidc?: AwsOidcProps;
+  cloudAccess?: CloudAccessProps;
 }
 
 const IntegrationsPage = () => {
@@ -49,7 +49,7 @@ const IntegrationsPage = () => {
     slack,
     teams,
     insights,
-    awsOidc,
+    cloudAccess,
   } = usePage<{
     props: Props;
   }>().props as unknown as Props;
@@ -72,7 +72,7 @@ const IntegrationsPage = () => {
         slack={slack}
         teams={teams}
         insights={insights}
-        awsOidc={awsOidc}
+        cloudAccess={cloudAccess}
       />
     </>
   );

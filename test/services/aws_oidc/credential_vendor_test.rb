@@ -23,7 +23,7 @@ module AwsOidc
 
       payload = JWT.decode(args[:token], nil, false).first
       assert_equal "workflow:#{@world[:workflow].id}:step:#{@world[:step].id}", payload["sub"]
-      assert_equal Issuer.url(@world[:integration]), payload["iss"]
+      assert_equal OidcIssuer.integration_url(@world[:integration]), payload["iss"]
       assert_equal [ @world[:session].id.to_s ], payload.dig(Token::TAGS_CLAIM, "principal_tags", "flow_session")
 
       assert_equal payload["sub"], issuance.subject

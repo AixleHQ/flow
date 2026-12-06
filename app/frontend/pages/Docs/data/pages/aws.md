@@ -1,12 +1,14 @@
-# AWS
+# Cloud access: AWS
 
-The AWS integration lets a workflow step use an IAM role in your AWS account without an access
-key. Flow acts as an OpenID Connect identity provider that your account trusts. When
-a step needs AWS, Flow assumes the role with `AssumeRoleWithWebIdentity` and hands the
-step credentials that last at most an hour. No long-lived key exists in Flow, in the
-step's container or in your account.
+The AWS tab of [Cloud access (OIDC)](/docs/cloud-access) lets a workflow step use an IAM role
+in your AWS account without an access key. Flow acts as an OpenID Connect identity provider
+that your account trusts. When a step needs AWS, Flow assumes the role with
+`AssumeRoleWithWebIdentity` and hands the step credentials that last at most an hour. No
+long-lived key exists in Flow, in the step's container or in your account.
 
-It connects per project, from the project's **Integrations** page.
+Cloud access connects per project, from the project's **Integrations** page. Its own page
+covers what every cloud shares: the project's one issuer, the dialog, the **Cloud roles**
+picker, Disconnect and Remove.
 
 This page walks through one setup end to end, then covers what a step sees, the
 subjects a trust policy can name, troubleshooting and limits.
@@ -27,7 +29,7 @@ subjects a trust policy can name, troubleshooting and limits.
 
 | Piece | Lives in | What it decides |
 |---|---|---|
-| Issuer | Flow, one per project integration | Which Flow project AWS is talking to |
+| Issuer | Flow, one per project, shared with Google Cloud | Which Flow project AWS is talking to |
 | IAM OIDC identity provider | Your AWS account | That the account trusts this issuer |
 | IAM role and its trust policy | Your AWS account | Which workflows and steps may assume the role (`sub`) |
 | The role's permission policy | Your AWS account | What the role may do once assumed |
@@ -42,17 +44,19 @@ step, and the role's trust policy allows the step's subject.
 
 ### 1. Connect AWS
 
-On the project's **Integrations** page, choose **Connect → AWS**. Flow creates the
-project's issuer and opens the AWS dialog. **Manage** on the integration's row
-opens it again later. Copy two values from it:
+On the project's **Integrations** page, choose **Connect → AWS**. Flow connects Cloud access
+(OIDC), if the project does not have it yet, and opens its dialog on the **AWS** tab.
+**Manage** on the **Cloud access (OIDC)** row opens it again later. Copy two values from the
+tab's **Trust** section:
 
 | Value | Example |
 |---|---|
 | Issuer URL | `https://flow.example.com/oidc/9fK2…` |
 | Audience | `sts.amazonaws.com` |
 
-The issuer belongs to this project's integration only. An AWS account that trusts it
-trusts this project, never another project or company on the same Flow.
+The issuer belongs to this project only. An AWS account that trusts it trusts this project,
+never another project or company on the same Flow. If the project also reaches Google Cloud,
+Google trusts the same issuer.
 
 ### 2. Add the identity provider in AWS
 
@@ -130,7 +134,7 @@ default trusts every subject of the issuer and lacks `sts:TagSession`.
 
 ### 4. Add the role in Flow and set its trust policy
 
-In the AWS dialog, choose **Add role** and enter:
+On the dialog's **AWS** tab, choose **Add role** and enter:
 
 | Field | Meaning |
 |---|---|
@@ -170,6 +174,17 @@ With the CLI: `aws iam update-assume-role-policy --role-name flow-prod-diagnosti
 run, session and user ids, so CloudTrail shows which run held the role. AWS evaluates
 only `aud` and `sub` from the token; conditions on any other claim never match.
 
+The trust policy only lets a step become the role. What the step can do is the role's
+permission policies alone, so attach only what the steps need. The **What the role can do**
+block under the trust policy has an example with the role's name filled in:
+
+```bash
+aws iam attach-role-policy --role-name flow-prod-diagnostics \
+  --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess
+```
+
+`ReadOnlyAccess` is only an example: attach the managed or inline policies your steps need.
+
 ### 5. Verify
 
 Press **Verify** next to the role. Flow assumes it with the verify subject, asks STS who
@@ -181,10 +196,10 @@ know a role works before a run needs it.
 
 ### 6. Attach the role to a step
 
-In the workflow builder, pick the role under **AWS roles** on the steps that need it, or
-on the **Base Resources** tab to give it to every step of the workflow. A role reaches a
-step only this way: **Inherit all project resources** does not include roles, and a
-session started by hand never has one.
+In the workflow builder, pick the role under **Cloud roles**, in its **AWS** group, on the
+steps that need it, or on the **Base Resources** tab to give it to every step of the
+workflow. A role reaches a step only this way: **Inherit all project resources** does not
+include roles, and a session started by hand never has one.
 
 Over the personal MCP server, `list_aws_oidc_roles` lists a project's roles with their
 ids, and `create_workflow_step`, `update_workflow_step` and `update_workflow` attach them
@@ -203,9 +218,9 @@ summarise the top three error messages with counts, and quote one example of eac
 
 ### 8. Run it and check
 
-Run the workflow. The dialog's **Activity** lists each time a step received credentials:
-when, which role, which workflow and step, which run and for whom. In CloudTrail, the
-role session name is `flow-session-<session id>`.
+Run the workflow. The **AWS** tab's **Activity** lists each time a step received
+credentials: when, which role, which workflow and step, which run and for whom. In
+CloudTrail, the role session name is `flow-session-<session id>`.
 
 ---
 
@@ -215,7 +230,7 @@ The step's container gets one profile per role in `~/.aws/config`:
 
 ```ini
 [profile prod-diag]
-credential_process = /usr/local/bin/aixle-aws-creds --role prod-diag
+credential_process = /workspace/.aixle/bin/aixle-aws-creds --role prod-diag
 region = eu-west-1
 ```
 
@@ -230,6 +245,10 @@ The agent can read these credentials, as it can read anything in its container. 
 bounds them is the role's permissions and their lifetime, so give the role only what the
 step needs. A workflow that posts its findings to a channel shares what the role can read
 with everyone in that channel.
+
+The same holds for a step on a self-hosted runner: the helper asks Flow through the
+runner's callback proxy, and nothing about AWS is set up on the runner's machine. The
+machine needs to reach AWS for the calls the agent makes.
 
 ## Subjects
 
@@ -267,12 +286,11 @@ the policy names drafts too. A step added in a draft has no source step and appe
 
 ## Disconnect and remove
 
-- **Disconnect** keeps the issuer and the roles, and makes the issuer answer 404:
-  AWS refuses every token from the project until you press **Reconnect**, which brings
-  back the same issuer. Use it to stop everything at once.
-- **Remove** on the Integrations page deletes the integration, its roles and their
-  attachments to steps. Connecting again creates a new issuer, so every provider and
-  trust policy has to be set up again.
+**Disconnect** and **Remove** act on Cloud access as a whole, so they affect the project's
+Google Cloud roles too. Disconnect keeps the issuer and the roles, and AWS refuses every
+token from the project until you reconnect. Remove deletes the roles, and connecting again
+means a new identity provider and trust policy in every account. See
+[Disconnect and remove](/docs/cloud-access#disconnect-and-remove).
 
 ## Limits
 
@@ -283,5 +301,7 @@ the policy names drafts too. A step added in a draft has no source step and appe
 
 ## See also
 
+- [Cloud access (OIDC)](/docs/cloud-access)
+- [Cloud access: Google Cloud](/docs/google)
 - [Integrations](/docs/integrations)
 - [Workflows](/docs/workflows)

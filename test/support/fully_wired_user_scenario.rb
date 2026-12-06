@@ -24,7 +24,7 @@ class FullyWiredUserScenario
     build_board
     build_workflow
     build_company_records
-    build_aws_oidc
+    build_cloud_access
     self
   end
 
@@ -116,16 +116,42 @@ class FullyWiredUserScenario
                               provider: "github", token: "ghu_heir", target_login: "acme")
   end
 
+  def build_cloud_access
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
+    build_aws_role(integration)
+    build_google_role(integration)
+    build_azure_role(integration)
+  end
+
   # An AWS role the user added and an exchange made for them in someone else's session: both
   # outlive the user with the reference cleared.
-  def build_aws_oidc
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+  def build_aws_role(integration)
     role = create(:aws_oidc_role, integration: integration, created_by: @user)
     session = create(:terminal_session, :agent_session, user: @heir, project: @project, state: "finished")
     AwsOidcCredentialIssuance.create!(aws_oidc_role: role, project: @project, terminal_session: session, user: @user,
                                       role_name: role.name, role_arn: role.role_arn, subject: "workflow:1:step:1",
                                       jti: SecureRandom.uuid, access_key_id: "ASIAWIRED", expires_at: 1.hour.from_now,
                                       secrets: { secret_access_key: "s", session_token: "t" })
+  end
+
+  # The same for a Google role and a token vended for the user.
+  def build_google_role(integration)
+    role = create(:google_role, integration: integration, created_by: @user)
+    session = create(:terminal_session, :agent_session, user: @heir, project: @project, state: "finished")
+    GoogleCredentialIssuance.create!(google_role: role, project: @project, terminal_session: session, user: @user,
+                                     role_name: role.name, kind: role.kind, account_email: role.account_email,
+                                     scopes: role.scopes, subject: "workflow:1:step:1", jti: SecureRandom.uuid,
+                                     access_token: "ya29.wired", expires_at: 1.hour.from_now)
+  end
+
+  # The same for an Azure role and an access token vended for the user.
+  def build_azure_role(integration)
+    role = create(:azure_role, integration: integration, created_by: @user)
+    session = create(:terminal_session, :agent_session, user: @heir, project: @project, state: "finished")
+    AzureCredentialIssuance.create!(azure_role: role, project: @project, terminal_session: session, user: @user,
+                                    role_name: role.name, tenant_id: role.tenant_id, client_id: role.client_id,
+                                    resource: "https://management.azure.com", subject: role.subject,
+                                    jti: SecureRandom.uuid, credential: "eyJ.wired", expires_at: 1.hour.from_now)
   end
 
   # A pull-request write made as the user: the ledger row outlives them with the actor cleared.

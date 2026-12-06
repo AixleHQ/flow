@@ -13,7 +13,15 @@ import {
 } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 
-import type { AwsOidcRolePicker, ConfigItemPicker, IntegrationPicker, RunnerSummary, Step } from '@/types/generated';
+import type {
+  AwsOidcRolePicker,
+  AzureRolePicker,
+  ConfigItemPicker,
+  GoogleRolePicker,
+  IntegrationPicker,
+  RunnerSummary,
+  Step,
+} from '@/types/generated';
 
 import { AssetPicker, type AssetPickerItem } from 'shared/components/AssetPicker';
 import { ReasoningEffortSelect } from 'shared/components/ReasoningEffortSelect';
@@ -27,6 +35,7 @@ import { AGENT_SELECT_OPTIONS } from 'shared/ui/agentRuntimes';
 import { InfoHint } from 'shared/ui/InfoHint';
 
 import classes from './BuilderPage.module.css';
+import { cloudRoleData, cloudRoleValue, hasCloudRoles, splitCloudRoleValue } from './cloudRoles';
 import { type IssueFix, normalizeSpecName, type WorkflowIssue } from './dataFlow';
 import { IssueList } from './IssueList';
 import { type AvailableInput, REFERENCE_GROUPS } from './referenceCatalog';
@@ -63,6 +72,8 @@ type SessionStep = Pick<
   | 'repositoryIds'
   | 'configItemIds'
   | 'awsOidcRoleIds'
+  | 'googleRoleIds'
+  | 'azureRoleIds'
   | 'integrationIds'
   | 'trackerIds'
   | 'inputAssetSpecs'
@@ -212,6 +223,10 @@ interface SessionEditorPanelProps {
   configItems: ConfigItemPicker[];
   /** The picker shows only when the project has roles to offer. */
   awsOidcRoles?: AwsOidcRolePicker[];
+  /** The picker shows only when the project has roles to offer. */
+  googleRoles?: GoogleRolePicker[];
+  /** The picker shows only when the project has roles to offer. */
+  azureRoles?: AzureRolePicker[];
   /** The picker shows only when the project has integrations to offer. */
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
@@ -246,6 +261,8 @@ export function SessionEditorPanel({
   repositories,
   configItems,
   awsOidcRoles = [],
+  googleRoles = [],
+  azureRoles = [],
   integrations = [],
   trackers = [],
   agentModels = [],
@@ -265,6 +282,7 @@ export function SessionEditorPanel({
   const issueFix = readOnly ? () => null : fixLabel;
   const [instructionsExpanded, setInstructionsExpanded] = useState(false);
   const charCount = (step.instructions ?? '').length;
+  const cloudRoles = { awsRoles: awsOidcRoles, googleRoles, azureRoles };
 
   const modelsMap: Record<string, AgentModel[]> = {};
   for (const entry of agentModels) modelsMap[entry.agentType] = entry.models;
@@ -595,19 +613,29 @@ export function SessionEditorPanel({
           />
         </div>
 
-        {awsOidcRoles.length > 0 && (
+        {hasCloudRoles(cloudRoles) && (
           <div className={classes.resGroup}>
             <div className={classes.resType}>
-              AWS roles <span className={classes.resTypeSub}>— AWS profiles this session can assume</span>
+              Cloud roles{' '}
+              <span className={classes.resTypeSub}>— cloud accounts this session can get credentials for</span>
             </div>
             <MultiSelect
-              data={awsOidcRoles.map((r) => ({ value: String(r.id), label: `${r.name} (${r.accountId})` }))}
-              value={toStringArr(step.awsOidcRoleIds ?? [])}
-              onChange={(v) => onFieldChange('awsOidcRoleIds', toNumberArr(v))}
+              data={cloudRoleData(cloudRoles)}
+              value={cloudRoleValue({
+                awsRoleIds: step.awsOidcRoleIds ?? [],
+                googleRoleIds: step.googleRoleIds ?? [],
+                azureRoleIds: step.azureRoleIds ?? [],
+              })}
+              onChange={(v) => {
+                const { awsRoleIds, googleRoleIds, azureRoleIds } = splitCloudRoleValue(v);
+                onFieldChange('awsOidcRoleIds', awsRoleIds);
+                onFieldChange('googleRoleIds', googleRoleIds);
+                onFieldChange('azureRoleIds', azureRoleIds);
+              }}
               disabled={readOnly}
               searchable
               placeholder="None added"
-              aria-label="AWS roles"
+              aria-label="Cloud roles"
               styles={{
                 input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
               }}

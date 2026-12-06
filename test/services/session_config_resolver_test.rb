@@ -477,7 +477,7 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
   # === AWS roles: workflow base + step, never inherited ===
 
   test "workflow session merges workflow base and step AWS roles, and inherit_all adds none" do
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     base = create(:aws_oidc_role, integration: integration)
     step_role = create(:aws_oidc_role, integration: integration)
     create(:aws_oidc_role, integration: integration)
@@ -494,10 +494,50 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
   end
 
   test "a standalone session has no AWS roles" do
-    create(:aws_oidc_role, integration: create(:integration, :aws_oidc, company: @company, project: @project))
+    create(:aws_oidc_role, integration: create(:integration, :cloud_access, company: @company, project: @project))
     session = create(:terminal_session, :agent_session, user: @user, project: @project)
 
     assert_empty SessionConfigResolver.resolve(session)[:aws_oidc_role_ids]
+  end
+
+  test "workflow session merges workflow base and step Google roles, and inherit_all adds none" do
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
+    base = create(:google_role, integration: integration)
+    step_role = create(:google_role, integration: integration)
+    create(:google_role, integration: integration)
+    session = build_workflow_session(
+      workflow_config: { "inherit_all_project_resources" => true, "base_google_role_ids" => [ base.id ] },
+      step_google_role_ids: [ step_role.id ]
+    )
+
+    assert_equal [ base.id, step_role.id ], SessionConfigResolver.resolve(session)[:google_role_ids]
+    breakdown = SessionConfigResolver.resolve_with_breakdown(session)[:google_roles]
+    assert_equal [ base.id ], breakdown[:from_workflow_base]
+    assert_equal [ step_role.id ], breakdown[:from_step]
+    assert_empty breakdown[:from_project_inherit_all]
+
+    standalone = create(:terminal_session, :agent_session, user: @user, project: @project)
+    assert_empty SessionConfigResolver.resolve(standalone)[:google_role_ids]
+  end
+
+  test "workflow session merges workflow base and step Azure roles, and inherit_all adds none" do
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
+    base = create(:azure_role, integration: integration)
+    step_role = create(:azure_role, integration: integration)
+    create(:azure_role, integration: integration)
+    session = build_workflow_session(
+      workflow_config: { "inherit_all_project_resources" => true, "base_azure_role_ids" => [ base.id ] },
+      step_azure_role_ids: [ step_role.id ]
+    )
+
+    assert_equal [ base.id, step_role.id ], SessionConfigResolver.resolve(session)[:azure_role_ids]
+    breakdown = SessionConfigResolver.resolve_with_breakdown(session)[:azure_roles]
+    assert_equal [ base.id ], breakdown[:from_workflow_base]
+    assert_equal [ step_role.id ], breakdown[:from_step]
+    assert_empty breakdown[:from_project_inherit_all]
+
+    standalone = create(:terminal_session, :agent_session, user: @user, project: @project)
+    assert_empty SessionConfigResolver.resolve(standalone)[:azure_role_ids]
   end
 
   # === Integrations: explicit, repository-derived and origin, never inherited ===
@@ -949,6 +989,8 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
                              step_required_agent_runtime: nil,
                              step_config_item_ids: [],
                              step_aws_oidc_role_ids: [],
+                             step_google_role_ids: [],
+                             step_azure_role_ids: [],
                              step_integration_ids: [],
                              step_tracker_ids: [],
                              run_shared_context: {},
@@ -967,7 +1009,9 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
       required_agent_runtime: step_required_agent_runtime, bmad_enabled: step_bmad_enabled)
     { tool_id: step_tool_ids, skill_id: step_skill_ids, mcp_server_id: step_mcp_server_ids,
       asset_id: step_asset_ids, repository_id: step_repository_ids,
-      aws_oidc_role_id: step_aws_oidc_role_ids, integration_id: step_integration_ids,
+      aws_oidc_role_id: step_aws_oidc_role_ids, google_role_id: step_google_role_ids,
+      azure_role_id: step_azure_role_ids,
+      integration_id: step_integration_ids,
       project_tracker_id: step_tracker_ids }.each do |column, ids|
       StepResourceLink.replace!(step, column, ids)
     end

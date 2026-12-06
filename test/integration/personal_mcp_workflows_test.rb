@@ -269,7 +269,7 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
   end
 
   test "AWS roles attach to a step and to the workflow's base list, and read back" do
-    integration = create(:integration, :aws_oidc, company: @company, project: @project)
+    integration = create(:integration, :cloud_access, company: @company, project: @project)
     role = create(:aws_oidc_role, integration: integration)
     foreign = create(:aws_oidc_role)
     workflow_args = { project_id: @project.id, workflow_id: @workflow.id }
