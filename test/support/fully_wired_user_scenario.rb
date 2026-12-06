@@ -25,6 +25,7 @@ class FullyWiredUserScenario
     build_workflow
     build_company_records
     build_aws_oidc
+    build_pages
     self
   end
 
@@ -126,6 +127,15 @@ class FullyWiredUserScenario
                                       role_name: role.name, role_arn: role.role_arn, subject: "workflow:1:step:1",
                                       jti: SecureRandom.uuid, access_key_id: "ASIAWIRED", expires_at: 1.hour.from_now,
                                       secrets: { secret_access_key: "s", session_token: "t" })
+  end
+
+  # A page the user owns and made in someone else's project, its chat and a review they opened, closed and
+  # gave feedback on: all outlive the user with the reference cleared.
+  def build_pages
+    page = create(:page, project: @project, owner: @user, created_by: @user)
+    create(:page_message, page: page, user: @user)
+    review = create(:page_review, page: page, requested_by: @user, closed_by: @user, state: "completed")
+    create(:page_review_submission, page_review: review, user: @user)
   end
 
   # A pull-request write made as the user: the ledger row outlives them with the actor cleared.

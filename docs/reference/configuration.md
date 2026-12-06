@@ -299,7 +299,7 @@ switches stay off.
 
 The `pages` service has variables of its own (the app's URL, Redis, where it
 reads page files from, its listen addresses and rate limit), listed in
-[`pages/README.md`](../../pages/README.md). Its `PAGES_DOMAIN`, `PAGES_INTERNAL_TOKEN` and `PAGES_SIGNING_KEY`
+`pages/README.md`. Its `PAGES_DOMAIN`, `PAGES_INTERNAL_TOKEN` and `PAGES_SIGNING_KEY`
 must be the app's. In development the `pages` compose profile
 (`docker compose --profile pages up -d pages`) runs it with the app's defaults.
 
