@@ -145,6 +145,23 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
     assert_equal 1, RunnerCredential.where(runner_environment: @environment, kind: "registration").count
   end
 
+  test "the install passes --host-sessions to a runner whose machines host sessions, and to no other" do
+    ready_workspace
+    Runners::HostMode.stubs(:install?).with(@runner).returns(true)
+
+    @adapter.inject_bootstrap(@environment)
+
+    assert_includes @ssh.installs.sole[:command], " --host-sessions;"
+  end
+
+  test "the install of a container runner has no --host-sessions" do
+    ready_workspace
+
+    @adapter.inject_bootstrap(@environment)
+
+    assert_not_includes @ssh.installs.sole[:command], "--host-sessions"
+  end
+
   { 20 => /container or a pod/, 21 => /neither root nor passwordless sudo/, 22 => /no systemd/ }.each do |code, message|
     test "a workspace whose checks exit #{code} is refused with a message for people, before a token is minted" do
       ready_workspace
@@ -292,6 +309,30 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
 
     @runner.update_columns(status: "degraded")
     assert_nil @adapter.launch_refusal(@runner)
+  end
+
+  test "a host runner is refused a launch while the runner the platform installs is older than the host protocol" do
+    Runners::HostMode.stubs(:install?).with(@runner).returns(true)
+    pins = ->(recommended) { Runners::Infrastructure::Gateway::Release::Pins.new(protocol_supported: [ 1 ], min_version: nil, recommended_version: recommended, download_url: "", binaries: {}) }
+
+    Runners::Infrastructure::Gateway::Release.stubs(:pins).returns(pins.call(Runners::Infrastructure::Gateway::Version.parse("0.6.1")))
+    refusal = @adapter.launch_refusal(@runner)
+
+    assert_equal Runners::Reasons::UNAVAILABLE, refusal.reason
+    assert_equal 'Runner "Cloud" hosts sessions on the machine, which needs aixle-runner 0.7.0 or later. The platform installs 0.6.1.', refusal.message
+
+    Runners::Infrastructure::Gateway::Release.stubs(:pins).returns(pins.call(nil))
+    assert_match(/The platform installs no runner version\./, @adapter.launch_refusal(@runner).message)
+
+    Runners::Infrastructure::Gateway::Release.stubs(:pins).returns(pins.call(Runners::Infrastructure::Gateway::Version.parse("0.7.0")))
+    assert_nil @adapter.launch_refusal(@runner)
+  end
+
+  test "a container runner is not refused for its runner's version, and no runner is a host runner before row 20f" do
+    Runners::Infrastructure::Gateway::Release.stubs(:pins).never
+
+    assert_nil @adapter.launch_refusal(@runner)
+    assert_not Runners::HostMode.install?(@runner)
   end
 
   test "an operator cannot register a machine on it" do

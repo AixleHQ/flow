@@ -45,6 +45,9 @@ type Env struct {
 	StateDir string
 	// FreeBytes returns the space available to unprivileged writes under path.
 	FreeBytes func(path string) (uint64, error)
+	// Host, when set, adds the checks of a machine that hosts sessions itself
+	// (the `host` execution mode). nil is a container runner's preflight.
+	Host *HostEnv
 }
 
 // Report is what the preflight found. It is sent to the platform as the
@@ -63,16 +66,22 @@ type Report struct {
 	// free space figure with its path, a warning below WarnFreeBytes, a measure
 	// that failed. They are for the operator's log, and nothing relies on them.
 	Notes []string
+	// Host is what the host-mode checks found. nil on a container runner.
+	Host *HostReport
 }
 
 // Facts is the report as register's `facts` (runner/protocol/PROTOCOL.md §5.1).
 func (r Report) Facts() map[string]any {
-	return map[string]any{
+	facts := map[string]any{
 		"docker":          r.DockerVersion,
 		"docker_api":      r.DockerAPIVersion,
 		"docker_root_dir": r.DockerRootDir,
 		"disk_free_bytes": r.DiskFreeBytes,
 	}
+	if r.Host != nil {
+		facts["host"] = r.Host.Facts()
+	}
+	return facts
 }
 
 // Run makes every check and returns the report and one error per failed check,
@@ -92,6 +101,12 @@ func Run(ctx context.Context, env Env) (Report, error) {
 
 	if env.GOOS != "linux" || (env.GOARCH != "amd64" && env.GOARCH != "arm64") {
 		failures = append(failures, fmt.Errorf("the machine is %s/%s: aixle-runner needs Linux on amd64 or arm64", env.GOOS, env.GOARCH))
+	}
+
+	if env.Host != nil {
+		host, hostFailures := env.Host.run()
+		report.Host = &host
+		failures = append(failures, hostFailures...)
 	}
 
 	if env.Docker == nil {
