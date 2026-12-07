@@ -341,6 +341,7 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     body = call_tool("move_board_task", { project_id: @project.id, task_id: @task.id, column_id: @done.id })
     assert_not tool_error?(body)
     assert_equal @done.id, @task.reload.board_column_id
+    assert_equal "human", BoardActivity.where(board_task: @task, event_type: "task_moved").last.actor_type
   end
 
   test "add_board_comment and list_board_comments round-trip" do
