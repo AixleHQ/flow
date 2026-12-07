@@ -1422,8 +1422,11 @@ the sections above:
   (`message: n`); the review records its author as the closer (`closed_by`, or
   `closed_by_name` for a visitor, shown unverified), and a gated review's gate
   resolves as on a member's verdict. Text in review feedback still closes nothing.
-- **A page agent's suspension** notifies nobody, by email or in the Inbox: it
-  happens whenever the page goes quiet.
+- **A page agent's suspension** notifies nobody, by email or in the Inbox: it is
+  routine. The sweep suspends the agent once the page's **Suspend after** has passed
+  since its session started or last woke (`Pages::Sweep`), and an empty setting
+  leaves it to the 23-hour limit of every interactive session. Suspending after a
+  stretch of silence is later work (§11).
 - **The canvas toolkit** writes the allowed parent origins (the shell and
   `PAGES_APP_ORIGIN`, for Flow's review screen) into `canvas.js` when serving it.
   Its script tag goes before the last `</body>` of an HTML file up to 2 MiB, read

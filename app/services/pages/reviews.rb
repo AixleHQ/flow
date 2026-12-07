@@ -5,8 +5,9 @@ module Pages
   #
   # An interactive session gets the feedback as it comes and its person closes the
   # review. An automatic step leaves its board task waiting on a review gate; the first
-  # member's verdict closes the review and resolves the gate, which fires the column's
-  # workflow again. A visitor's verdict is feedback only. Anyone writing in the page's
+  # member's verdict closes the review and resolves the gate, which moves the task to the
+  # column the review names for that verdict or fires its column's workflow again
+  # (Gates::Route). A visitor's verdict is feedback only. Anyone writing in the page's
   # chat can have its page agent close the review, gated or not.
   module Reviews
     class Refused < StandardError; end

@@ -81,8 +81,8 @@ module ContextBuilders
         `#{dir}/reviews/`. When someone writing to you says the review is done, close it
         with `review_complete`, passing the number of their message and their verdict
         (`approved` or `changes_requested`) if they gave one. They answer for that word:
-        the review is recorded as closed by them, and a task waiting on it runs its
-        column's workflow again.
+        the review is recorded as closed by them, and a task waiting on it moves on: to
+        the column the review names for that verdict, or its column's workflow runs again.
       MD
     end
 

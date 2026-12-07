@@ -233,6 +233,10 @@ A workflow step makes a board task wait for GitHub CI with `board_create_gate`:
 | `github_checks_completed` | Every check suite on the pull request's current head commit | `repo_full_name`, `pr_number` |
 | `github_workflow_completed` | One GitHub Actions workflow run | `repo_full_name`, `run_id` |
 
+Both also take `on_pass` and `on_fail`: the board columns the task moves to when
+CI passes, or when it fails or goes stale. Without them the column's workflow runs
+again once the gate ends (see [Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next)).
+
 The repository has to be attached to the task's project. While a gate is
 pending, the column's workflow does not start the next run for the task. The
 card shows **CI pending**, then **CI passed**, **CI failed** or **CI stale**, and
