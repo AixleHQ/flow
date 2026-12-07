@@ -122,7 +122,8 @@ class TaskService
           actor: actor, actor_type: actor_type
         )
         record_activity(task.board, :task_moved, actor, task: task,
-          metadata: { from_column: from_column.name, to_column: to_column.name })
+          metadata: { from_column: from_column.name, to_column: to_column.name },
+          actor_type: actor_type)
         TriggerEngine.dispatch_pending(pending_event) if pending_event
       end
 
