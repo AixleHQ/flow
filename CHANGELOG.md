@@ -20,6 +20,7 @@ governance, community health — carry none.
 ### Fixed
 - **Integrations**: choosing **Connect → AWS**, **Google Cloud** or **Azure Cloud** no longer connects Cloud access (OIDC) and creates the project's issuer before you set anything up. The entry opens the dialog on that cloud's tab, and the first time the tab offers **Create issuer**; closing the dialog before that leaves the project's integrations as they were.
 - **Profile**: connecting another agent no longer makes it your **Default Runtime**. Steps that pin no runtime kept moving to whichever agent you connected last; the default now stays the one you chose (or the first you connected) until you change it in Profile.
+- **Inbox**: deleting a task now deletes its Inbox items for everyone. An item about a deleted task (an assignment, new comments) stayed in the Inbox and opened "Page not found"; those already left behind are removed on upgrade.
 - **Companies & projects**: in a company with no worker limit, the **Workers** page no longer says that an empty **Max at once** means all of the company's workers. It shows the number such a project runs at most (4 unless the deployment changes it), and greys out **Priority** and **Guaranteed workers**, which decide nothing without a limit, saying why. A project's settings show the same number and the same note.
 
 ## [1.26.0] - 2026-12-07
