@@ -80,7 +80,7 @@ module InternalTools
       offset = requested_offset
       page_tasks = page(scope, limit, offset).to_a
       @waiting_runs = WorkflowRun.waiting_for_slot_ids(page_tasks.flat_map { |t| t.workflow_runs.map(&:id) })
-      @column_names = board.board_columns.pluck(:id, :name).to_h
+      @column_names = BoardTaskResource.route_column_names(page_tasks)
       rows = page_tasks.map { |task| row(task) }
 
       success({ tasks: rows, total: total, limit: limit, offset: offset,

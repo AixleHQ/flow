@@ -20,8 +20,8 @@ class BoardTaskResource < ApplicationResource
   # repository and run/check the gate is bound to, and `diagnostic_reason` says why
   # a stale gate gave up.
   #
-  # `column_names` (board column id => name) names the gate's route without a query per
-  # gate: a board page passes its columns' names.
+  # `column_names` (board column id => name, from `route_column_names`) names the
+  # gate's route without a query per gate.
   def self.gate_payload(gate, now: Time.current, column_names: nil)
     {
       id: gate.id,
@@ -47,6 +47,12 @@ class BoardTaskResource < ApplicationResource
     return nil unless id
 
     column_names ? column_names[id] : gate.public_send(association)&.name
+  end
+
+  # Expects the tasks' gates loaded. Costs no query while no gate is routed.
+  def self.route_column_names(tasks)
+    ids = tasks.flat_map(&:gates).flat_map { |gate| [ gate.on_pass_column_id, gate.on_fail_column_id ] }.compact.uniq
+    ids.empty? ? {} : BoardColumn.where(id: ids).pluck(:id, :name).to_h
   end
 
   # How many of a task's runs a card shows, newest first.

@@ -27,7 +27,7 @@ module Api
             waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
             run_waits = SessionAdmissionForecast.waits_by_run(current_board.project.company_id, waiting.to_a)
             card_params = { waiting_runs: waiting, run_waits: run_waits, recent_runs: recent,
-                            column_names: current_board.board_columns.pluck(:id, :name).to_h,
+                            column_names: BoardTaskResource.route_column_names(tasks),
                             without_description: params[:view] == "card" }
             render json: tasks.map { |t| BoardTaskResource.new(t, params: card_params).to_h }
           end

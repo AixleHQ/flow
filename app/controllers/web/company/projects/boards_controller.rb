@@ -24,7 +24,7 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
     recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
     waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
     run_waits = SessionAdmissionForecast.waits_by_run(current_project.company_id, waiting.to_a)
-    column_names = BoardColumn.where(board_id: tasks.map(&:board_id).uniq).pluck(:id, :name).to_h
+    column_names = BoardTaskResource.route_column_names(tasks)
     tasks.map do |task|
       BoardTaskResource.new(task, params: { waiting_runs: waiting, run_waits: run_waits, recent_runs: recent,
                                             column_names: column_names, without_description: true }).to_h
