@@ -150,7 +150,7 @@ runtime the owner has.
   after its owner's order has nothing left, so a member the run has left has nothing it
   could go back to.
 - The Run drawer still sends the runtime picked in it, and a run started from it never
-  moves. "Use my order" in the drawer was proposed and not built: a runtime someone
-  chose is used alone.
+  moves. "Use my order" in the drawer was proposed and dropped (decided 2026-12-08): a
+  run started by hand stays on the runtime picked for it, which is used alone.
 - The move is written into the stopped step run's error message, not into a new column
   or an audit: the step run already shows the session, and so the runtime, it ran on.
