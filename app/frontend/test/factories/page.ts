@@ -30,6 +30,7 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   openReviewId: null,
   live: true,
   app: false,
+  appGeneration: 0,
   appAvailable: false,
   updatedAt: '2026-12-01T10:00:00Z',
   ...overrides,

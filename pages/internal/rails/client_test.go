@@ -26,7 +26,7 @@ func TestPageReadsTheStateWithTheBearer(t *testing.T) {
 		path, auth = r.URL.Path, r.Header.Get("Authorization")
 		io.WriteString(w, `{"public_id":"abcdefghij","title":"Plan","state":"enabled","password_version":2,"chat":true,
 			"latest_version":3,"versions":[{"number":1,"created_at":"x"},{"number":3,"created_at":"y"}],"status":"ready",
-			"waiting":1,"review":{"id":9,"note":"look","page_version":3},"app":true,"app_available":false,"future":1}`)
+			"waiting":1,"review":{"id":9,"note":"look","page_version":3},"app":true,"app_generation":3,"app_available":false,"future":1}`)
 	})
 	p, err := c.Page(context.Background(), "abcdefghij")
 	if err != nil {
@@ -35,7 +35,7 @@ func TestPageReadsTheStateWithTheBearer(t *testing.T) {
 	if path != "/api/v1/internal/pages/abcdefghij" || auth != "Bearer internal-token" {
 		t.Fatalf("%s %s", path, auth)
 	}
-	if p.Title != "Plan" || p.PasswordVersion != 2 || !p.Chat || p.Review == nil || p.Review.ID != 9 || !p.App || p.AppAvailable {
+	if p.Title != "Plan" || p.PasswordVersion != 2 || !p.Chat || p.Review == nil || p.Review.ID != 9 || !p.App || p.AppGeneration != 3 || p.AppAvailable {
 		t.Fatalf("%+v", p)
 	}
 	if !p.HasVersion(3) || p.HasVersion(2) || p.HasVersion(0) {

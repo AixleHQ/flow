@@ -329,6 +329,7 @@ type stateView struct {
 	Versions      []rails.Version `json:"versions"`
 	Review        *rails.Review   `json:"review"`
 	App           bool            `json:"app"`
+	AppGeneration int             `json:"app_generation"`
 	AppAvailable  bool            `json:"app_available"`
 }
 
@@ -339,7 +340,8 @@ func stateOf(p rails.Page) stateView {
 	}
 	return stateView{
 		PublicID: p.PublicID, Title: p.Title, State: p.State, Chat: p.Chat, Status: p.Status, Waiting: p.Waiting,
-		LatestVersion: p.LatestVersion, Versions: versions, Review: p.Review, App: p.App, AppAvailable: p.AppAvailable,
+		LatestVersion: p.LatestVersion, Versions: versions, Review: p.Review, App: p.App, AppGeneration: p.AppGeneration,
+		AppAvailable: p.AppAvailable,
 	}
 }
 

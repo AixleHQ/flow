@@ -119,7 +119,8 @@ module ContextBuilders
         `127.0.0.1` is unreachable), in the background so your terminal stays free. Then
         open the tab: `page_reply` with `app: true`; leave `text` out when there is nothing
         to say in the chat. Pass `app: false` when you stop serving. A tab already open keeps what it loaded:
-        after you restart the server, tell them to press Reload app. A suspension stops
+        after you restart the server, pass `reload_app: true` so every open tab loads the new
+        one, and only then, since a reload loses what people were doing in the app. A suspension stops
         your server and leaves the tab open: when you wake, serve the app again. The tab
         closes when this session ends.
       MD

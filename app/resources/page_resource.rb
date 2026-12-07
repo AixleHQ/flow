@@ -64,6 +64,9 @@ class PageResource < ApplicationResource
     page.app_open? && page.chat_enabled?
   end
 
+  typelize :number
+  attribute :app_generation, &:app_generation
+
   typelize :boolean
   attribute :app_available do |page|
     Pages::AppTarget.available?(page)

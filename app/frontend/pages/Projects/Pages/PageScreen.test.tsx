@@ -11,6 +11,7 @@ import {
 } from 'test/factories/page';
 import { buildProject } from 'test/factories/project';
 import { answerFetch } from 'test/fetchStub';
+import { inertiaState } from 'test/inertiaMock';
 import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import PageScreen from './PageScreen';
@@ -118,6 +119,32 @@ describe('Projects/Pages/PageScreen', () => {
     );
     expect(screen.queryByRole('radio', { name: 'Canvas' })).not.toBeInTheDocument();
     expect(screen.queryByText('Nothing to show yet')).not.toBeInTheDocument();
+  });
+
+  it('loads the app again when its agent reloads it', async () => {
+    let entries = 0;
+    answerFetch({
+      'POST /company/projects/7/pages/31/app': () => {
+        entries += 1;
+        return { url: `https://abc123def456-app.pages.test/_flow/enter/${entries}.sig` };
+      },
+    });
+    const page = buildPage({ latestVersion: 0, app: true, appAvailable: true });
+    const { rerender } = renderScreen({ page, versions: [], canvasVersion: null, canvasUrl: null });
+    expect(await screen.findByTitle('Pricing page draft — app')).toHaveAttribute(
+      'src',
+      'https://abc123def456-app.pages.test/_flow/enter/1.sig',
+    );
+
+    inertiaState.pageProps = { ...inertiaState.pageProps, page: { ...page, appGeneration: 1 } };
+    rerender(<PageScreen />);
+
+    await waitFor(() =>
+      expect(screen.getByTitle('Pricing page draft — app')).toHaveAttribute(
+        'src',
+        'https://abc123def456-app.pages.test/_flow/enter/2.sig',
+      ),
+    );
   });
 
   it('posts a member message with the canvas version they are looking at', async () => {

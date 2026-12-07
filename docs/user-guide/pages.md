@@ -109,7 +109,9 @@ preview of what it builds, in the page's **App** tab. It serves the app on port
 7700 of its container and opens the tab itself; the tab closes when the session
 ends. The tab is on the page and on its screen in Flow, where members who can
 write in the project open it. Opening it moves the keyboard into the app, so its
-own shortcuts work at once.
+own shortcuts work at once. When the agent restarts its app, for a new round of a
+plan review, it reloads the tab for everyone who has it open; **Reload app** does
+the same for one person.
 
 ## Reviews
 

@@ -3,7 +3,7 @@
 module InternalTools
   # The page agent's answer to the messages it was given (docs/design/interactive-pages.md
   # §6.5): Markdown for the chat and, with `canvas`, the content folder as the next version;
-  # `app` opens or closes the page's App tab.
+  # `app` opens or closes the page's App tab, `reload_app` reloads it wherever it is open.
   class PageReply < Base
     tool do
       display_name "Reply on Page"
@@ -16,12 +16,17 @@ module InternalTools
       user_attachable false
       always_load
       param :text, type: :string,
-                   description: "Your reply, in Markdown. Leave it out only to open or close the App tab " \
-                                "without a word in the chat."
+                   description: "Your reply, in Markdown. Leave it out only to open, close or reload the App " \
+                                "tab without a word in the chat."
       param :canvas, type: :boolean, description: "Publish the content folder as the next version with this reply."
       param :app, type: :boolean,
                   description: "true opens the page's App tab on the app you serve on port #{Pages::AppTarget::PORT}; " \
                                "false closes it. Leave it out to keep the tab as it is."
+      param :reload_app, type: :boolean,
+                         description: "true reloads the App tab for everyone who has it open, and opens it where " \
+                                      "it is closed: pass it after you restarted your app's server, so people " \
+                                      "see the new one. Leave it out otherwise: a reload loses what people were " \
+                                      "doing in the app."
     end
 
     def execute
@@ -32,16 +37,20 @@ module InternalTools
       text = params[:text].to_s.strip
       canvas = ActiveModel::Type::Boolean.new.cast(params[:canvas])
       app = ActiveModel::Type::Boolean.new.cast(params[:app]) unless params[:app].nil?
-      return toggle_app(page, app) if text.blank? && !app.nil? && !canvas
+      reload = ActiveModel::Type::Boolean.new.cast(params[:reload_app]) || false
+      return error("reload_app opens the App tab: leave app out") if reload && app == false
+
+      app = true if reload
+      return toggle_app(page, app, reload) if text.blank? && !app.nil? && !canvas
       return error("text is required") if text.blank?
       return error("The reply is too long (at most #{PageMessage::REPLY_MAX_BYTES / 1024} KB)") if text.bytesize > PageMessage::REPLY_MAX_BYTES
 
       version = publish_canvas(page) if canvas
       unchanged = version.present? && !version.previously_new_record?
       version = nil if unchanged
-      message = record_reply(page, text, version, app)
+      message = record_reply(page, text, version, app, reload)
       Pages::Events.message(message)
-      Pages::Events.state(page) if page.saved_change_to_app_open?
+      Pages::Events.state(page) if page.saved_change_to_app_open? || reload
       Pages::DeliveryJob.kick("messages", page.id)
       success({ n: message.n, version: version&.number, canvas_unchanged: (true if unchanged) }.compact.to_json)
     rescue Pages::Snapshot::Failed, Pages::Bundle::Invalid => e
@@ -50,10 +59,14 @@ module InternalTools
 
     private
 
-    def toggle_app(page, app)
-      page.update!(app_open: app, session_failures: 0)
-      Pages::Events.state(page) if page.saved_change_to_app_open?
-      success({ app: app }.to_json)
+    def toggle_app(page, app, reload)
+      page.with_lock { page.update!(app_attributes(page, app, reload)) }
+      Pages::Events.state(page) if page.saved_change_to_app_open? || reload
+      success({ app: app, reloaded: (true if reload) }.compact.to_json)
+    end
+
+    def app_attributes(page, app, reload)
+      { session_failures: 0, app_open: app, app_generation: (page.app_generation + 1 if reload) }.compact
     end
 
     def publish_canvas(page)
@@ -61,10 +74,10 @@ module InternalTools
                             source: "reply", session: session)
     end
 
-    def record_reply(page, text, version, app)
+    def record_reply(page, text, version, app, reload)
       page.with_lock do
         page.messages.where(state: "delivered").update_all(state: "answered")
-        page.update!({ session_failures: 0, app_open: app }.compact)
+        page.update!(app_attributes(page, app, reload))
         page.messages.create!(n: page.next_message_number!, role: "agent", author_name: "Agent", body: text,
                               via: "page", state: "answered", canvas_version: version&.number,
                               conversation: page.conversation_number)

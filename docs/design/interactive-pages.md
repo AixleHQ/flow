@@ -1329,7 +1329,10 @@ the sections above:
   namespace (`K8S_NAMESPACE`) to port 7700. A cluster deployment of `pages` runs
   there with that label, or the App tab cannot reach the agent. The App tab loads its frame
   once and keeps it across tab switches; **Reload app** reloads it, for a server
-  the agent restarted (a new round of a plan review). Flow's page screen has the
+  the agent restarted (a new round of a plan review), and the agent reloads it for
+  everyone with `page_reply` and `reload_app: true`, which moves the page's
+  `app_generation` on: the shell and Flow load the frame again when it changes.
+  Flow's page screen has the
   App tab too (phase 3's surface for members), for members who can write: the app
   mints the entry URL when the tab opens (`POST …/pages/<id>/app`,
   `Pages::Urls.app_entry_url`, signed as the service signs its own), and Flow's

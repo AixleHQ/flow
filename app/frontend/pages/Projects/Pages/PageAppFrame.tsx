@@ -25,7 +25,7 @@ function asleepText(page: Page) {
 /** The App tab (docs/design/interactive-pages.md §6.5): the page agent's server, through `pages`. */
 export function PageAppFrame({ projectId, page, active, reload }: Props) {
   const available = page.live && page.appAvailable;
-  const key = `${page.currentSessionId}:${reload}`;
+  const key = `${page.currentSessionId}:${page.appGeneration}:${reload}`;
   const [entry, setEntry] = useState<{ key: string; url: string } | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
 

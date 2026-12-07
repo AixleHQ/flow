@@ -44,6 +44,7 @@
   let reviewID = null;
   let reviewNotes = [];
   let appLoaded = false;
+  let appGeneration = null;
 
   // ---- server -----------------------------------------------------------------------
 
@@ -445,7 +446,8 @@
   }
 
   // The frame is loaded once and kept across tab switches, so a server the agent restarts
-  // behind it (a new round of a plan review) shows only after a reload.
+  // behind it (a new round of a plan review) shows only after a reload: the person's, or
+  // the agent's, which moves app_generation on.
   function reloadApp() {
     appLoaded = false;
     renderApp();
@@ -475,8 +477,9 @@
     el.appAsleep.hidden = true;
     el.appFrame.hidden = false;
     el.appReload.hidden = false;
-    if (appLoaded) return;
+    if (appLoaded && appGeneration === state.app_generation) return;
     appLoaded = true;
+    appGeneration = state.app_generation;
     try {
       const data = await api("GET", "/_flow/app");
       if (typeof data.url !== "string" || new URL(data.url).origin !== appOrigin) throw new Error("unexpected app URL");

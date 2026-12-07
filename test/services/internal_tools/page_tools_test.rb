@@ -214,6 +214,22 @@ module InternalTools
       assert_equal "text is required", call(PageReply, session: agent, app: true, canvas: true)[:stderr]
     end
 
+    test "page_reply reloads the App tab everywhere it is open, opening it where it is closed" do
+      page = create(:page, :published, project: @project, chat_enabled: true)
+      agent = page_agent_session(page)
+
+      assert_equal({ "app" => true, "reloaded" => true }, payload(call(PageReply, session: agent, reload_app: true)))
+      assert page.reload.app_open?
+      assert_equal 1, page.app_generation
+
+      payload(call(PageReply, session: agent, text: "Round 2 is open", reload_app: true))
+      assert_equal 2, page.reload.app_generation
+      payload(call(PageReply, session: agent, text: "Noted", app: true))
+      assert_equal 2, page.reload.app_generation
+      assert_equal "reload_app opens the App tab: leave app out", call(PageReply, session: agent, reload_app: true, app: false)[:stderr]
+      assert page.reload.app_open?
+    end
+
     test "page_reply refuses a session that is no page's agent, a page no longer live, and a bad reply" do
       page = create(:page, :published, project: @project, chat_enabled: true)
       agent = page_agent_session(page)

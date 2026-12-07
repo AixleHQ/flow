@@ -75,6 +75,7 @@ type Page struct {
 	Waiting         int       `json:"waiting"`
 	Review          *Review   `json:"review"`
 	App             bool      `json:"app"`
+	AppGeneration   int       `json:"app_generation"`
 	AppAvailable    bool      `json:"app_available"`
 }
 
