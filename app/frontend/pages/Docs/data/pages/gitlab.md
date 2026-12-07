@@ -286,6 +286,10 @@ workflow step calls `board_create_gate` with:
   pipeline. Inside the pipeline it is `CI_PIPELINE_ID`, and in a browser the
   number at the end of the `/-/pipelines/<id>` URL. The per-project `iid`
   does not work.
+- `on_pass` / `on_fail` (optional): the board columns the task moves to when the
+  pipeline passes, or when it fails or the gate goes stale. Without them the
+  column's workflow runs again once the gate ends (see
+  [Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next)).
 
 ### The pipeline hook
 

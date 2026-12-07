@@ -46,12 +46,22 @@ not_specified), `priority` (low, medium, high, critical), `tags`, `assignee_id`,
 comments (with tags such as `tech_design`, `code_review`), file attachments, and
 gates.
 
-**Gate**: blocks a column's automatic trigger until an external check finishes.
-Types: `github_checks_completed`, `github_workflow_completed`,
-`gitlab_pipeline_completed`, `azure_devops_build_completed`,
-`azure_devops_pr_policies_satisfied`, `bitbucket_pr_statuses_completed`. Status: pending → resolved, or stale when
-the provider never reported (stale stops blocking). Step agents open gates with
-`board_create_gate`; CI webhooks resolve them.
+**Gate**: holds a task's column automatic trigger until something outside the run
+decides. CI gates wait for a provider: types `github_checks_completed`,
+`github_workflow_completed`, `gitlab_pipeline_completed`,
+`azure_devops_build_completed`, `azure_devops_pr_policies_satisfied`,
+`bitbucket_pr_statuses_completed`. Status: pending → resolved, or stale when the
+provider never reported (stale stops blocking and counts as a failure). Step agents
+open them with `board_create_gate`; CI webhooks and a reconciliation sweep resolve
+them. A `review` gate is put on the task when an automatic step opens a page review
+with `request_review`; a project member's verdict (approved passes, changes
+requested fails) resolves it, and it has no TTL. Either kind may name `on_pass` and
+`on_fail` columns of the task's board (exact names). When the task's last pending
+gate ends, the gates that ended since the task last acted decide together: a
+failure outweighs passes, the latest gate on the deciding side that names a column
+moves the task there and that column's workflow starts; with no column named, or
+the task's own, its column's workflow runs again. A person can remove a gate
+(`delete_gate`).
 
 ---
 
@@ -327,8 +337,18 @@ task, so tagged comments carry structured hand-offs.
   `board_create_task`, `board_update_task`, `board_move_task`, `board_archive_task`,
   `board_add_comment`, `board_get_comments`, `board_manage_tags`,
   `board_attach_asset`, `board_get_task_assets`, `board_list_members`,
-  `board_create_gate`, `board_list_gates`
+  `board_create_gate` (`on_pass` / `on_fail` name the columns the task moves to),
+  `board_list_gates`
 - Files: `promote_asset`, `share_asset`
+- Pages (when the project allows pages): `page_create`
+  (a page from a workspace folder, or with no canvas; brings `page_publish`, which
+  publishes the next version of a page the session may edit), `page_chat_enable`
+  (turns a page's chat on, its page agent set up from this step), `request_review`
+  (opens a review of a page; in an automatic step whose run has a board task it
+  puts a review gate on the task, routed by `on_pass` / `on_fail`; elsewhere the
+  routes are ignored), `review_complete` (interactive sessions: closes a review on the
+  person's word). A page agent always has `page_reply` (`text`, `canvas`, `app`,
+  `reload_app`) and `review_complete`, never `request_review` or `page_chat_enable`
 - Secrets: `get_config_item`
 - Async tools: `read_tool_result`
 - When connected: `chat_post_message`, `chat_read_thread`, `chat_update_message`,

@@ -188,7 +188,11 @@ A gate holds a board task until CI finishes (see
 - `gate_type`: `bitbucket_pr_statuses_completed`
 - `repository_id`: the Flow repository id;
 - `pull_request_id`: the pull request number;
-- `expected_commit` (recommended): the commit the gate waits on.
+- `expected_commit` (recommended): the commit the gate waits on;
+- `on_pass` / `on_fail` (optional): the board columns the task moves to when the
+  gate passes, or when it fails or goes stale. Without them the column's workflow
+  runs again once the gate ends (see
+  [Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next)).
 
 The gate resolves when every CI status Bitbucket shows on the pull request's
 head commit has finished — Bitbucket Pipelines and any other CI that reports
