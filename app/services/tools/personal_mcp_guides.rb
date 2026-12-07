@@ -134,7 +134,8 @@ module Tools
       { tag: :reviews, title: "Pages & reviews",
         blurb: "A project's pages, for the page lists of workflows and steps, and pages opened for " \
                "feedback: what waits for your review, the feedback so far, and submitting yours. Your " \
-               "verdict on a review an automatic step opened closes it and runs its task's workflow again." }
+               "verdict on a review an automatic step opened closes it and moves its task to the column the " \
+               "step named, or runs its column's workflow again." }
     ].freeze
 
     class << self

@@ -214,7 +214,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'triggers-and-gates',
     title: 'Triggers and Gates',
     section: 'User guide',
-    desc: "How workflows start and pause: triggers (column, manual, schedule, chat, webhook, tracker, pull request, email) vs gates (CI checks); the project's Triggers page; subject_policy; the webhook start API.",
+    desc: "How workflows start and pause: triggers (column, manual, schedule, chat, webhook, tracker, pull request, email) vs gates (CI checks and page reviews) and the on_pass / on_fail column a gate sends its task to; the project's Triggers page; subject_policy; the webhook start API.",
   },
   {
     slug: 'email-triggers',
@@ -274,7 +274,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'pages',
     title: 'Pages and reviews',
     section: 'User guide',
-    desc: 'Pages agents publish on the pages domain behind a password: turning them on, the Pages section, versions, the chat answered by a page agent, reviews with notes on places of a page, and the review gate on a task.',
+    desc: 'Pages agents publish on the pages domain behind a password: when to use one (spec review, mockups, diagrams, Q&A, dashboards, live previews), turning them on, who can do what, page settings and the password link, the chat and its page agent, the App tab, the canvas toolkit, reviews and the review gate, worked examples, limits and retention.',
   },
   {
     slug: 'trackers',

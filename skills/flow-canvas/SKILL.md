@@ -93,7 +93,10 @@ node — and their notes come back with an anchor so you know exactly what they 
   rows, options, diagram nodes (`<g data-flow-id="queue">`). Keep the same id for
   the same thing across versions, so a note on version 3 still finds its place in
   version 4.
-- In Mermaid use explicit node ids (`A[Checkout]`); a note comes back with `node: "A"`.
+- In Mermaid use explicit node ids (`A[Checkout]`); a note comes back with the id
+  Mermaid gives the node's group, which contains yours (for example `flowchart-A-0`).
+  A `data-flow-id` on an element around the diagram wins over the node, so leave it
+  off the diagram's wrapper.
 - Keep text as real text, not images, so a passage can be selected and quoted.
 
 A note arrives in a review file or message like this:
