@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-07
+
 ### Added
 - **Companies & projects**: where we host, a company has a **Workers** page (sidebar, Monitoring) for every member: each project's priority, guaranteed workers and maximum, which a company admin edits in place and saves together, what is waiting for a worker in the order it will start and why (a session a person opened says who waits for it), and what each busy worker runs. A session of a project you cannot open shows as "Another project". While sessions wait, the Projects page says how many and for how long, and marks the projects they wait in.
 - **Companies & projects**: where we host, each project has a **Priority**, High, Normal or Low. A worker that frees up goes first to a project where someone waits on an agent session they opened, then to one whose session has waited more than an hour, then by priority, then to the longest wait. A project below its guarantee still gets its own workers first. For operators, `SESSION_MAX_WAIT_MINUTES` (default 60) sets that hour.
@@ -26,6 +28,7 @@ governance, community health — carry none.
 - **Integrations**: an exported project sends Aixle Insights, at the end of each session, what its agents' telemetry leaves out: the model replies the proxy logs with their body (`aixle_flow.http_log`: Grok's with the cost xAI reports, Kiro's with the credits of each call, Codex's), and Antigravity's and Kiro's transcripts (`aixle_flow.transcript`: Antigravity's token counts, Kiro's session cost). A Copilot CLI session's last turn reaches Insights too: cleanup stops the CLI, which then sends the turn's telemetry it held until the turn ended.
 - **Sign-in & onboarding**: where anyone may sign up, someone already in a workspace (for example, invited into a client's) can create one for their own email domain while that domain has none, through the signup page and its emailed link. The new workspace opens straight away, and the workspaces they are already in stay as they are.
 - **Admin**: a feature flag declared `scope: project` takes overrides per project, beside the overrides per company. A super admin sets, audits and removes them on `/admin/feature_flags`. A project's override wins over its company's, on or off. Client flags answer for the current project on project pages, and "Turn off everywhere" removes the project overrides too. No shipped flag is project-scoped yet.
+- Runners: a Coder runner can keep its workspace warm between sessions, so a session skips the workspace build and the install of `aixle-runner`. Its **Reuse policy** offers **Reset** (the default for a new runner: the workspace stays, and what Aixle created on it, the workspace and cache volumes included, is removed), **Reuse** (the workspace keeps the checkouts and caches earlier sessions left) and **Fresh** (a new workspace every session, as before), with what each costs. A failed session is followed by a reset, changing the policy deletes the runner's idle workspaces, and the runner list shows the idle ones. An idle workspace keeps costing in Coder until it is deleted. Existing Coder runners stay Fresh.
 
 ### Changed
 - **Sign-in & onboarding**: a sign-in that finds no workspace to let you in now says why, workspace by workspace, instead of "Your account is pending approval": an invitation not yet accepted (and until when its link works, or that it expired), a request to join that an administrator has not approved, or access suspended or removed. Where your domain has no workspace yet and anyone may sign up, it offers to create one. A wrong password still learns nothing.
@@ -34,6 +37,8 @@ governance, community health — carry none.
 - **Integrations**: AWS roles and Google Cloud roles now live in one project integration, **Cloud access (OIDC)**, with one issuer that every cloud of the project trusts. The Connect menu has an entry per cloud that opens its tab in the Cloud access dialog, and the builder has one **Cloud roles** picker instead of one per cloud. Each tab now says that what a role can do is granted in the cloud, not by its trust, with an example grant command for the role. An existing AWS connection becomes Cloud access with the same issuer, so AWS trust policies keep working.
 - **Integrations**: a step's AWS role profiles call `/workspace/.aixle/bin/aixle-aws-creds`, which the platform writes when the step starts, so a role works on a self-hosted runner whose agent image is older than the platform.
 - **Integrations**: what Aixle Insights fails to take is sent again for about four hours, and a rate limit is waited out for up to a day; then the batch counts as not accepted in the project's Insights dialog. What Insights refuses is never sent again. `INSIGHTS_RESEND` is gone: operators can drop it from the environment.
+- Runners: a new `manual` runner's reuse policy defaults to **Reset** instead of **Reuse**: after every session its workspace and cache volumes are removed. Existing runners keep their policy.
+- Runners: for operators, `flow-runner-relay` needs `RUNNER_RELAY_GATEWAY_URL`, the runner gateway's in-cluster address (`http://runner-gateway:4003`), and does not start without it. The relay can now stream the runners' callback proxy, so a long answer no longer holds a gateway thread, once the ingress sends `/runner/v1/proxy/` to the relay; until then the gateway keeps forwarding it.
 
 ### Fixed
 - **Sign-in & onboarding**: a space typed by accident before or after the email address no longer makes the password sign-in refuse a right password, on the login page and on the administrator sign-in.
@@ -2085,7 +2090,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.25.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.26.0...develop
+[1.26.0]: https://github.com/AixleHQ/flow/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/AixleHQ/flow/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/AixleHQ/flow/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/AixleHQ/flow/compare/v1.22.0...v1.23.0
