@@ -29,8 +29,8 @@ export interface CloudAccessProps {
   connection?: CloudAccessConnection | null;
 }
 
-export const connectCloudAccess = (projectId: number, onConnected?: () => void) =>
-  router.post(connectCompanyProjectCloudAccessPath(projectId), {}, { preserveScroll: true, onSuccess: onConnected });
+export const connectCloudAccess = (projectId: number) =>
+  router.post(connectCompanyProjectCloudAccessPath(projectId), {}, { preserveScroll: true });
 
 export const confirmCloudAccessDisconnect = (projectId: number) =>
   modals.openConfirmModal({
