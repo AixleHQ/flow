@@ -160,7 +160,7 @@ The four planning personas route every document to `bmad-facilitate` and support
 
 Each step has `bmad_enabled: true`; steps pass artifacts as files under `/workspace/outputs/`. Glob for run folders (`outputs/**/prd-*/prd-*.md`) or take the path from the previous step's JSON.
 
-**Name the skill as an action.** Write "Start by invoking the skill `bmad-agent-pm` (John); he runs the `prd` template in `bmad-facilitate`", not "John coaching the `prd` template". In a Flow trial run (2026-12-07), interactive steps worded the second way followed the step text and never loaded the persona or the engine; worded the first way, they did. In an interactive step, also say to skip the persona's greeting and menu, since the step's own session opening replaces them.
+**Name every skill as an action.** Write "Start here: invoke the skill `bmad-agent-pm` (BMAD John); John then invokes the skill `bmad-facilitate` with the `prd` template", not "John coaching the `prd` template" or "John runs the `prd` template in `bmad-facilitate`". In Flow trial runs (2026-12-07, Claude Code), steps worded "coaching" followed the step text and loaded neither skill. With "runs the template in", the persona loaded but one of five steps skipped the engine. With every invocation named, all eight planning steps (brief through readiness) loaded the skills they name by themselves. In an interactive step, also say to skip the persona's greeting and menu, since the step's own session opening replaces them.
 
 1. **Research:** `bmad-deep-recon` headless, naming topic, decision and type → `research-<topic>/research-<topic>.md`.
 2. **Brief:** `bmad-facilitate` headless, template `brief`, intent create, with the idea, audience and aim (or Mary, headless).
