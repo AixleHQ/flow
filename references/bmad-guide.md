@@ -35,6 +35,37 @@ Verified against the `bmad-method@7.2.1` npm tarball (the installer: a thin wrap
 | tea: `bmad-tea`, `bmad-testarch-*` | module `tea` from its own repo; contents not verified here |
 | files `epics.md`, `sprint-status.yaml`, `stories.yaml`, `spec-<slug>.md`, `SPEC.md` | the ticket tree: `tickets.toml` + story files + `<type>-<slug>-plan.md` (plan owns status) |
 
+### Migrating a 6.x project's documents
+
+7.2.1 reads nothing from a 6.x tree. `method` ships one migration, 6 → 7 (`skills/method/bmod-method/migration-1.toml`), and the `bmad` skill runs it when asked to migrate (`skills/core-tools/bmad/references/migrate.md`).
+
+**What it does.** It backs up `_bmad/` and the output folder to `/workspace/.v6-v7-migration-backup-<datetime>/` and writes its plan to `outputs/migration-v6-v7/migration-v6-v7.md`. Nothing else changes until the user approves the plan. Then:
+- The planning folder becomes `outputs/initiative-<slug>/`, its slug taken from the project name.
+- Each document moves as a whole folder and keeps its 6.x name: PRD, brief, UX, architecture, PRFAQ, research, readiness report, change proposal. The document's main file is renamed after its folder (`prds/prd-x-<date>/prd.md` → `initiative-<slug>/prd-x-<date>/prd-x-<date>.md`).
+- `epics.md` becomes the initiative's `tickets/tickets.toml` plus one `tickets/epic-<slug>/epic-<slug>.md` per epic.
+- Each `### Story N.M` becomes an `[[entry]]` in its epic's `tickets.toml`, with the old key kept in `v6_key`.
+- A story file becomes `story-<slug>-plan.md` beside its entry, and the plan holds the status. By default an unstarted story's file folds into its entry, and the file moves to `archive-v6/`.
+- Statuses map as follows: `review`/`in-review` → `in-review`; `drafted`/`contexted` → `ready-for-dev`; any other status is kept.
+- The open `action_items` in `sprint-status.yaml` become `Action item:` lines in the initiative's Notes.
+- Retros merge into `epic-<slug>-retrospective.md`.
+- `epics.md`, `sprint-status.yaml`, `stories.yaml` and `SPEC.md` move to `archive-v6/` unchanged.
+- Links inside `outputs/` are rewritten. Paths outside `outputs/` are only listed.
+- `active_initiative` is set, and the run ends with `tickets.py status`.
+
+`party-mode/`, `project-context.md` and files the migration does not recognise stay where they are.
+
+**How to run it in Flow:**
+- **Run it in an interactive session, never in a workflow step.** The migration asks questions and stops for the plan's approval.
+- **Put the 6.x tree into `/workspace/outputs/` first.** The output folder is outside the repository checkouts (`/workspace/repo/<name>`) and starts empty in each session. Copy the tree in from wherever the project keeps it, and copy the result back afterwards. Files left in `outputs/` are collected as session assets.
+- **The backup does not survive the session.** It lands outside `outputs/`, so it goes when the container does. The originals are still wherever the project keeps them.
+- **Name the 6.x folders.** The migration looks for `modules.bmm.planning_artifacts` and `implementation_artifacts` in the 6.x config, and Flow's fresh 7.2.1 `_bmad/` has neither. Flow's 6.x installs used `outputs/planning-artifacts` and `outputs/implementation-artifacts`, the 6.x defaults under `--output-folder outputs`. Ask: "Invoke the skill `bmad` and run the method migration from 6 to 7. The 6.x planning folder is `outputs/planning-artifacts` and the implementation folder is `outputs/implementation-artifacts`."
+
+**Workflow steps are not migrated.** Rewrite them by the table above and §5 if they:
+- name a 6.x skill;
+- read `epics.md` or `sprint-status.yaml`;
+- use a 6.x document path;
+- check `_bmad/bmm/config.yaml`. 7.x has no such file; its configuration is `_bmad/config.toml`.
+
 ## 1. The delivery model
 
 Four activities, not a sequence; start where the inputs are: **Clarify** (Mary, `bmad-deep-recon`, `bmad-brainstorming`, `bmad-forge-idea`, `bmad-ingest`) → **Plan** (John, Sofia, Sally, Winston) → **Build and verify** (Amelia: `bmad-build`, `bmad-build-auto`, `bmad-code-review`, `bmad-walkthrough`, `bmad-qa-generate-e2e-tests`) → **Learn and adjust** (`bmad-retrospective`, then Sofia closes or replans).
@@ -191,7 +222,7 @@ Each step has `bmad_enabled: true`; steps pass artifacts as files under `/worksp
 - **Brainstorming treats any human message as interactive**; Flow's step text must carry the machine signal (`headless: true`).
 - **`bmad-deep-recon` Run needs web access**; without it the skill offers Draft/Process and does not fabricate. Interactive runs stop once at the plan gate.
 - **Retro verdicts:** any unfinished ticket (not `built`, `done` or `dropped`) forces `rejected`, headless included; the retro changes no status, and only the retro file carries the verdict.
-- **v6 settings are ignored:** `planning_artifacts`, `implementation_artifacts`, `project_knowledge`, `user_name`, `communication_language`, YAML configs. Old trees need `bmad migrate method` (interactive, asks before writing).
+- **v6 settings are ignored:** `planning_artifacts`, `implementation_artifacts`, `project_knowledge`, `user_name`, `communication_language`, YAML configs. Old trees need the 6 → 7 migration ("Migrating a 6.x project's documents" above).
 - **Optional module questions** (founder `record_folder`, creative `record_folder`/`voice_guide`) are not in Flow's answers; the skills fall back to `{project-root}/company` and `{project-root}/creative`, outside `outputs/`.
 - **Network:** the installer clones each module from GitHub through `npx skills add`, then reads the install with `setup.py --status`, which fetches each module's record from GitHub; an unreachable record is reported as `could-not-check`, not an error.
 

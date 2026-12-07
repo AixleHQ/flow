@@ -141,6 +141,11 @@ The agent still sees these files: skills work at the agent level, not in the VS 
 BMAD writes its documents under `output_folder`, which Flow sets to `{project-root}/outputs`
 (`/workspace/outputs`) in `_bmad/custom/config.toml`.
 
+7.x does not read a 6.x tree (`outputs/planning-artifacts`, `outputs/implementation-artifacts`).
+BMAD's own migration moves it into the 7.x layout, and it runs only in an interactive session.
+How to run it in Flow is in
+[`references/bmad-guide.md`, "Migrating a 6.x project's documents"](../../references/bmad-guide.md#migrating-a-6x-projects-documents).
+
 The existing `collect_outputs` mechanism in `AgentSessionStrategy` picks up files from `/workspace/outputs/` and creates `Asset` records.
 
 In the workflow pipeline, `WorkflowStepStrategy` passes outputs as `WorkflowRunAsset` to the next steps.
