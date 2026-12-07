@@ -194,8 +194,20 @@ func (m *Manager) prepareHost(ctx context.Context) error {
 			return fmt.Errorf("looking up the user %s: %w", hostmode.AgentUser, err)
 		}
 		gid := strconv.Itoa(hostmode.AgentGID)
-		if err := m.Runner.Run(ctx, "groupadd", "--gid", gid, hostmode.AgentUser); err != nil {
-			return fmt.Errorf("creating the group %s: %w", hostmode.AgentUser, err)
+		// An earlier, half-finished install may have left the group: CheckIdentity
+		// accepts gid 1001 named aixle-agent, so only a missing group is made.
+		lookupGroup := m.Accounts.LookupGroup
+		if lookupGroup == nil {
+			lookupGroup = user.LookupGroupId
+		}
+		if _, err := lookupGroup(gid); err != nil {
+			var noGroup user.UnknownGroupIdError
+			if !errors.As(err, &noGroup) {
+				return fmt.Errorf("looking up the group %s: %w", gid, err)
+			}
+			if err := m.Runner.Run(ctx, "groupadd", "--gid", gid, hostmode.AgentUser); err != nil {
+				return fmt.Errorf("creating the group %s: %w", hostmode.AgentUser, err)
+			}
 		}
 		if err := m.Runner.Run(ctx, "useradd", "--uid", strconv.Itoa(hostmode.AgentUID), "--gid", gid,
 			"--create-home", "--shell", "/bin/bash", hostmode.AgentUser); err != nil {
