@@ -376,6 +376,13 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal @user.id, activity.actor_id
   end
 
+  test "board_move_task records the task_moved activity as an agent's" do
+    result = InternalTools::BoardMoveTask.new(params: { task_id: @task.id, column_name: "In Dev" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    assert_equal "agent", BoardActivity.where(board_task: @task, event_type: "task_moved").last.actor_type
+  end
+
   test "board_move_task fires the next run for the session's user when the assignee cannot own runs" do
     @task.update!(assignee: assignee_on_card)
     @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
