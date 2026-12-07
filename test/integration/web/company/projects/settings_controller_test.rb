@@ -15,6 +15,24 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     assert_inertia_page "Projects/Settings/SettingsPage"
   end
 
+  test "show names the BMAD release the project installs, and a settings save cannot change the pin" do
+    get company_project_settings_path(@project)
+    assert_inertia_props do |props|
+      assert_equal BmadMethodInjector::BMAD_METHOD_VERSION, props[:project][:bmadVersion]
+      assert_equal false, props[:project][:bmadPinned] # rubocop:disable Minitest/RefuteFalse
+    end
+
+    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
+    patch company_project_settings_path(@project), params: { project: { name: @project.name, bmad_version: nil } }
+    assert_equal Project::BMAD_LEGACY_VERSION, @project.reload.bmad_version
+
+    get company_project_settings_path(@project)
+    assert_inertia_props do |props|
+      assert_equal BmadMethodInjector::Legacy::VERSION, props[:project][:bmadVersion]
+      assert props[:project][:bmadPinned]
+    end
+  end
+
   test "update redirects on success" do
     patch company_project_settings_path(@project), params: {
       project: { name: "Renamed Project" }

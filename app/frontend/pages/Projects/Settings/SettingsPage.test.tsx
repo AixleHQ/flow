@@ -15,6 +15,8 @@ const project = {
   slug: 'gateway-service',
   state: 'active',
   preferredArtifactsLanguage: 'en',
+  bmadVersion: '7.2.1',
+  bmadPinned: false,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-02T00:00:00Z',
   ownerName: 'Dana Owner',
@@ -188,6 +190,30 @@ describe('Projects/Settings/SettingsPage', () => {
     expect(screen.getByText('Dana Owner')).toBeInTheDocument();
     expect(screen.getByText('dana@example.com')).toBeInTheDocument();
     expect(screen.getByText('January 1, 2026')).toBeInTheDocument();
+  });
+
+  it('shows the BMAD release the project installs, and says why a pinned project stays on 6', () => {
+    const { unmount } = renderAuthedPage(<SettingsPage />, { props: { project, concurrency } });
+
+    expect(screen.getByText('BMAD Method')).toBeInTheDocument();
+    expect(screen.getByText('7.2.1')).toBeInTheDocument();
+    expect(screen.queryByText(/Kept on BMAD 6/)).not.toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(<SettingsPage />, {
+      props: { concurrency, project: { ...project, bmadVersion: '6.11.0', bmadPinned: true } },
+    });
+
+    expect(screen.getByText('6.11.0')).toBeInTheDocument();
+    expect(screen.getByText(/Kept on BMAD 6/)).toBeInTheDocument();
+  });
+
+  it('leaves BMAD out when the server does not send it', () => {
+    renderAuthedPage(<SettingsPage />, {
+      props: { concurrency, project: { ...project, bmadVersion: undefined, bmadPinned: undefined } },
+    });
+
+    expect(screen.queryByText('BMAD Method')).not.toBeInTheDocument();
   });
 
   it('renders the existing description and selected language in the General form', () => {

@@ -86,6 +86,10 @@ interface ProjectSettings {
   slug: string;
   state: string;
   preferredArtifactsLanguage: string;
+  /** The bmad-method release the project's BMAD sessions install. */
+  bmadVersion?: string;
+  /** Kept on BMAD 6 until the workflows built on it end; set by the platform, not here. */
+  bmadPinned?: boolean;
   createdAt: string;
   updatedAt: string;
   ownerName: string;
@@ -476,6 +480,22 @@ const SettingsPage = () => {
                   </Box>
                 </Group>
               </Box>
+
+              {project.bmadVersion && (
+                <Box>
+                  <Text className={classes.metaKey}>
+                    BMAD Method <IconLock size={11} color="var(--mantine-color-dimmed)" />
+                  </Text>
+                  <Text size="sm" style={{ fontFamily: 'var(--app-font-mono)' }}>
+                    {project.bmadVersion}
+                  </Text>
+                  {project.bmadPinned && (
+                    <Text size="xs" c="dimmed" mt={2}>
+                      Kept on BMAD 6, which this project&apos;s workflows were built on.
+                    </Text>
+                  )}
+                </Box>
+              )}
 
               <Box>
                 <Text className={classes.metaKey}>

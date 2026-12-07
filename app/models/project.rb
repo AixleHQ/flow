@@ -56,6 +56,11 @@ class Project < ApplicationRecord
                    uniqueness: { scope: :company_id },
                    format: { with: /\A[a-z0-9-]+\z/, message: "only allows lowercase letters, numbers, and hyphens" }
   validates :preferred_artifacts_language, inclusion: { in: ARTIFACTS_LANGUAGES }, allow_nil: false
+
+  # Temporary: a project whose workflows were built on BMAD 6.x keeps that install
+  # (BmadMethodInjector::Legacy) until it ends. Set by migration, never by a user.
+  BMAD_LEGACY_VERSION = "6"
+  validates :bmad_version, inclusion: { in: [ BMAD_LEGACY_VERSION ] }, allow_nil: true
   validate :owner_belongs_to_company
 
   # Callbacks
@@ -204,6 +209,14 @@ class Project < ApplicationRecord
   # they are not in the project until they accept.
   def joined_member_users
     member_users.where.not(id: CompanyMembership.invited.where(company_id: company_id).select(:user_id))
+  end
+
+  def bmad_legacy?
+    bmad_version == BMAD_LEGACY_VERSION
+  end
+
+  def bmad_method_version
+    bmad_legacy? ? BmadMethodInjector::Legacy::VERSION : BmadMethodInjector::BMAD_METHOD_VERSION
   end
 
   INSIGHTS_DEFAULTS = { "export" => false, "project_id" => nil }.freeze

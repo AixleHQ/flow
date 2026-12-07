@@ -61,55 +61,40 @@ class ContextBuilders::BmadMethodTest < ActiveSupport::TestCase
     assert_equal "bmad_method", section.builder_name
   end
 
-  # -- AC #2: content includes references to BMAD files, config, output folder --
+  test "tells the agent where BMAD 7's skills, config and output are and not to install it again" do
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "kiro_cli",
+      session_config: { "bmad_enabled" => true, "bmad_modules" => %w[bmm cis] })
 
-  test "content includes BMAD root path" do
+    content = ContextBuilders::BmadMethod.new(session).build.first.content
+
+    assert_includes content, "BMAD Method 7.2.1 is installed and set up in this session (modules: core-tools, method, creative)"
+    assert_includes content, "`/workspace/.kiro/skills/bmad-*`"
+    assert_includes content, "`/workspace/_bmad/config.toml`"
+    assert_includes content, "`/workspace/_bmad/custom/config.toml`"
+    assert_includes content, "do not run `bmad setup` or `npx bmad-method`"
+    assert_includes content, "`/workspace/outputs/`"
+    refute_includes content, "core/config.yaml"
+  end
+
+  test "a project pinned to BMAD 6 keeps the 6.x description" do
+    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
     session = create(:terminal_session, :agent_session, user: @user, project: @project,
       session_config: { "bmad_enabled" => true })
 
     content = ContextBuilders::BmadMethod.new(session).build.first.content
-    assert_includes content, "/workspace/_bmad/"
-  end
 
-  test "content includes core config path" do
-    session = create(:terminal_session, :agent_session, user: @user, project: @project,
-      session_config: { "bmad_enabled" => true })
-
-    content = ContextBuilders::BmadMethod.new(session).build.first.content
-    assert_includes content, "/workspace/_bmad/core/config.yaml"
-  end
-
-  test "content includes output folder reference" do
-    session = create(:terminal_session, :agent_session, user: @user, project: @project,
-      session_config: { "bmad_enabled" => true })
-
-    content = ContextBuilders::BmadMethod.new(session).build.first.content
-    assert_includes content, "/workspace/outputs/"
-  end
-
-  test "content includes default modules" do
-    session = create(:terminal_session, :agent_session, user: @user, project: @project,
-      session_config: { "bmad_enabled" => true })
-
-    content = ContextBuilders::BmadMethod.new(session).build.first.content
-    assert_includes content, "bmm"
-  end
-
-  test "content includes custom modules when specified" do
-    session = create(:terminal_session, :agent_session, user: @user, project: @project,
-      session_config: { "bmad_enabled" => true, "bmad_modules" => %w[bmm cis bmb] })
-
-    content = ContextBuilders::BmadMethod.new(session).build.first.content
-    assert_includes content, "bmm, cis, bmb"
-  end
-
-  test "content includes usage instructions" do
-    session = create(:terminal_session, :agent_session, user: @user, project: @project,
-      session_config: { "bmad_enabled" => true })
-
-    content = ContextBuilders::BmadMethod.new(session).build.first.content
+    assert_includes content, "`/workspace/_bmad/core/config.yaml`"
+    assert_includes content, "**Modules:** bmm, wds"
     assert_includes content, "slash-commands"
-    assert_includes content, "BMAD Method"
+  end
+
+  # A step session carries no bmad_enabled of its own; the step's flag is what
+  # installed BMAD, so it is what tells the agent about it.
+  test "a workflow step session gets the section from its step's BMAD flag" do
+    sessions = [ true, false ].index_with { |enabled| workflow_step_session(bmad_enabled: enabled) }
+
+    assert ContextBuilders::BmadMethod.new(sessions[true]).applicable?
+    assert_not ContextBuilders::BmadMethod.new(sessions[false]).applicable?
   end
 
   # -- AC #5 equivalent: BUILDERS registration position --
@@ -176,5 +161,17 @@ class ContextBuilders::BmadMethodTest < ActiveSupport::TestCase
 
     bmad_section = result.sections.find { |s| s.tag == "bmad-method" }
     assert_nil bmad_section
+  end
+
+  private
+
+  def workflow_step_session(bmad_enabled:)
+    workflow = create(:workflow, scope: @project)
+    step = create(:step, workflow: workflow, bmad_enabled: bmad_enabled)
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user)
+    session = create(:terminal_session, user: @user, project: @project, session_type: "workflow_step",
+      agent_type: "claude_code")
+    create(:step_run, workflow_run: run, step: step, terminal_session: session)
+    session.reload
   end
 end

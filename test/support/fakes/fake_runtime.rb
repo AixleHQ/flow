@@ -32,13 +32,14 @@ module ContainerRuntime
       end
     end
 
-    attr_reader :fs, :execs, :agent_type, :deleted_session_resources, :uploads, :cleaned_sessions, :created_specs
+    attr_reader :fs, :execs, :exec_options, :agent_type, :deleted_session_resources, :uploads, :cleaned_sessions, :created_specs
 
     def initialize(agent_type: "claude_code", filesystem: nil)
       super()
       @agent_type = agent_type
       @fs = filesystem || build_filesystem(agent_type)
       @execs = []
+      @exec_options = []
       @written_files = {}
       @exec_failures = []
       @unreachable_execs = []
@@ -219,8 +220,9 @@ module ContainerRuntime
       self
     end
 
-    def exec(_id, cmd, _opts = {})
+    def exec(_id, cmd, opts = {})
       @execs << cmd
+      @exec_options << opts
       if (hook = @exec_hooks&.find { |substring, _| command_string(cmd).include?(substring) })
         @exec_hooks.delete(hook)
         hook.last.call
@@ -324,6 +326,7 @@ module ContainerRuntime
     def exec!(id, cmd, opts = {})
       if @unreachable_execs.any? { |substring| command_string(cmd).include?(substring) }
         @execs << cmd
+        @exec_options << opts
         raise ContainerRuntime::ContainerUnreachableError.new(container_identifier: container_identifier(id))
       end
 

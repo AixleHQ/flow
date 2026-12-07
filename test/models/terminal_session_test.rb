@@ -120,11 +120,6 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_not session.bmad_enabled?
   end
 
-  test "bmad_modules returns default modules when not specified" do
-    session = build(:terminal_session, user: @user, session_config: { "bmad_enabled" => true })
-    assert_equal %w[bmm wds], session.bmad_modules
-  end
-
   test "bmad_modules returns custom modules when specified" do
     session = build(:terminal_session, user: @user, session_config: {
       "bmad_enabled" => true,
@@ -133,19 +128,26 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_equal %w[bmm cis bmb], session.bmad_modules
   end
 
-  test "bmad_modules returns default when session_config is nil" do
-    session = build(:terminal_session, user: @user, session_config: nil)
-    assert_equal %w[bmm wds], session.bmad_modules
+  test "bmad_modules defaults to the BMAD 7 method module" do
+    [ nil, {} ].each do |config|
+      assert_equal %w[method], build(:terminal_session, user: @user, session_config: config).bmad_modules
+    end
   end
 
-  test "bmad_modules returns default when bmad_modules key is absent" do
-    session = build(:terminal_session, user: @user, session_config: {})
+  test "a session of a project pinned to BMAD 6 defaults to its 6.x modules and reports that version" do
+    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
+    session = build(:terminal_session, user: @user, project: @project, session_config: {})
+
+    assert session.bmad_legacy?
     assert_equal %w[bmm wds], session.bmad_modules
+    assert_equal "6.11.0", session.bmad_version
   end
 
-  test "BMAD_DEFAULT_MODULES constant is frozen" do
-    assert TerminalSession::BMAD_DEFAULT_MODULES.frozen?
-    assert_equal %w[bmm wds], TerminalSession::BMAD_DEFAULT_MODULES
+  test "a session without a pinned project reports BMAD 7" do
+    session = build(:terminal_session, user: @user)
+
+    assert_not session.bmad_legacy?
+    assert_equal BmadMethodInjector::BMAD_METHOD_VERSION, session.bmad_version
   end
 
   # == mode and initial_prompt columns ==

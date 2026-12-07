@@ -6,654 +6,298 @@ class BmadMethodInjectorTest < ActiveSupport::TestCase
   setup do
     @company = create(:company)
     @user = create(:user, :admin, company: @company, preferred_agent_language: "en", name: "John Doe")
-    @runtime = mock("runtime")
-
-    Rails.logger.stubs(:info)
-    Rails.logger.stubs(:warn)
-    Rails.logger.stubs(:error)
-
-    stub_hide_bmad
+    @project = create(:project, company: @company, owner: @user, name: "Acme Portal")
+    @runtime = ContainerRuntime::FakeRuntime.new
+    Settings.github.stubs(:read_token).returns(nil)
   end
 
   # ====================================================================
-  # AC 1: cursor_cli → --tools cursor
+  # The 7.x install
   # ====================================================================
 
-  test "cursor_cli session installs with --tools cursor" do
-    session = build_bmad_session(agent_type: "cursor_cli")
+  test "installs each agent runtime with its installer tool id and sets BMAD up from that runtime's skills folder" do
+    expected = {
+      "claude_code" => [ "claude-code", ".claude/skills" ],
+      "cursor_cli" => [ "cursor", ".agents/skills" ],
+      "codex" => [ "codex", ".agents/skills" ],
+      "gemini_cli" => [ "gemini-cli", ".agents/skills" ],
+      "antigravity_cli" => [ "antigravity-cli", ".agents/skills" ],
+      "grok" => [ "claude-code", ".claude/skills" ],
+      "kiro_cli" => [ "kiro-cli", ".kiro/skills" ],
+      "copilot_cli" => [ "github-copilot", ".agents/skills" ]
+    }
 
-    expect_exec_matching("--tools cursor")
+    expected.each do |agent_type, (tool, skills_dir)|
+      script = install_script_for(build_bmad_session(agent_type: agent_type))
 
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
+      assert_includes script, "--tools #{tool} ", agent_type
+      assert_includes script, "uv run --no-cache /workspace/#{skills_dir}/bmad/scripts/setup.py --project-root /workspace " \
+                              "--skill /workspace/#{skills_dir}/bmad --root /workspace/#{skills_dir} --module-answers ", agent_type
+    end
   end
 
-  # ====================================================================
-  # AC 2: claude_code → --tools claude-code
-  # ====================================================================
+  test "installs the pinned release headlessly without a 6.x flag the 7.x installer refuses" do
+    script = install_script_for(build_bmad_session(agent_type: "claude_code"))
 
-  test "claude_code session installs with --tools claude-code" do
+    assert_includes script, "npx -y bmad-method@7.2.1 install --directory /workspace " \
+                            "--modules core-tools#v7.2.1,method#v7.2.1 --tools claude-code --yes --no-telemetry"
+    %w[--user-name --communication-language --document-output-language --output-folder].each do |flag|
+      refute_includes script, flag
+    end
+  end
+
+  test "maps v6 module codes onto their 7.x modules, drops wds, and leaves external modules on their own tags" do
+    session = build_bmad_session(agent_type: "claude_code", bmad_modules: %w[bmm cis bmb wds tea])
+
+    assert_equal %w[core-tools method creative toolsmith tea], BmadMethodInjector.modules_for(session)
+    assert_includes install_script_for(session),
+                    "--modules core-tools#v7.2.1,method#v7.2.1,creative#v7.2.1,toolsmith#v7.2.1,tea "
+  end
+
+  test "installs core-tools alone when the session asks for no modules" do
+    session = build_bmad_session(agent_type: "claude_code", bmad_modules: [])
+
+    assert_includes install_script_for(session), "--modules core-tools#v7.2.1 "
+  end
+
+  # Written after setup, the default `_bmad-output/` folder already exists by the time
+  # Flow's output folder takes over.
+  test "writes Flow's config layer before setup runs and the answers file after the installer" do
+    script = install_script_for(build_bmad_session(agent_type: "claude_code"))
+
+    installer = script.index("npx -y bmad-method@")
+    answers = script.index(%r{' > /tmp/\.aixle-bmad-answers-\h+\.toml\n})
+    custom = script.index("' > /workspace/_bmad/custom/config.toml\n")
+    setup = script.index("uv run --no-cache ")
+
+    assert script.start_with?("set -e\n")
+    assert_operator installer, :<, answers
+    assert_operator answers, :<, setup
+    assert_operator custom, :<, setup
+    assert_match %r{\nrm -f /tmp/\.aixle-bmad-answers-\h+\.toml\z}, script
+  end
+
+  test "points BMAD's output folder at /workspace/outputs and names the project, quoted for TOML and the shell" do
+    @project.update!(name: %(O'Brien "Beta"))
+    script = install_script_for(build_bmad_session(agent_type: "claude_code"))
+
+    assert_includes script, %(output_folder = "{project-root}/outputs")
+    assert_includes script, %(project_name = "O'\\''Brien \\"Beta\\"")
+  end
+
+  test "answers the setup questions of the default modules" do
+    script = install_script_for(build_bmad_session(agent_type: "claude_code"))
+
+    assert_includes script, %([modules."core-tools"]\n"design_system" = "")
+    assert_includes script, %([modules."method"]\n"repo_topology" = "monorepo")
+  end
+
+  # The install pulls modules over the network and routinely outruns the runtime's
+  # default exec read timeout.
+  test "gives the install exec INSTALL_TIMEOUT" do
+    inject(build_bmad_session(agent_type: "claude_code"))
+
+    install = @runtime.execs.index { |cmd| cmd.join(" ").include?("bmad-method@") }
+    assert_equal 180, @runtime.exec_options[install][:timeout]
+  end
+
+  test "records a successful install with the version it installed" do
     session = build_bmad_session(agent_type: "claude_code")
+    session.update_column(:context_metadata, { "built_at" => "earlier" })
 
-    expect_exec_matching("--tools claude-code")
+    inject(session)
 
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
+    metadata = session.reload.context_metadata
+    assert_equal "success", metadata["bmad_install_status"]
+    assert_equal "7.2.1", metadata["bmad_version"]
+    assert_nil metadata["bmad_install_error"]
+    assert_equal "earlier", metadata["built_at"]
   end
 
   # ====================================================================
-  # AC 3: codex → --tools codex
+  # A project pinned to BMAD 6
   # ====================================================================
 
-  test "codex session installs with --tools codex" do
-    session = build_bmad_session(agent_type: "codex")
-
-    expect_exec_matching("--tools codex")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # ====================================================================
-  # AC 4: gemini_cli → --tools gemini
-  # ====================================================================
-
-  test "gemini_cli session installs with --tools gemini" do
+  test "a project pinned to BMAD 6 keeps the 6.11.0 install with its own tool ids, modules and flags" do
+    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
+    @user = create(:user, :admin, company: @company, preferred_agent_language: "ru", name: "John Doe")
     session = build_bmad_session(agent_type: "gemini_cli")
 
-    expect_exec_matching("--tools gemini")
+    script = install_script_for(session)
 
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
+    assert_equal "npx -y bmad-method@6.11.0 install --directory /workspace --tools gemini --modules bmm,wds " \
+                 "--user-name John_Doe --communication-language Russian --document-output-language English " \
+                 "--output-folder outputs --yes", script
+    assert_equal "6.11.0", session.reload.context_metadata["bmad_version"]
+  end
+
+  test "a project pinned to BMAD 6 passes the session's module codes through unchanged" do
+    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
+    session = build_bmad_session(agent_type: "kiro_cli", bmad_modules: %w[bmm cis])
+
+    assert_equal %w[bmm cis], BmadMethodInjector.modules_for(session)
+    assert_includes install_script_for(session), "--tools kiro --modules bmm,cis "
   end
 
   # ====================================================================
-  # AC 4b: grok → --tools claude-code (Grok reads Claude Code's artifacts)
+  # Failures leave the session running without BMAD
   # ====================================================================
 
-  test "grok session installs with --tools claude-code" do
-    session = build_bmad_session(agent_type: "grok")
-
-    expect_exec_matching("--tools claude-code")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # ====================================================================
-  # AC 4c: kiro_cli → --tools kiro (BMAD ships a first-class kiro platform)
-  # ====================================================================
-
-  test "kiro_cli session installs with --tools kiro" do
-    session = build_bmad_session(agent_type: "kiro_cli")
-
-    expect_exec_matching("--tools kiro")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # ====================================================================
-  # AC 5: Custom modules → --modules bmm,cis,bmb
-  # ====================================================================
-
-  test "passes bmad_modules as comma-separated --modules flag" do
-    session = build_bmad_session(
-      agent_type: "cursor_cli",
-      bmad_modules: [ "bmm", "cis", "bmb" ]
-    )
-
-    expect_exec_matching("--modules bmm,cis,bmb")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # Asserted as the exact list, not a substring: every module past `bmm` is cloned
-  # from GitHub and spends a shared per-IP api.github.com budget, so which ones
-  # install by default is a deliberate choice rather than an incidental default.
-  test "installs only the default modules when bmad_modules is absent" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    expect_exec_matching("--modules bmm,wds ")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  test "does not install the bmb or cis authoring modules by default" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    @runtime.expects(:exec).with do |_cid, cmd|
-      modules = cmd[2].to_s[/--modules (\S+)/, 1].to_s.split(",")
-      (modules & %w[bmb cis]).empty?
-    end.returns([ [], [], 0 ])
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  test "omits --modules flag when bmad_modules is explicitly empty" do
-    session = build_bmad_session(
-      agent_type: "cursor_cli",
-      bmad_modules: []
-    )
-
-    expect_exec_not_matching("--modules")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # ====================================================================
-  # AC 6: preferred_agent_language "ru" → --communication-language Russian
-  # ====================================================================
-
-  test "maps user preferred_agent_language code to full language name" do
-    user = create(:user, :admin, company: @company, preferred_agent_language: "ru", name: "Ivan Petrov")
-    session = build_bmad_session(agent_type: "cursor_cli", user: user)
-
-    expect_exec_matching("--communication-language Russian")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # ====================================================================
-  # AC 7: No preferred language → fallback --communication-language English
-  # ====================================================================
-
-  test "falls back to English when preferred_agent_language is nil" do
-    user = create(:user, :admin, company: @company, preferred_agent_language: nil, name: "Jane Doe")
-    session = build_bmad_session(agent_type: "cursor_cli", user: user)
-
-    expect_exec_matching("--communication-language English")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # ====================================================================
-  # Full command structure
-  # ====================================================================
-
-  test "builds complete npx command with all flags" do
-    user = create(:user, :admin, company: @company, preferred_agent_language: "es", name: "Maria Garcia")
-    session = build_bmad_session(
-      agent_type: "claude_code",
-      user: user,
-      bmad_modules: [ "bmm", "cis" ]
-    )
-
-    captured_cmd = nil
-    @runtime.expects(:exec).with do |cid, cmd|
-      captured_cmd = cmd[2] if cmd.is_a?(Array)
-      cid == "cid-1" && cmd.is_a?(Array)
-    end.returns([ [], [], 0 ])
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    assert_includes captured_cmd, "npx -y bmad-method@#{BmadMethodInjector::BMAD_METHOD_VERSION} install"
-    assert_includes captured_cmd, "--tools claude-code"
-    assert_includes captured_cmd, "--user-name Maria_Garcia"
-    assert_includes captured_cmd, "--communication-language Spanish"
-    assert_includes captured_cmd, "--yes"
-    assert_includes captured_cmd, "--modules bmm,cis"
-    assert_includes captured_cmd, "--directory /workspace"
-    assert_includes captured_cmd, "--output-folder outputs"
-    assert_includes captured_cmd, "--document-output-language English"
-  end
-
-  test "includes --user-name from session user name" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    expect_exec_matching("--user-name John_Doe")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  test "includes --yes flag for non-interactive install" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    expect_exec_matching("--yes")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  test "includes --directory /workspace" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    expect_exec_matching("--directory /workspace")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  # The install pulls external modules over the network and routinely outruns
-  # the runtime's default exec read timeout, which surfaced as a bogus
-  # "read timeout reached" failure mid-install.
-  test "passes INSTALL_TIMEOUT to the runtime so the exec is not cut short" do
+  test "records a failed install with the installer's stdout explanation next to npm's stderr" do
     session = build_bmad_session(agent_type: "claude_code")
+    @runtime.answer_exec("bmad-method@",
+                         stdout: "Could not clone 'method' (GitHub API 403: API rate limit exceeded).",
+                         stderr: "npm warn deprecated glob@11.1.0", exit_code: 1)
 
-    # Match on the install command rather than on call order: inject! also execs
-    # `cat` for the VS Code settings, and only the install carries the timeout.
-    captured_opts = nil
-    @runtime.stubs(:exec).with do |_cid, cmd, opts|
-      captured_opts = opts if cmd.is_a?(Array) && cmd[2].to_s.include?("bmad-method@")
-      true
-    end.returns([ [], [], 0 ])
+    assert_nothing_raised { inject(session) }
 
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    assert_equal BmadMethodInjector::INSTALL_TIMEOUT, captured_opts&.dig(:timeout)
+    metadata = session.reload.context_metadata
+    assert_equal "failed", metadata["bmad_install_status"]
+    assert_includes metadata["bmad_install_error"], "BMAD install failed with exit code 1"
+    assert_includes metadata["bmad_install_error"], "rate limit exceeded"
+    assert_includes metadata["bmad_install_error"], "npm warn deprecated"
   end
 
-  # ====================================================================
-  # AC 1: Install fails with non-zero exit → warn logged, session proceeds
-  # ====================================================================
+  test "reports no output captured when the install fails silently" do
+    session = build_bmad_session(agent_type: "claude_code")
+    @runtime.answer_exec("bmad-method@", exit_code: 127)
 
-  test "non-zero exit code does not raise, logs warn, and records failure in context_metadata" do
-    session = build_bmad_session(agent_type: "cursor_cli")
+    inject(session)
 
-    @runtime.stubs(:exec).returns([ [], [ "npm ERR! not found" ], 1 ])
-
-    Rails.logger.expects(:warn).with(regexp_matches(/Install failed.*proceeding without BMAD/)).at_least_once
-
-    assert_nothing_raised do
-      BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-    end
-
-    session.reload
-    assert_equal "failed", session.context_metadata["bmad_install_status"]
-    assert_includes session.context_metadata["bmad_install_error"], "exit code 1"
+    assert_includes session.reload.context_metadata["bmad_install_error"], "no output captured"
   end
 
-  # ====================================================================
-  # AC 2: Install times out (>60s) → process killed, error logged, session proceeds
-  # ====================================================================
+  test "records a timed-out install" do
+    session = build_bmad_session(agent_type: "claude_code")
+    @runtime.raise_on_exec("bmad-method@", error: Timeout::Error.new)
 
-  test "timeout does not raise, logs warn, and records failure in context_metadata" do
-    session = build_bmad_session(agent_type: "cursor_cli")
+    assert_nothing_raised { inject(session) }
 
-    @runtime.stubs(:exec).with do |_cid, cmd|
-      raise Timeout::Error if cmd.is_a?(Array) && cmd[2].to_s.include?("npx")
-      true
-    end.returns([ [], [], 0 ])
-
-    Rails.logger.expects(:warn).with(regexp_matches(/timed out.*proceeding without BMAD/)).at_least_once
-
-    assert_nothing_raised do
-      BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-    end
-
-    session.reload
-    assert_equal "failed", session.context_metadata["bmad_install_status"]
-    assert_includes session.context_metadata["bmad_install_error"], "timed out"
+    metadata = session.reload.context_metadata
+    assert_equal "failed", metadata["bmad_install_status"]
+    assert_equal "Installation timed out after 180s", metadata["bmad_install_error"]
   end
 
-  # ====================================================================
-  # AC 3: npx not available (Node.js missing) → error caught, session proceeds
-  # ====================================================================
+  test "records an install the container could not run" do
+    session = build_bmad_session(agent_type: "claude_code")
+    @runtime.raise_on_exec("bmad-method@", error: Errno::ENOENT.new("npx"))
 
-  test "Errno::ENOENT (npx missing) does not raise, logs warn, and records failure" do
-    session = build_bmad_session(agent_type: "cursor_cli")
+    inject(session)
 
-    @runtime.stubs(:exec).raises(Errno::ENOENT, "npx")
-
-    Rails.logger.expects(:warn).with(regexp_matches(/Install failed.*proceeding without BMAD/)).at_least_once
-
-    assert_nothing_raised do
-      BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-    end
-
-    session.reload
-    assert_equal "failed", session.context_metadata["bmad_install_status"]
-    assert_includes session.context_metadata["bmad_install_error"], "npx"
+    metadata = session.reload.context_metadata
+    assert_equal "failed", metadata["bmad_install_status"]
+    assert_includes metadata["bmad_install_error"], "npx"
   end
 
-  # ====================================================================
-  # AC 4: Failure → context_metadata includes bmad_install_status and bmad_install_error
-  # ====================================================================
+  test "records a failure for an agent type BMAD has no tool for" do
+    session = build_bmad_session(agent_type: nil, session_type: "workflow_step")
 
-  test "successful install records success status in context_metadata" do
-    session = build_bmad_session(agent_type: "cursor_cli")
+    assert_nothing_raised { inject(session) }
 
-    @runtime.stubs(:exec).returns([ [], [], 0 ])
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    session.reload
-    assert_equal "success", session.context_metadata["bmad_install_status"]
-    assert_nil session.context_metadata["bmad_install_error"]
-  end
-
-  test "failure records both status and error in context_metadata" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    @runtime.stubs(:exec).returns([ [], [ "some error output" ], 127 ])
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    session.reload
-    assert_equal "failed", session.context_metadata["bmad_install_status"]
-    assert session.context_metadata["bmad_install_error"].present?
-  end
-
-  test "preserves existing context_metadata when recording install status" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-    session.update_column(:context_metadata, { "session_id" => session.id, "built_at" => Time.current.iso8601 })
-
-    @runtime.stubs(:exec).returns([ [], [], 0 ])
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    session.reload
-    assert_equal "success", session.context_metadata["bmad_install_status"]
-    assert_equal session.id, session.context_metadata["session_id"]
-  end
-
-  # ====================================================================
-  # Error handling — ArgumentError for unknown agent_type
-  # ====================================================================
-
-  test "unknown agent_type does not raise, records failure" do
-    session = create(:terminal_session, user: @user, agent_type: nil, session_type: "workflow_step", session_config: {
-      "bmad_enabled" => true
-    })
-
-    assert_nothing_raised do
-      BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-    end
-
-    session.reload
-    assert_equal "failed", session.context_metadata["bmad_install_status"]
-  end
-
-  # ====================================================================
-  # Edge cases
-  # ====================================================================
-
-  test "falls back to email when user name is nil" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-    session.user.stubs(:name).returns(nil)
-
-    expect_exec_matching("--user-name #{@user.email.gsub(/\s+/, '_')}")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  test "maps all supported language codes" do
-    expected = {
-      "en" => "English", "ru" => "Russian", "es" => "Spanish",
-      "zh" => "Chinese", "fr" => "French", "de" => "German",
-      "ja" => "Japanese", "pt" => "Portuguese", "it" => "Italian",
-      "pl" => "Polish", "uk" => "Ukrainian"
-    }
-
-    expected.each do |code, name|
-      assert_equal name, BmadMethodInjector::LANGUAGE_CODE_TO_NAME[code],
-        "Expected language code '#{code}' to map to '#{name}'"
-    end
-  end
-
-  test "AGENT_TYPE_TO_BMAD_TOOL covers all valid agent types" do
-    %w[cursor_cli claude_code codex gemini_cli grok kiro_cli].each do |agent_type|
-      assert BmadMethodInjector::AGENT_TYPE_TO_BMAD_TOOL.key?(agent_type),
-        "Missing BMAD tool mapping for #{agent_type}"
-    end
-  end
-
-  # ====================================================================
-  # BMAD_HIDDEN_PATHS constant
-  # ====================================================================
-
-  test "BMAD_HIDDEN_PATHS contains all required paths" do
-    expected = %w[_bmad .cursor/skills .claude/skills .agents/skills .gemini/skills .kiro/skills]
-    assert_equal expected.sort, BmadMethodInjector::BMAD_HIDDEN_PATHS.sort
-  end
-
-  # ====================================================================
-  # hide_bmad_in_vscode — AC 3: No existing settings file
-  # ====================================================================
-
-  test "hide_bmad_in_vscode creates new settings.json with BMAD exclusions when none exists" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-    BmadMethodInjector.any_instance.unstub(:hide_bmad_in_vscode)
-    injector = BmadMethodInjector.new("cid-1", session, runtime: @runtime)
-
-    @runtime.expects(:exec)
-      .with("cid-1", [ "cat", BmadMethodInjector::VSCODE_SETTINGS_PATH ])
-      .returns([ [], [], 1 ])
-
-    captured_content = nil
-    @runtime.expects(:write_file)
-      .with { |cid, path, content| cid == "cid-1" && path == BmadMethodInjector::VSCODE_SETTINGS_PATH && (captured_content = content) }
-      .returns(true)
-
-    injector.send(:hide_bmad_in_vscode)
-
-    settings = JSON.parse(captured_content)
-    assert_equal BmadMethodInjector::BMAD_HIDDEN_PATHS.size, settings["files.exclude"].size
-    BmadMethodInjector::BMAD_HIDDEN_PATHS.each do |path|
-      assert settings.dig("files.exclude", path), "Expected #{path} to be excluded"
-    end
-  end
-
-  # ====================================================================
-  # hide_bmad_in_vscode — AC 2: Existing settings file, merge
-  # ====================================================================
-
-  test "hide_bmad_in_vscode merges BMAD entries into existing settings" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-    BmadMethodInjector.any_instance.unstub(:hide_bmad_in_vscode)
-    injector = BmadMethodInjector.new("cid-1", session, runtime: @runtime)
-
-    existing = {
-      "editor.fontSize" => 14,
-      "files.exclude" => { "node_modules" => true }
-    }
-
-    @runtime.expects(:exec)
-      .with("cid-1", [ "cat", BmadMethodInjector::VSCODE_SETTINGS_PATH ])
-      .returns([ [ JSON.generate(existing) ], [], 0 ])
-
-    captured_content = nil
-    @runtime.expects(:write_file)
-      .with { |cid, path, content| cid == "cid-1" && path == BmadMethodInjector::VSCODE_SETTINGS_PATH && (captured_content = content) }
-      .returns(true)
-
-    injector.send(:hide_bmad_in_vscode)
-
-    settings = JSON.parse(captured_content)
-    assert_equal 14, settings["editor.fontSize"]
-    assert settings.dig("files.exclude", "node_modules")
-    BmadMethodInjector::BMAD_HIDDEN_PATHS.each do |path|
-      assert settings.dig("files.exclude", path), "Expected #{path} to be excluded"
-    end
-  end
-
-  test "hide_bmad_in_vscode preserves existing settings without files.exclude" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-    BmadMethodInjector.any_instance.unstub(:hide_bmad_in_vscode)
-    injector = BmadMethodInjector.new("cid-1", session, runtime: @runtime)
-
-    existing = { "editor.tabSize" => 2, "terminal.integrated.fontSize" => 12 }
-
-    @runtime.expects(:exec)
-      .with("cid-1", [ "cat", BmadMethodInjector::VSCODE_SETTINGS_PATH ])
-      .returns([ [ JSON.generate(existing) ], [], 0 ])
-
-    captured_content = nil
-    @runtime.expects(:write_file)
-      .with { |cid, path, content| cid == "cid-1" && path == BmadMethodInjector::VSCODE_SETTINGS_PATH && (captured_content = content) }
-      .returns(true)
-
-    injector.send(:hide_bmad_in_vscode)
-
-    settings = JSON.parse(captured_content)
-    assert_equal 2, settings["editor.tabSize"]
-    assert_equal 12, settings["terminal.integrated.fontSize"]
-    assert_equal BmadMethodInjector::BMAD_HIDDEN_PATHS.size, settings["files.exclude"].size
-  end
-
-  # ====================================================================
-  # hide_bmad_in_vscode — malformed JSON
-  # ====================================================================
-
-  test "hide_bmad_in_vscode overwrites malformed settings.json" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-    BmadMethodInjector.any_instance.unstub(:hide_bmad_in_vscode)
-    injector = BmadMethodInjector.new("cid-1", session, runtime: @runtime)
-
-    @runtime.expects(:exec)
-      .with("cid-1", [ "cat", BmadMethodInjector::VSCODE_SETTINGS_PATH ])
-      .returns([ [ "{ invalid json }}}" ], [], 0 ])
-
-    captured_content = nil
-    @runtime.expects(:write_file)
-      .with { |cid, path, content| cid == "cid-1" && path == BmadMethodInjector::VSCODE_SETTINGS_PATH && (captured_content = content) }
-      .returns(true)
-
-    injector.send(:hide_bmad_in_vscode)
-
-    settings = JSON.parse(captured_content)
-    assert_equal BmadMethodInjector::BMAD_HIDDEN_PATHS.size, settings["files.exclude"].size
-  end
-
-  # ====================================================================
-  # hide_bmad_in_vscode — writes via runtime.write_file
-  # ====================================================================
-
-  test "hide_bmad_in_vscode writes via runtime write_file" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-    BmadMethodInjector.any_instance.unstub(:hide_bmad_in_vscode)
-    injector = BmadMethodInjector.new("cid-1", session, runtime: @runtime)
-
-    @runtime.expects(:exec)
-      .with("cid-1", [ "cat", BmadMethodInjector::VSCODE_SETTINGS_PATH ])
-      .returns([ [], [], 1 ])
-
-    @runtime.expects(:write_file)
-      .with("cid-1", BmadMethodInjector::VSCODE_SETTINGS_PATH, anything)
-      .returns(true)
-
-    injector.send(:hide_bmad_in_vscode)
-  end
-
-  # ====================================================================
-  # INSTALL_TIMEOUT constant
-  # ====================================================================
-
-  test "INSTALL_TIMEOUT is 180 seconds" do
-    assert_equal 180, BmadMethodInjector::INSTALL_TIMEOUT
+    assert_equal "failed", session.reload.context_metadata["bmad_install_status"]
   end
 
   test "a cancelled activity propagates instead of being recorded as a failed install" do
-    session = build_bmad_session(agent_type: "cursor_cli")
+    session = build_bmad_session(agent_type: "claude_code")
+    @runtime.raise_on_exec("bmad-method@", error: Temporalio::Error::CanceledError.new("Activity canceled"))
 
-    @runtime.stubs(:exec).raises(Temporalio::Error::CanceledError, "Activity canceled")
-
-    assert_raises(Temporalio::Error::CanceledError) do
-      BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-    end
+    assert_raises(Temporalio::Error::CanceledError) { inject(session) }
 
     assert_nil session.reload.context_metadata.to_h["bmad_install_status"]
   end
 
   # ====================================================================
-  # GitHub authentication for external-module tag resolution
+  # GitHub read token
   # ====================================================================
 
   # Through a 0600 file, never in the command (argv, and the Kubernetes exec request).
-  test "authenticates the install with the public read token when one is configured" do
+  test "hands the public read token to the install through a 0600 file it deletes" do
     Settings.github.stubs(:read_token).returns("ghp_public_read")
-    session = build_bmad_session(agent_type: "cursor_cli")
-    @runtime.expects(:write_file).with do |cid, path, content, mode:, **|
-      cid == "cid-1" && path.start_with?("/tmp/.aixle-gh-read-") && content == "ghp_public_read" && mode == 0o600
-    end.returns(true)
-    @runtime.expects(:exec).with do |_cid, cmd|
-      cmd[2].to_s.match?(%r{GITHUB_TOKEN="\$\(cat /tmp/\.aixle-gh-read-\h+\)"; rm -f .*; export GITHUB_TOKEN; npx -y bmad-method@}) &&
-        !cmd[2].to_s.include?("ghp_public_read")
-    end.returns([ [], [], 0 ])
-    @runtime.expects(:exec).with { |_cid, cmd| cmd[2].to_s.start_with?("rm -f /tmp/.aixle-gh-read-") }.returns([ [], [], 0 ])
+    session = build_bmad_session(agent_type: "claude_code")
 
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
+    script = install_script_for(session)
+
+    token_path = @runtime.written_paths.find { |path| path.start_with?("/tmp/.aixle-gh-read-") }
+    assert_equal "ghp_public_read", @runtime.fs[token_path]
+    assert_equal 0o600, @runtime.file_attributes(token_path)[:mode]
+    assert script.start_with?(%(GITHUB_TOKEN="$(cat #{token_path})"; rm -f #{token_path}; export GITHUB_TOKEN; set -e\n))
+    refute_includes script, "ghp_public_read"
+    assert_includes @runtime.execs, [ "sh", "-c", "rm -f #{token_path}" ]
   end
 
-  test "runs the install unauthenticated when no public read token is configured" do
-    Settings.github.stubs(:read_token).returns(nil)
-    session = build_bmad_session(agent_type: "cursor_cli")
+  test "runs the install unauthenticated when the read token is absent or blank" do
+    [ nil, "   " ].each do |token|
+      Settings.github.stubs(:read_token).returns(token)
+      @runtime = ContainerRuntime::FakeRuntime.new
 
-    expect_exec_not_matching("GITHUB_TOKEN")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-  test "treats a blank public read token as unauthenticated" do
-    Settings.github.stubs(:read_token).returns("   ")
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    expect_exec_not_matching("GITHUB_TOKEN")
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-  end
-
-
-  # ====================================================================
-  # Failure reason carries the installer's own explanation
-  # ====================================================================
-
-  test "records the installer's stdout explanation, not just npm's stderr noise" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    @runtime.stubs(:exec).returns([
-      [ "Could not resolve stable tag for 'cis' (GitHub API 403: API rate limit exceeded)." ],
-      [ "npm warn deprecated glob@11.1.0: Old versions of glob are not supported" ],
-      1
-    ])
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    session.reload
-    error = session.context_metadata["bmad_install_error"]
-    assert_includes error, "rate limit exceeded"
-    assert_includes error, "npm warn deprecated"
-  end
-
-  test "reports no output captured when the install fails silently" do
-    session = build_bmad_session(agent_type: "cursor_cli")
-
-    @runtime.stubs(:exec).returns([ [], [], 1 ])
-
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    session.reload
-    assert_includes session.context_metadata["bmad_install_error"], "no output captured"
+      refute_includes install_script_for(build_bmad_session(agent_type: "claude_code")), "GITHUB_TOKEN"
+    end
   end
 
   test "redacts the token from a failure reason that echoes it back" do
     Settings.github.stubs(:read_token).returns("ghp_secret_value")
-    session = build_bmad_session(agent_type: "cursor_cli")
+    session = build_bmad_session(agent_type: "claude_code")
+    @runtime.answer_exec("bmad-method@", stdout: "bad credentials for ghp_secret_value", exit_code: 1)
 
-    @runtime.stubs(:write_file).returns(true)
-    @runtime.stubs(:exec).returns([ [ "bad credentials for ghp_secret_value" ], [], 1 ])
+    inject(session)
 
-    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
-
-    session.reload
-    error = session.context_metadata["bmad_install_error"]
+    error = session.reload.context_metadata["bmad_install_error"]
     refute_includes error, "ghp_secret_value"
     assert_includes error, "[REDACTED]"
   end
 
+  # ====================================================================
+  # VS Code hides what BMAD installed
+  # ====================================================================
+
+  test "hides BMAD's folders in a new VS Code settings file" do
+    inject(build_bmad_session(agent_type: "claude_code"))
+
+    excluded = vscode_settings["files.exclude"]
+    assert_equal BmadMethodInjector::BMAD_HIDDEN_PATHS.sort, excluded.keys.sort
+    assert excluded.values.all?
+    assert_includes excluded.keys, "skills-lock.json"
+  end
+
+  test "merges BMAD's exclusions into the settings already there" do
+    @runtime.fs[BmadMethodInjector::VSCODE_SETTINGS_PATH] =
+      JSON.generate("editor.fontSize" => 14, "files.exclude" => { "node_modules" => true })
+
+    inject(build_bmad_session(agent_type: "claude_code"))
+
+    settings = vscode_settings
+    assert_equal 14, settings["editor.fontSize"]
+    assert settings.dig("files.exclude", "node_modules")
+    assert settings.dig("files.exclude", "_bmad")
+  end
+
+  test "replaces a settings file that is not JSON" do
+    @runtime.fs[BmadMethodInjector::VSCODE_SETTINGS_PATH] = "{ invalid json }}}"
+
+    inject(build_bmad_session(agent_type: "claude_code"))
+
+    assert_equal BmadMethodInjector::BMAD_HIDDEN_PATHS.size, vscode_settings["files.exclude"].size
+  end
+
   private
 
-  def build_bmad_session(agent_type:, user: @user, bmad_modules: nil)
+  def build_bmad_session(agent_type:, bmad_modules: nil, session_type: "auth_setup")
     config = { "bmad_enabled" => true }
     config["bmad_modules"] = bmad_modules if bmad_modules
-    create(:terminal_session, user: user, agent_type: agent_type, session_config: config)
+    create(:terminal_session, user: @user, project: @project, agent_type: agent_type, session_type: session_type,
+                              session_config: config)
   end
 
-  def stub_hide_bmad
-    BmadMethodInjector.any_instance.stubs(:hide_bmad_in_vscode)
+  def inject(session)
+    BmadMethodInjector.new("cid-1", session, runtime: @runtime).inject!
   end
 
-  def expect_exec_matching(substring)
-    @runtime.expects(:exec).with do |cid, cmd|
-      cid == "cid-1" && cmd.is_a?(Array) && cmd[2].to_s.include?(substring)
-    end.returns([ [], [], 0 ])
+  def install_script_for(session)
+    inject(session)
+    @runtime.execs.select { |cmd| cmd[0] == "sh" && cmd[2].to_s.include?("bmad-method@") }.last&.dig(2)
   end
 
-  def expect_exec_not_matching(substring)
-    @runtime.expects(:exec).with do |cid, cmd|
-      cid == "cid-1" && cmd.is_a?(Array) && !cmd[2].to_s.include?(substring)
-    end.returns([ [], [], 0 ])
+  def vscode_settings
+    JSON.parse(@runtime.fs[BmadMethodInjector::VSCODE_SETTINGS_PATH])
   end
 end

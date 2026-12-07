@@ -1,33 +1,31 @@
 # frozen_string_literal: true
 
 # BmadMethodInjector
-# Installs BMAD Method into an agent container by running `npx bmad-method install`
-# with the appropriate flags for the agent runtime, user language, and selected modules.
+# Installs BMAD Method into an agent container: the skills the agent runtime reads,
+# plus a configured `/workspace/_bmad/`.
 #
-# Called during session setup (before_exec) when bmad_enabled is true.
+# Called during session setup (before_exec) when bmad_enabled is true. A project
+# pinned to BMAD v6 (`Project#bmad_version`) gets the 6.x install from
+# BmadMethodInjector::Legacy instead.
 class BmadMethodInjector
-  AGENT_TYPE_TO_BMAD_TOOL = {
-    "cursor_cli" => "cursor",
-    "claude_code" => "claude-code",
-    "codex" => "codex",
-    "gemini_cli" => "gemini",
-    "antigravity_cli" => "gemini",
-    # BMAD has no `grok` platform. Grok CLI reads Claude Code's artifacts by design
-    # (its `[compat.claude]` cells scan `.claude/skills`, `.claude/rules` and
-    # `CLAUDE.md` and are on by default), so the claude-code install is what a Grok
-    # session can actually consume — not a stand-in for a missing platform.
-    "grok" => "claude-code",
-    # BMAD ships a first-class `kiro` platform (verified against
-    # `bmad-method@6.11.0 install --list-tools`), which installs into .kiro/skills —
-    # exactly the workspace skills directory Kiro CLI reads.
-    "kiro_cli" => "kiro",
-    # Installs into .agents/skills, one of the project skill directories Copilot CLI reads
-    # (verified against `bmad-method@6.11.0 install --list-tools`).
-    "copilot_cli" => "github-copilot"
+  # Verified against `bmad-method@7.2.1 --list-tools` (the installer's agents.json):
+  # the tool id the installer takes and the folder its skills CLI writes for it.
+  AGENT_TYPES = {
+    "claude_code" => { tool: "claude-code", skills_dir: ".claude/skills" },
+    "cursor_cli" => { tool: "cursor", skills_dir: ".agents/skills" },
+    "codex" => { tool: "codex", skills_dir: ".agents/skills" },
+    "gemini_cli" => { tool: "gemini-cli", skills_dir: ".agents/skills" },
+    "antigravity_cli" => { tool: "antigravity-cli", skills_dir: ".agents/skills" },
+    # The installer has a `grok` id (.grok/skills), but Grok CLI's `[compat.claude]`
+    # scanning of `.claude/skills` is what Flow verified and relies on.
+    "grok" => { tool: "claude-code", skills_dir: ".claude/skills" },
+    "kiro_cli" => { tool: "kiro-cli", skills_dir: ".kiro/skills" },
+    "copilot_cli" => { tool: "github-copilot", skills_dir: ".agents/skills" }
   }.freeze
 
   BMAD_HIDDEN_PATHS = %w[
     _bmad
+    skills-lock.json
     .cursor/skills
     .claude/skills
     .agents/skills
@@ -35,36 +33,34 @@ class BmadMethodInjector
     .kiro/skills
   ].freeze
 
+  WORKSPACE = "/workspace"
   VSCODE_SETTINGS_PATH = "/workspace/.vscode/settings.json"
+  OUTPUT_FOLDER = "{project-root}/outputs"
 
-  LANGUAGE_CODE_TO_NAME = {
-    "en" => "English",
-    "ru" => "Russian",
-    "es" => "Spanish",
-    "zh" => "Chinese",
-    "fr" => "French",
-    "de" => "German",
-    "ja" => "Japanese",
-    "pt" => "Portuguese",
-    "it" => "Italian",
-    "pl" => "Polish",
-    "uk" => "Ukrainian"
-  }.freeze
+  # Bumping this means re-verifying references/bmad-guide.md (BmadGuideTest).
+  BMAD_METHOD_VERSION = "7.2.1"
 
-  DEFAULT_LANGUAGE = "English"
+  # Modules of the BMAD-METHOD repository, installed at the release tag. Without a
+  # tag the installer takes each repository's main branch.
+  RELEASE_MODULES = %w[core-tools method toolsmith creative founder].freeze
+  # Modules kept in their own repositories, which follow their own tags.
+  EXTERNAL_MODULES = %w[tea bmad-loop].freeze
+  # v6 module codes a session config may still name. `wds` has no v7 release.
+  MODULE_RENAMES = { "bmm" => "method", "cis" => "creative", "bmb" => "toolsmith", "loop" => "bmad-loop" }.freeze
 
-  # Pinned to match _bmad/_config/manifest.yaml; bumping requires re-validating
-  # skill target directories (cursor/codex/gemini moved to .agents/skills in 6.6.0).
-  # Since 6.10.0 bmb/cis/wds are external modules fetched from GitHub during
-  # install, so the container needs outbound access to github.com — and enough
-  # api.github.com budget to resolve their tags, which is what #github_read_token
-  # buys.
-  # 6.11.0 marks wds deprecated: it is hidden from the interactive picker but
-  # still installs when named explicitly via --modules, which is how we drive it.
-  BMAD_METHOD_VERSION = "6.11.0"
+  # The answers to the questions `setup.py --list-config-questions` asks for the
+  # modules Flow installs by default. A question left unanswered stays pending
+  # and changes nothing else.
+  MODULE_ANSWERS = <<~TOML
+    [modules."core-tools"]
+    "design_system" = ""
 
-  # A healthy install takes 35–70s in production. The ceiling has to leave the
-  # rest of the exec phase room inside its own budget (AgentSessionStrategy).
+    [modules."method"]
+    "repo_topology" = "monorepo"
+  TOML
+
+  # A healthy install takes 15–25 s for core-tools and method. The ceiling has to
+  # leave the rest of the exec phase room inside its own budget (AgentSessionStrategy).
   INSTALL_TIMEOUT = 180
 
   # How much of each captured stream survives into the recorded failure reason.
@@ -73,6 +69,17 @@ class BmadMethodInjector
   OUTPUT_EXCERPT_LIMIT = 800
 
   class InstallError < StandardError; end
+
+  def self.modules_for(session)
+    return Legacy.modules_for(session) if session.bmad_legacy?
+
+    requested = session.bmad_modules.map { |code| MODULE_RENAMES.fetch(code, code) }
+    ([ "core-tools" ] + requested).uniq & (RELEASE_MODULES + EXTERNAL_MODULES)
+  end
+
+  def self.skills_dir_for(agent_type)
+    AGENT_TYPES.dig(agent_type, :skills_dir)
+  end
 
   def initialize(container_id, session, runtime:)
     @container_id = container_id
@@ -110,11 +117,11 @@ class BmadMethodInjector
     exit_code = result[2].to_i
 
     if exit_code.zero?
-      Rails.logger.info("[BmadMethodInjector] BMAD installed in container #{container_id}")
+      Rails.logger.info("[BmadMethodInjector] BMAD #{session.bmad_version} installed in container #{container_id}")
     else
       details = install_failure_details(result)
       Rails.logger.error("[BmadMethodInjector] Install failed (exit #{exit_code}): #{details}")
-      raise InstallError, "npx bmad-method install failed with exit code #{exit_code}: #{details}"
+      raise InstallError, "BMAD install failed with exit code #{exit_code}: #{details}"
     end
   ensure
     runtime.exec(container_id, [ "sh", "-c", "rm -f #{Shellwords.escape(token_path)}" ]) if token_path
@@ -148,22 +155,61 @@ class BmadMethodInjector
   end
 
   def build_install_command(token_path = nil)
-    parts = [ "npx -y bmad-method@#{BMAD_METHOD_VERSION} install" ]
-    parts << "--directory /workspace"
-    parts << "--tools #{resolve_tool}"
-    modules = resolve_modules.join(",")
-    parts << "--modules #{modules}" if modules.present?
-    parts << "--user-name #{sanitize_cli_arg(resolve_user_name)}"
-    parts << "--communication-language #{sanitize_cli_arg(resolve_language)}"
-    parts << "--document-output-language English"
-    parts << "--output-folder outputs"
-    parts << "--yes"
+    command = session.bmad_legacy? ? Legacy.new(session).install_command : install_script
 
-    command = parts.join(" ")
     return command if token_path.blank?
 
     file = Shellwords.escape(token_path)
     "GITHUB_TOKEN=\"$(cat #{file})\"; rm -f #{file}; export GITHUB_TOKEN; #{command}"
+  end
+
+  # The installer only places the skills; `_bmad/` (config and the scripts every
+  # skill runs through `uv`) comes from the `bmad` skill's setup, which asks its
+  # questions in chat unless it is handed the answers. Without it the build and
+  # review skills halt with "BMad is missing".
+  def install_script
+    skills = "#{WORKSPACE}/#{self.class.skills_dir_for(resolve_agent_type)}"
+    answers = "/tmp/.aixle-bmad-answers-#{SecureRandom.hex(8)}.toml"
+    setup = [
+      "uv run --no-cache #{skills}/bmad/scripts/setup.py",
+      "--project-root #{WORKSPACE}", "--skill #{skills}/bmad", "--root #{skills}",
+      "--module-answers #{answers}"
+    ].join(" ")
+
+    [
+      "set -e",
+      installer_command,
+      "printf '%s' #{shell_quote(MODULE_ANSWERS)} > #{answers}",
+      "mkdir -p #{WORKSPACE}/_bmad/custom",
+      "printf '%s' #{shell_quote(custom_config)} > #{WORKSPACE}/_bmad/custom/config.toml",
+      setup,
+      "rm -f #{answers}"
+    ].join("\n")
+  end
+
+  def installer_command
+    modules = self.class.modules_for(session).map do |code|
+      RELEASE_MODULES.include?(code) ? "#{code}#v#{BMAD_METHOD_VERSION}" : code
+    end
+
+    [
+      "npx -y bmad-method@#{BMAD_METHOD_VERSION} install",
+      "--directory #{WORKSPACE}",
+      "--modules #{modules.join(',')}",
+      "--tools #{resolve_tool}",
+      "--yes",
+      "--no-telemetry"
+    ].join(" ")
+  end
+
+  # `_bmad/custom/config.toml` is the team layer over the setup-owned
+  # `_bmad/config.toml`; setup never rewrites it, and written before setup it keeps
+  # setup from creating the default `_bmad-output/`. JSON string syntax is valid
+  # TOML for a basic string.
+  def custom_config
+    lines = [ "[core]", "output_folder = #{OUTPUT_FOLDER.to_json}" ]
+    lines << "project_name = #{session.project.name.to_json}" if session.project
+    "#{lines.join("\n")}\n"
   end
 
   # The token reaches the installer through a 0600 file owned by the session's
@@ -180,17 +226,13 @@ class BmadMethodInjector
     path
   end
 
-  # Every external module (`bmb`, `cis`, `wds`) has its stable tag resolved
-  # through api.github.com — see the installer's
-  # tools/installer/modules/channel-resolver.js, which sends an Authorization
-  # header only when GITHUB_TOKEN is set. Unauthenticated that API allows 60
-  # requests/hour PER SOURCE IP, and every agent container in a cluster NATs
-  # through one address, so a busy project drains the hourly budget and each
-  # later install aborts with a 403. The installer's own error text says to set
-  # GITHUB_TOKEN; this reuses the scopeless public-read token the skills catalog
-  # already carries (Settings.github.read_token). Absent, the install still runs
-  # and simply keeps the anonymous budget it had before. It is scrubbed from
-  # everything this class logs or records.
+  # Unauthenticated api.github.com allows 60 requests/hour PER SOURCE IP, and
+  # every agent container in a cluster NATs through one address. The 6.x
+  # installer resolves each external module's tag through that API, and the
+  # skills CLI the 7.x installer wraps reads GITHUB_TOKEN too. This reuses the
+  # scopeless public-read token the skills catalog already carries
+  # (Settings.github.read_token). Absent, the install still runs on the anonymous
+  # budget. It is scrubbed from everything this class logs or records.
   def github_read_token
     Settings.github.read_token.presence
   end
@@ -203,40 +245,23 @@ class BmadMethodInjector
   end
 
   # POSIX single-quoting: everything is literal inside '…', and an embedded
-  # quote closes, escapes, and reopens. Tokens are opaque vendor strings, so
-  # nothing here may assume they are shell-safe.
+  # quote closes, escapes, and reopens.
   #
   # The block form of gsub is required, not cosmetic: in a replacement STRING
   # `\'` is the post-match back-reference, so the escape would expand to the
-  # rest of the token instead of a quote.
+  # rest of the value instead of a quote.
   def shell_quote(value)
     "'#{value.to_s.gsub("'") { "'\\''" }}'"
   end
 
-  # npx re-parses arguments and drops shell quoting,
-  # so spaces in values break Commander.js option parsing.
-  def sanitize_cli_arg(value)
-    value.to_s.gsub(/\s+/, "_")
+  def resolve_agent_type
+    raise ArgumentError, "Unknown agent_type for BMAD: #{session.agent_type}" unless AGENT_TYPES.key?(session.agent_type)
+
+    session.agent_type
   end
 
   def resolve_tool
-    tool = AGENT_TYPE_TO_BMAD_TOOL[session.agent_type]
-    raise ArgumentError, "Unknown agent_type for BMAD: #{session.agent_type}" unless tool
-
-    tool
-  end
-
-  def resolve_modules
-    session.bmad_modules
-  end
-
-  def resolve_language
-    code = SessionCompany.membership_for(session)&.preferred_agent_language
-    LANGUAGE_CODE_TO_NAME.fetch(code, DEFAULT_LANGUAGE)
-  end
-
-  def resolve_user_name
-    session.user&.name.presence || session.user&.email || "Developer"
+    AGENT_TYPES.dig(resolve_agent_type, :tool)
   end
 
   def read_vscode_settings
@@ -261,6 +286,7 @@ class BmadMethodInjector
 
   def record_install_status(status, error: nil)
     session.merge_jsonb!(:context_metadata, { "bmad_install_status" => status,
+                                              "bmad_version" => session.bmad_version,
                                               "bmad_install_error" => error&.to_s&.truncate(500) }.compact)
   rescue StandardError => e
     Rails.logger.warn("[BmadMethodInjector] Failed to record install status: #{e.message}")

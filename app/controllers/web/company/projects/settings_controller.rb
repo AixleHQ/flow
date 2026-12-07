@@ -111,6 +111,8 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       slug: project.slug,
       state: project.state,
       preferred_artifacts_language: project.preferred_artifacts_language,
+      bmad_version: project.bmad_method_version,
+      bmad_pinned: project.bmad_legacy?,
       created_at: project.created_at.iso8601,
       updated_at: project.updated_at.iso8601,
       owner_name: project.owner.name,

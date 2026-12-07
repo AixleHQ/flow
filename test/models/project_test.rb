@@ -16,6 +16,18 @@ class ProjectTest < ActiveSupport::TestCase
     assert_equal %w[project project-1], [ first.slug, second.slug ]
   end
 
+  test "bmad_version is unset, or the BMAD 6 pin and nothing else" do
+    assert_not @project.bmad_legacy?
+
+    @project.bmad_version = Project::BMAD_LEGACY_VERSION
+    assert @project.valid?, @project.errors.full_messages.to_sentence
+    assert @project.bmad_legacy?
+
+    @project.bmad_version = "7"
+    assert_not @project.valid?
+    assert_includes @project.errors[:bmad_version], "is not included in the list"
+  end
+
   test "accessible_by? is true for owner" do
     assert @project.accessible_by?(@project_owner)
   end
