@@ -90,9 +90,29 @@ describe('CloudAccessDialog', () => {
     expect(within(dialog).queryByRole('button', { name: 'Reconnect' })).not.toBeInTheDocument();
   });
 
-  it('stays closed while there is no connection', () => {
-    renderPage(<Dialog cloudAccess={buildCloudAccessProps({ connection: null })} initialTab="aws" />);
+  it("offers to create the project's issuer while there is none, on the tab it opened", async () => {
+    const dialog = await openDialog(buildCloudAccessProps({ connection: null }), 'google');
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('tab', { name: 'Google Cloud' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByRole('tab', { name: 'Azure' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/Google Cloud trusts an issuer URL that Flow creates/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('table', { name: 'Which kind of role' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole('tab', { name: 'AWS' }));
+    expect(within(dialog).getByText(/AWS trusts an issuer URL that Flow creates/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create issuer' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/3/cloud_access/connect',
+      {},
+      expect.objectContaining({ preserveScroll: true }),
+    );
+  });
+
+  it('offers no Create issuer to someone who cannot manage it', async () => {
+    const dialog = await openDialog(buildCloudAccessProps({ canManage: false, connection: null }));
+
+    expect(within(dialog).getByText(/AWS trusts an issuer URL that Flow creates/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Create issuer' })).not.toBeInTheDocument();
   });
 });
