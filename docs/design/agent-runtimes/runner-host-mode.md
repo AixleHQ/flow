@@ -1,211 +1,216 @@
 # The `host` execution mode on Coder
 
-**Status:** proposed (task #324, "Runners 20a"). Written against `origin/develop` after rows 17 to 18, 28 and #289 (a runner per workflow step) and PR #1006 (the cloud-role helpers written into `/workspace/.aixle/bin`).
+**Status:** proposed, round 2 (task #324, "Runners 20a"). Round 1 (PR #1015) was decided by Alex on 2026-12-06, challenged, and the challenge was decided on 2026-12-07 (task comment 140840). This text follows those decisions. Written against `origin/develop` after rows 17 to 18, 28 and #289 (a runner per workflow step) and PR #1006 (the cloud-role helpers written into `/workspace/.aixle/bin`).
 **Parent:** [`DESIGN.md`](DESIGN.md) §6.8 (rewritten by this task), §2.7, §7.1, §7.2, §15 row 20 (cut into 20b to 20h by this task), §16 (P2).
 **Scope:** design and split. No application code, no runner (Go) code, no schema change. `manual`, Kubernetes (row 19) and the relay rows 24 to 27 are out.
 
 ## 1. Overview
 
-On a `coder` runner with `config.execution_mode: host`, the agent CLI runs **on the workspace's machine** and not in the session container. The agent works on a full development machine: it uses the toolchain the template installed, and it can run `docker compose up` as a developer would. Container mode stays the default.
+On a `coder` runner with `config.execution_mode: host`, the **agent CLI runs on the workspace's machine** and not in the session container. The agent works on a full development machine: it uses the toolchain the template installed, and it can run `docker compose up` as a developer would. Container mode stays the default.
 
-Alex's decisions, already in `DESIGN.md` §6.8 (2026-11-06) and unchanged here:
+**Everything else stays in a container.** One *support container*, started from the stock agent image with the host's namespaces, holds ttyd, tmux, the watcher, openvscode-server and the mitm stack. Only the managed CLI and the smallest shim it needs come onto the machine.
 
-- `coder` only, one session per workspace. `host` is not planned for `manual`.
-- The workspace is the unit of isolation. There is no per-session OS user and no airtight scrub of §7.2.
-- `execution_mode` is a key of the runner's `config` (§2.7).
-- The services that can run in Docker (`mitmdump`, the callback proxy, the others) stay in containers with their ports reachable on the machine.
+Decisions already taken (Alex, `DESIGN.md` §6.8, 2026-11-06; task comments 139819 and 140840):
 
-**What this document adds** is how each part works on a Coder workspace (§3), how the mode fits what was built after the old text was written (§4), where the second execution path forks (§5), the tests (§7), and the split (§8). §10 lists the questions for Alex with options and a recommendation each. The design goes ahead on the recommendations; none of them blocks it.
+- `coder` only, one session per workspace. `host` is not planned for `manual`. The workspace is the unit of isolation: no per-session OS user, no airtight scrub of §7.2.
+- `execution_mode` is a key of the runner's `config` (§2.7), **set when the runner is created and never changed**. To switch, an administrator creates a new runner.
+- The runner runs as root; the agent gets Docker; `reset` is offered; the callback proxy is the runner's loopback listener; only `host.cli_source: managed` exists now; `external_runners_host` hides only the UI; 20b and 20h run on our v3 staging template; the pin is raised once, after 20e; isolation risks are stated with no steering to `fresh`; several sessions per machine are deferred.
+
+The document covers how each part works on a Coder workspace (§3), how the mode fits what was built after the old text (§4), where the second path forks (§5), the data model (§6), the tests (§7) and the split (§8).
 
 ### What the old text got wrong for Coder
 
-`DESIGN.md` §6.8 ("Deferred to the last phase (7)") predates three facts:
-
-1. **Almost nothing of the session path needs a second implementation on the platform.** The session ops (`exec`, `write_file`, `read_file`, `batch`, `status`, `logs`) are runner ops (§6.4), and the Rails side only enqueues them. The fork is in the runner's handlers, not in `BaseRuntime` (§5).
-2. **The tunnel already has the right dial.** With `network: host` the host runner dials `127.0.0.1:<port>` itself, with ports the platform assigns (`runner-relay.md` §3.3, `Runners::Tunnel.ports`). So does the callback proxy (§6.9.3). Host mode is "`network: host` without a container".
-3. **The runner is a system service on a Coder workspace** (`runner-coder.md` §8.3: root or passwordless sudo is a precondition). The old text's concern, an unprivileged service user that cannot create OS users, does not apply.
+1. **Almost nothing of the session path needs a second implementation on the platform.** The session ops (`exec`, `write_file`, `read_file`, `batch`, `status`, `logs`) are runner ops (§6.4); Rails only enqueues them. The fork is in the runner's handlers.
+2. **The tunnel already has the right dial.** With `network: host` the runner dials `127.0.0.1:<port>` with ports the platform assigns (`runner-relay.md` §3.3, `Runners::Tunnel.ports`). The support container runs with host networking, so the same dial serves it.
+3. **The runner is a system service on a Coder workspace** (`runner-coder.md` §8.3: root or passwordless sudo is a precondition). An unprivileged service user that cannot create OS users, the old text's concern, does not apply.
 
 ## 2. Approach
 
-**Chosen: the platform keeps one runtime and one protocol. The host runner gets a second backend for the session ops, selected by a mode that the session carries, and a `host.start` / `host.stop` pair beside `container.start` / `container.stop`.** The pieces the image's `entrypoint.sh` starts are started by the runner, from a **kit** extracted from the stock agent image, so the host path and the container path run the same scripts.
+**Chosen: one runtime and one protocol on the platform. The runner of a host-mode runner has a second backend for the session ops, and a `host.start` / `host.stop` pair beside `container.start` / `container.stop`. `host.start` starts the support container and then the CLI.**
 
 | Alternative | Rejected because |
 | --- | --- |
-| A second `HostRuntime < BaseRuntime` on the platform that runs commands over `SshRunner` / the Coder agent | Reintroduces what §1.2 reason 2 avoided: exec over the Coder API, a second journal-less path, no protection from a dropped connection. The runner already is on the machine with a journal |
-| Reimplement `entrypoint.sh` in Go | A second copy of the service start (ttyd twice, IDE, watcher, tmux, pipe-pane, redaction) that drifts from the image's. Kept as the fallback for one piece at a time if the prototype (§8, row 20b) shows the kit's script cannot run on a template |
-| A per-session OS user, as the old §7.2 text had | Alex's decision: the workspace is the unit of isolation |
-| Run the agent as the workspace's own login user | The scrub could not own the home directory, the adapters' hard-coded paths (`/home/claude/...`) would need an indirection through the runtime, and the machine's own AWS or git credentials would shadow the session's (§3.8). See Q1 |
-| The mitm stack on the host too (no containers) | That is the dropped `native` mode (§6.8 "Dropped"). `mitmdump` in a container keeps usage accounting working for every runtime without Python's mitmproxy on the template |
+| A `HostRuntime < BaseRuntime` that runs commands over `SshRunner` or the Coder agent | Reintroduces exec over the Coder API, with no journal and no protection from a dropped connection (§1.2 reason 2). The runner is already on the machine |
+| Extract ttyd, tmux, the watcher and openvscode-server onto the host as a kit (round 1) | Debian binaries may not run on the template; host service supervision; a transient scope per session; a kit cache with garbage collection. Replaced by the support container (Challenge proposal 1, accepted) |
+| Reimplement `entrypoint.sh` in Go | A second copy of the service start that drifts from the image's |
+| A per-session OS user | Alex's decision: the workspace is the unit of isolation |
+| `execution_mode` changeable on a runner, frozen on `terminal_sessions` | A second persisted mode, a migration, a mode on the cleaning ops and a retirement hook. Replaced by an immutable mode (Challenge proposal 2, accepted) |
+| `mitmdump` on the host | The dropped `native` mode. It stays in the support container |
 
 ## 3. How each part works on a Coder workspace
 
-### 3.1 `config.execution_mode` and `config.host.cli_source`
-
-Both keys leave the "arrives later" table of §2.7 in row 20f, together with the code that reads them.
+### 3.1 `config.execution_mode`, `host.agent_sudo`, and the keys not declared
 
 | Key | Type | Default | Applies to |
 | --- | --- | --- | --- |
-| `execution_mode` | `container` \| `host` | `container` | `coder` only. `manual` refuses it with "applies to `coder`" (§2.7's "A key that does not apply to the runner's type is refused"). Today the `later` keys name `MACHINE` types, which includes `manual`; row 20f narrows them |
-| `host.cli_source` | `managed` \| `template` | `managed` | `coder`, only with `execution_mode: host` |
+| `execution_mode` | `container` \| `host` | `container` | `coder` only. `manual` and `kubernetes` refuse it with "applies to `coder`". Today the `later` rows of §2.7 name `manual`; row 20f narrows them |
+| `host.agent_sudo` | boolean | `false` | `coder`, only meaningful with `execution_mode: host` |
 
-**Cross-key rules in `Runners::Infrastructure::ConfigSchema`** (one new kind of rule, `applies_when`, as §2.7 has none): with `execution_mode: host`, the `container.*` keys that describe a container are refused with "applies to container mode": `workspace_volume`, `cache_mounts`, `home_mount`, `extra_mounts`, `acknowledged_writable_mounts`, `network`, `pid`, `allow_privileged_mounts`, `docker_socket`, `resources`. `container.image_override` still applies: it names the image the kit is extracted from and the image `mitmdump` runs from (§3.2, §3.4). `host.*` with `execution_mode: container` is refused the same way.
+- **Immutable.** `Runners::Core::Management.update` refuses a payload that changes `execution_mode` (`execution_mode_locked`), one comparison against the stored config, with no new schema mechanism. The runner's install also carries the mode (§3.7), so a runner and its machines cannot disagree. Consequence: no mode on `terminal_sessions`, no mode on `env.scrub` / `env.reset`, no retirement on a mode change, no mixed-mode recovery. A runner created before row 20f has no key and is a container runner for good.
+- **`host.cli_source` is not declared** until `template` is built (it is Deferred, §12). Host mode is `managed`.
+- **`container.*` keys on a host runner are accepted and ignored.** There is no `applies_when` rule. The form hides them in host mode (row 20g). `container.image_override` still applies: it names the image of the support container and the CLI's source (§3.2).
+- **`host.agent_sudo`.** When on, `host.start` installs `/etc/sudoers.d/aixle-agent` (`aixle-agent ALL=(ALL) NOPASSWD:ALL`, mode 0440, checked with `visudo -cf` before it is moved into place); when off, `host.start` removes it. It fails `agent_sudo_unavailable` if `sudo` is not installed. **Changes made through sudo are not cleaned by a scrub or a reset, only by `fresh`**, and the guide says so.
+- **Flag.** `external_runners_host`, declared in 20f like `external_runners_kubernetes` (§12.1): `default: false`. It hides only the UI, the host option of the runner form. Nothing else is gated by it.
 
-**The mode a session runs in is frozen when its runtime takes the environment.** `terminal_sessions.execution_mode` (a nullable string, null = container or hosted, written once in `create_container`, where `runner_id` is frozen, `DESIGN.md` §2.4). The release and the cleaning read it, never the runner's current config, so a runner that is edited while a session runs cleans that session the way it ran. A change of `execution_mode` on a runner retires its idle environments, with the hook row 28 added for `reuse_policy` (`Adapter#retire_idle_environments!`, `runner-coder.md` §18.5): `Core::Management.update` calls it when `reuse_policy` **or** `execution_mode` changed. An environment installed for one mode may be wrong for the other (§3.7). A busy environment is retired at its release by the existing re-read of the policy under the lock, which now compares the mode too.
+### 3.2 The CLI on the machine: the managed kit
 
-**Flag.** `external_runners_host`, declared in 20f like `external_runners_kubernetes` (§12.1): `default: false`, override on for the test company first. Without it `Runners::Infrastructure::ConfigSchema` refuses `execution_mode` as "not supported yet" for that company. See Q7.
+**The kit is the CLI directory of the session's runtime, copied from the stock image, plus the smallest shim.** Nothing else of the image is copied: the services run in the support container (§3.5).
 
-### 3.2 The CLI on the machine: kits
-
-**Decided: a kit is what is extracted from the stock agent image for the session's runtime, and the services always come from it.** `cli_source` decides only where the *CLI* comes from.
-
-| Piece | Source |
+| On the machine | Source |
 | --- | --- |
-| The agent CLI | `managed`: the kit. `template`: the template's own, found on `PATH` of the agent user (§3.8) |
-| `ttyd`, `tmux`, the watcher, openvscode-server, `/opt/mitm/*` (`http2-logger.js`, `aixle-redact.js`, `redact-stream.py`, `aixle_redact.py`, `nss-trust-mitm-ca.sh`), the session scripts of §3.5 | Always the kit. They are Aixle's, not the template's, and `tmux` must be 3.6 or later (`docker/base/Dockerfile`: mode 2031) |
-| `mitmdump` | Not on the machine: it runs in a container (§3.4) |
+| The CLI directory of the runtime (what the Dockerfile installs under the agent's home or `/usr/local`) | The image named by `container.image_override`, else the runner default. The version is the registry's `cli_version` pin (`config/agent_runtimes.json`), checked against `/etc/aixle-cli-version` of the image: a difference is logged and shown on the session, not refused |
+| `/opt/aixle/host-bin/`: the shim: `host-shell` (§3.5), a `tmux` wrapper (§3.5) and `http2-logger.js` for `NODE_OPTIONS` (§3.4) | The image, same copy |
 
-**The extraction** is the prototype of `DESIGN.md` §6.8 ("`docker create` + `docker cp` first"), done by the host runner during `host.start` when the kit of that image is missing:
+Location: `/opt/aixle/kits/<image-digest-12>/` (root-owned, read-only to the agent by mode; the agent is root-equivalent anyway, §3.9). A missing directory is built into a temporary name and renamed into place. A second session on the same digest costs nothing. **Kit garbage collection is Deferred** (§12): old digests stay until the disk matters.
 
-1. `host.start` carries the image reference (`runner_image`, §6.8: `container.image_override`, else the runner default) and the registry's `cli_version` pin.
-2. The runner pulls the image (as `container.start` does), reads its digest, and looks for `/opt/aixle/kits/<digest-12>/` (root-owned, mode 0755, read-only to the agent).
-3. If missing: `docker create`, `docker cp` of a **fixed path list** (a manifest `kit.json` in the runner, one list for the services and one per runtime for the CLI directory), then `docker rm`, then the directory is renamed into place (atomic). A second session on the same digest costs nothing. The runner keeps the two newest kits per runtime and removes older ones when it is idle.
-4. `/etc/aixle-cli-version` of the kit is compared with the pin. A difference is logged and shown on the session, **not refused**: an image tag skewing from the pin is a build matter and the session still works (§10 Q6 asks if it should refuse).
+**How it gets there is prototype 20b's first question.** Two candidates, both from the task text and the Challenge: (a) the support container's own script copies the directory to the host through its `/host` mount, with no `docker create`; (b) the runner runs `docker create` + `docker cp` of a fixed path list (`kit.json`) and `docker rm`. Row 20b measures both on the staging template and picks one. The design is written for (a), because the support container exists anyway, and keeps the host-side logic out of the runner.
 
-The kit's binaries are Debian-built. Whether they run on the template's userland (Amazon Linux 2023 was the staging template of row 14: glibc, libevent, ncurses versions) is **the question of row 20b**, not an assumption. The prototype's pass criteria and the fallback for each piece are in §8. `ttyd` is a static release binary in the image (`ttyd.<arch>`, `docker/base/Dockerfile`), so it travels; `tmux` is built from source and is dynamic; openvscode-server and the CLI bring their own runtimes in part.
+**Which pieces run on the host is 20b's second question.** A CLI directory that is a Node bundle or a static binary travels. One that needs libraries the template lacks is 20b's finding and is decided there, piece by piece (§8).
 
-**`template`** is an opt-in. The check-in report (`facts.host.template_cli`, a `<cli> --version` run as the agent user per runtime) is compared with the pin and shown on the runner page. The version found against the pin is a warning, not a refusal (`DESIGN.md` §6.8: "a check-in report of the version found against the pin"). A runtime whose CLI is not found falls back to the kit's with a message on the session, not a failure (§10 Q6).
+**HOME.** The session payload carries the runtime's `HOME` (`/home/claude`, `/home/codex`, …) and the host backend uses it as the agent's `HOME`, so the adapters' paths do not change (22 call sites of `"#{home_dir}/…"` with `uid: container_uid`). 20b checks, per managed CLI, that it takes its home from `HOME` and not from passwd (the user's passwd home is not that path).
+
+`template` as a source is not built (Deferred).
 
 ### 3.3 The agent's OS user
 
-**Decided (Q1 recommendation): one fixed OS user per runtime, with the name and home the image has** (`claude` and `/home/claude`, `codex` and `/home/codex`, … from the images' Dockerfiles), **all with the uid `Agents::BaseAdapter#container_uid` (1001), shared** (`useradd -o -u 1001`). The users are created once, by the installer (§3.7). They are not per session: the same user serves every session of its runtime on that workspace.
+**One user, `aixle-agent`, uid 1001** (`Agents::BaseAdapter#container_uid`), gid 1001, in the `docker` group, shell `bash`. It is created at install (§3.7). No per-runtime users, no user generator from the registry.
 
-Why: every adapter writes `"#{home_dir}/.claude/..."`, `"#{home_dir}/.aws/config"` and the like with `uid: container_uid` (22 call sites in `SessionContextService`, the adapters, `Sessions::Checkpoint` and `Restore`). With the image's names, homes and uid the platform code does not change, and a workspace that is `reuse`d across two runtimes has one uid on `/workspace`. The scrub (§4.1) owns a directory that is Aixle's, wiped and recreated from the skeleton, as removing a container layer is. A user with its own home also keeps the workspace user's `~/.aws`, `~/.gitconfig` and `~/.ssh` out of the session, so the "no `[default]` AWS profile" worry of the old text goes away (§3.8).
-
-**The uid rule for file ops.** `write_file` and `read_file` carry `uid`/`gid` in the container's numbering. The host backend maps: a payload uid equal to the session's agent uid is that user, `0` is root, anything else is refused (`forbidden_owner`). The installer's preflight fails when uid 1001 belongs to a user that is not ours.
-
-The cost, stated: the agent does not see tools that the template installed **under the workspace user's home** (`~/.nvm`, `~/.cargo`). It sees what is system-wide and what the agent's login shell reaches (§3.5). A customer who needs the former gets a Q1 follow-up: a `host.user` key naming an existing user, deferred (§9).
+- `write_file` / `read_file` carry `uid`/`gid` in the container's numbering. The host backend maps: the session's agent uid is `aixle-agent`, `0` is root, anything else is refused (`forbidden_owner`).
+- The runtime's home directory (`HOME` from the payload) is created by `host.start` owned by 1001 when it is absent, and refused (`home_taken`) when it exists and is owned by another user.
+- The agent does not see tools installed under the workspace user's home (`~/.nvm`, `~/.cargo`). It sees the system-wide ones and what its login shell reaches (`bash -l`: `/etc/profile.d`, so a template's system `nvm`, `pyenv` or `JAVA_HOME` arrives). A `host.user` key for the other case is Deferred.
 
 ### 3.4 MITM: the CA, the container and the three stores
 
-**The runner generates the CA** at `host.start` (Go `crypto/x509`, RSA 2048, the validity of today's mitmproxy CA, in mitmproxy's file layout: `mitmproxy-ca.pem` with key and certificate, `mitmproxy-ca-cert.pem`), in `/var/lib/aixle-runner/host/<key>/mitm/` (root, 0700). This is the reverse of today, where the container makes its own. Whether `mitmdump` accepts a CA made outside of mitmproxy in that layout is a check of row 20b.
+**`mitmdump` generates its own CA**, in a mounted root-only directory, `/var/lib/aixle-runner/host/<key>/mitm/` (0700) mounted at the container's `~/.mitmproxy`. There is no CA generator in Go. The support container runs `mitmdump` as it does in the image (`start-mitm.sh`'s daemon half), with `--listen-host 127.0.0.1 --listen-port <mitm port>`. Host networking is needed because `refresh_broker.py` calls the callback proxy at `127.0.0.1:<proxy port>` (`CREDENTIAL_REFRESH_URL`), which must be the machine's loopback.
 
-**The container.** The runner starts `mitmdump` from the stock agent image (`aixle-<key>-<session>-mitm`, labelled `aixle.com/environment`, `aixle.com/session`, `aixle.com/role=mitm`, so scrub's by-label removal finds it), with `--network host` and `--listen-host 127.0.0.1 --listen-port <mitm port>`, `--cap-drop ALL`, `no-new-privileges`, a read-only root, the CA directory mounted read-only and `/var/log/mitm` read-write. It runs as root, so **the CA's private key is not readable by the agent user**, which is stricter than container mode, where the key sits in the agent's own `~/.mitmproxy`. `--network host` and not a published port, because `refresh_broker.py` calls the callback proxy at `127.0.0.1:<proxy port>` (`CREDENTIAL_REFRESH_URL`), which must be the machine's loopback.
-
-**The ports.** One session per workspace, but a port that is fixed can collide with the template's own services, so the platform assigns them as for `network: host` (`Runners::Tunnel.ports`): a new `Runners::HostMode.ports(session)` adds the mitm port to the tunnel's five and the proxy's one, and the runner checks that they are free (`ports_in_use`).
-
-**The three stores**, written by the runner as the agent user, nothing in the machine's system store:
+**The runner waits for `mitmproxy-ca-cert.pem` (the public certificate) and installs trust in the agent user's own stores.** The system store is never appended to: it is the machine's, and `apt` or `dnf` trusting an interception CA would outlive the session.
 
 | Store | Host |
 | --- | --- |
-| Node: `NODE_EXTRA_CA_CERTS` | the public certificate in `~/.mitmproxy/mitmproxy-ca-cert.pem` of the agent user |
-| OpenSSL, curl, git, Python: the combined bundle | `cat <system bundle> <CA>` into `~/.mitmproxy/combined-ca-bundle.pem`, then `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`. The system bundle is the first that exists of `/etc/ssl/certs/ca-certificates.crt` (Debian), `/etc/pki/tls/certs/ca-bundle.crt` (Red Hat family). **The system store itself is not appended to**: it is the machine's, and `apt` or `dnf` trusting an interception CA outlives the session |
-| NSS (Chromium, Playwright) | `nss-trust-mitm-ca.sh` into the agent user's `~/.pki/nssdb` when `certutil` exists; otherwise skipped with a line in the session's start log. See Q8 |
+| Node: `NODE_EXTRA_CA_CERTS` | The certificate copied to `<HOME>/.mitmproxy/mitmproxy-ca-cert.pem` |
+| OpenSSL, curl, git, Python | `<system bundle> + <CA>` written to `<HOME>/.mitmproxy/combined-ca-bundle.pem`, then `SSL_CERT_FILE`, `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO`. The system bundle is the first that exists of `/etc/ssl/certs/ca-certificates.crt`, `/etc/pki/tls/certs/ca-bundle.crt` |
+| NSS (Chromium, Playwright) | `nss-trust-mitm-ca.sh` into `<HOME>/.pki/nssdb` when `certutil` exists; otherwise skipped with a line in the start log |
 
-`HTTP_PROXY`, `HTTPS_PROXY` (`http://127.0.0.1:<mitm port>`) and `NO_PROXY=localhost,127.0.0.1,::1` are set in the environment of the tmux server (§3.5), as `start-mitm.sh` does. The runner does not source `start-mitm.sh`: the daemon half is the container, the environment half is Go. To keep one copy of the variable list, `start-mitm.sh` is split in row 20e into `mitm-env.sh` (what it exports, shared) and the existing start; the hosted and container path source both.
+`HTTP_PROXY`, `HTTPS_PROXY` (`http://127.0.0.1:<mitm port>`), `NO_PROXY` and `NODE_OPTIONS=--require /opt/aixle/kits/<digest>/host-bin/http2-logger.js` go into the session's environment file (§3.5). The variable list is shared with `start-mitm.sh` by splitting out `mitm-env.sh`, which both source (20e).
 
-### 3.5 What `entrypoint.sh` did, as the runner does it: `host.start`
+**Ports.** The platform assigns them as for `network: host` (`Runners::Tunnel.ports`): `Runners::HostMode.ports(session)` adds the mitm port to the tunnel's five and the proxy's one, and the runner checks that all are free (`ports_in_use`).
 
-`host.start` replaces `container.start` for a host session. It does, in order, and returns when the last is ready (the same moment the container's "Container ready." line marks):
+### 3.5 `host.start`: the support container, then the CLI
 
-1. Preflight of the session's own needs (the agent user, `/workspace`, the ports, the kit).
-2. The kit (§3.2), the CA and the mitm container (§3.4).
-3. The environment file, `0600` root, from the payload's `env` (which carries the session's secrets, as `container.start`'s does, and is never logged) plus `PATH`, `HOME`, `LANG`, `TMUX_TMPDIR=/dev/shm/tmux`, the proxy and CA variables and the five service ports (`TTYD_PORT`, `VIEW_PORT`, `WATCHER_PORT`, `UPLOAD_PORT`, `VSCODE_PORT`).
-4. **The services and the tmux session, run as the agent user** by the kit's `host-session.sh`, which is the body of `docker/base/entrypoint.sh` from "Setup workspace" to "Container ready", moved into a shared script (`/opt/aixle/session.sh`) that both `entrypoint.sh` and the host runner call. What differs is parameterised, not forked: no `/proc/1/fd/1` (the pane sink is `tee -a /tmp/terminal_output.log` only, still behind `redact-stream.py`), and **every service listens on `127.0.0.1`** (ttyd `-i 127.0.0.1`, openvscode-server `--host 127.0.0.1`, and a `WATCHER_HOST` the watcher gains). In a container they listen on all interfaces of a private namespace; on a workspace's network that would hand a writable terminal (`ttyd -W`, no password) to the whole subnet.
-5. `HOME`-relative state the images pre-made is created: `~/.config`, `/workspace/repo`, `/workspace/outputs`, the IDE's settings.
+`host.start` replaces `container.start`. It does, in order, and returns when the last is ready:
 
-The agent's shell is a **login shell** (`bash -l`) so `/etc/profile.d` reaches it, which is how a template's system-wide `nvm`, `pyenv` or `JAVA_HOME` arrives. `exec` ops run through the same shell wrapper with the same environment file, as `docker exec` inherits the container's.
+1. Preflight of the session's needs: the agent user, `/workspace`, the ports, the image.
+2. Pull the image (as `container.start` does), place the kit (§3.2), write the environment file, install or remove the sudoers drop-in (§3.1).
+3. Start the **support container**: `docker run -d` of the stock image with `--network host`, `--pid host`, the host's root mounted at `/host`, the CA directory, the session's labels (`aixle.com/environment`, `aixle.com/session`, `aixle.com/role=host-support`) and the capabilities `nsenter` needs (20b fixes the minimum; `--privileged` is the fallback). Its command is the image's own script, `/opt/aixle/host-support.sh`, which holds the part of `docker/base/entrypoint.sh` from "Start MITM proxy" to "Container ready", moved into a script that `entrypoint.sh` also calls. What differs is parameterised, not forked. **Every service listens on `127.0.0.1`** (ttyd `-i 127.0.0.1`, openvscode-server `--host 127.0.0.1`, and a `WATCHER_HOST` the watcher gains): with host networking an all-interface bind would hand a writable terminal (`ttyd -W`, no password) to the workspace's subnet.
+4. Wait for the script's ready line and the public CA certificate; install trust (§3.4).
+5. Start the agent's pane. The CLI command is sent into tmux by the strategy as today (`send_tmux_command`).
 
-Supervision: the runner starts the services in a systemd transient scope per session (`systemd-run --scope --uid=<agent> -p KillMode=control-group`), so one `systemctl stop` ends every process of the session, including daemons the agent started. It is the host's equivalent of removing the container.
+**How commands reach the host.** The tmux server is in the support container. Its panes' shell is the shim `host-shell`: `nsenter --target 1 --mount --uid --ipc --net --pid` into the host's namespaces, then it drops to `aixle-agent` (`setpriv` or `runuser`, with the groups of `aixle-agent`) and starts `bash -l` with the session's environment file. So a command typed in the ttyd terminal runs on the host, with its toolchain. The same shim is the IDE's default terminal profile. A `tmux` wrapper in `/opt/aixle/host-bin/` (first on the `exec` PATH) forwards `tmux …` to `docker exec <support container> tmux …`, so the strategy's `tmux send-keys` over `exec` reaches the container's server. **The host needs no `tmux` and no `python3`** (the redaction filter runs in the container, §3.8). 20b checks the shim, the wrapper, and each of the claims below on the staging template:
 
-### 3.6 Tunnel: ttyd, the IDE and the watcher
+- a command in the ttyd terminal and in the IDE's terminal runs on the host (`/proc/self/ns/*` of the process equals those of pid 1, `command -v <template tool>` finds the template's toolchain, not the container's);
+- the IDE's language servers do too. Openvscode-server's extension host runs inside the container by default. If a setting or a wrapper cannot move them, the fallback order is: the IDE binary copied to the host with the kit and started through `host-shell`; then a documented limit (the editor runs in the container, its terminal on the host). 20b records the outcome in §11;
+- if tmux were to move to the host, the container's tmux client would have to match its version (tmux needs a matching client and server): 20b only checks this if it moves it.
 
-The services listen on loopback with the ports of `Runners::Tunnel.ports` (§3.4), and the runner serves exactly those five for exactly the session the payload names (`runner-relay.md` §3.3). The tunnel's `Dialer` for `network: host` (the host runner dials `127.0.0.1:<port>`) is used unchanged: host mode adds a third value to the dial selection, "direct loopback", which is the `network: host` branch with no container behind it. No sidecar, no `dial.sock`. The relay, `terminal-auth` and the browser side do not change.
+### 3.6 The tunnel: ttyd, the IDE and the watcher
 
-**The callback proxy** is the host runner's own listener on `127.0.0.1:<proxy port>` (the `network: host` branch of §6.9.3, built in 8b), not a sidecar container. The sidecar existed to keep the environment credential out of the agent's container; on the host the credential is in a root process's memory and the agent runs as a non-root user. Alex's text lists the callback proxy among the services that stay in containers: this is a deviation with a reason, and Q5 asks for confirmation. `ContainerRuntime::RunnerRuntime#callback_url` treats a host session as `network: host`.
+The services listen on loopback (§3.5) with the ports of `Runners::Tunnel.ports`, and the runner serves exactly those ports for exactly the session the payload names (`runner-relay.md` §3.3). The tunnel's `Dialer` for `network: host` is used unchanged: a host runner takes the `network: host` branch. No sidecar, no `dial.sock`. The relay, `terminal-auth` and the browser side do not change.
 
-### 3.7 Delivering the machine: install, users, preflight
+**The callback proxy** is the host runner's own listener on `127.0.0.1:<proxy port>` (the `network: host` code of §6.9.3, built in 8b), not a sidecar. `RunnerRuntime#callback_url` treats a host runner as `network: host`. The sidecar's reason (keeping the environment credential out of the agent's container) does not hold in host mode: the agent is root-equivalent (§3.9).
+
+### 3.7 Delivering the machine: install, user, preflight
 
 The runner of a Coder workspace is installed by `machine-install.sh` over `SshRunner` (`runner-coder.md` §8.2). For a host runner:
 
-- `machine-install.sh` gets `--host-sessions`, which `CoderAdapter#inject_bootstrap` passes when the runner's `execution_mode` is `host`. It runs `aixle-runner service install --host-sessions`: the agent users of §3.3 (the table is compiled into the runner from the registry by a generator in the runner's build, tested against `config/agent_runtimes.json`), `/workspace` (owned by uid 1001, mode 0755), `/var/log/mitm`, `/opt/aixle/kits`, and **a unit that runs as root** (Q2).
-- **Why root.** Starting a process as another user, killing a user's processes, creating a user and `systemd-run --uid` all need it. A root-owned narrow sudo helper would be a second binary to keep in step with self-update, and it would be bypassed by the `docker` group membership the runner already needs, which is root-equivalent (`runner-coder.md` §8.3). Cost: the runner's state directory is root's, and the runner's attack surface is that of a root service; what protects the credential from the agent is the agent being a non-root user, with the state directory 0700.
-- **The preflight** (`runner/internal/preflight`, one more block of `facts.host`, reported at `register` and every `check-in`): `systemd` and `systemd-run`, `tmux` is not required (the kit's), `bash`, `tar`, `git`, `curl` (the cloud-role helpers call it, §3.9), `python3` 3.8 or later (the redaction filter, §3.5; see Q8), uid 1001 free or ours, `/workspace` absent or ours, the free space for a kit (a constant, the kit measured in 20b), and Docker as today. A failed check fails the environment with the reason as any preflight does, and the workspace is deleted (`runner-coder.md` §8.4).
-- **A runner older than the host protocol** is refused for a host runner by `CoderAdapter#launch_refusal` (a `Runners::Release` minimum), as a version below `min_version` is.
+- `machine-install.sh` gets `--host-sessions`, which `CoderAdapter#inject_bootstrap` passes when the runner's config has `execution_mode: host`. It runs `aixle-runner service install --host-sessions`: the user `aixle-agent` (uid 1001, in `docker`), `/workspace` (owned by 1001, 0755), `/opt/aixle`, `/var/log/mitm`, and **a unit that runs as root**. The flag is persisted in the runner's own state so its backend is chosen at start, with no marker.
+- **Why root.** Starting a process as another user, killing a user's processes and creating a user need it, and a sudo helper would be bypassed by the `docker` group the runner already needs (`runner-coder.md` §8.3).
+- **The preflight** (`runner/internal/preflight`, a `facts.host` block reported at `register` and every `check-in`): `bash`, `tar`, `git`, `curl` (the cloud-role helpers call it, §3.9), `nsenter` and `setpriv` or `runuser` (util-linux), Docker as today, uid 1001 free or ours, `/workspace` absent or ours (a marker file), `sudo` when `host.agent_sudo` is on. `python3` is **not** required unless 20b moves tmux or the redaction to the host (Q8). A failed check fails the environment with the reason and deletes the workspace (`runner-coder.md` §8.4).
+- A runner older than the host protocol is refused by `CoderAdapter#launch_refusal` (a `Runners::Release` minimum), as a version below `min_version` is.
 
 ### 3.8 The redaction of the pane log
 
-The pane log is redacted where it is written, as in the container: `tmux pipe-pane` through `redact-stream.py | tee -a /tmp/terminal_output.log`, both from the kit, run as the agent user. The log file, `/tmp/terminal_output.log`, is where `BaseRuntime#container_logs` and the collectors read it, so no platform path changes. `/proc/1/fd/1` has no counterpart (no cluster log stack on a workspace). The filter's failure falls back to the bare `tee`, as in the entrypoint, with the same warning line. `AIXLE_REDACT_*` inputs and the session's secret list reach the filter the way they do now, through the environment file.
+The pane log is redacted where it is written, as in the container: `tmux pipe-pane` through `redact-stream.py | tee`, both in the support container. The log's path on the host stays `/tmp/terminal_output.log`, because `BaseRuntime#container_logs` and the collectors read it by that name: the script writes it through the `/host` mount (`$AIXLE_HOST_ROOT/tmp/terminal_output.log`). The same goes for `/var/log/mitm/http.log`. Both are created mode 0666. `/proc/1/fd/1` has no counterpart on a workspace. The filter's failure falls back to the bare `tee`, with the same warning line.
 
-### 3.9 The cloud-role helpers
+### 3.9 Security: the agent is root on the machine
 
-PR #1006 writes `aixle-aws-creds`, `aixle-google-token` and `aixle-azure-token` into `/workspace/.aixle/bin` at step start, through `runtime.write_file(..., uid:)` (`CloudRoleHelpers.install!`). **That needs no change**: `write_file` is a runner op, the host backend writes the file and maps the uid (§3.3), and `/workspace/.aixle/bin` is in the session's workspace on the host. The environment variables (`AIXLE_CLOUD_CREDENTIALS_URL`, `AIXLE_CLOUD_KEY`, `SESSION_ID`) travel in `env` and the proxy URL is the loopback listener of §3.6. The old text's `aixle-runner` subcommands for the helpers, written because "the template may lack `curl`", are **not built**: `curl` is a preflight requirement (§3.7), the same one the scripts have in the image. Revisit if a template turns up with no `curl` and no way to add it (§9).
+The agent is in the `docker` group, so it can mount `/` and become root. **The design does not rely on the agent being a non-root user.** What the agent can reach:
 
-The other worry of the old text, "no `[default]` AWS profile which the machine's own credentials would shadow", is answered by §3.3: the agent user's `~/.aws` is its own and starts empty. `AwsOidc::SessionSetup` and `claude_code_adapter`'s `~/.aws/config` write behave as in a container.
+| Reachable | Consequence |
+| --- | --- |
+| The runner's state directory (`/var/lib/aixle-runner`), which holds the **environment credential** | The agent can act as the runner against the platform: read the payloads of later sessions on that workspace (their secrets), report results |
+| The session's environment file | The session's own secrets, which it has anyway |
+| The mitm CA's private key | It can mint certificates the session's own trust accepts. Kept root-0700 and mounted into the support container only, as hygiene, not as a barrier |
+| The callback proxy's credential (the runner's memory) | Same as the environment credential |
+| Every file of the machine, other sessions' checkouts under `reuse` and `reset` | See §4.1 |
 
-### 3.10 The toolcache session kits and prototype P2
+- **`fresh`** deletes the workspace, and the environment's credentials are revoked at `tearing_down` (`runner-coder.md` §8.4, §9.3). 20f has a test that, after a `fresh` session ends, the environment's credential is refused by the gateway. So under `fresh` a stolen credential is dead; under `reuse` and `reset` it is not, and a later session on that workspace is exposed to it.
+- **The runner form and the user guide say this plainly** (20g): under `reuse` and `reset` an agent can take the runner's credential and see later sessions of that workspace; what a scrub and a reset clean is §4.1's list. They do not steer to `fresh`. The administrator picks the policy and takes the risk (Alex, 139819).
+- The cloud-role helpers, the callback proxy and the MITM key therefore protect against a *mistaken* agent, not a hostile one.
 
-**Toolcache kits: moved out, explicitly.** They were designed for revision 3's `native` mode (`DESIGN.md` §6.8, `toolcache.ensure`), to give a CLI-on-host a pre-built toolchain. In `host` mode the template is the toolchain: the customer installs what the agent needs in the template, which is the point of the mode. A kit service that downloads toolchains would be a second package manager on a customer's machine. `toolcache.ensure` stays removed (`DESIGN.md` §6.4). Reinstate it only if a customer shows a toolchain that a template cannot carry.
+### 3.10 The cloud-role helpers
 
-**P2 (usage parity for a CLI on the host): included, as the second check of row 20b**, and its result gates 20e. The path under test is `mitmdump` in a container writing to `/var/log/mitm/http.log` (the path the adapters read, `Agents::BaseAdapter::MITM_LOG_PATH`), `http2-logger.js` loaded in the host CLI through `NODE_OPTIONS`, and the redaction of both. Pass: for each of the eight runtimes, a session that makes one model call produces the same fields in the MITM log as the same call in container mode, and `cursor_cli` and `grok`, whose usage is read from that log, report tokens. `NODE_OPTIONS=--require <kit>/opt/mitm/http2-logger.js` is exported with the other variables (§3.4); the CLIs that are not Node ignore it, as they do in the image. The log file is created by the runner mode 0666 so both the root container and the agent user append to it.
+PR #1006 writes `aixle-aws-creds`, `aixle-google-token` and `aixle-azure-token` into `/workspace/.aixle/bin` at step start, through `runtime.write_file(..., uid:)` (`CloudRoleHelpers.install!`). **No change**: `write_file` is a runner op, the host backend writes the file and maps the uid, and `/workspace/.aixle/bin` is the session's workspace on the host. The variables (`AIXLE_CLOUD_CREDENTIALS_URL`, `AIXLE_CLOUD_KEY`, `SESSION_ID`) travel in `env`. `curl` is a template requirement (§3.7); the old text's `aixle-runner` subcommands are not built. The agent's `~/.aws` is the home from the payload and starts empty, so the old "no `[default]` AWS profile" worry does not arise.
+
+### 3.11 The toolcache session kits and prototype P2
+
+**Toolcache kits: moved out.** They were designed for revision 3's `native` mode. In `host` mode the template is the toolchain. `toolcache.ensure` stays removed (`DESIGN.md` §6.4).
+
+**P2 (usage parity for a CLI on the host): included, a check of row 20b,** and its result gates 20e. The path under test: `mitmdump` in the support container writing `/var/log/mitm/http.log` (`Agents::BaseAdapter::MITM_LOG_PATH`), `http2-logger.js` loaded in the host CLI through `NODE_OPTIONS`, and the redaction. Pass: for each runtime with credentials on staging, one model call produces the same fields in the MITM log as in container mode, and `cursor_cli` and `grok` report tokens. Runtimes without staging credentials are listed in §11 as unverified.
 
 ## 4. Fitting host mode to what was built after the old text
 
 ### 4.1 Warm environments (row 28, `runner-coder.md` §18): what a scrub and a reset clean
 
-`reuse` and `reset` apply to host mode (Q4; the old `DESIGN.md` §7.1 line "`reset` is not offered in host mode" is dropped, because `reset` is the default of every new `coder` runner, §18.1, and a runner form that flipped to `host` could not keep its default). The ops are `env.scrub` and `env.reset`, with the payload field **`execution_mode`** (`container` by default), set from the session's frozen mode. The runner's host handler selects by it, since after `host.stop` there is no marker to read. `Runners::Adapters::Cleaning` (§18.3) is unchanged: it sends the ops and reads their results.
+`reuse` and `reset` apply to host mode (the old `DESIGN.md` §7.1 line "`reset` is not offered in host mode" is dropped: `reset` is the default of every new `coder` runner, §18.1). The ops are the existing `env.scrub` and `env.reset` with **no new field**: a runner knows its mode (§3.7). `Runners::Adapters::Cleaning` (§18.3) is unchanged.
 
-By ownership, never by enumeration, as in §7.2, the unit being the agent users and the paths below:
+By ownership, never by enumeration (§7.2). The unit is the agent user's uid, the labels, and the paths below:
 
-| | Host `env.scrub` | Host `env.reset` |
+| | Host `env.scrub` (`reuse`) | Host `env.reset` |
 | --- | --- | --- |
-| The session's processes | Stop the session's scope; then kill every process of uid 1001 (`pkill -KILL -u 1001`, repeated until `pgrep -u 1001` is empty) | the same |
-| The mitm container | Removed by label, then checked | the same |
-| The agent user's home | The home contents are removed and the skeleton restored, for every agent user (they share a uid; none is the session's alone) | the same |
-| `/tmp`, `/dev/shm/tmux`, `/var/log/mitm` | Files owned by uid 1001 are removed (`find … -user 1001`: an owner, not a walk of the disk), `/var/log/mitm` emptied | the same |
+| The session's processes | `host.stop` stops the support container; then kill every process of uid 1001 (`pkill -KILL -u 1001`, repeated until `pgrep -u 1001` is empty). The session is a normal process group; no systemd scope | the same |
+| The support container | Removed by label, then checked | the same |
+| The runtime's home (`HOME` of each session the workspace has seen, recorded by `host.start` in the runner's state) | Contents removed, the skeleton restored | the same |
+| `/tmp`, `/dev/shm/tmux`, `/var/log/mitm` | Files owned by uid 1001 removed (`find … -user 1001`); `/var/log/mitm` emptied | the same |
 | `/workspace/outputs`, `/workspace/.aixle` | Emptied | Removed with everything under `/workspace` |
-| `/workspace/repo` and the checkouts | **Kept** (this is what `reuse` keeps; the checkout script of §7.2 never trusts a kept clone's config) | **Wiped** |
+| `/workspace/repo` and the checkouts | **Kept** (what `reuse` keeps) | **Wiped** |
 | The kit, pulled images | Kept | Kept |
-| The session directory and CA (`/var/lib/aixle-runner/host/<key>`) | Removed | Removed |
-| Docker objects the agent made (`docker compose up`: containers, networks, volumes) | Removed if they were created **after the session's start**: `host.start` records the IDs of containers, networks and volumes that exist; the scrub removes those that appeared since and are not Aixle's (`aixle.com/*`). Images stay | the same |
+| The session directory and CA (`/var/lib/aixle-runner/host/<key>`), the environment file | Removed | Removed |
+| Docker objects of the session | Containers, networks and volumes that carry the session's label are removed (below). Images stay | the same |
 
-The last row is Q3: a compose database that survives into the next session's workspace is a leak between sessions, and the scrub's promise is that a session never sees what the one before left. The snapshot is taken by the runner and kept in its state; a runner restart reads it back.
+**Docker objects.** The session has its own `COMPOSE_PROJECT_NAME` (`aixle-s<session id>`) and `aixle.com/session` label; `host.start` puts the project name in the environment file, so `docker compose` in the agent's shell uses it. The scrub removes objects that carry the compose project label or the session label. There is **no snapshot of the machine's Docker objects.** **Objects made by a bare `docker run`, or under a project name the agent overrides, can survive `reuse` and `reset`.** The guide says so, and `fresh` is the guarantee. Sudo-made changes (§3.1) are outside every row.
 
-**What is outside the guarantee, said plainly.** The agent user is in the `docker` group (that is what lets it `docker compose up`, Q3), which is root on the machine. An agent that wants to leave a file outside every path above can. This is the cost of the mode and the reason for Alex's decision that the workspace is the unit of isolation: `fresh` deletes the workspace and is the policy for a customer who needs the guarantee. The runner form and the user guide say so next to the three policies.
+**A failed host reset** takes the container path on `coder` (§18.3): `mark_failed`, `begin_teardown`, the workspace deleted.
 
-**A failed host reset** takes the same path as a container one on `coder` (§18.3): `mark_failed`, `begin_teardown`, the workspace deleted. The workspace is the unit, so the Rebuild escalation is the right last step, and no code of the escalation changes.
-
-**Warm means heard** is unchanged (§18.2). The environment of a host runner is warm only if the runner service is heard and the preflight still passes, which `check_in` re-reads; a workspace that lost its agent users (a template rebuilt in place, which §18.4 says never happens) fails its next `host.start` with `host_not_ready`, and the launch fails by the existing path (§11).
+**Warm means heard** is unchanged (§18.2). A workspace that lost `aixle-agent` (a template rebuilt in place, which §18.4 says never happens) fails its next `host.start` with `host_not_ready`.
 
 ### 4.2 A runner per workflow step (#289)
 
-Nothing to build. The mode is a property of the runner a session resolved to (`Runners::Resolver`, frozen to `terminal_sessions.execution_mode` at create). A run whose steps name different runners runs each step in the mode of its own runner; a step in `host` mode on a runner that two steps reach in turn finds the environment warm and scrubbed in between. Two points the tests cover (§7): a step's runner may be `host` while the run's is `container`, and the `Runners::Selection` refusals (interactive, capabilities) read the runner's mode, not the run's.
+Nothing to build. The mode is a property of the runner a session resolved to (`Runners::Resolver`), and it cannot change. A run whose steps name different runners runs each step in the mode of its own runner. Two tests cover it (§7): a step's runner may be `host` while the run's is `container`, and the `Runners::Selection` refusals read the runner's config, not the run's.
 
 ### 4.3 The cloud-role helpers as PR #1006 ships them
 
-See §3.9. The one new requirement is that `/workspace/.aixle/bin` is on a path the agent user can execute: the host backend creates `/workspace` mode 0755 owned by uid 1001, and the scrub empties `.aixle` (§4.1), so the helpers are written again by each session's start, as they are in a container.
+See §3.10. `/workspace/.aixle` is emptied by the scrub (§4.1), so the helpers are written again by each session's start, as in a container.
 
 ## 5. Where the second execution path forks
 
-The principle: **fork once, in the runner, behind the ops that already exist.** The platform adds a mode, two ops and a few payload fields.
+**Fork once, in the runner, behind the ops that already exist.** The platform adds a runner-mode read, two ops and a few payload fields.
 
 ### 5.1 `BaseRuntime` primitives (`app/services/container_runtime/runner_runtime.rb`)
 
-| Primitive | Host session |
+| Primitive | Host runner |
 | --- | --- |
 | `pull_image` | No-op, as on a runner today. The runner pulls inside `host.start` |
-| `create_container` | Sends **`host.start`** instead of `container.start`, with `{image, cli_version, cli_source, env, user, home, uid, ports, mitm_port, proxy_port, tunnel}`. `Runners::HostMode` (new, `app/services/runners/host_mode.rb`) builds the payload and the ports and holds the agent-user table, so `RunnerRuntime` has one branch on `session.execution_mode`, not a type check (`runner-layers.md` §3: the branch is on the frozen mode of the session, not on the runner's type) |
+| `create_container` | Sends **`host.start`** instead of `container.start`, with `{image, cli_version, env, home, uid, ports, mitm_port, proxy_port, tunnel, agent_sudo}`. `Runners::HostMode` (new, `app/services/runners/host_mode.rb`) builds the payload and the ports; `RunnerRuntime` has one branch on `runner.host_mode?` (the immutable config), not on a session column |
 | `start_container`, `wait_for_ready` | Unchanged: `status` until running |
-| `exec`, `exec!`, `write_file`, `read_file`, `read_file_result`, `container_status`, `container_logs` | **Unchanged on the platform.** The ops keep their names and payloads. The runner's handlers pick the host backend (§5.2) |
-| `stop_container`, `cleanup_session` | `host.stop` instead of `container.stop`, then `env.scrub` / `env.reset` with `execution_mode: "host"` |
-| `callback_url(s)` | The loopback listener of `Runners::HostMode.ports` (the `network: host` answer). `ContainerRuntime::CallbackUrls` is unchanged |
-| `session_identity`, `session_absent?`, `cleanup_ready?`, `transient_error?` | Unchanged |
-| `list_session_resources`, `delete_session_resource` | Unchanged (a runner has none) |
+| `exec`, `exec!`, `write_file`, `read_file`, `read_file_result`, `container_status`, `container_logs` | **Unchanged on the platform.** The runner's handlers pick the host backend (§5.2) |
+| `stop_container`, `cleanup_session` | `host.stop` instead of `container.stop`, then the existing `env.scrub` / `env.reset` |
+| `callback_url(s)` | The loopback listener of `Runners::HostMode.ports` (the `network: host` answer) |
+| `session_identity`, `session_absent?`, `cleanup_ready?`, `transient_error?`, `list_session_resources`, `delete_session_resource` | Unchanged |
 
-The strategy (`AgentBaseStrategy`) keeps building the spec. For a host session `RunnerRuntime#create_container` ignores what is container-only in it (`host_config`, `exposed_ports`, the Traefik labels, `working_dir`): they are ignored for every runner session today, `runner_image` already replaces the image. Nothing in the strategies branches on the mode. Where a strategy sends tmux commands by `exec` (`send_tmux_command`), they run on the host through the host backend with `TMUX_TMPDIR` from the environment file.
+For a host session `RunnerRuntime#create_container` ignores what is container-only in the strategy's spec (`host_config`, `exposed_ports`, the Traefik labels, `working_dir`), as it does today for runner sessions.
 
 ### 5.2 The runner (Go): `runner/internal/host`, a second backend beside `runner/internal/docker`
 
-`docker.Environment.Handlers()` is a map of op name to handler. The runner's `machine` loop gets the handlers of both backends. Each session op (`exec`, `write_file`, `read_file`, `batch`, `status`, `logs`) is wrapped by a dispatcher that reads **the marker the environment keeps** (`host-session.json` in the state directory, written by `host.start` before it returns, holding the session id, the agent user and the session directory) and calls the host handler when the marker names the op's session, the Docker handler otherwise. The `session_mismatch`, `no_session_container`, `interrupted`, journal and cap rules (1 MiB per stream, `timeout -k 5`, one symlink followed) are the same functions, parameterised over a small interface:
+The runner's `machine` loop gets the handlers of the backend its install names. Each session op is the same function over a small interface:
 
 ```
 type SessionBackend interface {
@@ -217,135 +222,116 @@ type SessionBackend interface {
 }
 ```
 
-so `Batch` is written once. `docker.Environment` is refactored to satisfy it with no change of behaviour (the existing Go suites are the check). `host.Backend` implements it: `exec` through the session's scope wrapper (`systemd-run --scope --uid` with the environment file, no TTY, stdin written and closed), files with `os` calls and `chown` to the mapped user, `status` from the scope's state and the tmux session's existence (`running`, `terminated` with the agent's exit code read from the pane's `remain-on-exit` status, `missing`), `logs` the tail of `/tmp/terminal_output.log`.
+so `Batch` and the journal, caps (1 MiB per stream, `timeout -k 5`, one symlink followed), `session_mismatch`, `no_session_container` and `interrupted` rules are written once. `docker.Environment` is refactored to satisfy it with no change of behaviour. `host.Backend` implements it: `exec` as `aixle-agent` with the environment file (no TTY, stdin written and closed, the shim directory first on `PATH`); files with `os` calls and `chown` to the mapped user; `status` from the support container's state and `docker exec … tmux has-session` (`running`, `terminated` with the pane's exit code from `remain-on-exit`, `missing`); `logs` the tail of `/tmp/terminal_output.log`.
 
-New ops: `host.start`, `host.stop` (`PROTOCOL.md` §6, a protocol minor addition that `[N-1, N]` support absorbs, `DESIGN.md` §14.4), and the `execution_mode` field of `env.scrub` and `env.reset`. `host.stop` stops the scope, the mitm container, and keeps the agent's files for the output collection that `before_cleanup` does by `read_file` before the scrub, as `container.stop` keeps a stopped container's layer.
+New ops: `host.start`, `host.stop` (`PROTOCOL.md` §6, a minor addition that `[N-1, N]` support absorbs, `DESIGN.md` §14.4). `host.stop` stops and removes the support container and keeps the agent's files for the output collection that `before_cleanup` does by `read_file` before the scrub.
 
 ### 5.3 The tunnel, usage accounting, the relay
 
-- **Tunnel:** §3.6; `runner/internal/docker/tunnel.go`'s dial selection moves to a small `tunnel.Dialer` choice made by the marker (`bridge` sidecar, `network: host`, `host`). `Runners::Tunnel.ports` is unchanged and `Runners::HostMode.ports` extends it.
-- **Usage accounting:** unchanged on the platform; P2 (§3.10) checks that the log it reads is written. `Agents::*#collect_artifacts` read `/var/log/mitm/http.log` by `read_file`, which the host backend serves.
-- **The relay service** (`runner-relay/`): unchanged.
-- **Health, observe, `ContactLoss`:** unchanged. They read the machine, not the mode.
+- **Tunnel:** §3.6. No change to `runner/internal/docker/tunnel.go`'s dial beyond choosing the `network: host` branch for a host runner.
+- **Usage accounting:** unchanged on the platform; P2 (§3.11) checks that the log it reads is written.
+- **The relay service** (`runner-relay/`), health, observe and `ContactLoss`: unchanged.
 
 ### 5.4 Test matrix this adds
 
 | Area | Container mode today | Added for `host` |
 | --- | --- | --- |
-| Runner session ops | `internal/docker` suites with a fake daemon, `realdocker_test.go` | The same contract suite run over both backends (§7), and a `realhost_test.go` behind a build tag, run in CI on a container with systemd |
-| `host.start` / `host.stop`, scrub, reset | `container_test.go`, `scrub_test.go` | New suites, the real-OS ones tagged as above |
-| Protocol | `fixtures/v1/ops/container_start.json` | `host_start.json`, `host_stop.json`, scrub and reset with `execution_mode` |
-| Platform runtime | `runner_runtime_test.rb`, `runner_session_launch_test.rb` | The same scenarios with a host session against `Runners::Testing`'s fake runner; the mode frozen on the session |
-| Config schema | `config_schema_test.rb` | The new keys, the cross-key refusals, `manual` refusing `execution_mode` |
-| Cleaning and adapters | `cleaning_test.rb`, coder adapter tests | A host session's release by each policy, a mode change retiring idle environments |
+| Runner session ops | `internal/docker` suites with a fake daemon, `realdocker_test.go` | The same contract suite run over both backends (§7), and a `realhost_test.go` behind a build tag, run on a CI container with a pre-made user |
+| `host.start` / `host.stop`, scrub, reset | `container_test.go`, `scrub_test.go` | New suites with an injected command runner |
+| Protocol | `fixtures/v1/ops/container_start.json` | `host_start.json`, `host_stop.json` |
+| Platform runtime | `runner_runtime_test.rb`, `runner_session_launch_test.rb` | The same scenarios with a host runner against `Runners::Testing`'s fake runner |
+| Config schema | `config_schema_test.rb` | The new keys, `manual` refusing `execution_mode`, the immutability refusal |
+| Image | `docker/base` tests | `host-support.sh` and `entrypoint.sh` both end in "Container ready"; loopback binds |
 | Staging | §12.4, §12.5 | §12.6 (new, row 20h) |
 
 ## 6. Data model changes
 
-- `terminal_sessions.execution_mode`: `string`, nullable, no default, no backfill. `enumerize` with `container`, `host` on the model, `null` meaning container or hosted. A check constraint: not null only when `runner_id` is not null.
-- No change to `runners` (`execution_mode` and `host.cli_source` are `config` keys) or to `runner_environments`.
-- The check-in's `facts.host` is a jsonb sub-key of the existing `facts`.
-- No new table.
+None. `execution_mode` and `host.agent_sudo` are `config` keys of `runners`. The check-in's `facts.host` is a jsonb sub-key of the existing `facts`. There is no migration and no column on `terminal_sessions`.
 
 ## 7. Testing approach
 
-Conventions of each area apply: Minitest and FactoryBot with no fixtures and sequences in factories on the platform; the Go module's table tests, fixtures and `//go:build realhost`-style tagged integration tests in `runner/`; frontend tests with the repository's runner (the form is generated from `configSchema`).
+Conventions of each area apply: Minitest and FactoryBot with no fixtures on the platform (`docs/testing.md`); table tests, fixtures and tagged integration tests in `runner/`; the repository's frontend test runner (the form is generated from `configSchema`).
 
-- **Runner, contract suite over both backends.** One test file that runs the session-op cases of `session_test.go` (output caps, `exec_timeout`, a symlinked file, the 1 MiB read cap, `batch` stopping at the first failure, `session_mismatch`, `no_session_container`, the `interrupted` redelivery) against `docker` and `host` backends through `SessionBackend`. A divergence between the two is a failing test. This is the answer to "a second implementation and a second test matrix" of the old text: one matrix, two columns.
-- **Runner, host.** Table tests with an injected command runner for `host.start` (the order of §3.5, the env file's mode, no secret in a log line), the port check, the kit (a fake `docker cp`, the digest key, the atomic rename, a half-extracted directory), the CA's files, and the scrub's ownership rules (only uid 1001's files, only after-snapshot Docker objects). The real-OS suite starts a session on a CI container with systemd and a pre-made user.
-- **Protocol fixtures** for the new ops and fields in the JSON format of `runner/protocol/fixtures/README.md`, run by the Go conformance test.
-- **Platform.** `ConfigSchema` (§3.1), the frozen session mode, `RunnerRuntime` for a host session (the op sequence, the payload, the cleanup ops carrying `execution_mode`), `Core::Management.update` retiring idle environments on a mode change, `Runners::HostMode.ports` (no collisions in the derived range), the layering test (`test/services/runners/layering_test.rb`) staying green. `RuntimeTransactionGuard` applies as it does to any runtime call.
-- **Frontend:** the form shows `execution_mode` for `coder` only, hides the container options in host mode, and shows the server's errors at their fields.
-- **Security tests:** a `host.start` log never contains a value of `env`; the CA's private key is not readable by uid 1001; the services listen on loopback only (`ss -ltn` in the real-OS suite).
-
-Each row of §8 names the staging check it needs.
+- **Runner, contract suite over both backends.** One test file runs the session-op cases of `session_test.go` (output caps, `exec_timeout`, a symlinked file, the read cap, `batch` stopping at the first failure, `session_mismatch`, `no_session_container`, the `interrupted` redelivery) against both backends through `SessionBackend`. A divergence is a failing test: one matrix, two columns.
+- **Runner, host.** Table tests with an injected command runner for `host.start` (the order of §3.5, the environment file's mode, no secret in a log line, the sudoers drop-in on and off), the port check, the kit's atomic placement, the trust files, and the scrub's ownership rules (only uid 1001's files, only labelled Docker objects). The real-OS suite starts a session on a CI container.
+- **Protocol fixtures** for the new ops in the format of `runner/protocol/fixtures/README.md`.
+- **Platform.** `ConfigSchema` (keys, `manual` refusal), `Management.update` refusing a mode change, `RunnerRuntime` for a host runner (the op sequence, the payload), `Runners::HostMode.ports`, the layering test (`test/services/runners/layering_test.rb`) green, the fresh-session credential revocation (§3.9).
+- **Frontend:** the form shows `execution_mode` for `coder` behind the flag, hides the container options in host mode, and shows server errors at their fields.
+- **Security tests:** a `host.start` log never contains a value of `env`; the services listen on loopback only (`ss -ltn` in the real-OS suite).
 
 ## 8. Implementation steps: the split of row 20
 
-Each row is cut when the one before it has merged, against the code as it is then (`DESIGN.md` §15). All rows are behind `external_runners`; from 20f also behind `external_runners_host`. **The keys are not declared before 20f** (§2.7: a key is declared when what it controls is built), so rows 20b to 20e have no setting; their staging checks drive the runner by a test-only payload (`aixle-runner` flags and the fake-runner scenarios), and 20f is the first row with an end-to-end session from the console. The runner (Go) is released in its own lane, `runner-v*` (`DESIGN.md` §14.2); each Go row ends with a runner release and a pin.
+Each row is cut when the one before it has merged, against the code as it is then (`DESIGN.md` §15). All rows are behind `external_runners`; from 20f also behind `external_runners_host`. **The keys are not declared before 20f** (§2.7), so rows 20b to 20e have no setting; their staging checks drive the runner by a test-only payload and 20f is the first end-to-end session from the console. The runner (Go) is released in its own lane, `runner-v*` (`DESIGN.md` §14.2). The pin is raised once, after 20e. Rows 20b and 20h run on our v3 staging template with the runtimes that have credentials on staging.
 
 | Row | Delivers | Tests | Staging check on a Coder workspace |
 | --- | --- | --- | --- |
-| **20b** Prototype | **No product code.** Throwaway scripts attached to the task, results written into this document (§11). **(1) The kit:** for all eight runtimes, `docker create` + `docker cp` of the §3.2 path list onto a workspace, then run `<cli> --version`, `tmux -V` (3.6+), `ttyd --version`, the watcher, openvscode-server and the redaction filter as the agent user. Templates: Amazon Linux 2023 (row 14's), Ubuntu 22.04 and 24.04. Pass: every piece runs on all three, or a named fallback (a static `tmux`, the host's `tmux`, a Go port of the filter) is chosen per piece. Also measured: the kit's size, the extraction time cold and warm. **(2) P2:** a CA generated outside mitmproxy accepted by `mitmdump`; `mitmdump` in a `--network host` container; the three stores; `http2-logger.js` in the host CLI; the log read through the adapters' path; the redaction. Pass: §3.10. **(3)** the `loginctl`/`systemd-run --scope --uid` supervision and the scrub's kill loop on the three templates. **(4)** `docker compose up` as the agent user, and the snapshot diff of §4.1 | None. The deliverable is the results table and the decision per piece | Is the staging check. Needs a workspace of each template and the eight runtimes' credentials. The results gate 20d, 20e and 20f |
-| **20c** The machine | `machine-install.sh --host-sessions` and `aixle-runner service install --host-sessions` (agent users from the registry, `/workspace`, `/var/log/mitm`, `/opt/aixle/kits`, the root unit), the `facts.host` preflight, `CoderAdapter#inject_bootstrap` passing the flag by a `Runners::HostMode.install?(runner)` that 20f makes read the config (until then false), `CoderAdapter#launch_refusal` for an old runner. The generator that compiles the user table from `config/agent_runtimes.json` and its test | Go: `service install` against a temp root (the existing `service` suites), preflight table tests. Ruby: `MachineInstallScript` golden test for the flag, the adapter's refusal. The generator test fails when a runtime is added to the registry without a user | A workspace per template, installed by hand with the flag: users exist with uid 1001, `/workspace` is right, the unit runs as root, the check-in carries `facts.host`, a failed preflight (uid 1001 taken) fails the environment with its reason. A container-mode runner on the same template is unaffected |
-| **20d** The host backend | `runner/internal/host` and the `SessionBackend` refactor of `internal/docker` (no change of behaviour). `host.start` up to step 1 and 3 of §3.5 (marker, env file, tmux session with the agent's shell, no services yet), `host.stop`, the session ops over the host backend, the uid map, host `env.scrub` / `env.reset` with the Docker-object snapshot. `PROTOCOL.md` §6, fixtures, the `execution_mode` field | The contract suite over both backends, host table tests, `realhost`, fixtures. The existing Docker suites unchanged | Driven by a script that enqueues ops through `Runners::Testing` on staging, the Rails console of the staging task or `aixle-runner` test flags: exec, files in `/workspace` and `~`, a scrub that empties the agent's home and leaves a checkout, a reset that wipes it, a stray container made by the agent removed |
-| **20e** Services and MITM | The kit (`kit.json`, `docker cp` extraction, digest cache, GC), the CA, the mitm container, the three stores, `host-session.sh` (the shared script split out of `entrypoint.sh`, with `mitm-env.sh` split out of `start-mitm.sh`, both containers' images rebuilt and the hosted and container paths checked), loopback binds (`WATCHER_HOST`), ttyd twice, IDE, watcher, the pane pipe and redaction, the tunnel's direct dial, `Runners::HostMode.ports`, `cli_source` handling in the runner. Fallbacks chosen by 20b | Table tests for the kit and CA, a shell test of `host-session.sh` in both modes (the container's entrypoint still ends in "Container ready"), `ss`-based loopback test, the tunnel dial test. **The image tests of `docker/base`** run, because the entrypoint changed | The full session on a workspace driven by the test payload: each of the eight runtimes starts, the terminal and IDE open through the tunnel (16g's path), usage is read for `cursor_cli` and `grok`, the redaction hides a planted secret in `terminal_output.log`, a container-mode session on the same image still works |
-| **20f** The platform path and the keys | `execution_mode` and `host.cli_source` in `ConfigSchema` with the `applies_when` rule, `coder` only; the flag `external_runners_host`; `terminal_sessions.execution_mode` and its migration; `RunnerRuntime` branches and `Runners::HostMode`; `host.stop` and the cleanup ops carrying the mode; the retire hook on a mode change; `template` for `cli_source`; `callback_url` for host sessions; the policies (`reset` kept, the §7.1 note dropped) | The platform tests of §7; `layering_test`; the existing runner suites unchanged | **The first end-to-end run from the console**: a host runner is created, a session runs, `docker compose up` works for the agent, a `reuse` scrub keeps the checkout, a `reset` wipes it, a changed mode retires the idle environment, a `manual` runner refuses the key, a step with its own runner (#289) runs in host mode in a run whose runner is container |
-| **20g** The form, the page, the docs | The form (the key and `cli_source` for `coder` behind the flag, the container options hidden, the lines about the guarantee next to the policies), the runner page (the mode, the kit and the CLI version found against the pin), the user guide and its portal mirror (what host mode is, what the template must have: systemd, curl, git, python3, Docker, uid 1001 free; the isolation cost; `fresh` for a guarantee), `docs/architecture/runtime-layers.md`, DESIGN.md's built-state notes | Frontend tests for the form and page, the user-guide mirror pair check | A person fills the form on staging and reads the guide: the lines match what 20f does |
-| **20h** QA run (§12.6) | The run, like row 18: a checklist on a staging Coder workspace of each template with the eight runtimes, recorded in §15; the first named company gets the flag after it passes | The QA's own | Is the staging check |
+| **20b** Prototype | **No product code.** Throwaway scripts, results into §11. **(1) The support container:** `docker run` of the stock image with `--network host --pid host -v /:/host`; the minimum capabilities; the shim (`host-shell`, `tmux` wrapper). Pass: a command in the ttyd terminal and in the IDE's terminal runs on the host with the template's toolchain; the IDE's language servers do, or the fallback of §3.5 is chosen; a stop of the container leaves no process of uid 1001. **(2) The kit:** the CLI directory by container-side copy and by `docker create` + `docker cp`, each run as `aixle-agent`; each managed CLI takes its home from `HOME`; size and time. **(3) tmux:** whether the container's tmux serves, or must be on the host (then the version match and `python3`). **(4) P2** (§3.11): `mitmdump` generating its CA in the mounted directory and the runner reading the public certificate, the three stores, `http2-logger.js`, the log read through the adapters' path. **(5)** `docker compose up` as `aixle-agent`, a scrub by project label. **(6)** the sudoers drop-in | None. The deliverable is the results table and one decision per piece | Is the staging check. Needs one v3 workspace and the runtimes with staging credentials. Gates 20d to 20f |
+| **20c** The machine | `machine-install.sh --host-sessions`, `service install --host-sessions` (`aixle-agent`, `/workspace`, `/opt/aixle`, `/var/log/mitm`, the root unit, the mode persisted), the `facts.host` preflight, `CoderAdapter#inject_bootstrap` passing the flag by `Runners::HostMode.install?(runner)` (false until 20f), `CoderAdapter#launch_refusal` for an old runner | Go: `service install` against a temp root, preflight table tests. Ruby: `MachineInstallScript` golden test, the adapter's refusal | A v3 workspace installed by hand with the flag: the user and `/workspace` are right, the unit runs as root, `facts.host` arrives, a taken uid 1001 fails the environment with its reason; a container-mode runner on the same template is unaffected |
+| **20d** The host backend | **Essential: the part with no shortcut.** `runner/internal/host`, the `SessionBackend` refactor of `internal/docker`, `host.stop`, the session ops over the host as `aixle-agent`, the uid map, scrub and reset by uid and label (§4.1), `PROTOCOL.md` and fixtures. Without a second implementation of `exec`, files and the scrub, nothing on the machine can be run or cleaned: `docker exec` has no equivalent. What the Challenge removed: the Docker snapshot, the scope, the mode field and the user generator | The contract suite over both backends, host table tests, `realhost`, fixtures. The existing Docker suites unchanged | Driven by a test payload: exec, files in `/workspace` and the home, a scrub that empties the home and leaves a checkout, a reset that wipes it, a project-labelled compose stack removed, a bare `docker run` container shown to survive (as the guide says) |
+| **20e** The support container and MITM | **Essential: the image's script and the handoff.** `host-support.sh` split out of `entrypoint.sh` and `mitm-env.sh` out of `start-mitm.sh` (the hosted and container paths re-checked), loopback binds (`WATCHER_HOST`), `host.start` steps 2 to 5, the kit placement, the trust files, the pane log paths through `/host`, `Runners::HostMode.ports`. Because `entrypoint.sh` is shared, this row can break hosted pods. What the Challenge removed: five host binaries and their compatibility, host service supervision, a CA generator, the kit cache and its GC | Table tests for `host.start`, the image tests of `docker/base` (the entrypoint still ends in "Container ready"), the `ss` loopback test | The full session on a workspace by the test payload: the runtimes with staging credentials start, the terminal and IDE open through the tunnel, usage is read, a planted secret is redacted, a hosted and a container-mode session still work |
+| **20f** The platform path and the keys | `execution_mode` and `host.agent_sudo` in `ConfigSchema` (`coder` only, no cross-key rule), the immutability refusal in `Management.update`, the flag `external_runners_host`, `Runners::HostMode`, the `RunnerRuntime` branch, `callback_url`, the policies (`reset` kept, the §7.1 note dropped), the `fresh` credential test | The platform tests of §7; `layering_test` | **The first end-to-end run from the console:** a host runner is created, a session runs, `docker compose up` works, `reuse` keeps the checkout, `reset` wipes it, `fresh` ends with the credential refused, a mode change is refused, `manual` refuses the key, a #289 step in host mode inside a container-mode run |
+| **20g** The form, the page, the docs | The form (the key and `host.agent_sudo`, the container options hidden, the lines about the guarantee), the runner page, the user guide and its portal mirror (what host mode is, what the template must have, the risks of §3.9 and §4.1 stated plainly, what sudo changes survive), `docs/architecture/runtime-layers.md`, built-state notes in DESIGN.md | Frontend tests, the mirror pair check | A person fills the form on staging and reads the guide: the lines match what 20f does |
+| **20h** QA run (§12.6) | A checklist on the v3 workspace with the runtimes that have staging credentials, recorded in §15; the first named company gets the flag after it passes | The QA's own | Is the staging check |
 
-**Order and parallelism.** 20b first. 20c and 20d do not depend on each other and may be cut in either order; 20e needs both; 20f needs 20d and 20e's protocol (it may be cut while 20e is in review). 20g follows 20f. 20h is the last.
+**Order.** 20b first. 20c and 20d do not depend on each other; 20e needs both; 20f may be cut while 20e is in review. 20g follows 20f. 20h is last. **What the cut leaves essential, and why:** 20d stays a separate row because it is the one new execution path in Go and carries the contract suite; 20e stays because it changes an image shared with hosted pods and holds the only handoff (CA trust, ports, log paths) that crosses between the support container and the machine. Everything else the first split had, the kit's services, the user table generator, the mode migration, the Docker snapshot and `template`, is gone.
 
-**What breaks for companies on `external_runners` today.** Nothing is identified. 20e changes `entrypoint.sh` and `start-mitm.sh`, which hosted pods and container-mode sessions run: its pull request states it and its staging check includes a hosted session and a container-mode runner session. 20d refactors `internal/docker` behind an interface with no behaviour change.
+**What breaks for companies on `external_runners` today.** Nothing is identified. 20e changes `entrypoint.sh` and `start-mitm.sh`, which hosted pods and container-mode sessions run: its pull request states it and its check includes a hosted session and a container-mode runner session.
 
 ## 9. Edge cases and risks
 
 | Case | Harm | Decision |
 | --- | --- | --- |
-| The kit's binaries do not run on the template (glibc, libevent) | H2, likely on some templates | The reason for row 20b: per-piece fallback chosen before 20d is cut. A `host.start` that cannot run a kit piece fails with `kit_unusable` and the piece's name; no half-started session |
-| uid 1001 is taken by a template user | H2, sometimes | The preflight at install fails the environment with the user's name (§3.7). No remap |
-| `/workspace` exists on the template and is not empty | H2, rare | The preflight refuses unless it is ours (a marker file). No takeover |
-| A service listens on all interfaces by mistake | H1 | Tests assert loopback only (§7). The ports are not opened on the machine's interfaces by anything the runner does |
-| The agent, in the `docker` group, reaches outside Aixle's paths | H1 for the customer, accepted | Alex's decision; `fresh` is the guarantee; the form and guide say it (§4.1) |
-| A compose stack the agent leaves running | H3 | The snapshot diff removes it at scrub (§4.1). Stack volumes the agent created are removed too |
-| The runner is root and has the agent's input in `exec` | H1 | The payload is run through the wrapper that drops to the mapped user before `exec`; no `exec` runs as root unless the payload's `user` is `root`, which the platform sends only for what it sends in a container (the write of `/etc` files by `SessionContextService`, if any: the implementation lists them and the contract suite covers each) |
-| The mitm container is not up when the CLI starts | H2 | `host.start` waits for the port (5 s, as `start-mitm.sh`) and fails `mitm_not_ready` rather than starting a CLI that cannot log |
-| A session's secrets in the environment file | H1 | 0600 root, removed at `host.stop`'s end and again by the scrub; never logged; the runner's journal drops results as for container ops (§6.8) |
-| Two runtimes on one `reuse`d workspace | H3 | One uid; each runtime's home is wiped by the scrub for all users (§4.1), so none is left for the next |
-| Warm workspace whose template was rebuilt in place | H3 | Not possible: §18.4. A missing user fails the next start with `host_not_ready` |
-| Disk: kits (several hundred MiB each with the IDE) | H3 | Two newest per runtime kept; the preflight reports free space for information only, as the disk figure does elsewhere (`add-machine.md` §3.3) |
-| `template` CLI differs from the pin | H3 | Shown, not refused (§3.2) |
-| IDE and terminal on loopback are reachable by the workspace's other users | H3, accepted | The workspace is single-tenant; the tunnel's `terminal-auth` guards the browser side |
+| The language servers of the IDE run in the container, not on the host | H3 | 20b decides (§3.5); the fallback is documented |
+| A support container that does not have the capabilities to `nsenter` | H2 | 20b fixes the minimum; `--privileged` is the fallback; `host.start` fails `support_container_unusable` with the reason |
+| A CLI that reads its home from passwd, not `HOME` | H2 | 20b checks every managed CLI; one that fails is excluded from host mode with a preflight message until fixed |
+| uid 1001 is taken by a template user | H2, sometimes | The install preflight fails with the user's name. No remap |
+| `/workspace` exists on the template and is not empty | H2, rare | The preflight refuses unless it is ours (a marker). No takeover |
+| A service listens on all interfaces by mistake | H1 | Tests assert loopback only (§7) |
+| The agent, root-equivalent, takes the runner's credential and sees later sessions | H1 for the customer, accepted | Alex's decision; stated in the guide and the form (§3.9); `fresh` revokes the credential |
+| A compose stack left running | H3 | Removed by project label; objects from a bare `docker run` can survive (§4.1) |
+| `host.agent_sudo` changes survive scrub and reset | H2, accepted | Said in the guide (§3.1) |
+| The mitm service is not up when the CLI starts | H2 | `host.start` waits for the port and fails `mitm_not_ready` |
+| A session's secrets in the environment file | H1 | 0600 root, removed by `host.stop` and the scrub, never logged |
+| Disk: kits accumulate | H3 | Garbage collection deferred; the preflight reports free space for information |
+| Two runtimes on one `reuse`d workspace | H3 | One uid; the scrub wipes every recorded home |
 
-## 10. Decisions and assumptions, and questions for Alex
-
-### Decisions, with their source
+## 10. Decisions and assumptions
 
 | # | Decision | Source |
 | --- | --- | --- |
-| D1 | Coder only, one session per workspace, workspace is the unit of isolation, no per-session OS user, container mode default, `config.execution_mode` | Alex, 2026-11-06 (`DESIGN.md` §6.8, §15 row 20); task #324 |
-| D2 | The platform's session path does not fork; the runner's handlers do, behind the existing op names | Repository: `RunnerRuntime` only enqueues ops (§6.4, `runner_runtime.rb`); `docker.Environment.Handlers()` |
-| D3 | `host.start` / `host.stop` are new ops; `env.scrub` / `env.reset` carry `execution_mode`; protocol minor addition | `DESIGN.md` §14.4 (`[N-1, N]` support); §6.4 (`session.start`/`stop` are reserved for the strategy's tmux launch and are not reused) |
-| D4 | The mode is frozen per session in `terminal_sessions.execution_mode` | `DESIGN.md` §2.4 (`runner_id` is frozen the same way); `runner-coder.md` §18.5 (a config change must not change a running session's cleaning) |
-| D5 | A changed `execution_mode` retires idle environments with the existing `retire_idle_environments!` | `runner-coder.md` §18.5 |
-| D6 | The kit is extracted from the stock image by `docker create` + `docker cp`; services always from the kit; `cli_source` is about the CLI only | Task #324 and `DESIGN.md` §6.8 (prototype first, reuse the pins, no second publish lane); §16 |
-| D7 | The CA is generated by the host runner and the key stays in a root-only directory | Task #324; `DESIGN.md` §6.8 |
-| D8 | The system CA store is never appended to on the host | The Debian store is the container's own; the machine's is not ours (`start-mitm.sh` appends only when writable) |
-| D9 | Every host service binds `127.0.0.1` | Repository: `entrypoint.sh` binds all interfaces, and `ttyd -W` has no password; a workspace is on a customer's network |
-| D10 | The tunnel uses the `network: host` dial; no sidecar | `runner-relay.md` §3.3 |
-| D11 | `entrypoint.sh`'s session part becomes a shared script called by both modes | Repository: avoids a second copy that drifts; §2 alternatives |
-| D12 | Cloud-role helpers need no change; `curl` is a preflight requirement; no `aixle-runner` subcommands | PR #1006 (`CloudRoleHelpers.install!` writes through `write_file`); `docker/base/cloud/*` |
-| D13 | Toolcache kits are moved out; P2 is included as part of 20b | Task #324 asks for one or the other, explicitly; §3.10 |
-| D14 | `reuse` and `reset` apply to host mode | `runner-coder.md` §18.1, §18.8 (`reset` is the default of a new `coder` runner). This changes the old `DESIGN.md` §7.1 line, see Q4 |
-| D15 | Rows 20b to 20h, the keys declared in 20f behind `external_runners_host` | `DESIGN.md` §2.7 ("keys are declared when what they control is built"), §12.1 (`external_runners_kubernetes` as precedent) |
+| D1 | Coder only, one session per workspace, the workspace is the unit of isolation, container mode default, `config.execution_mode` | Alex, 2026-11-06 (`DESIGN.md` §6.8, §15 row 20); task #324 |
+| D2 | The platform's session path does not fork; the runner's handlers do, behind the existing op names | Repository: `RunnerRuntime` only enqueues ops; `docker.Environment.Handlers()` |
+| D3 | `host.start` / `host.stop` are new ops; `env.scrub` / `env.reset` unchanged | `DESIGN.md` §14.4; §6.4 |
+| D4 | `execution_mode` is set at creation and immutable; no session column, no migration, no retirement hook | Alex, 140840 item 2 |
+| D5 | Services stay in one support container with host namespaces; only the managed CLI and the shim come onto the host; `host.start` is "start the support container, then the CLI"; the image's own script starts it | Alex, 140840 item 1 |
+| D6 | Kit garbage collection is deferred | Alex, 140840 item 1 |
+| D7 | The scrub removes only Docker objects labelled with the session (`COMPOSE_PROJECT_NAME` and label); no snapshot; the guide states the limit | Alex, 140840 item 3 |
+| D8 | `mitmdump` generates its CA in a mounted root-only directory; the runner waits for the certificate and installs trust in the agent user's three stores | Alex, 140840 item 4 |
+| D9 | One user `aixle-agent`, uid 1001, `HOME` from the payload; 20b checks `HOME` handling; `host.agent_sudo`, off by default | Alex, 140840 item 5 |
+| D10 | `host.cli_source` is not declared; `container.*` keys are ignored; no `applies_when` | Alex, 140840 item 6 |
+| D11 | No systemd scope; stop and scrub kill by uid | Alex, 140840 item 7 |
+| D12 | The agent is root-equivalent; the design does not rely on a non-root agent; `fresh` revokes the credential and a test shows it | Alex, 140840 (Security) |
+| D13 | `curl` is required on the template; `python3` only if 20b leaves tmux or the redaction on the host | Alex, 140840 (Template requirements) |
+| D14 | The runner is root, the agent has Docker, `reset` is offered, the callback proxy is the runner's loopback listener, `external_runners_host` hides only the UI, 20b/20h on the v3 template, the pin raised once after 20e | Alex, 139819 and 140840 |
+| D15 | Cloud-role helpers need no change; toolcache kits are moved out; P2 is part of 20b | PR #1006; task #324; `DESIGN.md` §6.8 |
+| D16 | The services bind `127.0.0.1` | Repository: `entrypoint.sh` binds all interfaces and `ttyd -W` has no password; host networking exposes them to the subnet |
+| D17 | The tunnel uses the `network: host` dial; no sidecar | `runner-relay.md` §3.3 |
+| D18 | A `tmux` wrapper in the shim forwards to the container's tmux, so the host needs no tmux (assumption, confirmed by 20b) | Design: Alex 140840 item 1 makes tmux's place a 20b decision |
 
-### Questions for Alex
-
-Each has a recommendation, and the design above is written on the recommendations. Where Alex picks another option, the section named changes.
-
-| # | Question | Options | Recommendation | Changes if not |
-| --- | --- | --- | --- | --- |
-| **Q1** | Which OS identity does the agent run as? | (a) A fixed user per runtime, named and homed as the image's, all with uid 1001. (b) The workspace's login user. (c) One user `aixle-agent` with symlinks for the images' home paths | **(a).** No platform change to paths, a home the scrub owns, no shadowing by the machine's credentials. Cost: tools installed under the workspace user's home are not visible; `host.user` is the later answer (§9, deferred) | (b): the scrub would track every file it wrote, the adapters need a home indirection in the runtime, `[default]` AWS shadowing returns. Large. (c): symlink hacks; smaller than (b) |
-| **Q2** | Does the runner run as root in host mode? | (a) Root unit. (b) The `aixle-runner` user plus a sudo helper | **(a).** Docker-group membership is already root-equivalent (`runner-coder.md` §8.3); a helper is one more binary to update | (b): add the helper and its self-update to 20c; the scrub and `host.start` call it |
-| **Q3** | Does the agent get Docker, and does the scrub remove what it made? | (a) Yes to both. (b) Docker yes, scrub leaves it (`fresh` is the answer). (c) A `host.docker` key to turn Docker off | **(a)**: `docker compose up` is the reason for the mode, and a database left from session to session is a leak | (b): drop the snapshot and the last row of §4.1. (c): one more key and a user-group change |
-| **Q4** | `reset` in host mode (the old §7.1 says it is not offered) | (a) Offer it. (b) `reuse` and `fresh` only; host runners default to `reuse`, not `reset` | **(a).** It is the default of every new `coder` runner (§18.1); a runner whose default is invalid in one mode is a form trap. It wipes `/workspace` and the agent homes | (b): the schema rejects `reset` with host and the form defaults to `reuse` for it, against Alex's rule that a new `coder` runner defaults to `reset` |
-| **Q5** | The callback proxy in host mode | (a) The host runner's own loopback listener (the `network: host` code, no sidecar). (b) The sidecar container with host networking, as Alex's text lists the proxy among the container services | **(a).** The sidecar's job, keeping the credential out of the agent's container, is done by the agent being non-root. One fewer container per session | (b): 20e starts the sidecar with `--network host`; the loopback dial stays |
-| **Q6** | `host.cli_source: template`: build it in this task, and refuse or warn on a version that differs from the pin? | (a) Build it in 20f, warn only. (b) Build it, refuse a different version. (c) Declare only `managed` now | **(a).** The task lists both values; a refusal makes `template` unusable while a template's CLI is updated by its owner. The managed kit's pin check is also a warning (§3.2) | (b): a `cli_version_mismatch` refusal at `host.start`. (c): `template` joins `later` and the row 20f is smaller |
-| **Q7** | A new flag `external_runners_host` | (a) A new flag. (b) The existing `external_runners` override | **(a).** Companies that have `external_runners` for `manual` or container `coder` must not see host mode until 20h passes. `DESIGN.md` §12.2's phase-7 line already says the option appears "for companies with the override" and is ambiguous | (b): no flag; the first named company is the whole of `external_runners` |
-| **Q8** | The template's own tools the mode relies on: `python3`, `curl`, `certutil` | (a) Preflight requires `python3` and `curl`; `certutil` optional (Chromium trust is skipped with a line). (b) A Go port of the redaction filter, so `python3` is not needed | **(a).** One redaction implementation (`aixle_redact.py`, with a parity test against the JS one), and a template for a dev machine has `python3`. Revisit after 20b shows what the three templates have | (b): a Go filter with a parity test against `aixle_redact.py` fixtures, in 20e |
+**Open questions: none that block the design.** The ones that remain are findings of row 20b (§8), each with the fallback written in §3.5 or §9.
 
 ## 11. Prototype results
 
-Filled in by row 20b. Until then nothing in §3.2 about whether the kit runs on a template, and nothing in §3.4 about `mitmdump` accepting a CA made by the runner, is established.
+Filled in by row 20b. Until then nothing in §3.2 about the kit's copy, in §3.5 about the shim and the language servers, or in §3.4 about `mitmdump` and the mounted directory is established.
 
 ## 12. Deferred, and what to check
 
-- **`host.user`** (a runner key naming an existing workspace user), for a customer whose tools live under the login user's home. Settled by the first such customer (Q1).
-- **`host.docker`** to take Docker access away (Q3, option c).
-- **`manual`, Kubernetes, the relay takeover:** out of scope, as the task says. If `host` ever comes to `manual`, §3.3 and §4.1 are the parts that change (a machine we do not own needs the per-session OS user of the old §7.2 text, which this design removes from the plan).
-- **A Go port of the cloud-role helpers**, if a template with no `curl` appears (§3.9).
-- **More than one session per workspace in host mode:** needs one user per session, per-session ports registries and a per-session scrub. Not planned.
-- **Windows and macOS workspaces, workspaces with no systemd:** refused by the preflight.
-- **NSS trust on hosts without `certutil`:** Q8.
-- **Kit garbage collection beyond "two newest per runtime":** when disks fill.
-- **The staging measurement of a host session's start time**, against the container's 2 min 21 s of row 18 and the warm figure of §18.9: recorded by 20h. The kit's first extraction is the part to watch.
+- **Kit garbage collection** (Alex, 140840): when measured disk growth requires it.
+- **`host.cli_source: template`** and its declared key: when a customer asks (Alex, 139819 Q6). It then needs the check-in version report and a transition rule.
+- **`host.user`** (a runner key naming an existing workspace user), for a customer whose tools live under a login user's home.
+- **Other templates** (Ubuntu and the like) for 20b and 20h: when a customer brings one (Alex, 139819).
+- **Several sessions per machine**, separated by OS user: far future, out of this design.
+- **A Go port of the cloud-role helpers**, if a template with no `curl` appears.
+- **`manual`, Kubernetes, the relay takeover:** out of scope.
+- **Windows and macOS workspaces, workspaces with no Docker:** refused by the preflight.
+- **The staging measurement of a host session's start time**, against the container's 2 min 21 s of row 18 and the warm figure of §18.9: recorded by 20h.
