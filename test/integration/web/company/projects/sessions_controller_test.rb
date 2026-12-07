@@ -76,7 +76,6 @@ class Web::Company::Projects::SessionsControllerTest < ActionDispatch::Integrati
     get new_company_project_session_path(@project)
     assert_empty inertia.props[:pages]
 
-    @company.update!(interactive_pages_enabled: true)
     @project.update!(interactive_pages_enabled: true)
     get new_company_project_session_path(@project)
     assert_equal [ { id: live.id, name: "Launch plan" } ], inertia.props[:pages].map(&:symbolize_keys)

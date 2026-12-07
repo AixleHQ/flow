@@ -29,9 +29,9 @@ Every variable, with its default, is in [Configuration](/docs/config-schema). In
 development `docker compose --profile pages up -d pages` serves
 `*.pages.localhost:4006` with the app's defaults.
 
-Then a company admin turns on **Interactive pages** in the company's
-**Settings**, and a project admin in the project's **Settings**. With either
-off, no page of the project is served and no new page can be made.
+Then anyone who can change the project's settings turns on **Allow pages in
+this project** under **Interactive pages** in the project's **Settings**. With
+it off, no page of the project is served and no new page can be made.
 
 ## How a page is made
 

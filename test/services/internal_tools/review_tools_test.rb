@@ -5,7 +5,7 @@ require "test_helper"
 module InternalTools
   class ReviewToolsTest < ActiveSupport::TestCase
     setup do
-      @company = create(:company, interactive_pages_enabled: true)
+      @company = create(:company)
       @owner = create(:user, company: @company, name: "Dana Kim")
       @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
       board = create(:board, project: @project)

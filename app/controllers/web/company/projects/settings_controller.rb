@@ -117,7 +117,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       owner_email: project.owner.email,
       can_delete: project.admin?(current_user) || current_project_membership&.admin? || false,
       interactive_pages_enabled: project.interactive_pages_enabled,
-      interactive_pages_available: Pages::Urls.enabled? && project.company.interactive_pages_enabled?
+      interactive_pages_available: Pages::Urls.enabled?
     }
   end
 end

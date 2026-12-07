@@ -5,7 +5,7 @@ require "test_helper"
 module Pages
   class DeliveryJobTest < ActiveJob::TestCase
     setup do
-      company = create(:company, interactive_pages_enabled: true)
+      company = create(:company)
       owner = create(:user, company: company)
       project = create(:project, company: company, owner: owner, interactive_pages_enabled: true)
       step = create(:step, workflow: create(:workflow, scope: project))

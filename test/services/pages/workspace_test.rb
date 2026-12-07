@@ -5,7 +5,7 @@ require "test_helper"
 module Pages
   class WorkspaceTest < ActiveSupport::TestCase
     setup do
-      company = create(:company, interactive_pages_enabled: true)
+      company = create(:company)
       @owner = create(:user, company: company)
       @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
       @page = create(:page, :published, project: @project, owner: @owner, chat_enabled: true)
