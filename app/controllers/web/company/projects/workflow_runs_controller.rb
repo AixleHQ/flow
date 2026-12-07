@@ -15,6 +15,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
                        workflow_run_assets: { produced_by_step_run: :step }
                      )
                      .find(params[:id])
+    read_notifications_about(run, *run.step_runs)
 
     render inertia: "Projects/WorkflowRuns/ShowPage", props: {
       project: project_props,
@@ -69,7 +70,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
 
   def cancel
     run = current_project.workflow_runs.find(params[:id])
-    WorkflowService.cancel(run: run)
+    WorkflowService.cancel(run: run, by: current_user)
     redirect_to company_project_workflow_run_path(current_project, run)
   end
 
@@ -77,7 +78,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
     run = current_project.workflow_runs.find(params[:id])
     current_step = resolve_step_run(run)
     if current_step
-      WorkflowService.approve_step(step_run: current_step)
+      WorkflowService.approve_step(step_run: current_step, by: current_user)
     end
     redirect_to company_project_workflow_run_path(current_project, run)
   end
@@ -87,7 +88,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
     step_run = resolve_step_run(run) || run.latest_failed_step_run
 
     if step_run&.retryable?
-      result = WorkflowService.retry_step(step_run: step_run)
+      result = WorkflowService.retry_step(step_run: step_run, by: current_user)
       # A retry on an already-closed run starts a brand-new run (result[:run]);
       # a live in-place retry stays on the same run.
       redirect_to company_project_workflow_run_path(current_project, result[:run] || run),
@@ -101,7 +102,7 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
     run = current_project.workflow_runs.find(params[:id])
     current_step = resolve_step_run(run)
     if current_step
-      WorkflowService.skip_step(step_run: current_step, reason: params[:reason])
+      WorkflowService.skip_step(step_run: current_step, reason: params[:reason], by: current_user)
     end
     redirect_to company_project_workflow_run_path(current_project, run)
   end

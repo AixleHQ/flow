@@ -31,6 +31,13 @@ not ask how many workers: the trial runs one, and the company chooses its number
 once it adds a card. Someone already signed in is not asked for an address —
 theirs is the one they already proved.
 
+**Already being in a workspace does not stop anyone.** A person invited into a
+client's or partner's workspace still owns their own domain, so they can start a
+workspace for it through `/workspace/new` like anyone else: signed in, or by the
+emailed link. The sign-in screen offers it when a sign-in finds no workspace to
+enter and the domain is free. The domain is the limit, one workspace each, and the form holds it.
+The new workspace opens straight away; the others they belong to are untouched.
+
 **Nothing is written when the form is submitted.** The answers travel in a signed
 link to the address that was typed, and opening that link is what proves the
 mailbox and creates the company, the account, the admin membership and a session
@@ -62,11 +69,21 @@ workspace does not accept the method they signed in with, or when that method di
 not prove their address. A redirect sign-in (Google, Microsoft) that ends this
 way is not signed in. It lands back on `/login`, which explains what happened.
 Anyone already signed in who reaches `/workspace/new` gets the same explanation
-in place of the form. If the workspace has proved its domain, the explanation
+in place of the form. A member of another workspace is offered no sign-in there,
+because auto-join only adds people who belong nowhere yet, and someone whose own
+workspace has their domain is told so and sent back to it. If the workspace has proved its domain, the explanation
 names the workspace and the sign-ins it accepts that add people from the domain.
 Otherwise it names neither and points the person to an invitation, because
 auto-join does not run for an unproved domain. The details reach `/login` in the
 flash and never in the URL, so a link cannot make the page name a workspace.
+
+A sign-in that proves the person (a password, Google, Microsoft, an emailed link)
+but finds no workspace that lets them in lands on `/login` with a screen that
+names each workspace that knows the address and why it keeps them out: an
+invitation not yet accepted, with the day its link stops working (a week after it
+was sent); a request to join waiting for an administrator; access suspended or
+removed. Where signup is open and the domain has no workspace, the screen offers
+to create one. A wrong password gets none of this.
 
 ---
 

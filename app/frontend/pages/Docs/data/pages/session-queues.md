@@ -54,7 +54,8 @@ are free, and still has its 2 when they are not.
 
 The most the project runs at once, even when workers are free. It takes nothing
 from the other projects: it only stops this one from filling the company. Left
-empty, the project can use every worker the company has.
+empty, the project can use every worker the company has (in a company with no
+worker limit, the default, [below](#a-company-with-no-worker-limit)).
 
 ### Numbers set before the two were separate
 
@@ -62,6 +63,16 @@ A project's number from before became both: guaranteed workers and its maximum,
 the same value, so it works as it did. The **Workers** page says so. If the
 project only needed to run more at once, clear **Guaranteed workers** and keep
 the maximum.
+
+### A company with no worker limit
+
+A company with no worker limit (an organisation **Managed by Aixle**, for one)
+is never short of workers, so its projects never wait for each other. On its
+**Workers** page **Priority** and **Guaranteed workers** are greyed out, because
+they only decide who gets a worker the company is short of. Each project runs up
+to its **Max at once**; a project with none runs at most **4** (the deployment
+can change that default). A guarantee set earlier is kept for when the company
+gets a limit, and lowering the maximum below it lowers it too.
 
 ### Outside the hosted product: reserved workers
 

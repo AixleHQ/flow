@@ -16,6 +16,8 @@ class OauthCredential < ApplicationRecord
   belongs_to :mcp_server, optional: true
   belongs_to :connected_by, class_name: "User", optional: true
 
+  after_update_commit :resolve_reconnect_notice, if: -> { saved_change_to_status? && active? }
+
   enumerize :status, in: %i[pending active error revoked],
                      default: :pending, predicates: true, scope: true
 
@@ -294,5 +296,19 @@ class OauthCredential < ApplicationRecord
     return unless owner.is_a?(User) && owner.email.present?
 
     OauthMailer.refresh_failed(self).deliver_later
+    announce_reconnect
+  end
+
+  # A connection outside any workspace (no MCP server, or an internal one) has no Inbox to go to.
+  def announce_reconnect
+    company = Company.find_by(id: mcp_server&.company_id)
+    return unless company
+
+    Notifications.publish("oauth_credential.needs_reconnect", subject: self, company: company,
+                                                              project: Project.find_by(id: mcp_server.project_id))
+  end
+
+  def resolve_reconnect_notice
+    Notifications.resolve("oauth_credential.needs_reconnect", subject: self, resolution: "reconnected")
   end
 end

@@ -112,6 +112,19 @@ describe('New workspace page', () => {
     });
   });
 
+  describe('someone already working in another workspace', () => {
+    it('gets the form for their own domain, and a way back', async () => {
+      renderPage(<NewWorkspacePage />, { props: { ...signedIn, hasWorkspace: true } });
+
+      expect(screen.getByRole('button', { name: 'Create workspace' })).toBeInTheDocument();
+      expect(screen.getByText(/The workspaces you are already in stay as they are/)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Back to your workspace' }));
+
+      expect(router.visit).toHaveBeenCalledWith('/company/projects');
+    });
+  });
+
   describe('someone whose domain already has a workspace', () => {
     const claimed = (over = {}) => ({
       ...signedIn,
@@ -167,6 +180,23 @@ describe('New workspace page', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Sign out to sign in another way' }));
 
       expect(router.delete).toHaveBeenCalledWith('/logout');
+    });
+
+    // A member's own workspace already has their domain: there is nothing to
+    // ask for and nobody to sign out from.
+    it('tells a member the workspace is their own and takes them back to it', async () => {
+      renderPage(<NewWorkspacePage />, {
+        props: { ...claimed({ joinMethods: [], member: true }), hasWorkspace: true },
+      });
+
+      expect(screen.getByText(/belongs to the/)).toHaveTextContent(
+        'northwind-robotics.example belongs to the Northwind workspace, and you are already in it.',
+      );
+      expect(screen.queryByText(/to invite you/)).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Back to your workspace' }));
+
+      expect(router.visit).toHaveBeenCalledWith('/company/projects');
     });
 
     // The AWS Marketplace fulfilment page signs the buyer out on arrival, on

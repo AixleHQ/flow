@@ -42,6 +42,14 @@ class FullyWiredUserScenario
     OauthCredential.create!(owner: @user, provider: "sentry", status: :active, access_token: "at-mine", oauth_client: oauth_client)
     OauthCredential.create!(owner: @project, connected_by: @user, provider: "sentry", status: :active,
                             access_token: "at-project", oauth_client: oauth_client)
+    build_notifications
+  end
+
+  def build_notifications
+    create(:notification, user: @user, company: @company, project: @project)
+    create(:notification, user: @heir, company: @company, actor: @user)
+    NotificationPreference.create!(user: @user, kind: "run.finished.trigger", enabled: true)
+    NotificationProjectMute.create!(user: @user, project: @project)
   end
 
   def build_sign_ins
@@ -68,7 +76,7 @@ class FullyWiredUserScenario
   def build_board
     @board = create(:board, project: @project)
     @column = create(:board_column, board: @board)
-    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user, created_by: @user)
     BoardActivity.create!(board: @board, event_type: :task_created, actor: @user, actor_type: :human)
     ColumnTransition.create!(board_task: task, to_column: @column, actor: @user, actor_type: :human)
     BoardViewPreset.create!(board: @board, user: @user, name: "Mine", filters: { "state" => "active" })

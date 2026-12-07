@@ -44,7 +44,7 @@ class Web::MagicLinksController < Web::ApplicationController
 
     user = Auth::IdentityResolver.new(assertion, auto_join: false).resolve
     return redirect_to(login_path(error: "account_deleted")) if user.deleted?
-    return redirect_to(login_path(error: "pending_approval")) if no_active_membership?(user)
+    return refuse_without_workspace(user) if no_active_membership?(user)
 
     sign_in_or_prove(user, provider: provider)
     redirect_to take_pending_sign_in_path || app_home_path

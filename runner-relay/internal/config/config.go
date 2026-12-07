@@ -39,6 +39,10 @@ type Config struct {
 	RailsURL      string
 	InternalToken string
 
+	// GatewayURL is the runner gateway's in-cluster address, for the authorization of
+	// a callback request (§10.3), which carries the runner's own bearer. Required.
+	GatewayURL string
+
 	// TicketKey verifies tunnel tickets (§3.1). It is never RUNNERS_SECRET_KEY.
 	TicketKey []byte
 
@@ -82,6 +86,7 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		RedisChannelPrefix: get("RUNNER_RELAY_REDIS_CHANNEL_PREFIX"),
 		RailsURL:           strings.TrimRight(get("RUNNER_RELAY_RAILS_URL"), "/"),
 		InternalToken:      get("RUNNER_RELAY_INTERNAL_TOKEN"),
+		GatewayURL:         strings.TrimRight(get("RUNNER_RELAY_GATEWAY_URL"), "/"),
 		TicketKey:          []byte(get("RUNNER_RELAY_TICKET_KEY")),
 		MaxStreams:         number("RUNNER_RELAY_MAX_STREAMS", DefaultMaxStreams),
 		MaxFrame:           number("RUNNER_RELAY_MAX_FRAME", DefaultMaxFrame),
@@ -112,6 +117,11 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		if u, err := url.Parse(c.RailsURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			errs = append(errs, errors.New("RUNNER_RELAY_RAILS_URL must be an http:// or https:// URL"))
 		}
+	}
+	if c.GatewayURL == "" {
+		errs = append(errs, errors.New("RUNNER_RELAY_GATEWAY_URL is required"))
+	} else if u, err := url.Parse(c.GatewayURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		errs = append(errs, errors.New("RUNNER_RELAY_GATEWAY_URL must be an http:// or https:// URL"))
 	}
 	if c.InternalToken == "" {
 		errs = append(errs, errors.New("RUNNER_RELAY_INTERNAL_TOKEN is required"))

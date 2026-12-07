@@ -8,6 +8,8 @@ export interface ClaimedDomain {
   /** The sign-ins it accepts that add someone at the domain to it. */
   joinMethods: string[];
   approvalRequired: boolean;
+  /** The person is already in this workspace. Optional: a page served by an older pod does not send it. */
+  member?: boolean;
 }
 
 const oneOf = (items: string[]) => new Intl.ListFormat('en', { type: 'disjunction' }).format(items);
@@ -22,8 +24,15 @@ export const ClaimedDomainNotice = ({
   claim: ClaimedDomain;
   inviteOffered?: boolean;
 }) => {
-  const { domain, workspaceName, joinMethods, approvalRequired } = claim;
+  const { domain, workspaceName, joinMethods, approvalRequired, member } = claim;
   const workspace = workspaceName ? <b>{workspaceName}</b> : 'that workspace';
+
+  if (member)
+    return (
+      <Text size="sm" c="var(--app-text-secondary)">
+        <b>{domain}</b> belongs to the {workspace} workspace, and you are already in it.
+      </Text>
+    );
 
   return (
     <Stack gap="xs">

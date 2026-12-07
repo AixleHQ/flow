@@ -274,6 +274,13 @@ module AuthConcern
     end
   end
 
+  # A sign-in that proved the person but leaves them no workspace to enter. Not
+  # signed in: there is nothing to sign them in to. The details travel in the
+  # flash rather than the URL, so a link cannot make the page name a workspace.
+  def refuse_without_workspace(user)
+    redirect_to login_path(error: "pending_approval"), flash: { workspace_standing: Auth::WorkspaceStanding.new(user).to_h }
+  end
+
   # Invitation continuation: an invite token parked before login (see
   # Web::InvitationsController#show) is accepted right after authentication,
   # and the inviting company becomes the current one. The token is only ever

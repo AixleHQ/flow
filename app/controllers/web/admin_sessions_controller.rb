@@ -21,7 +21,7 @@ class Web::AdminSessionsController < Web::ApplicationController
   def create
     form = UserSignInForm.new(params.permit(:email, :password), users: User.operators)
     user = form.user if form.valid?
-    return refuse unless user && code_matches?(user)
+    return refuse(form.email) unless user && code_matches?(user)
 
     user_session = sign_in(user, provider: Auth::LocalCredential.link!(user))
     Auth::SessionService.record_proof(user_session, totp_provider)
@@ -33,9 +33,9 @@ class Web::AdminSessionsController < Web::ApplicationController
 
   private
 
-  def refuse
+  def refuse(email)
     redirect_to(admin_login_path, inertia: { errors: { code: REFUSAL } })
-    record_sign_in(nil, params[:email])
+    record_sign_in(nil, email)
   end
 
   # A refused attempt is kept under the address that was typed.

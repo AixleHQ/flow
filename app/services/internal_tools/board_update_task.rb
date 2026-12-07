@@ -80,7 +80,9 @@ module InternalTools
       end
       return error("No valid fields to update") if updates.empty?
 
+      before = [ task.assignee_id, task.assignee_team_id ]
       task.update!(updates)
+      TaskService.announce_assignment(task, before: before, actor: nil, agent_name: agent_label)
 
       success({
         id: task.id,

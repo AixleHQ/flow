@@ -63,7 +63,8 @@ platform's minimum and recommended versions compare that way (§5.1, §5.4).
 ## 2. Limits
 
 - **Body size: 2 MiB.** A request body over 2 MiB, chunked bodies included, is answered `413` by
-  the gateway's HTTP server before the application reads it. That `413` does not have the JSON
+  the gateway's HTTP server before the application reads it. On the callback proxy (§5.8) the
+  runner relay answers it, as the relay streams those bodies. That `413` does not have the JSON
   refusal shape.
 - **Rate limits**, each counted over a fixed 60-second window:
 

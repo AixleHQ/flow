@@ -40,6 +40,13 @@ class Web::AdminSessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to admin_root_path
   end
 
+  test "the address may carry stray spaces" do
+    post admin_login_path, params: { email: " #{@operator.email}  ", password: AuthHelper::TEST_PASSWORD,
+                                     code: current_totp_code(@operator) }
+
+    assert_redirected_to admin_root_path
+  end
+
   test "an Inertia sign-in gets a full-page visit to the admin panel" do
     post admin_login_path, params: { email: @operator.email, password: AuthHelper::TEST_PASSWORD,
                                      code: current_totp_code(@operator) },
