@@ -137,6 +137,24 @@ func TestHostInstallKeepsAnExistingAgentAndRunsAgain(t *testing.T) {
 	}
 }
 
+func TestHostInstallKeepsAnExistingGroupAndMakesTheUser(t *testing.T) {
+	m, rec, _ := hostManager(t)
+	m.Accounts.LookupGroup = func(string) (*user.Group, error) { return &user.Group{Name: "aixle-agent", Gid: "1001"}, nil }
+	if err := m.Install(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var useradd bool
+	for _, c := range rec.commands {
+		if strings.HasPrefix(c, "groupadd") {
+			t.Fatalf("ran %q for a group that exists", c)
+		}
+		useradd = useradd || strings.HasPrefix(c, "useradd")
+	}
+	if !useradd {
+		t.Fatalf("useradd did not run: %v", rec.commands)
+	}
+}
+
 func TestHostInstallRefusesATakenUIDBeforeChangingAnything(t *testing.T) {
 	m, rec, chowns := hostManager(t)
 	m.Accounts.LookupUID = func(string) (*user.User, error) { return &user.User{Username: "ubuntu", Uid: "1001"}, nil }
