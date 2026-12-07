@@ -46,13 +46,14 @@ class BoardColumn < ApplicationRecord
     bound = columns.select { |column| column.column_workflow_binding }
     return columns if bound.empty?
 
-    defaults = TaskBudgetDefault.where(project_id: Board.where(id: bound.map(&:board_id)).select(:project_id))
-                                .where.not(workflow_id: nil).index_by { |row| [ row.project_id, row.workflow_id ] }
+    defaults = TaskBudgetDefault.joins("INNER JOIN boards ON boards.project_id = task_budget_defaults.project_id")
+                                .where(boards: { id: bound.map(&:board_id).uniq }).where.not(workflow_id: nil)
+                                .select("task_budget_defaults.*", "boards.id AS owning_board_id")
+                                .index_by { |row| [ row[:owning_board_id], row.workflow_id ] }
     columns_by_workflow = bound.group_by { |column| [ column.board_id, column.column_workflow_binding.workflow_id ] }
-    projects = Board.where(id: bound.map(&:board_id)).pluck(:id, :project_id).to_h
     bound.each do |column|
       workflow_id = column.column_workflow_binding.workflow_id
-      column.instance_variable_set(:@budget_default, defaults[[ projects[column.board_id], workflow_id ]])
+      column.instance_variable_set(:@budget_default, defaults[[ column.board_id, workflow_id ]])
       column.instance_variable_set(:@budget_shared, columns_by_workflow[[ column.board_id, workflow_id ]].size > 1)
     end
     columns
