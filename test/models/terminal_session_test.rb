@@ -120,11 +120,6 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_not session.bmad_enabled?
   end
 
-  test "bmad_modules returns default modules when not specified" do
-    session = build(:terminal_session, user: @user, session_config: { "bmad_enabled" => true })
-    assert_equal %w[bmm wds], session.bmad_modules
-  end
-
   test "bmad_modules returns custom modules when specified" do
     session = build(:terminal_session, user: @user, session_config: {
       "bmad_enabled" => true,
@@ -133,19 +128,10 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_equal %w[bmm cis bmb], session.bmad_modules
   end
 
-  test "bmad_modules returns default when session_config is nil" do
-    session = build(:terminal_session, user: @user, session_config: nil)
-    assert_equal %w[bmm wds], session.bmad_modules
-  end
-
-  test "bmad_modules returns default when bmad_modules key is absent" do
-    session = build(:terminal_session, user: @user, session_config: {})
-    assert_equal %w[bmm wds], session.bmad_modules
-  end
-
-  test "BMAD_DEFAULT_MODULES constant is frozen" do
-    assert TerminalSession::BMAD_DEFAULT_MODULES.frozen?
-    assert_equal %w[bmm wds], TerminalSession::BMAD_DEFAULT_MODULES
+  test "bmad_modules defaults to the BMAD 7 method module" do
+    [ nil, {} ].each do |config|
+      assert_equal %w[method], build(:terminal_session, user: @user, session_config: config).bmad_modules
+    end
   end
 
   # == mode and initial_prompt columns ==

@@ -1372,8 +1372,8 @@ class SessionContextServiceTest < ActiveSupport::TestCase
 
     assert_not_nil context_log_content, "Context log should be written"
     assert_includes context_log_content, "bmad_method"
-    assert_includes context_log_content, "bmm"
-    assert_includes context_log_content, "cis"
+    assert_includes context_log_content, "7.2.1"
+    assert_includes context_log_content, "creative"
   end
 
   # ====================================================================

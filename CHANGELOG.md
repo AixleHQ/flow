@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Changed
 - **Sign-in & onboarding**: where we host, new versions of the Privacy Policy, the Terms of Service and the Terms of Use are published under `/legal`. On their next sign-in everyone accepts the Terms of Use again, and a company's admins the Terms of Service; for 30 days that screen also says when the Privacy Policy was updated. The Terms of Use are now called by their title, Aixle User Terms of Use, on every page that names them.
+- **Workflows**: **Use BMAD Method** now installs BMAD Method 7.2.1 (was 6.11.0). BMAD 7 removed most planning skills (`bmad-prd`, `bmad-product-brief`, `bmad-architecture`, `bmad-create-epics-and-stories`, `bmad-sprint-planning` and others): the persona agents write those documents, and the backlog is a ticket tree instead of `epics.md` and `sprint-status.yaml`. Steps that call 6.x skills by name need new instructions. To move a 6.x project's documents and backlog over, copy them into `/workspace/outputs/` in an interactive session and ask the agent to run the `bmad` skill's migration from 6 to 7. BMAD documents and tickets are written in the project's **Artifacts Language**.
 
 ### Fixed
 - **Integrations**: choosing **Connect → AWS**, **Google Cloud** or **Azure Cloud** no longer connects Cloud access (OIDC) and creates the project's issuer before you set anything up. The entry opens the dialog on that cloud's tab, and the first time the tab offers **Create issuer**; closing the dialog before that leaves the project's integrations as they were.

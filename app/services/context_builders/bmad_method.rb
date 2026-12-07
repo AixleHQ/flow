@@ -2,8 +2,10 @@
 
 module ContextBuilders
   class BmadMethod < Base
+    # A workflow step's session carries no `bmad_enabled` in its own config: the
+    # step decides, as it does for the install (SessionContextService).
     def applicable?
-      session.bmad_enabled? && !bmad_install_failed?
+      SessionConfigResolver.new(session).resolve_bmad_enabled && !bmad_install_failed?
     end
 
     def build
@@ -11,7 +13,7 @@ module ContextBuilders
         section(
           tag: "bmad-method",
           priority: :info,
-          content: build_bmad_context
+          content: bmad_context
         )
       ]
     end
@@ -22,29 +24,29 @@ module ContextBuilders
       session.context_metadata&.dig("bmad_install_status") == "failed"
     end
 
-    def build_bmad_context
-      lines = []
-      lines << "## BMAD Method"
-      lines << ""
-      lines << "This session has **BMAD Method** enabled. BMAD provides AI-native project management workflows, slash-commands, and structured artifact generation."
-      lines << ""
-      lines << "### BMAD Files"
-      lines << ""
-      lines << "- **BMAD root:** `/workspace/_bmad/`"
-      lines << "- **Core config:** `/workspace/_bmad/core/config.yaml`"
-      lines << "- **Modules:** #{session.bmad_modules.join(', ')}"
-      lines << ""
-      lines << "### Output Rules"
-      lines << ""
-      lines << "- All BMAD-generated artifacts must be saved to `/workspace/outputs/`"
-      lines << "- Follow the artifact templates and naming conventions defined in the BMAD config"
-      lines << ""
-      lines << "### Usage"
-      lines << ""
-      lines << "- Use BMAD slash-commands as defined in your agent configuration"
-      lines << "- Refer to `/workspace/_bmad/` for available agents, workflows, and templates"
-      lines << "- Generated documents and artifacts go to `/workspace/outputs/`"
-      lines.join("\n")
+    def bmad_context
+      skills_dir = BmadMethodInjector.skills_dir_for(session.agent_type)
+
+      <<~MD.chomp
+        ## BMAD Method
+
+        BMAD Method #{BmadMethodInjector::BMAD_METHOD_VERSION} is installed and set up in this session (modules: #{BmadMethodInjector.modules_for(session).join(', ')}).
+
+        - **Skills:** `/workspace/#{skills_dir}/bmad-*`. Call them by name, such as `bmad-agent-pm` or `bmad-build-auto`; the `bmad` skill answers what to run next.
+        - **Configuration:** `/workspace/_bmad/config.toml`, with Flow's settings in `/workspace/_bmad/custom/config.toml`. Flow installs and sets up BMAD for every session: do not run `bmad setup` or `npx bmad-method`.
+        - **Output:** BMAD writes its documents and tickets under `/workspace/outputs/`.#{document_language_rule}
+        - BMAD's scripts run through `uv`, which is installed.
+      MD
+    end
+
+    # BMAD 6 took a document language at install; BMAD 7 has no such setting and
+    # writes in the language of the conversation, which follows the member.
+    def document_language_rule
+      language = session.project&.preferred_artifacts_language
+      return "" if language.blank?
+
+      "\n- **Document language:** write every BMAD document and ticket in `#{language}`, the project's " \
+        "artifacts language, whatever language you speak with the user in."
     end
   end
 end
