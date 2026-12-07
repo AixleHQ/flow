@@ -245,6 +245,35 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     assert_nil limit_for(@sdlc)
   end
 
+  test "without a company limit an empty maximum means the deployment default, and only the maximum changes" do
+    SessionConcurrencyLimit.where(scope_type: "Company", scope_id: @company.id).delete_all
+    with_scope_defaults(project: 4)
+    SessionConcurrencyLimit.set!(scope: @sdlc, max_sessions: 20)
+    sign_in_as(@admin)
+
+    get company_workers_path
+    assert_inertia_props do |props|
+      assert_nil props[:workers]
+      assert_equal 4, props[:defaultMax]
+    end
+
+    save(@sdlc, priority: "high", guaranteed: "20", max: "10")
+    assert_equal "normal", @sdlc.reload.worker_priority
+    assert_equal [ 10, 10 ], limit_for(@sdlc).values_at(:guaranteed_sessions, :max_sessions),
+                 "the kept guarantee is lowered under the new maximum"
+
+    save(@marketing, guaranteed: "3")
+    assert_nil limit_for(@marketing)
+  end
+
+  test "with a company limit an empty maximum means all of the company's workers" do
+    sign_in_as(@admin)
+
+    get company_workers_path
+
+    assert_inertia_props { |props| assert_equal [ 2, 2 ], props.values_at(:workers, :defaultMax) }
+  end
+
   # == Move to top (§5.1) ==
 
   def waiting_pair(project)

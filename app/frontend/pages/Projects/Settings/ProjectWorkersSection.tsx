@@ -43,7 +43,10 @@ export interface ProjectWorkersConcurrency {
   trialWorkers?: number | null;
   reservationsPaused?: boolean;
   reservedByAll?: number;
+  /** What the company may run; null when it has no limit. */
   effectiveLimit?: number | null;
+  /** What the project runs at most when it has no Max at once of its own. */
+  defaultCap?: number;
 }
 
 function QueueOrderCard({ projectId, concurrency }: { projectId: number; concurrency: ProjectWorkersConcurrency }) {
@@ -139,6 +142,8 @@ function Tile({ label, value }: { label: string; value: string }) {
 }
 
 function HowItGetsWorkersCard({ concurrency }: { concurrency: ProjectWorkersConcurrency }) {
+  const unlimited = concurrency.effectiveLimit === null;
+  const emptyMax = unlimited ? String(concurrency.defaultCap ?? '') : 'All of the company’s workers';
   return (
     <Card p={20} withBorder radius={10} component="section" aria-labelledby="project-workers-heading">
       <Group justify="space-between" align="baseline" wrap="wrap" gap={8}>
@@ -152,8 +157,14 @@ function HowItGetsWorkersCard({ concurrency }: { concurrency: ProjectWorkersConc
       <SimpleGrid component="dl" cols={{ base: 1, sm: 3 }} spacing={12} mt={14} mb={0}>
         <Tile label="Priority" value={PRIORITY_LABEL[concurrency.workerPriority ?? 'normal']} />
         <Tile label="Guaranteed workers" value={String(concurrency.guaranteedSessions ?? 'None')} />
-        <Tile label="Max at once" value={String(concurrency.maxSessions ?? 'All of the company’s workers')} />
+        <Tile label="Max at once" value={String(concurrency.maxSessions ?? emptyMax)} />
       </SimpleGrid>
+      {unlimited && (
+        <Text size="xs" c="var(--app-text-tertiary)" mt={10}>
+          Your company has no worker limit, so priority and guaranteed workers have no effect: the project runs up to
+          its Max at once.
+        </Text>
+      )}
       {concurrency.trialWorkers != null && (
         <Text size="xs" c="var(--app-text-tertiary)" mt={10}>
           The free trial runs one worker until a card is added.
