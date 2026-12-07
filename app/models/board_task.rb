@@ -19,11 +19,15 @@ class BoardTask < ApplicationRecord
   has_many :gates, dependent: :destroy
   has_many :external_resources, dependent: :delete_all
   has_many :pending_gates, -> { pending }, class_name: "Gate", dependent: :destroy
+  has_many :task_budgets, dependent: :destroy
 
   enumerize :task_type, in: %i[epic story bug not_specified], default: :not_specified, predicates: true
   enumerize :priority, in: %i[low medium high critical]
 
   decodes_html_entities :title
+
+  # Set for a page of cards by TaskBudgets::Status.preload; read on its own otherwise.
+  attr_writer :budget_entries
 
   validates :title, presence: true
   validate :column_belongs_to_board
@@ -107,6 +111,29 @@ class BoardTask < ApplicationRecord
 
   def self.ransackable_associations(_auth_object = nil)
     %w[board board_column assignee assignee_team parent_task child_tasks]
+  end
+
+  def budget_entries
+    @budget_entries ||= TaskBudgets::Status.for(self)
+  end
+
+  # What the card shows (docs/design/task-budgets.md §5): the entry nearest its
+  # limit, the first used-up entry and every limited entry. Nil when the task has
+  # no effective limit.
+  def budget_status
+    limited = budget_entries.select(&:limited?)
+    return if limited.empty?
+
+    shown = ->(entry) {
+      { label: entry.label, measure: entry.measure.to_s, spent: entry.spent, limit: entry.limit,
+        amounts: entry.amounts, ratio: entry.ratio, source: entry.source.to_s, used_up: entry.used_up? }
+    }
+    used_up = limited.find(&:used_up?)
+    {
+      nearest: shown.call(limited.max_by(&:ratio)),
+      used_up: used_up && { label: used_up.label, workflow_name: used_up.workflow_name },
+      entries: limited.map(&shown)
+    }
   end
 
   private

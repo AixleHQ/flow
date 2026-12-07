@@ -1,6 +1,6 @@
 # Task budgets: cap what a task may spend
 
-**Status:** proposed (task #320), design round 4 (earlier rounds and the Challenge are decided in the task's comments).
+**Status:** Built 2026-12-07 (#1030), from design round 4 (earlier rounds and the Challenge are decided in the task's comments). Departures from the proposal: `ColumnsController#create` takes no `budget` (a new column has no workflow bound yet, so there is nothing to budget); the stored spend is written by two upserts (the two partial unique indexes cannot be one statement).
 **Audience:** the developer who implements #320 once this document is merged.
 **Related:** [session-tool-usage-analytics.md](./session-tool-usage-analytics.md) (the task Analytics tab), [worker-priorities.md](./worker-priorities.md) and [session-admission-queue/](./session-admission-queue/) (worker admission), [../architecture/feature-flags.md](../architecture/feature-flags.md), [../user-guide/runtimes.md](../user-guide/runtimes.md) (which runtimes meter credits, not tokens).
 

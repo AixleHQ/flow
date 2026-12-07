@@ -119,6 +119,7 @@ import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
 import { LatestRunTile } from './LatestRunTile';
 import { TaskActivityEntry } from './TaskActivityEntry';
+import { TaskBudgetEditor } from './TaskBudgetEditor';
 import { TaskDetailSkeleton } from './TaskDetailSkeleton';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
 import { TaskRunsPanel } from './TaskRunsPanel';
@@ -1055,6 +1056,8 @@ export function TaskDetailSidebar({
       {hasRuns && (
         <LatestRunTile run={(workflowRuns ?? [])[0]} projectId={projectId} onViewRuns={() => setTab('runs')} />
       )}
+
+      <TaskBudgetEditor projectId={projectId} taskId={task.id} columns={columns} refreshKey={task.updatedAt} />
 
       {/* Child tasks — for epics */}
       {task.taskType === 'epic' && (

@@ -50,3 +50,13 @@ product_tour:
   client: true
   introduced: 2026-11-25
   remove_by: 2027-03-31
+
+task_budgets:
+  description: Task budgets, the budget settings, the limits on a task, the bar and popup on the card, and the refusal of runs when a limit is used up (docs/design/task-budgets.md).
+  owner: "@AixleHQ/board"
+  kind: release
+  scope: company
+  default: false
+  client: true
+  introduced: 2026-12-07
+  remove_by: 2027-04-30

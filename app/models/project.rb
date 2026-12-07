@@ -45,6 +45,7 @@ class Project < ApplicationRecord
   has_one :board, dependent: :destroy
   has_many :workflows, as: :scope, dependent: :destroy
   has_many :workflow_runs, dependent: :destroy
+  has_many :task_budget_defaults, dependent: :destroy
   # A limit outliving its project kept reserving capacity nobody could use.
   has_one :session_concurrency_limit, as: :scope, dependent: :destroy
   has_many :template_installs, dependent: :destroy
