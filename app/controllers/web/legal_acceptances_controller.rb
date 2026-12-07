@@ -18,7 +18,8 @@ class Web::LegalAcceptancesController < Web::ApplicationController
 
     render inertia: "Legal/AcceptPage", props: {
       company_name: current_company.branded_name,
-      documents: pending_legal_documents.map { |document| document_props(document) }
+      documents: pending_legal_documents.map { |document| document_props(document) },
+      privacy_policy_updated_on: privacy_policy_updated_on
     }
   end
 
@@ -56,6 +57,11 @@ class Web::LegalAcceptancesController < Web::ApplicationController
     return STALE if accepted.any? { |key, version| version != LegalDocument.find(key).version }
 
     INCOMPLETE if pending.any? { |document| accepted[document.key].blank? }
+  end
+
+  def privacy_policy_updated_on
+    policy = LegalDocument::PRIVACY_POLICY
+    policy.updated_on.iso8601 if policy.recently_updated?
   end
 
   def document_props(document)

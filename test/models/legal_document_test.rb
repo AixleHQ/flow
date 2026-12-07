@@ -8,10 +8,10 @@ class LegalDocumentTest < ActiveSupport::TestCase
   # decides what the edit is (see the failure message), so a new text cannot
   # ship under the version people already accepted.
   PUBLISHED = {
-    "terms_of_service" => [ "2026-10-31", "76f9ff59850acf13533c89412f30b9df2244b3fc9c8cd669d08094bf2305b0db" ],
-    "terms_of_use" => [ "2026-10-30", "7635db8e9ae15d316a82b0b42d2fe618cdf464906c789f8f8c5eea1d715b26e8" ],
-    "privacy_policy" => [ "2026-11-02", "322fee29ea72e8066ee3f79696ed90ca1fb8b60295a5c9dd7290e853a3b3ac5f" ],
-    "subprocessors" => [ "2026-11-26", "1f39baaffde1ce35bb4de168d3a46aee8a1e3b2fb3535a1218c63ae1ab8d459a" ]
+    "terms_of_service" => [ "2026-12-07", "c7334e2e3af38756b5ae0e2b353533556d28b72554930db00149a4b7b7b5e128" ],
+    "terms_of_use" => [ "2026-12-07", "cdddc3615fb50d867251100f2cdf0b58662a2a14842f3b9d5292a5bebdb91022" ],
+    "privacy_policy" => [ "2026-12-07", "b5e5e47fbe2bb767fae24271e5d3e43484aad40a05c349f7d80b2cd67e7b4baf" ],
+    "subprocessors" => [ "2026-12-07", "dfa0d9064040feb6d36e0e29a6943aebf1ea45600f4d42bed8e8d1107160bcd0" ]
   }.freeze
 
   test "every document's text is published under the version recorded for it" do
@@ -30,6 +30,13 @@ class LegalDocumentTest < ActiveSupport::TestCase
           #{document.key}: #{digest}
       MESSAGE
     end
+  end
+
+  test "a document counts as recently updated for the notice period after its version date" do
+    policy = LegalDocument::PRIVACY_POLICY
+
+    travel_to(policy.updated_on + LegalDocument::CHANGE_NOTICE_PERIOD - 1.day) { assert policy.recently_updated? }
+    travel_to(policy.updated_on + LegalDocument::CHANGE_NOTICE_PERIOD) { assert_not policy.recently_updated? }
   end
 
   test "the subprocessors list is a notice nobody is asked to accept" do
