@@ -287,6 +287,11 @@ Where the build differs from the sections above:
   removed. The read filter hides those items at once; the daily prune deletes the items of anyone
   no longer an active member of the item's company. Items from a project someone lost access to
   stay hidden until retention removes them.
+- **Deleted tasks (§4).** `params` outlives a deleted subject, but a task's items only ever link to
+  the task's page, which a deleted task no longer has. Deleting a task deletes its items
+  (`Notifications.forget`, from `BoardTask` after destroy) and refreshes the open Inboxes; a
+  migration deleted the items of tasks deleted before that. Run items need no such step: a run is
+  deleted only with its project, and the project's items go with it.
 - **Run kinds (§3, §9).** `run.failed.*` and `run.finished.*` are chosen by `WorkflowRun#source`:
   `trigger` publishes the `.trigger` kind, every other source the `.mine` kind. `run.cancelled` is
   published by `WorkflowService.cancel` only when it gets `by:` (the web, the personal MCP tools,

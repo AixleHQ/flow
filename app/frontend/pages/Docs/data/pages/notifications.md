@@ -123,7 +123,8 @@ workspace or lose access to a project and its items disappear from your Inbox an
 
 - read or archived items: 90 days;
 - unread items: 180 days;
-- items from a workspace you have left: deleted within a day.
+- items from a workspace you have left: deleted within a day;
+- items about a task: deleted with the task.
 
 ## From your own agent
 
