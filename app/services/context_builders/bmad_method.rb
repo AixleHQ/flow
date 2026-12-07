@@ -34,9 +34,19 @@ module ContextBuilders
 
         - **Skills:** `/workspace/#{skills_dir}/bmad-*`. Call them by name, such as `bmad-agent-pm` or `bmad-build-auto`; the `bmad` skill answers what to run next.
         - **Configuration:** `/workspace/_bmad/config.toml`, with Flow's settings in `/workspace/_bmad/custom/config.toml`. Flow installs and sets up BMAD for every session: do not run `bmad setup` or `npx bmad-method`.
-        - **Output:** BMAD writes its documents and tickets under `/workspace/outputs/`.
+        - **Output:** BMAD writes its documents and tickets under `/workspace/outputs/`.#{document_language_rule}
         - BMAD's scripts run through `uv`, which is installed.
       MD
+    end
+
+    # BMAD 6 took a document language at install; BMAD 7 has no such setting and
+    # writes in the language of the conversation, which follows the member.
+    def document_language_rule
+      language = session.project&.preferred_artifacts_language
+      return "" if language.blank?
+
+      "\n- **Document language:** write every BMAD document and ticket in `#{language}`, the project's " \
+        "artifacts language, whatever language you speak with the user in."
     end
   end
 end

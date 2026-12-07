@@ -190,7 +190,7 @@ BmadModuleRegistry, agent mapping, composite workflows.
 | 2 | Do we need to cache the BMAD install between sessions? | MVP: no, we install every time. V2: Docker layer cache or pre-baked image. |
 | 3 | Which modules should be installed by default? | Built: `core-tools, method`. |
 | 4 | How should npx install errors be handled? | Log them, don't block the session. BMAD = nice-to-have, not critical path. |
-| 5 | Do we need `--communication-language` from the user profile? | No: 7.x has no such flag; the agent language reaches the agent through Flow's own context. |
+| 5 | Do we need `--communication-language` from the user profile? | No: 7.x has no language settings. The member's agent language reaches the agent through Flow's own context, and the BMAD section tells the agent to write BMAD documents and tickets in the project's artifacts language (6.x took `--document-output-language English`). |
 | 6 | How long does npx bmad-method install take? | 7.2.1: 16–31 s; 6.11.0: 35–70 s (measured 2026-12-07). |
 
 ---

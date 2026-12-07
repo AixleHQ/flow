@@ -76,6 +76,23 @@ class ContextBuilders::BmadMethodTest < ActiveSupport::TestCase
     refute_includes content, "core/config.yaml"
   end
 
+  test "has BMAD write its documents in the project's artifacts language" do
+    @project.update!(preferred_artifacts_language: "de")
+    session = create(:terminal_session, :agent_session, user: @user, project: @project,
+      session_config: { "bmad_enabled" => true })
+
+    content = ContextBuilders::BmadMethod.new(session).build.first.content
+
+    assert_includes content, "write every BMAD document and ticket in `de`, the project's artifacts language"
+  end
+
+  test "names no document language for a session without a project" do
+    session = create(:terminal_session, :agent_session, user: @user, project: nil,
+      session_config: { "bmad_enabled" => true })
+
+    refute_includes ContextBuilders::BmadMethod.new(session).build.first.content, "Document language"
+  end
+
   # A step session carries no bmad_enabled of its own; the step's flag is what
   # installed BMAD, so it is what tells the agent about it.
   test "a workflow step session gets the section from its step's BMAD flag" do
