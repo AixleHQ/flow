@@ -321,7 +321,7 @@ Two more settings decide whether a page works in full inside Flow:
   namespace on TCP 7700. Run the `pages` deployment in that namespace with that
   label, or the App tab never reaches a page agent.
 
-How people make and use pages is in [Pages and reviews](/docs/pages).
+How people make and use pages is in the **Pages and reviews** guide.
 
 ## Git host integration
 
