@@ -13,7 +13,7 @@ class BoardTaskResource < ApplicationResource
               "metadata: Record<string, unknown> & { repoFullName?: string; prNumber?: number; runId?: number }; " \
               "source: Record<string, unknown>; ageSeconds: number; expiresAt: string | null; " \
               "expired: boolean; diagnosticReason: string | null; createdAt: string; " \
-              "resolvedAt: string | null }>"
+              "resolvedAt: string | null; onPass: string | null; onFail: string | null }>"
 
   # One gate as the board and the agent tools see it. `age_seconds`/`expires_at`
   # make a wait legible (how long, and how much longer), `source` names the
@@ -33,7 +33,9 @@ class BoardTaskResource < ApplicationResource
       expired: gate.expired?(now),
       diagnostic_reason: gate.diagnostic_reason,
       created_at: gate.created_at.iso8601,
-      resolved_at: gate.resolved_at&.iso8601
+      resolved_at: gate.resolved_at&.iso8601,
+      on_pass: gate.on_pass_column&.name,
+      on_fail: gate.on_fail_column&.name
     }
   end
 

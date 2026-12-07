@@ -18,7 +18,7 @@ module BoardTaskDetail
   # tasks are found too: a link to a task outlives its place on the board.
   def find_board_task(board, number)
     board.board_tasks
-         .includes(:assignee, :assignee_team, :parent_task, :child_tasks, :task_comments, :task_assets, :workflow_runs, :gates)
+         .includes(:assignee, :assignee_team, :parent_task, :child_tasks, :task_comments, :task_assets, :workflow_runs, gates: [ :on_pass_column, :on_fail_column ])
          .find_by(number: number)
   end
 

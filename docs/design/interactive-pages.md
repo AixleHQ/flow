@@ -908,6 +908,7 @@ it. Access stays with whoever was given the page (§6.3).
   page (pages a run makes, §6.5) with the review's feedback and verdict beside
   its content, and its instructions decide: on approval move the card on, on
   changes revise the page, publish a new version and open another review.
+  (Amended 2026-12-07: the step can name the columns instead, §15.)
   - Unlike a CI gate it has no TTL and never goes stale: it waits until the
     review is closed, or a person clears it from the board.
   - The gate holds the task, not the run: steps after the one that opened the
@@ -1297,6 +1298,18 @@ the sections above:
   `like` and `remove` need no text.
 - **Pages a run's task made** are edit inputs of the run's steps, as well as
   those the run made.
+- **Where a gate sends its task** (§6.9, amended 2026-12-07). Every gate, CI or
+  review, can name a board column for each outcome: `on_pass` and `on_fail` on
+  `board_create_gate` and `request_review` (`Gate#on_pass_column`,
+  `#on_fail_column`). When the task's last pending gate ends, the gates that
+  ended since it last acted (`settled_at` empty) decide together in
+  `TaskService.settle_gates`: a failed or stale one outweighs a pass; the latest
+  gate on the deciding side that names a column moves the task there, and that
+  column's workflow starts as on any move. With no column named, or the task's
+  own, its column's workflow runs again, as before. So an approved review no
+  longer starts the agent only to move the card. A review closed without a
+  verdict names no outcome and runs the column again. A gate set by a draft's
+  test run moves the card without starting a workflow.
 - **The page agent and the run's task** (§6.5). A page agent whose page belongs
   to a task starts with the task in its context, as a workflow step does: board,
   number, title, column, priority, tags, assignee and the description (whole up

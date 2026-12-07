@@ -12,6 +12,19 @@ class GateTest < ActiveSupport::TestCase
     @task = create(:board_task, board: @board, board_column: @column)
   end
 
+  # == routes ==
+
+  test "a gate routes its task only to a column of the task's own board" do
+    other = create(:board_column, board: create(:board, project: create(:project, company: @company, owner: @user)))
+
+    gate = Gate.new(board_task: @task, gate_type: :review, on_pass_column: create(:board_column, board: @board),
+                    on_fail_column: other)
+
+    assert_not gate.valid?
+    assert_equal [ "must be a column of the task's board" ], gate.errors[:on_fail_column]
+    assert_empty gate.errors[:on_pass_column]
+  end
+
   # == TTL ==
 
   test "a new gate gets a TTL deadline from the configured ttl_hours" do

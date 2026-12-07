@@ -44,7 +44,7 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
              .active
              .first_per_column(BoardTask::PAGE_SIZE)
              .with_card_counts
-             .includes(:assignee, :assignee_team, :gates)
+             .includes(:assignee, :assignee_team, gates: [ :on_pass_column, :on_fail_column ])
              .in_board_order.then { |tasks| serialize_board_tasks(tasks) }
       },
       tasks_page_size: BoardTask::PAGE_SIZE,

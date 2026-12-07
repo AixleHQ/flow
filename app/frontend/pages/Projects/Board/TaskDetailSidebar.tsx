@@ -113,7 +113,7 @@ import {
 import { formatCostCents, formatDuration, formatTokens } from './boardFormat';
 import styles from './BoardPage.module.css';
 import { canEditComment } from './canEditComment';
-import { gateCiStatus, gateDetail, gateLink, gateTooltip, isReviewGate, reviewGatePageId } from './gates';
+import { gateCiStatus, gateDetail, gateLink, gateRoute, gateTooltip, isReviewGate, reviewGatePageId } from './gates';
 import { GATE_CHIP_WIDTH, GateStatusChip } from './GateStatusChip';
 import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
@@ -1233,11 +1233,11 @@ export function TaskDetailSidebar({
                       style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}
                       lineClamp={1}
                     >
-                      A member&apos;s verdict on the page runs this column&apos;s workflow again
+                      {gateRoute(gate) ?? "A member's verdict on the page runs this column's workflow again"}
                     </Text>
                   ) : (
                     <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }} lineClamp={1}>
-                      A member&apos;s verdict runs this column&apos;s workflow again
+                      {gateRoute(gate) ?? "A member's verdict runs this column's workflow again"}
                     </Text>
                   )}
                   <Text size="xs" c="dimmed" style={{ fontSize: 11, flexShrink: 0 }}>

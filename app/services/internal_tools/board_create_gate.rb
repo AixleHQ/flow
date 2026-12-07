@@ -5,9 +5,10 @@ module InternalTools
     tool do
       display_name "Board Create Gate"
       description "Create a Gate on a board task. The auto-workflow for the task's column will not fire until all " \
-                  "Gates are resolved. A Gate is TTL-bounded: if its CI webhook never arrives, a periodic sweep asks " \
-                  "the provider about the recorded repository and run/check id and resolves the Gate with the real " \
-                  "verdict, or marks it stale with a diagnostic reason once it is unreadable or past its TTL."
+                  "Gates are resolved. Then the task moves to the column named in on_pass (every Gate passed) or " \
+                  "on_fail (one failed or went stale); with no column named, the column's workflow runs again. " \
+                  "A Gate is TTL-bounded: if its CI webhook never arrives, a periodic sweep asks the provider " \
+                  "about the recorded repository and run/check id and resolves the Gate with the real verdict, or marks it stale with a diagnostic reason once it is unreadable or past its TTL."
       tags :board
       input_schema({
         type: "object",
@@ -62,6 +63,14 @@ module InternalTools
                          "pull_request_checks for a merge request's pipeline, CI_PIPELINE_ID inside the pipeline, " \
                          "or the number in a .../-/pipelines/<id> URL. Not the per-project `iid`."
           },
+          on_pass: {
+            type: "string",
+            description: Gates::Route::PARAMS[:on_pass]
+          },
+          on_fail: {
+            type: "string",
+            description: Gates::Route::PARAMS[:on_fail]
+          },
           repo_full_name: {
             type: "string",
             description: "(github_checks_completed, github_workflow_completed, gitlab_pipeline_completed) " \
@@ -94,7 +103,9 @@ module InternalTools
       metadata = build_metadata(gate_type, task)
       return metadata if metadata.is_a?(Hash) && metadata.key?(:exit_code)
 
-      gate = task.gates.create!(gate_type: gate_type, metadata: metadata, creator: creator)
+      route = Gates::Route.columns(board, on_pass: params[:on_pass], on_fail: params[:on_fail])
+      metadata = metadata.merge(draft_test: true) if draft_test_run?
+      gate = task.gates.create!(gate_type: gate_type, metadata: metadata, creator: creator, **route)
 
       success({
         id:          gate.id,
@@ -103,10 +114,14 @@ module InternalTools
         gate_type:   gate.gate_type,
         status:      gate.status,
         metadata:    gate.metadata,
+        on_pass:     gate.on_pass_column&.name,
+        on_fail:     gate.on_fail_column&.name,
         # When this Gate stops waiting on CI whatever happens, so a step that parks
         # a task can say how long the wait can last.
         expires_at:  gate.expires_at
       }.to_json)
+    rescue Gates::Route::UnknownColumn => e
+      error(e.message)
     end
 
     private

@@ -88,6 +88,22 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert_equal [ "Check Q3", session, "interactive" ], [ reopened.note, reopened.session, reopened.mode ]
   end
 
+  test "a gated review opened again keeps the columns its gate sent the task to" do
+    design = create(:board_column, board: @task.board, name: "Design")
+    @gate.update!(on_pass_column: design, status: "resolved")
+    workflow = create(:workflow, scope: @project)
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user, board_task: @task)
+    session = create(:terminal_session, :agent_session, :running, user: @user, project: @project,
+                                                                  mode: "non_interactive", initial_prompt: "go")
+    create(:step_run, workflow_run: run, step: create(:step, workflow: workflow), terminal_session: session)
+    @review.update!(state: "completed", session: session)
+
+    post reopen_company_project_review_path(@project, @review)
+
+    gate = @page.reload.open_review.gate
+    assert_equal [ design, nil ], [ gate.on_pass_column, gate.on_fail_column ]
+  end
+
   test "an open review is not reopened, nor one whose session is gone" do
     post reopen_company_project_review_path(@project, @review)
     assert_equal "This review is open", flash[:alert]

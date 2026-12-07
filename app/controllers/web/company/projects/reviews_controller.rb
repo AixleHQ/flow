@@ -54,7 +54,8 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
                            alert: "The session that opened this review is gone; a new one opens the next review")
     end
 
-    reopened = Pages::Reviews.open!(page: review.page, session: session, note: review.note)
+    route = { on_pass_column: review.gate&.on_pass_column, on_fail_column: review.gate&.on_fail_column }.compact
+    reopened = Pages::Reviews.open!(page: review.page, session: session, note: review.note, route: route)
     redirect_to company_project_review_path(current_project, reopened), notice: "Review opened again"
   rescue Pages::Reviews::Refused => e
     redirect_back fallback_location: company_project_reviews_path(current_project), alert: e.message
