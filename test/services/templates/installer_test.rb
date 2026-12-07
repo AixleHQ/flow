@@ -33,6 +33,23 @@ class Templates::InstallerTest < ActiveSupport::TestCase
     })
   end
 
+  # A workflow whose step publishes a page and asks for its review.
+  def pages_package
+    definition = workflow_package.definition.deep_dup.merge(
+      "slug" => "design-review", "name" => "Design review",
+      "tools" => [ { "key" => "page", "platform" => "page_create" }, { "key" => "review", "platform" => "request_review" } ]
+    )
+    definition["workflows"].first["steps"].first.merge!(
+      "tools" => %w[page review], "instructions" => 'Publish the design, then request_review(on_pass: "Build").'
+    )
+    Templates::Package.new(definition: definition)
+  end
+
+  def create_page_tools
+    create(:tool, :system, name: "page_create")
+    create(:tool, :system, name: "request_review")
+  end
+
   test "a project template installs as a new project with every resource wired by id" do
     result = installer(inputs: { "review_language" => "German" }).apply
 
@@ -249,5 +266,55 @@ class Templates::InstallerTest < ActiveSupport::TestCase
                                       idempotency_key: "c1").apply
     assert_equal %w[Backlog QA], project.board.reload.board_columns.map(&:name)
     assert_not result.install.setup_items.exists?(kind: "board")
+  end
+
+  test "steps that publish pages get a new project with pages on, and an existing project a checklist item" do
+    create_page_tools
+    Pages::Urls.stubs(:enabled?).returns(true)
+    template = catalog_template(pages_package)
+
+    assert installer(template: template).apply.project.interactive_pages_enabled?
+
+    project = create(:project, company: @company, owner: @user)
+    result = installer(template: template, target: { project: project }, key: "k2").apply
+    assert_not project.reload.interactive_pages_enabled?, "a settings change is left to the checklist"
+    assert result.install.setup_items.exists?(kind: "pages", ref: "pages")
+
+    project.update!(interactive_pages_enabled: true)
+    assert_nil installer(template: template, target: { project: project }, key: "k3").plan.pages
+  end
+
+  test "without a pages domain, steps that publish pages install with a warning and pages off" do
+    create_page_tools
+    Pages::Urls.stubs(:enabled?).returns(false)
+    template = catalog_template(pages_package)
+
+    assert_includes installer(template: template).plan.warnings,
+                    "This installation has no pages domain, so the steps that publish pages run without the page tools."
+    assert_not installer(template: template).apply.project.interactive_pages_enabled?
+  end
+
+  test "a route to a column the board lacks is warned about" do
+    create_page_tools
+    project = create(:project, company: @company, owner: @user)
+    Board.create_from_columns(project: project, name: "Main", columns: [ { name: "Building" } ])
+    template = catalog_template(pages_package)
+
+    assert_includes installer(template: template, target: { project: project }).plan.warnings,
+                    "Steps route tasks to the column Build, which is not on the board: add it, or edit the steps' " \
+                    "instructions to name one of the board's columns."
+
+    project.board.board_columns.create!(name: "Build", position: 2)
+    assert_empty installer(template: template, target: { project: project }).plan.warnings.grep(/column/)
+  end
+
+  test "a platform tool turned off on this installation installs with a warning" do
+    create_page_tools
+    Tool.find_by!(name: "request_review").update!(enabled: false)
+
+    plan = installer(template: catalog_template(pages_package)).plan
+
+    assert_includes plan.warnings,
+                    "The platform tool request_review is turned off on this installation, so the steps that list it run without it."
   end
 end

@@ -26,6 +26,23 @@ module Templates
     # string, and the prefix is a fixed word, never a value.
     REFERENCE_VALUE = /\A((Bearer|Token|Basic) )?(config_item:[A-Z][A-Z0-9_]*|\{\{\s*inputs\.[a-z][a-z0-9_]*\s*\}\})\z/
     CONFIG_ITEM_REF = /config_item:([A-Z][A-Z0-9_]*)/
+    # A column named in quotes after on_pass / on_fail, as step instructions pass it to
+    # request_review or board_create_gate.
+    GATE_ROUTE = /\b(on_pass|on_fail)\W{0,3}["'`“]([^"'`”\n]{1,80})["'`”]/
+
+    Route = Data.define(:workflow, :step, :param, :column)
+
+    # Every column a step's instructions (or its sub-steps') route a gate to.
+    def self.gate_routes(package)
+      package.section("workflows").flat_map do |workflow|
+        workflow["steps"].flat_map do |step|
+          texts = [ step["instructions"] ] + Array(step["sub_steps"]).pluck("instructions")
+          texts.join("\n").scan(GATE_ROUTE).uniq.map do |param, column|
+            Route.new(workflow: workflow["key"], step: step["key"], param: param, column: column.strip)
+          end
+        end
+      end
+    end
 
     def initialize(package)
       @package = package
@@ -59,6 +76,8 @@ module Templates
       check_asset_names
       check_authored_skills
       check_connector_targets
+      check_platform_tools
+      check_gate_routes
       @errors
     end
 
@@ -288,6 +307,34 @@ module Templates
         @errors << "connector #{server['key']}: its package release is not pinned — export it from a project where it is installed"
       rescue JSON::ParserError
         @errors << "connector #{server['key']}: manifest snapshot is not valid JSON"
+      end
+    end
+
+    # A platform tool the session gets on its own (page_publish, page_reply) cannot be
+    # attached, so a package that lists one fails at install. A name this installation
+    # does not know is left to the planner: a newer installation may have it.
+    def check_platform_tools
+      @package.section("tools").each do |tool|
+        definition = tool["platform"] && Tools::Registry.fetch(tool["platform"]) or next
+        next if definition.audience == :session && definition.user_attachable
+
+        @errors << "tool #{tool['key']}: #{tool['platform']} is not a tool a step can list" \
+                   "#{' — sessions get it on their own' if definition.audience == :session}"
+      end
+    end
+
+    # Gates::Route finds the column by its exact name when the agent opens the gate, and
+    # refuses one that is not on the board, so a template with a board routes to its own
+    # columns.
+    def check_gate_routes
+      columns = Array(@package.board&.dig("columns")).pluck("name")
+      return if columns.empty?
+
+      Validator.gate_routes(@package).each do |route|
+        next if columns.include?(route.column)
+
+        @errors << "workflow #{route.workflow} step #{route.step}: #{route.param} names column " \
+                   "#{route.column.inspect}, which is not on the template's board"
       end
     end
 
