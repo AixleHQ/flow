@@ -162,16 +162,15 @@ class SessionService
 
       instructions = InstructionReferences::Renderer.new(step: step, project: workflow_run.project).render(step.instructions)
       prompt = instructions.presence || "Execute step: #{step.name}"
-      runtime = step.required_agent_runtime.presence ||
-                workflow_run.agent_runtime.presence ||
-                run_membership(workflow_run)&.default_agent_runtime.presence ||
-                run_credentials(workflow_run).order(created_at: :desc).first&.agent_type ||
-                "claude_code"
+      runtime, moved = workflow_step_runtime(step, workflow_run)
 
       credential = preflight_agent_credential!(workflow_run.user, workflow_run.project&.company, runtime)
 
-      run_model = workflow_run.shared_context&.dig("requested_model")
-      preflight_model!(credential, step.preferred_model.presence || run_model)
+      # A model is named for one runtime. A step moved off the runtime its owner's
+      # order starts on would hand it to a CLI that may not know it, so it runs on
+      # that runtime's default model instead.
+      model = step.preferred_model.presence || workflow_run.shared_context&.dig("requested_model") unless moved
+      preflight_model!(credential, model)
 
       session = TerminalSession.create!(
         user: workflow_run.user,
@@ -182,7 +181,7 @@ class SessionService
         configured_agent: step.agent,
         mode: "interactive",
         initial_prompt: prompt,
-        requested_model: step.preferred_model.presence || run_model,
+        requested_model: model,
         reasoning_effort: step.reasoning_effort,
         runner_id: step_run.runner_id,
         metadata: {
@@ -250,20 +249,6 @@ class SessionService
       SessionLaunchRelay.dispatch(admission) if admission.admitted_at && admission.launch_state == "pending"
     end
 
-    # Workflow runs are project-bound, so the run's project names the company
-    # whose credential (and whose bill) this step must use.
-    def run_membership(workflow_run)
-      CompanyMembership.find_by(user_id: workflow_run.user_id,
-                                company_id: workflow_run.project&.company_id)
-    end
-
-    def run_credentials(workflow_run)
-      company_id = workflow_run.project&.company_id
-      return AgentCredential.none if company_id.blank?
-
-      AgentCredential.where(user_id: workflow_run.user_id, company_id: company_id)
-    end
-
     # Raises Oauth::PreflightError (rescued by the API controller) when any selected
     # OAuth MCP server lacks a usable credential for `user`. Interactive launches
     # only — workflow-step sessions (create_for_workflow_step) are automated and have
@@ -318,6 +303,19 @@ class SessionService
     # `excluding_session_id:` is the session being launched. It is itself an active row,
     # so without it the "is another container holding these tokens?" test would find this
     # session and refuse every launch it was asked to check.
+    # docs/design/runtime-order.md, "Resolution". Returns the runtime and whether the
+    # run's stops moved the step off the runtime its owner's order would start it on.
+    def workflow_step_runtime(step, run)
+      pinned = step.required_agent_runtime.presence || run.agent_runtime.presence
+      return [ pinned, false ] if pinned
+
+      owner = { user_id: run.user_id, company_id: run.project&.company_id }
+      first = Agents::RuntimeOrder.runtime_for(**owner)
+      stopped = run.runtimes_stopped_on
+      runtime = stopped.empty? ? first : Agents::RuntimeOrder.runtime_for(**owner, except: stopped)
+      [ runtime || "claude_code", runtime != first ]
+    end
+
     def preflight_agent_credential!(user, company, agent_type, session_type: nil, excluding_session_id: nil)
       return if TerminalSession.auth_setup_type?(session_type)
       return unless agent_type.present? && company.present?

@@ -7,9 +7,9 @@ module ProjectTeams
   # A member qualifies when they can own runs in the project and hold a usable
   # credential for every runtime the run will need: each step's pinned runtime,
   # plus — when some step pins none — the runtime SessionService would fall back
-  # to for them (the run's, else their own default, else their newest
-  # credential). A credential whose login has expired, or whose quota is
-  # exhausted, does not count.
+  # to for them (the run's, else the first in their runtime order that can
+  # start). A credential whose login has expired, or whose quota is exhausted,
+  # does not count.
   class Picker
     Skip = Data.define(:user, :reason, :held_until, :signed_out) do
       def initialize(user:, reason:, held_until: nil, signed_out: false) = super
@@ -27,7 +27,7 @@ module ProjectTeams
 
     Candidate = Data.define(:user, :credentials)
 
-    Preview = Data.define(:next_user, :skipped)
+    Preview = Data.define(:next_user, :next_runtime, :skipped)
 
     # A launch reads usage readings from the cache and may ask a vendor for at
     # most this many missing ones: the vendors answer 429 to anything chattier.
@@ -58,7 +58,7 @@ module ProjectTeams
     def call
       @team.with_lock do
         candidates, skipped = evaluate
-        picked = choose(candidates)
+        picked = choose(candidates)&.user
         @team.update_columns(last_picked_user_id: picked.id) if picked && !@team.priority?
         Result.new(team: @team, user: picked, skipped: skipped)
       end
@@ -66,7 +66,8 @@ module ProjectTeams
 
     def preview
       candidates, skipped = evaluate
-      Preview.new(next_user: choose(candidates), skipped: skipped)
+      picked = choose(candidates)
+      Preview.new(next_user: picked&.user, next_runtime: picked&.credentials&.first&.agent_type, skipped: skipped)
     end
 
     private
@@ -130,8 +131,7 @@ module ProjectTeams
 
     def needed_runtimes(membership, credentials)
       pinned = steps.map(&:required_agent_runtime).compact_blank
-      default = credentials.find { |credential| credential.id == membership.default_agent_credential_id }
-      fallback = @agent_runtime || default&.agent_type.presence || credentials.first.agent_type
+      fallback = @agent_runtime || Agents::RuntimeOrder.pick(credentials, membership.runtime_order).agent_type
       unpinned = steps.empty? || steps.any? { |step| step.required_agent_runtime.blank? }
       (pinned + (unpinned ? [ fallback ] : [])).uniq
     end
@@ -173,8 +173,8 @@ module ProjectTeams
       else by_remaining(rotate(candidates))
       end
       busy = busy_pairs(ordered)
-      (ordered.find { |candidate| candidate.credentials.none? { |c| busy.include?([ candidate.user.id, c.agent_type ]) } } ||
-        ordered.first).user
+      ordered.find { |candidate| candidate.credentials.none? { |c| busy.include?([ candidate.user.id, c.agent_type ]) } } ||
+        ordered.first
     end
 
     def busy_pairs(candidates)

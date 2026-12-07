@@ -51,9 +51,13 @@ class CurrentUserResource < ApplicationResource
     params[:current_membership]&.onboarding_completed_at
   end
 
+  # Read only by a Profile page loaded before runtime order shipped
+  # (docs/design/runtime-order.md, "Rollout"). Remove in the release after it.
   typelize "number | null"
   attribute :default_agent_credential_id do |_user|
-    params[:current_membership]&.default_agent_credential_id
+    membership = params[:current_membership]
+    runtime = membership&.default_agent_runtime
+    membership&.credentials&.find { |credential| credential.agent_type == runtime }&.id
   end
 
   typelize "Company | null"

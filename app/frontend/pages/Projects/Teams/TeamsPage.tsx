@@ -24,6 +24,7 @@ import { formatMonthDay } from 'shared/lib/formatDate';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectTeamPath, companyProjectTeamsPath, leaveCompanyProjectTeamPath } from 'shared/routes';
 import type { SharedProps } from 'shared/ui';
+import { agentLabel } from 'shared/ui/agentRuntimes';
 import { EmptyState } from 'shared/ui/EmptyState';
 import { PageHeader } from 'shared/ui/PageHeader';
 import { ResourceDrawer } from 'shared/ui/ResourceDrawer';
@@ -149,9 +150,15 @@ function TeamCard({
                 )}
               </Text>
               {team.nextMemberId === member.id && (
-                <Tooltip label="The next run goes to them">
+                <Tooltip
+                  label={
+                    team.nextRuntime
+                      ? `The next run goes to them, on ${agentLabel(team.nextRuntime)}: the first agent in their order that can run`
+                      : 'The next run goes to them'
+                  }
+                >
                   <Badge size="sm" variant="outline" color="var(--app-primary)" radius="sm">
-                    Next
+                    {team.nextRuntime ? `Next · ${agentLabel(team.nextRuntime)}` : 'Next'}
                   </Badge>
                 </Tooltip>
               )}

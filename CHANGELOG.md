@@ -15,6 +15,8 @@ governance, community health — carry none.
 
 ### Added
 - Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
+- **Profile**: your connected agents now have an order, set with the arrows under **Profile → Agent Runtimes**, in place of a single Default Runtime. A workflow step that pins no runtime starts on the first agent that can run: one whose login has expired, or whose quota is used up, is passed over for the next, and the card says which agent starts your next step. A step that stops in the middle on its agent's quota or login runs again on the next agent in your order, without using up a retry. A newly connected agent joins the end of the order instead of taking over; one disconnected and connected again keeps its place. Your current default comes first.
+- **Teams**: a member whose first agent is on hold or signed out, but whose next one can run, now takes the run on that agent instead of being passed over. The Teams page names the agent the next run starts on (**Next · Cursor CLI**).
 
 ### Changed
 - **Sign-in & onboarding**: where we host, new versions of the Privacy Policy, the Terms of Service and the Terms of Use are published under `/legal`. On their next sign-in everyone accepts the Terms of Use again, and a company's admins the Terms of Service; for 30 days that screen also says when the Privacy Policy was updated. The Terms of Use are now called by their title, Aixle User Terms of Use, on every page that names them.
@@ -22,7 +24,6 @@ governance, community health — carry none.
 
 ### Fixed
 - **Integrations**: choosing **Connect → AWS**, **Google Cloud** or **Azure Cloud** no longer connects Cloud access (OIDC) and creates the project's issuer before you set anything up. The entry opens the dialog on that cloud's tab, and the first time the tab offers **Create issuer**; closing the dialog before that leaves the project's integrations as they were.
-- **Profile**: connecting another agent no longer makes it your **Default Runtime**. Steps that pin no runtime kept moving to whichever agent you connected last; the default now stays the one you chose (or the first you connected) until you change it in Profile.
 - **Inbox**: deleting a task now deletes its Inbox items for everyone. An item about a deleted task (an assignment, new comments) stayed in the Inbox and opened "Page not found"; those already left behind are removed on upgrade.
 - **Companies & projects**: in a company with no worker limit, the **Workers** page no longer says that an empty **Max at once** means all of the company's workers. It shows the number such a project runs at most (4 unless the deployment changes it), and greys out **Priority** and **Guaranteed workers**, which decide nothing without a limit, saying why. A project's settings show the same number and the same note.
 

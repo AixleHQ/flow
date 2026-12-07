@@ -11,8 +11,9 @@ This page is about teams of project members. Connecting Flow to Microsoft
 Teams chats is [Microsoft Teams](/docs/teams).
 
 **Teams**, next to **Members** in the project's sidebar, shows one card per
-team: its strategy, its members in order, the member the next run goes to
-(marked **Next**), and what uses the team — triggers and cards. Each member
+team: its strategy, its members in order, the member the next run goes to and
+the agent it would start on (marked **Next · Claude Code**, for a run whose steps
+pin no runtime), and what uses the team — triggers and cards. Each member
 carries a status:
 
 | Status | Meaning |
@@ -43,7 +44,8 @@ A member is picked only when they:
 
 - can still start runs in the project — not a viewer, not removed;
 - have an agent connected for **every** runtime the run needs — each step's
-  pinned runtime, or any agent when the steps pin none;
+  pinned runtime, and for steps that pin none the first agent in their own
+  order (Profile → Agent Runtimes) that can run;
 - have a working login on each of those agents — one whose token can no longer
   be renewed is skipped, the same login a run of their own would be refused on;
 - have none of those agents on hold.
@@ -51,8 +53,9 @@ A member is picked only when they:
 An agent goes on hold when a run stops on its quota: until the usage window
 resets, as the provider reports it, or the date the CLI's own message gives,
 else for an hour. Signing in to that agent again from Profile clears the hold.
-Only teams look at it — a run that belongs to one person directly still
-starts, and still stops on the quota.
+A step that pins no runtime passes over an agent on hold for the next one in
+its owner's order, in a team or not. A step pinned to that agent still starts,
+and still stops on the quota, unless a team hands it on.
 
 **When nobody can take the run, it fails at once**, before any agent starts,
 and spends nothing. Its error names every member and why they were skipped —
@@ -62,8 +65,10 @@ the chat thread's status card. There is no fallback to the person who
 triggered it.
 
 **When the quota runs out in the middle of a run**, or the agent's login
-fails, the step runs again as the team's next member: that step and every step
-after it run as them, and the handover is recorded. This does not depend on the
+fails, a step that pins no runtime first runs again on the member's next agent
+in their order that can run. Only when they have none left does the step run
+again as the team's next member: that step and every step after it run as them,
+starting from the top of their own order, and the handover is recorded. This does not depend on the
 step's **On Failure** setting and does not use up its retries, so a team needs
 no retry on its costly steps to survive a quota stop. A run never goes back to
 a member it has left. When nobody is left to take it, a quota stop fails the

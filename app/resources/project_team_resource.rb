@@ -20,8 +20,10 @@ class ProjectTeamResource < ApplicationResource
   attribute :members do |team|
     skipped = preview(team).skipped.index_by { |skip| skip.user.id }
     memberships = team.memberships.to_a
-    credentials = AgentCredential.where(company_id: team.project.company_id, user_id: memberships.map(&:user_id))
-                                 .order(:agent_type).group_by(&:user_id)
+    user_ids = memberships.map(&:user_id)
+    orders = CompanyMembership.where(company_id: team.project.company_id, user_id: user_ids).pluck(:user_id, :runtime_order).to_h
+    credentials = AgentCredential.where(company_id: team.project.company_id, user_id: user_ids).group_by(&:user_id)
+                                 .to_h { |user_id, list| [ user_id, Agents::RuntimeOrder.sort(list, orders.fetch(user_id, [])) ] }
     memberships.map do |membership|
       user = membership.user
       skip = skipped[user.id]
@@ -40,10 +42,16 @@ class ProjectTeamResource < ApplicationResource
     end
   end
 
-  # Who the next run would go to, for a run that pins no runtime.
+  # Who the next run would go to, for a run that pins no runtime, and the runtime
+  # its steps would start on.
   typelize "number | null"
   attribute :next_member_id do |team|
     preview(team).next_user&.id
+  end
+
+  typelize CompanyMembership::AVAILABLE_AGENTS, nullable: true
+  attribute :next_runtime do |team|
+    preview(team).next_runtime
   end
 
   typelize "Array<{ id: number; name: string | null; workflowName: string | null }>"

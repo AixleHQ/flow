@@ -118,6 +118,45 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
     assert_equal "codex", result[:agent_runtime]
   end
 
+  test "a workflow step that pins no runtime starts on the first in the owner's order that can run" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
+                              quota_exhausted_until: 1.hour.from_now)
+    create(:agent_credential, user: @user, company: @company, agent_type: "codex")
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+    session = build_workflow_session(agent_runtime: nil)
+
+    breakdown = SessionConfigResolver.resolve_with_breakdown(session)
+
+    assert_equal "codex", breakdown[:agent_runtime]
+    assert_equal "runtime_order", breakdown[:agent_runtime_source]
+  end
+
+  # An explicit runtime is the runtime: the order and its pass-over apply only to a
+  # step and a run that name none (docs/design/runtime-order.md).
+  test "a runtime the step pins, or the run was started on, is used even when it cannot start" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
+                              quota_exhausted_until: 1.hour.from_now)
+    create(:agent_credential, user: @user, company: @company, agent_type: "codex", status: :error)
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+
+    pinned = SessionConfigResolver.resolve_with_breakdown(
+      build_workflow_session(agent_runtime: "codex", step_required_agent_runtime: "claude_code")
+    )
+    picked = SessionConfigResolver.resolve_with_breakdown(build_workflow_session(agent_runtime: "codex"))
+
+    assert_equal [ "claude_code", "step_required" ], pinned.values_at(:agent_runtime, :agent_runtime_source)
+    assert_equal [ "codex", "run_override" ], picked.values_at(:agent_runtime, :agent_runtime_source)
+  end
+
+  test "a standalone session runs on the runtime it was opened with, even one that cannot start" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
+                              quota_exhausted_until: 1.hour.from_now)
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+    session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "claude_code")
+
+    assert_equal "claude_code", SessionConfigResolver.resolve(session)[:agent_runtime]
+  end
+
   test "workflow session falls back to claude_code when no agent_runtime" do
     session = build_workflow_session(agent_runtime: nil)
 

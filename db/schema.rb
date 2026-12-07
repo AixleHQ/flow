@@ -772,6 +772,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_170704) do
     t.string "state", default: "invited", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.string "runtime_order", default: [], null: false, array: true
     t.index ["company_id"], name: "index_company_memberships_on_company_id"
     t.index ["default_agent_credential_id"], name: "index_company_memberships_on_default_agent_credential_id"
     t.index ["invited_by_id"], name: "index_company_memberships_on_invited_by_id"

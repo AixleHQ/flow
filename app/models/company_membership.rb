@@ -153,6 +153,7 @@ class CompanyMembership < ApplicationRecord
   validates :preferred_agent_language, inclusion: { in: AGENT_LANGUAGES }, allow_nil: true
   validate :selected_agents_valid
   validate :default_agent_credential_matches_scope
+  validate :runtime_order_valid
   validate :cannot_remove_last_admin, on: :update
   before_destroy :refuse_to_remove_last_admin, unless: -> { destroyed_by_association&.active_record == Company }
   validate :owned_projects_have_an_heir, on: :update
@@ -232,8 +233,8 @@ class CompanyMembership < ApplicationRecord
   # opposite "AVOID eager loading" gate on every request that needs no
   # credentials. See User#active_memberships_with_company for the same tension.
   # Newest first, id breaking ties: without an ORDER BY Postgres returns these
-  # in whatever order it likes, and #configured_agents drives which agent the
-  # run/session forms preselect when the member has no default credential.
+  # in whatever order it likes, and the newest goes first among runtimes missing
+  # from #runtime_order.
   def credentials_scope
     AgentCredential.where(user_id: user_id, company_id: company_id)
                    .order(created_at: :desc, id: :desc)
@@ -243,10 +244,10 @@ class CompanyMembership < ApplicationRecord
   # list the configured agent types and evaluate needs_agent_setup? on every
   # request, which was three queries for one set of rows.
   def credentials
-    @credentials ||= credentials_scope.to_a
+    @credentials ||= Agents::RuntimeOrder.sort(credentials_scope.to_a, runtime_order)
   end
 
-  # Agent types this member has authenticated FOR THIS COMPANY.
+  # Agent types this member has authenticated FOR THIS COMPANY, in their runtime order.
   def configured_agents
     credentials.map(&:agent_type)
   end
@@ -258,10 +259,14 @@ class CompanyMembership < ApplicationRecord
     credentials_scope.exists?
   end
 
+  # The runtime a step that pins none starts on now: the first in the member's
+  # order that can start a session (docs/design/runtime-order.md).
   def default_agent_runtime
-    return nil if default_agent_credential_id.blank?
+    Agents::RuntimeOrder.pick(credentials, runtime_order)&.agent_type
+  end
 
-    AgentCredential.find_by(id: default_agent_credential_id)&.agent_type
+  def move_runtime_to_front(agent_type)
+    self.runtime_order = [ agent_type, *(runtime_order - [ agent_type ]) ]
   end
 
   # A viewer is read-only, so they never run an agent and onboarding must not
@@ -511,6 +516,12 @@ class CompanyMembership < ApplicationRecord
     return if invalid_agents.empty?
 
     errors.add(:selected_agents, "contains invalid agents: #{invalid_agents.join(', ')}")
+  end
+
+  def runtime_order_valid
+    unknown = runtime_order - AVAILABLE_AGENTS
+    errors.add(:runtime_order, "contains unknown runtimes: #{unknown.join(', ')}") if unknown.any?
+    errors.add(:runtime_order, "lists a runtime twice") if runtime_order.uniq.size != runtime_order.size
   end
 
   # The default must be one of THIS membership's credentials — pointing at

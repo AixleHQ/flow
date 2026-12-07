@@ -38,8 +38,7 @@ class AgentCredential < ApplicationRecord
   scope :for_company, ->(company) { where(company: company) }
 
   # Callbacks
-  after_create :set_as_membership_default
-  before_destroy :reassign_membership_default
+  after_create :join_runtime_order
   # Bust the cached model list whenever the stored auth data changes (re-auth or a
   # refreshed token) or the record is removed, so the profile select never serves
   # models fetched with a stale token. See User#fetch_or_cache_agent_models.
@@ -279,6 +278,17 @@ class AgentCredential < ApplicationRecord
   # mapping is a rescue for a dead id, not a rewrite of the user's choice.
   def quota_exhausted?(at = Time.current)
     quota_exhausted_until.present? && quota_exhausted_until > at
+  end
+
+  # Whether a session could start on this login now: the test the launch preflight
+  # applies (SessionService#preflight_agent_credential!), and no quota hold. The
+  # current-user props ask it on every page, so a login whose expiry, kept in the
+  # clear by #sync_expires_at, has not passed is answered without decrypting.
+  def launchable?
+    return false if !active? || quota_exhausted?
+    return true if metadata&.key?("login_expires_at") && !login_expires_at&.past?
+
+    !unrecoverably_expired?
   end
 
   def default_model
@@ -628,29 +638,13 @@ class AgentCredential < ApplicationRecord
     Notifications.resolve("agent_credential.needs_login", subject: self, resolution: "reconnected")
   end
 
-  # The default is per membership, so a credential can only ever become the
-  # default for the company it belongs to. It is the member's choice: connecting
-  # another runtime must not move the unpinned steps of their runs onto it.
-  def set_as_membership_default
-    m = membership
-    return if m.nil? || m.default_agent_credential_id.present?
-
-    m.update!(default_agent_credential: self)
-  end
-
-  def reassign_membership_default
-    m = membership
-    return unless m && m.default_agent_credential_id == id
-
-    fallback = AgentCredential.where(user_id: user_id, company_id: company_id)
-                              .where.not(id: id)
-                              .order(created_at: :desc)
-                              .first
-    m.update!(default_agent_credential: fallback)
-  end
-
-  def membership
-    @membership ||= CompanyMembership.find_by(user_id: user_id, company_id: company_id)
+  # A runtime joins the end of its member's order the first time it is connected.
+  # One removed and connected again keeps the place it had. One statement, so two
+  # logins finishing together cannot drop each other's runtime.
+  def join_runtime_order
+    CompanyMembership.where(user_id: user_id, company_id: company_id)
+                     .where.not("? = ANY(runtime_order)", agent_type)
+                     .update_all([ "runtime_order = array_append(runtime_order, ?)", agent_type ])
   end
 
   # A credential only makes sense while its owner belongs to that company;
