@@ -102,6 +102,29 @@ describe('Projects/Settings/SettingsPage', () => {
       expect(body).not.toHaveProperty('project.queueOrder');
     });
 
+    it('without a company limit shows what an empty maximum means, and that priority and guarantees do nothing', () => {
+      renderAuthedPage(<SettingsPage />, {
+        props: {
+          project,
+          concurrency: {
+            ...split,
+            companyLimit: null,
+            available: null,
+            effectiveLimit: null,
+            defaultCap: 4,
+            guaranteedSessions: 20,
+          },
+        },
+      });
+
+      const card = screen.getByRole('region', { name: 'How this project gets workers' });
+      expect(within(card).getByText('4')).toBeInTheDocument();
+      expect(within(card).queryByText('All of the company’s workers')).not.toBeInTheDocument();
+      expect(
+        within(card).getByText(/no worker limit, so priority and guaranteed workers have no effect/),
+      ).toBeInTheDocument();
+    });
+
     it('UC-4.12: a writer sets the order the project’s sessions get its workers in', async () => {
       renderAuthedPage(<SettingsPage />, {
         props: {

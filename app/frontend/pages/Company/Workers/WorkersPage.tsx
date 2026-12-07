@@ -48,6 +48,8 @@ interface Props {
   running: SessionRow[];
   /** What the company may run; null when it has no limit. */
   workers: number | null;
+  /** What a project with no Max at once of its own runs at most. */
+  defaultMax: number;
   projects: ProjectWorkers[];
   /** Every project's guarantee added up. */
   guaranteed: number;
@@ -297,6 +299,7 @@ const WorkersPage = () => {
     waiting,
     running,
     workers,
+    defaultMax,
     projects,
     guaranteed,
     guaranteesPaused,
@@ -333,7 +336,7 @@ const WorkersPage = () => {
         subtitle={
           workers != null
             ? `Your company runs ${plural(workers, 'worker', 'workers')}. Each runs one session at a time, and projects share them as set below.`
-            : 'Each worker runs one session at a time, and projects share them as set below.'
+            : 'Your company has no worker limit. Each worker runs one session at a time, and each project runs as many as its Max at once allows.'
         }
         actions={changeWorkers}
       />
@@ -346,6 +349,7 @@ const WorkersPage = () => {
           key={JSON.stringify(projects)}
           projects={projects}
           workers={workers}
+          defaultMax={defaultMax}
           guaranteed={guaranteed}
           guaranteesPaused={guaranteesPaused}
           canManage={canManage}
