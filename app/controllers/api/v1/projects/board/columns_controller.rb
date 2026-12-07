@@ -61,11 +61,9 @@ module Api
 
           # The column's budget field edits the default budget of its workflow.
           def apply_budget(column)
-            workflow = column.column_workflow_binding&.workflow
-            limits = params.require(:board_column).require(:budget).permit(*TaskBudgets::MEASURES).to_h
-            raise TaskBudgets::Invalid, "A budget needs a workflow bound to the column" if workflow.nil? && limits.values.any?
-
-            TaskBudgets::Defaults.replace!(project: current_project, workflow: workflow, limits: limits) if workflow
+            TaskBudgets::Defaults.replace_for_column!(
+              project: current_project, column: column, limits: params.require(:board_column)[:budget]
+            )
           end
 
           def column_params

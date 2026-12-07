@@ -13,13 +13,17 @@ module TaskBudgets
       raise Invalid, "Unknown measure: #{measure}" unless MEASURES.include?(measure)
       raise Invalid, "Unknown mode: #{mode}" unless MODES.include?(mode.to_s)
 
-      row = task.task_budgets.find_or_initialize_by(workflow_id: workflow_id)
-      case mode.to_s
-      when "limit" then set_limit(row, measure, limit_value)
-      when "unlimited" then set_unlimited(task, row, measure)
-      else clear(row, measure)
+      row = TaskLock.synchronize(task) do
+        found = task.task_budgets.find_or_initialize_by(workflow_id: workflow_id)
+        case mode.to_s
+        when "limit" then set_limit(found, measure, limit_value)
+        when "unlimited" then set_unlimited(task, found, measure)
+        else clear(found, measure)
+        end
+        found.save! if found.persisted? || found.any_limit? || MEASURES.any? { |m| found.unlimited?(m) }
+        found
       end
-      row.save! if row.persisted? || row.any_limit? || MEASURES.any? { |m| row.unlimited?(m) }
+      task.touch
       row
     rescue ActiveRecord::RecordInvalid => e
       raise Invalid, e.record.errors.full_messages.to_sentence

@@ -16,9 +16,21 @@ module TaskBudgets
       else
         row.destroy! if row.persisted?
       end
+      BoardRefresh.request(project.board)
       row
     rescue ActiveRecord::RecordInvalid => e
       raise Invalid, e.record.errors.full_messages.to_sentence
+    end
+
+    # A column's budget field edits the default budget of the workflow bound to the column.
+    # `limits` is the raw request value, so a nested or array value is refused, not dropped.
+    # A column without a workflow has no budget to hold.
+    def replace_for_column!(project:, column:, limits:)
+      workflow = column.column_workflow_binding&.workflow
+      strict = Limits.strict!(limits)
+      return replace!(project: project, workflow: workflow, limits: strict) if workflow
+
+      raise Invalid, "A budget needs a workflow bound to the column" if strict.values.any?
     end
 
     # The default row of `workflow` (nil = whole task), or nil.

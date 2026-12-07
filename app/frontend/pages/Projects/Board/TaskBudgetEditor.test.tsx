@@ -20,7 +20,7 @@ const entry = (over = {}) => ({
 });
 
 const render = () =>
-  renderPage(<TaskBudgetEditor projectId={1} taskId={2} columns={[buildBoardColumn()]} />, {
+  renderPage(<TaskBudgetEditor projectId={1} taskId={2} columns={[buildBoardColumn()]} canExecute />, {
     props: { features: { taskBudgets: true } },
   });
 
@@ -68,8 +68,78 @@ describe('TaskBudgetEditor', () => {
   });
 
   it('renders nothing and asks for nothing with the flag off', () => {
-    renderPage(<TaskBudgetEditor projectId={1} taskId={2} columns={[]} />);
+    renderPage(<TaskBudgetEditor projectId={1} taskId={2} columns={[]} canExecute />);
 
     expect(screen.queryByTestId('task-budget-editor')).not.toBeInTheDocument();
+  });
+
+  it('shows amounts but no controls to a read-only viewer', async () => {
+    answerFetch({ 'GET /api/v1/projects/1/tasks/2/budget': { entries: [entry()] } });
+    renderPage(<TaskBudgetEditor projectId={1} taskId={2} columns={[buildBoardColumn()]} canExecute={false} />, {
+      props: { features: { taskBudgets: true } },
+    });
+
+    expect(await screen.findByText('Total time: 10 min of 60 min')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('refuses an invalid limit with a message and sends nothing', async () => {
+    const calls: unknown[] = [];
+    answerFetch({
+      'GET /api/v1/projects/1/tasks/2/budget': { entries: [entry()] },
+      'PATCH /api/v1/projects/1/tasks/2/budget': (init?: RequestInit) => {
+        calls.push(init?.body);
+        return { entries: [entry()] };
+      },
+    });
+    render();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Total time' }));
+    const input = screen.getByRole('textbox', { name: /New Time \(minutes\)/ });
+    for (const text of ['0', '-3', 'abc', '0.001']) {
+      await userEvent.clear(input);
+      await userEvent.type(input, text);
+      await userEvent.click(screen.getByRole('button', { name: 'Save limit' }));
+      expect(await screen.findByText(/Enter a number|greater than zero|finer than a second/)).toBeInTheDocument();
+    }
+    await userEvent.clear(input);
+    await userEvent.click(screen.getByRole('button', { name: 'Save limit' }));
+    expect(await screen.findByText('Enter a limit')).toBeInTheDocument();
+
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a limit finer than a second when adding one', async () => {
+    const calls: unknown[] = [];
+    answerFetch({
+      'GET /api/v1/projects/1/tasks/2/budget': { entries: [] },
+      'PATCH /api/v1/projects/1/tasks/2/budget': (init?: RequestInit) => {
+        calls.push(init?.body);
+        return { entries: [] };
+      },
+    });
+    render();
+
+    await screen.findByText('No limits on this task.');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Limit' }), '0.001');
+    await userEvent.click(screen.getByRole('button', { name: 'Add limit' }));
+
+    expect(calls).toEqual([]);
+    expect(screen.getByText(/Enter a number|finer than|greater than zero/)).toBeInTheDocument();
+  });
+
+  it('does not carry one task into the next when the next one fails to load', async () => {
+    answerFetch({
+      'GET /api/v1/projects/1/tasks/2/budget': { entries: [entry()] },
+      'GET /api/v1/projects/1/tasks/3/budget': new Response('{}', { status: 500 }),
+    });
+    const view = render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Total time' }));
+
+    view.rerender(<TaskBudgetEditor projectId={1} taskId={3} columns={[buildBoardColumn()]} canExecute />);
+
+    await waitFor(() => expect(screen.queryByText('Total time: 10 min of 60 min')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Save limit' })).not.toBeInTheDocument();
   });
 });

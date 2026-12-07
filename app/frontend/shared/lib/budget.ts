@@ -22,12 +22,44 @@ export function limitToInput(measure: BudgetMeasure, value: number | null | unde
   return value == null ? '' : String(value / FACTOR[measure]);
 }
 
-// An empty or invalid entry means no limit.
+export type LimitParse = { ok: true; limit: number | null } | { ok: false; error: string };
+
+const PLAIN_NUMBER = /^\d+(\.\d+)?$/;
+const PRECISION_ERROR: Record<BudgetMeasure, string> = {
+  time: 'Time can not be finer than a second',
+  cost: 'Cost can not be finer than a cent',
+  tokens: 'Enter a whole number of tokens',
+  runs: 'Enter a whole number of runs',
+};
+
+// A blank entry clears the limit. Anything else must be a positive number the server can
+// store: it is refused here, never turned into no limit or rounded to another value.
+export function parseLimit(measure: BudgetMeasure, text: string): LimitParse {
+  const trimmed = text.trim();
+  if (!trimmed) return { ok: true, limit: null };
+  if (!PLAIN_NUMBER.test(trimmed)) return { ok: false, error: 'Enter a number greater than zero, or leave it empty' };
+  const scaled = Number(trimmed) * FACTOR[measure];
+  if (!(scaled > 0)) return { ok: false, error: 'The limit must be greater than zero, or empty for no limit' };
+  const value = Math.round(scaled);
+  if (Math.abs(scaled - value) > 1e-6) return { ok: false, error: PRECISION_ERROR[measure] };
+  if (!Number.isSafeInteger(value)) return { ok: false, error: 'That limit is too large' };
+  return { ok: true, limit: value };
+}
+
+// The limit of an entry that was checked with parseLimit; null for blank and for invalid text.
 export function inputToLimit(measure: BudgetMeasure, text: string): number | null {
-  const number = Number(text.trim());
-  if (!text.trim() || !Number.isFinite(number) || number <= 0) return null;
-  const value = Math.round(number * FACTOR[measure]);
-  return value > 0 ? value : null;
+  const parsed = parseLimit(measure, text);
+  return parsed.ok ? parsed.limit : null;
+}
+
+// The error text of every invalid entry, by measure.
+export function budgetInputErrors(inputs: BudgetInputs): Partial<Record<BudgetMeasure, string>> {
+  const errors: Partial<Record<BudgetMeasure, string>> = {};
+  BUDGET_MEASURES.forEach((measure) => {
+    const parsed = parseLimit(measure, inputs[measure]);
+    if (!parsed.ok) errors[measure] = parsed.error;
+  });
+  return errors;
 }
 
 export function limitsToInputs(limits: BudgetLimits | null | undefined): BudgetInputs {

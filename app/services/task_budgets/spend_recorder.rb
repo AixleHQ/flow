@@ -11,12 +11,13 @@ module TaskBudgets
 
     # Writes the whole-task row and the row of `workflow_id`; their limits stay as they are.
     def record!(task, workflow_id:)
-      TaskBudget.transaction do
-        lock!(task)
+      TaskLock.synchronize(task) do
         per_workflow = WorkflowRun.budget_spend_by_workflow(task).to_h { |row| [ row.workflow_id, amounts(row) ] }
         upsert(task, nil, sum(per_workflow.values), :index_task_budgets_whole_task)
         upsert(task, workflow_id, per_workflow.fetch(workflow_id, ZERO), :index_task_budgets_per_workflow) if workflow_id
       end
+      # `upsert_all` skips callbacks: ask for the refresh the card needs once the spend is committed.
+      task.touch
     end
 
     def amounts(row)
@@ -33,12 +34,5 @@ module TaskBudgets
       TaskBudget.upsert_all([ attributes ], unique_by: index, update_only: MEASURES.map { |measure| :"#{measure}_spend" })
     end
     private_class_method :upsert
-
-    def lock!(task)
-      TaskBudget.connection.execute(
-        TaskBudget.sanitize_sql_array([ "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", "task_budget_spend:#{task.id}" ])
-      )
-    end
-    private_class_method :lock!
   end
 end

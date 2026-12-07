@@ -36,7 +36,7 @@ import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { inputsToLimits, limitsToInputs, type BudgetLimits } from 'shared/lib/budget';
+import { budgetInputErrors, inputsToLimits, limitsToInputs, type BudgetLimits } from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
@@ -175,8 +175,19 @@ const SettingsPage = () => {
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
       taskBudgets: limitsToInputs(taskBudgets),
     },
-    validate: zodResolver(schema),
+    validate: (values) => ({
+      ...zodResolver(schema)(values),
+      ...(budgetsEnabled
+        ? Object.fromEntries(
+            Object.entries(budgetInputErrors(values.taskBudgets)).map(([measure, error]) => [
+              `taskBudgets.${measure}`,
+              error,
+            ]),
+          )
+        : {}),
+    }),
   });
+  const [saveTried, setSaveTried] = useState(false);
 
   const [saved, setSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -294,7 +305,7 @@ const SettingsPage = () => {
               General
             </div>
 
-            <form onSubmit={form.onSubmit(handleSubmit)}>
+            <form onSubmit={form.onSubmit(handleSubmit, () => setSaveTried(true))}>
               <Stack gap="md">
                 <TextInput
                   label="Project Name"
@@ -420,6 +431,7 @@ const SettingsPage = () => {
                     </Text>
                     <BudgetLimitFields
                       values={form.values.taskBudgets}
+                      submitted={saveTried}
                       onChange={(measure, value) => form.setFieldValue(`taskBudgets.${measure}`, value)}
                     />
                     {pageErrors?.taskBudgets && (

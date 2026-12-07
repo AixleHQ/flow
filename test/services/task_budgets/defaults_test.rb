@@ -30,4 +30,28 @@ class TaskBudgets::DefaultsTest < ActiveSupport::TestCase
       TaskBudgets::Defaults.replace!(project: @project, workflow: nil, limits: { time: -5, cost: nil, tokens: nil, runs: nil })
     end
   end
+
+  test "a column's budget is written to the default of its workflow, and refused without one" do
+    column = @task.board_column
+    limits = { time: 60, cost: nil, tokens: nil, runs: nil }
+
+    assert_raises(TaskBudgets::Invalid) { TaskBudgets::Defaults.replace_for_column!(project: @project, column: column, limits: limits) }
+
+    ColumnWorkflowBinding.create!(board_column: column, workflow: @workflow, trigger_mode: :manual, cooldown_seconds: 0)
+    TaskBudgets::Defaults.replace_for_column!(project: @project, column: column, limits: limits)
+
+    assert_equal 60, TaskBudgets::Defaults.for_workflow(project: @project, workflow: @workflow).time_budget
+  end
+
+  test "a column's budget refuses a nested value" do
+    assert_raises(TaskBudgets::Invalid) do
+      TaskBudgets::Defaults.replace_for_column!(project: @project, column: @task.board_column, limits: { time: { a: 1 } })
+    end
+  end
+
+  test "writing a default asks the board to refresh" do
+    BoardRefresh.expects(:request).with(@project.board).at_least_once
+
+    TaskBudgets::Defaults.replace!(project: @project, workflow: nil, limits: { time: 600, cost: nil, tokens: nil, runs: nil })
+  end
 end

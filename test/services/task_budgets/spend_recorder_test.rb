@@ -80,4 +80,10 @@ class TaskBudgets::SpendRecorderTest < ActiveSupport::TestCase
 
     assert_equal 70, @task.task_budgets.find_by!(workflow_id: nil).cost_spend
   end
+
+  test "asks for a refresh of the task once the spend is written" do
+    @task.expects(:touch)
+
+    TaskBudgets::SpendRecorder.record!(@task, workflow_id: @workflow.id)
+  end
 end

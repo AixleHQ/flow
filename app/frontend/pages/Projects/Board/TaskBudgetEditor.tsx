@@ -1,17 +1,11 @@
-import { ActionIcon, Badge, Box, Button, Group, NumberInput, Select, Stack, Text, Tooltip } from '@mantine/core';
+import { ActionIcon, Badge, Box, Button, Group, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { IconCheck, IconPencil, IconX } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type TaskBudgetEntry from 'types/generated/TaskBudgetEntry';
 
 import { apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
-import {
-  BUDGET_INPUT_LABELS,
-  BUDGET_MEASURES,
-  inputToLimit,
-  limitToInput,
-  type BudgetMeasure,
-} from 'shared/lib/budget';
+import { BUDGET_INPUT_LABELS, BUDGET_MEASURES, limitToInput, parseLimit, type BudgetMeasure } from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { apiV1ProjectTaskBudgetPath } from 'shared/routes';
 
@@ -33,17 +27,21 @@ type Change = {
 
 // The task's budget entries: the project's inherited limits, overrides, "no limit for this task",
 // and limits of the task's own (docs/design/task-budgets.md §5).
-export function TaskBudgetEditor({
-  projectId,
-  taskId,
-  columns,
-  refreshKey,
-}: {
+type EditorProps = {
   projectId: number;
   taskId: number;
   columns: Column[];
+  canExecute: boolean;
   refreshKey?: string;
-}) {
+};
+
+// Keyed on the task, so the entries, the open edit and the typed values of one task never
+// carry over to the next one, nor does a load that is still on its way.
+export function TaskBudgetEditor(props: EditorProps) {
+  return <TaskBudgetEditorBody key={props.taskId} {...props} />;
+}
+
+function TaskBudgetEditorBody({ projectId, taskId, columns, canExecute, refreshKey }: EditorProps) {
   const enabled = useFeatureFlag('taskBudgets');
   const [entries, setEntries] = useState<TaskBudgetEntry[] | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -51,6 +49,8 @@ export function TaskBudgetEditor({
   const [newScope, setNewScope] = useState<string>('whole');
   const [newMeasure, setNewMeasure] = useState<BudgetMeasure>('time');
   const [newValue, setNewValue] = useState('');
+  const [draftTouched, setDraftTouched] = useState(false);
+  const [newTouched, setNewTouched] = useState(false);
 
   const workflows = useMemo(() => {
     const seen = new Map<number, string>();
@@ -98,21 +98,35 @@ export function TaskBudgetEditor({
 
   const keyOf = (e: TaskBudgetEntry) => `${e.workflowId ?? 'whole'}:${e.measure}`;
 
+  // A blank entry is not a limit to save: "No limit" and "Inherit" are the ways to clear one.
+  const limitError = (measure: BudgetMeasure, text: string) => {
+    const parsed = parseLimit(measure, text);
+    if (!parsed.ok) return parsed.error;
+    return parsed.limit == null ? 'Enter a limit' : undefined;
+  };
+
   const saveEdit = (e: TaskBudgetEntry) => {
-    const value = inputToLimit(e.measure, draft);
-    if (value != null) void send({ workflowId: e.workflowId, measure: e.measure, mode: 'limit', limitValue: value });
+    setDraftTouched(true);
+    const parsed = parseLimit(e.measure, draft);
+    if (!parsed.ok || parsed.limit == null) return;
+    void send({ workflowId: e.workflowId, measure: e.measure, mode: 'limit', limitValue: parsed.limit });
   };
 
   const addEntry = async () => {
-    const value = inputToLimit(newMeasure, newValue);
-    if (value == null) return;
+    setNewTouched(true);
+    const parsed = parseLimit(newMeasure, newValue);
+    if (!parsed.ok || parsed.limit == null) return;
+    const value = parsed.limit;
     const ok = await send({
       workflowId: newScope === 'whole' ? null : Number(newScope),
       measure: newMeasure,
       mode: 'limit',
       limitValue: value,
     });
-    if (ok) setNewValue('');
+    if (ok) {
+      setNewValue('');
+      setNewTouched(false);
+    }
   };
 
   return (
@@ -136,15 +150,17 @@ export function TaskBudgetEditor({
                 {SOURCE_LABELS[e.source]}
               </Badge>
             </Box>
-            {editing === keyOf(e) ? (
+            {!canExecute ? null : editing === keyOf(e) ? (
               <Group gap={4} wrap="nowrap">
-                <NumberInput
+                <TextInput
                   size="xs"
-                  w={90}
-                  min={0}
+                  w={110}
+                  inputMode="decimal"
                   aria-label={`New ${BUDGET_INPUT_LABELS[e.measure]} for ${e.label}`}
                   value={draft}
-                  onChange={(v) => setDraft(v === '' ? '' : String(v))}
+                  error={draftTouched ? limitError(e.measure, draft) : undefined}
+                  onChange={(event) => setDraft(event.currentTarget.value)}
+                  onBlur={() => setDraftTouched(true)}
                 />
                 <ActionIcon size="sm" aria-label="Save limit" onClick={() => saveEdit(e)}>
                   <IconCheck size={14} />
@@ -163,6 +179,7 @@ export function TaskBudgetEditor({
                       aria-label={`Edit ${e.label}`}
                       onClick={() => {
                         setEditing(keyOf(e));
+                        setDraftTouched(false);
                         setDraft(limitToInput(e.measure, e.limit));
                       }}
                     >
@@ -202,37 +219,41 @@ export function TaskBudgetEditor({
             )}
           </Group>
         ))}
-        <Group gap="xs" align="flex-end" wrap="wrap">
-          <Select
-            size="xs"
-            w={130}
-            label="Applies to"
-            allowDeselect={false}
-            data={[{ value: 'whole', label: 'Whole task' }, ...workflows]}
-            value={newScope}
-            onChange={(v) => setNewScope(v ?? 'whole')}
-          />
-          <Select
-            size="xs"
-            w={130}
-            label="Measure"
-            allowDeselect={false}
-            data={BUDGET_MEASURES.map((m) => ({ value: m, label: BUDGET_INPUT_LABELS[m] }))}
-            value={newMeasure}
-            onChange={(v) => setNewMeasure((v as BudgetMeasure) ?? 'time')}
-          />
-          <NumberInput
-            size="xs"
-            w={90}
-            min={0}
-            label="Limit"
-            value={newValue}
-            onChange={(v) => setNewValue(v === '' ? '' : String(v))}
-          />
-          <Button size="xs" variant="light" onClick={addEntry} disabled={inputToLimit(newMeasure, newValue) == null}>
-            Add limit
-          </Button>
-        </Group>
+        {canExecute && (
+          <Group gap="xs" align="flex-end" wrap="wrap">
+            <Select
+              size="xs"
+              w={130}
+              label="Applies to"
+              allowDeselect={false}
+              data={[{ value: 'whole', label: 'Whole task' }, ...workflows]}
+              value={newScope}
+              onChange={(v) => setNewScope(v ?? 'whole')}
+            />
+            <Select
+              size="xs"
+              w={130}
+              label="Measure"
+              allowDeselect={false}
+              data={BUDGET_MEASURES.map((m) => ({ value: m, label: BUDGET_INPUT_LABELS[m] }))}
+              value={newMeasure}
+              onChange={(v) => setNewMeasure((v as BudgetMeasure) ?? 'time')}
+            />
+            <TextInput
+              size="xs"
+              w={110}
+              inputMode="decimal"
+              label="Limit"
+              value={newValue}
+              error={newTouched ? limitError(newMeasure, newValue) : undefined}
+              onChange={(event) => setNewValue(event.currentTarget.value)}
+              onBlur={() => newValue.trim() !== '' && setNewTouched(true)}
+            />
+            <Button size="xs" variant="light" onClick={addEntry}>
+              Add limit
+            </Button>
+          </Group>
+        )}
       </Stack>
     </Box>
   );
