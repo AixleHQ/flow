@@ -256,8 +256,7 @@ class SessionConfigResolver
 
     step&.required_agent_runtime.presence ||
       workflow_run&.agent_runtime.presence ||
-      membership&.default_agent_runtime ||
-      credentials.order(created_at: :desc).first&.agent_type ||
+      Agents::RuntimeOrder.pick(credentials.to_a, membership&.runtime_order || [])&.agent_type ||
       "claude_code"
   end
 
@@ -390,8 +389,7 @@ class SessionConfigResolver
     return "session_direct" if standalone_session?
     return "step_required" if step&.required_agent_runtime.present?
     return "run_override" if workflow_run&.agent_runtime.present?
-    return "membership_default" if membership&.default_agent_credential.present?
-    return "latest_credential" if credentials.exists?
+    return "runtime_order" if credentials.exists?
 
     "fallback"
   end

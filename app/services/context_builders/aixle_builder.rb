@@ -151,8 +151,9 @@ module ContextBuilders
           tagged board comment is the clearest hand-off.
         - `preferred_model` and `required_agent_runtime`
           (#{Step::SUPPORTED_AGENT_RUNTIMES.join(', ')}) pin a step when it needs a
-          particular model or runtime. The project snapshot lists the runtimes this
-          user can actually run.
+          particular model or runtime. Without a pin, a step runs on the first runtime
+          in the run owner's order that can start. The project snapshot lists the
+          runtimes this user can actually run, in that order.
         - `reasoning_effort` sets how hard the step's CLI thinks (`low`, `medium`,
           `high`, …). Leave it unset for the CLI's default. A level needs both
           `required_agent_runtime` and `preferred_model` set explicitly: without

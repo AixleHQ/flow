@@ -19,7 +19,7 @@ class BuilderProjectSnapshot
     [
       "## Project: #{@project.name} (id #{@project.id})",
       @project.description.presence,
-      block("Agent runtimes you can run", runtimes),
+      block("Agent runtimes you can run, in the order a step that pins none tries them", runtimes),
       block("Integrations", integrations, empty: "none connected — steps get no GitHub/GitLab/Bitbucket/Slack/Azure DevOps access"),
       block("Board columns", board_columns, empty: "no board yet — `setup_board` creates one"),
       block("Workflows", workflows, empty: "none yet"),
@@ -47,7 +47,7 @@ class BuilderProjectSnapshot
     return [] unless membership
 
     default = membership.default_agent_runtime
-    membership.configured_agents.uniq.map { |r| "- #{r}#{' (default)' if r == default}" }
+    membership.configured_agents.uniq.map { |r| "- #{r}#{' (starts the next step that pins none)' if r == default}" }
   end
 
   def integrations

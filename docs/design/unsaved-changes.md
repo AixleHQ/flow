@@ -104,7 +104,7 @@ back/forward, reload and tab close.
 | Company access — new SSO connection (`Company/Settings/AccessPage`) | Add connection | nothing | leave asked |
 | Company access — switches | on change | — | not asked (saves itself) |
 | Profile (`Profile/Show`) — name, language, sharing | Save button | nothing | leave asked, with Save |
-| Profile — default runtime, model | on change | — | not asked (saves itself) |
+| Profile — runtime order, model | on change | — | not asked (saves itself) |
 | Profile password (`Profile/PasswordSection`) | Save password | nothing | close and leave asked |
 | Profile MCP tools (`Profile/Mcp`) | Save tools | nothing | leave asked, with Save |
 | Profile security — TOTP code (`Profile/Security`) | Confirm | nothing | not asked (one-time code) |

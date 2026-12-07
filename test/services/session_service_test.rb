@@ -472,6 +472,32 @@ class SessionServiceTest < ActiveSupport::TestCase
     assert_equal 0, TerminalSession.count
   end
 
+  test "a step that pins no runtime starts on the next runtime in its owner's order when the first is on hold" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
+                              quota_exhausted_until: 1.hour.from_now)
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+    workflow = create(:workflow, scope: @project)
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: nil)
+    step_run = create(:step_run, workflow_run: run, step: create(:step, workflow: workflow))
+
+    assert_equal "cursor_cli", SessionService.build_for_workflow_step(step_run: step_run).agent_type
+  end
+
+  test "a pinned step, or a run started on a chosen runtime, launches on that runtime and never on the next one" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
+                              quota_exhausted_until: 1.hour.from_now)
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+    workflow = create(:workflow, scope: @project)
+    pinned_run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: "cursor_cli")
+    pinned = create(:step_run, workflow_run: pinned_run,
+                               step: create(:step, workflow: workflow, required_agent_runtime: "claude_code"))
+    picked_run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: "claude_code")
+    picked = create(:step_run, workflow_run: picked_run, step: create(:step, workflow: workflow))
+
+    assert_equal "claude_code", SessionService.build_for_workflow_step(step_run: pinned).agent_type
+    assert_equal "claude_code", SessionService.build_for_workflow_step(step_run: picked).agent_type
+  end
+
   test "create_and_start launches when the OAuth MCP server is connected for the user" do
     create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
     mock_temporal_start

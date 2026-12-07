@@ -70,6 +70,37 @@ class Web::ProfileControllerTest < ActionDispatch::IntegrationTest
     assert_equal "en", other_membership.reload.preferred_agent_language
   end
 
+  test "update saves the runtime order, keeping a disconnected runtime's place behind the connected ones" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+    membership = @user.company_memberships.find_by!(company: @company)
+    membership.update!(runtime_order: %w[claude_code kiro_cli cursor_cli])
+
+    patch profile_path, params: { profile: { runtime_order: %w[cursor_cli claude_code] } }
+
+    assert_response :redirect
+    assert_equal %w[cursor_cli claude_code kiro_cli], membership.reload.runtime_order
+  end
+
+  test "update refuses an order that names an unknown runtime" do
+    patch profile_path, params: { profile: { runtime_order: %w[claude_code made_up] } }
+
+    assert_empty @user.company_memberships.find_by!(company: @company).runtime_order
+  end
+
+  # A Profile page loaded before runtime order shipped (docs/design/runtime-order.md,
+  # "Rollout"). Remove with the shim in the release after it.
+  test "a default credential picked on an older page moves its runtime to the front" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    cursor = create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+
+    patch profile_path, params: { profile: { default_agent_credential_id: cursor.id } }
+
+    assert_equal %w[cursor_cli claude_code], @user.company_memberships.find_by!(company: @company).runtime_order
+    get profile_path
+    assert_equal cursor.id, inertia.props.dig(:profile, :defaultAgentCredentialId)
+  end
+
   # The usage panel reads Anthropic over HTTP. Deferring it is the contract that
   # keeps a slow or throttled vendor off the profile page's critical path.
   test "show defers the usage limits prop rather than blocking the render on the vendor" do

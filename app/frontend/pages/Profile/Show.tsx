@@ -1,5 +1,6 @@
 import { Deferred, Head, router, useForm } from '@inertiajs/react';
 import {
+  ActionIcon,
   Alert,
   Badge,
   Box,
@@ -24,7 +25,15 @@ import { useDisclosure } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { type Subscription } from '@rails/actioncable';
-import { IconCheck, IconDoorExit, IconLock, IconRefresh, IconTrash } from '@tabler/icons-react';
+import {
+  IconCheck,
+  IconChevronDown,
+  IconChevronUp,
+  IconDoorExit,
+  IconLock,
+  IconRefresh,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 
@@ -166,47 +175,29 @@ interface ProfileTeam {
   projectName: string;
 }
 
-function DefaultAgentSelector({ profile }: { profile: CurrentUser }) {
-  const credentials = profile.agentCredentials ?? [];
-  const [saving, setSaving] = useState(false);
-
-  const handleChange = (val: string | null) => {
-    const id = val ? Number(val) : null;
-    setSaving(true);
-    router.patch(
-      '/profile',
-      { profile: { defaultAgentCredentialId: id } },
-      {
-        preserveScroll: true,
-        onFinish: () => setSaving(false),
-      },
-    );
-  };
-
-  if (credentials.length === 0) {
+function RuntimeTurn({ credential, next }: { credential: AgentCredential; next: boolean }) {
+  if (next) {
     return (
-      <Text size="sm" c="dimmed">
-        No agent credentials configured. Authenticate an agent under Agent Runtimes to run workflows.
+      <Text size="xs" c="var(--app-primary)" mt={4}>
+        Starts your next step that pins no runtime
       </Text>
     );
   }
-
-  return (
-    <Box>
-      <Text size="sm" fw={500} mb={6}>
-        Default Runtime
+  if (credential.quotaExhaustedUntil) {
+    return (
+      <Text size="xs" c="var(--app-warning-fg)" mt={4}>
+        Passed over until {formatDateTimeShort(credential.quotaExhaustedUntil)}: quota used up
       </Text>
-      <Select
-        value={profile.defaultAgentCredentialId?.toString() ?? ''}
-        onChange={handleChange}
-        disabled={saving || credentials.length <= 1}
-        data={credentials.map((c: AgentCredential) => ({
-          value: c.id.toString(),
-          label: getAgentInfo(c.agentType).name,
-        }))}
-      />
-    </Box>
-  );
+    );
+  }
+  if (credential.launchable === false) {
+    return (
+      <Text size="xs" c="var(--app-danger-fg)" mt={4}>
+        Passed over: sign in again to use it
+      </Text>
+    );
+  }
+  return null;
 }
 
 function CredentialModelRow({ credential, models }: { credential: AgentCredential; models: AgentModel[] }) {
@@ -307,6 +298,7 @@ function DefaultModelSelector({ profile, agentModels }: { profile: CurrentUser; 
 }
 
 function AgentDefaultsSection({ profile, agentModels }: { profile: CurrentUser; agentModels: AgentModelsEntry[] }) {
+  const hasCredentials = (profile.agentCredentials ?? []).length > 0;
   return (
     <Card p={24}>
       <Title order={4} mb={4}>
@@ -315,10 +307,13 @@ function AgentDefaultsSection({ profile, agentModels }: { profile: CurrentUser; 
       <Text fz={14} c="dimmed" mb="md">
         Used when starting new sessions and as a fallback for workflow execution.
       </Text>
-      <Stack gap={20}>
-        <DefaultAgentSelector profile={profile} />
+      {hasCredentials ? (
         <DefaultModelSelector profile={profile} agentModels={agentModels} />
-      </Stack>
+      ) : (
+        <Text size="sm" c="dimmed">
+          No agent credentials configured. Authenticate an agent under Agent Runtimes to run workflows.
+        </Text>
+      )}
     </Card>
   );
 }
@@ -964,11 +959,22 @@ function AgentAuthModal({
 }
 
 function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
-  const configuredAgents = profile.configuredAgents ?? [];
-  const credentialsMap = (profile.agentCredentials ?? []).reduce<Record<string, AgentCredential>>((acc, c) => {
-    acc[c.agentType] = c;
-    return acc;
-  }, {});
+  // In the member's runtime order: the server sorts them.
+  const credentials = profile.agentCredentials ?? [];
+  const connectedTypes = new Set<string>(credentials.map((c) => c.agentType));
+  const notConnected = AVAILABLE_AGENTS.filter((agent) => !connectedTypes.has(agent.type));
+  const [reordering, setReordering] = useState(false);
+
+  const move = (index: number, offset: -1 | 1) => {
+    const order = credentials.map((c) => c.agentType);
+    [order[index], order[index + offset]] = [order[index + offset], order[index]];
+    setReordering(true);
+    router.patch(
+      '/profile',
+      { profile: { runtimeOrder: order } },
+      { preserveScroll: true, onFinish: () => setReordering(false) },
+    );
+  };
 
   const [authAgent, setAuthAgent] = useState<AgentType | null>(null);
   const [authKind, setAuthKind] = useState<AuthKind>('agent');
@@ -1089,6 +1095,145 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
     });
   };
 
+  const renderAgentCard = (agent: (typeof AVAILABLE_AGENTS)[number], credential?: AgentCredential, index = 0) => {
+    const isConfigured = Boolean(credential);
+
+    return (
+      <Card key={agent.type} withBorder mb="sm" styles={{ root: { borderColor: 'var(--app-border-default)' } }}>
+        <Box className={classes.agentCardContent}>
+          {credential && (
+            <Box className={classes.orderControls}>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                aria-label={`Move ${agent.name} up`}
+                disabled={reordering || index === 0}
+                onClick={() => move(index, -1)}
+              >
+                <IconChevronUp size={14} />
+              </ActionIcon>
+              <Text size="sm" fw={600}>
+                {index + 1}
+              </Text>
+              <ActionIcon
+                variant="subtle"
+                color="gray"
+                size="sm"
+                aria-label={`Move ${agent.name} down`}
+                disabled={reordering || index === credentials.length - 1}
+                onClick={() => move(index, 1)}
+              >
+                <IconChevronDown size={14} />
+              </ActionIcon>
+            </Box>
+          )}
+          <Box className={classes.colorBar} style={{ backgroundColor: agent.color }} />
+
+          <Box className={classes.agentCardBody}>
+            <Text fw={600}>{agent.name}</Text>
+            <Text size="xs" c="dimmed" lh={1.4}>
+              {agent.description}
+            </Text>
+            {isConfigured && credential && (
+              <Text size="xs" c="dimmed" mt={4}>
+                {credential.signedInAt
+                  ? `Signed in ${formatDateTimeShort(credential.signedInAt)}`
+                  : `Configured ${formatDateMedium(credential.createdAt)}`}
+                {credential.lastUsedAt && ` · Last used ${formatDateMedium(credential.lastUsedAt)}`}
+                {credential.loginExpiresAt && ` · Expires ${formatExpiry(credential.loginExpiresAt)}`}
+              </Text>
+            )}
+            {credential && (
+              <RuntimeTurn credential={credential} next={credential.agentType === profile.defaultAgentRuntime} />
+            )}
+            {/* Why the platform gave up, in the vendor's words. Spelled out rather than
+                      hidden behind a hover: the badge says a sign-in is needed, and this is the
+                      only place that says why — without it "Sign-in required" is a support ticket. */}
+            {isConfigured && credential?.refreshError && (
+              <Text size="xs" c="var(--app-danger-fg)" mt={4}>
+                {credential.refreshError}
+              </Text>
+            )}
+            {/* Billing target lives in the card body, not among the action buttons: it is
+                      a sentence about whether this agent can run, and the one question it has
+                      to answer is "will it work". */}
+            {agent.type === 'claude_code' && hasAwsConnection && (
+              <Group gap={6} mt={6} wrap="wrap">
+                <Text size="xs" c={awsConnected ? 'var(--app-success-fg)' : 'var(--app-danger-fg)'} fw={500}>
+                  {awsConnected ? 'Billing to your AWS' : 'AWS needs reconnecting'}
+                </Text>
+                {awsState?.accountId && (
+                  <Text size="xs" c="dimmed">
+                    · {awsState.accountId}
+                    {awsState.roleName && ` / ${awsState.roleName}`}
+                    {awsState.region && ` · ${awsState.region}`}
+                  </Text>
+                )}
+                {!awsConnected && awsState?.reason && (
+                  <Text size="xs" c="dimmed">
+                    · {awsState.reason.replace(/_/g, ' ')}
+                  </Text>
+                )}
+                <Button
+                  variant="transparent"
+                  size="compact-xs"
+                  px={0}
+                  loading={awsTesting}
+                  onClick={() => void testAwsConnection()}
+                >
+                  Test
+                </Button>
+              </Group>
+            )}
+          </Box>
+
+          <Box className={classes.agentActions}>
+            {isConfigured && credential && (
+              <StatusBadge tone={AGENT_STATUS_BADGE[credential.connectionStatus].tone} size="sm">
+                {AGENT_STATUS_BADGE[credential.connectionStatus].label}
+              </StatusBadge>
+            )}
+            <Button variant={isConfigured ? 'outline' : 'filled'} size="xs" onClick={() => handleAuth(agent.type)}>
+              {isConfigured ? 'Re-authenticate' : 'Authenticate'}
+            </Button>
+            {/* Design login layers a `designOauth` block onto an existing Claude login. It works
+                      on any base (claude.ai, the Claude Platform profile or the Console managed key), so
+                      offer it once any base login exists. */}
+            {isConfigured &&
+              credential &&
+              agent.type === 'claude_code' &&
+              (credential.configKeys.includes('claudeAiOauth') ||
+                credential.configKeys.includes('platformOauth') ||
+                credential.configKeys.includes('primaryApiKey')) && (
+                <Button variant="light" size="xs" onClick={() => handleAuth(agent.type, 'design')}>
+                  {credential.configKeys.includes('designOauth') ? 'Reconnect Design' : 'Connect Design'}
+                </Button>
+              )}
+            {/* No separate "Connect AWS" entry point, and no AWS status here: the user
+                      declares that intent by picking Amazon Bedrock inside Claude Code's own
+                      login wizard, and the billing target is a sentence in the card body
+                      rather than another chip competing with the login actions. */}
+            {isConfigured && credential && (
+              <Tooltip label="Remove credentials">
+                <Button
+                  variant="subtle"
+                  color="red"
+                  size="xs"
+                  px={8}
+                  loading={disconnecting === agent.type}
+                  onClick={() => handleDisconnect(credential)}
+                >
+                  <IconTrash size={14} />
+                </Button>
+              </Tooltip>
+            )}
+          </Box>
+        </Box>
+      </Card>
+    );
+  };
+
   return (
     <>
       <Card p={24}>
@@ -1100,119 +1245,18 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
           usage is billed to it and never shared with your other companies.
         </Text>
 
-        {AVAILABLE_AGENTS.map((agent) => {
-          const isConfigured = configuredAgents.includes(agent.type);
-          const credential = credentialsMap[agent.type];
+        <Text size="sm" c="dimmed" mb="md">
+          A workflow step that pins no runtime starts on the first agent below that can run: one whose login has expired
+          or whose quota is used up is passed over for the next. Move an agent up or down to change the order.
+        </Text>
 
-          return (
-            <Card key={agent.type} withBorder mb="sm" styles={{ root: { borderColor: 'var(--app-border-default)' } }}>
-              <Box className={classes.agentCardContent}>
-                <Box className={classes.colorBar} style={{ backgroundColor: agent.color }} />
+        {credentials.length > 0 && <Text className={classes.groupLabel}>Connected · run order</Text>}
+        {credentials.map((credential, index) =>
+          renderAgentCard(getAgentInfo(credential.agentType as AgentType), credential, index),
+        )}
 
-                <Box className={classes.agentCardBody}>
-                  <Text fw={600}>{agent.name}</Text>
-                  <Text size="xs" c="dimmed" lh={1.4}>
-                    {agent.description}
-                  </Text>
-                  {isConfigured && credential && (
-                    <Text size="xs" c="dimmed" mt={4}>
-                      {credential.signedInAt
-                        ? `Signed in ${formatDateTimeShort(credential.signedInAt)}`
-                        : `Configured ${formatDateMedium(credential.createdAt)}`}
-                      {credential.lastUsedAt && ` · Last used ${formatDateMedium(credential.lastUsedAt)}`}
-                      {credential.loginExpiresAt && ` · Expires ${formatExpiry(credential.loginExpiresAt)}`}
-                    </Text>
-                  )}
-                  {/* Why the platform gave up, in the vendor's words. Spelled out rather than
-                      hidden behind a hover: the badge says a sign-in is needed, and this is the
-                      only place that says why — without it "Sign-in required" is a support ticket. */}
-                  {isConfigured && credential?.refreshError && (
-                    <Text size="xs" c="var(--app-danger-fg)" mt={4}>
-                      {credential.refreshError}
-                    </Text>
-                  )}
-                  {/* Billing target lives in the card body, not among the action buttons: it is
-                      a sentence about whether this agent can run, and the one question it has
-                      to answer is "will it work". */}
-                  {agent.type === 'claude_code' && hasAwsConnection && (
-                    <Group gap={6} mt={6} wrap="wrap">
-                      <Text size="xs" c={awsConnected ? 'var(--app-success-fg)' : 'var(--app-danger-fg)'} fw={500}>
-                        {awsConnected ? 'Billing to your AWS' : 'AWS needs reconnecting'}
-                      </Text>
-                      {awsState?.accountId && (
-                        <Text size="xs" c="dimmed">
-                          · {awsState.accountId}
-                          {awsState.roleName && ` / ${awsState.roleName}`}
-                          {awsState.region && ` · ${awsState.region}`}
-                        </Text>
-                      )}
-                      {!awsConnected && awsState?.reason && (
-                        <Text size="xs" c="dimmed">
-                          · {awsState.reason.replace(/_/g, ' ')}
-                        </Text>
-                      )}
-                      <Button
-                        variant="transparent"
-                        size="compact-xs"
-                        px={0}
-                        loading={awsTesting}
-                        onClick={() => void testAwsConnection()}
-                      >
-                        Test
-                      </Button>
-                    </Group>
-                  )}
-                </Box>
-
-                <Box className={classes.agentActions}>
-                  {isConfigured && credential && (
-                    <StatusBadge tone={AGENT_STATUS_BADGE[credential.connectionStatus].tone} size="sm">
-                      {AGENT_STATUS_BADGE[credential.connectionStatus].label}
-                    </StatusBadge>
-                  )}
-                  <Button
-                    variant={isConfigured ? 'outline' : 'filled'}
-                    size="xs"
-                    onClick={() => handleAuth(agent.type)}
-                  >
-                    {isConfigured ? 'Re-authenticate' : 'Authenticate'}
-                  </Button>
-                  {/* Design login layers a `designOauth` block onto an existing Claude login. It works
-                      on any base (claude.ai, the Claude Platform profile or the Console managed key), so
-                      offer it once any base login exists. */}
-                  {isConfigured &&
-                    credential &&
-                    agent.type === 'claude_code' &&
-                    (credential.configKeys.includes('claudeAiOauth') ||
-                      credential.configKeys.includes('platformOauth') ||
-                      credential.configKeys.includes('primaryApiKey')) && (
-                      <Button variant="light" size="xs" onClick={() => handleAuth(agent.type, 'design')}>
-                        {credential.configKeys.includes('designOauth') ? 'Reconnect Design' : 'Connect Design'}
-                      </Button>
-                    )}
-                  {/* No separate "Connect AWS" entry point, and no AWS status here: the user
-                      declares that intent by picking Amazon Bedrock inside Claude Code's own
-                      login wizard, and the billing target is a sentence in the card body
-                      rather than another chip competing with the login actions. */}
-                  {isConfigured && credential && (
-                    <Tooltip label="Remove credentials">
-                      <Button
-                        variant="subtle"
-                        color="red"
-                        size="xs"
-                        px={8}
-                        loading={disconnecting === agent.type}
-                        onClick={() => handleDisconnect(credential)}
-                      >
-                        <IconTrash size={14} />
-                      </Button>
-                    </Tooltip>
-                  )}
-                </Box>
-              </Box>
-            </Card>
-          );
-        })}
+        {notConnected.length > 0 && <Text className={classes.groupLabel}>Not connected</Text>}
+        {notConnected.map((agent) => renderAgentCard(agent))}
       </Card>
 
       {authAgent && <AgentAuthModal agentType={authAgent} authKind={authKind} opened={opened} onClose={handleClose} />}
