@@ -16,7 +16,7 @@ class Web::LegalControllerTest < ActionDispatch::IntegrationTest
       legal_terms_of_service_path => "Aixle Standard Terms and Conditions",
       legal_terms_of_use_path => "Aixle User Terms of Use",
       legal_subprocessors_path => "Subprocessors",
-      legal_privacy_policy_path => "Privacy Policy"
+      legal_privacy_policy_path => "Aixle Privacy Policy"
     }.each do |path, heading|
       get path
 
@@ -52,9 +52,9 @@ class Web::LegalControllerTest < ActionDispatch::IntegrationTest
     get legal_subprocessors_path
 
     assert_response :success
-    assert_select "table tr", 5
+    assert_select "table tr", 6
     [ "Amazon Web Services, Inc.", "Stripe, Inc.", "Functional Software, Inc. (Sentry)",
-      "Slack Technologies, LLC" ].each do |subprocessor|
+      "Slack Technologies, LLC", "PostHog, Inc." ].each do |subprocessor|
       assert_select "td", subprocessor
     end
     assert_select ".legal-meta", /Last updated #{LegalDocument::SUBPROCESSORS.updated_on.strftime("%B %-d, %Y")}/

@@ -13,6 +13,10 @@
 class LegalDocument
   ACCEPTED_BY = %i[nobody user company].freeze
 
+  # The Privacy Policy promises notice of a material change "through the
+  # Services"; the acceptance screen gives it for this long after a new version.
+  CHANGE_NOTICE_PERIOD = 30.days
+
   attr_reader :key, :title, :version, :accepted_by, :summary
 
   def initialize(key:, title:, version:, accepted_by:, summary:)
@@ -28,29 +32,29 @@ class LegalDocument
     new(
       key: "terms_of_service",
       title: "Terms of Service",
-      version: "2026-10-31",
+      version: "2026-12-07",
       accepted_by: :company,
       summary: "The agreement between Dualboot Partners, LLC and the company that subscribes to Aixle Flow, " \
                "with the Service Level Agreement, Data Processing Addendum and Business Associate Agreement."
     ),
     new(
       key: "terms_of_use",
-      title: "Terms of Use",
-      version: "2026-10-30",
+      title: "Aixle User Terms of Use",
+      version: "2026-12-07",
       accepted_by: :user,
       summary: "The terms every person who signs in to Aixle Flow accepts for their own use of it."
     ),
     new(
       key: "privacy_policy",
       title: "Privacy Policy",
-      version: "2026-11-02",
+      version: "2026-12-07",
       accepted_by: :nobody,
       summary: "What personal information Aixle Flow collects, why, who receives it, and the choices you have."
     ),
     new(
       key: "subprocessors",
       title: "Subprocessors",
-      version: "2026-11-26",
+      version: "2026-12-07",
       accepted_by: :nobody,
       summary: "The service providers that may receive Client personal information from us, " \
                "what each one does and where it processes it (Section 7 of the Data Processing Addendum)."
@@ -92,4 +96,6 @@ class LegalDocument
   end
 
   def updated_on = Date.iso8601(version)
+
+  def recently_updated? = Date.current < updated_on + CHANGE_NOTICE_PERIOD
 end

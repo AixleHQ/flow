@@ -8,7 +8,7 @@ import AcceptPage, { type PendingDocument } from './AcceptPage';
 
 const termsOfUse: PendingDocument = {
   key: 'terms_of_use',
-  title: 'Terms of Use',
+  title: 'Aixle User Terms of Use',
   version: '2026-10-30',
   updatedOn: '2026-10-30',
   acceptedBy: 'user',
@@ -35,7 +35,21 @@ describe('AcceptPage', () => {
     expect(screen.getByRole('checkbox', { name: /I am authorized to bind Acme/ })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Acme has authorized me to use Aixle Flow/ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/legal/terms_of_service');
-    expect(screen.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'Aixle User Terms of Use' })).toHaveAttribute('target', '_blank');
+  });
+
+  it('says when the Privacy Policy was updated while the change is recent', () => {
+    renderPage(<AcceptPage companyName="Acme" documents={[termsOfUse]} privacyPolicyUpdatedOn="2026-12-07" />);
+
+    expect(screen.getByText(/We updated our.*on December 7, 2026/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/legal/privacy_policy');
+  });
+
+  it('only points to the Privacy Policy once the change is no longer recent', () => {
+    renderPage(<AcceptPage companyName="Acme" documents={[termsOfUse]} privacyPolicyUpdatedOn={null} />);
+
+    expect(screen.queryByText(/We updated our/)).not.toBeInTheDocument();
+    expect(screen.getByText(/How we handle your information is described in our/)).toBeInTheDocument();
   });
 
   it('accepts only once every document is ticked, naming the version each one showed', async () => {

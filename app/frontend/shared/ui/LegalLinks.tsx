@@ -8,7 +8,7 @@ import type { SharedProps } from './types';
 const DOCUMENTS = [
   { label: 'Privacy Policy', href: legalPrivacyPolicyPath },
   { label: 'Terms of Service', href: legalTermsOfServicePath },
-  { label: 'Terms of Use', href: legalTermsOfUsePath },
+  { label: 'Aixle User Terms of Use', href: legalTermsOfUsePath },
 ];
 
 /**

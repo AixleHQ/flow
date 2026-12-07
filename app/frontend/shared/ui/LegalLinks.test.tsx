@@ -13,7 +13,10 @@ describe('LegalLinks', () => {
     expect(nav).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/legal/privacy_policy');
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/legal/terms_of_service');
-    expect(screen.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', '/legal/terms_of_use');
+    expect(screen.getByRole('link', { name: 'Aixle User Terms of Use' })).toHaveAttribute(
+      'href',
+      '/legal/terms_of_use',
+    );
   });
 
   // A customer-run installation publishes nothing: the links would lead to a 404.
