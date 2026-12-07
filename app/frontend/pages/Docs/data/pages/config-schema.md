@@ -288,8 +288,8 @@ stored on the integration row, not environment variables.
 Pages that run JavaScript, with a chat answered by a page agent and reviews
 (docs/design/interactive-pages.md). The `pages` service serves them on a registrable
 domain of their own; the app links to it and answers its internal calls. With
-`PAGES_DOMAIN` blank there are no interactive pages, and the company and project
-switches stay off.
+`PAGES_DOMAIN` blank there are no interactive pages, and the projects' switches
+stay off.
 
 | Variable               | Required | Default | Purpose |
 | ---------------------- | -------- | ------- | ------- |

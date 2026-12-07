@@ -6,7 +6,7 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
   include ActiveJob::TestHelper
 
   setup do
-    @company = create(:company, interactive_pages_enabled: true)
+    @company = create(:company)
     @user = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD, name: "Dana Kim")
     @project = create(:project, company: @company, owner: @user, interactive_pages_enabled: true)
     @step = create(:step, workflow: create(:workflow, scope: @project), name: "Draft plan")
@@ -30,14 +30,14 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_not_includes response.body, @page.password
   end
 
-  test "index says why pages are unavailable while the company has them off" do
-    @company.update!(interactive_pages_enabled: false)
+  test "index says why pages are unavailable while the project has them off" do
+    @project.update!(interactive_pages_enabled: false)
 
     get company_project_pages_path(@project)
 
     assert_inertia_props do |props|
       assert_equal false, props[:available] # rubocop:disable Minitest/RefuteFalse
-      assert_match(/off for this company/, props[:unavailableReason])
+      assert_match(/off for this project/, props[:unavailableReason])
     end
   end
 

@@ -8,7 +8,7 @@ module Pages
     include ActiveJob::TestHelper
 
     setup do
-      @company = create(:company, interactive_pages_enabled: true)
+      @company = create(:company)
       @owner = create(:user, company: @company)
       @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
       @step = create(:step, workflow: create(:workflow, scope: @project))
@@ -38,8 +38,8 @@ module Pages
       assert_equal "The page has no owner to run as", refusal
 
       @page.update!(owner: @owner)
-      @company.update!(interactive_pages_enabled: false)
-      assert_match(/off for this company/, refusal)
+      @project.update!(interactive_pages_enabled: false)
+      assert_match(/off for this project/, refusal)
     end
 
     test "only a Claude Code step may answer a page" do

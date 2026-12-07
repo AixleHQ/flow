@@ -513,7 +513,7 @@ const SettingsPage = () => {
               description={
                 project.interactivePagesAvailable
                   ? 'Steps and people can publish pages behind a password, with chat and reviews.'
-                  : 'Turn interactive pages on in the company settings first.'
+                  : 'This installation has no pages domain, so pages stay off.'
               }
               checked={project.interactivePagesEnabled}
               disabled={!project.interactivePagesAvailable && !project.interactivePagesEnabled}

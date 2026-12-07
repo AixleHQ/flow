@@ -9,7 +9,7 @@ module InternalTools
 
     setup do
       @runtime = stub_container_runtime
-      @company = create(:company, interactive_pages_enabled: true)
+      @company = create(:company)
       @owner = create(:user, company: @company, name: "Dana Kim")
       @project = create(:project, company: @company, owner: @owner, interactive_pages_enabled: true)
       board = create(:board, project: @project)
