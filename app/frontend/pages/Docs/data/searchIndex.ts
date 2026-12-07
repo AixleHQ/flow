@@ -109,6 +109,12 @@ export const SEARCH_INDEX: SearchResult[] = [
     desc: 'Teams of project members that cards are assigned to and triggers run as: strategies, who can take a run, quota holds and expired logins, handing a run to the next member, and who manages teams.',
   },
   {
+    slug: 'notifications',
+    title: 'Inbox & notifications',
+    section: 'Using Flow',
+    desc: 'The Inbox: what needs your action, runs and tasks of yours, repeats that collapse, the switch for each kind of notification, muted projects, who can see an item, how long items stay, and list_my_notifications.',
+  },
+  {
     slug: 'signing-in',
     title: 'Signing in & SSO',
     section: 'Using Flow',

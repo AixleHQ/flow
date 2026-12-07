@@ -55,6 +55,8 @@ func run(logger *slog.Logger) error {
 	platform.Observe = func(endpoint, status string, d time.Duration) {
 		metrics.RailsRequestSeconds.WithLabelValues(endpoint, status).Observe(d.Seconds())
 	}
+	gateway := rails.NewGateway(cfg.GatewayURL)
+	gateway.Observe = platform.Observe
 	server := relay.New(relay.Options{
 		Verifier:      ticket.NewVerifier(cfg.TicketKey),
 		Guard:         ticket.RedisGuard{Client: rdb},
@@ -64,6 +66,7 @@ func run(logger *slog.Logger) error {
 		MaxStreams:    cfg.MaxStreams,
 		Window:        cfg.StreamWindow,
 		Rails:         platform,
+		Gateway:       gateway,
 		CheckInterval: cfg.CheckInterval,
 	})
 

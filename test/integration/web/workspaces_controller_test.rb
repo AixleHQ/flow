@@ -160,9 +160,20 @@ class Web::WorkspacesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a link for someone who already belongs somewhere is refused" do
+  # Someone invited into a client's workspace still owns their own domain.
+  test "a link for someone already in another workspace makes theirs and opens it" do
     user = create(:user, email: "dana@acme-robotics.example")
-    create(:company_membership, user: user, company: create(:company), state: "active")
+    create(:company_membership, :viewer, user: user, company: create(:company), state: "active")
+
+    get confirm_workspace_path(token: ticket)
+
+    assert_equal "admin", user.company_memberships.find_by!(company: acme).role
+    follow_redirect!
+    assert_equal acme.id, user.reload.last_company_id
+  end
+
+  test "a link for an account that cannot sign in creates nothing" do
+    create(:user, email: "dana@acme-robotics.example", state: "suspended")
 
     assert_no_difference "Company.count" do
       get confirm_workspace_path(token: ticket)
@@ -293,14 +304,72 @@ class Web::WorkspacesControllerTest < ActionDispatch::IntegrationTest
     assert_inertia_props { |props| assert_nil props[:claimedDomain] }
   end
 
-  test "someone who already belongs somewhere is sent away" do
-    user = create(:user, password: AuthHelper::TEST_PASSWORD)
-    create(:company_membership, user: user, company: create(:company), state: "active")
+  def member_elsewhere
+    user = create(:user, email: "dana@acme-robotics.example", password: AuthHelper::TEST_PASSWORD)
+    create(:company_membership, :viewer, user: user, company: create(:company, name: "Client Co"), state: "active")
+    sign_in_as(user)
+    user
+  end
+
+  test "someone already in another workspace gets the form for their own domain" do
+    member_elsewhere
+
+    get new_workspace_path
+
+    assert_response :success
+    assert_inertia_props do |props|
+      assert_nil props[:claimedDomain]
+      assert_equal true, props[:hasWorkspace] # rubocop:disable Minitest/AssertTruthy
+    end
+  end
+
+  test "someone already in another workspace creates theirs and lands in it" do
+    user = member_elsewhere
+
+    post workspace_path, params: { workspace: { name: "Acme Robotics" } }
+
+    assert_equal "admin", user.company_memberships.find_by!(company: acme).role
+    follow_redirect!
+    assert_equal acme.id, user.reload.last_company_id
+  end
+
+  # The Terms bind whoever ticks the box, and an operator is not that person.
+  test "an operator impersonating someone cannot create a workspace in their name" do
+    victim = create(:user, :onboarding_completed, company: create(:company), email: "dana@acme-robotics.example")
+    sign_in_as(create(:user, :super_admin, password: AuthHelper::TEST_PASSWORD))
+    post impersonate_admin_user_path(victim)
+
+    assert_no_difference "Company.count" do
+      post workspace_path, params: { workspace: { name: "Acme Robotics" } }
+    end
+  end
+
+  # Signing in again joins a member to nothing (auto-join takes only people with
+  # no workspace), so no sign-in is offered.
+  test "a member whose domain has a workspace they are not in is pointed to an invitation" do
+    create(:company, :auto_accept, name: "Acme Robotics", email_domain: "acme-robotics.example")
+    member_elsewhere
+
+    get new_workspace_path
+
+    assert_inertia_props do |props|
+      assert_equal "Acme Robotics", props.dig(:claimedDomain, :workspaceName)
+      assert_empty props.dig(:claimedDomain, :joinMethods)
+      assert_equal false, props.dig(:claimedDomain, :member) # rubocop:disable Minitest/RefuteFalse
+    end
+  end
+
+  test "a member whose domain is their own workspace is told they are already in it" do
+    own = create(:company, :domain_unverified, name: "Acme Robotics", email_domain: "acme-robotics.example")
+    user = create(:user, :employee, company: own, email: "dana@acme-robotics.example", password: AuthHelper::TEST_PASSWORD)
     sign_in_as(user)
 
     get new_workspace_path
 
-    assert_redirected_to root_path
+    assert_inertia_props do |props|
+      assert_equal "Acme Robotics", props.dig(:claimedDomain, :workspaceName)
+      assert_equal true, props.dig(:claimedDomain, :member) # rubocop:disable Minitest/AssertTruthy
+    end
   end
 
   # Every other screen would render empty for someone with no company, so there

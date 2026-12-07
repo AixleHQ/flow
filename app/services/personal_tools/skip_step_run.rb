@@ -20,7 +20,7 @@ module PersonalTools
       step_run = run.current_step_run
       return error("No current step to skip") unless step_run
 
-      WorkflowService.skip_step(step_run: step_run, reason: params[:reason])
+      WorkflowService.skip_step(step_run: step_run, reason: params[:reason], by: user)
       success(run_id: run.id, skipped_step_run_id: step_run.id)
     end
   end

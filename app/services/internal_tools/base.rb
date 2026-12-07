@@ -42,6 +42,11 @@ module InternalTools
       session&.user
     end
 
+    # How the Inbox names the agent behind a change made through a tool.
+    def agent_label
+      session&.configured_agent&.name || session&.agent_type.to_s.titleize.presence || "Agent"
+    end
+
     def require_workflow_context!
       raise WorkflowContextError, "This tool requires a workflow context (no step_run on session)" unless step_run
     end

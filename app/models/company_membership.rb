@@ -211,6 +211,10 @@ class CompanyMembership < ApplicationRecord
   after_update_commit :notify_invitation_accepted, if: -> { saved_change_to_state? && state == "active" && state_before_last_save == "invited" }
   after_update_commit :notify_access_revoked, if: -> { saved_change_to_state? && state == "revoked" }
   after_update_commit :notify_role_changed, if: :saved_change_to_role?
+  # A domain sign-in that waits for approval (Auth::DomainAutoJoin) is a request to every
+  # admin; any one admin's answer, or the request going away, closes it for all of them.
+  after_create_commit :announce_join_request, if: :join_request?
+  after_commit :resolve_join_request, on: %i[update destroy], if: :join_request_answered?
   after_update_commit :leave_project_teams, if: -> {
     (saved_change_to_state? && state == "revoked") || (saved_change_to_role? && viewer?)
   }
@@ -567,6 +571,26 @@ class CompanyMembership < ApplicationRecord
     return if invited_by_id.blank? || invited_by_id == user_id
 
     MembershipMailer.invitation_accepted(self).deliver_later
+    Notifications.publish("membership.invitation_accepted", subject: self, company: company, actor: user)
+  end
+
+  def join_request?
+    invited? && invited_by_id.nil?
+  end
+
+  def join_request_answered?
+    return invited_by_id.nil? && state == "invited" if destroyed?
+
+    saved_change_to_state? && state_before_last_save == "invited" && invited_by_id.nil?
+  end
+
+  def announce_join_request
+    Notifications.publish("membership.join_requested", subject: self, company: company, actor: user)
+  end
+
+  def resolve_join_request
+    Notifications.resolve("membership.join_requested", subject: self, by: Current.user_session&.user,
+                                                       resolution: active? && !destroyed? ? "approved" : "declined")
   end
 
   # A revocation that is part of deleting the whole account is not worth mailing
@@ -585,6 +609,9 @@ class CompanyMembership < ApplicationRecord
     return if previous_role.blank? || invited? || revoked?
 
     MembershipMailer.role_changed(self, previous_role).deliver_later
+    Notifications.publish("membership.role_changed", subject: self, company: company,
+                                                     actor: Current.user_session&.user,
+                                                     previous_role: previous_role.to_s)
   end
 
   def stop_company_sessions

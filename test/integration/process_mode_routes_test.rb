@@ -12,7 +12,7 @@ class ProcessModeRoutesTest < ActionDispatch::IntegrationTest
 
   GATEWAY_ENDPOINTS = [
     %w[POST /runner/v1/register], %w[DELETE /runner/v1/registration], %w[POST /runner/v1/token], %w[POST /runner/v1/check-in],
-    %w[POST /runner/v1/heartbeat], %w[POST /runner/v1/tunnel-ticket], %w[GET /runner/v1/ops], %w[POST /runner/v1/ops/1/result], %w[GET /runner/v1/releases/0.1.0/linux-amd64],
+    %w[POST /runner/v1/heartbeat], %w[POST /runner/v1/tunnel-ticket], %w[POST /runner/v1/proxy-authorizations], %w[GET /runner/v1/ops], %w[POST /runner/v1/ops/1/result], %w[GET /runner/v1/releases/0.1.0/linux-amd64],
     %w[GET /runner/v1/releases/0.1.0/checksums], %w[GET /runner/v1/machine-install.sh], %w[POST /runner/v1/proxy/mcp],
     %w[GET /runner/v1/proxy/assets/store/report.pdf]
   ].freeze
@@ -21,6 +21,7 @@ class ProcessModeRoutesTest < ActionDispatch::IntegrationTest
     "/runner/v1/ops",
     "/runner/v1/ops/:id/result", "/runner/v1/releases/:version/checksums", "/runner/v1/releases/:version/:platform",
     "/runner/v1/machine-install.sh",
+    "/runner/v1/proxy-authorizations",
     "/runner/v1/proxy/:route(/*path)"
   ].freeze
 

@@ -12,6 +12,7 @@ const props = (overrides: Record<string, unknown> = {}) => ({
   waiting: [],
   running: [],
   workers: 4,
+  defaultMax: 4,
   projects: [
     { id: 1, name: 'SDLC', priority: 'high', guaranteedSessions: 2, maxSessions: 3, setBeforeSplit: false },
     {
@@ -252,6 +253,25 @@ describe('Company/Workers/WorkersPage', () => {
     expect(screen.getByRole('textbox', { name: 'Guaranteed workers for SDLC' })).toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Max at once for SDLC' })).toBeDisabled();
     expect(screen.getByText(/The free trial runs one worker/)).toBeInTheDocument();
+  });
+
+  it('without a company limit leaves only the maximum to change, says why, and what an empty one means', () => {
+    const { unmount } = renderAuthedPage(<WorkersPage />, {
+      props: props({ workers: null, defaultMax: 6, canManage: true }),
+    });
+
+    expect(screen.getByRole('combobox', { name: 'Priority for SDLC' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Guaranteed workers for SDLC' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Max at once for Marketing' })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Max at once for Marketing' })).toHaveAttribute('placeholder', '6');
+    expect(
+      screen.getByText(/so its projects never wait for each other: each runs up to its Max at once; empty means 6\./),
+    ).toHaveTextContent('they apply once the company has a worker limit');
+    expect(screen.getByText('No worker limit: every project runs up to its own Max at once.')).toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(<WorkersPage />, { props: props({ workers: null, defaultMax: 6 }) });
+    expect(within(screen.getByRole('row', { name: /Marketing/ })).getByText('6')).toBeInTheDocument();
   });
 
   it('marks a guarantee set before guaranteed and max were separate', () => {

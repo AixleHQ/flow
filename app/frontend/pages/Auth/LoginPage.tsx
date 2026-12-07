@@ -26,6 +26,7 @@ import { BrandLockup, LegalLinks, PageShell } from 'shared/ui';
 import classes from './LoginPage.module.css';
 import { MicrosoftLoginButton } from './MicrosoftLoginButton';
 import { PasswordlessOptions } from './PasswordlessOptions';
+import { type WorkspaceStanding, WorkspaceStandingScreen } from './WorkspaceStandingScreen';
 
 interface PageProps {
   error?: string;
@@ -44,12 +45,15 @@ interface PageProps {
   canCreateWorkspace?: boolean;
   /** Set only on the redirect from a sign-in that left the person outside their domain's workspace. */
   claimedDomain?: ClaimedDomain | null;
+  /** Set only on the redirect from a sign-in that proved the person but found no workspace to let them into. */
+  workspaceStanding?: WorkspaceStanding | null;
   flash?: { notice?: unknown; alert?: unknown };
   [key: string]: unknown;
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
-  pending_approval: 'Your account is pending approval. Please contact your company administrator.',
+  pending_approval:
+    'You signed in, but no workspace lets you in yet. If you were invited, open the invitation email; otherwise ask an administrator of your workspace.',
   no_active_membership: 'You no longer have access to any workspace. Please contact your company administrator.',
   deactivated: 'Your account has been deactivated. Please contact your company administrator.',
   account_deleted: 'This account has been deleted. Please contact your company administrator.',
@@ -132,6 +136,7 @@ const LoginPage = () => {
   const canCreateWorkspace = usePage<PageProps>().props.canCreateWorkspace === true;
   const passwordless = (usePage<PageProps>().props.passwordlessMethods as string[] | undefined) ?? [];
   const claimedDomain = usePage<PageProps>().props.claimedDomain;
+  const workspaceStanding = usePage<PageProps>().props.workspaceStanding;
   const errorShownRef = useRef(false);
   const [clientErrors, setClientErrors] = useState<Record<string, string | undefined>>({});
 
@@ -154,12 +159,13 @@ const LoginPage = () => {
   }, [flash]);
 
   useEffect(() => {
-    if (error && !errorShownRef.current) {
+    // The screen below says it in full; the toast's one line would only repeat it worse.
+    if (error && !errorShownRef.current && !workspaceStanding) {
       const message = ERROR_MESSAGES[error] || 'Authentication failed. Please try again.';
       notifications.show({ message, color: 'red' });
       errorShownRef.current = true;
     }
-  }, [error]);
+  }, [error, workspaceStanding]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,6 +233,15 @@ const LoginPage = () => {
       <PageShell variant="centered">
         <Head title="Sign in — Aixle Flow" />
         <NoWorkspaceScreen />
+      </PageShell>
+    );
+  }
+
+  if (error === 'pending_approval' && workspaceStanding) {
+    return (
+      <PageShell variant="centered">
+        <Head title="Sign in — Aixle Flow" />
+        <WorkspaceStandingScreen standing={workspaceStanding} />
       </PageShell>
     );
   }

@@ -47,6 +47,19 @@ or an email sign-in link only lets in people who are already members. Until the
 workspace has proved the domain, the screen does not name it, and an invitation
 is the only way in.
 
+If you sign in and no workspace lets you in yet, the screen names each workspace
+that knows your address and what stands in the way: an invitation you have not
+accepted yet (open its email, or ask for a new one once it has expired), a request
+to join that an administrator has not approved, or access that was suspended or
+removed. Only a sign-in that proved your account gets these details; a wrong
+password learns nothing. Where anyone may sign up and your domain has no workspace
+yet, the same screen offers to create one.
+
+Being in one workspace does not stop you starting another for your own domain,
+as long as your domain has none yet: sign up the usual way, with the address at
+that domain. The workspaces you are already in stay as they are, and the switcher
+on the far left moves you between them.
+
 ## How a workspace decides what it accepts
 
 **Settings → Access** lists every method this workspace takes. Turning

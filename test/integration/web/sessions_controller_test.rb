@@ -64,6 +64,15 @@ class Web::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
+  test "create signs in when the address carries stray spaces" do
+    post login_path, params: {
+      user: { email: "  #{@user.email} ", password: AuthHelper::TEST_PASSWORD }
+    }
+
+    assert_response :redirect
+    assert_equal @user, UserSession.live.sole.user
+  end
+
   # A refusal stays on the step the password was typed on. Redirecting to /login
   # would land on the ADDRESS step and make the person retype what they had
   # already given.
@@ -164,6 +173,10 @@ class Web::SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to login_path(error: "pending_approval")
     membership = User.find_by!(email: "new@gated-corp.io").company_memberships.sole
     assert membership.invited?
+    follow_redirect!
+    assert_inertia_props do |props|
+      assert_equal [ membership.company.branded_name ], props.dig(:workspaceStanding, :requests)
+    end
 
     # No session was established.
     get "/company/projects"
@@ -311,6 +324,32 @@ class Web::SessionsControllerTest < ActionDispatch::IntegrationTest
     # Not signed in: the next request must not be treated as authenticated.
     get onboarding_path
     assert_redirected_to login_path
+  end
+
+  # An invitation is accepted from its email, not approved by an administrator,
+  # so the refusal says which workspace sent it.
+  test "create names the workspace whose invitation is still unaccepted" do
+    company = create(:company, name: "Northwind Traders")
+    invitee = create(:user, password: AuthHelper::TEST_PASSWORD)
+    create(:company_membership, :invited, user: invitee, company: company, invited_by: create(:user))
+
+    post login_path, params: { user: { email: invitee.email, password: AuthHelper::TEST_PASSWORD } }
+    follow_redirect!
+
+    assert_inertia_props do |props|
+      invitation = props.dig(:workspaceStanding, :invitations).sole
+      assert_equal "Northwind Traders", invitation[:workspace]
+      assert_equal false, invitation[:expired] # rubocop:disable Minitest/RefuteFalse
+    end
+  end
+
+  test "a wrong password learns nothing about the address's workspaces" do
+    invitee = create(:user, password: AuthHelper::TEST_PASSWORD)
+    create(:company_membership, :invited, user: invitee, invited_by: create(:user))
+
+    post login_path, params: { user: { email: invitee.email, password: "not-the-password" } }
+
+    assert_nil flash[:workspace_standing]
   end
 
   test "create refuses a user whose memberships were all revoked" do

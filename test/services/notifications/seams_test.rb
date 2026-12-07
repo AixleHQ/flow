@@ -1,0 +1,231 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Where the product publishes: each seam, driven the way the product drives it, and the
+# Inbox items it leaves behind.
+class Notifications::SeamsTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  setup do
+    @company = create(:company)
+    @owner = create(:user, company: @company, name: "Olga")
+    @teammate = create(:user, company: @company, name: "Tom")
+    @project = create(:project, company: @company, owner: @owner, name: "Web")
+    @project.add_collaborator(@teammate)
+    @workflow = create(:workflow, scope: @project, name: "Deploy")
+    @step = create(:step, workflow: @workflow, name: "Review")
+    TemporalService.stubs(:send_signal).returns(ok: true)
+  end
+
+  def fan_out(&)
+    perform_enqueued_jobs(only: Notifications::FanOutJob, &)
+  end
+
+  def inbox(user) = Notification.where(user: user).order(:id)
+  def text(item) = item.kind_definition.title(item).pluck(:text).join
+
+  def running_run(**attributes)
+    create(:workflow_run, :running, workflow: @workflow, project: @project, user: @owner, **attributes)
+  end
+
+  # == Runs ==
+
+  test "a run that fails or finishes tells its owner, under the kind for how it was started" do
+    fan_out do
+      running_run(source: :web).fail!
+      running_run(source: :trigger).fail!
+      running_run(source: :web).complete!
+      running_run(source: :trigger).complete!
+    end
+
+    assert_equal [ "run.failed.mine", "run.failed.trigger", "run.finished.mine" ], inbox(@owner).pluck(:kind)
+  end
+
+  test "a run someone else cancels tells its owner who did, and one the owner cancels tells nobody" do
+    others = running_run
+    own = running_run
+
+    fan_out do
+      WorkflowService.cancel(run: others, by: @teammate)
+      WorkflowService.cancel(run: own, by: @owner)
+    end
+
+    item = inbox(@owner).sole
+    assert_equal others, item.subject
+    assert_equal "Tom cancelled your run ##{others.id} of Deploy", text(item)
+  end
+
+  test "an approved step's decision request says who approved it" do
+    the_run = running_run
+    step_run = create(:step_run, :running, workflow_run: the_run, step: @step)
+    fan_out { Notifications.publish("step.awaiting_decision", subject: step_run, project: @project) }
+    assert inbox(@owner).sole.needs_action?
+
+    WorkflowService.approve_step(step_run: step_run, by: @teammate)
+
+    item = inbox(@owner).sole
+    assert_not item.needs_action?
+    assert_equal "Step Review in Deploy was approved by Tom", text(item)
+  end
+
+  test "a step that ends any other way no longer waits for a decision" do
+    step_run = create(:step_run, :running, workflow_run: running_run, step: @step)
+    fan_out { Notifications.publish("step.awaiting_decision", subject: step_run, project: @project) }
+
+    step_run.mark_completed!
+
+    item = inbox(@owner).sole
+    assert item.resolved?
+    assert_equal "Step Review in Deploy no longer needs you", text(item)
+  end
+
+  test "a run paused on a login is resolved when it resumes" do
+    the_run = running_run
+    the_run.pause!
+    fan_out { Notifications.publish("run.paused_on_login", subject: the_run, project: @project, agent_name: "Codex") }
+
+    the_run.resume!
+
+    assert inbox(@owner).sole.resolved?
+  end
+
+  test "a run handed to a teammate tells both of them" do
+    team = create(:project_team, project: @project)
+    the_run = running_run(team: team)
+
+    fan_out do
+      Notifications.publish("run.handed_off", subject: the_run, project: @project, previous_user_id: @owner.id,
+                                              new_user_id: @teammate.id, reason: "after a quota stop")
+    end
+
+    assert_equal "Run ##{the_run.id} of Deploy moved to Tom: after a quota stop", text(inbox(@owner).sole)
+    assert_equal "Run ##{the_run.id} of Deploy moved to you from Olga", text(inbox(@teammate).sole)
+  end
+
+  # == Tasks ==
+
+  def board_task(**attributes)
+    board = @project.board || create(:board, project: @project)
+    column = board.board_columns.first || create(:board_column, board: board)
+    create(:board_task, board: board, board_column: column, title: "Fix login", **attributes)
+  end
+
+  test "a task created through TaskService records who created it and tells the person it is assigned to" do
+    board = create(:board, project: @project)
+    column = create(:board_column, board: board)
+
+    task = fan_out do
+      TaskService.create(board: board, params: { title: "Fix login", board_column_id: column.id,
+                                                 assignee_id: @teammate.id }, actor: @owner)
+    end
+
+    assert_equal @owner, task.created_by
+    assert_equal "Olga assigned you ##{task.number} Fix login", text(inbox(@teammate).sole)
+    assert_empty inbox(@owner)
+  end
+
+  test "reassigning a task tells the new assignee, and a team assignment tells every member" do
+    task = board_task
+    team = create(:project_team, project: @project)
+    create(:project_team_member, project_team: team, user: @owner)
+    create(:project_team_member, project_team: team, user: @teammate)
+
+    fan_out do
+      TaskService.update(task: task, params: { assignee_id: @teammate.id }, actor: @owner)
+      TaskService.update(task: task, params: { title: "Fix login fast" }, actor: @owner)
+      TaskService.bulk_action(action: :set_assignee, tasks: BoardTask.where(id: task.id), actor: @owner,
+                              extra_params: { assignee_id: nil, assignee_team_id: team.id })
+    end
+
+    assert_empty inbox(@owner)
+    assert_equal [ "task.assigned", "task.assigned" ], inbox(@teammate).pluck(:kind)
+    assert_match(/assigned your team/, text(inbox(@teammate).last))
+  end
+
+  test "a comment reaches the assignee, the creator and earlier commenters, not its author" do
+    commenter = create(:user, company: @company)
+    @project.add_collaborator(commenter)
+    task = board_task(assignee: @teammate, created_by: @owner)
+    create(:task_comment, board_task: task, author: commenter)
+
+    fan_out { TaskService.add_comment(task: task, params: { body: "Looks done to me" }, actor: @teammate) }
+
+    [ @owner, commenter ].each do |user|
+      item = inbox(user).sole
+      assert_equal "Tom commented on ##{task.number} Fix login", text(item)
+      assert_equal "Looks done to me", item.kind_definition.quote(item)
+    end
+    assert_empty inbox(@teammate)
+  end
+
+  test "comments on one task collapse while unread" do
+    task = board_task(assignee: @teammate)
+
+    fan_out do
+      2.times { |n| TaskService.add_comment(task: task, params: { body: "note #{n}" }, actor: @owner) }
+    end
+
+    item = inbox(@teammate).sole
+    assert_equal 2, item.count
+    assert_equal "2 new comments on ##{task.number} Fix login", text(item)
+  end
+
+  # == Teams, memberships, credentials ==
+
+  test "a person added to a team hears who added them" do
+    fan_out do
+      ProjectTeams::Management.new(project: @project, actor: @owner).create!(name: "On call", member_ids: [ @teammate.id ])
+    end
+
+    assert_equal "Olga added you to team On call", text(inbox(@teammate).sole)
+  end
+
+  test "a domain join request reaches every admin and closes for all once answered" do
+    admin = create(:user, company: @company, membership_role: "admin")
+    other_admin = create(:user, company: @company, membership_role: "admin")
+    applicant = create(:user, name: "Ann")
+
+    membership = fan_out { applicant.company_memberships.create!(company: @company, role: "employee", state: "invited") }
+    assert_equal [ true, true ], [ admin, other_admin ].map { |user| inbox(user).sole.needs_action? }
+
+    membership.aasm(:state).fire!(:accept)
+
+    [ admin, other_admin ].each { |user| assert_match(/was approved\z/, text(inbox(user).sole)) }
+  end
+
+  test "a changed role reaches the member" do
+    membership = @teammate.company_memberships.find_by!(company: @company)
+
+    fan_out { membership.update!(role: "admin") }
+
+    assert_equal "Your role in #{@company.name} is now Admin", text(inbox(@teammate).sole)
+  end
+
+  test "an agent login that can no longer be renewed asks its owner to sign in, until it works again" do
+    credential = create(:agent_credential, user: @owner, company: @company)
+
+    fan_out { credential.mark_refresh_error!("invalid_grant", permanent: true) }
+    assert inbox(@owner).sole.needs_action?
+
+    credential.clear_refresh_error!
+    assert_match(/login works again\z/, text(inbox(@owner).sole))
+  end
+
+  # == Reading ==
+
+  test "opening a run reads what the Inbox said about it and its steps" do
+    the_run = running_run
+    step_run = create(:step_run, :running, workflow_run: the_run, step: @step)
+    other = create(:notification, user: @owner, company: @company)
+    fan_out do
+      Notifications.publish("step.awaiting_decision", subject: step_run, project: @project)
+      Notifications.publish("run.quota_exceeded", subject: the_run, project: @project, step_name: "Review")
+    end
+
+    Notifications.mark_read(@owner, the_run, *the_run.step_runs)
+
+    assert_equal [ false, false, true ], inbox(@owner).map(&:unread?).values_at(1, 2, 0)
+    assert other.reload.unread?
+  end
+end
