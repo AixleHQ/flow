@@ -85,4 +85,17 @@ class BoardTaskResourceTest < ActiveSupport::TestCase
     assert_equal "Steps to reproduce",
                  TaskDetailResource.new(@task, params: { without_description: true }).to_h["description"]
   end
+
+  test "a gate's route is named from the board's column names when the caller has them, else from the gate" do
+    design = create(:board_column, board: @board, name: "Design")
+    @task.gates.create!(gate_type: :review, creator: @user, on_pass_column: design)
+
+    with_names = BoardTaskResource.new(@task.reload, params: { column_names: { design.id => "Design" } }).to_h
+    alone = BoardTaskResource.new(@task.reload).to_h
+
+    [ with_names, alone ].each do |payload|
+      gate = payload["pendingGates"].first.stringify_keys
+      assert_equal [ "Design", nil ], gate.values_at("onPass", "onFail")
+    end
+  end
 end

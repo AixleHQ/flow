@@ -18,7 +18,7 @@ module Api
 
             tasks = scope
               .with_card_counts
-              .includes(:assignee, :assignee_team, gates: [ :on_pass_column, :on_fail_column ])
+              .includes(:assignee, :assignee_team, :gates)
               .then { |s| exact_number_search? ? s.reorder(exact_number_first, :position, :id) : s.in_board_order }
             tasks = tasks.limit(params[:limit]) if params[:limit].present?
             tasks = tasks.offset(params[:offset]) if params[:offset].present?
@@ -27,6 +27,7 @@ module Api
             waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
             run_waits = SessionAdmissionForecast.waits_by_run(current_board.project.company_id, waiting.to_a)
             card_params = { waiting_runs: waiting, run_waits: run_waits, recent_runs: recent,
+                            column_names: current_board.board_columns.pluck(:id, :name).to_h,
                             without_description: params[:view] == "card" }
             render json: tasks.map { |t| BoardTaskResource.new(t, params: card_params).to_h }
           end

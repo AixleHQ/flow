@@ -24,9 +24,10 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
     recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
     waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
     run_waits = SessionAdmissionForecast.waits_by_run(current_project.company_id, waiting.to_a)
+    column_names = BoardColumn.where(board_id: tasks.map(&:board_id).uniq).pluck(:id, :name).to_h
     tasks.map do |task|
       BoardTaskResource.new(task, params: { waiting_runs: waiting, run_waits: run_waits, recent_runs: recent,
-                                            without_description: true }).to_h
+                                            column_names: column_names, without_description: true }).to_h
     end
   end
 
@@ -44,7 +45,7 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
              .active
              .first_per_column(BoardTask::PAGE_SIZE)
              .with_card_counts
-             .includes(:assignee, :assignee_team, gates: [ :on_pass_column, :on_fail_column ])
+             .includes(:assignee, :assignee_team, :gates)
              .in_board_order.then { |tasks| serialize_board_tasks(tasks) }
       },
       tasks_page_size: BoardTask::PAGE_SIZE,

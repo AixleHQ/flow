@@ -58,7 +58,7 @@ module InternalTools
     end
 
     def rows(task, status)
-      scope = task.gates.includes(:creator).order(:created_at)
+      scope = task.gates.includes(:creator, :on_pass_column, :on_fail_column).order(:created_at)
       scope = scope.where(status: status) unless status == "all"
       scope.map { |gate| Gates::ToolRow.call(gate) }
     end
