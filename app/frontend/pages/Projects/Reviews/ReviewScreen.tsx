@@ -53,6 +53,7 @@ import {
   needsText,
   noteFromCanvas,
 } from './canvasMessages';
+import { EMPTY_REVIEW_DRAFT, readReviewDraft, reviewDraftKey, writeReviewDraft } from './reviewDraft';
 import classes from './ReviewScreen.module.css';
 
 interface Props extends SharedProps {
@@ -165,17 +166,24 @@ const ReviewScreen = () => {
     usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const nextKey = useRef(0);
-  const [notes, setNotes] = useState<PendingNote[]>([]);
-  const [verdict, setVerdict] = useState<Verdict>('none');
-  const [note, setNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
   const isOpen = review.state === 'open';
   const accepting = isOpen && canExecute;
+  const draftKey = reviewDraftKey(currentUser?.id, review.id);
+  const [draft] = useState(() => (accepting ? readReviewDraft(draftKey) : EMPTY_REVIEW_DRAFT));
+  const nextKey = useRef(draft.notes.length);
+  const [notes, setNotes] = useState<PendingNote[]>(() => draft.notes.map((n, i) => ({ ...n, key: i + 1 })));
+  const [verdict, setVerdict] = useState<Verdict>('none');
+  const [note, setNote] = useState(draft.note);
+  const [submitting, setSubmitting] = useState(false);
   const frameUrl = frameableCanvasUrl(canvasUrl, canvasOrigin);
 
   useInertiaCableStream(cableStream, { only: LIVE_PROPS });
+
+  useEffect(() => {
+    if (!isOpen) writeReviewDraft(draftKey, EMPTY_REVIEW_DRAFT);
+    else if (canExecute)
+      writeReviewDraft(draftKey, { notes: notes.map(({ label, text, anchor }) => ({ label, text, anchor })), note });
+  }, [draftKey, isOpen, canExecute, notes, note]);
 
   useEffect(() => {
     if (!accepting) return;

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildPageReview, buildPageReviewSubmission } from 'test/factories/page';
 import { buildProject } from 'test/factories/project';
@@ -46,6 +46,8 @@ const comment = {
 };
 
 describe('Projects/Reviews/ReviewScreen', () => {
+  beforeEach(() => localStorage.clear());
+
   it('ignores a message from another origin or another window', () => {
     renderReview();
 
@@ -114,6 +116,34 @@ describe('Projects/Reviews/ReviewScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Submit review (1 note)' }));
     expect(screen.queryByDisplayValue('Make the price bigger')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit review' })).toBeDisabled();
+  });
+
+  it('keeps the unsent notes and note through a reload, and forgets them once the review is taken', async () => {
+    const { unmount } = renderReview();
+    fromCanvas(comment);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note' }), 'Close, but not yet');
+    unmount();
+
+    renderReview();
+    expect(screen.getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue('Close, but not yet');
+
+    vi.mocked(router.post).mockImplementationOnce((_url, _data, options) => {
+      options?.onSuccess?.({ props: { flash: { notice: 'Review submitted' } } } as never);
+      options?.onFinish?.({} as never);
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Submit review (1 note)' }));
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('drops a saved draft once the review is closed', () => {
+    const draft = { notes: [{ label: 'change', text: 'Make the price bigger', anchor: null }], note: '' };
+    localStorage.setItem('flow:review-draft:1:71', JSON.stringify(draft));
+
+    renderReview({ review: buildPageReview({ state: 'completed', verdict: 'approved' }) });
+
+    expect(screen.queryByDisplayValue('Make the price bigger')).not.toBeInTheDocument();
+    expect(localStorage.getItem('flow:review-draft:1:71')).toBeNull();
   });
 
   it('lets the member edit or remove a pending note before submitting', async () => {

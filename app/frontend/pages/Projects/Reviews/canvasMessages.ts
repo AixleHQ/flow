@@ -66,5 +66,10 @@ export function noteFromCanvas(data: unknown): CanvasNote | null {
   }
 }
 
+export function noteFromDraft(value: unknown): CanvasNote | null {
+  if (!isRecord(value) || !isNoteLabel(value.label) || typeof value.text !== 'string') return null;
+  return { label: value.label, text: str(value.text, MAX_TEXT), anchor: anchorFrom(value.anchor) };
+}
+
 export const anchorLabel = (anchor: CanvasAnchor) =>
   anchor.quote ? quoted(anchor.quote) : (anchor.flow_id ?? anchor.selector ?? '');

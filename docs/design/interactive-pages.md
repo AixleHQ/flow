@@ -943,7 +943,10 @@ it. Access stays with whoever was given the page (§6.3).
     Flow accepts a message only when `event.source` is that iframe's window and
     `event.origin` is the page's exact origin, validates it against the
     review's shape and caps, and shows a summary; nothing is sent until the
-    member presses Submit. `allow-same-origin` is safe only because the page's
+    member presses Submit. Until then the notes and the note are a draft in
+    the browser's `localStorage`, per member and review, as the page's own
+    review panel keeps its notes; Submit or the review closing drops it.
+    `allow-same-origin` is safe only because the page's
     origin is on another site: it keeps the page's own origin (so the origin
     check works) and gives it nothing of the app's. It must never be set on
     content served from the app's host.

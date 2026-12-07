@@ -124,6 +124,9 @@ A step opens a review of a page with `request_review`. While it is open:
   signed in to Flow is named from their account; a visitor gives a name, shown
   as unverified.
 
+The notes wait in the reviewer's browser until they submit, and go together in
+one submission: a reload or a closed tab does not lose them.
+
 Members review from the page, from the project's **Reviews** screen (open
 reviews, with a filter for the ones you have not reviewed, and completed ones),
 or through their personal MCP: `list_my_reviews`, `list_project_reviews` and
