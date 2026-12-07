@@ -47,8 +47,8 @@ Add a **"Use BMAD Method"** checkbox when launching a standalone session and in 
 
 > **BMAD 7, 2026-12-07.** Flow installs `bmad-method` 7.2.1. Version 7 is a rewrite: new
 > installer flags, new module names, renamed and removed skills, and a ticket tree in place of
-> `epics.md` and `sprint-status.yaml`. Projects whose workflows were built on 6.x stay on 6.11.0
-> (§2.2) until they end. What to call in a step is in
+> `epics.md` and `sprint-status.yaml`, so steps written for 6.x need new instructions. What to
+> call in a step is in
 > [`references/bmad-guide.md`](../../references/bmad-guide.md).
 
 BMAD Method provides an npm CLI with a non-interactive install mode. The version is pinned
@@ -91,30 +91,20 @@ rm -f /tmp/.aixle-bmad-answers-<hex>.toml
   (`bmad_install_status`, `bmad_install_error`, `bmad_version`) and the session goes on without
   BMAD; the context section is left out.
 
-#### 2.2 Projects pinned to BMAD 6 (temporary)
-
-`projects.bmad_version` is `"6"` for every project that had a live BMAD step or a BMAD install when
-the 7.x install shipped (migration `AddBmadVersionToProjects`), and `NULL` for every other project.
-A pinned project's sessions install 6.11.0 with the 6.x command (`BmadMethodInjector::Legacy`,
-modules `bmm, wds`, the user's name and agent language as flags) and get the 6.x context section.
-Project settings show the version read-only (Details card); no form or API sets it. Once the
-pinned projects end, the column, `BmadMethodInjector::Legacy` and the legacy context go.
-
 ### 3. Mapping agent_type → BMAD tools flag
 
-| Aixle `agent_type` | 7.x `--tools` | 6.x `--tools` | Skills directory |
-|---|---|---|---|
-| `claude_code` | `claude-code` | `claude-code` | `.claude/skills/<name>/SKILL.md` |
-| `cursor_cli` | `cursor` | `cursor` | `.agents/skills/<name>/SKILL.md` |
-| `codex` | `codex` | `codex` | `.agents/skills/<name>/SKILL.md` |
-| `gemini_cli` | `gemini-cli` | `gemini` | `.agents/skills/<name>/SKILL.md` |
-| `antigravity_cli` | `antigravity-cli` | `gemini` | `.agents/skills/<name>/SKILL.md` |
-| `grok` | `claude-code` | `claude-code` | `.claude/skills/<name>/SKILL.md` — Grok CLI reads Claude Code's skills; the 7.x `grok` id (`.grok/skills`) is not used |
-| `kiro_cli` | `kiro-cli` | `kiro` | `.kiro/skills/<name>/SKILL.md` |
-| `copilot_cli` | `github-copilot` | `github-copilot` | `.agents/skills/<name>/SKILL.md` |
+| Aixle `agent_type` | `--tools` | Skills directory |
+|---|---|---|
+| `claude_code` | `claude-code` | `.claude/skills/<name>/SKILL.md` |
+| `cursor_cli` | `cursor` | `.agents/skills/<name>/SKILL.md` |
+| `codex` | `codex` | `.agents/skills/<name>/SKILL.md` |
+| `gemini_cli` | `gemini-cli` | `.agents/skills/<name>/SKILL.md` |
+| `antigravity_cli` | `antigravity-cli` | `.agents/skills/<name>/SKILL.md` |
+| `grok` | `claude-code` | `.claude/skills/<name>/SKILL.md` — Grok CLI reads Claude Code's skills; the 7.x `grok` id (`.grok/skills`) is not used |
+| `kiro_cli` | `kiro-cli` | `.kiro/skills/<name>/SKILL.md` |
+| `copilot_cli` | `github-copilot` | `.agents/skills/<name>/SKILL.md` |
 
-The sources are `BmadMethodInjector::AGENT_TYPES` (verified against `bmad-method@7.2.1 --list-tools`)
-and `BmadMethodInjector::Legacy::AGENT_TYPE_TO_TOOL`.
+The source is `BmadMethodInjector::AGENT_TYPES` (verified against `bmad-method@7.2.1 --list-tools`).
 
 ### 4. Where it runs
 
@@ -130,12 +120,10 @@ workflow step, the session's `session_config.bmad_enabled` for a standalone sess
 |---|---|
 | Step flag | `steps.bmad_enabled` (boolean, default false) |
 | Standalone flag and modules | `terminal_sessions.session_config` (`bmad_enabled`, `bmad_modules`) |
-| Project pin | `projects.bmad_version` (`Project#bmad_legacy?`, `Project#bmad_method_version`) |
-| Install | `BmadMethodInjector`, `BmadMethodInjector::Legacy` |
-| Context section | `ContextBuilders::BmadMethod` (7.x and 6.x texts) |
+| Install | `BmadMethodInjector` |
+| Context section | `ContextBuilders::BmadMethod` |
 | Context log | `SessionContextService` records `bmad_method` with the version and modules |
 | UI toggles | `SessionNewForm` (standalone), `SessionEditorPanel` (step) |
-| Version shown | `Projects/Settings/SettingsPage` (Details card) |
 
 The agent images carry Node.js (for `npx`) and `uv` with Python 3.11+ (for `setup.py` and the
 skills' scripts).
@@ -151,7 +139,7 @@ The agent still sees these files: skills work at the agent level, not in the VS 
 ### 7. Output → /workspace/outputs/
 
 BMAD writes its documents under `output_folder`, which Flow sets to `{project-root}/outputs`
-(`/workspace/outputs`): `--output-folder outputs` for 6.x, `_bmad/custom/config.toml` for 7.x.
+(`/workspace/outputs`) in `_bmad/custom/config.toml`.
 
 The existing `collect_outputs` mechanism in `AgentSessionStrategy` picks up files from `/workspace/outputs/` and creates `Asset` records.
 
@@ -200,9 +188,9 @@ BmadModuleRegistry, agent mapping, composite workflows.
 |---|--------|-------------|
 | 1 | Is Node.js v20+ present in all agent container images? | Check the Dockerfiles. If not — add it to the base image. |
 | 2 | Do we need to cache the BMAD install between sessions? | MVP: no, we install every time. V2: Docker layer cache or pre-baked image. |
-| 3 | Which modules should be installed by default? | Built: `core-tools, method` for 7.x; `bmm, wds` for a project pinned to 6 (§2.2). |
+| 3 | Which modules should be installed by default? | Built: `core-tools, method`. |
 | 4 | How should npx install errors be handled? | Log them, don't block the session. BMAD = nice-to-have, not critical path. |
-| 5 | Do we need `--communication-language` from the user profile? | 6.x: built, from the member's agent language. 7.x has no such flag; the agent language reaches the agent through Flow's own context. |
+| 5 | Do we need `--communication-language` from the user profile? | No: 7.x has no such flag; the agent language reaches the agent through Flow's own context. |
 | 6 | How long does npx bmad-method install take? | 7.2.1: 16–31 s; 6.11.0: 35–70 s (measured 2026-12-07). |
 
 ---

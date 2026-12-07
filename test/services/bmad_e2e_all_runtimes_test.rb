@@ -44,17 +44,6 @@ class BmadE2eAllRuntimesTest < ActiveSupport::TestCase
     end
   end
 
-  test "every runtime of a project pinned to BMAD 6 installs 6.11.0 and is told about its 6.x layout" do
-    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
-
-    AGENT_RUNTIMES.each do |agent_type, spec|
-      runtime = assemble(create_bmad_session(agent_type), agent_type)
-
-      assert_includes install_script(runtime), "npx -y bmad-method@6.11.0 install", agent_type
-      assert_includes runtime.fs[spec[:context_path]].to_s, "/workspace/_bmad/core/config.yaml", agent_type
-    end
-  end
-
   test "a failed install leaves the session running without the BMAD section" do
     AGENT_RUNTIMES.each do |agent_type, spec|
       session = create_bmad_session(agent_type)

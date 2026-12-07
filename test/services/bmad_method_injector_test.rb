@@ -118,27 +118,6 @@ class BmadMethodInjectorTest < ActiveSupport::TestCase
   # A project pinned to BMAD 6
   # ====================================================================
 
-  test "a project pinned to BMAD 6 keeps the 6.11.0 install with its own tool ids, modules and flags" do
-    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
-    @user = create(:user, :admin, company: @company, preferred_agent_language: "ru", name: "John Doe")
-    session = build_bmad_session(agent_type: "gemini_cli")
-
-    script = install_script_for(session)
-
-    assert_equal "npx -y bmad-method@6.11.0 install --directory /workspace --tools gemini --modules bmm,wds " \
-                 "--user-name John_Doe --communication-language Russian --document-output-language English " \
-                 "--output-folder outputs --yes", script
-    assert_equal "6.11.0", session.reload.context_metadata["bmad_version"]
-  end
-
-  test "a project pinned to BMAD 6 passes the session's module codes through unchanged" do
-    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
-    session = build_bmad_session(agent_type: "kiro_cli", bmad_modules: %w[bmm cis])
-
-    assert_equal %w[bmm cis], BmadMethodInjector.modules_for(session)
-    assert_includes install_script_for(session), "--tools kiro --modules bmm,cis "
-  end
-
   # ====================================================================
   # Failures leave the session running without BMAD
   # ====================================================================

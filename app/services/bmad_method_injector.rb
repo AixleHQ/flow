@@ -4,9 +4,7 @@
 # Installs BMAD Method into an agent container: the skills the agent runtime reads,
 # plus a configured `/workspace/_bmad/`.
 #
-# Called during session setup (before_exec) when bmad_enabled is true. A project
-# pinned to BMAD v6 (`Project#bmad_version`) gets the 6.x install from
-# BmadMethodInjector::Legacy instead.
+# Called during session setup (before_exec) when bmad_enabled is true.
 class BmadMethodInjector
   # Verified against `bmad-method@7.2.1 --list-tools` (the installer's agents.json):
   # the tool id the installer takes and the folder its skills CLI writes for it.
@@ -71,8 +69,6 @@ class BmadMethodInjector
   class InstallError < StandardError; end
 
   def self.modules_for(session)
-    return Legacy.modules_for(session) if session.bmad_legacy?
-
     requested = session.bmad_modules.map { |code| MODULE_RENAMES.fetch(code, code) }
     ([ "core-tools" ] + requested).uniq & (RELEASE_MODULES + EXTERNAL_MODULES)
   end
@@ -117,7 +113,7 @@ class BmadMethodInjector
     exit_code = result[2].to_i
 
     if exit_code.zero?
-      Rails.logger.info("[BmadMethodInjector] BMAD #{session.bmad_version} installed in container #{container_id}")
+      Rails.logger.info("[BmadMethodInjector] BMAD #{BMAD_METHOD_VERSION} installed in container #{container_id}")
     else
       details = install_failure_details(result)
       Rails.logger.error("[BmadMethodInjector] Install failed (exit #{exit_code}): #{details}")
@@ -155,12 +151,10 @@ class BmadMethodInjector
   end
 
   def build_install_command(token_path = nil)
-    command = session.bmad_legacy? ? Legacy.new(session).install_command : install_script
-
-    return command if token_path.blank?
+    return install_script if token_path.blank?
 
     file = Shellwords.escape(token_path)
-    "GITHUB_TOKEN=\"$(cat #{file})\"; rm -f #{file}; export GITHUB_TOKEN; #{command}"
+    "GITHUB_TOKEN=\"$(cat #{file})\"; rm -f #{file}; export GITHUB_TOKEN; #{install_script}"
   end
 
   # The installer only places the skills; `_bmad/` (config and the scripts every
@@ -227,9 +221,8 @@ class BmadMethodInjector
   end
 
   # Unauthenticated api.github.com allows 60 requests/hour PER SOURCE IP, and
-  # every agent container in a cluster NATs through one address. The 6.x
-  # installer resolves each external module's tag through that API, and the
-  # skills CLI the 7.x installer wraps reads GITHUB_TOKEN too. This reuses the
+  # every agent container in a cluster NATs through one address, and the
+  # skills CLI the installer wraps reads GITHUB_TOKEN. This reuses the
   # scopeless public-read token the skills catalog already carries
   # (Settings.github.read_token). Absent, the install still runs on the anonymous
   # budget. It is scrubbed from everything this class logs or records.
@@ -286,7 +279,7 @@ class BmadMethodInjector
 
   def record_install_status(status, error: nil)
     session.merge_jsonb!(:context_metadata, { "bmad_install_status" => status,
-                                              "bmad_version" => session.bmad_version,
+                                              "bmad_version" => BMAD_METHOD_VERSION,
                                               "bmad_install_error" => error&.to_s&.truncate(500) }.compact)
   rescue StandardError => e
     Rails.logger.warn("[BmadMethodInjector] Failed to record install status: #{e.message}")

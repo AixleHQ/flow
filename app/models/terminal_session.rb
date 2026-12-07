@@ -502,16 +502,7 @@ class TerminalSession < ApplicationRecord
   end
 
   def bmad_modules
-    session_config&.dig("bmad_modules") ||
-      (bmad_legacy? ? BmadMethodInjector::Legacy::DEFAULT_MODULES : BMAD_DEFAULT_MODULES)
-  end
-
-  def bmad_legacy?
-    project&.bmad_legacy? || false
-  end
-
-  def bmad_version
-    project&.bmad_method_version || BmadMethodInjector::BMAD_METHOD_VERSION
+    session_config&.dig("bmad_modules") || BMAD_DEFAULT_MODULES
   end
 
   def workflow_id

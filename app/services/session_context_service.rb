@@ -190,7 +190,7 @@ class SessionContextService
       measure_step("bmad_method") do
         BmadMethodInjector.new(container_id, session, runtime: runtime).inject!
       end
-      context_log.record(:bmad_method, version: session.bmad_version, modules: BmadMethodInjector.modules_for(session))
+      context_log.record(:bmad_method, version: BmadMethodInjector::BMAD_METHOD_VERSION, modules: BmadMethodInjector.modules_for(session))
     end
 
     # Step 8: Context file (after skills + BMAD)

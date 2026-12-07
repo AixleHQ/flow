@@ -76,18 +76,6 @@ class ContextBuilders::BmadMethodTest < ActiveSupport::TestCase
     refute_includes content, "core/config.yaml"
   end
 
-  test "a project pinned to BMAD 6 keeps the 6.x description" do
-    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
-    session = create(:terminal_session, :agent_session, user: @user, project: @project,
-      session_config: { "bmad_enabled" => true })
-
-    content = ContextBuilders::BmadMethod.new(session).build.first.content
-
-    assert_includes content, "`/workspace/_bmad/core/config.yaml`"
-    assert_includes content, "**Modules:** bmm, wds"
-    assert_includes content, "slash-commands"
-  end
-
   # A step session carries no bmad_enabled of its own; the step's flag is what
   # installed BMAD, so it is what tells the agent about it.
   test "a workflow step session gets the section from its step's BMAD flag" do

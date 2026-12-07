@@ -134,22 +134,6 @@ class TerminalSessionTest < ActiveSupport::TestCase
     end
   end
 
-  test "a session of a project pinned to BMAD 6 defaults to its 6.x modules and reports that version" do
-    @project.update!(bmad_version: Project::BMAD_LEGACY_VERSION)
-    session = build(:terminal_session, user: @user, project: @project, session_config: {})
-
-    assert session.bmad_legacy?
-    assert_equal %w[bmm wds], session.bmad_modules
-    assert_equal "6.11.0", session.bmad_version
-  end
-
-  test "a session without a pinned project reports BMAD 7" do
-    session = build(:terminal_session, user: @user)
-
-    assert_not session.bmad_legacy?
-    assert_equal BmadMethodInjector::BMAD_METHOD_VERSION, session.bmad_version
-  end
-
   # == mode and initial_prompt columns ==
 
   test "mode defaults to interactive" do
