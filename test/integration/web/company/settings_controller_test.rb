@@ -331,4 +331,15 @@ class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal 12, limit_for(@company)&.max_sessions
   end
+
+  test "an admin turns interactive pages on for the company, and the page says whether the installation has a pages domain" do
+    patch company_settings_path, params: { company: { interactive_pages_enabled: "1" } }
+
+    assert @company.reload.interactive_pages_enabled?
+    get company_settings_path
+    assert_inertia_props do |props|
+      assert props[:company][:interactivePagesEnabled]
+      assert props[:company][:pagesConfigured]
+    end
+  end
 end

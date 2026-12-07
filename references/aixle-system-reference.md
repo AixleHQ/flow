@@ -72,6 +72,7 @@ the provider never reported (stale stops blocking). Step agents open gates with
 | `base_azure_role_ids` | Azure roles every step may get credentials for (the project's Cloud access integration) |
 | `base_integration_ids` | Coder, Slack, Teams and Azure DevOps integrations every step may act through. Never inherited by `inherit_all_project_resources`; a session gets only the integrations attached to it, plus its repositories' and the one that started the run |
 | `base_tracker_ids` | Trackers (`list_trackers`) the `tracker_*` tools of every step may work with. Never inherited by `inherit_all_project_resources`; a session gets only the trackers attached to it, plus the one that started the run |
+| `base_page_ids` / `base_edit_page_ids` | Pages (`list_pages`) every step reads in `/workspace/pages/<id>/content/`, or may publish new versions of with `page_publish`. Pages the run or its task made are editable without being listed |
 | `inherit_all_project_resources` | fall back to every project tool, skill, MCP server and repository |
 
 Unknown config keys are rejected.
@@ -98,6 +99,7 @@ Unknown config keys are rejected.
 | `azure_role_ids` | Azure roles this step may get credentials for (the project's Cloud access integration) |
 | `integration_ids` | Coder, Slack, Teams and Azure DevOps integrations this step may act through, added to the workflow's `base_integration_ids` |
 | `tracker_ids` | Trackers this step's `tracker_*` tools may work with, added to the workflow's `base_tracker_ids` |
+| `page_ids` / `edit_page_ids` | Pages this step reads or may publish, added to the workflow's base lists |
 | `preferred_model` | model id override |
 | `reasoning_effort` | reasoning-effort level for the step's CLI (`low`, `medium`, `high`, …); unset is the CLI's default. Needs an explicit `required_agent_runtime` and `preferred_model` (a level without either is refused; clear it with them), and only a level that runtime takes for that model is accepted |
 | `required_agent_runtime` | pin to one runtime (see §5) |
@@ -262,6 +264,7 @@ files that live on the task.
 ├── outputs/          deliverables — collected as run assets
 ├── assets/           input files (read-only)
 ├── repo/<name>/      cloned repositories, authenticated git
+├── pages/<id>/       the session's pages: page.md, content/, reviews/
 └── references/       reference docs (builder sessions only)
 ```
 

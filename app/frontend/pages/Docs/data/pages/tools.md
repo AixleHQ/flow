@@ -50,7 +50,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `board_add_comment` / `board_get_comments` | Add or read comments (Markdown). |
 | `board_attach_asset` / `board_get_task_assets` | Attach or list task files. |
 | `board_manage_tags` | Add or remove a tag on a task or comment. |
-| `board_create_gate` | Create a gate on a task, so its column's auto-workflow won't fire until the gate resolves (e.g. `github_checks_completed`). |
+| `board_create_gate` | Create a gate on a task, so its column's auto-workflow won't fire until the gate resolves (e.g. `github_checks_completed`). `on_pass` / `on_fail` name the column the task moves to when it passes or fails. |
 | `board_list_gates` | List a task's gates, with the CI verdict each holds so far. |
 | `board_list_activity` | The board's activity feed: column moves (from and to), comments, archiving, files, Waits and workflow starts and ends, with the actor's type and name. Filter by event types, task (number or id), a `from` / `until` window, the column a `task_moved` went to (it keeps only `task_moved` events, so with `event_types` that leave out `task_moved` it returns no rows) and the actor type; page with `limit` / `offset`, newest or oldest first. Tag: **Board supervision**. |
 | `board_get_task_analytics` | What the task's **Analytics** tab shows: cost, token and time totals, Waits, the breakdown by workflow, and tool usage by workflow and step. Tag: **Board supervision**. |
@@ -60,6 +60,9 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `list_sub_steps` / `mark_sub_step` | Track progress within a step. |
 | `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
 | `read_tool_result` | Fetch the result of an async container tool. |
+| `page_create` / `page_publish` | Make a page, from a folder of files or with no canvas, and publish a folder as a page's next version (see [Pages and reviews](/docs/pages)). |
+| `request_review` / `review_complete` | Open a review of a page (in an automatic step, `on_pass` / `on_fail` name where the task goes on the verdict); close the open review on the session's person's word (interactive sessions only). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
+| `page_chat_enable` | Turn a page's chat on, its page agent set up from this step (workflow steps only). |
 
 Messaging tools answer where a run came from. The `chat_*` tools post to Slack
 and Microsoft Teams (see [Slack](/docs/slack)). `email_reply` and `email_read_thread`

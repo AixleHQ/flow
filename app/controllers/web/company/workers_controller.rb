@@ -25,6 +25,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       end,
       running: running.map { |admission| session_row(admission).merge(since: admission.admitted_at.iso8601) },
       workers: forecast.workers,
+      default_max: SessionAdmissionPolicy.default_project_cap(current_company.id),
       projects: project_rows,
       guaranteed: allocation.reserved_by_all,
       guarantees_paused: allocation.paused?,
@@ -37,7 +38,8 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
 
   # Every changed project's priority, guarantee and maximum, saved together or
   # not at all. During the free trial the company runs one worker whatever is
-  # set, so only the priorities change.
+  # set, so only the priorities change. Without a company limit only the
+  # maximum does.
   def update
     rows = params.require(:projects).map { |row| row.permit(:id, :priority, :guaranteed, :max) }
     projects = current_company.projects.find(rows.pluck(:id)).index_by(&:id)
@@ -46,7 +48,8 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
         { priority: row[:priority].presence, guaranteed: row[:guaranteed].to_s.strip.presence,
           max: row[:max].to_s.strip.presence } ]
     end
-    errors = ProjectWorkerSettings.update(changes, limits: !Billing::Trial.workers_fixed?(current_company))
+    errors = ProjectWorkerSettings.update(changes, limits: !Billing::Trial.workers_fixed?(current_company),
+                                                   guarantees: !Billing::EffectiveCapacity.for_company(current_company.id).nil?)
 
     if errors.any?
       redirect_to company_workers_path, inertia: { errors: errors }

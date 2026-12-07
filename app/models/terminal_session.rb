@@ -148,6 +148,7 @@ class TerminalSession < ApplicationRecord
                              inverse_of: :restored_from_session, dependent: :nullify
   before_destroy :retain_unreleased_admission, prepend: true
   has_one :session_admission, dependent: :destroy
+  has_many :session_pages, dependent: :delete_all
 
   # False for a session without an admission.
   def waiting_for_runner_machine?
@@ -552,6 +553,15 @@ class TerminalSession < ApplicationRecord
 
   def aixle_builder?
     metadata&.dig("aixle_builder") == true
+  end
+
+  # The page whose agent this session is (docs/design/interactive-pages.md §6.5), or nil.
+  def page_agent_page_id
+    metadata&.dig("page_id")
+  end
+
+  def page_agent?
+    page_agent_page_id.present?
   end
 
   # Whether the agent sends its collector everything its telemetry offers — logs and

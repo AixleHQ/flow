@@ -47,13 +47,13 @@ Before a push:
   lint job)
 
 Once the PR is open, CI runs everything: lint, system tests, sharded Rails and Vitest,
-the merged coverage floors, the secret scan and the Go `runner` and `runner-relay` jobs.
+the merged coverage floors, the secret scan and the Go `runner`, `runner-relay` and `pages` jobs.
 Watch it (`gh pr checks <n> --watch`). When a check is red, fix it on the branch and push
 again. A PR is done when CI is green, not when it is opened.
 
 `make check_all` runs CI's lint, system, Rails and Vitest checks in one local pass. It
-leaves out the secret scan (`make secret-scan`, on the host) and the Go `runner` and
-`runner-relay` jobs. Use it to reproduce a CI failure locally, not as a gate before every push.
+leaves out the secret scan (`make secret-scan`, on the host) and the Go `runner`,
+`runner-relay` and `pages` jobs. Use it to reproduce a CI failure locally, not as a gate before every push.
 
 ## Docker is required
 

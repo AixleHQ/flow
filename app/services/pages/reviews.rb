@@ -1,0 +1,121 @@
+# frozen_string_literal: true
+
+module Pages
+  # Reviews: a page open for feedback (docs/design/interactive-pages.md §6.9).
+  #
+  # An interactive session gets the feedback as it comes and its person closes the
+  # review. An automatic step leaves its board task waiting on a review gate; the first
+  # member's verdict closes the review and resolves the gate, which fires the column's
+  # workflow again. A visitor's verdict is feedback only. Anyone writing in the page's
+  # chat can have its page agent close the review, gated or not.
+  module Reviews
+    class Refused < StandardError; end
+
+    VERDICT_FOR = { "looks_good" => "approved", "needs_changes" => "changes_requested" }.freeze
+
+    module_function
+
+    # `route` is where the board task goes when the review is approved or not:
+    # `{ on_pass_column:, on_fail_column: }` (Gates::Route).
+    def open!(page:, session:, note: nil, route: {})
+      raise Refused, "The page has no published version to review" if page.latest_version.zero?
+      raise Refused, "A review of this page is already open" if page.open_review
+
+      step_run = session.step_run
+      run = step_run&.workflow_run
+      task = run&.board_task
+      mode = session.mode.to_s == "interactive" ? "interactive" : "gated"
+      review = PageReview.transaction do
+        if mode == "gated" && task
+          metadata = { "page_id" => page.id }
+          metadata["draft_test"] = true if run.workflow&.draft?
+          gate = Gate.create!(board_task: task, gate_type: "review", creator: run.user, metadata: metadata, **route)
+        end
+        PageReview.create!(page: page, project: page.project, session: session, step_run: step_run, workflow_run: run,
+                           board_task: task, gate: gate, requested_by: session.user, note: note.to_s.strip.presence,
+                           mode: mode, page_version: page.latest_version)
+      end
+      activity(review, :review_requested, session.user, actor_type: :agent)
+      Notifications.publish("review.requested", subject: review, project: review.project) if review.gated?
+      Pages::Events.review(page)
+      review
+    rescue ActiveRecord::RecordNotUnique
+      raise Refused, "A review of this page is already open"
+    end
+
+    # @param user [User, nil] a signed-in member, or nil for a visitor with the password
+    def submit!(review:, reviewer_name:, verdict:, note:, notes:, via:, user: nil)
+      raise Refused, "This review is closed" unless review.open?
+
+      submission = review.submissions.create!(
+        user: user, reviewer_name: (user&.name.presence || reviewer_name.to_s.strip).truncate(80),
+        verified: user.present?, verdict: verdict.presence || "none", note: note.to_s.strip.presence,
+        notes: Array(notes).map { |n| n.respond_to?(:to_unsafe_h) ? n.to_unsafe_h : n.to_h }.map(&:deep_stringify_keys),
+        via: via
+      )
+      activity(review, :review_submitted, user, actor_type: user ? :human : :system,
+               extra: { "reviewer_name" => submission.reviewer_name, "verified" => submission.verified?,
+                        "verdict" => submission.verdict.to_s })
+      Notifications.publish("review.feedback", subject: review, project: review.project, actor: user,
+                                               submission_id: submission.id, reviewer_name: submission.reviewer_name,
+                                               verified: submission.verified?, verdict: submission.verdict.to_s)
+      close!(review: review, user: user, verdict: VERDICT_FOR.fetch(submission.verdict.to_s)) if closes_gated?(review, submission)
+      Pages::DeliveryJob.kick("review", review.id) if review.reload.interactive? && review.open?
+      Pages::Events.review(review.page)
+      submission
+    end
+
+    # Closes the review: by the interactive session's person or by someone writing in the
+    # page's chat (both through `review_complete`), or by the first member's verdict on a
+    # gated one. `name` is who closed it when they have no account: a visitor in the chat.
+    def close!(review:, user:, verdict: nil, name: nil)
+      closed = PageReview.transaction do
+        review.lock!
+        next false unless review.open?
+
+        review.update!(state: "completed", verdict: verdict.presence, closed_by: user,
+                       closed_by_name: (name.to_s.strip.truncate(80).presence unless user), closed_at: Time.current)
+        true
+      end
+      return review unless closed
+
+      resolve_gate(review)
+      Notifications.resolve("review.requested", subject: review, by: user || review.closer_name,
+                                                resolution: review.verdict&.to_s)
+      activity(review, :review_completed, user, extra: { "verdict" => review.verdict.to_s, "closed_by" => review.closer_name }.compact)
+      Pages::Events.review(review.page)
+      review
+    end
+
+    def closes_gated?(review, submission)
+      review.gated? && submission.counts_as_verdict? && member?(review, submission.user)
+    end
+
+    def member?(review, user)
+      user.present? && review.project.accessible_by?(user)
+    end
+
+    def resolve_gate(review)
+      gate = review.gate
+      return unless gate&.pending?
+
+      TaskService.resolve_gate(gate: gate, resolution_data: {
+        "outcome" => review.verdict.to_s, "conclusion" => review.verdict.to_s, "page_id" => review.page_id,
+        "review_id" => review.id, "closed_by" => review.closer_name
+      })
+    end
+
+    def activity(review, event, actor, actor_type: :human, extra: {})
+      task = review.board_task
+      return unless task
+
+      BoardActivity.create!(board: task.board, board_task: task, event_type: event, actor: actor || review.requested_by,
+                            actor_type: actor_type,
+                            metadata: { "page_title" => review.page.title, "page_id" => review.page.public_id,
+                                        "review_id" => review.id }.merge(extra))
+      BoardRefresh.request(task.board)
+    rescue StandardError => e
+      Rails.logger.warn("[Pages::Reviews] activity #{event} not recorded: #{e.message}")
+    end
+  end
+end

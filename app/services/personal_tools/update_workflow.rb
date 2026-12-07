@@ -61,6 +61,14 @@ module PersonalTools
                          "put one only a step uses on that step. Replaces the whole list — read the current value " \
                          "with get_workflow first.",
             items: { type: "integer" }
+      param :base_page_ids, type: :array,
+            description: "Page ids (list_pages) whose latest content every step of this workflow reads in " \
+                         "/workspace/pages/<id>/content/. Replaces the whole list — read the current value with get_workflow first.",
+            items: { type: "integer" }
+      param :base_edit_page_ids, type: :array,
+            description: "Page ids (list_pages) every step of this workflow may publish new versions of with " \
+                         "page_publish. Replaces the whole list — read the current value with get_workflow first.",
+            items: { type: "integer" }
       param :base_repository_ids, type: :array,
             description: "Repository ids cloned for every step of this workflow, each into /workspace/repo/<name>/. " \
                          "Replaces the whole list — read the current value with get_workflow first. " \
@@ -82,7 +90,8 @@ module PersonalTools
     # Base resources are not columns: they are the workflow's resource links,
     # written through merge_config! with the rest of its config.
     CONFIG_ATTRS = %i[base_tool_ids base_skill_ids base_mcp_server_ids base_repository_ids
-                      base_config_item_ids base_aws_oidc_role_ids base_google_role_ids base_azure_role_ids base_integration_ids base_tracker_ids base_asset_ids].freeze
+                      base_config_item_ids base_aws_oidc_role_ids base_google_role_ids base_azure_role_ids base_integration_ids base_tracker_ids
+                      base_page_ids base_edit_page_ids base_asset_ids].freeze
     # Same store, but a flag rather than a list: JSON config does no
     # ActiveRecord casting, so "false" would land as a truthy string.
     CONFIG_FLAGS = %i[inherit_all_project_resources].freeze
@@ -112,6 +121,7 @@ module PersonalTools
               base_azure_role_ids: workflow.base_azure_role_ids,
               base_integration_ids: workflow.base_integration_ids,
               base_tracker_ids: workflow.base_tracker_ids,
+              base_page_ids: workflow.base_page_ids, base_edit_page_ids: workflow.base_edit_page_ids,
               base_asset_ids: workflow.base_asset_ids,
               inherit_all_project_resources: workflow.inherit_all_project_resources,
               updated_fields: (attrs.keys + config.keys).map(&:to_s))

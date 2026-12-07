@@ -11,13 +11,14 @@ import {
   Image,
   NumberInput,
   Stack,
+  Switch,
   Text,
   TextInput,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
-import { IconAdjustments, IconLock, IconPalette, IconUpload } from '@tabler/icons-react';
+import { IconAdjustments, IconLock, IconPalette, IconUpload, IconWorldWww } from '@tabler/icons-react';
 import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -53,6 +54,8 @@ interface CompanyProps {
   logoUrl: string | null;
   primaryColor: string;
   secondaryColor: string;
+  interactivePagesEnabled?: boolean;
+  pagesConfigured?: boolean;
 }
 
 interface CapacityAllocation {
@@ -365,6 +368,30 @@ const SettingsPage = () => {
                 </Group>
               )}
             </Stack>
+          </Card>
+
+          <Card withBorder padding="lg">
+            <Group gap="xs" mb="md">
+              <IconWorldWww size={18} />
+              <Text fw={600}>Interactive pages</Text>
+            </Group>
+            <Switch
+              label="Allow interactive pages"
+              description={
+                company.pagesConfigured
+                  ? 'Projects that turn them on can publish pages behind a password, with chat and reviews.'
+                  : 'This installation has no pages domain, so pages stay off.'
+              }
+              checked={Boolean(company.interactivePagesEnabled)}
+              disabled={!canManage}
+              onChange={(event) =>
+                router.patch(
+                  companySettingsPath(),
+                  { company: { interactive_pages_enabled: event.currentTarget.checked } },
+                  { preserveScroll: true },
+                )
+              }
+            />
           </Card>
         </Stack>
       </SettingsTabs>

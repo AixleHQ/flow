@@ -42,8 +42,11 @@ Plumbing is a tool a session needs to work at all, or one that follows an attach
 | `list_sub_steps`, `mark_sub_step` | every session | Progress contract of a workflow step. Outside a workflow step they answer with their existing "only available during workflow execution" error. |
 | `read_tool_result` | a container tool is attached | Only way to poll the result of a container tool the session attached. |
 | `get_config_item` | a config item is attached (`SessionConfigResolver#resolve_config_item_ids`) | Reads only items already attached. |
+| `page_reply` | the session is a page agent (since #1009) | The only way a page's agent answers ([interactive-pages.md](interactive-pages.md) §6.5). |
+| `page_publish` | the session has a page to edit, or `page_create` (since #1009) | Publishes only pages the session may already edit; a tool list is read once, so `page_create` cannot bring it later. |
+| `review_complete` | the session is a page agent (since #1009); otherwise only when attached | Closes the page's own review when someone in its chat says so ([interactive-pages.md](interactive-pages.md) §15). A step or session that opens reviews attaches it from the Pages group. |
 
-Six tools. `refresh_github_token` is **not** plumbing: it becomes attachable (`user_attachable true`) and is served only when attached. A GitHub repository can be given to an agent without it (for example read-only). The git credential helper (`GitCredentials::SessionGitSetup`) already fetches a fresh token on every fetch and push, and the tool only repairs a clone made before the helper existed.
+Six tools at first, nine with the page tools. `refresh_github_token` is **not** plumbing: it becomes attachable (`user_attachable true`) and is served only when attached. A GitHub repository can be given to an agent without it (for example read-only). The git credential helper (`GitCredentials::SessionGitSetup`) already fetches a fresh token on every fetch and push, and the tool only repairs a clone made before the helper existed.
 
 A session that attached nothing gets exactly four tools: `finish_session`, `fail_session`, `list_sub_steps`, `mark_sub_step`. Every other tool, including all `board_*`, `chat_*`, `coder_*`, `azure_devops_*`, `tracker_*`, `share_asset`, `promote_asset` and `refresh_github_token`, is served only when attached.
 

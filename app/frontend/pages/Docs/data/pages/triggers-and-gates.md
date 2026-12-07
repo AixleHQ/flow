@@ -283,10 +283,41 @@ auto-trigger re-evaluates — firing only once the **last** gate clears.
 
 | | Trigger | Gate |
 | --- | ------- | ----------- |
-| **Effect** | starts a run | defers the auto-start |
+| **Effect** | starts a run | defers the auto-start, then may move the task |
 | **Lifetime** | standing config | runtime, one-shot, per task, TTL-bounded |
 | **Created by** | a person, in config | a workflow step (`board_create_gate`) |
 | **Cleared by** | — | a matching CI event, or reconciliation (see below) |
+
+A **review gate** is the other kind: an automatic step that opens a review of a
+page with `request_review` puts one on its task. It has no TTL and never goes
+stale; the first member's verdict on the review resolves it, or a person clears
+it from the task. See [Pages and reviews](/docs/pages#reviews).
+
+### Where the task goes next
+
+Whoever creates a gate can say where its task goes once the gate ends:
+`on_pass` and `on_fail` each name a column of the board, on `board_create_gate`
+and on `request_review` alike.
+
+- Every gate passed (CI green, a review approved) → the task moves to the
+  `on_pass` column, and that column's workflow starts as on any move.
+- One failed or went stale (CI red, a review asking for changes) → the task
+  moves to the `on_fail` column.
+- No column named for that outcome, or the column the task is already in → the
+  task stays and its column's workflow runs again, as before.
+
+The move replaces the run in the gate's own column: an approved review does not
+start the agent just to move the card. A task with several gates acts once the
+last one ends; a failure among them outweighs the passes, and the latest gate on
+the deciding side that names a column chooses it. A review closed from the page's
+chat without a verdict sends the task nowhere. The card's gate tooltip and the
+task's sidebar show the route; the board activity records the move as the
+system's. A gate set by a draft's test run moves the card without starting the
+next column's workflow.
+
+A step's instructions say which columns to name, for example: "Open a review of
+the spec with `on_pass: Design`." The agent gets an error listing the board's
+columns when it names one that does not exist.
 
 ### TTL and reconciliation
 

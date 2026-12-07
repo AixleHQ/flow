@@ -468,6 +468,44 @@ module Activities
         assert_not_nil step_run.completed_at
       end
 
+      # --- who completed a step that needs a person ---
+
+      test "an interactive step that needs a person names who completed it on the task" do
+        board = create(:board, project: @project)
+        task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+        @run.update!(board_task: task)
+        session = create(:terminal_session, :collected, user: @user, session_type: :workflow_step, mode: "interactive")
+        step_run = create(:step_run, :running, workflow_run: @run, step: @step, terminal_session: session)
+
+        run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+
+        activity = BoardActivity.find_by!(board_task: task, event_type: "step_completed_by_person")
+        assert_equal [ @user, "human" ], [ activity.actor, activity.actor_type ]
+        assert_equal({ "step_name" => @step.name, "workflow_name" => @workflow.name, "workflow_run_id" => @run.id },
+                     activity.metadata)
+      end
+
+      test "no person is named for a step that may run on its own, an automatic session, or a run without a task" do
+        board = create(:board, project: @project)
+        task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+        automatic_run = create(:workflow_run, :running, project: @project, workflow: @workflow, user: @user, board_task: task)
+        cases = [
+          [ automatic_run, create(:step, workflow: @workflow, allow_non_interactive: true), "interactive" ],
+          [ automatic_run, @step, "non_interactive" ],
+          [ @run, @step, "interactive" ]
+        ]
+
+        cases.each do |run, step, mode|
+          session = create(:terminal_session, :collected, user: @user, session_type: :workflow_step, mode: mode,
+                                                          initial_prompt: "go")
+          step_run = create(:step_run, :running, workflow_run: run, step: step, terminal_session: session)
+          run_activity(CompleteStepActivity, { "step_run_id" => step_run.id })
+          assert_equal "completed", step_run.reload.state
+        end
+
+        assert_not BoardActivity.exists?(event_type: "step_completed_by_person")
+      end
+
       private
 
       def phrase(*parts) = parts.join

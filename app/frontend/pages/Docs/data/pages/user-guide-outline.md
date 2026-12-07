@@ -330,6 +330,22 @@ What reaches you without opening a project.
 
 ---
 
+## 22. Pages & reviews
+
+- **What it is.** Pages agents publish for people to look at and use: a report,
+  a plan, a small app. Each page lives at its own address behind a password, and
+  can have a chat that a page agent answers.
+- **When to use it.** Share what an agent made with the team or with someone
+  outside it; collect feedback on it; let visitors ask the page's agent to change it.
+- **What you do.** Open a page from the project's **Pages** section or from its
+  task; share its link and password; turn its chat on with the step whose setup
+  the page agent takes; review a page from **Reviews** by marking places on it
+  and giving a verdict.
+- *Afterwards:* the page keeps every version; a review's feedback goes to the
+  session that asked, and a member's verdict runs a waiting task's workflow again.
+
+---
+
 ## End-to-end stories
 
 Two closing chapters that retell the loop as narratives. Each one names every

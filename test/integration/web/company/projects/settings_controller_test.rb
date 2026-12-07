@@ -140,6 +140,21 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     assert_equal 6, limit_for(@project).max_sessions
   end
 
+  test "interactive pages are turned on per project, and offered only once the company has them on" do
+    get company_project_settings_path(@project)
+    assert_inertia_props { |props| assert_equal false, props[:project][:interactivePagesAvailable] } # rubocop:disable Minitest/RefuteFalse
+
+    @company.update!(interactive_pages_enabled: true)
+    patch company_project_settings_path(@project), params: { project: { name: @project.name, interactive_pages_enabled: "1" } }
+
+    assert @project.reload.interactive_pages_enabled?
+    get company_project_settings_path(@project)
+    assert_inertia_props do |props|
+      assert props[:project][:interactivePagesEnabled]
+      assert props[:project][:interactivePagesAvailable]
+    end
+  end
+
   # == guaranteed and max, where we host (docs/design/worker-priorities.md §4.1) ==
 
   def saas! = Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))

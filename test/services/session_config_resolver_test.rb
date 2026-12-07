@@ -970,6 +970,34 @@ class SessionConfigResolverTest < ActiveSupport::TestCase
     assert breakdown[:bmad_enabled]
   end
 
+  # --- Pages (docs/design/interactive-pages.md §6.5) ---
+
+  test "a step's session reads the pages listed for it, and edits those given to edit and those its run or task made" do
+    session = build_board_triggered_session
+    step_run = session.step_run
+    run = step_run.workflow_run
+    base_read, step_read, base_edit, step_edit, both = create_list(:page, 5, project: @project)
+    made_by_run = create(:page, project: @project, workflow_run: run)
+    made_on_task = create(:page, project: @project, board_task: run.board_task)
+    create(:page, project: create(:project, :standalone), workflow_run: run)
+    create(:page, project: @project)
+    WorkflowResourceLink.replace_pages!(run.workflow, read: [ base_read.id, both.id ], edit: [ base_edit.id ])
+    StepResourceLink.replace_pages!(step_run.step, read: [ step_read.id ], edit: [ step_edit.id, both.id ])
+
+    inputs = SessionConfigResolver.resolve(session.reload)[:page_inputs]
+
+    assert_equal({ base_read.id => "read", step_read.id => "read", base_edit.id => "edit", step_edit.id => "edit",
+                   both.id => "edit", made_by_run.id => "edit", made_on_task.id => "edit" }, inputs)
+  end
+
+  test "a standalone session's page inputs are the pages it was given" do
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+    page = create(:page, project: @project)
+    Pages::Inputs.attach!(session, { page.id => "edit" })
+
+    assert_equal({ page.id => "edit" }, SessionConfigResolver.resolve(session.reload)[:page_inputs])
+  end
+
   private
 
   def project_assets(count)

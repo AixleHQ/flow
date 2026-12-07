@@ -37,6 +37,7 @@ class SessionConfigResolver
       tracker_ids: resolve_tracker_ids,
       repository_ids: resolve_repository_ids,
       input_asset_ids: resolve_input_asset_ids,
+      page_inputs: resolve_page_inputs,
       mode: resolve_mode,
       bmad_enabled: resolve_bmad_enabled
     }
@@ -331,7 +332,25 @@ class SessionConfigResolver
     end
   end
 
+  # Page id => "read" or "edit". A step's own session also gets, for editing, the pages
+  # its run made and those made on its board task (docs/design/interactive-pages.md §6.5).
+  def resolve_page_inputs
+    return session.session_pages.to_h { |input| [ input.page_id, input.access.to_s ] } unless workflow_session?
+
+    inputs = {}
+    ((workflow&.base_page_ids || []) + (step&.page_ids || [])).each { |id| inputs[id] = "read" }
+    ((workflow&.base_edit_page_ids || []) + (step&.edit_page_ids || []) + made_page_ids).each { |id| inputs[id] = "edit" }
+    inputs
+  end
+
   # --- Helpers ---
+
+  def made_page_ids
+    scope = Page.none
+    scope = scope.or(Page.where(workflow_run_id: workflow_run.id)) if workflow_run
+    scope = scope.or(Page.where(board_task_id: board_task.id)) if board_task
+    scope.where(project_id: project&.id).pluck(:id)
+  end
 
   def project_tool_ids
     self.class.project_tool_ids(project)

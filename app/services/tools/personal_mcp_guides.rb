@@ -130,7 +130,11 @@ module Tools
                "diagnose them." },
       { tag: :sessions, title: "Agent sessions",
         blurb: "The containers a run actually executes in: what they are printing right now, " \
-               "how long they have been silent, and how to stop one." }
+               "how long they have been silent, and how to stop one." },
+      { tag: :reviews, title: "Pages & reviews",
+        blurb: "A project's pages, for the page lists of workflows and steps, and pages opened for " \
+               "feedback: what waits for your review, the feedback so far, and submitting yours. Your " \
+               "verdict on a review an automatic step opened closes it and runs its task's workflow again." }
     ].freeze
 
     class << self

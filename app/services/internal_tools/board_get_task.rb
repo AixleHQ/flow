@@ -2,6 +2,8 @@
 
 module InternalTools
   class BoardGetTask < Base
+    include Concerns::PageTaskAccess
+
     tool do
       display_name "Board Get Task"
       description "Return full details for a board task, by task_id or by task_number (the #N people see " \
@@ -24,11 +26,16 @@ module InternalTools
     end
 
     def execute
-      require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
-      task = find_task(board.board_tasks.includes(:workflow_runs, :gates), default_id: workflow_run&.board_task_id)
-      return error(task_not_found) unless task
+      if session&.page_agent?
+        task, refusal = page_agent_task
+        return error(refusal) unless task
+      else
+        require_workflow_context!
+        board = BoardContextResolver.resolve(session)
+        return error("No board available in current context") unless board
+        task = find_task(board.board_tasks.includes(:workflow_runs, :gates), default_id: workflow_run&.board_task_id)
+        return error(task_not_found) unless task
+      end
 
       success(BoardTaskResource.new(task, params: { snake_keys: true }).to_h.to_json)
     end

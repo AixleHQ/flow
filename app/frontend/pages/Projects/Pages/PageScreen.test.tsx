@@ -1,0 +1,423 @@
+import '@testing-library/jest-dom/vitest';
+import { router } from '@inertiajs/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  buildPage,
+  buildPageMessage,
+  buildPageReview,
+  buildPageReviewSubmission,
+  buildPageVersion,
+} from 'test/factories/page';
+import { buildProject } from 'test/factories/project';
+import { answerFetch } from 'test/fetchStub';
+import { inertiaState } from 'test/inertiaMock';
+import { fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
+
+import PageScreen from './PageScreen';
+
+const project = buildProject({ id: 7, name: 'Apollo' });
+const canvasOrigin = 'https://abc123def456-c.pages.test';
+const canvasUrl = `${canvasOrigin}/v/2/1767225600.sig/index.html`;
+
+const renderScreen = (props: Record<string, unknown> = {}) =>
+  renderAuthedPage(<PageScreen />, {
+    props: {
+      project,
+      projectPermissions: { canExecute: true, canManage: true },
+      page: buildPage(),
+      messages: [],
+      versions: [buildPageVersion({ number: 1 }), buildPageVersion({ number: 2 })],
+      canvasVersion: 2,
+      canvasUrl,
+      canvasOrigin,
+      openReview: null,
+      reach: null,
+      steps: [{ id: 501, name: 'Draw the page', workflowName: 'Design', workflowId: 41 }],
+      chatRuntimes: ['claude_code'],
+      cableStream: 'signed-stream',
+      ...props,
+    },
+  });
+
+const canvasWindow = () =>
+  (screen.getByTitle('Pricing page draft — canvas') as HTMLIFrameElement).contentWindow as Window;
+
+const fromCanvas = (data: unknown) =>
+  fireEvent(window, new MessageEvent('message', { data, origin: canvasOrigin, source: canvasWindow() }));
+
+const comment = {
+  type: 'flow:canvas',
+  kind: 'comment',
+  label: 'change',
+  text: 'Make the price bigger',
+  anchor: { selector: '#price', flow_id: 'price', quote: '$49' },
+};
+
+describe('Projects/Pages/PageScreen', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('renders an agent reply as Markdown and a visitor message as plain, unverified text', () => {
+    renderScreen({
+      messages: [
+        buildPageMessage({ id: 1, role: 'visitor', authorName: 'Ivan', body: 'Make it **bold**', via: 'canvas' }),
+        buildPageMessage({
+          id: 2,
+          role: 'agent',
+          authorName: null,
+          body: 'Here is the **new layout**:\n\n- shorter table\n- one column',
+          canvasVersion: 2,
+          verified: true,
+        }),
+      ],
+    });
+
+    const visitor = screen.getByRole('article', { name: 'Message from Ivan' });
+    expect(within(visitor).getByText('Make it **bold**')).toBeInTheDocument();
+    expect(within(visitor).getByText('unverified')).toBeInTheDocument();
+    expect(within(visitor).getByText('via canvas')).toBeInTheDocument();
+
+    const agent = screen.getByRole('article', { name: 'Message from Page agent' });
+    expect(within(agent).getByText('new layout', { selector: 'strong' })).toBeInTheDocument();
+    expect(
+      within(agent)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['shorter table', 'one column']);
+    expect(within(agent).getByRole('button', { name: 'Drew version 2' })).toBeInTheDocument();
+    expect(within(agent).queryByText('unverified')).not.toBeInTheDocument();
+  });
+
+  it('frames the canvas from its own origin, sandboxed', () => {
+    renderScreen();
+
+    const frame = screen.getByTitle('Pricing page draft — canvas');
+    expect(frame).toHaveAttribute('src', canvasUrl);
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin');
+  });
+
+  it('refuses to frame a canvas URL from any other origin', () => {
+    renderScreen({ canvasUrl: 'https://elsewhere.test/v/2/x/index.html' });
+
+    expect(screen.queryByTitle('Pricing page draft — canvas')).not.toBeInTheDocument();
+  });
+
+  it('offers to start the agent of a page with no canvas, and says it answers in the chat', async () => {
+    renderScreen({
+      page: buildPage({ latestVersion: 0, chatStatus: 'none', currentSessionId: null }),
+      versions: [],
+      canvasVersion: null,
+      canvasUrl: null,
+    });
+
+    expect(screen.getByText('Nothing to show yet')).toBeInTheDocument();
+    expect(screen.getByText('No messages yet')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Version' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(router.post).toHaveBeenCalledWith('/company/projects/7/pages/31/wake', {}, expect.anything());
+  });
+
+  it('opens a page with no canvas straight on its app', async () => {
+    answerFetch({
+      'POST /company/projects/7/pages/31/app': { url: 'https://abc123def456-app.pages.test/_flow/enter/1.sig' },
+    });
+    renderScreen({
+      page: buildPage({ latestVersion: 0, app: true, appAvailable: true }),
+      versions: [],
+      canvasVersion: null,
+      canvasUrl: null,
+    });
+
+    expect(await screen.findByTitle('Pricing page draft — app')).toHaveAttribute(
+      'src',
+      'https://abc123def456-app.pages.test/_flow/enter/1.sig',
+    );
+    expect(screen.queryByRole('radio', { name: 'Canvas' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing to show yet')).not.toBeInTheDocument();
+  });
+
+  it('loads the app again when its agent reloads it', async () => {
+    let entries = 0;
+    answerFetch({
+      'POST /company/projects/7/pages/31/app': () => {
+        entries += 1;
+        return { url: `https://abc123def456-app.pages.test/_flow/enter/${entries}.sig` };
+      },
+    });
+    const page = buildPage({ latestVersion: 0, app: true, appAvailable: true });
+    const { rerender } = renderScreen({ page, versions: [], canvasVersion: null, canvasUrl: null });
+    expect(await screen.findByTitle('Pricing page draft — app')).toHaveAttribute(
+      'src',
+      'https://abc123def456-app.pages.test/_flow/enter/1.sig',
+    );
+
+    inertiaState.pageProps = { ...inertiaState.pageProps, page: { ...page, appGeneration: 1 } };
+    rerender(<PageScreen />);
+
+    await waitFor(() =>
+      expect(screen.getByTitle('Pricing page draft — app')).toHaveAttribute(
+        'src',
+        'https://abc123def456-app.pages.test/_flow/enter/2.sig',
+      ),
+    );
+  });
+
+  it('posts a member message with the canvas version they are looking at', async () => {
+    renderScreen();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Add a FAQ');
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      { text: 'Add a FAQ', notes: [], canvas_version: 2 },
+      expect.objectContaining({ preserveScroll: true }),
+    );
+  });
+
+  it('holds comments from the canvas until the member sends them with their message, in one', async () => {
+    renderScreen();
+    const postMessage = vi.spyOn(canvasWindow(), 'postMessage').mockImplementation(() => {});
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comment' }));
+    expect(postMessage).toHaveBeenCalledWith({ type: 'flow:comment-mode', on: true }, canvasOrigin);
+
+    fromCanvas(comment);
+    fromCanvas({ ...comment, label: 'remove', text: '', anchor: { flow_id: 'faq' } });
+    const pending = screen.getByRole('list', { name: 'Comments not sent yet' });
+    expect(within(pending).getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    expect(router.post).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Tighter, please');
+    await userEvent.click(screen.getByRole('button', { name: 'Send (2 comments)' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      {
+        text: 'Tighter, please',
+        notes: [
+          {
+            label: 'change',
+            text: 'Make the price bigger',
+            anchor: { selector: '#price', flow_id: 'price', quote: '$49' },
+          },
+          { label: 'remove', text: '', anchor: { flow_id: 'faq' } },
+        ],
+        canvas_version: 2,
+      },
+      expect.anything(),
+    );
+  });
+
+  it('keeps unsent comments through a reload', () => {
+    const { unmount } = renderScreen();
+    fromCanvas(comment);
+    unmount();
+
+    renderScreen();
+
+    expect(screen.getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send (1 comment)' })).toBeEnabled();
+  });
+
+  it('sends a choice from the agent’s own canvas controls at once', () => {
+    renderScreen();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'choose', option: 'Plan B' });
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      { text: 'Chose: Plan B', canvas_version: 2, via: 'canvas' },
+      expect.anything(),
+    );
+  });
+
+  it('gives the canvas the whole width while chat is off and nothing was said', () => {
+    renderScreen({ page: buildPage({ chatEnabled: false, chatStatus: 'none' }) });
+
+    expect(screen.queryByRole('complementary', { name: 'Chat' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Canvas' })).toBeInTheDocument();
+  });
+
+  it('closes the composer with a hint while chat is off', () => {
+    renderScreen({
+      page: buildPage({ chatEnabled: false, chatStatus: 'none' }),
+      messages: [buildPageMessage({ id: 1, role: 'visitor', authorName: 'Ivan', body: 'Hello' })],
+    });
+
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled();
+    expect(screen.getByText('Chat is off on this page. A project admin turns it on in Settings.')).toBeInTheDocument();
+  });
+
+  it('gives a viewer no composer and no page actions', () => {
+    renderScreen({ projectPermissions: { canExecute: false, canManage: false } });
+
+    expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy link with password' })).not.toBeInTheDocument();
+  });
+
+  it('suspends a running page agent and wakes a suspended one', async () => {
+    const { unmount } = renderScreen({ page: buildPage({ chatStatus: 'ready' }) });
+    await userEvent.click(screen.getByRole('button', { name: 'Suspend' }));
+    expect(router.post).toHaveBeenCalledWith('/company/projects/7/pages/31/suspend', {}, expect.anything());
+    unmount();
+
+    renderScreen({ page: buildPage({ chatStatus: 'suspended' }) });
+    expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Wake' }));
+    expect(router.post).toHaveBeenCalledWith('/company/projects/7/pages/31/wake', {}, expect.anything());
+  });
+
+  it('shows an earlier version through the version picker', async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Version' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Version 1' }));
+
+    expect(router.get).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { v: 1 },
+      expect.objectContaining({ preserveState: true }),
+    );
+  });
+
+  it('opens the live app in its own view through an entry link fetched on demand, focused, and reloads it', async () => {
+    const user = userEvent.setup();
+    let entries = 0;
+    answerFetch({
+      'POST /company/projects/7/pages/31/app': () => {
+        entries += 1;
+        return { url: `https://abc123def456-app.pages.test/_flow/enter/${entries}.sig` };
+      },
+    });
+    renderScreen({ page: buildPage({ app: true, appAvailable: true }) });
+    expect(screen.queryByTitle('Pricing page draft — app')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'App' }));
+
+    const frame = await screen.findByTitle('Pricing page draft — app');
+    expect(frame).toHaveAttribute('src', 'https://abc123def456-app.pages.test/_flow/enter/1.sig');
+    expect(frame).toHaveFocus();
+    expect(screen.getByTitle('Pricing page draft — canvas')).not.toBeVisible();
+    expect(screen.queryByRole('combobox', { name: 'Version' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reload app' }));
+    await waitFor(() =>
+      expect(screen.getByTitle('Pricing page draft — app')).toHaveAttribute(
+        'src',
+        'https://abc123def456-app.pages.test/_flow/enter/2.sig',
+      ),
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'Canvas' }));
+    expect(screen.getByTitle('Pricing page draft — canvas')).toHaveFocus();
+    expect(screen.getByTitle('Pricing page draft — app')).not.toBeVisible();
+  });
+
+  it('says the app is asleep while its session is, and offers no App view before the agent opens one', async () => {
+    const { unmount } = renderScreen();
+    expect(screen.queryByRole('radio', { name: 'App' })).not.toBeInTheDocument();
+    unmount();
+
+    renderScreen({ page: buildPage({ app: true, appAvailable: false, chatStatus: 'suspended' }) });
+    await userEvent.click(screen.getByRole('radio', { name: 'App' }));
+
+    expect(screen.getByText('The session behind this app is asleep.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload app' })).not.toBeInTheDocument();
+  });
+
+  it('copies the link with the password, fetched on demand', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = answerFetch({
+      'POST /company/projects/7/pages/31/password': {
+        password: 'p4ssw0rd-long-enough',
+        link: 'https://abc123def456.pages.test/#key=p4ssw0rd-long-enough',
+      },
+    });
+    renderScreen();
+
+    await user.click(screen.getByRole('button', { name: 'Copy link with password' }));
+
+    expect(await screen.findByText('Link with password copied')).toBeInTheDocument();
+    expect(await navigator.clipboard.readText()).toBe('https://abc123def456.pages.test/#key=p4ssw0rd-long-enough');
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/password',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('lists what visitors can reach in the settings', async () => {
+    renderScreen({
+      reach: {
+        tools: ['github_pr'],
+        skills: [],
+        mcpServers: ['Knowledge base'],
+        repositories: ['acme/site'],
+        configItems: [],
+        assets: [],
+        pages: [],
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const reach = await screen.findByRole('region', { name: 'What visitors can reach' });
+
+    expect(
+      within(reach).getByText(
+        'Everyone with the password can get anything these can read, and can make the agent use anything that writes.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(reach).getByText((_, element) => element?.textContent === 'Connectors: Knowledge base'),
+    ).toBeInTheDocument();
+    expect(within(reach).queryByText('Skills:')).not.toBeInTheDocument();
+  });
+
+  it('shows the password in the settings only when asked', async () => {
+    answerFetch({
+      'POST /company/projects/7/pages/31/password': {
+        password: 'p4ssw0rd-long-enough',
+        link: 'https://abc123def456.pages.test/#key=p4ssw0rd-long-enough',
+      },
+    });
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const section = await screen.findByRole('region', { name: 'Password' });
+    expect(within(section).queryByDisplayValue('p4ssw0rd-long-enough')).not.toBeInTheDocument();
+
+    await userEvent.click(within(section).getByRole('button', { name: 'Show password' }));
+
+    expect(await within(section).findByDisplayValue('p4ssw0rd-long-enough')).toBeInTheDocument();
+  });
+
+  it('shows the open review’s feedback grouped by label', async () => {
+    renderScreen({
+      openReview: {
+        ...buildPageReview({ submissionsCount: 1 }),
+        submissions: [
+          buildPageReviewSubmission({
+            reviewerName: 'Visitor Bob',
+            verified: false,
+            verdict: 'needs_changes',
+            notes: [
+              { label: 'change', text: 'Bigger price', anchor: { quote: '$49' } },
+              { label: 'like', text: '', anchor: { flowId: 'hero' } },
+            ],
+          }),
+        ],
+      },
+    });
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Review (1)' }));
+    const feedback = screen.getByRole('listitem', { name: 'Feedback from Visitor Bob' });
+
+    expect(within(feedback).getByText('unverified')).toBeInTheDocument();
+    expect(within(feedback).getByText('Needs changes')).toBeInTheDocument();
+    expect(within(feedback).getByText('Change (1)')).toBeInTheDocument();
+    expect(within(feedback).getByText('Keep (1)')).toBeInTheDocument();
+    expect(within(feedback).getByText('Bigger price')).toBeInTheDocument();
+  });
+});

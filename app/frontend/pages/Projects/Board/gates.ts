@@ -2,6 +2,36 @@ import { formatElapsedTime } from 'shared/lib/formatElapsedTime';
 
 import type { Gate, Task } from './types';
 
+// A review gate waits for a member's verdict on a page (docs/design/interactive-pages.md §6.9), not
+// for CI: it has no TTL and no CI state, so the CI panel and the CI chip leave it out.
+export function isReviewGate(gate: Gate): boolean {
+  return gate.gateType === 'review';
+}
+
+// The page a review gate is waiting on, by its Flow id.
+export function reviewGatePageId(gate: Gate): number | null {
+  const pageId = gate.metadata.pageId;
+  return typeof pageId === 'number' ? pageId : null;
+}
+
+// Where a gate sends its task once it ends, for a gate that names a column: null when it names none
+// and the column's workflow simply runs again.
+export function gateRoute(gate: Gate): string | null {
+  if (!gate.onPass && !gate.onFail) return null;
+  const [pass, fail] = isReviewGate(gate) ? ['Approved', 'Changes'] : ['Pass', 'Fail'];
+  const again = 'this column again';
+  return `${pass} → ${gate.onPass ?? again} · ${fail} → ${gate.onFail ?? again}`;
+}
+
+// What a card says while its task waits for a review: null when it does not.
+export function reviewGateSummary(task: Task): { label: string; tooltip: string } | null {
+  const gate = (task.pendingGates ?? []).find(isReviewGate);
+  if (!gate) return null;
+  const route = gateRoute(gate);
+  const waiting = `Waiting for a member's verdict — ${formatElapsedTime(gate.createdAt)}`;
+  return { label: 'Review', tooltip: route ? `${waiting} · ${route}` : waiting };
+}
+
 // What a gate's CI state is, tolerating a payload that predates ciStatus: a gate the server did not
 // classify is pending unless it says otherwise.
 export function gateCiStatus(gate: Gate): string {
@@ -69,6 +99,11 @@ export function gateDetail(gate: Gate): string | null {
 // tooltip so a stale row stays as compact as every other one, worded the same way the card's CI
 // summary chip words it.
 export function gateTooltip(gate: Gate): string {
+  const route = gateRoute(gate);
+  return route ? `${gateState(gate)} · ${route}` : gateState(gate);
+}
+
+function gateState(gate: Gate): string {
   const name = gate.gateType.replace(/_/g, ' ');
   if (gateCiStatus(gate) === 'stale') {
     return gate.diagnosticReason

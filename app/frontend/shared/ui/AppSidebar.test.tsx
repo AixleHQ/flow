@@ -181,6 +181,21 @@ describe('AppSidebar', () => {
     expect(screen.getByText('Aurora Platform')).toBeInTheDocument();
   });
 
+  it("links the project's Pages and Reviews, with the open reviews, only while pages are on", () => {
+    const { unmount } = renderAuthedPage(
+      <AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />,
+    );
+    expect(screen.queryByRole('link', { name: 'Pages' })).not.toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(<AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />, {
+      props: { projectPages: { available: true, openReviews: 3 } },
+    });
+    expect(screen.getByRole('link', { name: 'Pages' })).toHaveAttribute('href', '/company/projects/7/pages');
+    expect(screen.getByRole('link', { name: /^Reviews/ })).toHaveAttribute('href', '/company/projects/7/reviews');
+    expect(screen.getByLabelText('3 open')).toHaveTextContent('3');
+  });
+
   it('lists the project Runners page only while externalRunners is on', () => {
     const { unmount } = renderAuthedPage(
       <AppSidebar projectId="7" context="project" projects={projects} currentProjectId="7" />,

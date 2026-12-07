@@ -143,7 +143,7 @@ class Step < ApplicationRecord
     tool_ids: :tools, skill_ids: :skills, mcp_server_ids: :mcp_servers,
     asset_ids: :assets, repository_ids: :repositories, aws_oidc_role_ids: :aws_oidc_roles,
     google_role_ids: :google_roles, azure_role_ids: :azure_roles,
-    integration_ids: :integrations, tracker_ids: :trackers
+    integration_ids: :integrations, tracker_ids: :trackers, page_ids: :pages, edit_page_ids: :pages
   }.freeze
 
   def resource_ids_belong_to_project

@@ -38,6 +38,14 @@ schedules:
     enabled: true
     overlap: skip
 
+  # Pages: stops agents of pages no longer live, suspends those past their page's
+  # "Suspend after", deletes what was disabled or reset 30 days ago
+  # (docs/design/interactive-pages.md §6.11).
+  - workflow: pages_sweep_workflow
+    cron: "*/5 * * * *"
+    enabled: true
+    overlap: skip
+
   - workflow: dismissed_asset_cleanup_workflow
     cron: "0 3 * * *"
     enabled: true

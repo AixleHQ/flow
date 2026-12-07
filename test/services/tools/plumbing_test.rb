@@ -7,7 +7,7 @@ require "test_helper"
 # other tool fails here.
 class Tools::PlumbingTest < ActiveSupport::TestCase
   ALWAYS = %w[fail_session finish_session list_sub_steps mark_sub_step].freeze
-  PLUMBING = (ALWAYS + %w[get_config_item read_tool_result]).sort.freeze
+  PLUMBING = (ALWAYS + %w[get_config_item page_publish page_reply read_tool_result review_complete]).sort.freeze
 
   setup do
     @company = create(:company)
@@ -16,7 +16,7 @@ class Tools::PlumbingTest < ActiveSupport::TestCase
     Tools::Reconciler.run!
   end
 
-  test "exactly the six plumbing tools have an injection rule" do
+  test "exactly the nine plumbing tools have an injection rule" do
     named = Tools::Registry.definitions.values.reject { |d| d.inject_rules.empty? }.map(&:name).sort
 
     assert_equal PLUMBING, named

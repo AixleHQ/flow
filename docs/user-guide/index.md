@@ -27,6 +27,7 @@ Read in any order:
 - **[Token-efficient workflows](token-efficient-workflows.md)** — proportional spec-first delivery, focused context and measuring cost per accepted task.
 - **[Triggers and gates](triggers-and-gates.md)** — every way a run starts, who it runs as, and the CI gates that hold one back.
 - **[Email triggers](email-triggers.md)** — a workflow started by an email to the trigger's own address, and the agent replying in the thread.
+- **[Pages and reviews](pages.md)** — pages agents publish behind a password, their chat and page agent, and reviews with notes on places of a page.
 - **[Prompt guide](prompt-guide.md)** — writing session instructions an agent can run.
 - **[Agents](agents.md)** — personas, the container, and how session context is built.
 - **[Runtimes](runtimes.md)** — the eight LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI), their images, credentials, and cost tracking.

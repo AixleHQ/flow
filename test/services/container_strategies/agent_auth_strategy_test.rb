@@ -293,6 +293,15 @@ module ContainerStrategies
       assert ports.key?("8443/tcp")
     end
 
+    test "exposes the live app port only for a page's agent" do
+      app = "#{Pages::AppTarget::PORT}/tcp"
+      assert_not build_strategy.build_exposed_ports.key?(app)
+
+      @session.update!(metadata: { "page_id" => 1 })
+
+      assert build_strategy.build_exposed_ports.key?(app)
+    end
+
     # == Exec Phase Tests ==
 
     test "exec returns container URLs" do

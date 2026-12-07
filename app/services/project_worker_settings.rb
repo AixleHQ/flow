@@ -9,14 +9,20 @@ class ProjectWorkerSettings
   # Several projects at once, all or nothing. Errors come back keyed by the
   # project's id and the field (`"12.guaranteed"`), empty when everything was
   # saved. A changed priority starts whatever it now lets through.
-  def self.update(changes, limits: true)
+  #
+  # guarantees: false is a company without a limit, where projects never
+  # compete for a worker: priorities and guarantees decide nothing there, so
+  # only the maximum is saved.
+  def self.update(changes, limits: true, guarantees: true)
     errors = {}
     priority_changed = false
 
     ActiveRecord::Base.transaction do
       lowered_guarantees_first(changes).each do |project, values|
         settings = new(project)
-        settings.apply(**values, limits: limits).each { |field, message| errors["#{project.id}.#{field}"] = message }
+        settings.apply(**values, limits: limits, guarantees: guarantees).each do |field, message|
+          errors["#{project.id}.#{field}"] = message
+        end
         priority_changed ||= settings.priority_changed?
       end
       raise ActiveRecord::Rollback if errors.any?
@@ -45,12 +51,23 @@ class ProjectWorkerSettings
 
   # Inside the caller's transaction. Errors keyed by field (`priority`,
   # `guaranteed`, `max`).
-  def apply(priority:, guaranteed:, max:, limits:)
-    project.worker_priority = priority if priority
+  def apply(priority:, guaranteed:, max:, limits:, guarantees: true)
+    project.worker_priority = priority if priority && guarantees
     @priority_changed = project.worker_priority_changed?
     return { priority: project.errors[:worker_priority].to_sentence } unless project.save
+    return {} unless limits
 
-    limits ? save_limits(guaranteed: guaranteed, max: max) : {}
+    save_limits(guaranteed: guarantees ? guaranteed : kept_guarantee(max), max: max)
+  end
+
+  # The stored guarantee stays for when the company gets a limit, lowered under
+  # a new maximum: a guarantee may not exceed it, and nobody can edit the
+  # guarantee to make room.
+  def kept_guarantee(max)
+    stored = SessionConcurrencyLimit.where(scope_type: "Project", scope_id: project.id).pick(:guaranteed_sessions)
+    return stored unless stored && max.to_s.match?(/\A[1-9]\d*\z/)
+
+    [ stored, max.to_i ].min
   end
 
   # Neither number means the project has no row: it is guaranteed nothing and

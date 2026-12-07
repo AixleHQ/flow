@@ -74,6 +74,17 @@ class BoardActivityResource < ApplicationResource
       "CI gate #{meta['gate_type']} on '#{task}' resolved as #{meta['conclusion'] || 'unknown'} by reconciliation"
     when "gate_stale"
       "CI gate #{meta['gate_type']} on '#{task}' marked stale: #{meta['reason'].to_s.truncate(120)}"
+    when "review_requested"
+      "#{actor} opened a review of page '#{meta['page_title']}' on '#{task}'"
+    when "review_submitted"
+      reviewer = meta["verified"] ? meta["reviewer_name"] : "#{meta['reviewer_name']} (unverified)"
+      "#{reviewer} reviewed page '#{meta['page_title']}' on '#{task}': #{meta['verdict'].to_s.tr('_', ' ')}"
+    when "review_completed"
+      "#{actor} closed the review of page '#{meta['page_title']}' on '#{task}': #{meta['verdict'].to_s.tr('_', ' ').presence || 'no verdict'}"
+    when "page_chat_enabled"
+      "Chat turned on for page '#{meta['page_title']}' by step '#{meta['step_name']}' on '#{task}'"
+    when "step_completed_by_person"
+      "Step '#{meta['step_name']}' completed by #{actor} on '#{task}'"
     else
       "#{actor} performed #{activity.event_type.to_s.humanize.downcase}"
     end

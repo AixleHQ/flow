@@ -50,6 +50,8 @@ they name a flow users would recognize.
 | **Triggers & gates** | When a workflow starts (task enters column, manual run, schedule, Slack or Teams message, Slack button click, email to a trigger's address, incoming webhook, task tracker event, pull request review or comment) and what can pause a run: a gate waiting on CI (waiting / passed / failed / stale) or a step waiting on a person |
 | **Sessions & Runs** | One list for both: workflow runs (step timeline, parallel waves, approve / retry / skip, cost) and the agent sessions inside them (status, live terminal, log, tokens, artifacts, cost) |
 | **Assets** | Files the team uploads and files agents produce; versioning and review |
+| **Pages** | Pages agents publish on the pages domain: the page's screen, its password, versions, the chat answered by a page agent, live apps |
+| **Reviews** | Pages open for feedback: notes on places of a page, verdicts, the review gate on a task |
 
 ### Project — Resources
 
@@ -150,6 +152,7 @@ Every area above is documented in one chapter of the
 | Triggers & gates | 7. Triggers & gates |
 | Sessions & Runs | 8. Sessions & Runs |
 | Assets | 9. Assets |
+| Pages, Reviews | 22. Pages & reviews |
 | Agents | 10. Agents |
 | Wrappers | 11. Wrappers |
 | Skills | 12. Skills |

@@ -5,6 +5,7 @@ module Notifications
   module Registry
     KIND_CLASSES = [
       Kinds::NeedsAction::StepAwaitingDecision,
+      Kinds::Reviews::Requested,
       Kinds::NeedsAction::RunPausedOnLogin,
       Kinds::NeedsAction::AgentLoginExpired,
       Kinds::NeedsAction::ConnectionNeedsReconnect,
@@ -16,6 +17,7 @@ module Notifications
       Kinds::Runs::Cancelled,
       Kinds::Runs::QuotaExceeded,
       Kinds::Runs::HandedOff,
+      Kinds::Reviews::Feedback,
       Kinds::Tasks::Assigned,
       Kinds::Tasks::Commented,
       Kinds::Personal::TeamMembershipChanged,

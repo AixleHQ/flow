@@ -41,7 +41,8 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
   def company_params
     return {} unless settings_policy.update?
 
-    params.fetch(:company, {}).permit(:display_name, :logo, :primary_color, :secondary_color, :auto_accept_users)
+    params.fetch(:company, {}).permit(:display_name, :logo, :primary_color, :secondary_color, :auto_accept_users,
+                                      :interactive_pages_enabled)
   end
 
   # Shrine's remove_attachment plugin is not loaded, so clearing is explicit. A
@@ -114,7 +115,9 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
       logo_url: current_company.logo_url,
       primary_color: current_company.primary_color,
       secondary_color: current_company.secondary_color,
-      auto_accept_users: current_company.auto_accept_users
+      auto_accept_users: current_company.auto_accept_users,
+      interactive_pages_enabled: current_company.interactive_pages_enabled,
+      pages_configured: Pages::Urls.enabled?
     }
   end
 
