@@ -7,7 +7,8 @@
 class Web::Company::Projects::ReviewsController < Web::Company::Projects::ApplicationController
   def index
     reviews = PageReview.where(project: current_project).includes(:page, :requested_by, :closed_by, :board_task,
-                                                                  :submissions, step_run: :step)
+                                                                  :submissions, step_run: :step,
+                                                                  gate: %i[on_pass_column on_fail_column])
                         .order(created_at: :desc).limit(200)
     reviewed = PageReviewSubmission.where(page_review_id: reviews.map(&:id), user_id: current_user.id).distinct.pluck(:page_review_id)
     render inertia: "Projects/Reviews/ReviewsPage", props: {
@@ -22,7 +23,8 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
     render inertia: "Projects/Reviews/ReviewScreen", props: {
       review: PageReviewResource.new(review).to_h,
       submissions: review.submissions.map { |submission| PageReviewSubmissionResource.new(submission).to_h },
-      earlier: page.reviews.where.not(id: review.id).order(created_at: :desc).limit(10).map { |r| PageReviewResource.new(r).to_h },
+      earlier: page.reviews.where.not(id: review.id).includes(gate: %i[on_pass_column on_fail_column])
+                   .order(created_at: :desc).limit(10).map { |r| PageReviewResource.new(r).to_h },
       canvas_url: page.served? && review.page_version.positive? ? Pages::Urls.canvas_url(page, latest_number(page, review)) : nil,
       canvas_origin: Pages::Urls.canvas_origin(page),
       page_id: page.id,

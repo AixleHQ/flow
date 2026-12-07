@@ -56,6 +56,17 @@ function summary(notes: PendingNote[]) {
     .join(' · ');
 }
 
+// What a member's verdict does to the task the review holds: its gate may name a column for each
+// verdict; a verdict without one runs the task's column again.
+function verdictExplanation(review: PageReview): string {
+  const task = `task #${review.boardTaskNumber}`;
+  if (!review.onPass && !review.onFail) {
+    return `A member's verdict closes this review and runs the workflow of ${task} again. Notes alone do not.`;
+  }
+  const outcome = (column: string | null) => (column ? `moves ${task} to ${column}` : 'runs its column again');
+  return `A member's verdict closes this review: Looks good ${outcome(review.onPass)}, Needs changes ${outcome(review.onFail)}. Notes alone do not.`;
+}
+
 const ReviewScreen = () => {
   const { project, currentUser, review, submissions, earlier, canvasUrl, canvasOrigin, pageId, canClose, cableStream } =
     usePage<Props>().props;
@@ -125,9 +136,7 @@ const ReviewScreen = () => {
 
   let explanation = 'The session that asked gets your feedback; its person closes the review.';
   if (review.gated) {
-    explanation = canClose
-      ? `A member's verdict closes this review and runs the workflow of task #${review.boardTaskNumber} again. Notes alone do not.`
-      : `This review held task #${review.boardTaskNumber}.`;
+    explanation = canClose ? verdictExplanation(review) : `This review held task #${review.boardTaskNumber}.`;
   } else if (review.mode === 'gated') {
     explanation = 'This review collects feedback and holds no task.';
   }

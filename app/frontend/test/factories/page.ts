@@ -79,6 +79,8 @@ export const buildPageReview = (overrides: Partial<PageReview> = {}): PageReview
   closedByName: null,
   closedAt: null,
   gated: true,
+  onPass: null,
+  onFail: null,
   submissionsCount: 0,
   createdAt: '2026-12-01T10:00:00Z',
   ...overrides,
