@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"net"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aixlehq/aixle-pages/internal/host"
 	"github.com/aixlehq/aixle-pages/internal/rails"
 )
 
@@ -25,7 +28,7 @@ func (s *Server) serveApp(w http.ResponseWriter, r *http.Request, id string) {
 		s.enterApp(w, r, id, token)
 		return
 	}
-	if !s.hasAppCookie(r, id) {
+	if s.fromElsewhere(r, id) || !s.hasAppCookie(r, id) {
 		w.Header().Set("Content-Security-Policy", s.appPageCSP(id))
 		s.message(w, http.StatusForbidden, "Open this app from its page", "The app opens in the App tab of the page it belongs to.")
 		return
@@ -90,8 +93,43 @@ func (s *Server) enterApp(w http.ResponseWriter, r *http.Request, id, token stri
 		cookie.Partitioned = true
 	}
 	http.SetCookie(w, cookie)
-	w.Header().Set("Cache-Control", "no-store")
-	http.Redirect(w, r, "/", http.StatusFound)
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src "+appEnterScriptHash+"; frame-ancestors "+
+		s.framedAncestors(id)+"; base-uri 'none'")
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(`<!doctype html><meta charset="utf-8"><title>Opening the app…</title><script>` + appEnterScript + `</script>`))
+}
+
+// The entry page moves the frame on to the app itself instead of a redirect: a redirect
+// keeps the framing site as the request's initiator, while this navigation is the app
+// origin's own, so the app's first document passes fromElsewhere like every later request.
+const appEnterScript = `location.replace("/")`
+
+var appEnterScriptHash = func() string {
+	sum := sha256.Sum256([]byte(appEnterScript))
+	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+}()
+
+// fromElsewhere reports a request to the app that another origin made. The app cookie
+// is SameSite=None, and every page framed in Flow shares Flow's cookie partition: without
+// this, a page's canvas could call another page's app with that page's cookie, over a
+// WebSocket too, which no CORS rule stops. The app's own documents make same-origin
+// requests and a person reloading the frame makes one of their own (`none`); the entry
+// link is the only way in from anywhere else.
+func (s *Server) fromElsewhere(r *http.Request, id string) bool {
+	if o := r.Header.Get("Origin"); o != "" && o != s.origin(id, host.App) {
+		return true
+	}
+	switch r.Header.Get("Sec-Fetch-Site") {
+	case "", "same-origin":
+		return false
+	case "none":
+		return r.Header.Get("Sec-Fetch-Mode") != "navigate"
+	default:
+		return true
+	}
 }
 
 func isLocalhost(hostport string) bool {

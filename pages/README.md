@@ -7,7 +7,7 @@ answers every host of the pages domain, a registrable domain of its own:
 |---|---|
 | `<id>.<domain>` | The shell: password gate, canvas frame, chat, review panel, App tab, and the `/_flow/*` API the shell calls |
 | `<id>-c.<domain>` | The canvas: a version's files, served from storage only behind a signed URL, with the comment toolkit (`/_flow/canvas.js`) injected into HTML |
-| `<id>-app.<domain>` | The live app: a reverse proxy (WebSockets included) to the page agent's port, entered through a signed entry URL that lives two minutes |
+| `<id>-app.<domain>` | The live app: a reverse proxy (WebSockets included) to the page agent's port, entered through a signed entry URL that lives two minutes; it answers only requests its own origin makes |
 
 Page state, chat, reviews and the app's address come from the app's internal API
 (`/api/v1/internal/pages/<id>`, bearer `PAGES_INTERNAL_TOKEN`). Live updates arrive on

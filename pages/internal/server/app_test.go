@@ -64,9 +64,12 @@ func (h *harness) appCookie() *http.Cookie {
 func TestEnteringTheApp(t *testing.T) {
 	h := newHarness(t)
 	entry := h.signer.AppEntry(pageID, h.clock().Add(2*time.Minute))
-	res := h.do(req{url: appURL + "/_flow/enter/" + entry}).Result()
-	if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/" {
-		t.Fatalf("%d %s", res.StatusCode, res.Header.Get("Location"))
+	rec := h.do(req{url: appURL + "/_flow/enter/" + entry})
+	res := rec.Result()
+	csp := res.Header.Get("Content-Security-Policy")
+	if res.StatusCode != http.StatusOK || !strings.Contains(rec.Body.String(), `<script>location.replace("/")</script>`) ||
+		!strings.Contains(csp, "script-src 'sha256-") || !strings.Contains(csp, "frame-ancestors https://abcdefghij.aixle.page") {
+		t.Fatalf("%d %s %s", res.StatusCode, csp, rec.Body.String())
 	}
 	c := res.Cookies()[0]
 	if c.Name != "__Host-flow_app" || !c.Secure || !c.HttpOnly || !c.Partitioned || c.SameSite != http.SameSiteNoneMode || c.Path != "/" || c.MaxAge != 12*3600 {
@@ -137,6 +140,35 @@ func TestTheAppProxy(t *testing.T) {
 	h.do(req{url: appURL + "/again", cookies: []*http.Cookie{h.appCookie()}})
 	if n := h.rails.count("GET", "/api/v1/internal/pages/"+pageID+"/app_target"); n != 1 {
 		t.Fatalf("%d app_target calls for two requests", n)
+	}
+}
+
+func TestTheAppAnswersOnlyItsOwnOrigin(t *testing.T) {
+	h := newHarness(t)
+	var s seen
+	up := backend(t, &s)
+	h.rails.set(func(f *fakeRails) { f.target = up.URL })
+	for name, tc := range map[string]struct {
+		headers map[string]string
+		ok      bool
+	}{
+		"the app's own fetch":             {map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Origin": appURL}, true},
+		"the app's own document":          {map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate"}, true},
+		"a person reloading the frame":    {map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate"}, true},
+		"a client without fetch metadata": {nil, true},
+		"another page's canvas, fetching": {map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors", "Origin": "https://klmnopqrst-c.aixle.page"}, false},
+		"another site, an image":          {map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"}, false},
+		"another site, framing the app":   {map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}, false},
+		"a WebSocket from another origin": {map[string]string{"Origin": "https://klmnopqrst-c.aixle.page", "Sec-Fetch-Mode": "websocket"}, false},
+		"an opaque origin":                {map[string]string{"Origin": "null"}, false},
+		"no initiator, not a navigation":  {map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "cors"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := h.do(req{url: appURL + "/", cookies: []*http.Cookie{h.appCookie()}, headers: tc.headers})
+			if got := rec.Code == http.StatusOK && rec.Body.String() == "app says hi"; got != tc.ok {
+				t.Fatalf("%d %q", rec.Code, rec.Body.String())
+			}
+		})
 	}
 }
 
