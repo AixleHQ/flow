@@ -42,6 +42,7 @@ class BoardTask < ApplicationRecord
   before_validation :assign_next_position, on: :create
   before_validation :keep_one_assignee
   before_create :assign_number
+  after_destroy { Notifications.forget(self) }
   after_commit :touch_board
   after_commit :broadcast_task_updates
   after_update_commit :reorder_waiting_sessions, if: :moves_waiting_sessions?

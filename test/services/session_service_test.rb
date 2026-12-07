@@ -472,6 +472,63 @@ class SessionServiceTest < ActiveSupport::TestCase
     assert_equal 0, TerminalSession.count
   end
 
+  test "a step that pins no runtime starts on the next runtime in its owner's order when the first is on hold" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
+                              quota_exhausted_until: 1.hour.from_now)
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+    workflow = create(:workflow, scope: @project)
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: nil)
+    step_run = create(:step_run, workflow_run: run, step: create(:step, workflow: workflow))
+
+    assert_equal "cursor_cli", SessionService.build_for_workflow_step(step_run: step_run).agent_type
+  end
+
+  test "a pinned step, or a run started on a chosen runtime, launches on that runtime and never on the next one" do
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code",
+                              quota_exhausted_until: 1.hour.from_now)
+    create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
+    workflow = create(:workflow, scope: @project)
+    pinned_run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: "cursor_cli")
+    pinned = create(:step_run, workflow_run: pinned_run,
+                               step: create(:step, workflow: workflow, required_agent_runtime: "claude_code"))
+    picked_run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: "claude_code")
+    picked = create(:step_run, workflow_run: picked_run, step: create(:step, workflow: workflow))
+
+    assert_equal "claude_code", SessionService.build_for_workflow_step(step_run: pinned).agent_type
+    assert_equal "claude_code", SessionService.build_for_workflow_step(step_run: picked).agent_type
+  end
+
+  test "a step run again after a stop starts on the next runtime in its owner's order, on that runtime's default model" do
+    %w[claude_code cursor_cli].each do |runtime|
+      create(:agent_credential, user: @user, company: @company, agent_type: runtime)
+    end
+    workflow = create(:workflow, scope: @project)
+    step = create(:step, workflow: workflow, preferred_model: "claude-opus-4-5")
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: nil)
+    first = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
+    assert_equal [ "claude_code", "claude-opus-4-5" ], [ first.agent_type, first.requested_model ]
+
+    first.step_run.update!(state: "failed", error_category: "auth_expired")
+    again = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
+
+    assert_equal [ "cursor_cli", nil ], [ again.agent_type, again.requested_model ]
+  end
+
+  test "a step pinned to a runtime the run stopped on still starts on it" do
+    %w[claude_code cursor_cli].each do |runtime|
+      create(:agent_credential, user: @user, company: @company, agent_type: runtime)
+    end
+    workflow = create(:workflow, scope: @project)
+    step = create(:step, workflow: workflow, required_agent_runtime: "claude_code", preferred_model: "claude-opus-4-5")
+    run = create(:workflow_run, workflow: workflow, project: @project, user: @user, agent_runtime: nil)
+    first = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
+    first.step_run.update!(state: "failed", error_category: "quota_exceeded")
+
+    again = SessionService.build_for_workflow_step(step_run: create(:step_run, workflow_run: run, step: step))
+
+    assert_equal [ "claude_code", "claude-opus-4-5" ], [ again.agent_type, again.requested_model ]
+  end
+
   test "create_and_start launches when the OAuth MCP server is connected for the user" do
     create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
     mock_temporal_start

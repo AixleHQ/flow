@@ -34,50 +34,51 @@ class AgentCredentialTest < ActiveSupport::TestCase
     assert_equal %w[primaryApiKey], AgentCredential.find(credential.id).config_keys
   end
 
-  # --- Auto-set default on creation ---
+  # --- Runtime order (docs/design/runtime-order.md) ---
 
-  test "first credential sets the membership default_agent_credential" do
-    credential = create(:agent_credential, user: @user, agent_type: "claude_code")
-
-    assert_equal credential.id, @membership.reload.default_agent_credential_id
-  end
-
-  test "connecting another runtime keeps the default the member already has" do
-    first = create(:agent_credential, user: @user, agent_type: "claude_code")
+  test "a runtime joins the end of its member's order when first connected" do
+    create(:agent_credential, user: @user, agent_type: "claude_code")
     create(:agent_credential, user: @user, agent_type: "cursor_cli")
 
-    assert_equal first.id, @membership.reload.default_agent_credential_id
+    assert_equal %w[claude_code cursor_cli], @membership.reload.runtime_order
   end
 
-  # --- Reassign on deletion ---
+  test "a runtime connected again keeps the place it had" do
+    claude = create(:agent_credential, user: @user, agent_type: "claude_code")
+    create(:agent_credential, user: @user, agent_type: "cursor_cli")
 
-  test "deleting default credential falls back to most recent remaining" do
-    first = create(:agent_credential, user: @user, agent_type: "claude_code")
-    create(:agent_credential, user: @user, agent_type: "gemini_cli")
-    third = create(:agent_credential, user: @user, agent_type: "cursor_cli")
-    @membership.update!(default_agent_credential: first)
+    claude.destroy!
+    create(:agent_credential, user: @user, agent_type: "claude_code")
 
-    first.destroy!
-
-    assert_equal third.id, @membership.reload.default_agent_credential_id
+    assert_equal %w[claude_code cursor_cli], @membership.reload.runtime_order
   end
 
-  test "deleting last credential sets default to nil" do
-    credential = create(:agent_credential, user: @user, agent_type: "claude_code")
-    assert_equal credential.id, @membership.reload.default_agent_credential_id
+  test "launchable? passes over a credential on quota hold or one the platform gave up on" do
+    held = create(:agent_credential, user: @user, agent_type: "claude_code", quota_exhausted_until: 1.hour.from_now)
+    condemned = create(:agent_credential, user: @user, agent_type: "cursor_cli", status: :error)
+    working = create(:agent_credential, user: @user, agent_type: "codex")
 
-    credential.destroy!
-
-    assert_nil @membership.reload.default_agent_credential_id
+    assert_equal false, held.launchable? # rubocop:disable Minitest/RefuteFalse
+    assert_equal false, condemned.launchable? # rubocop:disable Minitest/RefuteFalse
+    assert working.launchable?
   end
 
-  test "deleting non-default credential does not change default" do
-    first = create(:agent_credential, user: @user, agent_type: "claude_code")
-    second = create(:agent_credential, user: @user, agent_type: "gemini_cli")
+  test "launchable? is false for an expired login a live session pins, and true while it can still be refreshed" do
+    cred = create(:agent_credential, user: @user, agent_type: "claude_code",
+                                     config_data: claude_config(expires_at: 1.minute.ago))
+    assert cred.launchable?
 
-    second.destroy!
+    create(:terminal_session, user: @user, company_id: cred.company_id, agent_type: "claude_code", state: "ready")
 
-    assert_equal first.id, @membership.reload.default_agent_credential_id
+    assert_equal false, cred.launchable? # rubocop:disable Minitest/RefuteFalse
+  end
+
+  test "launchable? answers a login the clear expiry says is good without decrypting it" do
+    cred = create(:agent_credential, user: @user, agent_type: "claude_code",
+                                     config_data: claude_config(expires_at: 2.hours.from_now))
+    cred.update_column(:encrypted_config_data, "not-a-ciphertext")
+
+    assert AgentCredential.find(cred.id).launchable?
   end
 
   # --- from_artifacts: clean replacement + preserved preferences ---

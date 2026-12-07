@@ -61,7 +61,8 @@ module TemporalHistoryScenarios
 
     def launched(step_run_id) = { "terminal_session_id" => 5000 + step_run_id, "step_run_id" => step_run_id }
 
-    def execution_activities(steps:, mode:, complete: nil, launch: nil, skip: false, status: nil, reassign: nil)
+    def execution_activities(steps:, mode:, complete: nil, launch: nil, skip: false, status: nil, reassign: nil,
+                             next_runtime: nil)
       activities = {
         "workflow_prepare_step_list_activity" => ->(_input, _call) { steps },
         "workflow_fetch_mode_activity" => ->(_input, _call) { { "mode" => mode } },
@@ -83,6 +84,7 @@ module TemporalHistoryScenarios
       }
       activities["workflow_step_session_status_activity"] = status if status
       activities["workflow_reassign_run_owner_activity"] = reassign if reassign
+      activities["workflow_move_to_next_runtime_activity"] = next_runtime || ->(_input, _call) { { "moved" => false } }
       activities
     end
 
@@ -151,6 +153,24 @@ module TemporalHistoryScenarios
           steps: [ step(1, 11) ], mode: "non_interactive",
           complete: ->(input, call) { call.zero? ? auth_failed(input["step_run_id"]) : completed(input["step_run_id"]) },
           reassign: ->(_input, _call) { { "reassigned" => true } },
+          drive: lambda { |driver|
+            signal_after_wait(:container_finished, 11).call(driver)
+            driver.signal(:container_finished, 900) if driver.await_timer_unless_closed(2)
+          }),
+        execution_scenario(workflow, "quota_failure_moved_to_next_runtime",
+          steps: [ step(1, 11) ], mode: "non_interactive",
+          complete: ->(input, call) { call.zero? ? quota_failed(input["step_run_id"]) : completed(input["step_run_id"]) },
+          reassign: ->(_input, _call) { { "reassigned" => false } },
+          next_runtime: ->(_input, _call) { { "moved" => true } },
+          drive: lambda { |driver|
+            signal_after_wait(:container_finished, 11).call(driver)
+            driver.signal(:container_finished, 900) if driver.await_timer_unless_closed(2)
+          }),
+        execution_scenario(workflow, "login_failure_moved_to_next_runtime",
+          steps: [ step(1, 11) ], mode: "non_interactive",
+          complete: ->(input, call) { call.zero? ? auth_failed(input["step_run_id"]) : completed(input["step_run_id"]) },
+          reassign: ->(_input, _call) { { "reassigned" => false } },
+          next_runtime: ->(_input, _call) { { "moved" => true } },
           drive: lambda { |driver|
             signal_after_wait(:container_finished, 11).call(driver)
             driver.signal(:container_finished, 900) if driver.await_timer_unless_closed(2)

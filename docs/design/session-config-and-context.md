@@ -115,30 +115,29 @@ A scalar value. Resolved by priority (first non-empty wins):
 ```
 1. step.required_agent_runtime     ← the step REQUIRES a specific runtime
 2. workflow_run.agent_runtime      ← user override on a manual launch
-3. membership.default_agent_runtime ← default credential's runtime (from Profile), per company
-4. the member's latest credential  ← its runtime
-5. "claude_code"                   ← hardcoded fallback
+3. the member's runtime order      ← first runtime in it that can start (from Profile), per company,
+                                      leaving out the runtimes this run stopped on (quota, login)
+4. "claude_code"                   ← hardcoded fallback
 ```
 
 **A step may require a specific runtime.** For example, the "Code Generation" step may require `claude_code`, because only it supports the needed capabilities. If `step.required_agent_runtime` is set — it overrides everything else.
 
 **New field on Step:** `required_agent_runtime` (string, nullable). If set, it is used unconditionally.
 
-On the **Profile** page the user sees the list of their AgentCredentials. One of them is marked as **default** — by default this is the last one added.
+On the **Profile** page the user sees their AgentCredentials in their runtime order and moves them up or down; a runtime connected for the first time joins the end.
 
-**Field on CompanyMembership:** `default_agent_credential_id` (references, nullable). Credentials and the default are per company: the membership in the session's company holds them, never the user. When a new `AgentCredential` is created, it is automatically set as that membership's default.
+**Field on CompanyMembership:** `runtime_order` (`string[]`, since 2026-12-07; it replaced `default_agent_credential_id`, see [runtime-order.md](runtime-order.md)). Credentials and their order are per company: the membership in the session's company holds them, never the user. A runtime connected for the first time joins the end of the order.
 
 ```ruby
 def resolve_agent_runtime
   step&.required_agent_runtime.presence ||
     workflow_run&.agent_runtime.presence ||
-    membership&.default_agent_runtime ||
-    credentials.order(created_at: :desc).first&.agent_type ||
+    Agents::RuntimeOrder.pick(credentials.to_a, membership&.runtime_order || [])&.agent_type ||
     "claude_code"
 end
 ```
 
-`membership` is `SessionCompany.membership_for(session)` and `credentials` is `SessionCompany.agent_credentials_for(session)`. `CompanyMembership#default_agent_runtime` returns the default credential's `agent_type` (see `app/models/company_membership.rb`).
+`membership` is `SessionCompany.membership_for(session)` and `credentials` is `SessionCompany.agent_credentials_for(session)`. `Agents::RuntimeOrder.pick` returns the first credential in the member's order that can start a session (`AgentCredential#launchable?`), else the first in order (see [runtime-order.md](runtime-order.md)).
 
 ### 1.3.2 configured_agent (persona)
 
@@ -324,8 +323,7 @@ class SessionConfigResolver
 
     step&.required_agent_runtime.presence ||
       workflow_run&.agent_runtime.presence ||
-      membership&.default_agent_runtime ||
-      credentials.order(created_at: :desc).first&.agent_type ||
+      Agents::RuntimeOrder.pick(credentials.to_a, membership&.runtime_order || [])&.agent_type ||
       "claude_code"
   end
 
@@ -437,18 +435,19 @@ end
 
 ## 1.6 Required changes
 
-### 1.6.1 CompanyMembership — default agent credential
+### 1.6.1 CompanyMembership — runtime order
+
+Replaced on 2026-12-07 by the member's runtime order: see [runtime-order.md](runtime-order.md).
 
 ```ruby
 # Field on company_memberships:
-# default_agent_credential_id: references (nullable)
+# runtime_order: string[]   # AgentRuntime ids, the order a step that pins none tries them
 #
 # On AgentCredential:
-# after_create :set_as_membership_default     # only when the member has no default yet
-# before_destroy :reassign_membership_default   # falls back to the member's next-newest credential
+# after_create :join_runtime_order   # a runtime connected for the first time joins the end
 ```
 
-Configured on the **Profile** page, per company. By default — the first `AgentCredential` the member connects; connecting another runtime later does not change it. The user can switch the default in the UI.
+Configured on the **Profile** page, per company: the Agent Runtimes card lists connected agents in this order, with arrows to change it. `default_agent_runtime` is the first of them that can start a session now.
 
 ### 1.6.2 Workflow — base resources + inherit_all
 
@@ -619,7 +618,7 @@ A `config_resolution` section is added to `ContextResult.to_json_hash` (see
 {
   "config_resolution": {
     "agent_runtime": "claude_code",
-    "agent_runtime_source": "membership_default",
+    "agent_runtime_source": "runtime_order",
     "tools": {
       "from_project_inherit_all": [1, 2, 3],
       "from_workflow_base": [4],
