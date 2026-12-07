@@ -14,7 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
-- **Runners**: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
+- Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
 
 ### Changed
 - **Sign-in & onboarding**: where we host, new versions of the Privacy Policy, the Terms of Service and the Terms of Use are published under `/legal`. On their next sign-in everyone accepts the Terms of Use again, and a company's admins the Terms of Service; for 30 days that screen also says when the Privacy Policy was updated. The Terms of Use are now called by their title, Aixle User Terms of Use, on every page that names them.
