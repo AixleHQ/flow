@@ -149,6 +149,17 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_match %r{\Ahttps://#{@page.public_id}-app\.pages\.test/_flow/enter/\d+\.[\w-]+\z}, response.parsed_body["url"]
   end
 
+  test "Start starts a page agent that never ran" do
+    mock_temporal_start
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    @page.update!(chat_enabled: true, setup_step: @step)
+
+    post wake_company_project_page_path(@project, @page)
+
+    assert_equal "Starting the page agent", flash[:notice]
+    assert @page.reload.current_session.page_agent?
+  end
+
   test "chat is turned on with a Claude Code step, as the member, and off again with its agent stopped" do
     post chat_company_project_page_path(@project, @page), params: { enabled: "true", setup_step_id: @step.id }
 

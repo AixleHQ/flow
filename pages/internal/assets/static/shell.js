@@ -538,8 +538,8 @@
     const hasReview = !!state.review;
     const hasChat = chatShown;
     el.side.hidden = !hasReview && !hasChat;
-    el.commentToggle.hidden = el.side.hidden;
-    if (el.side.hidden && commentMode) setCommentMode(false);
+    el.commentToggle.hidden = el.side.hidden || !(state.latest_version > 0);
+    if (el.commentToggle.hidden && commentMode) setCommentMode(false);
     el.sideTabs.hidden = !(hasReview && hasChat);
     if (hasReview && (reviewID === null || state.review.id !== reviewID)) {
       reviewID = state.review.id;

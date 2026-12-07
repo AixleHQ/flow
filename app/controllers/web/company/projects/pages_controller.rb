@@ -116,8 +116,9 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def wake
+    notice = @page.current_session&.suspended? ? "Waking the page agent" : "Starting the page agent"
     Pages::Agent.ensure_running(@page)
-    redirect_back fallback_location: page_path, notice: "Waking the page agent"
+    redirect_back fallback_location: page_path, notice: notice
   rescue Pages::Agent::Refused => e
     redirect_back fallback_location: page_path, alert: e.message
   end

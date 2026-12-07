@@ -289,53 +289,55 @@ const PageScreen = () => {
           )}
 
           <section className={classes.canvas} aria-label="Canvas">
-            <div className={classes.canvasBar}>
-              <Group gap="sm" wrap="nowrap">
-                {page.app && hasCanvas && (
-                  <SegmentedControl
-                    aria-label="View"
+            {(hasCanvas || page.app) && (
+              <div className={classes.canvasBar}>
+                <Group gap="sm" wrap="nowrap">
+                  {page.app && hasCanvas && (
+                    <SegmentedControl
+                      aria-label="View"
+                      size="xs"
+                      value={view}
+                      onChange={showView}
+                      data={[
+                        { value: 'canvas', label: 'Canvas' },
+                        { value: 'app', label: 'App' },
+                      ]}
+                    />
+                  )}
+                  {view === 'canvas' && hasCanvas && (
+                    <Text size="xs" c="dimmed">
+                      {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
+                    </Text>
+                  )}
+                  {view === 'app' && !hasCanvas && (
+                    <Text size="xs" c="dimmed">
+                      Live app
+                    </Text>
+                  )}
+                </Group>
+                {view === 'app' && page.appAvailable && (
+                  <Button
+                    variant="default"
                     size="xs"
-                    value={view}
-                    onChange={showView}
-                    data={[
-                      { value: 'canvas', label: 'Canvas' },
-                      { value: 'app', label: 'App' },
-                    ]}
+                    leftSection={<IconRefresh size={14} />}
+                    onClick={() => setAppReload((n) => n + 1)}
+                  >
+                    Reload app
+                  </Button>
+                )}
+                {view === 'canvas' && versions.length > 0 && (
+                  <Select
+                    aria-label="Version"
+                    size="xs"
+                    w={180}
+                    data={versionOptions}
+                    value={canvasVersion ? String(canvasVersion) : null}
+                    onChange={(value) => value && showVersion(Number(value))}
+                    allowDeselect={false}
                   />
                 )}
-                {view === 'canvas' && hasCanvas && (
-                  <Text size="xs" c="dimmed">
-                    {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
-                  </Text>
-                )}
-                {view === 'app' && !hasCanvas && (
-                  <Text size="xs" c="dimmed">
-                    Live app
-                  </Text>
-                )}
-              </Group>
-              {view === 'app' && page.appAvailable && (
-                <Button
-                  variant="default"
-                  size="xs"
-                  leftSection={<IconRefresh size={14} />}
-                  onClick={() => setAppReload((n) => n + 1)}
-                >
-                  Reload app
-                </Button>
-              )}
-              {view === 'canvas' && versions.length > 0 && (
-                <Select
-                  aria-label="Version"
-                  size="xs"
-                  w={180}
-                  data={versionOptions}
-                  value={canvasVersion ? String(canvasVersion) : null}
-                  onChange={(value) => value && showVersion(Number(value))}
-                  allowDeselect={false}
-                />
-              )}
-            </div>
+              </div>
+            )}
             {frameUrl ? (
               <iframe
                 ref={iframeRef}
