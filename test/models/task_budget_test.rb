@@ -35,7 +35,7 @@ class TaskBudgetTest < ActiveSupport::TestCase
   end
 
   test "the workflow must belong to the project" do
-    foreign = create(:workflow, scope: create(:project, company: create(:company)))
+    foreign = create(:workflow, scope: create(:project, company: @project.company, owner: @user))
 
     assert_not build(:task_budget, board_task: @task, workflow: foreign).valid?
   end

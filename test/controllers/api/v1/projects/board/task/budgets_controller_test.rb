@@ -56,7 +56,7 @@ module Api
             end
 
             test "another company's task is not found" do
-              other_board = create(:board, project: create(:project, company: create(:company)))
+              other_board = create(:board, project: create(:project, company: create(:company), owner: create(:user)))
               other = create(:board_task, board: other_board, board_column: create(:board_column, board: other_board))
 
               get :show, params: { project_id: @project.id, task_id: other.id }

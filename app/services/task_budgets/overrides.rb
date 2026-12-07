@@ -19,7 +19,7 @@ module TaskBudgets
       when "unlimited" then set_unlimited(task, row, measure)
       else clear(row, measure)
       end
-      row.save! if row.persisted? || row.changed?
+      row.save! if row.persisted? || row.any_limit? || MEASURES.any? { |m| row.unlimited?(m) }
       row
     rescue ActiveRecord::RecordInvalid => e
       raise Invalid, e.record.errors.full_messages.to_sentence
