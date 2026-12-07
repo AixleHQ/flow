@@ -423,7 +423,10 @@ describe('New workspace page', () => {
       renderPage(<NewWorkspacePage />, { props: { ...signedIn, terms }, form });
 
       expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/legal/terms_of_service');
-      expect(screen.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute('href', '/legal/terms_of_use');
+      expect(screen.getByRole('link', { name: 'Aixle User Terms of Use' })).toHaveAttribute(
+        'href',
+        '/legal/terms_of_use',
+      );
 
       await userEvent.click(screen.getByRole('checkbox', { name: /I am authorized to bind this organization/ }));
 
@@ -435,12 +438,14 @@ describe('New workspace page', () => {
         props: {
           ...signedIn,
           terms,
-          errors: { acceptTerms: ['The Terms of Service and Terms of Use must be accepted to create a workspace'] },
+          errors: {
+            acceptTerms: ['The Terms of Service and Aixle User Terms of Use must be accepted to create a workspace'],
+          },
         },
       });
 
       expect(
-        screen.getByText('The Terms of Service and Terms of Use must be accepted to create a workspace'),
+        screen.getByText('The Terms of Service and Aixle User Terms of Use must be accepted to create a workspace'),
       ).toBeInTheDocument();
     });
   });

@@ -19,6 +19,8 @@ export interface PendingDocument {
 interface PageProps {
   companyName: string;
   documents: PendingDocument[];
+  /** Set while a new version of the Privacy Policy is recent; this screen is its notice. */
+  privacyPolicyUpdatedOn?: string | null;
   errors?: { base?: string | string[] };
   [key: string]: unknown;
 }
@@ -58,7 +60,15 @@ function Statement({ document, companyName }: { document: PendingDocument; compa
 // Keyed by version too: a box ticked for text that has since changed is not ticked for the new text.
 const tickKey = (document: PendingDocument) => `${document.key}@${document.version}`;
 
-export default function AcceptPage({ companyName, documents, errors = {} }: PageProps) {
+function PrivacyPolicyLink() {
+  return (
+    <Anchor size="xs" href={legalPrivacyPolicyPath()} target="_blank" rel="noopener noreferrer">
+      Privacy Policy
+    </Anchor>
+  );
+}
+
+export default function AcceptPage({ companyName, documents, privacyPolicyUpdatedOn, errors = {} }: PageProps) {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [processing, setProcessing] = useState(false);
   const allChecked = documents.every((document) => checked[tickKey(document)]);
@@ -106,11 +116,16 @@ export default function AcceptPage({ companyName, documents, errors = {} }: Page
             </Button>
 
             <Text size="xs" c="dimmed">
-              How we handle your information is described in our{' '}
-              <Anchor size="xs" href={legalPrivacyPolicyPath()} target="_blank" rel="noopener noreferrer">
-                Privacy Policy
-              </Anchor>
-              .
+              {privacyPolicyUpdatedOn ? (
+                <>
+                  We updated our <PrivacyPolicyLink /> on {formatDate(privacyPolicyUpdatedOn)}. It describes how we
+                  handle your information.
+                </>
+              ) : (
+                <>
+                  How we handle your information is described in our <PrivacyPolicyLink />.
+                </>
+              )}
             </Text>
             <Button variant="subtle" color="gray" size="xs" onClick={() => router.delete(logoutPath())}>
               Sign out

@@ -444,11 +444,11 @@ end
 # default_agent_credential_id: references (nullable)
 #
 # On AgentCredential:
-# after_create :set_as_membership_default
+# after_create :set_as_membership_default     # only when the member has no default yet
 # before_destroy :reassign_membership_default   # falls back to the member's next-newest credential
 ```
 
-Configured on the **Profile** page, per company. By default — the last added `AgentCredential`. The user can switch the default in the UI.
+Configured on the **Profile** page, per company. By default — the first `AgentCredential` the member connects; connecting another runtime later does not change it. The user can switch the default in the UI.
 
 ### 1.6.2 Workflow — base resources + inherit_all
 

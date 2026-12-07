@@ -45,6 +45,22 @@ class Web::LegalAcceptancesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "while the Privacy Policy is recent, the screen says when it was updated" do
+    policy = LegalDocument::PRIVACY_POLICY
+
+    travel_to(policy.updated_on) do
+      sign_in_as(member)
+      get legal_acceptance_path
+      assert_inertia_props { |props| assert_equal policy.version, props[:privacyPolicyUpdatedOn] }
+    end
+
+    travel_to(policy.updated_on + LegalDocument::CHANGE_NOTICE_PERIOD) do
+      sign_in_as(member)
+      get legal_acceptance_path
+      assert_inertia_props { |props| assert_nil props[:privacyPolicyUpdatedOn] }
+    end
+  end
+
   test "accepting records each document at its version, with the evidence, and lets them in" do
     user = member(:admin)
     sign_in_as(user)

@@ -49,14 +49,16 @@ describe('AuthLayout footer', () => {
       props: { settings: buildSharedSettings({ legalPages: true }) },
     });
 
-    expect(screen.getByRole('contentinfo')).toContainElement(screen.getByRole('link', { name: 'Terms of Use' }));
+    expect(screen.getByRole('contentinfo')).toContainElement(
+      screen.getByRole('link', { name: 'Aixle User Terms of Use' }),
+    );
     expectDocsLinkInFooter();
   });
 
   it('has no legal links where none are published, but still links the docs', () => {
     renderAuthedPage(<AuthLayout>{<div>content</div>}</AuthLayout>);
 
-    expect(screen.queryByRole('link', { name: 'Terms of Use' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Aixle User Terms of Use' })).not.toBeInTheDocument();
     expectDocsLinkInFooter();
   });
 });

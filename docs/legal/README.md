@@ -7,13 +7,13 @@ self-hosted or AWS Marketplace installation publishes none of them: `/legal/*` a
 | Document | Page | Source | Who accepts it, and when |
 |---|---|---|---|
 | Terms of Service (Aixle Standard Terms and Conditions, with the SLA, DPA and BAA as Exhibits A–C) | `/legal/terms_of_service` | `app/views/web/legal/terms_of_service.html.erb` | A company's representative, for the company: the person creating a workspace ticks the box on `/workspace/new`; for a company created any other way, or after a new version, the next admin to enter it |
-| Terms of Use | `/legal/terms_of_use` | `app/views/web/legal/terms_of_use.html.erb` | Every user, for themselves: on the workspace form when they create one, otherwise on their first sign-in, and again after a new version |
+| Aixle User Terms of Use (Terms of Use) | `/legal/terms_of_use` | `app/views/web/legal/terms_of_use.html.erb` | Every user, for themselves: on the workspace form when they create one, otherwise on their first sign-in, and again after a new version |
 | Privacy Policy | `/legal/privacy_policy` | `app/views/web/legal/privacy_policy.html.erb` | Nobody — it is a notice, not an agreement |
 | Subprocessors | `/legal/subprocessors` | `app/views/web/legal/subprocessors.html.erb` | Nobody — it is a notice, not an agreement |
 
 `/legal` lists them. The Subprocessors page is the list Section 7.3 of the Data Processing
-Addendum points to, and where a new subprocessor is announced (15 days' notice): a vendor
-change updates the view and bumps its `version`, as below.
+Addendum points to. We update it when we engage a new subprocessor: a vendor change updates
+the view and bumps its `version`, as below.
 
 The old `/privacy-policy` and `/terms-of-service` addresses redirect.
 
@@ -55,3 +55,8 @@ operator cannot accept on someone's behalf.
    until this is done, and its message prints the digest. An edit that does not change
    what the document says (a typo, markup) records the new digest and keeps the version.
 4. Add a `CHANGELOG.md` entry.
+
+For 30 days after a new Privacy Policy version (`LegalDocument::CHANGE_NOTICE_PERIOD`),
+`/legal/accept` says when the Privacy Policy was updated: that is the notice "through the
+Services" its Policy Changes section promises. Only people asked to accept something see that
+screen, so a material change to the Privacy Policy on its own reaches nobody there.
