@@ -1,6 +1,6 @@
 # Task budgets: cap what a task may spend
 
-**Status:** proposed (task #320), design round 3 (earlier rounds and the Challenge are decided in the task's comments).
+**Status:** proposed (task #320), design round 4 (earlier rounds and the Challenge are decided in the task's comments).
 **Audience:** the developer who implements #320 once this document is merged.
 **Related:** [session-tool-usage-analytics.md](./session-tool-usage-analytics.md) (the task Analytics tab), [worker-priorities.md](./worker-priorities.md) and [session-admission-queue/](./session-admission-queue/) (worker admission), [../architecture/feature-flags.md](../architecture/feature-flags.md), [../user-guide/runtimes.md](../user-guide/runtimes.md) (which runtimes meter credits, not tokens).
 
@@ -12,9 +12,9 @@ A task's runs can keep spending time, money and tokens with nobody watching. A *
 | --- | --- |
 | What a budget attaches to | A **workflow**, not a column. A column relates to a budget only through the workflow bound to it; the column's budget field in the board settings edits that workflow's budget. A workflow bound to two columns has one budget and one spend. §3.2 |
 | Defaults | Inherited, not copied. `task_budget_defaults`: one wide row per `(project, workflow)`, workflow null = the whole task. A task's row in `task_budgets` overrides a measure with another limit or "no limit for this task". §3.2, §4 |
-| Is spend stored? | Yes. `task_budgets` holds a spend per measure for the whole task and for each workflow, written by a job after a run ends. Nothing is computed when the board is read. §3.1, §3.6 |
-| Which runs count | **Completed runs only** (terminal state). A run that is still going adds nothing until it ends, for every measure including `runs`. §3.1 |
-| Where is the check? | `WorkflowService.enqueue`, the one place every run of a task is created. It reads the stored rows. §3.3 |
+| Is spend stored? | Yes, for the card. `task_budgets` holds a spend per measure (completed runs) for the whole task and for each workflow, written by a job after a run ends. Nothing is computed when the board is read. The launch check does not read it: it computes fresh. §3.1, §3.3, §3.6 |
+| Which runs count | **The card** counts completed runs only (terminal state), from the stored rows. **The launch check** counts every run of the task, unfinished ones too, with what they have used so far. §3.1, §3.3 |
+| Where is the check? | `WorkflowService.enqueue`, the one place every run of a task is created. It computes the one task's spend fresh, over all its runs, and reads the stored rows only for limits, not spend. §3.3 |
 | Worker admission | Unchanged and independent. §3.4 |
 | "Used up" | Computed: spent >= limit. No stop marker, no cutoff date. §3.5 |
 | After a limit is raised | Nothing restarts. §3.5 |
@@ -34,25 +34,31 @@ A task's runs can keep spending time, money and tokens with nobody watching. A *
 
 ### 3.1 What spend is
 
-A task's spend is a sum over the task's **terminal** runs (`completed`, `failed`, `cancelled`), taken from rows that exist already: `workflow_runs`, their `step_runs` and the sessions' `usage_statistics`. It is stored in `task_budgets` (§3.6).
+A task's spend is a sum over the task's runs, taken from rows that exist already: `workflow_runs`, their `step_runs` and the sessions' `usage_statistics`. Two readers count it differently:
+
+- **The card** shows the sum over **terminal** runs (`completed`, `failed`, `cancelled`), stored in `task_budgets` (§3.6). A lag there is fine.
+- **The launch check** (§3.3) computes the sum fresh over **all** the task's runs: terminal runs, plus runs that have not ended, with what they have used so far.
+
+A run usually moves the card to the next column itself, so the next column's run starts before the current one has ended. A check that saw only terminal runs would miss the run still going.
 
 | Measure | Unit | Definition, per terminal run |
 | --- | --- | --- |
-| `runs` | runs | 1 per terminal run, whatever its end state. A run that is pending, running or paused is not counted until it ends. |
-| `time` | seconds | `GREATEST(0, completed_at - execution_started_at)`; a run that never left the admission queue (`execution_started_at` null) is 0. This is the `duration_seconds` expression of `WorkflowRun`, so time waiting for a worker is not spent budget, and a pause waiting for a person counts. It agrees with the Analytics tab's `totalDurationSeconds`. |
-| `cost` | cents | `SUM(usage_statistics.cost_cents)` over the distinct sessions of the run's step runs. |
+| `runs` | runs | 1 per run, whatever its state. On the card only terminal runs count; in the launch check a pending, running or paused run counts too. |
+| `time` | seconds | `GREATEST(0, completed_at - execution_started_at)`; for a run that has not ended in the launch check, `now - execution_started_at`. A run that never left the admission queue (`execution_started_at` null) is 0. This is the `duration_seconds` expression of `WorkflowRun`, so time waiting for a worker is not spent budget, and a pause waiting for a person counts. It agrees with the Analytics tab's `totalDurationSeconds`. |
+| `cost` | cents | `SUM(usage_statistics.cost_cents)` over the distinct sessions of the run's step runs. `usage_statistics` is updated while a session runs, so a run in progress shows what it has used so far. |
 | `tokens` | tokens | Input + output + cache read + cache write (`UsageStatistic::TOTAL_TOKENS_SUM_SQL`), same sessions. |
 
-**Only completed runs count, on the card and for the launch check.** There is no live part and no ticking time on the client. If live spend is needed later, it is a separate task. Consequence: a run in progress cannot push a limit over before it ends, so a loop that starts many runs in a row is caught only as they end. That is accepted with the soft cap (§3.3).
+**The card shows completed runs only.** There is no live part and no ticking time on the client. If live spend on the card is needed later, it is a separate task. The launch check is the only reader that counts unfinished runs, so a loop that starts runs in a row is caught as soon as what the running ones have used reaches the limit.
 
-`TaskStatisticsService` is not reused as a class (it builds gates, breakdowns and tool usage, and counts differently). The budget reuses its definitions through one named scope, used by the job only:
+`TaskStatisticsService` is not reused as a class (it builds gates, breakdowns and tool usage, and counts differently). The budget reuses its definitions through two named scopes:
 
 ```ruby
 # app/models/workflow_run.rb
-scope :budget_spend_by_workflow, ->(task) { ... }  # terminal runs of the task => rows: workflow_id, runs, seconds, cost_cents, tokens
+scope :budget_spend_by_workflow, ->(task) { ... }        # terminal runs of the task => rows: workflow_id, runs, seconds, cost_cents, tokens
+scope :budget_spend_by_workflow_live, ->(task) { ... }   # all runs of the task, unfinished ones with usage and time so far => the same rows
 ```
 
-The job derives both stored rows from it: the whole-task row sums every returned row; the workflow row is the one for its `workflow_id`.
+The job derives both stored rows from the first: the whole-task row sums every returned row; the workflow row is the one for its `workflow_id`. The gate uses the second the same way. The two share the per-run expressions and differ only in the state filter and in the time of a run that has not ended (`COALESCE(completed_at, now())`).
 
 **Tokens and runtimes that meter credits.** `kiro_cli` and `copilot_cli` report credits, not tokens (`docs/user-guide/runtimes.md`), so their sessions add 0 to a tokens limit today. The measure stays because tokens will be counted for them later, and the sum then picks them up with no change. The UI help text says the tokens limit counts only runs whose runtime reports tokens. No conversion from credits.
 
@@ -86,19 +92,19 @@ if task && Feature.enabled?(:task_budgets, company: task.company) &&
 end
 ```
 
-`TaskBudgets::Gate.stop_for` loads the task's rows for `workflow_id IS NULL` and `workflow_id = workflow.id` and the two default rows (one query each), and returns the first used-up entry (whole task first). With no effective limit it returns with no further work. It covers every launch route in §2 and a retry of a closed run (a new run), and skips a run with no task.
+`TaskBudgets::Gate.stop_for` loads the limits: the task's rows for `workflow_id IS NULL` and `workflow_id = workflow.id` and the two default rows (one query each). With no effective limit it returns with no further work. Otherwise it runs `WorkflowRun.budget_spend_by_workflow_live(task)` once, takes the whole-task spend (the sum of the returned rows) and the launched workflow's spend (its row), and returns the first used-up entry (whole task first). It does not read the `*_spend` columns. It covers every launch route in §2 and a retry of a closed run (a new run), and skips a run with no task.
 
-**The check reads the stored rows, not a fresh computation.** The rows lag the truth by the job's delay (seconds) after a run ends. That is within the soft cap, which already allows simultaneous starts and running runs to overshoot, and only completed runs count anyway. Reading the rows keeps one definition of spend for the card and the check, costs two small indexed reads per launch, and needs no aggregate over `usage_statistics` on the launch path. A stale or missing row can let one run through that a fresh read would refuse; it never refuses a run wrongly, because spend only grows and a row is replaced by a recomputed sum.
+**The check computes the one task's spend fresh, over all its runs.** The runs the check must count include ones that have not ended: a run moves the card to the next column before it ends, and the next column's run starts then. The stored rows hold terminal runs only and lag by the job's delay, so reading them would miss exactly that run. The query is for one task, over its own runs, their step runs and the sessions' `usage_statistics`, on the launch path only. A stale card never decides a launch. A run counted while running that later ends is counted once: the state decides which scope sees it, and each run is one row. The cap stays soft: runs that start between the check and the next check, and what a running run spends after the check, can overshoot.
 
 The refusal names the workflow that did not start and the used-up entry, and reaches the person through the channel each route already has (system comment for a column trigger via `comment_on_refused_column_launch`, alert in the run drawer, tool error over MCP, skipped `TriggerDispatch`). It does **not** cover `retry_step_in_place`, `approve_step` and `skip_step`: they continue a started run.
 
 ### 3.4 Relation to worker admission
 
-Unchanged. Admission queues sessions of runs that exist and decides when, never whether; it is SaaS-only, while budgets apply everywhere. A refused run creates no `WorkflowRun`, `StepRun` or session, so it never enters the admission queue. A run waiting in the queue is a started run and counts nothing until it ends.
+Unchanged. Admission queues sessions of runs that exist and decides when, never whether; it is SaaS-only, while budgets apply everywhere. A refused run creates no `WorkflowRun`, `StepRun` or session, so it never enters the admission queue. A run waiting in the queue is a started run: the launch check counts it as a run, with time 0 until it leaves the queue; the card counts it once it ends.
 
 ### 3.5 A used-up limit, and going on
 
-"Used up" is `spent >= limit` on the effective entry, computed in `TaskBudgets::Status`; nothing is stored. After a limit is raised, removed or overridden, the next launch passes the check. Nothing starts by itself: the person starts the run again (Run on the task, or moving the card).
+"Used up" is `spent >= limit` on the effective entry; nothing is stored. `TaskBudgets::Status` computes it from the stored rows for the card, and `Gate` from the fresh spend for the check, with one shared comparison (`TaskBudgets::Entry#used_up?`). After a limit is raised, removed or overridden, the next launch passes the check. Nothing starts by itself: the person starts the run again (Run on the task, or moving the card).
 
 ### 3.6 How spend is written
 
@@ -201,7 +207,9 @@ Frontend: `BudgetBar` and `BudgetPopup` next to `LatestRunTile` in `app/frontend
 
 ## 6. Edge cases and risks
 
-- **Soft cap.** Simultaneous starts, running runs, and the job's lag after a run ends can overshoot. The limit stops the *next* run; it is not a ceiling. With only completed runs counted, a rapid loop of short runs overshoots by what ran before the first ends.
+- **Soft cap.** Simultaneous starts, running runs, and the job's lag after a run ends can overshoot. The limit stops the *next* run; it is not a ceiling. The launch check counts running runs, so a loop is caught once what its runs have used reaches the limit; it can still overshoot by what runs spend after the check passes.
+- **Card and check can disagree.** The card shows completed runs from the stored rows; the check counts running ones too. A refusal can name an entry the card does not yet show as used up, until the running run ends. The refusal message gives the spent and limit values it used.
+- **Cost of the check.** One aggregate over one task's runs per launch, only when an effective limit exists and the flag is on.
 - **Whole history counts.** A default added later can make old tasks refuse their next run. Accepted. The settings text says it.
 - **Tasks from before the release.** No rows, so spend 0 until their next completed run; until then it may be wrong (accepted).
 - **A default changes under tasks.** It applies at once to tasks without an override; a refusal after a lowered default shows the entry as `inherited`.
@@ -225,14 +233,14 @@ Frontend: `BudgetBar` and `BudgetPopup` next to `LatestRunTile` in `app/frontend
 | D5 | After a limit is raised nothing restarts. | Alex's decision on the task (06.12) |
 | D6 | Soft cap; "used up" is computed; the whole history counts. | Alex's decision on the task (06.12, 07.12) |
 | D7 | Budgets attach to a workflow; a column relates to a budget through its workflow. A workflow bound to two columns has one budget and one spend. | Alex's decision on the task (07.12) |
-| D8 | Time is from the run's real start to its end, a pause counts. Only ended runs count. | Accepted (06.12); changed by 07.12 |
-| D9 | `runs` counts completed (terminal) runs only; a run in progress is not counted. | Alex's decision on the task (07.12) |
+| D8 | Time is from the run's real start to its end (to now for a run that has not ended, in the check), a pause counts. | Accepted (06.12); Alex's correction (07.12) |
+| D9 | `runs` counts every run in any state in the launch check; on the card, terminal runs only. | Alex's decisions on the task (06.12, 07.12) |
 | D10 | Permissions as for editing the task; defaults in project and board settings. | Accepted (06.12) |
 | D11 | Defaults are one wide row per `(project, workflow)`, overridden per measure by the task's row. | Alex's decision on the task (07.12) |
 | D12 | The flag gates the UI and enforcement; the card's `budget` has no flag condition. | Alex's decisions on the task (06.12, 07.12) |
 | D13 | The tokens measure stays; runs from runtimes that report no tokens add 0. | Alex's decision on the task (07.12) |
-| D14 | The job recomputes the sums from terminal runs, writes whole-task and run's-workflow rows for every task with runs, no backfill; the settled/live split, `settled_through`, `asOf` and ticking are dropped. | Alex's decision on the task (07.12) |
-| D15 | The launch check reads the stored rows (lag of seconds is within the soft cap), not a fresh computation. | This design, within Alex's decision (07.12) that the check may read them |
+| D14 | The job recomputes the card's sums from terminal runs, writes whole-task and run's-workflow rows for every task with runs, no backfill; the card has no live part, `settled_through`, `asOf` or ticking. | Alex's decision on the task (07.12) |
+| D15 | The launch check computes the one task's spend fresh over all its runs, unfinished ones included (time up to now, usage so far). It does not read the stored rows. | Alex's decision on the task (07.12) |
 | D16 | The Challenge's five simplifications are not taken. | Alex's decision on the task (07.12) |
 
 No question blocks the design.
@@ -244,7 +252,7 @@ One pull request for the task, each step ending with its tests passing.
 1. **Migration and models.** The two tables (§4), `TaskBudgetDefault`, `TaskBudget`, `TaskBudgets::MEASURES`, factories with sequences. The flag in `config/feature_flags.yml`.
 2. **Spend.** `WorkflowRun.budget_spend_by_workflow`, `TaskBudgets::SpendRecorder`, `RecordSpendJob`, the `WorkflowRun` and `Sessions::Lifecycle#schedule_effects` hooks; route state writers that skip callbacks through the model.
 3. **Status.** `TaskBudgets::Status` (`for`, `preload`) with the inheritance table of §3.2.
-4. **Gate.** `TaskBudgets::Gate.stop_for` and the call in `WorkflowService.enqueue` (flag first).
+4. **Gate.** `WorkflowRun.budget_spend_by_workflow_live` (next to `budget_spend_by_workflow`, sharing its per-run expressions), `TaskBudgets::Gate.stop_for` and the call in `WorkflowService.enqueue` (flag first).
 5. **Services.** `TaskBudgets::Defaults.replace!`, `TaskBudgets::Overrides.apply!`.
 6. **Controllers, policies, routes, resources.** §5; regenerate types and routes.
 7. **Frontend.** `BudgetBar`, `BudgetPopup`, the task editor, the project settings card, the column field; all behind `features.taskBudgets`.
@@ -255,17 +263,17 @@ One pull request for the task, each step ending with its tests passing.
 Follow `docs/testing.md`; factories with sequences, no `any_instance`.
 
 - Model tests for `TaskBudgetDefault` and `TaskBudget`: positive-or-null limits, unlimited exclusive with a limit, both uniqueness indexes with a null workflow, tenant workflow.
-- `test/services/task_budgets/spend_recorder_test.rb`: each measure from terminal runs; a running or pending run adds nothing, `runs` included; a session counted once; a run with no tokens adds 0 tokens; both rows written, limits untouched; recompute is idempotent and a repeat changes nothing; a task with no budgets still gets rows; late usage after the run ended is picked up by the session-end job.
+- `test/services/task_budgets/spend_recorder_test.rb`: each measure from terminal runs; a running or pending run adds nothing to the stored rows, `runs` included; a session counted once; a run with no tokens adds 0 tokens; both rows written, limits untouched; recompute is idempotent and a repeat changes nothing; a task with no budgets still gets rows; late usage after the run ended is picked up by the session-end job.
 - Job and hook tests: enqueued after commit on a terminal state and on session end, not on start or usage.
 - `test/services/task_budgets/status_test.rb`: inherited, overridden, unlimited, own limit, a default changed after the task exists, no row means zero spend, two columns sharing one workflow show one budget.
-- `test/services/task_budgets/gate_test.rb` and `test/services/workflow_service_test.rb`: a used-up whole-task and workflow limit refuse; another workflow's does not; no task is not checked; a started run's later step is not refused; the flag off never refuses; a raised limit lets the next launch pass; the message names the entry and the workflow. `trigger_engine_test.rb`: a refused column trigger posts the system comment and the dispatch is `skipped`.
+- `test/services/task_budgets/gate_test.rb` and `test/services/workflow_service_test.rb`: **a running run of the previous column pushes the task over its limit (time so far, usage so far, or the run count), so the next column's run is refused**; the same limit passes when that run is absent; a pending run counts as a run; the check does not read the stored rows (their spend left at zero does not let a run through); a used-up whole-task and workflow limit refuse; another workflow's does not; no task is not checked; a started run's later step is not refused; the flag off never refuses; a raised limit lets the next launch pass; the message names the entry and the workflow. `trigger_engine_test.rb`: a refused column trigger posts the system comment and the dispatch is `skipped`.
 - Controller tests for `BudgetsController`, `SettingsController` (all-or-nothing with the concurrency group), `ColumnsController` (edits the column's workflow default; shared flag) and the card payload (query count for a page does not grow per card): role, tenant, camelCase.
 - `test/config/feature_flags_registry_test.rb` passes with the new flag.
 - Vitest: `BudgetBar` (entry nearest its limit), `BudgetPopup` (absolute values), the editor (override, unlimited, inherit), nothing rendered with the flag off.
 
 ## 10. Deferred questions
 
-- **Live spend of runs in progress** (and a ticking time on the card). A separate task if needed.
+- **Live spend of runs in progress on the card** (and a ticking time). The launch check already counts them; the card does not. A separate task if needed.
 - **Backfill of rows for tasks from before the release.** Accepted as wrong until their next completed run.
 - **Stopping a running run, or refusing a later step of a started run.** Only new runs are stopped.
 - **Budgets across tasks, and notifications near a limit.** Not requested.
