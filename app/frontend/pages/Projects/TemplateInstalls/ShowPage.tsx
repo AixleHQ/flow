@@ -25,7 +25,7 @@ import { PageHeader } from 'shared/ui/PageHeader';
 
 interface SetupItem {
   id: number;
-  kind: 'secret' | 'integration' | 'repository' | 'oauth' | 'probe' | 'trigger' | 'board';
+  kind: 'secret' | 'integration' | 'repository' | 'oauth' | 'probe' | 'trigger' | 'board' | 'pages';
   ref: string;
   status: 'pending' | 'done' | 'failed' | 'dismissed';
   label: string;
@@ -117,6 +117,11 @@ function ItemActions({ item, props }: { item: SetupItem; props: Props }) {
             Check again
           </Button>
         </>
+      )}
+      {item.kind === 'pages' && (
+        <Button size="xs" onClick={() => act('enable_pages')}>
+          Turn on
+        </Button>
       )}
       {item.kind === 'trigger' && !item.detail.missing && (
         <Button size="xs" onClick={() => act('activate')} data-tour="setup-trigger-activate">

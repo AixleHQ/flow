@@ -129,7 +129,8 @@
               "jira",
               "linear",
               "youtrack",
-              "tracker"
+              "tracker",
+              "pull_requests"
             ]
           },
           "uniqueItems": true
@@ -677,7 +678,8 @@
                   "jira",
                   "linear",
                   "youtrack",
-                  "tracker"
+                  "tracker",
+                  "pull_requests"
                 ]
               },
               "files": {
@@ -1156,6 +1158,15 @@
                 ]
               },
               "copy_attachments": {
+                "type": "boolean"
+              },
+              "clickable_by": {
+                "enum": [
+                  "project_members",
+                  "anyone"
+                ]
+              },
+              "lock_buttons": {
                 "type": "boolean"
               }
             },

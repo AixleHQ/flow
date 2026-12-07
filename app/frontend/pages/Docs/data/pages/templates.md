@@ -34,7 +34,14 @@ are not). Then:
 - **What happens.** A table lists every resource and whether it is created, an
   existing one is used, or it conflicts. A conflict means the project already
   has something with the same name but different content: choose **Install as
-  copy** (it gets a `(2)` or `_2` suffix) or **Use existing**.
+  copy** (it gets a `(2)` or `_2` suffix) or **Use existing**. Warnings above
+  the table name what will not work as the template expects: a platform tool
+  turned off on this installation, a step that routes tasks to a column the
+  board does not have, or page tools on an installation with no pages domain.
+- **Pages.** A template whose steps publish [pages](/docs/pages) (they list
+  `page_create`, `request_review` or `page_chat_enable`) turns **Allow pages in
+  this project** on in the new project it creates. Installed into a project
+  where pages are off, it leaves a checklist item instead.
 
 Installing the same template twice with nothing changed reuses what is already
 there instead of duplicating it. A board template adds its missing columns to
@@ -51,6 +58,9 @@ own:
 - **Repositories** — pick one of the project's repositories to attach.
 - **Sign-ins** — MCP servers that use OAuth need one sign-in from the project's
   MCP servers page.
+- **Pages** — press **Turn on** to allow pages in the project. It takes someone
+  who can change the project's settings; turning pages on in the project's
+  **Settings** ticks the item off too.
 - **Triggers** — every trigger is installed **inactive**, so nothing fires
   before the setup is done. Press **Activate** when you are ready. A trigger that
   runs unattended (schedule, Slack, webhook, email) still needs auto-run enabled on
@@ -78,6 +88,19 @@ your template or holds access to the repository.
 Anything that cannot be carried safely stops the export with a reason — for
 example a literal value in an MCP header, which has to become a
 [secret](/docs/secrets) first.
+
+Some things stay with the project and the export says so in its notes: pages
+attached to steps, runners, cloud roles, integrations and trackers attached to
+workflows, and the team a trigger runs as (installed, it runs as the installer).
+Platform tools that sessions get on their own, `page_publish` and `page_reply`,
+are left out.
+
+Steps that route a task through a gate (`on_pass` / `on_fail` of
+`request_review` or `board_create_gate`, see [Triggers and gates](/docs/triggers-and-gates))
+name board columns in quotes, as `on_pass: "Design"`. In a whole-project
+template each name must be one of its board's columns exactly, or the catalog
+refuses the template. A workflow template routes to columns of the board it is
+installed into; the install warns when the board lacks one.
 
 ## For operators
 

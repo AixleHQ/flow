@@ -103,6 +103,14 @@ describe('Templates/InstallPage', () => {
     );
   });
 
+  it('says the new project gets interactive pages when its steps publish them', () => {
+    renderAuthedPage(<InstallPage />, { props: props({ plan: plan({ pages: 'enable' }) }) });
+
+    expect(
+      screen.getByText('Interactive pages are turned on in the new project, so its steps can publish pages.'),
+    ).toBeInTheDocument();
+  });
+
   it('explains why a template cannot be installed and offers no install button', () => {
     renderAuthedPage(<InstallPage />, { props: props({ plan: null, error: 'This template has been withdrawn' }) });
 
