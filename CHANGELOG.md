@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Fixed
+- **Profile**: connecting another agent no longer makes it your **Default Runtime**. Steps that pin no runtime kept moving to whichever agent you connected last; the default now stays the one you chose (or the first you connected) until you change it in Profile.
 - **Companies & projects**: in a company with no worker limit, the **Workers** page no longer says that an empty **Max at once** means all of the company's workers. It shows the number such a project runs at most (4 unless the deployment changes it), and greys out **Priority** and **Guaranteed workers**, which decide nothing without a limit, saying why. A project's settings show the same number and the same note.
 
 ## [1.26.0] - 2026-12-07

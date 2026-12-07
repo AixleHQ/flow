@@ -629,9 +629,13 @@ class AgentCredential < ApplicationRecord
   end
 
   # The default is per membership, so a credential can only ever become the
-  # default for the company it belongs to.
+  # default for the company it belongs to. It is the member's choice: connecting
+  # another runtime must not move the unpinned steps of their runs onto it.
   def set_as_membership_default
-    membership&.update!(default_agent_credential: self)
+    m = membership
+    return if m.nil? || m.default_agent_credential_id.present?
+
+    m.update!(default_agent_credential: self)
   end
 
   def reassign_membership_default
