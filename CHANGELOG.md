@@ -21,7 +21,11 @@ governance, community health — carry none.
 - **Tasks**: a task shows the pages made for it beside its assets, and a card waiting on a review shows **Review**.
 - **Triggers & gates**: a gate can say where its task goes when it ends. `on_pass` and `on_fail` on `board_create_gate` and `request_review` name a board column; an approved review or green CI moves the task there and starts that column's workflow, without running the gate's own column again. A gate that names no column runs its column's workflow again, as before. The card's gate tooltip shows the route.
 
+### Changed
+- **Sign-in & onboarding**: where we host, new versions of the Privacy Policy, the Terms of Service and the Terms of Use are published under `/legal`. On their next sign-in everyone accepts the Terms of Use again, and a company's admins the Terms of Service; for 30 days that screen also says when the Privacy Policy was updated. The Terms of Use are now called by their title, Aixle User Terms of Use, on every page that names them.
+
 ### Fixed
+- **Profile**: connecting another agent no longer makes it your **Default Runtime**. Steps that pin no runtime kept moving to whichever agent you connected last; the default now stays the one you chose (or the first you connected) until you change it in Profile.
 - **Companies & projects**: in a company with no worker limit, the **Workers** page no longer says that an empty **Max at once** means all of the company's workers. It shows the number such a project runs at most (4 unless the deployment changes it), and greys out **Priority** and **Guaranteed workers**, which decide nothing without a limit, saying why. A project's settings show the same number and the same note.
 
 ## [1.26.0] - 2026-12-07
