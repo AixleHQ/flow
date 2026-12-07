@@ -42,23 +42,24 @@ class AgentCredentialTest < ActiveSupport::TestCase
     assert_equal credential.id, @membership.reload.default_agent_credential_id
   end
 
-  test "subsequent credential updates the membership default_agent_credential" do
-    create(:agent_credential, user: @user, agent_type: "claude_code")
-    second = create(:agent_credential, user: @user, agent_type: "gemini_cli")
+  test "connecting another runtime keeps the default the member already has" do
+    first = create(:agent_credential, user: @user, agent_type: "claude_code")
+    create(:agent_credential, user: @user, agent_type: "cursor_cli")
 
-    assert_equal second.id, @membership.reload.default_agent_credential_id
+    assert_equal first.id, @membership.reload.default_agent_credential_id
   end
 
   # --- Reassign on deletion ---
 
   test "deleting default credential falls back to most recent remaining" do
     first = create(:agent_credential, user: @user, agent_type: "claude_code")
-    second = create(:agent_credential, user: @user, agent_type: "gemini_cli")
-    assert_equal second.id, @membership.reload.default_agent_credential_id
+    create(:agent_credential, user: @user, agent_type: "gemini_cli")
+    third = create(:agent_credential, user: @user, agent_type: "cursor_cli")
+    @membership.update!(default_agent_credential: first)
 
-    second.destroy!
+    first.destroy!
 
-    assert_equal first.id, @membership.reload.default_agent_credential_id
+    assert_equal third.id, @membership.reload.default_agent_credential_id
   end
 
   test "deleting last credential sets default to nil" do
@@ -73,12 +74,10 @@ class AgentCredentialTest < ActiveSupport::TestCase
   test "deleting non-default credential does not change default" do
     first = create(:agent_credential, user: @user, agent_type: "claude_code")
     second = create(:agent_credential, user: @user, agent_type: "gemini_cli")
-    assert_equal second.id, @membership.reload.default_agent_credential_id
 
-    first.destroy!
+    second.destroy!
 
-    @user.reload
-    assert_equal second.id, @membership.reload.default_agent_credential_id
+    assert_equal first.id, @membership.reload.default_agent_credential_id
   end
 
   # --- from_artifacts: clean replacement + preserved preferences ---
