@@ -22,6 +22,9 @@
   flex: 1;
   display: flex;
   min-height: 0;
+  /* The layout's main grows with its content, so without this a long chat would stretch the
+     screen past the window and push the composer out of sight instead of scrolling. */
+  contain: size;
 }
 
 .side {
@@ -128,4 +131,9 @@
     border-right: none;
     border-bottom: 1px solid var(--app-border-default);
   }
+}
+
+.pendingComments {
+  max-height: 40vh;
+  overflow-y: auto;
 }

@@ -5,7 +5,7 @@ module PersonalTools
   # recorded under their name with `via: mcp`. On a review an automatic step opened, a
   # verdict closes it and resolves the board task's review gate.
   class SubmitReview < Base
-    LABELS = PageReviewSubmission::LABELS
+    LABELS = PageNote::LABELS
 
     tool do
       display_name "Submit Review"

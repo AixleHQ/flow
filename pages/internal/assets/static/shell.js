@@ -19,7 +19,7 @@
     review: $("review"), reviewRequest: $("review-request"), reviewNotes: $("review-notes"), reviewNote: $("review-note"),
     reviewName: $("review-name"), reviewError: $("review-error"), reviewDone: $("review-done"), reviewSubmit: $("review-submit"),
     chat: $("chat"), transcript: $("transcript"), chatStatus: $("chat-status"), chatName: $("chat-name"), chatText: $("chat-text"),
-    chatSend: $("chat-send"), chatError: $("chat-error"), toast: $("toast"),
+    chatSend: $("chat-send"), chatError: $("chat-error"), chatNotes: $("chat-notes"), toast: $("toast"),
   };
 
   const LABELS = {
@@ -31,6 +31,7 @@
   const LABEL_ORDER = ["like", "change", "question", "remove"];
   const STATUS = { starting: "Starting", ready: "Ready", working: "Working", suspended: "Suspended", waking: "Waking up", paused: "Paused" };
   const NAME_KEY = "flow:name";
+  const MAX_CHAT_NOTES = 50;
 
   let state = null;
   let shownVersion = 0;
@@ -43,6 +44,8 @@
   const seen = new Set();
   let reviewID = null;
   let reviewNotes = [];
+  let chatNotes = [];
+  let chatDraftLoaded = false;
   let appLoaded = false;
   let appGeneration = null;
 
@@ -360,19 +363,11 @@
     return /^["'“‘«„]/.test(s) ? s : "“" + s + "”";
   }
 
-  function commentText(anchor, label, text) {
-    const l = LABELS[label];
-    let s = l.emoji + " " + l.text;
-    if (anchor.quote) s += " on " + quoted(anchor.quote);
-    const ref = anchor.flow_id || anchor.selector;
-    if (ref) s += " (" + ref + ")";
-    if (text) s += ": " + text;
-    return s;
-  }
-
   // What the canvas proposes: a comment on an element or a text range, or a send,
   // choose or set from the agent's own controls. While the review panel is open it is a
-  // review note, held until Submit; otherwise it goes to the chat at once.
+  // review note, held until Submit. Otherwise a comment waits in the chat until the
+  // person sends their message, so a round of comments makes one redraw; the agent's
+  // own controls go to the chat at once.
   function fromCanvas(d) {
     let note;
     let chatText;
@@ -384,7 +379,6 @@
         const text = str(d.text, 4000).trim();
         if (!text && (label === "change" || label === "question")) return;
         note = { anchor, label, text };
-        chatText = commentText(anchor, label, text);
         break;
       }
       case "send": {
@@ -414,10 +408,12 @@
     }
     if (reviewOpen()) {
       addReviewNote(note);
-    } else if (chatOpen()) {
-      sendMessage(chatText, "canvas").catch((e) => toast(e.message));
-    } else {
+    } else if (!chatOpen()) {
       toast("Chat is off on this page.");
+    } else if (d.kind === "comment") {
+      addChatNote(note);
+    } else {
+      sendMessage(chatText, "canvas").catch((e) => toast(e.message));
     }
   }
 
@@ -544,6 +540,10 @@
     el.commentToggle.hidden = el.side.hidden || !(state.latest_version > 0);
     if (el.commentToggle.hidden && commentMode) setCommentMode(false);
     el.sideTabs.hidden = !(hasReview && hasChat);
+    if (hasChat && !chatDraftLoaded) {
+      chatDraftLoaded = true;
+      loadChatDraft();
+    }
     if (hasReview && (reviewID === null || state.review.id !== reviewID)) {
       reviewID = state.review.id;
       loadReviewDraft();
@@ -668,9 +668,11 @@
     return loading;
   }
 
-  async function sendMessage(text, via) {
-    const name = displayName();
-    const data = await api("POST", "/_flow/messages", { name, text, via });
+  async function sendMessage(text, via, notes) {
+    const body = { name: displayName(), text, via };
+    if (notes && notes.length) body.notes = notes;
+    if (shownVersion > 0) body.canvas_version = shownVersion;
+    const data = await api("POST", "/_flow/messages", body);
     loadMessages();
     return data;
   }
@@ -678,14 +680,17 @@
   async function sendFromComposer() {
     const text = el.chatText.value.trim();
     el.chatError.hidden = true;
-    if (!text) {
+    if (!text && !chatNotes.length) {
       el.chatText.focus();
       return;
     }
     el.chatSend.disabled = true;
     try {
-      await sendMessage(text, "page");
+      await sendMessage(text, "page", chatNotes);
       el.chatText.value = "";
+      chatNotes = [];
+      saveChatDraft();
+      renderChatNotes();
     } catch (e) {
       el.chatError.textContent = e.message;
       el.chatError.hidden = false;
@@ -701,30 +706,35 @@
     return state && state.review ? "flow:review:" + state.public_id + ":" + state.review.id : null;
   }
 
-  function loadReviewDraft() {
-    reviewNotes = [];
+  function readNotes(key) {
     try {
-      const saved = JSON.parse(localStorage.getItem(draftKey()) || "[]");
-      if (Array.isArray(saved)) {
-        reviewNotes = saved.filter((n) => n && LABELS[n.label] && typeof n.text === "string")
-          .map((n) => ({ anchor: cleanAnchor(n.anchor), label: n.label, text: n.text }));
-      }
+      const saved = JSON.parse(localStorage.getItem(key) || "[]");
+      if (!Array.isArray(saved)) return [];
+      return saved.filter((n) => n && LABELS[n.label] && typeof n.text === "string")
+        .map((n) => ({ anchor: cleanAnchor(n.anchor), label: n.label, text: n.text }));
     } catch (_) {
-      reviewNotes = [];
+      return [];
     }
+  }
+
+  function writeNotes(key, notes) {
+    try {
+      if (!key) return;
+      if (notes.length) localStorage.setItem(key, JSON.stringify(notes));
+      else localStorage.removeItem(key);
+    } catch (_) {
+      // not remembered
+    }
+  }
+
+  function loadReviewDraft() {
+    reviewNotes = readNotes(draftKey());
     el.reviewDone.hidden = true;
     renderReviewNotes();
   }
 
   function saveReviewDraft() {
-    try {
-      const key = draftKey();
-      if (!key) return;
-      if (reviewNotes.length) localStorage.setItem(key, JSON.stringify(reviewNotes));
-      else localStorage.removeItem(key);
-    } catch (_) {
-      // not remembered
-    }
+    writeNotes(draftKey(), reviewNotes);
   }
 
   function addReviewNote(note) {
@@ -751,7 +761,13 @@
       const heading = document.createElement("h3");
       heading.textContent = LABELS[label].emoji + " " + LABELS[label].group + " (" + items.length + ")";
       const list = document.createElement("ul");
-      for (const { note, index } of items) list.append(renderNote(note, index));
+      for (const { note, index } of items) {
+        list.append(renderNote(note, () => {
+          reviewNotes.splice(index, 1);
+          saveReviewDraft();
+          renderReviewNotes();
+        }));
+      }
       group.append(heading, list);
       box.append(group);
     }
@@ -759,9 +775,15 @@
     el.reviewSubmit.textContent = n ? "Submit review (" + plural(n, "note") + ")" : "Submit review";
   }
 
-  function renderNote(note, index) {
+  function renderNote(note, onRemove, withLabel) {
     const li = document.createElement("li");
     li.className = "note";
+    if (withLabel) {
+      const label = document.createElement("p");
+      label.className = "note-label";
+      label.textContent = LABELS[note.label].emoji + " " + LABELS[note.label].text;
+      li.append(label);
+    }
     if (note.anchor) {
       const anchor = document.createElement("button");
       anchor.type = "button";
@@ -787,14 +809,55 @@
     remove.className = "link";
     remove.textContent = "Remove";
     remove.setAttribute("aria-label", "Remove this note");
-    remove.addEventListener("click", () => {
-      reviewNotes.splice(index, 1);
-      saveReviewDraft();
-      renderReviewNotes();
-    });
+    remove.addEventListener("click", onRemove);
     row.append(remove);
     li.append(row);
     return li;
+  }
+
+  function chatDraftKey() {
+    return state ? "flow:chat:" + state.public_id : null;
+  }
+
+  function loadChatDraft() {
+    chatNotes = readNotes(chatDraftKey());
+    renderChatNotes();
+  }
+
+  function saveChatDraft() {
+    writeNotes(chatDraftKey(), chatNotes);
+  }
+
+  function addChatNote(note) {
+    if (chatNotes.length >= MAX_CHAT_NOTES) {
+      toast("Send these " + MAX_CHAT_NOTES + " comments before adding more.");
+      return;
+    }
+    chatNotes.push(note);
+    saveChatDraft();
+    renderChatNotes();
+    showPane("chat");
+    toast("Comment added. It goes with your next message.");
+  }
+
+  function renderChatNotes() {
+    const box = el.chatNotes;
+    box.replaceChildren();
+    box.hidden = !chatNotes.length;
+    if (chatNotes.length) {
+      const heading = document.createElement("h3");
+      heading.textContent = plural(chatNotes.length, "comment") + " not sent yet";
+      const list = document.createElement("ul");
+      chatNotes.forEach((note, index) => {
+        list.append(renderNote(note, () => {
+          chatNotes.splice(index, 1);
+          saveChatDraft();
+          renderChatNotes();
+        }, true));
+      });
+      box.append(heading, list);
+    }
+    el.chatSend.textContent = chatNotes.length ? "Send (" + plural(chatNotes.length, "comment") + ")" : "Send";
   }
 
   async function submitReview() {

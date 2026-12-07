@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   buildPage,
@@ -12,7 +12,7 @@ import {
 import { buildProject } from 'test/factories/project';
 import { answerFetch } from 'test/fetchStub';
 import { inertiaState } from 'test/inertiaMock';
-import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
+import { fireEvent, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
 import PageScreen from './PageScreen';
 
@@ -40,7 +40,23 @@ const renderScreen = (props: Record<string, unknown> = {}) =>
     },
   });
 
+const canvasWindow = () =>
+  (screen.getByTitle('Pricing page draft — canvas') as HTMLIFrameElement).contentWindow as Window;
+
+const fromCanvas = (data: unknown) =>
+  fireEvent(window, new MessageEvent('message', { data, origin: canvasOrigin, source: canvasWindow() }));
+
+const comment = {
+  type: 'flow:canvas',
+  kind: 'comment',
+  label: 'change',
+  text: 'Make the price bigger',
+  anchor: { selector: '#price', flow_id: 'price', quote: '$49' },
+};
+
 describe('Projects/Pages/PageScreen', () => {
+  beforeEach(() => localStorage.clear());
+
   it('renders an agent reply as Markdown and a visitor message as plain, unverified text', () => {
     renderScreen({
       messages: [
@@ -155,8 +171,65 @@ describe('Projects/Pages/PageScreen', () => {
 
     expect(router.post).toHaveBeenCalledWith(
       '/company/projects/7/pages/31/messages',
-      { text: 'Add a FAQ', canvas_version: 2 },
+      { text: 'Add a FAQ', notes: [], canvas_version: 2 },
       expect.objectContaining({ preserveScroll: true }),
+    );
+  });
+
+  it('holds comments from the canvas until the member sends them with their message, in one', async () => {
+    renderScreen();
+    const postMessage = vi.spyOn(canvasWindow(), 'postMessage').mockImplementation(() => {});
+
+    await userEvent.click(screen.getByRole('button', { name: 'Comment' }));
+    expect(postMessage).toHaveBeenCalledWith({ type: 'flow:comment-mode', on: true }, canvasOrigin);
+
+    fromCanvas(comment);
+    fromCanvas({ ...comment, label: 'remove', text: '', anchor: { flow_id: 'faq' } });
+    const pending = screen.getByRole('list', { name: 'Comments not sent yet' });
+    expect(within(pending).getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    expect(router.post).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Tighter, please');
+    await userEvent.click(screen.getByRole('button', { name: 'Send (2 comments)' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      {
+        text: 'Tighter, please',
+        notes: [
+          {
+            label: 'change',
+            text: 'Make the price bigger',
+            anchor: { selector: '#price', flow_id: 'price', quote: '$49' },
+          },
+          { label: 'remove', text: '', anchor: { flow_id: 'faq' } },
+        ],
+        canvas_version: 2,
+      },
+      expect.anything(),
+    );
+  });
+
+  it('keeps unsent comments through a reload', () => {
+    const { unmount } = renderScreen();
+    fromCanvas(comment);
+    unmount();
+
+    renderScreen();
+
+    expect(screen.getByDisplayValue('Make the price bigger')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send (1 comment)' })).toBeEnabled();
+  });
+
+  it('sends a choice from the agent’s own canvas controls at once', () => {
+    renderScreen();
+
+    fromCanvas({ type: 'flow:canvas', kind: 'choose', option: 'Plan B' });
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/messages',
+      { text: 'Chose: Plan B', canvas_version: 2, via: 'canvas' },
+      expect.anything(),
     );
   });
 

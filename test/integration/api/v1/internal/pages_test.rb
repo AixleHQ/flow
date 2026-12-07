@@ -99,6 +99,21 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     assert_empty response.parsed_body["messages"]
   end
 
+  test "a visitor's comments come in their message's body; one that is not a comment is refused" do
+    chat_on!
+
+    post messages_api_v1_internal_page_path(@page.public_id), as: :json, headers: auth,
+         params: { name: "Pat", notes: [ { label: "question", text: "Why $49?", anchor: { quote: "$49" } } ] }
+
+    assert_response :accepted
+    assert_equal "Comments on the canvas:\n- ❓ Explain on “$49”: Why $49?", @page.messages.last.body
+
+    post messages_api_v1_internal_page_path(@page.public_id), as: :json, headers: auth,
+         params: { notes: [ { label: "change", anchor: { flow_id: "hero" } } ] }
+    assert_response :unprocessable_content
+    assert_equal 1, @page.messages.count
+  end
+
   test "a message is refused while chat is off, when empty, too large or past the queue's limit" do
     post messages_api_v1_internal_page_path(@page.public_id), params: { text: "Hi" }, headers: auth
     assert_response :conflict

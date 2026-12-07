@@ -7,6 +7,10 @@ import type { Page, PageMessage } from '@/types/generated';
 
 import { formatTime } from 'shared/lib/formatDate';
 import { MarkdownPreview } from 'shared/resources/assets/MarkdownPreview';
+import { type CanvasAnchor, needsText } from 'shared/resources/reviews/canvasMessages';
+import type { useNoteDraft } from 'shared/resources/reviews/noteDraft';
+import { PendingNotes } from 'shared/resources/reviews/PendingNotes';
+import { plural } from 'shared/resources/reviews/reviewNotes';
 import { messagesCompanyProjectPagePath } from 'shared/routes';
 
 import classes from './PageScreen.module.css';
@@ -65,16 +69,20 @@ export function PageChat({
   messages,
   canvasVersion,
   canWrite,
+  draft,
   onShowVersion,
+  onHighlight,
 }: {
   projectId: number;
   page: Page;
   messages: PageMessage[];
   canvasVersion: number | null;
   canWrite: boolean;
+  draft: ReturnType<typeof useNoteDraft>;
   onShowVersion: (n: number) => void;
+  onHighlight: (anchor: CanvasAnchor) => void;
 }) {
-  const [text, setText] = useState('');
+  const { notes, note: text, setNote: setText, changeNote, removeNote, clear } = draft;
   const [sending, setSending] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const chatOpen = page.live && page.chatEnabled;
@@ -84,17 +92,27 @@ export function PageChat({
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
+  const incomplete = notes.some((n) => needsText(n.label) && !n.text.trim());
+  const canSend = chatOpen && (text.trim() !== '' || notes.length > 0) && !incomplete;
+
   const send = () => {
-    const body = text.trim();
-    if (!body || !chatOpen) return;
+    if (!canSend) return;
     setSending(true);
     router.post(
       messagesCompanyProjectPagePath(projectId, page.id),
-      { text: body, canvas_version: canvasVersion },
+      {
+        text: text.trim(),
+        notes: notes.map(({ label, text: noteText, anchor }) => ({ label, text: noteText.trim(), anchor })),
+        canvas_version: canvasVersion,
+      },
       {
         preserveScroll: true,
         preserveState: true,
-        onSuccess: () => setText(''),
+        // A refusal (chat turned off meanwhile, too long) is a redirect with an alert: the draft stays.
+        onSuccess: (visit) => {
+          const flash = (visit.props as { flash?: { alert?: unknown } }).flash;
+          if (typeof flash?.alert !== 'string') clear();
+        },
         onFinish: () => setSending(false),
       },
     );
@@ -118,6 +136,23 @@ export function PageChat({
       {canWrite && (
         <div className={classes.composer}>
           <Stack gap={6}>
+            {notes.length > 0 && (
+              <Stack gap={4}>
+                <Text size="xs" fw={600}>
+                  {plural(notes.length, 'comment')} not sent yet
+                </Text>
+                <div className={classes.pendingComments}>
+                  <PendingNotes
+                    notes={notes}
+                    noun="comment"
+                    label="Comments not sent yet"
+                    onChange={changeNote}
+                    onRemove={removeNote}
+                    onHighlight={onHighlight}
+                  />
+                </div>
+              </Stack>
+            )}
             <Textarea
               aria-label="Message"
               placeholder={chatOpen ? 'Write to the page agent as yourself' : 'Chat is closed'}
@@ -144,9 +179,9 @@ export function PageChat({
                 leftSection={<IconSend size={14} />}
                 onClick={send}
                 loading={sending}
-                disabled={!chatOpen || !text.trim()}
+                disabled={!canSend}
               >
-                Send
+                {notes.length > 0 ? `Send (${plural(notes.length, 'comment')})` : 'Send'}
               </Button>
             </Group>
           </Stack>

@@ -105,10 +105,12 @@ type Message struct {
 
 // NewMessage is a visitor's message.
 type NewMessage struct {
-	Name string `json:"name"`
-	Text string `json:"text"`
-	Via  string `json:"via"`
-	IP   string `json:"ip"`
+	Name          string       `json:"name"`
+	Text          string       `json:"text"`
+	Via           string       `json:"via"`
+	Notes         []ReviewNote `json:"notes,omitempty"`
+	CanvasVersion int          `json:"canvas_version,omitempty"`
+	IP            string       `json:"ip"`
 }
 
 // Anchor is where on the canvas a review note points.
@@ -121,8 +123,9 @@ type Anchor struct {
 	Node     *string `json:"node"`
 }
 
-// ReviewNote is one note of a review: an anchor on the canvas (nil for a note that came
-// from the canvas toolkit's send, choose or set), a reaction label and the text.
+// ReviewNote is one note of a review, or one comment sent with a chat message: an anchor
+// on the canvas (nil for a note that came from the canvas toolkit's send, choose or set),
+// a reaction label and the text.
 type ReviewNote struct {
 	Anchor *Anchor `json:"anchor"`
 	Label  string  `json:"label"`

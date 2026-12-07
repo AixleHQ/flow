@@ -193,6 +193,38 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
                  [ message.role, message.author_name, message.user, message.body, message.via, message.state, message.canvas_version ]
   end
 
+  test "comments sent with a message become a list in its body, after the member's words" do
+    @page.update!(chat_enabled: true, setup_step: @step)
+
+    post messages_company_project_page_path(@project, @page), as: :json, params: {
+      text: "Tighter, please", canvas_version: 1,
+      notes: [ { label: "change", text: "Bigger", anchor: { selector: "#price", flow_id: "price", quote: "$49" } },
+               { label: "remove", text: "", anchor: { flow_id: "faq" } } ]
+    }
+
+    assert_equal <<~BODY.chomp, @page.messages.last.body
+      Tighter, please
+
+      Comments on the canvas:
+      - ✏️ Change this on “$49” (price): Bigger
+      - 🗑 Remove (faq)
+    BODY
+  end
+
+  test "comments alone make a message; a comment that is not one, or too many, are refused" do
+    @page.update!(chat_enabled: true, setup_step: @step)
+    path = messages_company_project_page_path(@project, @page)
+
+    post path, as: :json, params: { notes: [ { label: "like", anchor: { flow_id: "hero" } } ] }
+    assert_equal "Comments on the canvas:\n- 👍 Keep this (hero)", @page.messages.last.body
+
+    post path, as: :json, params: { text: "Hi", notes: [ { label: "change", text: " ", anchor: { flow_id: "hero" } } ] }
+    assert_equal "A comment was not understood", flash[:alert]
+    post path, as: :json, params: { notes: Array.new(Pages::Comments::MAX + 1) { { label: "like", anchor: { flow_id: "x" } } } }
+    assert_equal "Send at most #{Pages::Comments::MAX} comments at once", flash[:alert]
+    assert_equal 1, @page.messages.count
+  end
+
   test "a message from the canvas's own controls is marked as sent from the canvas" do
     @page.update!(chat_enabled: true, setup_step: @step)
 

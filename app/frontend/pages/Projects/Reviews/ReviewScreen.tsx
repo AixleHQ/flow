@@ -1,19 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-  ActionIcon,
-  Anchor,
-  Badge,
-  Button,
-  Group,
-  NativeSelect,
-  Radio,
-  Stack,
-  Text,
-  Textarea,
-  Title,
-  UnstyledButton,
-} from '@mantine/core';
-import { IconBrowser, IconChevronLeft, IconRotateClockwise, IconX } from '@tabler/icons-react';
+import { Anchor, Badge, Button, Group, Radio, Stack, Text, Textarea, Title } from '@mantine/core';
+import { IconBrowser, IconChevronLeft, IconRotateClockwise } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { PageReview, PageReviewSubmission, Project } from '@/types/generated';
@@ -22,13 +9,10 @@ import { frameableCanvasUrl } from 'shared/lib/canvasFrame';
 import { formatDateMedium } from 'shared/lib/formatDate';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
-import {
-  isNoteLabel,
-  NOTE_LABEL_ORDER,
-  NOTE_LABELS,
-  plural,
-  REVIEW_VERDICTS,
-} from 'shared/resources/reviews/reviewNotes';
+import { MAX_NOTES, needsText, noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
+import { type PendingNote, reviewDraftKey, useNoteDraft } from 'shared/resources/reviews/noteDraft';
+import { PendingNotes } from 'shared/resources/reviews/PendingNotes';
+import { NOTE_LABEL_ORDER, NOTE_LABELS, plural, REVIEW_VERDICTS } from 'shared/resources/reviews/reviewNotes';
 import { ReviewSubmissionList } from 'shared/resources/reviews/ReviewSubmissionList';
 import {
   companyProjectBoardPath,
@@ -45,15 +29,6 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { persistentProjectLayoutNoPadding, setPageLayout } from '../ProjectLayout';
 
-import {
-  anchorLabel,
-  type CanvasAnchor,
-  type CanvasNote,
-  MAX_NOTES,
-  needsText,
-  noteFromCanvas,
-} from './canvasMessages';
-import { EMPTY_REVIEW_DRAFT, readReviewDraft, reviewDraftKey, writeReviewDraft } from './reviewDraft';
 import classes from './ReviewScreen.module.css';
 
 interface Props extends SharedProps {
@@ -69,88 +44,8 @@ interface Props extends SharedProps {
 }
 
 type Verdict = 'looks_good' | 'needs_changes' | 'none';
-type PendingNote = CanvasNote & { key: number };
 
 const LIVE_PROPS = ['review', 'submissions', 'earlier', 'can_close'];
-const LABEL_OPTIONS = NOTE_LABEL_ORDER.map((label) => ({ value: label, label: NOTE_LABELS[label].action }));
-
-function PendingNotes({
-  notes,
-  onChange,
-  onRemove,
-  onHighlight,
-}: {
-  notes: PendingNote[];
-  onChange: (key: number, change: Partial<CanvasNote>) => void;
-  onRemove: (key: number) => void;
-  onHighlight: (anchor: CanvasAnchor) => void;
-}) {
-  if (notes.length === 0) {
-    return (
-      <Text size="sm" c="dimmed">
-        Click anything on the page to comment on it. Your notes wait here until you submit.
-      </Text>
-    );
-  }
-
-  return (
-    <Stack gap="xs" role="list" aria-label="Your notes">
-      {notes.map((note, index) => {
-        const missingText = needsText(note.label) && !note.text.trim();
-        return (
-          <div key={note.key} role="listitem" className={classes.note}>
-            <Group gap="xs" wrap="nowrap" align="center">
-              <NativeSelect
-                aria-label={`Kind of note ${index + 1}`}
-                size="xs"
-                data={LABEL_OPTIONS}
-                value={note.label}
-                onChange={(event) => {
-                  const label = event.currentTarget.value;
-                  if (isNoteLabel(label)) onChange(note.key, { label });
-                }}
-                w={130}
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                {note.anchor && (
-                  <UnstyledButton
-                    onClick={() => note.anchor && onHighlight(note.anchor)}
-                    aria-label={`Show note ${index + 1} on the page`}
-                    maw="100%"
-                  >
-                    <Text size="xs" c="var(--app-primary)" truncate>
-                      {anchorLabel(note.anchor)}
-                    </Text>
-                  </UnstyledButton>
-                )}
-              </div>
-              <ActionIcon
-                variant="subtle"
-                color="gray"
-                size="sm"
-                aria-label={`Remove note ${index + 1}`}
-                onClick={() => onRemove(note.key)}
-              >
-                <IconX size={14} />
-              </ActionIcon>
-            </Group>
-            <Textarea
-              mt={6}
-              aria-label={`Note ${index + 1}`}
-              size="xs"
-              autosize
-              minRows={1}
-              maxRows={5}
-              value={note.text}
-              error={missingText ? 'Say what to change or ask' : undefined}
-              onChange={(event) => onChange(note.key, { text: event.currentTarget.value })}
-            />
-          </div>
-        );
-      })}
-    </Stack>
-  );
-}
 
 function summary(notes: PendingNote[]) {
   return NOTE_LABEL_ORDER.map((label) => {
@@ -168,22 +63,15 @@ const ReviewScreen = () => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const isOpen = review.state === 'open';
   const accepting = isOpen && canExecute;
-  const draftKey = reviewDraftKey(currentUser?.id, review.id);
-  const [draft] = useState(() => (accepting ? readReviewDraft(draftKey) : EMPTY_REVIEW_DRAFT));
-  const nextKey = useRef(draft.notes.length);
-  const [notes, setNotes] = useState<PendingNote[]>(() => draft.notes.map((n, i) => ({ ...n, key: i + 1 })));
+  const { notes, note, setNote, addNote, changeNote, removeNote, clear } = useNoteDraft(
+    reviewDraftKey(currentUser?.id, review.id),
+    { active: accepting, discard: !isOpen },
+  );
   const [verdict, setVerdict] = useState<Verdict>('none');
-  const [note, setNote] = useState(draft.note);
   const [submitting, setSubmitting] = useState(false);
   const frameUrl = frameableCanvasUrl(canvasUrl, canvasOrigin);
 
   useInertiaCableStream(cableStream, { only: LIVE_PROPS });
-
-  useEffect(() => {
-    if (!isOpen) writeReviewDraft(draftKey, EMPTY_REVIEW_DRAFT);
-    else if (canExecute)
-      writeReviewDraft(draftKey, { notes: notes.map(({ label, text, anchor }) => ({ label, text, anchor })), note });
-  }, [draftKey, isOpen, canExecute, notes, note]);
 
   useEffect(() => {
     if (!accepting) return;
@@ -191,20 +79,13 @@ const ReviewScreen = () => {
       const frame = iframeRef.current?.contentWindow;
       if (!frame || event.source !== frame || event.origin !== canvasOrigin) return;
       const proposed = noteFromCanvas(event.data);
-      if (!proposed) return;
-      nextKey.current += 1;
-      const key = nextKey.current;
-      setNotes((current) => (current.length >= MAX_NOTES ? current : [...current, { ...proposed, key }]));
+      if (proposed) addNote(proposed);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [accepting, canvasOrigin]);
+  }, [accepting, canvasOrigin, addNote]);
 
   const postToCanvas = (message: object) => iframeRef.current?.contentWindow?.postMessage(message, canvasOrigin);
-
-  const changeNote = (key: number, change: Partial<CanvasNote>) =>
-    setNotes((current) => current.map((n) => (n.key === key ? { ...n, ...change } : n)));
-  const removeNote = (key: number) => setNotes((current) => current.filter((n) => n.key !== key));
 
   const incomplete = notes.some((n) => needsText(n.label) && !n.text.trim());
   const hasContent = verdict !== 'none' || note.trim() !== '' || notes.length > 0;
@@ -227,8 +108,7 @@ const ReviewScreen = () => {
         onSuccess: (page) => {
           const flash = (page.props as { flash?: { alert?: unknown } }).flash;
           if (typeof flash?.alert === 'string') return;
-          setNotes([]);
-          setNote('');
+          clear();
           setVerdict('none');
         },
         onFinish: () => setSubmitting(false),
@@ -372,8 +252,15 @@ const ReviewScreen = () => {
                     <Text size="sm" fw={600}>
                       Your notes
                     </Text>
+                    {notes.length === 0 && (
+                      <Text size="sm" c="dimmed">
+                        Click anything on the page to comment on it. Your notes wait here until you submit.
+                      </Text>
+                    )}
                     <PendingNotes
                       notes={notes}
+                      noun="note"
+                      label="Your notes"
                       onChange={changeNote}
                       onRemove={removeNote}
                       onHighlight={(anchor) => postToCanvas({ type: 'flow:highlight', anchor })}

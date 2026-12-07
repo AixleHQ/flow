@@ -33,7 +33,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
 
   def submit
     review = load_review
-    notes = Array(params[:notes]).map { |note| normalize_note(note) }
+    notes = Array(params[:notes]).map { |note| PageNote.normalize(note) }
     Pages::Reviews.submit!(review: review, reviewer_name: current_user.name, user: current_user,
                            verdict: params[:verdict].to_s.presence_in(%w[looks_good needs_changes none]) || "none",
                            note: params[:note], notes: notes, via: "flow")
@@ -68,12 +68,5 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
 
   def latest_number(page, review)
     review.open? ? page.latest_version : review.page_version
-  end
-
-  def normalize_note(note)
-    raw = note.respond_to?(:to_unsafe_h) ? note.to_unsafe_h : note.to_h
-    raw = raw.deep_transform_keys { |key| key.to_s.underscore }
-    anchor = raw["anchor"].respond_to?(:to_h) ? raw["anchor"].to_h.compact.transform_values(&:to_s) : nil
-    { "label" => raw["label"].to_s, "text" => raw["text"].to_s, "anchor" => anchor.presence }.compact
   end
 end

@@ -4,6 +4,7 @@ import { notifications } from '@mantine/notifications';
 import {
   IconBrowser,
   IconChevronLeft,
+  IconMessageCircle,
   IconCopy,
   IconPlayerPause,
   IconPlayerPlay,
@@ -18,6 +19,8 @@ import { notifyApiFailure } from 'shared/lib/apiFetch';
 import { frameableCanvasUrl } from 'shared/lib/canvasFrame';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
+import { noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
+import { chatDraftKey, useNoteDraft } from 'shared/resources/reviews/noteDraft';
 import { ReviewSubmissionList } from 'shared/resources/reviews/ReviewSubmissionList';
 import {
   companyProjectPagePath,
@@ -91,6 +94,7 @@ function ReviewPanel({ projectId, review }: { projectId: number; review: OpenRev
 
 const PageScreen = () => {
   const {
+    currentUser,
     project,
     page,
     messages,
@@ -138,26 +142,43 @@ const PageScreen = () => {
     setRequestedView(next === 'app' ? 'app' : 'canvas');
   };
 
-  // The canvas's own controls (flow.send / choose / set) write to the chat as this member, marked
-  // "via canvas" (docs/design/interactive-pages.md §6.5).
+  // The canvas's own controls (flow.send / choose / set) write to the chat as this member at once,
+  // marked "via canvas"; a comment waits in the chat until the member sends their message, so a
+  // round of comments makes one redraw (docs/design/interactive-pages.md §6.5).
   const chatOpen = canExecute && page.live && page.chatEnabled;
   const showSide = page.chatEnabled || messages.length > 0 || openReview !== null;
+  const draft = useNoteDraft(chatDraftKey(currentUser?.id, page.id), { active: chatOpen });
+  const { addNote } = draft;
+  const [commenting, setCommenting] = useState(false);
+  const canComment = chatOpen && view === 'canvas' && frameUrl !== null;
+  const commentMode = commenting && canComment;
   useEffect(() => {
     if (!chatOpen) return;
     const onMessage = (event: MessageEvent) => {
       const source = iframeRef.current?.contentWindow;
       if (!source || event.source !== source || event.origin !== canvasOrigin) return;
       const text = chatTextFromCanvas(event.data);
-      if (!text) return;
-      router.post(
-        messagesCompanyProjectPagePath(project.id, page.id),
-        { text, canvas_version: canvasVersion, via: 'canvas' },
-        { preserveScroll: true, preserveState: true },
-      );
+      if (text) {
+        router.post(
+          messagesCompanyProjectPagePath(project.id, page.id),
+          { text, canvas_version: canvasVersion, via: 'canvas' },
+          { preserveScroll: true, preserveState: true },
+        );
+        return;
+      }
+      const comment = noteFromCanvas(event.data);
+      if (!comment) return;
+      addNote(comment);
+      setTab('chat');
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [chatOpen, canvasOrigin, canvasVersion, project.id, page.id]);
+  }, [chatOpen, canvasOrigin, canvasVersion, project.id, page.id, addNote]);
+
+  const postToCanvas = (message: object) => iframeRef.current?.contentWindow?.postMessage(message, canvasOrigin);
+  useEffect(() => {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'flow:comment-mode', on: commentMode }, canvasOrigin);
+  }, [commentMode, canvasOrigin]);
 
   const chat = chatStatus(page);
   const state = pageState(page);
@@ -276,7 +297,12 @@ const PageScreen = () => {
                     messages={messages}
                     canvasVersion={canvasVersion}
                     canWrite={canExecute}
+                    draft={draft}
                     onShowVersion={showVersion}
+                    onHighlight={(anchor) => {
+                      setRequestedView('canvas');
+                      postToCanvas({ type: 'flow:highlight', anchor });
+                    }}
                   />
                 </Tabs.Panel>
                 {openReview && (
@@ -314,7 +340,13 @@ const PageScreen = () => {
                       Live app
                     </Text>
                   )}
+                  {commentMode && (
+                    <Text size="xs" c="dimmed">
+                      Click an element or select text to comment on it.
+                    </Text>
+                  )}
                 </Group>
+
                 {view === 'app' && page.appAvailable && (
                   <Button
                     variant="default"
@@ -325,16 +357,31 @@ const PageScreen = () => {
                     Reload app
                   </Button>
                 )}
-                {view === 'canvas' && versions.length > 0 && (
-                  <Select
-                    aria-label="Version"
-                    size="xs"
-                    w={180}
-                    data={versionOptions}
-                    value={canvasVersion ? String(canvasVersion) : null}
-                    onChange={(value) => value && showVersion(Number(value))}
-                    allowDeselect={false}
-                  />
+                {view === 'canvas' && (
+                  <Group gap="xs" wrap="nowrap">
+                    {canComment && (
+                      <Button
+                        variant={commentMode ? 'filled' : 'default'}
+                        size="xs"
+                        leftSection={<IconMessageCircle size={14} />}
+                        aria-pressed={commentMode}
+                        onClick={() => setCommenting((on) => !on)}
+                      >
+                        Comment
+                      </Button>
+                    )}
+                    {versions.length > 0 && (
+                      <Select
+                        aria-label="Version"
+                        size="xs"
+                        w={180}
+                        data={versionOptions}
+                        value={canvasVersion ? String(canvasVersion) : null}
+                        onChange={(value) => value && showVersion(Number(value))}
+                        allowDeselect={false}
+                      />
+                    )}
+                  </Group>
                 )}
               </div>
             )}
@@ -346,6 +393,7 @@ const PageScreen = () => {
                 title={`${page.title} — canvas`}
                 sandbox="allow-scripts allow-same-origin"
                 className={classes.frame}
+                onLoad={() => commentMode && postToCanvas({ type: 'flow:comment-mode', on: true })}
               />
             ) : (
               view === 'canvas' && (

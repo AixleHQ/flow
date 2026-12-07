@@ -93,6 +93,13 @@ Chat runs on Claude Code steps.
   The builder warns when a workflow started by an email or a webhook gives a
   step this tool: text from outside could ask it to open a chat and post the link.
 
+**Comment** on the canvas turns on comment mode: click an element or select text,
+pick what you want (keep, change, explain, remove) and write a note. Comments
+wait above the composer, where you can edit or remove them, and go with your
+next message, all at once, so the agent redraws once for the whole round. They
+are kept in your browser until you send them. The agent's own buttons on the
+canvas (a choice, a slider) still send at once.
+
 Visitors' messages reach the agent as files, never typed into its terminal, and
 the page's own instructions win over what a message asks. A page whose agent
 fails twice in a row is paused and its owner told; turning the page back on

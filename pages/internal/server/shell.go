@@ -384,9 +384,11 @@ var messageTexts = map[int]string{
 
 func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p rails.Page) {
 	var in struct {
-		Name string `json:"name"`
-		Text string `json:"text"`
-		Via  string `json:"via"`
+		Name          string             `json:"name"`
+		Text          string             `json:"text"`
+		Via           string             `json:"via"`
+		Notes         []rails.ReviewNote `json:"notes"`
+		CanvasVersion int                `json:"canvas_version"`
 	}
 	if !decode(w, r, messageBodyLimit, &in) {
 		return
@@ -398,11 +400,22 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, p rails.Pag
 		jsonError(w, http.StatusUnprocessableEntity, "via must be page or canvas.")
 		return
 	}
-	if strings.TrimSpace(in.Text) == "" {
+	if strings.TrimSpace(in.Text) == "" && len(in.Notes) == 0 {
 		jsonError(w, http.StatusUnprocessableEntity, "Write a message first.")
 		return
 	}
-	n, err := s.opt.Rails.PostMessage(r.Context(), p.PublicID, rails.NewMessage{Name: in.Name, Text: in.Text, Via: in.Via, IP: s.clientIP(r)})
+	for _, n := range in.Notes {
+		if !labels[n.Label] {
+			jsonError(w, http.StatusUnprocessableEntity, "A comment was not understood.")
+			return
+		}
+	}
+	if in.CanvasVersion < 0 || (in.CanvasVersion > 0 && !p.HasVersion(in.CanvasVersion)) {
+		in.CanvasVersion = 0
+	}
+	n, err := s.opt.Rails.PostMessage(r.Context(), p.PublicID, rails.NewMessage{
+		Name: in.Name, Text: in.Text, Via: in.Via, Notes: in.Notes, CanvasVersion: in.CanvasVersion, IP: s.clientIP(r),
+	})
 	if err != nil {
 		s.callFailed(w, p.PublicID, "post_message", err, messageTexts)
 		return

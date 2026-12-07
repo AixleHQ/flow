@@ -666,13 +666,19 @@ way out is the chat, below.
 
 **The canvas toolkit.** `pages` adds one script of Flow's to every canvas HTML
 page it serves (`/_flow/canvas.js`, on the canvas origin). Every drawing gets,
-with no work from the agent, a comment mode: click any element, write a
-comment, and it goes to the agent with the element's selector and text. The
-agent's own controls get a small API: `flow.send(text)`, `flow.choose(option)`,
+with no work from the agent, a comment mode: click any element or select text,
+pick a label (keep, change, explain, remove) and write a comment. The agent's
+own controls get a small API: `flow.send(text)`, `flow.choose(option)`,
 `flow.set(name, value)` for sliders and toggles. Each reaches the chat by
 `postMessage`; the chat (Flow's code) accepts it only from its own canvas
-frame, shows it in the transcript marked "via canvas", and delivers it like any
-message. That is the Claude Design loop: talk, see it drawn, point at what to
+frame. A control's message goes at once, shown in the transcript marked "via
+canvas", and is delivered like any message. A comment waits instead (as built,
+§15): the chat lists the comments not sent yet above its composer, where they
+can be edited or removed, keeps them in the browser through a reload, and sends
+them with the person's next message, so a round of comments makes one message
+and one redraw. Flow writes them into that message as a list under "Comments on
+the canvas", each with its label, the quoted text and the `data-flow-id` (or
+selector) it points at. That is the Claude Design loop: talk, see it drawn, point at what to
 change, see it redrawn, every version kept.
 
 **Live app.** Some tools are applications with a server of their own:
@@ -1405,6 +1411,14 @@ the sections above:
   after its end, which a browser runs at the end of the body all the same. A version
   may hold 20 MiB and its owner signs its own URLs, so whole reads must stay bounded.
   Notes made with `flow.send`, `flow.choose` and `flow.set` carry no anchor.
+- **Canvas comments wait for the person's message** (§6.5; decided 2026-12-07).
+  The proposal sent each comment to the chat at once, one message and one redraw
+  per comment. Now the shell and Flow's page screen, which gained comment mode, hold
+  comments as a draft above the composer (in `localStorage`, per page, and per
+  member in Flow) and send them as `notes` with the next message, at most 50.
+  Flow validates them as review notes (`PageNote`) and writes them into the
+  message's body (`Pages::Comments`), so the transcript and the agent read the
+  same list. A review's open panel still takes comments as review notes.
 - **The `flow-canvas` skill** is in the repository (`skills/flow-canvas/`) and
   is written into every session that has `page_create`, an edit input, or is a
   page agent.

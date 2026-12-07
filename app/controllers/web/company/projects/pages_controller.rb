@@ -145,10 +145,13 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     return redirect_back(fallback_location: page_path, alert: "Chat is off on this page") unless @page.live? && @page.chat_enabled?
 
     text = params[:text].to_s.strip
-    return redirect_back(fallback_location: page_path, alert: "Write a message") if text.blank?
+    notes = Pages::Comments.notes(params[:notes])
+    refusal = Pages::Comments.refusal(notes) || ("Write a message" if text.blank? && notes.empty?)
+    return redirect_back(fallback_location: page_path, alert: refusal) if refusal
 
     message = @page.messages.create(n: @page.next_message_number!, role: "member", author_name: current_user.name,
-                                    user: current_user, body: text, via: params[:via] == "canvas" ? "canvas" : "flow",
+                                    user: current_user, body: Pages::Comments.body(text, notes),
+                                    via: params[:via] == "canvas" ? "canvas" : "flow",
                                     state: "queued",
                                     canvas_version: params[:canvas_version].presence&.to_i,
                                     conversation: @page.conversation_number)

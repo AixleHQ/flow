@@ -326,9 +326,22 @@ func TestMessages(t *testing.T) {
 	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/messages"); b["via"] != "page" {
 		t.Fatalf("default via: %v", b)
 	}
+	comments := `{"notes":[{"label":"change","text":"Bigger","anchor":{"flow_id":"price"}}],"canvas_version":2}`
+	if rec := h.api("POST", "/_flow/messages", comments); rec.Code != http.StatusAccepted {
+		t.Fatalf("comments without text: %d %s", rec.Code, rec.Body.String())
+	}
+	b = h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/messages")
+	if notes, _ := b["notes"].([]any); len(notes) != 1 || b["canvas_version"] != float64(2) {
+		t.Fatalf("the comments call: %v", b)
+	}
+	h.api("POST", "/_flow/messages", `{"text":"x","canvas_version":99}`)
+	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/messages"); b["canvas_version"] != nil || b["notes"] != nil {
+		t.Fatalf("a version the page lacks was passed on: %v", b)
+	}
 	for body, code := range map[string]int{
 		`{"text":"x","via":"flow"}`:      http.StatusUnprocessableEntity,
 		`{"text":"   "}`:                 http.StatusUnprocessableEntity,
+		`{"notes":[{"label":"shout"}]}`:  http.StatusUnprocessableEntity,
 		`not json`:                       http.StatusUnprocessableEntity,
 		`{"text":"` + huge(40000) + `"}`: http.StatusRequestEntityTooLarge,
 	} {

@@ -113,6 +113,8 @@ input:focus, textarea:focus, .select:focus { outline: none; border-color: var(--
 .note-anchor:hover { border-left-color: var(--accent); color: var(--text); }
 .note-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-row { display: flex; justify-content: flex-end; margin-top: 4px; }
+.note-label { margin: 0 0 2px; font-size: 12px; color: var(--muted); }
+.chat-notes { max-height: 40vh; overflow: auto; padding-bottom: 4px; }
 .verdict { display: flex; gap: 16px; flex-wrap: wrap; margin: 0; padding: 8px 10px; border: 1px solid var(--border-soft); border-radius: var(--radius); }
 .verdict legend { padding: 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .verdict label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

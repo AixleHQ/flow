@@ -38,14 +38,17 @@ module Api
         def create_message
           return head :conflict unless @page.live? && @page.chat_enabled?
 
-          text = params[:text].to_s.strip
-          return head :unprocessable_content if text.blank?
-          return head :content_too_large if text.bytesize > PageMessage::MAX_BYTES
+          notes = Pages::Comments.notes(params[:notes])
+          return head :unprocessable_content if Pages::Comments.refusal(notes)
+
+          body = Pages::Comments.body(params[:text].to_s.strip, notes)
+          return head :unprocessable_content if body.blank?
+          return head :content_too_large if body.bytesize > PageMessage::MAX_BYTES
           return head :too_many_requests if @page.waiting_count >= PageMessage::QUEUE_LIMIT
 
           message = @page.messages.create!(
             n: @page.next_message_number!, role: "visitor", author_name: params[:name].to_s.strip.truncate(VISITOR_NAME_MAX).presence,
-            body: text, via: params[:via].to_s == "canvas" ? "canvas" : "page", state: "queued",
+            body: body, via: params[:via].to_s == "canvas" ? "canvas" : "page", state: "queued",
             canvas_version: params[:canvas_version].presence&.to_i, conversation: @page.conversation_number
           )
           Pages::Events.message(message)
@@ -67,7 +70,7 @@ module Api
           return head :conflict unless review && review.id == params[:review_id].to_i
           return head :too_many_requests if review.submissions.count >= SUBMISSIONS_PER_REVIEW
 
-          notes = Array(params[:notes]).map { |note| normalize_note(note) }
+          notes = Array(params[:notes]).map { |note| PageNote.normalize(note) }
           return head :content_too_large if notes.to_json.bytesize + params[:note].to_s.bytesize > PageReview::MAX_BYTES
 
           Pages::Reviews.submit!(review: review, reviewer_name: params[:name].to_s.strip.presence || "Visitor",
@@ -101,12 +104,6 @@ module Api
           @page = Page.find_by(public_id: params[:public_id].to_s.downcase)
           return head :not_found unless @page
           head :gone unless @page.served? && Pages::Availability.enabled_for?(@page.project)
-        end
-
-        def normalize_note(note)
-          raw = note.respond_to?(:to_unsafe_h) ? note.to_unsafe_h : note.to_h
-          anchor = raw["anchor"].respond_to?(:to_h) ? raw["anchor"].to_h.compact.transform_values(&:to_s) : nil
-          { "label" => raw["label"].to_s, "text" => raw["text"].to_s, "anchor" => anchor.presence }.compact
         end
       end
     end

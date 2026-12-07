@@ -123,6 +123,11 @@ a comment mode with no work from you, and a small API for your own controls:
 Each reaches the chat marked "via canvas" and comes to you like any message. Call
 them only on a visitor's click or input, never on load or in a loop.
 
+Comments a visitor leaves in comment mode come together with their next message,
+listed under "Comments on the canvas": each names its label (keep, change, explain,
+remove), the text it quotes and the `data-flow-id` or selector it points at. Handle
+the whole list in one new version.
+
 ## Craft
 
 - **Options side by side.** Asked for alternatives, draw two or three in one
