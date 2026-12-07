@@ -23,7 +23,7 @@ Each integration has its own page:
 
 Jira and Bitbucket are both under **Connect → Atlassian**: pick Jira for issues as trackers, Bitbucket for repositories. They stay two integrations — a Jira site and a Bitbucket workspace are connected separately — and a run started from a Jira issue puts the issue key in its branch and pull-request names, so Jira links them when your Atlassian organization connects the two products.
 
-AWS, Google Cloud and Azure Cloud are under **Connect** too, as three entries of one integration, Cloud access (OIDC). Any of them connects it the first time and opens its dialog on that cloud's tab; the project's AWS accounts, Google Cloud projects and Entra identities all trust its one issuer. **Azure Cloud** is a different integration from **Azure DevOps**, which connects repositories and boards.
+AWS, Google Cloud and Azure Cloud are under **Connect** too, as three entries of one integration, Cloud access (OIDC). Any of them opens its dialog on that cloud's tab, where **Create issuer** connects it the first time; the project's AWS accounts, Google Cloud projects and Entra identities all trust its one issuer. **Azure Cloud** is a different integration from **Azure DevOps**, which connects repositories and boards.
 
 Azure Boards, Jira, GitHub Projects, GitLab issues, Linear and YouTrack are all **trackers**. What a
 tracker is, the project's **Trackers** page, the one-column intake and tracker

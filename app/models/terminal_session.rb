@@ -113,14 +113,9 @@ class TerminalSession < ApplicationRecord
     incoming
   end
 
-  # `bmm` ships inside the npm package; every other module is cloned from GitHub
-  # at install time, and each one costs an api.github.com tag lookup against a
-  # per-IP hourly budget shared by the whole cluster (see BmadMethodInjector).
-  # `bmb` (builder) and `cis` (creative intelligence suite) are authoring
-  # toolkits that pipeline sessions never invoke, so they are no longer installed
-  # by default — a session that wants them still names them in
-  # `session_config.bmad_modules`.
-  BMAD_DEFAULT_MODULES = %w[bmm wds].freeze
+  # The BMAD modules a session installs when its config names none; `core-tools`
+  # comes with every install (BmadMethodInjector.modules_for).
+  BMAD_DEFAULT_MODULES = %w[method].freeze
 
   # Associations
   # Optional only for history: a permanently deleted user's sessions stay as the
