@@ -968,8 +968,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.bigint "created_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["created_by_id"], name: "index_feature_flag_project_overrides_on_created_by_id"
     t.index ["feature_flag_id", "project_id"], name: "idx_ff_project_overrides_flag_project", unique: true
+    t.index ["created_by_id"], name: "index_feature_flag_project_overrides_on_created_by_id"
     t.index ["project_id"], name: "index_feature_flag_project_overrides_on_project_id"
   end
 
@@ -1434,7 +1434,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.datetime "updated_at", null: false
     t.index ["kid"], name: "index_oidc_signing_keys_on_kid", unique: true
     t.index ["state"], name: "index_oidc_signing_keys_one_current", unique: true, where: "((state)::text = 'current'::text)"
-    t.check_constraint "state::text = ANY (ARRAY['next'::character varying::text, 'current'::character varying::text, 'retired'::character varying::text])", name: "oidc_signing_keys_state"
+    t.check_constraint "state::text = ANY (ARRAY['next'::character varying, 'current'::character varying, 'retired'::character varying]::text[])", name: "oidc_signing_keys_state"
   end
 
   create_table "operator_actions", force: :cascade do |t|
@@ -1663,9 +1663,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.string "slug", null: false
     t.string "state", null: false
     t.datetime "updated_at", null: false
-    t.boolean "interactive_pages_enabled", default: false, null: false
     t.string "worker_priority", default: "normal", null: false
     t.string "queue_order", default: "arrival", null: false
+    t.boolean "interactive_pages_enabled", default: false, null: false
     t.index ["company_id", "name"], name: "index_projects_on_company_id_and_name", unique: true
     t.index ["company_id", "slug"], name: "index_projects_on_company_id_and_slug", unique: true
     t.index ["company_id"], name: "index_projects_on_company_id"
@@ -1842,10 +1842,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.index ["id", "company_id"], name: "index_runners_on_id_and_company_id", unique: true
     t.index ["integration_id"], name: "index_runners_on_integration_id"
     t.index ["project_id"], name: "index_runners_on_project_id"
+    t.check_constraint "runner_type::text = 'coder'::text AND (integration_id IS NOT NULL OR deleted_at IS NOT NULL) OR runner_type::text <> 'coder'::text AND integration_id IS NULL", name: "runners_coder_integration"
     t.check_constraint "max_concurrency > 0", name: "runners_max_concurrency_positive"
     t.check_constraint "max_environments IS NULL OR max_environments > 0", name: "runners_max_environments_positive"
     t.check_constraint "runner_type::text <> 'manual'::text OR max_environments IS NULL", name: "runners_manual_no_pool_size"
-    t.check_constraint "runner_type::text = 'coder'::text AND (integration_id IS NOT NULL OR deleted_at IS NOT NULL) OR runner_type::text <> 'coder'::text AND integration_id IS NULL", name: "runners_coder_integration"
   end
 
   create_table "scim_configurations", force: :cascade do |t|
@@ -2203,10 +2203,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.bigint "aws_oidc_role_id"
     t.bigint "integration_id"
     t.bigint "project_tracker_id"
-    t.bigint "page_id"
-    t.string "page_access"
     t.bigint "google_role_id"
     t.bigint "azure_role_id"
+    t.bigint "page_id"
+    t.string "page_access"
     t.index ["asset_id"], name: "index_step_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_step_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["azure_role_id"], name: "index_step_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"
@@ -2232,7 +2232,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.index ["step_id", "tool_id"], name: "index_step_resource_links_on_step_id_and_tool_id", unique: true, where: "(tool_id IS NOT NULL)"
     t.index ["step_id"], name: "index_step_resource_links_on_step_id"
     t.index ["tool_id"], name: "index_step_resource_links_on_tool_id", where: "(tool_id IS NOT NULL)"
-    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id, azure_role_id) = 1", name: "step_resource_links_one_resource"
+    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id, azure_role_id, page_id) = 1", name: "step_resource_links_one_resource"
   end
 
   create_table "step_runs", force: :cascade do |t|
@@ -2838,10 +2838,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.bigint "aws_oidc_role_id"
     t.bigint "integration_id"
     t.bigint "project_tracker_id"
-    t.bigint "page_id"
-    t.string "page_access"
     t.bigint "google_role_id"
     t.bigint "azure_role_id"
+    t.bigint "page_id"
+    t.string "page_access"
     t.index ["asset_id"], name: "index_workflow_resource_links_on_asset_id", where: "(asset_id IS NOT NULL)"
     t.index ["aws_oidc_role_id"], name: "index_workflow_resource_links_on_aws_oidc_role_id", where: "(aws_oidc_role_id IS NOT NULL)"
     t.index ["azure_role_id"], name: "index_workflow_resource_links_on_azure_role_id", where: "(azure_role_id IS NOT NULL)"
@@ -2867,7 +2867,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.index ["workflow_id", "skill_id"], name: "index_workflow_resource_links_on_workflow_id_and_skill_id", unique: true, where: "(skill_id IS NOT NULL)"
     t.index ["workflow_id", "tool_id"], name: "index_workflow_resource_links_on_workflow_id_and_tool_id", unique: true, where: "(tool_id IS NOT NULL)"
     t.index ["workflow_id"], name: "index_workflow_resource_links_on_workflow_id"
-    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id, azure_role_id) = 1", name: "workflow_resource_links_one_resource"
+    t.check_constraint "num_nonnulls(tool_id, skill_id, mcp_server_id, asset_id, repository_id, config_item_id, aws_oidc_role_id, integration_id, project_tracker_id, google_role_id, azure_role_id, page_id) = 1", name: "workflow_resource_links_one_resource"
   end
 
   create_table "workflow_run_assets", force: :cascade do |t|
