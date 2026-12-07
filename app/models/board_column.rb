@@ -33,14 +33,36 @@ class BoardColumn < ApplicationRecord
   def budget_default
     workflow_id = column_workflow_binding&.workflow_id
     return unless workflow_id
+    return @budget_default if defined?(@budget_default)
 
     board.project.task_budget_defaults.find_by(workflow_id: workflow_id)
+  end
+
+  # Hands a list of columns (their bindings already loaded) their budget default and
+  # sharing flag in one query however many there are, so rendering them stays flat.
+  # Returns the columns.
+  def self.preload_budgets(columns)
+    columns = columns.to_a
+    bound = columns.select { |column| column.column_workflow_binding }
+    return columns if bound.empty?
+
+    defaults = TaskBudgetDefault.where(project_id: Board.where(id: bound.map(&:board_id)).select(:project_id))
+                                .where.not(workflow_id: nil).index_by { |row| [ row.project_id, row.workflow_id ] }
+    columns_by_workflow = bound.group_by { |column| [ column.board_id, column.column_workflow_binding.workflow_id ] }
+    projects = Board.where(id: bound.map(&:board_id)).pluck(:id, :project_id).to_h
+    bound.each do |column|
+      workflow_id = column.column_workflow_binding.workflow_id
+      column.instance_variable_set(:@budget_default, defaults[[ projects[column.board_id], workflow_id ]])
+      column.instance_variable_set(:@budget_shared, columns_by_workflow[[ column.board_id, workflow_id ]].size > 1)
+    end
+    columns
   end
 
   # Another column of the board is bound to the same workflow, so they share one budget.
   def budget_shared?
     workflow_id = column_workflow_binding&.workflow_id
     return false unless workflow_id
+    return @budget_shared if defined?(@budget_shared)
 
     board.board_columns.joins(:column_workflow_binding)
          .where(column_workflow_bindings: { workflow_id: workflow_id }).where.not(id: id).exists?

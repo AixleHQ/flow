@@ -18,7 +18,8 @@ class BoardResourceTest < ActiveSupport::TestCase
     end
 
     columns = nil
-    assert_queries_count(3) do
+    # columns, bindings, workflows, and the project's workflow budget defaults.
+    assert_queries_count(4) do
       columns = BoardResource.new(@board, params: { include_columns: true, snake_keys: true }).to_h["board_columns"]
     end
 

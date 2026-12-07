@@ -78,7 +78,7 @@ module InternalTools
       total = scope.count
       limit = requested_limit
       offset = requested_offset
-      page_tasks = page(scope, limit, offset).to_a
+      page_tasks = TaskBudgets::Status.preload(page(scope, limit, offset).to_a)
       @waiting_runs = WorkflowRun.waiting_for_slot_ids(page_tasks.flat_map { |t| t.workflow_runs.map(&:id) })
       rows = page_tasks.map { |task| row(task) }
 

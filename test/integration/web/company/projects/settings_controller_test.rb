@@ -226,7 +226,7 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     get company_project_settings_path(@project)
 
     assert_inertia_props do |props|
-      assert_equal({ time: 1800, cost: nil, tokens: nil, runs: 3 }, props[:task_budgets].symbolize_keys)
+      assert_equal({ time: 1800, cost: nil, tokens: nil, runs: 3 }, props[:taskBudgets].symbolize_keys)
     end
   end
 

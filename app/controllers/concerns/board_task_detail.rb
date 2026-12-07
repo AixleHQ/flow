@@ -26,8 +26,8 @@ module BoardTaskDetail
   def board_options_props(board)
     {
       columns: -> {
-        board.board_columns.with_tasks_count.includes(column_workflow_binding: :workflow)
-             .order(:position).map { |c| BoardColumnResource.new(c).to_h }
+        columns = board.board_columns.with_tasks_count.includes(column_workflow_binding: :workflow).order(:position)
+        BoardColumn.preload_budgets(columns).map { |c| BoardColumnResource.new(c).to_h }
       },
       board_tags: -> { board.board_tasks.active.distinct.pluck(Arel.sql("unnest(tags)")).compact.sort },
       epics: -> {

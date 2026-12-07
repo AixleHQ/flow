@@ -193,6 +193,10 @@ class InternalTools::BoardReadToolsTest < ActiveSupport::TestCase
     assert_equal "Migration implemented in PR #123", JSON.parse(evidence[:stdout]).first.fetch("body")
   end
 
+  # 9 -> 11 with task budgets: the page's budget rows and the projects' default
+  # rows are each read once for the whole page (TaskBudgets::Status.preload), and
+  # the workflow names only when a row exists.
+  #
   # The budget is what makes this a guard rather than a snapshot: it must stay
   # flat as tasks are added, and each raise needs a reason.
   #
@@ -213,7 +217,7 @@ class InternalTools::BoardReadToolsTest < ActiveSupport::TestCase
       InternalTools::BoardListTasks.new(params: {}, session: @session).execute
     end
 
-    assert_operator query_count, :<=, 9
+    assert_operator query_count, :<=, 11
   end
 
   # === board_get_task ===

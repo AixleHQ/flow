@@ -8,7 +8,7 @@ module Api
           def index
             columns = current_board.board_columns.with_tasks_count.includes(column_workflow_binding: :workflow)
                                    .order(:position)
-            render json: columns.map { |c| BoardColumnResource.new(c).to_h }
+            render json: BoardColumn.preload_budgets(columns).map { |c| BoardColumnResource.new(c).to_h }
           end
 
           def show
@@ -54,7 +54,7 @@ module Api
 
             reordered = current_board.board_columns.reload.with_tasks_count.includes(column_workflow_binding: :workflow)
                                      .order(:position)
-            render json: reordered.map { |c| BoardColumnResource.new(c).to_h }
+            render json: BoardColumn.preload_budgets(reordered).map { |c| BoardColumnResource.new(c).to_h }
           end
 
           private
