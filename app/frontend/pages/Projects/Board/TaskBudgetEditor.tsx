@@ -5,13 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type TaskBudgetEntry from 'types/generated/TaskBudgetEntry';
 
 import { apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
-import {
-  BUDGET_INPUT_LABELS,
-  BUDGET_MEASURES,
-  limitToInput,
-  parseLimit,
-  type BudgetMeasure,
-} from 'shared/lib/budget';
+import { BUDGET_INPUT_LABELS, BUDGET_MEASURES, limitToInput, parseLimit, type BudgetMeasure } from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { apiV1ProjectTaskBudgetPath } from 'shared/routes';
 
@@ -226,39 +220,39 @@ function TaskBudgetEditorBody({ projectId, taskId, columns, canExecute, refreshK
           </Group>
         ))}
         {canExecute && (
-        <Group gap="xs" align="flex-end" wrap="wrap">
-          <Select
-            size="xs"
-            w={130}
-            label="Applies to"
-            allowDeselect={false}
-            data={[{ value: 'whole', label: 'Whole task' }, ...workflows]}
-            value={newScope}
-            onChange={(v) => setNewScope(v ?? 'whole')}
-          />
-          <Select
-            size="xs"
-            w={130}
-            label="Measure"
-            allowDeselect={false}
-            data={BUDGET_MEASURES.map((m) => ({ value: m, label: BUDGET_INPUT_LABELS[m] }))}
-            value={newMeasure}
-            onChange={(v) => setNewMeasure((v as BudgetMeasure) ?? 'time')}
-          />
-          <TextInput
-            size="xs"
-            w={110}
-            inputMode="decimal"
-            label="Limit"
-            value={newValue}
-            error={newTouched ? limitError(newMeasure, newValue) : undefined}
-            onChange={(event) => setNewValue(event.currentTarget.value)}
-            onBlur={() => newValue.trim() !== '' && setNewTouched(true)}
-          />
-          <Button size="xs" variant="light" onClick={addEntry}>
-            Add limit
-          </Button>
-        </Group>
+          <Group gap="xs" align="flex-end" wrap="wrap">
+            <Select
+              size="xs"
+              w={130}
+              label="Applies to"
+              allowDeselect={false}
+              data={[{ value: 'whole', label: 'Whole task' }, ...workflows]}
+              value={newScope}
+              onChange={(v) => setNewScope(v ?? 'whole')}
+            />
+            <Select
+              size="xs"
+              w={130}
+              label="Measure"
+              allowDeselect={false}
+              data={BUDGET_MEASURES.map((m) => ({ value: m, label: BUDGET_INPUT_LABELS[m] }))}
+              value={newMeasure}
+              onChange={(v) => setNewMeasure((v as BudgetMeasure) ?? 'time')}
+            />
+            <TextInput
+              size="xs"
+              w={110}
+              inputMode="decimal"
+              label="Limit"
+              value={newValue}
+              error={newTouched ? limitError(newMeasure, newValue) : undefined}
+              onChange={(event) => setNewValue(event.currentTarget.value)}
+              onBlur={() => newValue.trim() !== '' && setNewTouched(true)}
+            />
+            <Button size="xs" variant="light" onClick={addEntry}>
+              Add limit
+            </Button>
+          </Group>
         )}
       </Stack>
     </Box>

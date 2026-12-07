@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
 module TaskBudgets
-  # A limit was refused: the message says why.
-  Invalid = Class.new(StandardError)
-
   module Limits
     module_function
 

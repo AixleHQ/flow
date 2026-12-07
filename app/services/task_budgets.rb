@@ -5,6 +5,9 @@
 module TaskBudgets
   MEASURES = %i[time cost tokens runs].freeze
 
+  # A limit was refused: the message says why.
+  Invalid = Class.new(StandardError)
+
   # What a measure's column holds and how it reads: time in seconds, cost in cents.
   module Measure
     NOUNS = { time: "time", cost: "cost", tokens: "tokens", runs: "runs" }.freeze

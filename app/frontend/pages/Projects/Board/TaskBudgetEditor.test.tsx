@@ -110,7 +110,7 @@ describe('TaskBudgetEditor', () => {
     expect(calls).toEqual([]);
   });
 
-  it('refuses a fractional number of runs when adding a limit', async () => {
+  it('refuses a limit finer than a second when adding one', async () => {
     const calls: unknown[] = [];
     answerFetch({
       'GET /api/v1/projects/1/tasks/2/budget': { entries: [] },
@@ -122,7 +122,7 @@ describe('TaskBudgetEditor', () => {
     render();
 
     await screen.findByText('No limits on this task.');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Limit' }), '1.5');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Limit' }), '0.001');
     await userEvent.click(screen.getByRole('button', { name: 'Add limit' }));
 
     expect(calls).toEqual([]);
