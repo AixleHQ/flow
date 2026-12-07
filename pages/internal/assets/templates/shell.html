@@ -17,7 +17,7 @@
     <span id="status" class="chip" role="status" aria-live="polite" hidden></span>
   </div>
   <div class="bar-controls">
-    <div class="tabs" role="tablist" aria-label="View">
+    <div id="tabs" class="tabs" role="tablist" aria-label="View">
       <button type="button" role="tab" id="tab-canvas" class="tab" aria-selected="true" aria-controls="panel-canvas">Canvas</button>
       <button type="button" role="tab" id="tab-app" class="tab" aria-selected="false" aria-controls="panel-app" hidden>App</button>
     </div>
@@ -32,7 +32,10 @@
     <section id="panel-canvas" class="panel" role="tabpanel" aria-labelledby="tab-canvas">
       <div id="comment-hint" class="hint" hidden>Comment mode: click an element or select text on the page.</div>
       <iframe id="canvas" class="frame" title="Page content" sandbox="allow-scripts allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
-      <p id="canvas-empty" class="empty" hidden>Nothing has been published on this page yet.</p>
+      <div id="canvas-empty" class="empty" hidden>
+        <p id="canvas-empty-text">Nothing has been published on this page yet.</p>
+        <button type="button" id="start" class="btn primary" hidden>Start</button>
+      </div>
     </section>
     <section id="panel-app" class="panel" role="tabpanel" aria-labelledby="tab-app" hidden>
       <iframe id="app-frame" class="frame" title="Live app" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads" referrerpolicy="no-referrer" hidden></iframe>

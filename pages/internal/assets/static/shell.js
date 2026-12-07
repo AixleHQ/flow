@@ -11,7 +11,8 @@
   const el = {
     title: $("title"), status: $("status"), version: $("version"),
     tabCanvas: $("tab-canvas"), tabApp: $("tab-app"), panelCanvas: $("panel-canvas"), panelApp: $("panel-app"),
-    canvas: $("canvas"), canvasEmpty: $("canvas-empty"), commentToggle: $("comment-toggle"), commentHint: $("comment-hint"),
+    tabs: $("tabs"), canvas: $("canvas"), canvasEmpty: $("canvas-empty"), canvasEmptyText: $("canvas-empty-text"), start: $("start"),
+    commentToggle: $("comment-toggle"), commentHint: $("comment-hint"),
     appFrame: $("app-frame"), appAsleep: $("app-asleep"), appAsleepText: $("app-asleep-text"), wake: $("wake"),
     appReload: $("app-reload"),
     side: $("side"), sideTabs: $("side-tabs"), sideTabReview: $("side-tab-review"), sideTabChat: $("side-tab-chat"),
@@ -245,8 +246,13 @@
     el.title.textContent = s.title || "Untitled page";
     renderStatus();
     renderVersions();
+    // A page need not have a canvas: one without is a chat, or the app its agent serves.
+    const canvas = (s.latest_version || 0) > 0;
+    el.tabCanvas.hidden = !canvas;
     el.tabApp.hidden = !s.app;
+    el.tabs.hidden = !canvas && !s.app;
     if (!s.app && activeTab === "app") showTab("canvas");
+    if (s.app && !canvas && activeTab === "canvas") showTab("app");
     if (s.chat) chatShown = true;
     renderSide();
     if (s.chat && !wasChat) loadMessages();
@@ -288,6 +294,7 @@
     if (!latest) {
       el.canvas.hidden = true;
       el.canvasEmpty.hidden = false;
+      renderEmpty();
       return;
     }
     el.canvas.hidden = false;
@@ -477,6 +484,31 @@
     } catch (e) {
       appLoaded = false;
       if (e.status !== 401) toast("The app could not be opened.");
+    }
+  }
+
+  // What a page without a canvas shows while its agent serves no app.
+  function renderEmpty() {
+    const st = effectiveStatus();
+    let text = "Nothing has been published on this page yet.";
+    if (state.chat && st === "paused") text = "This page is paused.";
+    else if (state.chat && (st === "none" || st === "suspended")) text = "The page agent is asleep. Start it, or write in the chat.";
+    else if (state.chat && (st === "starting" || st === "waking")) text = "The page agent is starting…";
+    else if (state.chat) text = "Nothing to show here yet: the page agent answers in the chat.";
+    el.canvasEmptyText.textContent = text;
+    el.start.hidden = !(state.chat && (st === "none" || st === "suspended"));
+    el.start.disabled = false;
+  }
+
+  async function start() {
+    el.start.disabled = true;
+    el.canvasEmptyText.textContent = "Starting the page agent…";
+    try {
+      await api("POST", "/_flow/wake", {});
+      scheduleRefresh();
+    } catch (e) {
+      el.start.disabled = false;
+      toast(e.message);
     }
   }
 
@@ -915,6 +947,7 @@
     if (activeTab === "app") el.appFrame.focus();
   });
   el.appReload.addEventListener("click", reloadApp);
+  el.start.addEventListener("click", start);
   el.sideTabReview.addEventListener("click", () => showPane("review"));
   el.sideTabChat.addEventListener("click", () => showPane("chat"));
   el.version.addEventListener("change", () => selectVersion(Number(el.version.value)));

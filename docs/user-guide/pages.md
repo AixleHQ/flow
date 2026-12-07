@@ -39,7 +39,9 @@ A step makes a page with the `page_create` tool and publishes new versions with
 `page_publish`: the agent writes the page's files (HTML, CSS, JavaScript,
 images; no network calls) into `/workspace/pages/<id>/content/` and publishes
 the folder. Publishing the same files as the latest version makes no new one.
-The step needs the tools attached like any other. The `flow-canvas`
+A page need not have a canvas: `page_create` without a folder makes one that is a
+chat, or the app its page agent serves. The step needs the tools attached like
+any other. The `flow-canvas`
 skill, which tells the agent how to lay a page out and what a page may not do,
 comes with them.
 
@@ -56,8 +58,9 @@ in its form.
 **Pages** in the project's sidebar lists the project's pages. A page's screen
 shows:
 
-- the page itself, framed from its own address, with its versions, and its
-  **App** tab while its page agent serves an app;
+- the page itself: its canvas, framed from its own address, with its versions,
+  and its **App** tab while its page agent serves an app. A page without a canvas
+  opens on its app, or on its chat;
 - its link and password. A person with the link and the password can open the
   page; members open it here without the password. Regenerate the password to
   shut everyone else out;
@@ -78,7 +81,10 @@ the chat. It redraws the page when a message asks for a change or its step's
 instructions say so, not to answer a question. The page agent is an interactive session that
 takes its runtime, tools, skills, connectors and access from a workflow step you
 pick: give it only what anyone with the password may use. It starts on the first
-message, is suspended when the page goes quiet, and wakes on the next message.
+message, or with **Start** on a page without a canvas, is suspended when the page
+goes quiet, and wakes on the next message or with **Wake**. Each time it starts or
+wakes, it is told so and does what its step says to do then, such as serving its
+app again.
 Chat runs on Claude Code steps.
 
 - **A person** turns the chat on from the page's screen, picking the step.

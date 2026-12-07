@@ -74,6 +74,16 @@ module InternalTools
       assert(@runtime.execs.any? { |cmd| Array(cmd).join(" ").include?("cp -a /workspace/outputs/design/.") })
     end
 
+    test "page_create without a folder makes a page with no canvas" do
+      data = payload(call(PageCreate, title: "Ask the handbook"))
+
+      page = Page.find_by!(public_id: data["page_id"])
+      assert_equal [ 0, 0 ], [ page.latest_version, page.versions.count ]
+      assert_equal 0, data["version"]
+      assert_equal "edit", SessionPage.find_by!(terminal_session: @session, page: page).access
+      assert_not(@runtime.execs.any? { |cmd| Array(cmd).join(" ").include?("cp -a") })
+    end
+
     test "page_create refuses a folder outside the workspace or one without an index.html, and leaves no page" do
       outside = call(PageCreate, title: "Plan", folder: "/etc")
       assert_equal "The folder must be inside /workspace", outside[:stderr]
@@ -191,6 +201,17 @@ module InternalTools
       assert page.reload.app_open?
       payload(call(PageReply, session: agent, text: "Approved", app: false))
       assert_not page.reload.app_open?
+    end
+
+    test "page_reply opens the App tab without a word in the chat when it is given no text" do
+      page = create(:page, project: @project, chat_enabled: true)
+      agent = page_agent_session(page)
+
+      assert_equal({ "app" => true }, payload(call(PageReply, session: agent, app: true)))
+
+      assert page.reload.app_open?
+      assert_not page.messages.exists?
+      assert_equal "text is required", call(PageReply, session: agent, app: true, canvas: true)[:stderr]
     end
 
     test "page_reply refuses a session that is no page's agent, a page no longer live, and a bad reply" do

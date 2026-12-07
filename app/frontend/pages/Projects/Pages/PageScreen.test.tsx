@@ -85,11 +85,39 @@ describe('Projects/Pages/PageScreen', () => {
     expect(screen.queryByTitle('Pricing page draft — canvas')).not.toBeInTheDocument();
   });
 
-  it('says nothing is drawn yet when the page has no version', () => {
-    renderScreen({ page: buildPage({ latestVersion: 0 }), versions: [], canvasVersion: null, canvasUrl: null });
+  it('offers to start the agent of a page with no canvas, and says it answers in the chat', async () => {
+    renderScreen({
+      page: buildPage({ latestVersion: 0, chatStatus: 'none', currentSessionId: null }),
+      versions: [],
+      canvasVersion: null,
+      canvasUrl: null,
+    });
 
-    expect(screen.getByText('Nothing drawn yet — the first message starts the agent')).toBeInTheDocument();
+    expect(screen.getByText('Nothing to show yet')).toBeInTheDocument();
     expect(screen.getByText('No messages yet')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Version' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(router.post).toHaveBeenCalledWith('/company/projects/7/pages/31/wake', {}, expect.anything());
+  });
+
+  it('opens a page with no canvas straight on its app', async () => {
+    answerFetch({
+      'POST /company/projects/7/pages/31/app': { url: 'https://abc123def456-app.pages.test/_flow/enter/1.sig' },
+    });
+    renderScreen({
+      page: buildPage({ latestVersion: 0, app: true, appAvailable: true }),
+      versions: [],
+      canvasVersion: null,
+      canvasUrl: null,
+    });
+
+    expect(await screen.findByTitle('Pricing page draft — app')).toHaveAttribute(
+      'src',
+      'https://abc123def456-app.pages.test/_flow/enter/1.sig',
+    );
+    expect(screen.queryByRole('radio', { name: 'Canvas' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing to show yet')).not.toBeInTheDocument();
   });
 
   it('posts a member message with the canvas version they are looking at', async () => {

@@ -46,6 +46,7 @@ module Pages
         Rails.cache.delete(start_claim_key)
       end
       Pages::Events.status(@page)
+      Pages::DeliveryJob.kick("messages", @page.id)
       fresh
     end
 

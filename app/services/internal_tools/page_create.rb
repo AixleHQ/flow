@@ -1,26 +1,29 @@
 # frozen_string_literal: true
 
 module InternalTools
-  # Publishes a folder of the workspace as version 1 of a new page on the pages domain
-  # (docs/design/interactive-pages.md §6.4). The page gets its password at creation;
-  # the agent gets the address without it, and a person hands out the link.
+  # Makes a new page on the pages domain, with a folder of the workspace as its canvas's
+  # version 1 or with no canvas (docs/design/interactive-pages.md §6.4). The page gets its
+  # password at creation; the agent gets the address without it, and a person hands out
+  # the link.
   class PageCreate < Base
     include Concerns::PageScope
 
     tool do
       display_name "Create Page"
-      description "Publish a folder of your workspace (one index.html and everything it loads, no network) as " \
-                  "version 1 of a new page on the pages domain, behind a password a person hands out. The page " \
-                  "then is in /workspace/pages/<id>/content/; change it there and call page_publish for the next " \
-                  "version. Returns the page's id and address (never the password). Only use this tool when " \
-                  "your instructions ask you to publish a page."
+      description "Create a page on the pages domain, behind a password a person hands out. With folder, that " \
+                  "folder of your workspace (one index.html and everything it loads, no network) is the page's " \
+                  "canvas, version 1; it then is in /workspace/pages/<id>/content/, where you change it and call " \
+                  "page_publish for the next version. Without folder the page has no canvas: a chat, or an app " \
+                  "its page agent serves (page_chat_enable turns the chat on). Returns the page's id and address " \
+                  "(never the password). Only use this tool when your instructions ask you to publish a page."
       tags :pages
       availability ->(ctx) { ctx.project.present? && Pages::Availability.enabled_for?(ctx.project) }
       unavailable_message "Interactive pages are off for this project: an admin turns them on in the company's " \
                           "and the project's settings, on an installation with a pages domain."
       param :title, type: :string, required: true, description: "The page's title, shown to its visitors."
-      param :folder, type: :string, required: true,
-                     description: "The folder to publish, inside /workspace (e.g. /workspace/outputs/design)."
+      param :folder, type: :string,
+                     description: "The folder to publish as the canvas, inside /workspace (e.g. " \
+                                  "/workspace/outputs/design). Leave it out for a page without a canvas."
       param :brief, type: :string, description: "What the page is for and who its visitors are."
     end
 
@@ -29,18 +32,20 @@ module InternalTools
       return error(refusal) if refusal
       return error("title is required") if params[:title].to_s.strip.blank?
 
-      tarball = snapshot(params[:folder])
+      tarball = snapshot(params[:folder]) if params[:folder].present?
       page = build_page
       return error(page.errors.full_messages.to_sentence) unless page.save
 
-      begin
-        Pages::Bundle.ingest!(page: page, tarball: tarball, source: "create", session: session)
-      rescue Pages::Bundle::Invalid => e
-        page.destroy
-        return error(e.message)
+      if tarball
+        begin
+          Pages::Bundle.ingest!(page: page, tarball: tarball, source: "create", session: session)
+        rescue Pages::Bundle::Invalid => e
+          page.destroy
+          return error(e.message)
+        end
       end
       SessionPage.create!(terminal_session: session, page: page, access: "edit")
-      copy_into_workspace(page)
+      copy_into_workspace(page) if tarball
       success(page_json(page.reload))
     rescue Pages::Snapshot::Failed => e
       error(e.message)

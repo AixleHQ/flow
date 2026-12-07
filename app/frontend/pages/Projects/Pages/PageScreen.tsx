@@ -111,7 +111,8 @@ const PageScreen = () => {
   const [requestedView, setRequestedView] = useState<'canvas' | 'app'>('canvas');
   const [appOpened, setAppOpened] = useState(false);
   const [appReload, setAppReload] = useState(0);
-  const view = page.app ? requestedView : 'canvas';
+  const hasCanvas = page.latestVersion > 0;
+  const view = page.app && (!hasCanvas || requestedView === 'app') ? 'app' : 'canvas';
   const focusCanvas = useRef(false);
 
   // A refresh re-signs the canvas URL; keep the frame on its address until the version changes,
@@ -227,16 +228,17 @@ const PageScreen = () => {
                 Suspend
               </Button>
             )}
-            {canExecute && page.chatStatus === 'suspended' && (
-              <Button
-                variant="default"
-                size="xs"
-                leftSection={<IconPlayerPlay size={14} />}
-                onClick={() => router.post(wakeCompanyProjectPagePath(project.id, page.id), {}, visit)}
-              >
-                Wake
-              </Button>
-            )}
+            {canExecute &&
+              (page.chatStatus === 'suspended' || (page.chatStatus === 'none' && page.chatEnabled && page.live)) && (
+                <Button
+                  variant="default"
+                  size="xs"
+                  leftSection={<IconPlayerPlay size={14} />}
+                  onClick={() => router.post(wakeCompanyProjectPagePath(project.id, page.id), {}, visit)}
+                >
+                  {page.chatStatus === 'none' ? 'Start' : 'Wake'}
+                </Button>
+              )}
             {canManage && (
               <Button
                 variant="default"
@@ -289,7 +291,7 @@ const PageScreen = () => {
           <section className={classes.canvas} aria-label="Canvas">
             <div className={classes.canvasBar}>
               <Group gap="sm" wrap="nowrap">
-                {page.app && (
+                {page.app && hasCanvas && (
                   <SegmentedControl
                     aria-label="View"
                     size="xs"
@@ -301,9 +303,14 @@ const PageScreen = () => {
                     ]}
                   />
                 )}
-                {view === 'canvas' && (
+                {view === 'canvas' && hasCanvas && (
                   <Text size="xs" c="dimmed">
                     {canvasVersion ? `Version ${canvasVersion} of ${page.latestVersion}` : 'No version yet'}
+                  </Text>
+                )}
+                {view === 'app' && !hasCanvas && (
+                  <Text size="xs" c="dimmed">
+                    Live app
                   </Text>
                 )}
               </Group>
@@ -343,21 +350,17 @@ const PageScreen = () => {
                 <div className={classes.empty}>
                   <EmptyState
                     icon={<IconBrowser size={22} />}
-                    title={
-                      page.chatEnabled
-                        ? 'Nothing drawn yet — the first message starts the agent'
-                        : 'Nothing published yet'
-                    }
+                    title={page.chatEnabled ? 'Nothing to show yet' : 'Nothing published yet'}
                     description={
                       page.chatEnabled
-                        ? 'The agent draws the first version when it answers.'
+                        ? 'The page agent answers in the chat. It draws here, or opens its app, when a message or its step asks.'
                         : 'A step publishes a version with page_publish, or turn chat on and ask the agent to draw one.'
                     }
                   />
                 </div>
               )
             )}
-            {page.app && appOpened && (
+            {page.app && (appOpened || view === 'app') && (
               <PageAppFrame projectId={project.id} page={page} active={view === 'app'} reload={appReload} />
             )}
           </section>

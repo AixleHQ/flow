@@ -9,31 +9,54 @@ module Pages
   # Each call returns :done (nothing left), :wait (try again shortly) or :stop (nothing
   # will change until something new happens).
   module Delivery
+    STARTED_PROMPT = "This page agent's session has just started, new or woken from a suspension that stopped " \
+                     "its programs: do what your instructions say to do when a session starts."
+    STARTED_KEY = "page_session_started_told"
+
     module_function
 
     # Queued messages go to the page agent once it is ready and has answered what it
-    # was given last (Page#agent_working?).
+    # was given last (Page#agent_working?). A session's first prompt also tells it that it
+    # has started, so that a page agent woken with nothing to answer (the App tab's Wake)
+    # serves its app again.
     def messages(page)
       page.reload
       return :stop unless page.live? && page.chat_enabled?
-      return :done unless page.messages.queued.exists?
 
-      session = running_agent(page)
+      queued = page.messages.queued.exists?
+      session = queued ? running_agent(page) : page.current_session
       return :stop if session == :refused
+      return :done unless queued || untold?(session)
       return :wait unless deliverable?(session)
       return :wait if page.agent_working?
 
       batch = claim_messages(page)
-      return :done if batch.empty?
-
       paths = batch.map { |message| write_message(session, page, message) }
-      prompt = paths.one? ? "New message on the page: #{paths.first}" : "New messages on the page: #{paths.join(', ')}"
+      prompt = [ (STARTED_PROMPT if untold?(session)), messages_prompt(paths) ].compact.join(" ")
+      return :done if prompt.empty?
+
       unless paths.all? && type(session, prompt)
         PageMessage.where(id: batch.map(&:id)).update_all(state: "queued", delivered_at: nil)
         return :wait
       end
-      Pages::Events.status(page)
+      told!(session)
+      Pages::Events.status(page) if batch.any?
       :done
+    end
+
+    def messages_prompt(paths)
+      return nil if paths.empty?
+
+      paths.one? ? "New message on the page: #{paths.first}" : "New messages on the page: #{paths.join(', ')}"
+    end
+
+    def untold?(session)
+      session.present? && !session.ended? && !session.suspended? && !session.metadata.to_h[STARTED_KEY]
+    end
+
+    def told!(session)
+      TerminalSession.where(id: session.id)
+                     .update_all([ "metadata = COALESCE(metadata, '{}'::jsonb) || ?::jsonb", { STARTED_KEY => true }.to_json ])
     end
 
     def running_agent(page)

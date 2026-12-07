@@ -60,7 +60,7 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `list_sub_steps` / `mark_sub_step` | Track progress within a step. |
 | `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
 | `read_tool_result` | Fetch the result of an async container tool. |
-| `page_create` / `page_publish` | Make a page from a folder of files, and publish a folder as a page's next version (see [Pages and reviews](/docs/pages)). |
+| `page_create` / `page_publish` | Make a page, from a folder of files or with no canvas, and publish a folder as a page's next version (see [Pages and reviews](/docs/pages)). |
 | `request_review` / `review_complete` | Open a review of a page; close the open review on the session's person's word (interactive sessions only). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
 | `page_chat_enable` | Turn a page's chat on, its page agent set up from this step (workflow steps only). |
 

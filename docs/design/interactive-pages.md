@@ -456,7 +456,7 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
 - **`page_create`**, a tool of its own (decided 2026-12-05), attached to a step
   like any other, as `request_review` is (§6.9): `page_create(title,
   folder)` publishes a folder of the session's workspace (one `index.html` and
-  what it loads) as version 1 of a new page. The page then is the session's edit
+  what it loads) as version 1 of a new page (as built, `folder` is optional: §15). The page then is the session's edit
   input at `/workspace/pages/<id>/content/`, and `page_publish` sends later
   versions. It needs the pages domain, the company setting "Interactive pages"
   and the project setting of the same name, all off by default.
@@ -1258,6 +1258,7 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Responsibility | The page's owner answers for their data: no admin acknowledgement, no forced read-only repositories, no refused write tools. The page states what its agent can read and write. Nothing is refused, the owner's personal connections included; they are listed in a group of their own (§6.8). |
 | 2026-12-04 | Limits | No product limits for now: no cap on a page's messages or its agent's turns, no breaker. Only technical guards stay: unlock throttling, message size, queue cap, request flood, canvas size (§6.7). Back later if pages need them. |
 | 2026-12-06 | App tab in Flow; no version without a change | Members open a page's live app on its screen in Flow, as on the page; asking questions on a page makes no new versions (§15). |
+| 2026-12-06 | Pages without a canvas | A page's canvas is optional: a page can be a chat, or the live app its agent serves, with nothing drawn (§15). |
 | 2026-12-06 | No task access, no app port | The page's *Task access* and *Live app port* settings are dropped. The board tools the setup step has reach the page's task, as a workflow step's reach its run's; the agent opens the App tab itself on one fixed port, 7700, which a Kubernetes NetworkPolicy can allow (§15). |
 | 2026-12-06 | Closing a review from the page's chat | Every page agent may close its own page's open review, interactive or gated, when someone writing in the chat says it is done; the review records that writer as the closer, a visitor unverified. Trust the people who write: otherwise a review whose interactive session had ended could never close (§15). |
 
@@ -1333,6 +1334,15 @@ the sections above:
   plain http, because Flow frames the app from another site; on any other insecure
   host it stays Lax. Opening a tab, in the shell or in Flow, moves the keyboard into
   its frame, so the page's or the app's own shortcuts work at once.
+  The service answers the app origin only for requests that origin made: a request
+  with another `Origin`, or a `Sec-Fetch-Site` other than `same-origin` (`none` only
+  for a navigation, a person reloading the frame), is refused, WebSocket handshakes
+  included. The app cookie is `SameSite=None` and every page framed in Flow shares
+  Flow's cookie partition, so without this one page's canvas could call another
+  page's app with that page's cookie, and read a WebSocket, which no CORS rule
+  covers. The entry link therefore answers with a page that moves the frame on to
+  the app by script, not a redirect, so the app's first document is the app
+  origin's own request too.
 - **Unchanged content makes no version** (§6.4, §6.5). The manifest records each
   file's SHA-256; publishing the same files as the latest version returns that
   version instead of a new one. `page_publish` says `unchanged`, and a `page_reply`
@@ -1340,6 +1350,20 @@ the sections above:
   page agent's context tells it to answer a question in the chat and to change the
   canvas only when a message asks or its instructions say so: a knowledge-base page
   whose step redrew an answer panel on every reply made a version per question.
+- **A page need not have a canvas** (§6.4, §6.5). The design had every page start
+  from a folder. A page's modes differ: a design session draws, a review marks up a
+  drawing, a navigator answers in the chat, and a tool such as a knowledge base's
+  wiki is a live app with nothing to draw. `page_create` without `folder` makes a
+  page with no version. The shell and Flow show the Canvas tab only for a page with
+  a version, open a page without one on its App tab when the agent serves one, and
+  otherwise show the agent's state with **Start** (the shell's and Flow's existing
+  wake call, which starts a session as well as waking one). A session is told when
+  it has started, new or woken: its first prompt says so
+  (`Pages::Delivery::STARTED_PROMPT`, alone when nothing waits, before the message
+  prompt otherwise), and its context asks it to do then what its step says, such as
+  serving its app again. Before this, an agent woken by the App tab's Wake got no
+  prompt and served nothing until someone wrote. `page_reply` takes `app` without
+  `text`, to open or close the tab without a chat message.
 - **Reopening a review** (§6.9). A review an interactive session opened is opened
   again only while that session runs or can be restored: once it has ended,
   nothing would receive the feedback or close the review, and the open review

@@ -11,7 +11,7 @@ module Pages
       @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
       step = create(:step, workflow: create(:workflow, scope: @project))
       @page = create(:page, :published, project: @project, owner: @owner, chat_enabled: true, setup_step: step)
-      @session = ready_session(metadata: { "page_id" => @page.id })
+      @session = ready_session(metadata: { "page_id" => @page.id, Delivery::STARTED_KEY => true })
       @page.update!(current_session: @session)
     end
 
@@ -84,6 +84,36 @@ module Pages
 
       @page.update!(chat_enabled: true, state: "off")
       assert_equal :stop, Delivery.messages(@page)
+    end
+
+    test "a session's first prompt says it has started, with or without a message, and only once" do
+      fresh = ready_session(metadata: { "page_id" => @page.id })
+      @page.update!(current_session: fresh)
+
+      assert_equal :done, Delivery.messages(@page)
+      assert_equal [ Delivery::STARTED_PROMPT ], typed
+
+      assert_equal :done, Delivery.messages(@page)
+      assert_equal 1, typed.size
+
+      woken = ready_session(metadata: { "page_id" => @page.id })
+      @page.update!(current_session: woken)
+      message = create(:page_message, page: @page)
+      assert_equal :done, Delivery.messages(@page)
+      assert_equal "#{Delivery::STARTED_PROMPT} New message on the page: #{Pages::Workspace.dir(@page)}/messages/#{message.n}.md",
+                   typed.last
+    end
+
+    test "a suspended session is told nothing until it wakes, and no session is started to tell it" do
+      @page.update!(current_session: create(:terminal_session, :agent_session, user: @owner, project: @project,
+                                                                       mode: "interactive", state: "suspended",
+                                                                       metadata: { "page_id" => @page.id }))
+      assert_equal :done, Delivery.messages(@page)
+
+      @page.update!(current_session: nil)
+      assert_equal :done, Delivery.messages(@page)
+      assert_empty typed
+      assert_nil @page.reload.current_session
     end
 
     test "a page whose agent cannot start stops delivery" do

@@ -5,6 +5,7 @@ require "test_helper"
 module Pages
   class AgentTest < ActiveSupport::TestCase
     include ActionMailer::TestHelper
+    include ActiveJob::TestHelper
 
     setup do
       @company = create(:company, interactive_pages_enabled: true)
@@ -54,7 +55,10 @@ module Pages
       stale = create(:page_message, :delivered, page: @page)
       @page.update!(app_open: true)
 
-      session = Agent.ensure_running(@page)
+      session = nil
+      assert_enqueued_with(job: Pages::DeliveryJob, args: [ "messages", @page.id, 0 ]) do
+        session = Agent.ensure_running(@page)
+      end
 
       assert session.persisted?
       assert_equal [ @owner, "interactive", "agent_session" ], [ session.user, session.mode, session.session_type ]
