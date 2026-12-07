@@ -148,13 +148,16 @@ Where the feedback goes depends on who opened the review:
   task. The card shows **Review**, and the column's workflow does not fire while
   the gate waits. The first member's verdict closes the review and resolves the
   gate, which fires the column's workflow again; the new run finds the feedback
-  and the verdict beside the page's content. A visitor's verdict is feedback
-  only. A review gate never goes stale; a person can clear it from the task.
+  and the verdict beside the page's content. When the step named columns in
+  `on_pass` / `on_fail`, the verdict moves the task there instead
+  ([Where the task goes next](triggers-and-gates.md#where-the-task-goes-next)). A visitor's verdict is feedback only. A
+  review gate never goes stale; a person can clear it from the task.
 - **Anyone writing in the page's chat** can tell its page agent the review is
   done, interactive or gated, with or without a verdict. The agent closes it, and
   the review is recorded as closed by them: a member by their account, a visitor
-  by the name they gave, marked unverified. A gated review's task then runs its
-  column's workflow again, as after a member's verdict.
+  by the name they gave, marked unverified. A gated review's task then goes where
+  that verdict sends it, as after a member's; closed without a verdict, it runs
+  its column's workflow again.
 
 The [Inbox](notifications.md) tells people about reviews. A review an automatic step opened
 asks the task's assignee (or its team) and the person whose run it is, even from a

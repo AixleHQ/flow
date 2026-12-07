@@ -88,8 +88,9 @@ module Pages
       assert_not_nil review.closed_at
       gate = review.gate.reload
       assert gate.resolved?
-      assert_equal({ "outcome" => "approved", "page_id" => @page.id, "review_id" => review.id, "closed_by" => "Lee Park" },
-                   gate.resolution_data)
+      assert_equal({ "outcome" => "approved", "conclusion" => "approved", "page_id" => @page.id,
+                     "review_id" => review.id, "closed_by" => "Lee Park" }, gate.resolution_data)
+      assert gate.passed?
       assert_equal %w[review_requested review_submitted review_completed],
                    BoardActivity.where(board_task: @task).order(:id).pluck(:event_type)
     end
@@ -101,6 +102,43 @@ module Pages
 
       assert_equal "changes_requested", review.reload.verdict
       assert_equal "changes_requested", review.gate.reload.resolution_data["outcome"]
+    end
+
+    test "an approved review takes the task to its on_pass column; changes requested run the column again" do
+      column = @task.board_column
+      own = create(:workflow, scope: @project)
+      ColumnWorkflowBinding.create!(board_column: column, workflow: own, trigger_mode: :auto, cooldown_seconds: 0)
+      design = create(:board_column, board: column.board, name: "Design")
+      design_workflow = create(:workflow, scope: @project)
+      ColumnWorkflowBinding.create!(board_column: design, workflow: design_workflow, trigger_mode: :auto,
+                                    cooldown_seconds: 0)
+
+      WorkflowService.expects(:enqueue).with(has_entries(workflow: own, task: @task)).once
+      WorkflowService.expects(:enqueue).with(has_entries(workflow: design_workflow, task: @task)).once
+
+      first = Reviews.open!(page: @page, session: session_for("non_interactive"), route: { on_pass_column: design })
+      assert_equal design, first.gate.on_pass_column
+      submit(first, user: @owner, verdict: "needs_changes")
+      assert_equal column, @task.reload.board_column
+
+      second = Reviews.open!(page: @page, session: session_for("non_interactive"), route: { on_pass_column: design })
+      submit(second, user: @owner, verdict: "looks_good")
+      assert_equal design, @task.reload.board_column
+    end
+
+    test "a gated review closed without a verdict sends the task nowhere, whatever its gate names" do
+      column = @task.board_column
+      own = create(:workflow, scope: @project)
+      ColumnWorkflowBinding.create!(board_column: column, workflow: own, trigger_mode: :auto, cooldown_seconds: 0)
+      elsewhere = create(:board_column, board: column.board)
+      review = Reviews.open!(page: @page, session: session_for("non_interactive"),
+                             route: { on_pass_column: elsewhere, on_fail_column: elsewhere })
+
+      WorkflowService.expects(:enqueue).with(has_entries(workflow: own, task: @task)).once
+
+      Reviews.close!(review: review, user: nil, name: "Visitor")
+
+      assert_equal column, @task.reload.board_column
     end
 
     test "a visitor's verdict, a member's notes alone and an outsider's verdict leave a gated review open" do

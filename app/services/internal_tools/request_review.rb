@@ -19,6 +19,10 @@ module InternalTools
       unavailable_message "Interactive pages are off for this project."
       param :page_id, type: :string, required: true, description: PAGE_ID_PARAM
       param :note, type: :string, description: "What reviewers should look at."
+      param :on_pass, type: :string, description: "#{Gates::Route::PARAMS[:on_pass]} Automatic steps only: the " \
+                                                  "review passes when it is approved."
+      param :on_fail, type: :string, description: "#{Gates::Route::PARAMS[:on_fail]} Automatic steps only: the " \
+                                                  "review fails when it asks for changes."
     end
 
     def execute
@@ -27,10 +31,19 @@ module InternalTools
       page = editable_page
       return error(page_unavailable) unless page
 
-      review = Pages::Reviews.open!(page: page, session: session, note: params[:note])
+      review = Pages::Reviews.open!(page: page, session: session, note: params[:note], route: route)
       success(page_json(page, review_id: review.id, mode: review.mode.to_s, gate: review.gate_id.present?))
-    rescue Pages::Reviews::Refused => e
+    rescue Pages::Reviews::Refused, Gates::Route::UnknownColumn => e
       error(e.message)
+    end
+
+    private
+
+    def route
+      task = session.step_run&.workflow_run&.board_task
+      return {} unless task && session.mode.to_s != "interactive"
+
+      Gates::Route.columns(task.board, on_pass: params[:on_pass], on_fail: params[:on_fail])
     end
   end
 end

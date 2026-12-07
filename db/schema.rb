@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_135401) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1041,6 +1041,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.datetime "resolved_at"
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
+    t.bigint "on_pass_column_id"
+    t.bigint "on_fail_column_id"
+    t.datetime "settled_at"
     t.index "(((metadata ->> 'pipeline_id'::text))::bigint)", name: "index_gates_on_metadata_pipeline_id", where: "((gate_type)::text = 'gitlab_pipeline_completed'::text)"
     t.index "(((metadata ->> 'pr_number'::text))::integer)", name: "index_gates_on_metadata_pr_number"
     t.index "(((metadata ->> 'run_id'::text))::bigint)", name: "index_gates_on_metadata_run_id"
@@ -1048,6 +1051,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
     t.index ["board_task_id"], name: "index_gates_on_board_task_id"
     t.index ["creator_id"], name: "index_gates_on_creator_id"
     t.index ["gate_type", "status"], name: "index_gates_on_gate_type_and_status"
+    t.index ["on_fail_column_id"], name: "index_gates_on_on_fail_column_id"
+    t.index ["on_pass_column_id"], name: "index_gates_on_on_pass_column_id"
     t.index ["status", "expires_at"], name: "index_gates_on_status_and_expires_at", where: "((status)::text <> 'resolved'::text)"
     t.index ["status"], name: "index_gates_on_status"
   end
@@ -3112,6 +3117,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_093803) do
   add_foreign_key "folders", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_folders_project_company", on_delete: :cascade, validate: false
   add_foreign_key "folders", "projects", on_delete: :cascade, validate: false
   add_foreign_key "folders", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "gates", "board_columns", column: "on_fail_column_id", on_delete: :nullify
+  add_foreign_key "gates", "board_columns", column: "on_pass_column_id", on_delete: :nullify
   add_foreign_key "gates", "board_tasks", on_delete: :cascade
   add_foreign_key "gates", "users", column: "creator_id", on_delete: :nullify
   add_foreign_key "google_credential_issuances", "google_roles", on_delete: :nullify

@@ -189,6 +189,16 @@ describe('Projects/Reviews/ReviewScreen', () => {
     );
   });
 
+  it('says where each verdict sends the task when the review names a column', () => {
+    renderReview({ review: buildPageReview({ onPass: 'Design' }) });
+
+    expect(
+      screen.getByText(
+        /A member's verdict closes this review: Looks good moves task #12 to Design, Needs changes runs its column again\. Notes alone do not\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('explains that a member verdict closes a review that holds a task', () => {
     renderReview();
 

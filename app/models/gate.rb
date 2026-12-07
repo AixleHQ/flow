@@ -32,6 +32,10 @@ class Gate < ApplicationRecord
 
   belongs_to :board_task
   belongs_to :creator, class_name: "User", optional: true
+  # Where the task goes once the gate passes or fails. Left empty, the task stays
+  # and its column's workflow runs again (TaskService.settle_gates).
+  belongs_to :on_pass_column, class_name: "BoardColumn", optional: true
+  belongs_to :on_fail_column, class_name: "BoardColumn", optional: true
 
   # `stale` is terminal like `resolved`, but explicitly NOT a pass: the provider
   # never reported a conclusion (webhook lost and the run/repo unreadable, or the
@@ -48,6 +52,7 @@ class Gate < ApplicationRecord
   validates :gate_type, presence: true
   validates :status, presence: true
   validates :expires_at, presence: true
+  validate :routes_stay_on_the_task_board
 
   before_validation :set_expires_at, on: :create
 
@@ -60,6 +65,10 @@ class Gate < ApplicationRecord
   scope :unresolved, -> { where(status: %w[pending stale]) }
 
   scope :ci, -> { where(gate_type: CI_GATE_TYPES) }
+
+  # Ended, but the task has not acted on the outcome yet: it waits for its other
+  # pending gates.
+  scope :unsettled, -> { where.not(status: "pending").where(settled_at: nil) }
 
   # Pending CI gates the reconciliation sweep should probe: old enough that the
   # webhook has had a fair chance to arrive, and not probed within the same
@@ -199,6 +208,14 @@ class Gate < ApplicationRecord
     resolved? && PASSING_CONCLUSIONS.include?(conclusion.to_s)
   end
 
+  # A review closed from the page's chat without a verdict neither passed nor failed:
+  # it sends the task nowhere.
+  def outcome_column
+    return on_pass_column if passed?
+
+    on_fail_column unless review? && conclusion.blank?
+  end
+
   # Where this gate came from, for the board and for agents reading the task:
   # which provider, which repository, and which run/check/pipeline it is waiting
   # on. Everything here is metadata recorded at creation time — the same
@@ -280,6 +297,13 @@ class Gate < ApplicationRecord
   end
 
   private
+
+  def routes_stay_on_the_task_board
+    board_id = board_task&.board_column&.board_id
+    { on_pass_column: on_pass_column, on_fail_column: on_fail_column }.each do |attr, column|
+      errors.add(attr, "must be a column of the task's board") if column && column.board_id != board_id
+    end
+  end
 
   def set_expires_at
     self.expires_at ||= (created_at || Time.current) + (review? ? REVIEW_EXPIRES_IN : self.class.ttl)

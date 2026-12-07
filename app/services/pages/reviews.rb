@@ -15,7 +15,9 @@ module Pages
 
     module_function
 
-    def open!(page:, session:, note: nil)
+    # `route` is where the board task goes when the review is approved or not:
+    # `{ on_pass_column:, on_fail_column: }` (Gates::Route).
+    def open!(page:, session:, note: nil, route: {})
       raise Refused, "The page has no published version to review" if page.latest_version.zero?
       raise Refused, "A review of this page is already open" if page.open_review
 
@@ -24,8 +26,11 @@ module Pages
       task = run&.board_task
       mode = session.mode.to_s == "interactive" ? "interactive" : "gated"
       review = PageReview.transaction do
-        gate = Gate.create!(board_task: task, gate_type: "review", creator: run.user,
-                            metadata: { "page_id" => page.id }) if mode == "gated" && task
+        if mode == "gated" && task
+          metadata = { "page_id" => page.id }
+          metadata["draft_test"] = true if run.workflow&.draft?
+          gate = Gate.create!(board_task: task, gate_type: "review", creator: run.user, metadata: metadata, **route)
+        end
         PageReview.create!(page: page, project: page.project, session: session, step_run: step_run, workflow_run: run,
                            board_task: task, gate: gate, requested_by: session.user, note: note.to_s.strip.presence,
                            mode: mode, page_version: page.latest_version)
@@ -95,8 +100,8 @@ module Pages
       return unless gate&.pending?
 
       TaskService.resolve_gate(gate: gate, resolution_data: {
-        "outcome" => review.verdict.to_s, "page_id" => review.page_id, "review_id" => review.id,
-        "closed_by" => review.closer_name
+        "outcome" => review.verdict.to_s, "conclusion" => review.verdict.to_s, "page_id" => review.page_id,
+        "review_id" => review.id, "closed_by" => review.closer_name
       })
     end
 

@@ -26,7 +26,7 @@ module PersonalTools
       task = find_task(project.board&.board_tasks)
       return error(task_not_found) unless task
 
-      rows = task.gates.includes(:creator).order(:created_at).map { |gate| Gates::ToolRow.call(gate) }
+      rows = task.gates.includes(:creator, :on_pass_column, :on_fail_column).order(:created_at).map { |gate| Gates::ToolRow.call(gate) }
       success(task_id: task.id, task_number: task.number, gates: rows)
     end
   end

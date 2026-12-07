@@ -54,6 +54,17 @@ class PageReviewResource < ApplicationResource
     review.gate_id.present?
   end
 
+  # Where the review's gate sends its task on each verdict; null runs the task's column again.
+  typelize "string | null"
+  attribute :on_pass do |review|
+    review.gate&.on_pass_column&.name
+  end
+
+  typelize "string | null"
+  attribute :on_fail do |review|
+    review.gate&.on_fail_column&.name
+  end
+
   # length, not size: size answers from a preloaded association without reading it, and
   # Bullet then reports the preload as unused.
   typelize :number

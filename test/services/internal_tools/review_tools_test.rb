@@ -44,6 +44,23 @@ module InternalTools
       assert_equal [ "Check Q3", @task ], [ review.note, review.gate.board_task ]
     end
 
+    test "request_review puts the columns named in on_pass and on_fail on the review gate" do
+      design = create(:board_column, board: @task.board, name: "Design")
+
+      data = payload(call(RequestReview, step_session("non_interactive"), page_id: @page.public_id,
+                                                                          on_pass: "Design", on_fail: @task.board_column.name))
+
+      gate = PageReview.find(data["review_id"]).gate
+      assert_equal [ design, @task.board_column ], [ gate.on_pass_column, gate.on_fail_column ]
+    end
+
+    test "request_review refuses a column its task's board does not have, and opens nothing" do
+      result = call(RequestReview, step_session("non_interactive"), page_id: @page.public_id, on_pass: "Shipped")
+
+      assert_equal "on_pass: no column 'Shipped' on this board. Columns: #{@task.board_column.name}", result[:stderr]
+      assert_equal 0, PageReview.count
+    end
+
     test "request_review refuses a page it cannot edit, a second open review, and a page's own agent" do
       reader = step_session("interactive")
       reader.session_pages.update_all(access: "read")

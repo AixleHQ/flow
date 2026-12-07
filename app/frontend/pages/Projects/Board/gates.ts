@@ -14,11 +14,22 @@ export function reviewGatePageId(gate: Gate): number | null {
   return typeof pageId === 'number' ? pageId : null;
 }
 
+// Where a gate sends its task once it ends, for a gate that names a column: null when it names none
+// and the column's workflow simply runs again.
+export function gateRoute(gate: Gate): string | null {
+  if (!gate.onPass && !gate.onFail) return null;
+  const [pass, fail] = isReviewGate(gate) ? ['Approved', 'Changes'] : ['Pass', 'Fail'];
+  const again = 'this column again';
+  return `${pass} → ${gate.onPass ?? again} · ${fail} → ${gate.onFail ?? again}`;
+}
+
 // What a card says while its task waits for a review: null when it does not.
 export function reviewGateSummary(task: Task): { label: string; tooltip: string } | null {
   const gate = (task.pendingGates ?? []).find(isReviewGate);
   if (!gate) return null;
-  return { label: 'Review', tooltip: `Waiting for a member's verdict — ${formatElapsedTime(gate.createdAt)}` };
+  const route = gateRoute(gate);
+  const waiting = `Waiting for a member's verdict — ${formatElapsedTime(gate.createdAt)}`;
+  return { label: 'Review', tooltip: route ? `${waiting} · ${route}` : waiting };
 }
 
 // What a gate's CI state is, tolerating a payload that predates ciStatus: a gate the server did not
@@ -88,6 +99,11 @@ export function gateDetail(gate: Gate): string | null {
 // tooltip so a stale row stays as compact as every other one, worded the same way the card's CI
 // summary chip words it.
 export function gateTooltip(gate: Gate): string {
+  const route = gateRoute(gate);
+  return route ? `${gateState(gate)} · ${route}` : gateState(gate);
+}
+
+function gateState(gate: Gate): string {
   const name = gate.gateType.replace(/_/g, ' ');
   if (gateCiStatus(gate) === 'stale') {
     return gate.diagnosticReason

@@ -113,7 +113,7 @@ const ReviewsPage = () => {
       <Box>
         <PageHeader
           title="Reviews"
-          subtitle="Pages opened for feedback. On a review that holds a task, a member's verdict closes it and runs the task's workflow again."
+          subtitle="Pages opened for feedback. On a review that holds a task, a member's verdict closes it and moves the task on, or runs its workflow again."
         />
 
         <Tabs value={tab} onChange={setTab} mb="md">
