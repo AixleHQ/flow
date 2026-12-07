@@ -20,6 +20,9 @@ governance, community health — carry none.
 - **Workflows**: a workflow and a step can take pages as inputs, to read or to edit (the builder's **Pages to read** and **Pages to edit**, `page_ids` / `edit_page_ids` and `base_page_ids` / `base_edit_page_ids` over the API and MCP, the new `list_pages` MCP tool); a new session picks them in its form. A step that needs a person records who completed it on the task.
 - **Tasks**: a task shows the pages made for it beside its assets, and a card waiting on a review shows **Review**.
 
+### Fixed
+- **Companies & projects**: in a company with no worker limit, the **Workers** page no longer says that an empty **Max at once** means all of the company's workers. It shows the number such a project runs at most (4 unless the deployment changes it), and greys out **Priority** and **Guaranteed workers**, which decide nothing without a limit, saying why. A project's settings show the same number and the same note.
+
 ## [1.26.0] - 2026-12-07
 
 ### Added
