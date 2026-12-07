@@ -1247,7 +1247,8 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
 
         <Text size="sm" c="dimmed" mb="md">
           A workflow step that pins no runtime starts on the first agent below that can run: one whose login has expired
-          or whose quota is used up is passed over for the next. Move an agent up or down to change the order.
+          or whose quota is used up is passed over for the next, and a step that stops on either moves to the next
+          agent. Move an agent up or down to change the order.
         </Text>
 
         {credentials.length > 0 && <Text className={classes.groupLabel}>Connected · run order</Text>}

@@ -500,7 +500,8 @@ module Tools
           - `required_agent_runtime` pins the step to one of
             #{Step::SUPPORTED_AGENT_RUNTIMES.map { |r| "`#{r}`" }.join(', ')}. Without it the
             step runs on the first runtime in the run owner's order (their Profile) that
-            can start. Pass null in `update_workflow_step` to drop the pin; a step
+            can start, and moves to the next one if it stops on quota or login; a
+            pinned step never moves. Pass null in `update_workflow_step` to drop the pin; a step
             with a `reasoning_effort` refuses that, so pass `reasoning_effort: null` with it.
           - `tool_ids` / `skill_ids` / `mcp_server_ids` grant capabilities — attach
             only what the step needs (list them with list_project_tools / list_skills /

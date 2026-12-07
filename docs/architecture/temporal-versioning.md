@@ -90,6 +90,7 @@ Patches in use:
 | `mark-policy-skipped-step-runs` | `WorkflowExecutionWorkflow` (and V2) | a step its skip policy skips gets its step run marked `skipped`, with the reason, instead of left `pending` |
 | `team-quota-retry` | `WorkflowExecutionWorkflow` (and V2) | a step of a team's run that stopped on its owner's quota and is set to retry is handed to the team's next member (`workflow_reassign_run_owner_activity`) and retried, instead of failing the run |
 | `team-handoff` | `WorkflowExecutionWorkflow` (and V2) | a step of a team's run that stopped on its owner's quota or login is handed to the team's next member and run again whatever its `on_failure`, without spending a retry; supersedes `team-quota-retry` for new executions |
+| `next-runtime-after-stop` | `WorkflowExecutionWorkflow` (and V2) | a step that pins no runtime and stopped on its owner's quota or login runs again on the next runtime in the owner's order (`workflow_move_to_next_runtime_activity`), whatever its `on_failure`, without spending a retry; asked before `team-handoff` |
 
 ## The replay test
 
@@ -117,6 +118,10 @@ The label says which code recorded the history:
   `quota_failure_handed_to_team_member` and `login_failure_handed_to_team_member`
   scenarios before and after `team-handoff`, and `quota_failure_retried_by_policy`
   after it.
+- `2026-12-08-before-next-runtime` and `2026-12-08`: the
+  `quota_failure_moved_to_next_runtime` and `login_failure_moved_to_next_runtime`
+  scenarios before and after `next-runtime-after-stop`, and the two
+  `*_handed_to_team_member` scenarios and `quota_failure_retried_by_policy` after it.
 
 ### When you change workflow code
 

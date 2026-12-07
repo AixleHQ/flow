@@ -256,7 +256,8 @@ class SessionConfigResolver
 
     step&.required_agent_runtime.presence ||
       workflow_run&.agent_runtime.presence ||
-      Agents::RuntimeOrder.pick(credentials.to_a, membership&.runtime_order || [])&.agent_type ||
+      Agents::RuntimeOrder.pick(credentials.to_a, membership&.runtime_order || [],
+                                except: workflow_run&.runtimes_stopped_on || [])&.agent_type ||
       "claude_code"
   end
 

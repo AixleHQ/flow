@@ -14,7 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
-- **Profile**: your connected agents now have an order, set with the arrows under **Profile → Agent Runtimes**, in place of a single Default Runtime. A workflow step that pins no runtime starts on the first agent that can run: one whose login has expired, or whose quota is used up, is passed over for the next, and the card says which agent starts your next step. A newly connected agent joins the end of the order instead of taking over; one disconnected and connected again keeps its place. Your current default comes first.
+- **Profile**: your connected agents now have an order, set with the arrows under **Profile → Agent Runtimes**, in place of a single Default Runtime. A workflow step that pins no runtime starts on the first agent that can run: one whose login has expired, or whose quota is used up, is passed over for the next, and the card says which agent starts your next step. A step that stops in the middle on its agent's quota or login runs again on the next agent in your order, without using up a retry. A newly connected agent joins the end of the order instead of taking over; one disconnected and connected again keeps its place. Your current default comes first.
 - **Teams**: a member whose first agent is on hold or signed out, but whose next one can run, now takes the run on that agent instead of being passed over. The Teams page names the agent the next run starts on (**Next · Cursor CLI**).
 
 ### Changed
