@@ -3,7 +3,7 @@
 # One action on one checklist item. `operation` picks it; the service checks the
 # item belongs to this install and is of the right kind.
 class Web::Company::Projects::SetupItemsController < Web::Company::Projects::ApplicationController
-  OPERATIONS = %w[add_secret attach_repository activate recheck dismiss].freeze
+  OPERATIONS = %w[add_secret attach_repository activate enable_pages recheck dismiss].freeze
 
   def update
     install = current_project.template_installs.find(params[:template_install_id])
@@ -14,6 +14,7 @@ class Web::Company::Projects::SetupItemsController < Web::Company::Projects::App
     when "add_secret" then checklist.add_secret!(item, params[:value].to_s)
     when "attach_repository" then checklist.attach_repository!(item, params[:repository_id])
     when "activate" then checklist.activate_trigger!(item)
+    when "enable_pages" then checklist.enable_pages!(item)
     when "recheck" then checklist.recheck!(item)
     when "dismiss" then checklist.dismiss!(item)
     else return redirect_back_to(install, alert: "Unknown action")

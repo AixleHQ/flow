@@ -98,7 +98,8 @@ module Templates
       @plan.company.projects.create!(
         name: @plan.project_name, owner: @user,
         description: substitute(@package.definition.dig("project", "description")),
-        preferred_artifacts_language: @package.definition.dig("project", "preferred_artifacts_language").presence || "en"
+        preferred_artifacts_language: @package.definition.dig("project", "preferred_artifacts_language").presence || "en",
+        interactive_pages_enabled: @plan.pages == "enable"
       )
     end
 

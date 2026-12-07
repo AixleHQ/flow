@@ -85,4 +85,40 @@ class Templates::SetupChecklistTest < ActiveSupport::TestCase
     foreign = other.setup_items.create!(kind: "secret", ref: "secret:X", detail: { "name" => "X" })
     assert_raises(Templates::SetupChecklist::Error) { @checklist.add_secret!(foreign, "v") }
   end
+
+  test "pages are turned on from the checklist by someone who may change the project's settings" do
+    create(:tool, :system, name: "page_create")
+    Pages::Urls.stubs(:enabled?).returns(true)
+    package = Templates::Package.new(definition: {
+      "format_version" => 1, "namespace" => "acme", "slug" => "pages", "version" => 1, "name" => "Pages",
+      "tools" => [ { "key" => "page", "platform" => "page_create" } ],
+      "workflows" => [ { "key" => "w", "name" => "Publish", "steps" => [
+        { "key" => "s", "name" => "Publish", "instructions" => "Publish a page.", "tools" => [ "page" ] }
+      ] } ]
+    })
+    template = CatalogTemplate.new.assign_package(package, commit_sha: "b" * 40).tap(&:save!)
+    install = Templates::Installer.new(catalog_template: template, user: @user, target: { project: @project },
+                                       idempotency_key: "p").apply.install
+    item = install.setup_items.find_by!(kind: "pages")
+
+    viewer = create(:user, :viewer, :onboarding_completed, company: @company)
+    @project.add_collaborator(viewer)
+    error = assert_raises(Templates::SetupChecklist::Error) do
+      Templates::SetupChecklist.new(install, user: viewer).enable_pages!(item)
+    end
+    assert_equal "Only someone who can change this project's settings can turn pages on", error.message
+
+    Templates::SetupChecklist.new(install, user: @user).enable_pages!(item)
+    assert @project.reload.interactive_pages_enabled?
+    assert_equal "done", item.reload.status
+  end
+
+  test "pages turned on in the project's settings resolve the item on refresh" do
+    @project.update!(interactive_pages_enabled: true)
+    item = @install.setup_items.create!(kind: "pages", ref: "pages", position: 99)
+
+    @checklist.refresh!
+
+    assert_equal "done", item.reload.status
+  end
 end

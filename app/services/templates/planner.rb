@@ -24,7 +24,7 @@ module Templates
 
     Plan = Struct.new(:catalog_template, :package, :target_kind, :company, :project, :project_name, :inputs,
                       :items, :board_action, :column_map, :warnings, :checklist, :platform_tools,
-                      :internal_servers, keyword_init: true) do
+                      :internal_servers, :pages, keyword_init: true) do
       def conflicts = items.select { |item| item.action == "conflict" }
       def resolved? = conflicts.empty?
       def item(section, key) = items.find { |i| i.section == section && i.key == key }
@@ -36,6 +36,7 @@ module Templates
       def digest
         decisions = [ catalog_template.package_digest, target_kind, project&.id,
                       items.map(&:to_h), board_action, column_map.sort ]
+        decisions << pages if pages
         Digest::SHA256.hexdigest(decisions.to_json)
       end
     end
@@ -79,11 +80,14 @@ module Templates
       plan = Plan.new(
         catalog_template: @catalog_template, package: package, target_kind: target_kind,
         company: company, project: project, project_name: new_project_name(company),
-        inputs: resolve_inputs!(package), items: [], warnings: [], checklist: [], column_map: {},
+        inputs: resolve_inputs!(package), items: [], warnings: [], checklist: [], column_map: {}, pages: nil,
         platform_tools: resolve_platform_tools!(package), internal_servers: resolve_internal_servers!(package)
       )
       plan_resources(plan)
       plan_board(plan)
+      plan_routes(plan)
+      plan_tools(plan)
+      plan_pages(plan)
       plan_checklist(plan)
       plan
     rescue Validator::InvalidPackage => e
@@ -292,6 +296,42 @@ module Templates
       end
     end
 
+    # A step routes a gate by the column's name (Gates::Route), which the agent's gate call
+    # refuses when the board has no such column. A template with a board is a project
+    # template: it creates every column it routes to (Validator#check_gate_routes).
+    def plan_routes(plan)
+      return if plan.package.board
+
+      on_board = plan.project&.board&.board_columns&.pluck(:name).to_a
+      (Validator.gate_routes(plan.package).map(&:column).uniq - on_board).each do |name|
+        plan.warnings << "Steps route tasks to the column #{name}, which is not on the board: add it, or edit " \
+                         "the steps' instructions to name one of the board's columns."
+      end
+    end
+
+    def plan_tools(plan)
+      plan.platform_tools.each_value do |tool|
+        next if tool.enabled?
+
+        plan.warnings << "The platform tool #{tool.name} is turned off on this installation, so the steps that list it run without it."
+      end
+    end
+
+    # Steps that list a pages tool need the project's pages switch, which a new project
+    # gets on; an existing one gets a checklist item, since turning it on is a settings
+    # change. Without a pages domain the tools stay out of the sessions.
+    def plan_pages(plan)
+      return unless plan.platform_tools.keys.any? { |name| Tools::Registry.fetch(name)&.tags&.include?(:pages) }
+
+      unless Pages::Urls.enabled?
+        plan.warnings << "This installation has no pages domain, so the steps that publish pages run without the page tools."
+        return
+      end
+      plan.pages = if plan.project.nil? then "enable"
+      elsif !plan.project.interactive_pages_enabled? then "checklist"
+      end
+    end
+
     # ---- checklist --------------------------------------------------------
 
     # What the installer will leave for the user. Items resolved later (an
@@ -308,6 +348,7 @@ module Templates
 
         plan.checklist << { kind: "integration", ref: "integration:#{provider}", detail: { "provider" => provider } }
       end
+      plan.checklist << { kind: "pages", ref: "pages", detail: {} } if plan.pages == "checklist"
       Array(plan.package.requires["repositories"]).each do |repo|
         plan.checklist << { kind: "repository", ref: "repository:#{repo['key']}", detail: repo.slice("key", "purpose") }
       end
@@ -317,7 +358,10 @@ module Templates
     end
 
     def company_integration_providers(company)
-      Integration.active.where(company_id: company.id, project_id: nil).distinct.pluck(:provider)
+      providers = Integration.active.where(company_id: company.id, project_id: nil).distinct.pluck(:provider)
+      providers << Chat::CAPABILITY if providers.intersect?(Chat::PROVIDERS.keys)
+      providers << PullRequests::CAPABILITY if providers.intersect?(PullRequests::PROVIDERS.keys)
+      providers
     end
 
     # ---- package helpers --------------------------------------------------
