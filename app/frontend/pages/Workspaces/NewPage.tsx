@@ -6,7 +6,14 @@ import { useState } from 'react';
 import { type ClaimedDomain, ClaimedDomainNotice } from 'shared/components/ClaimedDomainNotice';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
-import { howItWorksPath, loginPath, logoutPath, marketplaceProposalPath, workspacePath } from 'shared/routes';
+import {
+  companyProjectsPath,
+  howItWorksPath,
+  loginPath,
+  logoutPath,
+  marketplaceProposalPath,
+  workspacePath,
+} from 'shared/routes';
 import { BrandLockup, PageShell } from 'shared/ui';
 
 import classes from './NewPage.module.css';
@@ -29,6 +36,8 @@ interface PageProps {
   trialDays: number | null;
   /** Set when the domain already has a workspace, so there is nothing here to create. */
   claimedDomain?: ClaimedDomain | null;
+  /** Signed in and already working in a workspace, so there is one to go back to. */
+  hasWorkspace?: boolean;
   /** Set while an AWS Marketplace subscription is waiting for a workspace to attach to. */
   marketplaceSubscription: boolean;
   /** How far the buyer's request to have it applied has got, if they made one. */
@@ -253,6 +262,7 @@ const Chooser = ({ choose }: { choose: (mode: BuyerMode) => void }) => (
 const ClaimedScreen = ({
   claim,
   signedIn,
+  hasWorkspace,
   subscriptionHeld,
   requestState,
   refusal,
@@ -260,6 +270,7 @@ const ClaimedScreen = ({
 }: {
   claim: ClaimedDomain;
   signedIn: boolean;
+  hasWorkspace: boolean;
   subscriptionHeld: boolean;
   requestState: RequestState;
   /** Why the last thing they tried was refused. Drawn here because this screen replaces the form that would have drawn it. */
@@ -296,7 +307,11 @@ const ClaimedScreen = ({
           </Alert>
         )}
         {subscriptionHeld && <SubscriptionRequest claim={claim} state={requestState} email={email} />}
-        {signedIn ? (
+        {hasWorkspace ? (
+          <Button fullWidth size="md" mt="lg" variant="default" onClick={() => router.visit(companyProjectsPath())}>
+            Back to your workspace
+          </Button>
+        ) : signedIn ? (
           <Button
             fullWidth
             size="md"
@@ -327,6 +342,7 @@ const NewWorkspacePage = () => {
     suggestedEmail,
     trialDays,
     claimedDomain,
+    hasWorkspace,
     marketplaceSubscription,
     subscriptionRequest,
     terms,
@@ -377,6 +393,7 @@ const NewWorkspacePage = () => {
       <ClaimedScreen
         claim={claimedDomain}
         signedIn={!needsEmail}
+        hasWorkspace={hasWorkspace === true}
         subscriptionHeld={marketplaceSubscription}
         requestState={subscriptionRequest}
         refusal={undrawn.join(' ') || undefined}
@@ -510,7 +527,18 @@ const NewWorkspacePage = () => {
                   {trialDays !== null && (
                     <> The first {trialDays} days are free, on one worker; add a card to keep going after that.</>
                   )}
+                  {hasWorkspace && <> The workspaces you are already in stay as they are.</>}
                 </p>
+                {hasWorkspace && (
+                  <Anchor
+                    size="sm"
+                    component="button"
+                    type="button"
+                    onClick={() => router.visit(companyProjectsPath())}
+                  >
+                    Back to your workspace
+                  </Anchor>
+                )}
               </Stack>
             </form>
           </div>

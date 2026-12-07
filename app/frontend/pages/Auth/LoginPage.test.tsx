@@ -205,9 +205,7 @@ describe('LoginPage', () => {
     it('shows the mapped notification for a known error code', async () => {
       renderPage(<LoginPage />, { props: { error: 'pending_approval' } });
 
-      expect(
-        await screen.findByText('Your account is pending approval. Please contact your company administrator.'),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(/no workspace lets you in yet/)).toBeInTheDocument();
     });
 
     it('shows a generic notification for an unrecognized error code', async () => {
@@ -276,6 +274,77 @@ describe('LoginPage', () => {
       act(() => options.onSuccess?.());
 
       expect(await screen.findByText('Welcome back!')).toBeInTheDocument();
+    });
+  });
+
+  describe('a sign-in that found no workspace to let the person in', () => {
+    beforeEach(() => notifications.clean());
+
+    const standing = (over = {}) => ({
+      email: 'dana@fabrikam.test',
+      invitations: [],
+      requests: [],
+      suspended: [],
+      removed: [],
+      domain: 'fabrikam.test',
+      canCreateWorkspace: false,
+      ...over,
+    });
+
+    const render = (over = {}) =>
+      renderPage(<LoginPage />, { props: { error: 'pending_approval', workspaceStanding: standing(over) } });
+
+    it('names the workspace whose invitation is waiting, and where to accept it', () => {
+      render({
+        invitations: [{ workspace: 'Northwind', invitedOn: '2026-03-02', expiresOn: '2026-03-09', expired: false }],
+      });
+
+      expect(screen.getByRole('heading', { name: 'No workspace to open yet' })).toBeInTheDocument();
+      expect(screen.getByText(/invited you/)).toHaveTextContent(
+        'Northwind invited you on March 2, and the invitation has not been accepted yet. Open the invitation email sent to this address; its link works until March 9.',
+      );
+    });
+
+    it('says an expired invitation needs a new one from the workspace', () => {
+      render({
+        invitations: [{ workspace: 'Northwind', invitedOn: '2026-03-02', expiresOn: '2026-03-09', expired: true }],
+      });
+
+      expect(screen.getByText(/invited you/)).toHaveTextContent(
+        'Northwind invited you on March 2, but the invitation expired on March 9 before it was accepted. Ask an administrator of Northwind to send a new one.',
+      );
+    });
+
+    it('tells a request awaiting approval apart from removed and suspended access', () => {
+      render({ requests: ['Gated'], suspended: ['Paused'], removed: ['Former'] });
+
+      expect(screen.getByText(/request to join/)).toHaveTextContent(
+        'Your request to join Gated is waiting for one of its administrators to approve it.',
+      );
+      expect(screen.getByText(/is suspended/)).toHaveTextContent('Your access to Paused is suspended.');
+      expect(screen.getByText(/were removed/)).toHaveTextContent('You were removed from Former.');
+    });
+
+    it('offers a workspace of their own while their domain has none', () => {
+      render({ canCreateWorkspace: true });
+
+      expect(screen.getByRole('link', { name: 'Create a workspace for fabrikam.test' })).toHaveAttribute(
+        'href',
+        '/workspace/new?email=dana%40fabrikam.test',
+      );
+    });
+
+    it('offers no workspace when the domain cannot have one', () => {
+      render();
+
+      expect(screen.queryByRole('link', { name: /Create a workspace/ })).not.toBeInTheDocument();
+      expect(screen.getByText(/No workspace has added this address/)).toBeInTheDocument();
+    });
+
+    it('does not repeat the screen in a toast', () => {
+      render({ requests: ['Gated'] });
+
+      expect(screen.queryByText(/If you were invited, open the invitation email/)).not.toBeInTheDocument();
     });
   });
 

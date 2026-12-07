@@ -59,7 +59,10 @@ class Web::SessionsController < Web::ApplicationController
       # need no credentials, so they are on unless an operator narrows the
       # allowlist.
       passwordless_methods: Auth::PolicyResolver.deployment_allowlist_kinds & %w[passkey magic_link],
-      claimed_domain: flash[:claimed_domain]
+      claimed_domain: flash[:claimed_domain],
+      # Set only on the redirect from a sign-in that proved the person but found
+      # no workspace to let them into (AuthConcern#refuse_without_workspace).
+      workspace_standing: flash[:workspace_standing]
     }
   end
 
@@ -82,7 +85,7 @@ class Web::SessionsController < Web::ApplicationController
       return redirect_to(new_workspace_path)
     end
 
-    return redirect_to login_path(error: "pending_approval") if no_active_membership?(user)
+    return refuse_without_workspace(user) if no_active_membership?(user)
 
     # The password credential gets its identity row here, not only in the
     # backfill migration — otherwise a password set after the migration leaves
@@ -146,10 +149,7 @@ class Web::SessionsController < Web::ApplicationController
       return
     end
 
-    if user.pending? || no_active_membership?(user)
-      redirect_to login_path(error: "pending_approval")
-      return
-    end
+    return refuse_without_workspace(user) if user.pending? || no_active_membership?(user)
 
     # Step-up through a redirect provider lands here too; the proof appends to a
     # live session rather than replacing it (AD-6).
