@@ -2,10 +2,14 @@
 
 class TaskBudgetEntryResource < ApplicationResource
   typelize "number | null"
-  attribute :workflow_id
+  attribute :workflow_id do |entry|
+    entry.workflow_id
+  end
 
   typelize "string | null"
-  attribute :workflow_name
+  attribute :workflow_name do |entry|
+    entry.workflow_name
+  end
 
   typelize "\"time\" | \"cost\" | \"tokens\" | \"runs\""
   attribute :measure do |entry|
@@ -13,10 +17,14 @@ class TaskBudgetEntryResource < ApplicationResource
   end
 
   typelize "number | null"
-  attribute :limit
+  attribute :limit do |entry|
+    entry.limit
+  end
 
   typelize :number
-  attribute :spent
+  attribute :spent do |entry|
+    entry.spent
+  end
 
   typelize "\"inherited\" | \"overridden\" | \"own\" | \"unlimited\""
   attribute :source do |entry|
@@ -29,7 +37,9 @@ class TaskBudgetEntryResource < ApplicationResource
   end
 
   typelize :string
-  attribute :label
+  attribute :label do |entry|
+    entry.label
+  end
 
   typelize "string | null"
   attribute :amounts do |entry|
