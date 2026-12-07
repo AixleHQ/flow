@@ -51,6 +51,9 @@ func backend(t *testing.T, s *seen) *httptest.Server {
 		h.Set("X-Robots-Tag", "all")
 		h.Add("Set-Cookie", "__Host-flow_app=forged; Path=/; Secure")
 		h.Add("Set-Cookie", "session=app; Path=/")
+		h.Add("Set-Cookie", "wide=1; Path=/; Domain=aixle.page")
+		h.Add("Set-Cookie", "wider=1; Secure; domain = .aixle.page")
+		h.Set("Clear-Site-Data", `"cookies", "storage"`)
 		io.WriteString(w, "app says hi")
 	}))
 	t.Cleanup(srv.Close)
@@ -133,6 +136,9 @@ func TestTheAppProxy(t *testing.T) {
 	if got := hdr.Values("Set-Cookie"); len(got) != 1 || got[0] != "session=app; Path=/" {
 		t.Fatalf("Set-Cookie %q", got)
 	}
+	if got := hdr.Get("Clear-Site-Data"); got != "" {
+		t.Fatalf("Clear-Site-Data %q", got)
+	}
 	if hdr.Get("Cross-Origin-Opener-Policy") != "" {
 		t.Fatal("COOP on a framed origin")
 	}
@@ -149,22 +155,27 @@ func TestTheAppAnswersOnlyItsOwnOrigin(t *testing.T) {
 	up := backend(t, &s)
 	h.rails.set(func(f *fakeRails) { f.target = up.URL })
 	for name, tc := range map[string]struct {
+		method  string
 		headers map[string]string
 		ok      bool
 	}{
-		"the app's own fetch":             {map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Origin": appURL}, true},
-		"the app's own document":          {map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate"}, true},
-		"a person reloading the frame":    {map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate"}, true},
-		"a client without fetch metadata": {nil, true},
-		"another page's canvas, fetching": {map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors", "Origin": "https://klmnopqrst-c.aixle.page"}, false},
-		"another site, an image":          {map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"}, false},
-		"another site, framing the app":   {map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}, false},
-		"a WebSocket from another origin": {map[string]string{"Origin": "https://klmnopqrst-c.aixle.page", "Sec-Fetch-Mode": "websocket"}, false},
-		"an opaque origin":                {map[string]string{"Origin": "null"}, false},
-		"no initiator, not a navigation":  {map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "cors"}, false},
+		"the app's own fetch":             {"GET", map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Origin": appURL}, true},
+		"the app's own post":              {"POST", map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors", "Origin": appURL}, true},
+		"the app's own document":          {"GET", map[string]string{"Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "navigate"}, true},
+		"a person reloading the frame":    {"GET", map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate"}, true},
+		"a client without fetch metadata": {"GET", nil, true},
+		"another page's canvas, fetching": {"GET", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors", "Origin": "https://klmnopqrst-c.aixle.page"}, false},
+		"another page's shell, posting":   {"POST", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors", "Origin": "https://klmnopqrst.aixle.page"}, false},
+		"its own page's shell, posting":   {"POST", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "cors", "Origin": "https://abcdefghij.aixle.page"}, false},
+		"a form from another page":        {"POST", map[string]string{"Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "navigate", "Origin": "https://klmnopqrst-c.aixle.page"}, false},
+		"another site, an image":          {"GET", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"}, false},
+		"another site, framing the app":   {"GET", map[string]string{"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate"}, false},
+		"a WebSocket from another origin": {"GET", map[string]string{"Origin": "https://klmnopqrst-c.aixle.page", "Sec-Fetch-Mode": "websocket"}, false},
+		"an opaque origin":                {"POST", map[string]string{"Origin": "null"}, false},
+		"no initiator, not a navigation":  {"GET", map[string]string{"Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "cors"}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			rec := h.do(req{url: appURL + "/", cookies: []*http.Cookie{h.appCookie()}, headers: tc.headers})
+			rec := h.do(req{method: tc.method, url: appURL + "/", cookies: []*http.Cookie{h.appCookie()}, headers: tc.headers})
 			if got := rec.Code == http.StatusOK && rec.Body.String() == "app says hi"; got != tc.ok {
 				t.Fatalf("%d %q", rec.Code, rec.Body.String())
 			}

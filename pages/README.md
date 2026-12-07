@@ -35,7 +35,7 @@ same key the app signs with (`app/services/pages/urls.rb`); change both or neith
 | `PAGES_ADMIN_LISTEN` | `:9090` | `/healthz`, `/readyz`; never routed by the ingress |
 | `PAGES_INSECURE` | `false` | Plain http and cookies without `Secure`/`__Host-` (the app cookie keeps `Secure` on a `*.localhost` host, where Flow frames it from another site): development only |
 | `PAGES_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For`: its rightmost hop outside the private ranges, the one the load balancer appended |
-| `PAGES_RATE_PER_MIN` | `300` | Requests per minute per client address on the shell |
+| `PAGES_RATE_PER_MIN` | `300` | Requests per minute per client address, on the shell, the canvas and the app origins counted apart |
 | `PAGES_ABUSE_EMAIL` | none | The Report link's address; unset shows no link |
 
 ## Development

@@ -14,9 +14,15 @@ import (
 	"github.com/aixlehq/aixle-pages/internal/storage"
 )
 
-// maxHTML bounds an HTML file read whole to add the toolkit: a canvas version is at most
-// 20 MiB in all (§6.7).
-const maxHTML = 20 << 20
+// A canvas version may hold 20 MiB of HTML (§6.7) and a page's owner signs its own
+// canvas URLs, so whole reads must not add up to the pod's memory: only an HTML file up
+// to maxInjectedHTML is read whole, to put the toolkit before its `</body>`, and only
+// htmlReadSlots at once. Any other is streamed with the toolkit after its end, which a
+// browser still runs at the end of the body.
+const (
+	maxInjectedHTML = 2 << 20
+	htmlReadSlots   = 16
+)
 
 var toolkitTag = []byte(`<script src="/_flow/canvas.js"></script>`)
 
@@ -25,6 +31,9 @@ var toolkitTag = []byte(`<script src="/_flow/canvas.js"></script>`)
 // credential, so the canvas needs no password and no cookie (§6.5).
 func (s *Server) serveCanvas(w http.ResponseWriter, r *http.Request, id string) {
 	w.Header().Set("Content-Security-Policy", s.canvasCSP(id))
+	if s.flooded(w, r, host.Target{ID: id, Kind: host.Canvas}) {
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		plain(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -93,22 +102,7 @@ func (s *Server) serveCanvas(w http.ResponseWriter, r *http.Request, id string) 
 	h.Set("Content-Type", ct)
 	h.Set("Cache-Control", "private, max-age=300")
 	if strings.HasPrefix(ct, "text/html") {
-		body, err := io.ReadAll(io.LimitReader(obj.Body, maxHTML+1))
-		if err != nil {
-			s.log.Error("reading a canvas file failed", "page", id, "version", n, "error", err.Error())
-			plain(w, http.StatusBadGateway, "The file could not be read. Try again.")
-			return
-		}
-		if len(body) > maxHTML {
-			plain(w, http.StatusRequestEntityTooLarge, "The file is too large.")
-			return
-		}
-		body = injectToolkit(body)
-		h.Set("Content-Length", strconv.Itoa(len(body)))
-		if r.Method == http.MethodHead {
-			return
-		}
-		w.Write(body)
+		s.serveHTML(w, r, id, n, obj)
 		return
 	}
 	if obj.Size >= 0 {
@@ -120,18 +114,59 @@ func (s *Server) serveCanvas(w http.ResponseWriter, r *http.Request, id string) 
 	io.Copy(w, obj.Body)
 }
 
-// injectToolkit puts the toolkit's script tag right before the last `</body>`, in any
-// case, or at the end when there is none.
-func injectToolkit(html []byte) []byte {
-	i := lastIndexFold(html, []byte("</body"))
-	out := make([]byte, 0, len(html)+len(toolkitTag))
-	if i < 0 {
-		out = append(out, html...)
-		return append(out, toolkitTag...)
+// serveHTML answers an HTML file of a canvas with the toolkit's script tag added.
+func (s *Server) serveHTML(w http.ResponseWriter, r *http.Request, id string, n int, obj storage.Object) {
+	h := w.Header()
+	if obj.Size >= 0 {
+		h.Set("Content-Length", strconv.FormatInt(obj.Size+int64(len(toolkitTag)), 10))
 	}
-	out = append(out, html[:i]...)
-	out = append(out, toolkitTag...)
-	return append(out, html[i:]...)
+	if r.Method == http.MethodHead {
+		return
+	}
+	var rest io.Reader = obj.Body
+	if obj.Size <= maxInjectedHTML && s.takeHTMLRead() {
+		defer s.releaseHTMLRead()
+		body, err := io.ReadAll(io.LimitReader(obj.Body, maxInjectedHTML+1))
+		if err != nil {
+			s.log.Error("reading a canvas file failed", "page", id, "version", n, "error", err.Error())
+			h.Del("Content-Length")
+			plain(w, http.StatusBadGateway, "The file could not be read. Try again.")
+			return
+		}
+		if len(body) <= maxInjectedHTML {
+			if obj.Size < 0 {
+				h.Set("Content-Length", strconv.Itoa(len(body)+len(toolkitTag)))
+			}
+			i := toolkitAt(body)
+			w.Write(body[:i])
+			w.Write(toolkitTag)
+			w.Write(body[i:])
+			return
+		}
+		rest = io.MultiReader(bytes.NewReader(body), obj.Body)
+	}
+	io.Copy(w, rest)
+	w.Write(toolkitTag)
+}
+
+func (s *Server) takeHTMLRead() bool {
+	select {
+	case s.htmlReads <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Server) releaseHTMLRead() { <-s.htmlReads }
+
+// toolkitAt is where the toolkit's script tag goes: right before the last `</body>`, in
+// any case, or at the end when there is none.
+func toolkitAt(html []byte) int {
+	if i := lastIndexFold(html, []byte("</body")); i >= 0 {
+		return i
+	}
+	return len(html)
 }
 
 // lastIndexFold is bytes.LastIndex ignoring ASCII case; needle is lower case.

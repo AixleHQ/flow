@@ -132,7 +132,32 @@ func TestTheCanvasToolkit(t *testing.T) {
 	}
 }
 
-func TestInjectToolkit(t *testing.T) {
+func TestCanvasStreamsWhatItDoesNotReadWhole(t *testing.T) {
+	h := newHarness(t)
+	big := "<html><body>" + strings.Repeat("x", maxInjectedHTML) + "</body></html>"
+	h.file(1, "big.html", big)
+	h.file(1, "small.html", "<body>a</body>")
+	base := h.signedCanvas(1)
+
+	rec := h.do(req{url: base + "/big.html"})
+	if rec.Code != http.StatusOK || rec.Body.String() != big+string(toolkitTag) ||
+		rec.Header().Get("Content-Length") != strconv.Itoa(len(big)+len(toolkitTag)) {
+		t.Fatalf("a large file: %d, %d bytes, Content-Length %s", rec.Code, rec.Body.Len(), rec.Header().Get("Content-Length"))
+	}
+
+	for range htmlReadSlots {
+		h.s.takeHTMLRead()
+	}
+	if got := h.do(req{url: base + "/small.html"}).Body.String(); got != "<body>a</body>"+string(toolkitTag) {
+		t.Fatalf("with every read slot taken: %s", got)
+	}
+	h.s.releaseHTMLRead()
+	if got := h.do(req{url: base + "/small.html"}).Body.String(); got != "<body>a"+string(toolkitTag)+"</body>" {
+		t.Fatalf("with a slot free: %s", got)
+	}
+}
+
+func TestToolkitAt(t *testing.T) {
 	for in, want := range map[string]string{
 		"<body>a</body>":                  `<body>a<script src="/_flow/canvas.js"></script></body>`,
 		"<body>a</BoDy >":                 `<body>a<script src="/_flow/canvas.js"></script></BoDy >`,
@@ -141,7 +166,8 @@ func TestInjectToolkit(t *testing.T) {
 		"":                                `<script src="/_flow/canvas.js"></script>`,
 		"<pre>&lt;/body&gt;</pre></body>": `<pre>&lt;/body&gt;</pre><script src="/_flow/canvas.js"></script></body>`,
 	} {
-		if got := string(injectToolkit([]byte(in))); got != want {
+		i := toolkitAt([]byte(in))
+		if got := in[:i] + string(toolkitTag) + in[i:]; got != want {
 			t.Errorf("%q: %q", in, got)
 		}
 	}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/aixlehq/aixle-pages/internal/ratelimit"
@@ -32,9 +33,21 @@ func TestTheFloodGuard(t *testing.T) {
 	if code := from("198.51.100.2:1000", "/_flow/static/shell.css", nil); code != http.StatusOK {
 		t.Fatalf("another address: %d", code)
 	}
-	// The canvas is not counted: a signed URL is its own guard.
-	if code := h.do(req{url: canvasURL + "/_flow/canvas.js", remote: "198.51.100.1:1000"}).Code; code != http.StatusOK {
-		t.Fatalf("the canvas: %d", code)
+	// The canvas and the app are counted apart from the shell, each against the limit.
+	for i := range 3 {
+		if code := h.do(req{url: canvasURL + "/_flow/canvas.js", remote: "198.51.100.1:1000"}).Code; code != http.StatusOK {
+			t.Fatalf("canvas request %d: %d", i+1, code)
+		}
+	}
+	if code := h.do(req{url: canvasURL + "/_flow/canvas.js", remote: "198.51.100.1:1000"}).Code; code != http.StatusTooManyRequests {
+		t.Fatalf("the fourth canvas request: %d", code)
+	}
+	for range 3 {
+		h.do(req{url: appURL + "/", remote: "198.51.100.1:1000"})
+	}
+	app := h.do(req{url: appURL + "/", remote: "198.51.100.1:1000"})
+	if app.Code != http.StatusTooManyRequests || !strings.Contains(app.Header().Get("Content-Security-Policy"), "frame-ancestors https://abcdefghij.aixle.page") {
+		t.Fatalf("the fourth app request: %d %q", app.Code, app.Header().Get("Content-Security-Policy"))
 	}
 
 	// Behind a proxy the address comes from X-Forwarded-For, and only then.

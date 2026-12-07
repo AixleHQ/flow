@@ -32,7 +32,7 @@ func (s *Server) serveShell(w http.ResponseWriter, r *http.Request, id string) {
 		s.message(w, http.StatusNotFound, "Not found", "There is nothing at this address.")
 		return
 	}
-	if s.flooded(w, r) {
+	if s.flooded(w, r, host.Target{ID: id, Kind: host.Shell}) {
 		return
 	}
 	switch {

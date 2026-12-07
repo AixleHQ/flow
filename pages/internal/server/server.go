@@ -77,6 +77,7 @@ type Server struct {
 	basic      *ttlCache[int]
 	appTargets *ttlCache[appTargetResult]
 	transport  http.RoundTripper
+	htmlReads  chan struct{}
 
 	draining     atomic.Bool
 	shutdown     chan struct{}
@@ -120,6 +121,7 @@ func New(opt Options) *Server {
 		basic:      newTTLCache[int](60*time.Second, opt.Now),
 		appTargets: newTTLCache[appTargetResult](5*time.Second, opt.Now),
 		transport:  transport,
+		htmlReads:  make(chan struct{}, htmlReadSlots),
 		shutdown:   make(chan struct{}),
 	}
 }
@@ -266,13 +268,19 @@ func forwardedClient(headers []string) (netip.Addr, bool) {
 	return netip.Addr{}, false
 }
 
-// flooded counts the request and answers 429 when its address is over the limit. A
-// Redis failure lets the request through: the guard protects, it does not gate.
-func (s *Server) flooded(w http.ResponseWriter, r *http.Request) bool {
+// flooded counts the request and answers 429 when its address is over the limit of the
+// origin's kind. The canvas and the app are counted too, apart from the shell: a page's
+// owner signs canvas URLs and opens the app at will. A Redis failure lets the request
+// through: the guard protects, it does not gate.
+func (s *Server) flooded(w http.ResponseWriter, r *http.Request, t host.Target) bool {
 	if s.opt.Limiter == nil {
 		return false
 	}
-	ok, retry, err := s.opt.Limiter.Allow(r.Context(), s.clientIP(r))
+	key := s.clientIP(r)
+	if t.Kind != host.Shell {
+		key = t.Kind.String() + ":" + key
+	}
+	ok, retry, err := s.opt.Limiter.Allow(r.Context(), key)
 	if err != nil {
 		if now := time.Now().Unix(); s.lastRedisLog.Swap(now) != now {
 			s.log.Warn("the flood guard could not count a request", "error", err.Error())
@@ -283,7 +291,10 @@ func (s *Server) flooded(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
-	if strings.HasPrefix(r.URL.Path, "/_flow/") {
+	if t.Kind == host.App {
+		w.Header().Set("Content-Security-Policy", s.appPageCSP(t.ID))
+	}
+	if t.Kind == host.Shell && strings.HasPrefix(r.URL.Path, "/_flow/") {
 		jsonError(w, http.StatusTooManyRequests, "Too many requests. Try again in a minute.")
 	} else {
 		s.message(w, http.StatusTooManyRequests, "Too many requests", "Try again in a minute.")

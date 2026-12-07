@@ -24,6 +24,9 @@ type appTargetResult struct {
 // short signed token from the shell for this origin's own cookie, and a reverse proxy,
 // WebSockets included, to the port the app names for the page's running session.
 func (s *Server) serveApp(w http.ResponseWriter, r *http.Request, id string) {
+	if s.flooded(w, r, host.Target{ID: id, Kind: host.App}) {
+		return
+	}
 	if token, ok := strings.CutPrefix(r.URL.Path, "/_flow/enter/"); ok {
 		s.enterApp(w, r, id, token)
 		return
@@ -202,6 +205,9 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request, id string, t rail
 				h.Add("Content-Security-Policy", p)
 			}
 			h.Add("Content-Security-Policy", "frame-ancestors "+s.framedAncestors(id))
+			// Until the pages domain is on the Public Suffix List every page is one site:
+			// either header would reach the cookies of every page, the access cookies too.
+			h.Del("Clear-Site-Data")
 			dropSetCookies(h, s.appCookieName())
 			return nil
 		},
@@ -242,8 +248,9 @@ func stripCookies(h http.Header, name string) {
 	}
 }
 
-// dropSetCookies removes Set-Cookie headers of the app that would replace the
-// service's cookie.
+// dropSetCookies keeps the app's cookies to the app's own host: it removes those that
+// would replace the service's cookie and those with a Domain, which would reach every
+// page's hosts.
 func dropSetCookies(h http.Header, name string) {
 	lines := h.Values("Set-Cookie")
 	if len(lines) == 0 {
@@ -251,11 +258,22 @@ func dropSetCookies(h http.Header, name string) {
 	}
 	h.Del("Set-Cookie")
 	for _, line := range lines {
-		n, _, _ := strings.Cut(line, "=")
-		if strings.TrimSpace(n) != name {
+		n, attrs, _ := strings.Cut(line, ";")
+		n, _, _ = strings.Cut(n, "=")
+		if strings.TrimSpace(n) != name && !hasDomain(attrs) {
 			h.Add("Set-Cookie", line)
 		}
 	}
+}
+
+func hasDomain(attrs string) bool {
+	for _, a := range strings.Split(attrs, ";") {
+		k, _, _ := strings.Cut(a, "=")
+		if strings.EqualFold(strings.TrimSpace(k), "domain") {
+			return true
+		}
+	}
+	return false
 }
 
 // withoutFrameAncestors drops the frame-ancestors directive of a policy: the app's own

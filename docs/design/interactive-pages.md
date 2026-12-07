@@ -1304,8 +1304,10 @@ the sections above:
   interactive session completes the step (§6.9, Activity).
 - **The `pages` service** (§6.2) is `pages/` in this repository, image
   `ghcr.io/aixlehq/flow-pages`, behind the `pages` compose profile locally. Redis
-  is required, for the event stream and the flood guard; the flood guard covers
-  the shell origin only. Its variables are in `pages/README.md`.
+  is required, for the event stream and the flood guard. The flood guard counts the
+  shell, the canvas and the app origins apart, each against `PAGES_RATE_PER_MIN`:
+  a signed canvas URL guards nothing from the page's own owner. Its variables are in
+  `pages/README.md`.
 - **Live apps** (§6.10). The App tab enters `<id>-app.<domain>` through a signed
   entry URL that lives two minutes; the service asks the app for the target
   (`/api/v1/internal/pages/<id>/app_target`, the page agent's container and the
@@ -1313,7 +1315,9 @@ the sections above:
   `SameSite=None; Partitioned`, since a Lax cookie is not sent inside a
   cross-site frame. The proxy strips the app's own `frame-ancestors`,
   `X-Frame-Options` and COOP and sets its own, and drops any `Set-Cookie` with
-  its cookie's name. Locally the service joins the agents' network to reach the
+  its cookie's name or with a `Domain`, and `Clear-Site-Data`: until the pages
+  domain is on the Public Suffix List every page is one site, and either would
+  reach every page's cookies, the access cookies too. Locally the service joins the agents' network to reach the
   page agent's container. The port is not a setting: every page agent's
   container exposes 7700 (`Pages::AppTarget::PORT`), its context names it and asks
   for a server bound to `0.0.0.0`, run in the background, and the agent opens the
@@ -1390,6 +1394,10 @@ the sections above:
   happens whenever the page goes quiet.
 - **The canvas toolkit** writes the allowed parent origins (the shell and
   `PAGES_APP_ORIGIN`, for Flow's review screen) into `canvas.js` when serving it.
+  Its script tag goes before the last `</body>` of an HTML file up to 2 MiB, read
+  whole, 16 such reads at once per pod; any other HTML file is streamed with the tag
+  after its end, which a browser runs at the end of the body all the same. A version
+  may hold 20 MiB and its owner signs its own URLs, so whole reads must stay bounded.
   Notes made with `flow.send`, `flow.choose` and `flow.set` carry no anchor.
 - **The `flow-canvas` skill** is in the repository (`skills/flow-canvas/`) and
   is written into every session that has `page_create`, an edit input, or is a
