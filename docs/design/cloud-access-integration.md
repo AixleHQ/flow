@@ -27,8 +27,13 @@ cloud. It changes no role, no exchange and nothing a step sees.
    Flow: Disconnect now stops every cloud at once. Each cloud keeps its own switch on its side
    (delete the IAM OIDC provider, disable the Workload Identity provider).
 3. **The Connect menu has one entry per cloud**: AWS and Google Cloud, Azure later. An entry
-   connects Cloud access if the project has none and opens the dialog on that cloud's tab. People
-   look for the cloud, not for the mechanism, so the menu speaks the cloud's name.
+   opens the dialog on that cloud's tab. People look for the cloud, not for the mechanism, so the
+   menu speaks the cloud's name. While the project has no Cloud access, the tab offers
+   **Create issuer**, which connects it and creates the issuer; opening the dialog creates
+   nothing. (Changed 2026-12-07: as first built, the entry itself connected Cloud access, so a
+   dialog closed unused left a connected integration and a live issuer behind. The issuer URL is
+   needed before any role, for the trust setup in the cloud, so the connect cannot wait for the
+   first role.)
 4. **One dialog, one tab per cloud.** Each tab keeps everything the old dialog had: the trust
    setup generated for that cloud, its roles with Verify, and its Activity. The integrations list
    shows one row.

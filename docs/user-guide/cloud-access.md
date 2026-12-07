@@ -38,10 +38,11 @@ VPN does not.
 
 On the project's **Integrations** page, open **Connect** and pick the cloud: **AWS**,
 **Google Cloud** or **Azure Cloud** (named so beside **Azure DevOps**, which connects
-repositories and boards). The first time, the entry connects Cloud access, creates the project's
-issuer and opens the dialog on its cloud's tab; after that, either entry just opens its tab.
-The integrations list shows one row, **Cloud access (OIDC)**, however many clouds you use,
-and **Manage** on it opens the dialog again.
+repositories and boards). The entry opens the dialog on its cloud's tab. The first time, the
+tab offers **Create issuer**, which connects Cloud access and creates the project's issuer;
+closing the dialog before that leaves the project as it was. The integrations list shows one
+row, **Cloud access (OIDC)**, however many clouds you use, and **Manage** on it opens the
+dialog again.
 
 ## The dialog
 

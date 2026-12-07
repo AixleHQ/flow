@@ -35,13 +35,12 @@ class Web::Company::Projects::WorkflowsRenderTest < ActionDispatch::IntegrationT
     assert_inertia_page "Projects/Workflows/BuilderPage"
   end
 
-  # The run modal preselects this runtime. Without it the modal fell back to the
-  # first configured credential — an arbitrary row order, so a member whose
-  # default is Claude could get a Cursor run.
+  # The run modal preselects this runtime: the first in the member's order, not
+  # the newest credential.
   test "index carries the membership's default agent runtime for the run modal" do
     create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
-    claude = create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
-    @user.company_memberships.sole.update!(default_agent_credential: claude)
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    @user.company_memberships.sole.update!(runtime_order: %w[claude_code cursor_cli])
 
     get company_project_workflows_path(@project)
 
@@ -52,8 +51,8 @@ class Web::Company::Projects::WorkflowsRenderTest < ActionDispatch::IntegrationT
   test "builder carries the membership's default agent runtime for the run modal" do
     workflow = create(:workflow, scope: @project)
     create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
-    claude = create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
-    @user.company_memberships.sole.update!(default_agent_credential: claude)
+    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
+    @user.company_memberships.sole.update!(runtime_order: %w[claude_code cursor_cli])
 
     get builder_company_project_workflow_path(@project, workflow)
 

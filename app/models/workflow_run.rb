@@ -305,6 +305,17 @@ class WorkflowRun < ApplicationRecord
     update!(failure_reason: "quota_exceeded", failed_agent_credential_id: credential_id)
   end
 
+  RUNTIME_STOPS = %w[quota_exceeded auth_expired].freeze
+
+  # The runtimes the owner's sessions in this run stopped on, on a quota or a login.
+  # A step that pins no runtime is not started on them again in this run
+  # (docs/design/runtime-order.md). A previous owner's stops are theirs: the run
+  # moved on from them with the owner.
+  def runtimes_stopped_on
+    TerminalSession.where(id: step_runs.where(error_category: RUNTIME_STOPS).select(:terminal_session_id), user_id: user_id)
+                   .distinct.pluck(:agent_type)
+  end
+
   private
 
   # RunnerReference: the run's own project, and its company read off the

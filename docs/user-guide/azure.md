@@ -59,9 +59,10 @@ the identity has a federated credential for the role's subject.
 
 ### 1. Connect Azure Cloud
 
-On the project's **Integrations** page, choose **Connect → Azure Cloud**. Flow connects
-Cloud access (OIDC), if the project does not have it yet, and opens its dialog on the
-**Azure** tab. **Manage** on the **Cloud access (OIDC)** row opens it again later. The tab
+On the project's **Integrations** page, choose **Connect → Azure Cloud**. Flow opens the
+Cloud access (OIDC) dialog on the **Azure** tab. If the project does not have Cloud access
+yet, choose **Create issuer** there: it connects Cloud access and creates the project's
+issuer. **Manage** on the **Cloud access (OIDC)** row opens the dialog again later. The tab
 shows the issuer URL, for example `https://flow.example.com/oidc/9fK2…`, and the audience,
 `api://AzureADTokenExchange`.
 

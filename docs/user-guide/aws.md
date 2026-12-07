@@ -44,10 +44,11 @@ step, and the role's trust policy allows the step's subject.
 
 ### 1. Connect AWS
 
-On the project's **Integrations** page, choose **Connect → AWS**. Flow connects Cloud access
-(OIDC), if the project does not have it yet, and opens its dialog on the **AWS** tab.
-**Manage** on the **Cloud access (OIDC)** row opens it again later. Copy two values from the
-tab's **Trust** section:
+On the project's **Integrations** page, choose **Connect → AWS**. Flow opens the Cloud access
+(OIDC) dialog on the **AWS** tab. If the project does not have Cloud access yet, choose
+**Create issuer** there: it connects Cloud access and creates the project's issuer.
+**Manage** on the **Cloud access (OIDC)** row opens the dialog again later. Copy two values
+from the tab's **Trust** section:
 
 | Value | Example |
 |---|---|
