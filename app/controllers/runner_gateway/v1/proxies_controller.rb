@@ -38,8 +38,8 @@ module RunnerGateway
       setup_param_encode
       skip_parameter_encoding :forward
 
-      REFUSAL_HEADER = "X-Aixle-Runner-Refusal"
-      ENVIRONMENT_HEADER = "X-Aixle-Runner-Environment"
+      include ProxyAuthorizable
+
       METHODS = {
         "GET" => Net::HTTP::Get, "HEAD" => Net::HTTP::Head, "POST" => Net::HTTP::Post, "DELETE" => Net::HTTP::Delete
       }.freeze
@@ -71,41 +71,17 @@ module RunnerGateway
       # The route comes from the path alone: `params` would parse the agent's
       # body, which is not the gateway's.
       def forward
-        route = Runners::Interface.proxy_route(request.path_parameters[:route])
-        below = route && below_route(route)
-        unless route&.allows?(request.request_method, below)
-          return refuse(:not_found, "route_not_allowed",
-                        "The callback proxy does not forward #{request.request_method} to this route.")
-        end
-
-        environment = @credential.runner_environment
-        if session_holder(route, environment).nil?
-          return refuse(:forbidden, "session_not_on_environment",
-                        "The request carries no key of the session this machine runs now.")
-        end
+        route, below, environment = authorize_proxy(request.path_parameters[:route], request.request_method, below_route)
+        return if route.nil?
 
         stream(Runners::Interface.proxy_upstream_url(route, below, request.query_string), environment)
       end
 
       private
 
-      # The service takes values, not the request: the session id and the
-      # route's key are read from the headers here.
-      def session_holder(route, environment)
-        header = Runners::Interface.proxy_key_header(route)
-        Runners::Interface.proxy_holder(route, environment,
-                              session_id: request.headers["X-Session-Id"],
-                              key: header && request.headers[header])
-      end
-
-      def refuse(status, error, message)
-        response.set_header(REFUSAL_HEADER, error)
-        super
-      end
-
       # The path below the route, as it was sent (percent-encoded).
-      def below_route(route)
-        request.path.delete_prefix("/runner/v1/proxy/#{route.name}").delete_prefix("/")
+      def below_route
+        request.path.delete_prefix("/runner/v1/proxy/#{request.path_parameters[:route]}").delete_prefix("/")
       end
 
       def stream(uri, environment)

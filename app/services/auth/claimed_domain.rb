@@ -37,10 +37,24 @@ module Auth
       company && new(company, proved: false)
     end
 
-    def initialize(company, tried: nil, proved: true)
+    # For someone signed in who already belongs to a workspace and wants one for
+    # their own domain. Signing in again joins them to nothing, because auto-join
+    # only takes people with no workspace, so no sign-in is named; and where the
+    # workspace is one of their own, it says so. Any state, as for_email.
+    def self.for_member(user)
+      company = Company.find_by(email_domain: user.email.to_s.split("@").last)
+      return nil unless company
+
+      member = user.company_memberships.active.exists?(company: company)
+      new(company, proved: true, joinable: false, member: member)
+    end
+
+    def initialize(company, tried: nil, proved: true, joinable: true, member: false)
       @company = company
       @tried = tried
       @proved = proved
+      @joinable = joinable
+      @member = member
     end
 
     # The workspace is named, and its ways in listed, only for an address its
@@ -49,13 +63,17 @@ module Auth
     # and approval rule for any domain they care to type. The narrow answer
     # still says why the form refused: the domain is taken.
     def to_h
-      return { domain: company.email_domain, workspace_name: nil, join_methods: [], approval_required: false } unless proved?
+      unless proved?
+        return { domain: company.email_domain, workspace_name: nil, join_methods: [], approval_required: false, member: false }
+      end
 
       {
         domain: company.email_domain,
-        workspace_name: (company.branded_name if company.domain_verified?),
-        join_methods: company.domain_verified? ? join_methods : [],
-        approval_required: !company.auto_accept_users
+        # Their own workspace's name is no secret from a member.
+        workspace_name: (company.branded_name if company.domain_verified? || @member),
+        join_methods: company.domain_verified? && @joinable ? join_methods : [],
+        approval_required: !company.auto_accept_users,
+        member: @member
       }
     end
 

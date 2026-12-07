@@ -16,6 +16,10 @@ class UserSignInForm
     super(attributes)
   end
 
+  def email=(value)
+    super(value.to_s.strip.presence)
+  end
+
   # `authenticatable` leaves out suspended and soft-deleted accounts, matching
   # AuthConcern#current_user. Without it a deleted user authenticates, gets a
   # session, and then bounces in a redirect loop because current_user is nil.
