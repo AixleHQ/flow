@@ -24,9 +24,9 @@ import (
 )
 
 const usage = `Usage:
-  aixle-runner configure --url <platform> --token <registration token> --name <name> [--no-auto-update] [--state-dir <dir>]
+  aixle-runner configure --url <platform> --token <registration token> --name <name> [--no-auto-update] [--host-sessions] [--state-dir <dir>]
   aixle-runner unregister [--state-dir <dir>]
-  aixle-runner service install | uninstall | start | stop
+  aixle-runner service install [--host-sessions] | uninstall | start | stop
   aixle-runner --mode machine [--state-dir <dir>] [--unregister-on-stop]
   aixle-runner --mode proxy --socket <path> --listen <address> [--dial-socket <path> --dial-ports <p,p,…>]
   aixle-runner version
@@ -131,6 +131,7 @@ func configure(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	token := fs.String("token", "", "the registration token from \"Add machine\" on the runner page")
 	name := fs.String("name", "", "how the machine is listed on the runner page")
 	noAutoUpdate := fs.Bool("no-auto-update", false, "never update aixle-runner on this machine; its operator updates it")
+	hostSessions := fs.Bool("host-sessions", false, "this machine hosts sessions itself (the host execution mode): check what that needs")
 	if err := parse(fs, args); err != nil {
 		return err
 	}
@@ -140,7 +141,7 @@ func configure(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	}
 	defer api.Close()
 	return cli.Configure(ctx, cli.ConfigureOptions{
-		URL: *url, Token: *token, Name: *name, StateDir: *stateDir, NoAutoUpdate: *noAutoUpdate,
+		URL: *url, Token: *token, Name: *name, StateDir: *stateDir, NoAutoUpdate: *noAutoUpdate, HostSessions: *hostSessions,
 		NoSelfUpdate: cli.SelfUpdateOff(os.Getenv(cli.NoSelfUpdateEnv)),
 		Preflight:    preflight.Env{Docker: api},
 		Out:          stdout,
@@ -175,12 +176,17 @@ func serviceCommand(ctx context.Context, args []string, stderr io.Writer) error 
 	// the service user, so it takes no other path.
 	fs := flag.NewFlagSet("service "+args[0], flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	hostSessions := fs.Bool("host-sessions", false, "install: run the unit as root and make the agent's user and directories (the host execution mode)")
 	if err := parse(fs, args[1:]); err != nil {
 		return err
+	}
+	if *hostSessions && args[0] != "install" {
+		return errUsage
 	}
 	// install copies the running binary (/proc/self/exe) to service.BinaryPath,
 	// in the service user's own directory, which the unit runs.
 	m := service.NewManager(cli.DefaultStateDir)
+	m.HostSessions = *hostSessions
 	switch args[0] {
 	case "install":
 		return m.Install(ctx)

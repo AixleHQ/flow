@@ -16,6 +16,7 @@ import (
 	"github.com/aixlehq/aixle-runner/internal/backoff"
 	"github.com/aixlehq/aixle-runner/internal/credentials"
 	"github.com/aixlehq/aixle-runner/internal/docker"
+	"github.com/aixlehq/aixle-runner/internal/hostmode"
 	"github.com/aixlehq/aixle-runner/internal/journal"
 	"github.com/aixlehq/aixle-runner/internal/machine"
 	"github.com/aixlehq/aixle-runner/internal/preflight"
@@ -376,7 +377,16 @@ const preflightTimeout = 30 * time.Second
 func checkInReport(ctx context.Context, api docker.API, stateDir string, logger *slog.Logger) protocol.CheckInRequest {
 	ctx, cancel := context.WithTimeout(ctx, preflightTimeout)
 	defer cancel()
-	report, err := preflight.Run(ctx, preflight.Env{Docker: api, StateDir: stateDir})
+	env := preflight.Env{Docker: api, StateDir: stateDir}
+	host, modeErr := hostmode.Read(stateDir)
+	if host {
+		env.Host = &preflight.HostEnv{}
+	}
+	report, err := preflight.Run(ctx, env)
+	if modeErr != nil {
+		// A mode the runner cannot read is a machine that cannot choose its backend.
+		err = errors.Join(err, modeErr)
+	}
 	for _, note := range report.Notes {
 		// The free space is for information only: nothing relies on it.
 		logger.Info(note)

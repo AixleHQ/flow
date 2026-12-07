@@ -2,7 +2,8 @@
 # Installs aixle-runner <%= version %> as a systemd service and registers this machine
 # (docs/design/agent-runtimes/add-machine.md §3.4). Run it as root:
 #   curl -fsSL '<gateway>/runner/v1/machine-install.sh' | sudo sh -s -- --token '<token>' --name '<name>'
-# Options: --token TOKEN (required), --name NAME, --no-auto-update. Nothing else is accepted.
+# Options: --token TOKEN (required), --name NAME, --no-auto-update, --host-sessions (the machine
+# hosts sessions itself: docs/design/agent-runtimes/runner-host-mode.md §3.7). Nothing else is accepted.
 set -eu
 
 version=<%= sh(version) %>
@@ -16,6 +17,7 @@ die() {
 token=
 name=
 no_auto_update=0
+host_sessions=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --token)
@@ -32,8 +34,12 @@ while [ "$#" -gt 0 ]; do
       no_auto_update=1
       shift
       ;;
+    --host-sessions)
+      host_sessions=1
+      shift
+      ;;
     *)
-      die "an argument is not accepted; only --token, --name and --no-auto-update are"
+      die "an argument is not accepted; only --token, --name, --no-auto-update and --host-sessions are"
       ;;
   esac
 done
@@ -80,7 +86,12 @@ chmod 0755 "$tmp/aixle-runner"
 set -- configure --url "$gateway" --token "$token"
 [ -z "$name" ] || set -- "$@" --name "$name"
 [ "$no_auto_update" -eq 0 ] || set -- "$@" --no-auto-update
+[ "$host_sessions" -eq 0 ] || set -- "$@" --host-sessions
 
 "$tmp/aixle-runner" "$@"
-"$tmp/aixle-runner" service install
+if [ "$host_sessions" -eq 0 ]; then
+  "$tmp/aixle-runner" service install
+else
+  "$tmp/aixle-runner" service install --host-sessions
+fi
 "$tmp/aixle-runner" service start

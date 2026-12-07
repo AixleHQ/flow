@@ -83,11 +83,17 @@ module Runners
       end
 
       # An `unreachable` runner takes no session; a `degraded` one does.
+      #
+      # A host runner (`HostMode.install?`) is also refused while the runner the platform
+      # installs on a new workspace, its recommended version, is older than the host protocol
+      # (runner-host-mode.md §3.7): the workspace would register and take no host session.
       def launch_refusal(runner, pick_from: nil)
-        return nil unless runner.unreachable?
+        if runner.unreachable?
+          reason = runner.status_reason.presence || "its Coder integration cannot be reached."
+          return Refusal.new(reason: Reasons::UNREACHABLE, message: "Runner \"#{runner.name}\" is unreachable: #{reason}")
+        end
 
-        reason = runner.status_reason.presence || "its Coder integration cannot be reached."
-        Refusal.new(reason: Reasons::UNREACHABLE, message: "Runner \"#{runner.name}\" is unreachable: #{reason}")
+        host_protocol_refusal(runner)
       end
 
       def listed_environments(runner)
@@ -130,7 +136,7 @@ module Runners
         check_workspace!(workspaces, environment)
         script = install_script
         token = Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
-        run_install!(workspaces, environment, token, script)
+        run_install!(workspaces, environment, token, script, host_sessions: HostMode.install?(environment.runner))
       end
 
       # What follows a session (runner-coder.md §18.2, §18.3). The policy is read now, so a
@@ -288,9 +294,21 @@ module Runners
                                                       digests: digests)
       end
 
-      def run_install!(workspaces, environment, token, script)
+      def host_protocol_refusal(runner)
+        return nil unless HostMode.install?(runner)
+
+        recommended = Infrastructure::Gateway::Release.pins.recommended_version
+        return nil if HostMode.supported_by?(recommended)
+
+        Refusal.new(reason: Reasons::UNAVAILABLE,
+                    message: "Runner \"#{runner.name}\" hosts sessions on the machine, which needs aixle-runner #{HostMode::MIN_RUNNER_VERSION} " \
+                             "or later. The platform installs #{recommended || 'no runner version'}.")
+      end
+
+      def run_install!(workspaces, environment, token, script, host_sessions: false)
         name = environment.external_id
         arguments = "--token #{Shellwords.escape(token)} --name #{Shellwords.escape(name)}"
+        arguments += " --host-sessions" if host_sessions
         command = "if [ \"$(id -u)\" -eq 0 ]; then sh -s -- #{arguments}; else sudo -n sh -s -- #{arguments}; fi"
         timeout = Settings.runners.install_timeout.to_i
         result = run!(workspaces, environment, "the install", timeout: timeout, command: command, stdin_data: script, secret: token,
