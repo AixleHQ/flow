@@ -179,10 +179,14 @@ A step that failed on quota is never retried for a run without a team
 (`@quota_error_step_run_ids`, `WorkflowExecutionWorkflow`): the same account would
 fail again.
 
+A step that pins no runtime first runs again on its owner's next runtime, if one can
+start ([runtime-order.md](runtime-order.md), "Moving a stopped step"); only then is the
+run handed on.
+
 For a run with `team_id`, a step that stopped on its owner's quota or login
-(`CompleteStepActivity` reports `quota_error` or `auth_error`) goes through
-`workflow_reassign_run_owner_activity` (`ProjectTeams::Handoff`) before anything
-else:
+(`CompleteStepActivity` reports `quota_error` or `auth_error`) and was not moved to
+another runtime goes through `workflow_reassign_run_owner_activity`
+(`ProjectTeams::Handoff`) before anything else:
 
 1. pick the next member with the team's strategy, passing over the run's current
    owner and every member the run has already left (the `run_owner_reassigned`

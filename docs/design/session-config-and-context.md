@@ -115,7 +115,8 @@ A scalar value. Resolved by priority (first non-empty wins):
 ```
 1. step.required_agent_runtime     ← the step REQUIRES a specific runtime
 2. workflow_run.agent_runtime      ← user override on a manual launch
-3. the member's runtime order      ← first runtime in it that can start (from Profile), per company
+3. the member's runtime order      ← first runtime in it that can start (from Profile), per company,
+                                      leaving out the runtimes this run stopped on (quota, login)
 4. "claude_code"                   ← hardcoded fallback
 ```
 

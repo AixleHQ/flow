@@ -1,10 +1,9 @@
 # Runtime order
 
-**Status:** built 2026-12-07 (#1036) — the order and the pass-over at launch. Handing a step
-that already stopped on quota or login to the next runtime is the next phase
-([below](#next-moving-a-stopped-step-to-the-next-runtime)), not built.
-The user-facing description is on the docs portal's **Getting started** page
-("Your profile") and in the `required_agent_runtime` row of **Workflows**.
+**Status:** built 2026-12-08 (#1036) — the order, the pass-over at launch, and moving a
+step that stopped on quota or login to the next runtime. The user-facing description is
+on the docs portal's **Getting started** page ("Your profile"), in the
+`required_agent_runtime` row of **Workflows**, and on **Project teams**.
 
 A member's **runtime order** is the order their connected agents are tried in for a
 workflow step that pins no runtime. It replaces the single Default Runtime.
@@ -43,7 +42,9 @@ next one used when the first cannot start.
    can save) plus a quota hold (`quota_exhausted_until`, set by `QuotaHold` when a run
    stopped on quota). When no runtime can start, the first in order is used anyway, so
    its launch says what is wrong, as it did before there was an order.
-6. **A step that already stopped is not moved to another runtime** in this phase.
+6. **A step that stops on quota or login runs again on the next runtime** in its owner's
+   order, without spending a retry. Only a step that pins no runtime, in a run not
+   started on a chosen runtime, moves: a runtime someone chose is used alone.
 
 ## Data model
 
@@ -108,18 +109,48 @@ newer pod and the other way round. For one release:
 
 Both shims and the column go in the release after this one.
 
-## Next: moving a stopped step to the next runtime
+## Moving a stopped step
 
-What the customer also asked for: when a session fails to start or stops on quota or
-login, try the next runtime. The shape, for when it is built:
+When `CompleteStepActivity` reports `quota_error` or `auth_error`,
+`WorkflowExecutionWorkflow#recover_from_step_completion_failure` (behind the
+`next-runtime-after-stop` patch) asks `workflow_move_to_next_runtime_activity`
+(`Agents::NextRuntime.move!`) first:
 
-- in `WorkflowExecutionWorkflow#recover_from_step_completion_failure`, a step that stopped
-  on `quota_error` or `auth_error` and pins no runtime runs again on the next runtime in
-  its owner's order, behind a new Temporal patch, without spending a retry;
-- in a team run, the owner's order is walked first and the run is handed to the next
-  member after it; the handoff guard moves from "once per member" to "once per member and
-  runtime", recorded in the audit, so two failing logins cannot pass a run back and forth;
-- a step with a `preferred_model` of one runtime drops it on another;
-- the step run records the runtime it moved from and why;
-- a run started by hand pins `agent_runtime` today (the Run drawer always sends one), so
-  it never moves; offering "my order" in the drawer is part of this phase.
+1. the step pins a runtime, the run was started on a chosen runtime, or the stopped
+   session is unknown → not moved;
+2. the next runtime is the first in the owner's order, leaving out every runtime in
+   `WorkflowRun#runtimes_stopped_on` (the runtimes the current owner's sessions in this
+   run stopped on, quota or login), that is `launchable?`. None → not moved;
+3. otherwise append to the stopped step run's `error_message` which runtime stopped, why,
+   and which one it runs on now; clear the run's `failure_reason` and
+   `failed_agent_credential_id`; and the workflow runs the step again in a new step run,
+   whatever its `on_failure` says and without counting toward `max_retries`.
+
+The new step run's session gets its runtime from the same resolution as any step:
+`SessionService` and `SessionConfigResolver` pass `runtimes_stopped_on` to
+`RuntimeOrder.pick` as `except`, so it lands on the runtime the activity named. Later
+steps of the run that pin none leave those runtimes out too. A step pinned to a runtime
+the run stopped on still starts on it.
+
+A model is named for one runtime. A step whose runtime the stops changed runs on the
+new runtime's default model: its `preferred_model` and the run's requested model are
+dropped (`SessionService.workflow_step_runtime` reports the move).
+
+When the step is not moved, what came before runs unchanged: a team run goes to the
+team's next member (`ProjectTeams::Handoff`), then a quota stop fails the run and a login
+failure goes to the step's `on_failure`. A new owner starts from the top of their own
+order: `runtimes_stopped_on` counts only the current owner's sessions.
+
+The run never goes back to a runtime it stopped on, so the moves end after one per
+runtime the owner has.
+
+### Where the build departs from the proposal
+
+- The handoff guard stays "once per member". A run is handed to the next member only
+  after its owner's order has nothing left, so a member the run has left has nothing it
+  could go back to.
+- The Run drawer still sends the runtime picked in it, and a run started from it never
+  moves. "Use my order" in the drawer was proposed and not built: a runtime someone
+  chose is used alone.
+- The move is written into the stopped step run's error message, not into a new column
+  or an audit: the step run already shows the session, and so the runtime, it ran on.

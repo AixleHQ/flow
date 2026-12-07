@@ -65,8 +65,10 @@ the chat thread's status card. There is no fallback to the person who
 triggered it.
 
 **When the quota runs out in the middle of a run**, or the agent's login
-fails, the step runs again as the team's next member: that step and every step
-after it run as them, and the handover is recorded. This does not depend on the
+fails, a step that pins no runtime first runs again on the member's next agent
+in their order that can run. Only when they have none left does the step run
+again as the team's next member: that step and every step after it run as them,
+starting from the top of their own order, and the handover is recorded. This does not depend on the
 step's **On Failure** setting and does not use up its retries, so a team needs
 no retry on its costly steps to survive a quota stop. A run never goes back to
 a member it has left. When nobody is left to take it, a quota stop fails the
