@@ -2212,6 +2212,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_135957) do
     t.index ["project_id"], name: "index_task_budget_defaults_on_project_id"
     t.index ["project_id"], name: "index_task_budget_defaults_whole_task", unique: true, where: "(workflow_id IS NULL)"
     t.index ["workflow_id"], name: "index_task_budget_defaults_on_workflow_id"
+    t.check_constraint "cost_budget IS NULL OR cost_budget > 0", name: "task_budget_defaults_cost_positive"
+    t.check_constraint "runs_budget IS NULL OR runs_budget > 0", name: "task_budget_defaults_runs_positive"
+    t.check_constraint "time_budget IS NULL OR time_budget > 0", name: "task_budget_defaults_time_positive"
+    t.check_constraint "tokens_budget IS NULL OR tokens_budget > 0", name: "task_budget_defaults_tokens_positive"
   end
 
   create_table "task_budgets", force: :cascade do |t|
@@ -2235,6 +2239,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_135957) do
     t.index ["board_task_id"], name: "index_task_budgets_on_board_task_id"
     t.index ["board_task_id"], name: "index_task_budgets_whole_task", unique: true, where: "(workflow_id IS NULL)"
     t.index ["workflow_id"], name: "index_task_budgets_on_workflow_id"
+    t.check_constraint "NOT cost_unlimited OR cost_budget IS NULL", name: "task_budgets_cost_unlimited_exclusive"
+    t.check_constraint "NOT runs_unlimited OR runs_budget IS NULL", name: "task_budgets_runs_unlimited_exclusive"
+    t.check_constraint "NOT time_unlimited OR time_budget IS NULL", name: "task_budgets_time_unlimited_exclusive"
+    t.check_constraint "NOT tokens_unlimited OR tokens_budget IS NULL", name: "task_budgets_tokens_unlimited_exclusive"
+    t.check_constraint "cost_budget IS NULL OR cost_budget > 0", name: "task_budgets_cost_positive"
+    t.check_constraint "runs_budget IS NULL OR runs_budget > 0", name: "task_budgets_runs_positive"
+    t.check_constraint "time_budget IS NULL OR time_budget > 0", name: "task_budgets_time_positive"
+    t.check_constraint "tokens_budget IS NULL OR tokens_budget > 0", name: "task_budgets_tokens_positive"
   end
 
   create_table "task_comments", force: :cascade do |t|
@@ -2882,19 +2894,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_135957) do
     t.index ["public_id"], name: "index_youtrack_pairings_on_public_id", unique: true
     t.index ["user_id"], name: "index_youtrack_pairings_on_user_id"
   end
-
-  add_check_constraint "task_budget_defaults", "time_budget IS NULL OR time_budget > 0", name: "task_budget_defaults_time_positive"
-  add_check_constraint "task_budget_defaults", "cost_budget IS NULL OR cost_budget > 0", name: "task_budget_defaults_cost_positive"
-  add_check_constraint "task_budget_defaults", "tokens_budget IS NULL OR tokens_budget > 0", name: "task_budget_defaults_tokens_positive"
-  add_check_constraint "task_budget_defaults", "runs_budget IS NULL OR runs_budget > 0", name: "task_budget_defaults_runs_positive"
-  add_check_constraint "task_budgets", "NOT time_unlimited OR time_budget IS NULL", name: "task_budgets_time_unlimited_exclusive"
-  add_check_constraint "task_budgets", "time_budget IS NULL OR time_budget > 0", name: "task_budgets_time_positive"
-  add_check_constraint "task_budgets", "NOT cost_unlimited OR cost_budget IS NULL", name: "task_budgets_cost_unlimited_exclusive"
-  add_check_constraint "task_budgets", "cost_budget IS NULL OR cost_budget > 0", name: "task_budgets_cost_positive"
-  add_check_constraint "task_budgets", "NOT tokens_unlimited OR tokens_budget IS NULL", name: "task_budgets_tokens_unlimited_exclusive"
-  add_check_constraint "task_budgets", "tokens_budget IS NULL OR tokens_budget > 0", name: "task_budgets_tokens_positive"
-  add_check_constraint "task_budgets", "NOT runs_unlimited OR runs_budget IS NULL", name: "task_budgets_runs_unlimited_exclusive"
-  add_check_constraint "task_budgets", "runs_budget IS NULL OR runs_budget > 0", name: "task_budgets_runs_positive"
 
   add_foreign_key "act_as_consents", "companies", on_delete: :cascade
   add_foreign_key "act_as_consents", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_act_as_consents_project_company", on_delete: :cascade
