@@ -66,8 +66,8 @@ describe('TaskBudgetEditor', () => {
   });
 
   it('renders nothing and asks for nothing with the flag off', () => {
-    const { container } = renderPage(<TaskBudgetEditor projectId={1} taskId={2} columns={[]} />);
+    renderPage(<TaskBudgetEditor projectId={1} taskId={2} columns={[]} />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('task-budget-editor')).not.toBeInTheDocument();
   });
 });

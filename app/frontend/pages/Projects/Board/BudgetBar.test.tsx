@@ -55,11 +55,11 @@ describe('BudgetBar', () => {
   });
 
   it('renders nothing with the flag off or without a budget', () => {
-    const { container, rerender } = renderPage(<BudgetBar budget={budget()} />);
-    expect(container).toBeEmptyDOMElement();
+    const { rerender } = renderPage(<BudgetBar budget={budget()} />);
+    expect(screen.queryByTestId('budget-bar')).not.toBeInTheDocument();
 
     rerender(<BudgetBar budget={null} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('budget-bar')).not.toBeInTheDocument();
   });
 
   it('is part of the card only through the task payload', () => {

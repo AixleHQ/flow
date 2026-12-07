@@ -68,9 +68,9 @@ export function SortableColumnRow({
               {budgetOpen ? 'Hide' : 'Edit budget'}
             </Button>
           </Group>
-          <Collapse in={budgetOpen}>
+          <Collapse expanded={budgetOpen}>
             <Text size="xs" c="dimmed" my={4}>
-              Caps this workflow's runs on a task.
+              Caps the runs of this column’s workflow on a task.
               {col.budgetShared && ' Another column uses the same workflow, so they share this budget and its spend.'}
             </Text>
             <BudgetLimitFields
