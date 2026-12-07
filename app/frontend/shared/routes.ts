@@ -838,6 +838,11 @@ export function apiV1ProjectTaskStatisticsPath(project_id: ScalarType, task_id: 
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "tasks" + "/" + task_id + "/" + "statistics" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","task_id","format"]);
 }
 
+/** /api/v1/projects/:project_id/tasks/:task_id/budget(.:format) */
+export function apiV1ProjectTaskBudgetPath(project_id: ScalarType, task_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "tasks" + "/" + task_id + "/" + "budget" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","task_id","format"]);
+}
+
 /** /api/v1/projects/:project_id/tasks(.:format) */
 export function apiV1ProjectTasksPath(project_id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "tasks" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","format"]);
