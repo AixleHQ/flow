@@ -1,7 +1,8 @@
-import type { BudgetInputs } from 'shared/lib/budget';
 import type BoardColumn from 'types/generated/BoardColumn';
 import type BoardTask from 'types/generated/BoardTask';
 import type TaskDetail from 'types/generated/TaskDetail';
+
+import type { BudgetInputs } from 'shared/lib/budget';
 
 export type Column = BoardColumn;
 

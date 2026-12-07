@@ -17,8 +17,8 @@ import { admissionWaitCause, inLine } from 'shared/lib/launchStatus';
 import { truncateText } from 'shared/lib/truncateText';
 
 import { formatDuration } from './boardFormat';
-import { BudgetBar } from './BudgetBar';
 import styles from './BoardPage.module.css';
+import { BudgetBar } from './BudgetBar';
 import { ciGateSummary } from './gates';
 import { RecentRunsTooltip } from './RecentRunsTooltip';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';

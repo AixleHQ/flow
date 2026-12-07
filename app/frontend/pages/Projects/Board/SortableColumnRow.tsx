@@ -76,7 +76,9 @@ export function SortableColumnRow({
             <BudgetLimitFields
               size="xs"
               values={col.budget}
-              onChange={(measure: BudgetMeasure, value: string) => updateCol(idx, 'budget', { ...col.budget, [measure]: value })}
+              onChange={(measure: BudgetMeasure, value: string) =>
+                updateCol(idx, 'budget', { ...col.budget, [measure]: value })
+              }
             />
           </Collapse>
         </Box>

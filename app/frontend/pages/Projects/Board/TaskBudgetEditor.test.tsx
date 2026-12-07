@@ -61,7 +61,9 @@ describe('TaskBudgetEditor', () => {
     await userEvent.type(input, '30');
     await userEvent.click(screen.getByRole('button', { name: 'Save limit' }));
 
-    await waitFor(() => expect(calls).toEqual([{ workflowId: null, measure: 'time', mode: 'limit', limitValue: 1800 }]));
+    await waitFor(() =>
+      expect(calls).toEqual([{ workflowId: null, measure: 'time', mode: 'limit', limitValue: 1800 }]),
+    );
     expect(await screen.findByText('Total time: 10 min of 30 min')).toBeInTheDocument();
   });
 

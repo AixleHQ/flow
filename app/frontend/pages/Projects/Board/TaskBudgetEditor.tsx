@@ -5,7 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type TaskBudgetEntry from 'types/generated/TaskBudgetEntry';
 
 import { apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
-import { BUDGET_INPUT_LABELS, BUDGET_MEASURES, inputToLimit, limitToInput, type BudgetMeasure } from 'shared/lib/budget';
+import {
+  BUDGET_INPUT_LABELS,
+  BUDGET_MEASURES,
+  inputToLimit,
+  limitToInput,
+  type BudgetMeasure,
+} from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { apiV1ProjectTaskBudgetPath } from 'shared/routes';
 
@@ -18,7 +24,12 @@ const SOURCE_LABELS: Record<TaskBudgetEntry['source'], string> = {
   unlimited: 'No limit for this task',
 };
 
-type Change = { workflowId: number | null; measure: BudgetMeasure; mode: 'limit' | 'unlimited' | 'inherit'; limitValue?: number };
+type Change = {
+  workflowId: number | null;
+  measure: BudgetMeasure;
+  mode: 'limit' | 'unlimited' | 'inherit';
+  limitValue?: number;
+};
 
 // The task's budget entries: the project's inherited limits, overrides, "no limit for this task",
 // and limits of the task's own (docs/design/task-budgets.md §5).
@@ -44,7 +55,11 @@ export function TaskBudgetEditor({
   const workflows = useMemo(() => {
     const seen = new Map<number, string>();
     columns.forEach((c) => {
-      if (c.workflowBinding) seen.set(c.workflowBinding.workflowId, c.workflowBinding.workflowName ?? `Workflow ${c.workflowBinding.workflowId}`);
+      if (c.workflowBinding)
+        seen.set(
+          c.workflowBinding.workflowId,
+          c.workflowBinding.workflowName ?? `Workflow ${c.workflowBinding.workflowId}`,
+        );
     });
     return [...seen].map(([id, name]) => ({ value: String(id), label: name }));
   }, [columns]);

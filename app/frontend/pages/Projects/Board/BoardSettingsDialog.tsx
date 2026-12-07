@@ -5,8 +5,8 @@ import { Box, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { inputsToLimits, limitsToInputs } from 'shared/lib/budget';
 import { apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
+import { inputsToLimits, limitsToInputs } from 'shared/lib/budget';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { apiV1ProjectColumnPath, apiV1ProjectColumnsPath, reorderApiV1ProjectColumnsPath } from 'shared/routes';
 
