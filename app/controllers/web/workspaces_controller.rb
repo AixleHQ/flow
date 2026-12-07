@@ -18,7 +18,7 @@ class Web::WorkspacesController < Web::ApplicationController
   skip_before_action :enforce_onboarding
   skip_before_action :enforce_workspace
   before_action :require_self_serve_signup
-  before_action :require_no_membership
+  before_action :refuse_operator
 
   # Anyone may make us send mail to an address of their choosing here, which is
   # a spam gun if left open. Inert in test, where the cache is a null store.
@@ -59,8 +59,8 @@ class Web::WorkspacesController < Web::ApplicationController
     form = WorkspaceOnboardingForm.new(marketplace_license: marketplace_license,
                                        **answers.except(:marketplace_license_id, :acceptance))
     existing = User.find_by(email: form.email)
-    return refuse(base: "That account cannot create a workspace.") if existing&.deleted?
-    return refuse(base: "You already belong to a workspace.") if existing&.company_memberships&.exists?
+    # An account that cannot hold a session would own a workspace nobody can open.
+    return refuse(base: "That account cannot create a workspace.") if existing && !existing.authenticatable?
 
     owner = form.owner_for(existing)
     return refuse(**form.errors.to_hash(true)) unless form.save(owner, acceptance: answers[:acceptance])
@@ -70,7 +70,7 @@ class Web::WorkspacesController < Web::ApplicationController
     # it the person lands on step-up holding no credential to step up with.
     sign_in(owner, provider: IdentityProvider.deployment!("magic_link"))
     forget_marketplace_license
-    redirect_to onboarding_path, notice: "#{form.company.name} is ready"
+    open_new_workspace(form.company)
   end
 
   private
@@ -85,7 +85,14 @@ class Web::WorkspacesController < Web::ApplicationController
     return refuse(**form.errors.to_hash(true)) unless form.save(current_user, acceptance: acceptance_given(form))
 
     forget_marketplace_license
-    redirect_to onboarding_path, notice: "#{form.company.name} is ready"
+    open_new_workspace(form.company)
+  end
+
+  # Its creator may already belong to other workspaces, and onboarding opens
+  # whichever one the session last had.
+  def open_new_workspace(company)
+    session[:current_company_id] = company.id
+    redirect_to onboarding_path, notice: "#{company.name} is ready"
   end
 
   # sign_in resets the session, so this runs after it rather than before.
@@ -160,6 +167,9 @@ class Web::WorkspacesController < Web::ApplicationController
       # screen: the form could only be refused, so what the person needs is the
       # way into the workspace that exists.
       claimed_domain: claimed_domain&.to_h,
+      # Someone already working in a workspace has one to go back to, rather than
+      # only a way to sign out.
+      has_workspace: signed_in? && current_user.company_memberships.active.exists?,
       # A buyer reaching that screen has paid for a subscription that now has no
       # workspace to attach to, and the screen has to say so.
       marketplace_subscription: marketplace_license.present?,
@@ -197,6 +207,7 @@ class Web::WorkspacesController < Web::ApplicationController
   # a Marketplace buyer, who is signed out on purpose and has nothing else. Not
   # for anyone else: see Auth::ClaimedDomain.for_email.
   def claimed_domain
+    return Auth::ClaimedDomain.for_member(current_user) if signed_in? && current_user.company_memberships.exists?
     return Auth::ClaimedDomain.for(current_user) if signed_in?
     return nil if marketplace_license.nil?
 
@@ -225,12 +236,11 @@ class Web::WorkspacesController < Web::ApplicationController
     redirect_to login_path(error: "no_workspace")
   end
 
-  # Someone who already belongs somewhere has no business here, and a super admin
-  # belongs nowhere on purpose. A stranger is exactly who this is for.
-  def require_no_membership
-    return unless signed_in?
-    return if !current_user.super_admin? && !current_user.company_memberships.exists?
-
-    redirect_to root_path
+  # A super admin belongs nowhere on purpose, and an operator impersonating
+  # someone must not accept the Terms in their name. Anyone else may start a
+  # workspace for their own domain, whatever others they are already in: the
+  # domain, one workspace each, is the limit, and the form holds it.
+  def refuse_operator
+    redirect_to root_path if signed_in? && (current_user.super_admin? || impersonated?)
   end
 end

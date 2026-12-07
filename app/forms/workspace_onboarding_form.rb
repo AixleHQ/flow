@@ -36,6 +36,13 @@ class WorkspaceOnboardingForm
   validate :marketplace_license_is_free, if: -> { marketplace_license.present? }
   validate :marketplace_license_is_live, if: -> { marketplace_license.present? }
 
+  # Whether the domain of this address could still become a workspace — the
+  # same refusals the form makes about a domain, without a form to make them.
+  def self.domain_available?(email)
+    domain = email.to_s.split("@").last.to_s.strip.downcase
+    domain.present? && !PublicEmailDomains.include?(domain) && !Company.exists?(email_domain: domain)
+  end
+
   # The refusal reads as a sentence about the documents, not about a field.
   def self.human_attribute_name(attribute, options = {})
     attribute.to_s == "accept_terms" ? "The Terms of Service and Terms of Use" : super
