@@ -108,8 +108,32 @@
     return g && svg.contains(g) ? g.id : null;
   }
 
+  // A press inside an unfilled SVG shape (a node drawn as a stroked box) lands on the <svg>
+  // or a wrapping <g>, not on the node: take the smallest marked node whose box holds it.
+  function pick(el, x, y) {
+    if (!el.closest("svg")) return el;
+    let best = el;
+    let area = Infinity;
+    el.querySelectorAll("[data-flow-id], g[id]").forEach((c) => {
+      const r = c.getBoundingClientRect();
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
+      if (r.width * r.height < area) {
+        best = c;
+        area = r.width * r.height;
+      }
+    });
+    return best;
+  }
+
   function elementText(el) {
-    const text = el.innerText !== undefined ? el.innerText : el.textContent;
+    // SVG has no innerText, and its textContent runs the lines of a label together.
+    const svgText = () => {
+      const parts = [];
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) parts.push(walk.currentNode.nodeValue);
+      return parts.join(" ");
+    };
+    const text = el.innerText !== undefined ? el.innerText : svgText();
     return norm(text || el.getAttribute("alt") || el.getAttribute("aria-label") || el.getAttribute("title") || "");
   }
 
@@ -330,7 +354,7 @@
       ui.outline.hidden = true;
       return;
     }
-    const target = e.target;
+    const target = pick(e.target, e.clientX, e.clientY);
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       const r = target.getBoundingClientRect();
@@ -376,7 +400,7 @@
       closeBox();
       return;
     }
-    openBox(elementAnchor(e.target), e.clientX, e.clientY);
+    openBox(elementAnchor(pick(e.target, e.clientX, e.clientY)), e.clientX, e.clientY);
   }
 
   function onKey(e) {
