@@ -1,6 +1,6 @@
 # Runtime order
 
-**Status:** built, 2026-12-07 — the order and the pass-over at launch. Handing a step
+**Status:** built 2026-12-07 (#1036) — the order and the pass-over at launch. Handing a step
 that already stopped on quota or login to the next runtime is the next phase
 ([below](#next-moving-a-stopped-step-to-the-next-runtime)), not built.
 The user-facing description is on the docs portal's **Getting started** page
