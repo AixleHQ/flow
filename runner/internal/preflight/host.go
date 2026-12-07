@@ -95,4 +95,3 @@ func (h HostEnv) run() (HostReport, []error) {
 	}
 	return report, failures
 }
-

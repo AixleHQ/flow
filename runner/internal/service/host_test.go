@@ -116,8 +116,12 @@ func TestHostInstallMakesTheAgentAndItsDirectories(t *testing.T) {
 func TestHostInstallKeepsAnExistingAgentAndRunsAgain(t *testing.T) {
 	m, rec, _ := hostManager(t)
 	m.Accounts = hostmode.Accounts{
-		LookupUser:  func(string) (*user.User, error) { return &user.User{Username: "aixle-agent", Uid: "1001", Gid: "1001"}, nil },
-		LookupUID:   func(string) (*user.User, error) { return &user.User{Username: "aixle-agent", Uid: "1001", Gid: "1001"}, nil },
+		LookupUser: func(string) (*user.User, error) {
+			return &user.User{Username: "aixle-agent", Uid: "1001", Gid: "1001"}, nil
+		},
+		LookupUID: func(string) (*user.User, error) {
+			return &user.User{Username: "aixle-agent", Uid: "1001", Gid: "1001"}, nil
+		},
 		LookupGroup: func(string) (*user.Group, error) { return &user.Group{Name: "aixle-agent", Gid: "1001"}, nil },
 	}
 	for i := 0; i < 2; i++ {
