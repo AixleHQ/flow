@@ -162,6 +162,28 @@ module Api
             assert response.parsed_body["budgetShared"]
           end
 
+          test "a nested or array budget value is refused and keeps the default" do
+            workflow = create(:workflow, scope: @project)
+            bind(@col1, workflow)
+            create(:task_budget_default, project: @project, workflow: workflow, time_budget: 600)
+
+            [ { time: { a: 1 }, cost: nil, tokens: nil, runs: nil }, { time: [ 5 ], cost: nil, tokens: nil, runs: nil } ].each do |budget|
+              patch :update, as: :json, params: { project_id: @project.id, id: @col1.id, board_column: { budget: budget } }
+
+              assert_response :unprocessable_entity
+              assert_equal 600, @project.task_budget_defaults.find_by!(workflow_id: workflow.id).time_budget
+            end
+          end
+
+          test "a budget that is not an object is refused" do
+            workflow = create(:workflow, scope: @project)
+            bind(@col1, workflow)
+
+            patch :update, as: :json, params: { project_id: @project.id, id: @col1.id, board_column: { budget: [ 5 ] } }
+
+            assert_response :unprocessable_entity
+          end
+
           test "a column without a workflow has no budget and refuses one" do
             patch :update, as: :json, params: { project_id: @project.id, id: @col1.id,
                                                 board_column: { budget: { time: 60, cost: nil, tokens: nil, runs: nil } } }

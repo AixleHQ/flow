@@ -46,4 +46,22 @@ class TaskBudgets::OverridesTest < ActiveSupport::TestCase
 
     assert_equal 0, @task.task_budgets.count
   end
+
+  test "takes the task's advisory lock before it writes the first row" do
+    statements = []
+    subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| statements << payload[:sql] }
+    apply(measure: "cost", mode: "limit", limit_value: 500)
+    ActiveSupport::Notifications.unsubscribe(subscriber)
+
+    lock = statements.index { |sql| sql.include?("pg_advisory_xact_lock") }
+    insert = statements.index { |sql| sql.include?('INSERT INTO "task_budgets"') }
+    assert lock, "no advisory lock was taken"
+    assert_operator lock, :<, insert
+  end
+
+  test "asks for a refresh of the task after the change" do
+    @task.expects(:touch)
+
+    apply(measure: "cost", mode: "limit", limit_value: 500)
+  end
 end

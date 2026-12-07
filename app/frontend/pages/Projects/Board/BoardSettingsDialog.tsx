@@ -6,7 +6,7 @@ import { IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
-import { inputsToLimits, limitsToInputs } from 'shared/lib/budget';
+import { budgetInputErrors, inputsToLimits, limitsToInputs } from 'shared/lib/budget';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { apiV1ProjectColumnPath, apiV1ProjectColumnsPath, reorderApiV1ProjectColumnsPath } from 'shared/routes';
 
@@ -40,6 +40,7 @@ export function BoardSettingsDialog({
 }) {
   const [cols, setCols] = useState<ColState[]>([]);
   const [saving, setSaving] = useState(false);
+  const [saveTried, setSaveTried] = useState(false);
   const [deletedIds, setDeletedIds] = useState<number[]>([]);
 
   const savedCols = useMemo(() => initialColumns.map(toColState), [initialColumns]);
@@ -112,6 +113,11 @@ export function BoardSettingsDialog({
   }, []);
 
   const handleSave = async () => {
+    // An invalid limit stops the save: it would otherwise be sent as no limit or another value.
+    if (cols.some((col) => Object.keys(budgetInputErrors(col.budget)).length > 0)) {
+      setSaveTried(true);
+      return;
+    }
     setSaving(true);
 
     for (const id of deletedIds) {
@@ -192,6 +198,7 @@ export function BoardSettingsDialog({
                   idx={idx}
                   updateCol={updateCol}
                   removeColumn={removeColumn}
+                  submitted={saveTried}
                 />
               ))}
             </Stack>

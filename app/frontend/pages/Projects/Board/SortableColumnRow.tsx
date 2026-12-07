@@ -4,7 +4,7 @@ import { ActionIcon, Box, Button, Collapse, Group, Paper, Text, TextInput } from
 import { IconGripVertical, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 
-import { summarizeInputs, type BudgetMeasure } from 'shared/lib/budget';
+import { budgetInputErrors, summarizeInputs, type BudgetMeasure } from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { BudgetLimitFields } from 'shared/ui/BudgetLimitFields';
 
@@ -15,11 +15,13 @@ export function SortableColumnRow({
   idx,
   updateCol,
   removeColumn,
+  submitted = false,
 }: {
   col: ColState;
   idx: number;
   updateCol: (idx: number, field: keyof ColState, value: ColState[keyof ColState]) => void;
   removeColumn: (idx: number) => void;
+  submitted?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: col.id ? `col-${col.id}` : `col-new-${idx}`,
@@ -68,7 +70,7 @@ export function SortableColumnRow({
               {budgetOpen ? 'Hide' : 'Edit budget'}
             </Button>
           </Group>
-          <Collapse expanded={budgetOpen}>
+          <Collapse expanded={budgetOpen || (submitted && Object.keys(budgetInputErrors(col.budget)).length > 0)}>
             <Text size="xs" c="dimmed" my={4}>
               Caps the runs of this column’s workflow on a task.
               {col.budgetShared && ' Another column uses the same workflow, so they share this budget and its spend.'}
@@ -76,6 +78,7 @@ export function SortableColumnRow({
             <BudgetLimitFields
               size="xs"
               values={col.budget}
+              submitted={submitted}
               onChange={(measure: BudgetMeasure, value: string) =>
                 updateCol(idx, 'budget', { ...col.budget, [measure]: value })
               }
