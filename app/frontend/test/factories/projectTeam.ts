@@ -18,6 +18,7 @@ export const buildProjectTeam = (overrides: Partial<ProjectTeam> = {}): ProjectT
   strategy: 'priority',
   members: [buildTeamMember()],
   nextMemberId: null,
+  nextRuntime: null,
   triggers: [],
   triggerCount: 0,
   taskCount: 0,

@@ -164,8 +164,8 @@ class SessionService
       prompt = instructions.presence || "Execute step: #{step.name}"
       runtime = step.required_agent_runtime.presence ||
                 workflow_run.agent_runtime.presence ||
-                run_membership(workflow_run)&.default_agent_runtime.presence ||
-                run_credentials(workflow_run).order(created_at: :desc).first&.agent_type ||
+                Agents::RuntimeOrder.runtime_for(user_id: workflow_run.user_id,
+                                                 company_id: workflow_run.project&.company_id) ||
                 "claude_code"
 
       credential = preflight_agent_credential!(workflow_run.user, workflow_run.project&.company, runtime)
@@ -248,20 +248,6 @@ class SessionService
       SessionAdmissionService.drain!
       admission = session.session_admission.reload
       SessionLaunchRelay.dispatch(admission) if admission.admitted_at && admission.launch_state == "pending"
-    end
-
-    # Workflow runs are project-bound, so the run's project names the company
-    # whose credential (and whose bill) this step must use.
-    def run_membership(workflow_run)
-      CompanyMembership.find_by(user_id: workflow_run.user_id,
-                                company_id: workflow_run.project&.company_id)
-    end
-
-    def run_credentials(workflow_run)
-      company_id = workflow_run.project&.company_id
-      return AgentCredential.none if company_id.blank?
-
-      AgentCredential.where(user_id: workflow_run.user_id, company_id: company_id)
     end
 
     # Raises Oauth::PreflightError (rescued by the API controller) when any selected

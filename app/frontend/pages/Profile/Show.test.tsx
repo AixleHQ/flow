@@ -61,6 +61,8 @@ const buildCredential = (overrides: Partial<AgentCredential> = {}): AgentCredent
   connectionStatus: 'active',
   refreshError: null,
   reauthRequired: false,
+  launchable: true,
+  quotaExhaustedUntil: null,
   createdAt: '2026-01-02T00:00:00Z',
   updatedAt: '2026-01-02T00:00:00Z',
   ...overrides,
@@ -383,14 +385,12 @@ describe('Profile/Show', () => {
     expect(screen.getByText("Anthropic's AI coding assistant with deep reasoning capabilities")).toBeInTheDocument();
   });
 
-  it('shows the Default Runtime selector and Default Models rows when credentials exist', () => {
+  it('shows the Default Models rows when credentials exist', () => {
     const credential = buildCredential({ id: 100, agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    // The Agent Defaults card holds both the runtime selector and the model rows.
     expect(screen.getByRole('heading', { name: 'Agent Defaults' })).toBeInTheDocument();
-    expect(screen.getByText('Default Runtime')).toBeInTheDocument();
     expect(
       screen.queryByText(
         'No agent credentials configured. Authenticate an agent under Agent Runtimes to run workflows.',
@@ -401,6 +401,58 @@ describe('Profile/Show', () => {
     expect(screen.getByText('Default Models')).toBeInTheDocument();
     // The per-credential model row shows the agent's display name (in addition to the runtime card).
     expect(screen.getAllByText('Claude Code').length).toBeGreaterThan(1);
+  });
+
+  it('lists connected agents first, in the order steps try them, and says which one starts the next step', () => {
+    const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
+    const claude = buildCredential({ id: 100, agentType: 'claude_code' });
+    const profile = buildProfile({
+      configuredAgents: ['cursor_cli', 'claude_code'],
+      agentCredentials: [cursor, claude],
+      defaultAgentRuntime: 'cursor_cli',
+    });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    const upButtons = screen.getAllByRole('button', { name: /^Move .* up$/ });
+    expect(upButtons.map((b) => b.getAttribute('aria-label'))).toEqual(['Move Cursor CLI up', 'Move Claude Code up']);
+    expect(upButtons[0]).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move Claude Code down' })).toBeDisabled();
+    expect(screen.getAllByText('Starts your next step that pins no runtime')).toHaveLength(1);
+    expect(screen.getByText('Not connected')).toBeInTheDocument();
+  });
+
+  it('says why an agent is passed over: a quota hold or a login that has to be renewed', () => {
+    const claude = buildCredential({ id: 100, agentType: 'claude_code', quotaExhaustedUntil: '2026-12-07T14:00:00Z' });
+    const codex = buildCredential({ id: 300, agentType: 'codex', launchable: false });
+    const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
+    const profile = buildProfile({
+      configuredAgents: ['claude_code', 'codex', 'cursor_cli'],
+      agentCredentials: [claude, codex, cursor],
+      defaultAgentRuntime: 'cursor_cli',
+    });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    expect(screen.getByText(/^Passed over until .*: quota used up$/)).toBeInTheDocument();
+    expect(screen.getByText('Passed over: sign in again to use it')).toBeInTheDocument();
+  });
+
+  it('moves an agent up the order and saves the whole order', async () => {
+    const claude = buildCredential({ id: 100, agentType: 'claude_code' });
+    const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
+    const profile = buildProfile({
+      configuredAgents: ['claude_code', 'cursor_cli'],
+      agentCredentials: [claude, cursor],
+      defaultAgentRuntime: 'claude_code',
+    });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Move Cursor CLI up' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/profile',
+      { profile: { runtimeOrder: ['cursor_cli', 'claude_code'] } },
+      expect.objectContaining({ preserveScroll: true }),
+    );
   });
 
   it('hides the Default Models card when there are no credentials', () => {
@@ -564,29 +616,6 @@ describe('Profile/Show', () => {
 
     expect(screen.getByText('Name must be less than 100 characters')).toBeInTheDocument();
     expect(form.patch).not.toHaveBeenCalled();
-  });
-
-  it('patches the default agent runtime when a different credential is selected', async () => {
-    const claude = buildCredential({ id: 100, agentType: 'claude_code' });
-    const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
-    const profile = buildProfile({
-      configuredAgents: ['claude_code', 'cursor_cli'],
-      agentCredentials: [claude, cursor],
-      defaultAgentCredentialId: 100,
-    });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    // Scope to the Default Runtime field (two+ credentials keep the Select enabled) and pick the other agent.
-    const runtimeField = screen.getByText('Default Runtime').closest('div') as HTMLElement;
-    const select = within(runtimeField).getByRole('combobox');
-    await userEvent.click(select);
-    await userEvent.click(await screen.findByRole('option', { name: 'Cursor CLI' }));
-
-    expect(router.patch).toHaveBeenCalledWith(
-      '/profile',
-      { profile: { defaultAgentCredentialId: 200 } },
-      expect.objectContaining({ preserveScroll: true }),
-    );
   });
 
   it('puts the chosen default model for a credential when a model is selected', async () => {

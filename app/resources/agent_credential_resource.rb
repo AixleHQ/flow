@@ -68,6 +68,18 @@ class AgentCredentialResource < ApplicationResource
     MIN_EXPIRING_WINDOW
   end
 
+  # Whether a step that pins no runtime could start on this login now; one that
+  # cannot is passed over for the next runtime in the member's order.
+  typelize :boolean
+  attribute :launchable do |credential|
+    credential.launchable?
+  end
+
+  typelize "string | null"
+  attribute :quota_exhausted_until do |credential|
+    credential.quota_exhausted_until&.iso8601 if credential.quota_exhausted?
+  end
+
   # Why the platform gave up, in the vendor's own words (truncated to 500 chars when it
   # was recorded). Shown next to an `error` badge — "reconnect" without a reason is what
   # sends a user to support.

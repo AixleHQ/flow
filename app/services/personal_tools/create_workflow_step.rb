@@ -13,7 +13,7 @@ module PersonalTools
       param :instructions, type: :string, description: "Task-specific instructions (markdown)."
       param :agent_id, type: :integer, description: "Agent id to run this step."
       runtime = param :required_agent_runtime, type: :string,
-                      description: "Runtime required for this step. Omit or pass null to use normal runtime resolution.",
+                      description: "Runtime required for this step. Omit or pass null to run on the first runtime in the run owner's order that can start.",
                       enum: Step::SUPPORTED_AGENT_RUNTIMES + [ nil ]
       runtime["type"] = %w[string null]
       model = param :preferred_model, type: :string,

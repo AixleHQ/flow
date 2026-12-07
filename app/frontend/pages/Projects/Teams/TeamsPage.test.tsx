@@ -73,6 +73,13 @@ describe('Projects/Teams/TeamsPage', () => {
     expect(within(card).getByText('Nightly planning · 2 cards')).toBeInTheDocument();
   });
 
+  it("names the agent the next run starts on: the first in that member's order that can run", () => {
+    renderTeams({ teams: [buildProjectTeam({ ...planner, nextRuntime: 'cursor_cli' })] });
+
+    const card = screen.getByRole('region', { name: 'Planner' });
+    expect(within(card).getByText('Next · Cursor CLI')).toBeInTheDocument();
+  });
+
   it('says why a member cannot take a run when their status is hovered', async () => {
     renderTeams();
 

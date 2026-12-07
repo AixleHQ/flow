@@ -105,9 +105,10 @@ A member is a candidate when all of these hold:
    the next rule replaces;
 2. the member holds a credential for **every runtime the run will need**: each
    step's `required_agent_runtime`, plus the run's `agent_runtime` if one was
-   requested. Steps with no pinned runtime resolve from the member's own default
-   (`SessionService.build_for_workflow_step`), so they need no more
-   than one credential of any kind;
+   requested. Steps with no pinned runtime resolve from the member's own runtime
+   order (`SessionService.build_for_workflow_step`, since 2026-12-07 the first runtime
+   in that order that can start, see [runtime-order.md](runtime-order.md)), so they
+   need no more than one credential of any kind;
 3. each of those credentials is a working login: `active` (not condemned by the
    refresh sweep) and not `unrecoverably_expired?` — the test
    `SessionService#preflight_agent_credential!` applies at launch. A member who
