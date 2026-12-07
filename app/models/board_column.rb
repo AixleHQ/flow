@@ -28,6 +28,24 @@ class BoardColumn < ApplicationRecord
   after_destroy :detach_preset
   after_commit :touch_board
 
+  # The default budget of the workflow bound to this column, or nil. A column has no
+  # budget of its own (docs/design/task-budgets.md §3.2).
+  def budget_default
+    workflow_id = column_workflow_binding&.workflow_id
+    return unless workflow_id
+
+    board.project.task_budget_defaults.find_by(workflow_id: workflow_id)
+  end
+
+  # Another column of the board is bound to the same workflow, so they share one budget.
+  def budget_shared?
+    workflow_id = column_workflow_binding&.workflow_id
+    return false unless workflow_id
+
+    board.board_columns.joins(:column_workflow_binding)
+         .where(column_workflow_bindings: { workflow_id: workflow_id }).where.not(id: id).exists?
+  end
+
   def self.ransackable_attributes(_auth_object = nil)
     %w[name position purpose created_at updated_at]
   end

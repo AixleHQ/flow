@@ -84,6 +84,7 @@ class WorkflowRun < ApplicationRecord
 
   broadcasts_to ->(run) { run }, on: :update
   after_commit :broadcast_run_list_update, on: :update
+  after_commit :record_budget_spend_later, on: :update, if: -> { saved_change_to_state? && ended? }
 
   # Transactional outbox for run dispatch, mirroring TriggerEvent's. `state` is
   # the run's own lifecycle; `relay_state` answers a different question — was the
@@ -143,6 +144,33 @@ class WorkflowRun < ApplicationRecord
   EXECUTION_SECONDS_SQL = "EXTRACT(EPOCH FROM (workflow_runs.completed_at - workflow_runs.execution_started_at))::bigint"
 
   scope :timed, -> { where.not(execution_started_at: nil).where.not(completed_at: nil) }
+  scope :ended, -> { where(state: %w[completed failed cancelled]) }
+
+  # The sums a task budget counts, one row per workflow of the task: workflow_id,
+  # runs, seconds, cost_cents and tokens (docs/design/task-budgets.md §3.1). Cost and
+  # tokens are the usage of the run's step sessions, each counted once.
+  #
+  # The stored spend that the card shows: runs that have ended only.
+  scope :budget_spend_by_workflow, ->(task) { budget_spend_rows(ended.where(board_task_id: task.id), "workflow_runs.completed_at") }
+  # What the launch check counts: every run of the task. A run that has not ended
+  # counts its time up to now and the usage so far.
+  scope :budget_spend_by_workflow_live, ->(task) {
+    budget_spend_rows(where(board_task_id: task.id), "COALESCE(workflow_runs.completed_at, NOW())")
+  }
+
+  def self.budget_spend_rows(runs, ended_at_sql)
+    session_ids = "SELECT step_runs.terminal_session_id FROM step_runs WHERE step_runs.workflow_run_id = workflow_runs.id"
+    runs.group("workflow_runs.workflow_id").select(
+      "workflow_runs.workflow_id",
+      "COUNT(*)::bigint AS runs",
+      "COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM (#{ended_at_sql} - workflow_runs.execution_started_at)))), 0)::bigint AS seconds",
+      "COALESCE(SUM((SELECT COALESCE(SUM(usage_statistics.cost_cents), 0) FROM usage_statistics " \
+      "WHERE usage_statistics.terminal_session_id IN (#{session_ids}))), 0)::bigint AS cost_cents",
+      "COALESCE(SUM((SELECT #{UsageStatistic::TOTAL_TOKENS_SUM_SQL} FROM usage_statistics " \
+      "WHERE usage_statistics.terminal_session_id IN (#{session_ids}))), 0)::bigint AS tokens"
+    ).reorder(nil)
+  end
+
   scope :for_project_in_period, ->(project, range) { where(project: project, created_at: range) }
   scope :for_user_in_project, ->(project, user, range) { where(project: project, user: user, created_at: range) }
   scope :for_user_in_period, ->(user, range) { where(user: user, created_at: range) }
@@ -220,6 +248,14 @@ class WorkflowRun < ApplicationRecord
   # Completed, failed or cancelled.
   def ended?
     completed? || failed? || cancelled?
+  end
+
+  # Recomputes the task's stored budget spend once the surrounding transaction has
+  # committed. Idempotent, so a repeat is harmless.
+  def record_budget_spend_later
+    return unless board_task_id
+
+    TaskBudgets::RecordSpendJob.perform_later(board_task_id, workflow_id)
   end
 
   def can_run_non_interactive?

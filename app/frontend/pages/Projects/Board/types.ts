@@ -1,3 +1,4 @@
+import type { BudgetInputs } from 'shared/lib/budget';
 import type BoardColumn from 'types/generated/BoardColumn';
 import type BoardTask from 'types/generated/BoardTask';
 import type TaskDetail from 'types/generated/TaskDetail';
@@ -29,6 +30,8 @@ export interface ColState {
   triggerMode: string;
   bindingId: number | null;
   bindingChanged: boolean;
+  budget: BudgetInputs;
+  budgetShared: boolean;
 }
 
 // Categorical, so these read from the chart ramp rather than Material hexes;

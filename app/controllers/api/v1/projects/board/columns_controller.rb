@@ -24,8 +24,13 @@ module Api
 
           def update
             column = current_board.board_columns.find(params[:id])
-            column.update!(column_params)
+            ActiveRecord::Base.transaction do
+              column.update!(column_params)
+              apply_budget(column) if params[:board_column].key?(:budget)
+            end
             render json: BoardColumnResource.new(column).to_h
+          rescue TaskBudgets::Invalid => e
+            render json: { errors: [ e.message ] }, status: :unprocessable_entity
           end
 
           def destroy
@@ -53,6 +58,15 @@ module Api
           end
 
           private
+
+          # The column's budget field edits the default budget of its workflow.
+          def apply_budget(column)
+            workflow = column.column_workflow_binding&.workflow
+            limits = params.require(:board_column).require(:budget).permit(*TaskBudgets::MEASURES).to_h
+            raise TaskBudgets::Invalid, "A budget needs a workflow bound to the column" if workflow.nil? && limits.values.any?
+
+            TaskBudgets::Defaults.replace!(project: current_project, workflow: workflow, limits: limits) if workflow
+          end
 
           def column_params
             params.require(:board_column).permit(:name, :purpose)

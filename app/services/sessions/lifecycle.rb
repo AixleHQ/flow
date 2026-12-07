@@ -342,6 +342,9 @@ module Sessions
       if notify && ENDING_EVENTS.include?(event)
         ActiveRecord.after_all_transactions_commit { notify_run(session) }
       end
+      if ENDING_EVENTS.include?(event) && session.workflow_step?
+        ActiveRecord.after_all_transactions_commit { session.step_run&.workflow_run&.record_budget_spend_later }
+      end
       if was_ready && session.on_runner?
         ActiveRecord.after_all_transactions_commit { Runners::Interface.session_ended(session.id) }
       end

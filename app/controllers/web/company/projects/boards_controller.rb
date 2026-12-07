@@ -20,7 +20,7 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
   # Which runs are waiting on a slot is one query for the whole page; asking it
   # per card would put a join behind every ticket on the board.
   def serialize_board_tasks(tasks)
-    tasks = tasks.to_a
+    tasks = TaskBudgets::Status.preload(tasks.to_a)
     recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
     waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
     run_waits = SessionAdmissionForecast.waits_by_run(current_project.company_id, waiting.to_a)

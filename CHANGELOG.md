@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on a task. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
+
 ### Fixed
 - **Companies & projects**: in a company with no worker limit, the **Workers** page no longer says that an empty **Max at once** means all of the company's workers. It shows the number such a project runs at most (4 unless the deployment changes it), and greys out **Priority** and **Guaranteed workers**, which decide nothing without a limit, saying why. A project's settings show the same number and the same note.
 

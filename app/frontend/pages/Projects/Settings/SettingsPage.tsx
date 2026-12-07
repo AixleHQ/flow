@@ -34,9 +34,12 @@ import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useState } from 'react';
 import { z } from 'zod';
 
+import { inputsToLimits, limitsToInputs, type BudgetLimits } from 'shared/lib/budget';
+import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
+import { BudgetLimitFields } from 'shared/ui/BudgetLimitFields';
 
 import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
@@ -137,6 +140,7 @@ interface Concurrency {
 interface Props {
   project: ProjectSettings;
   concurrency: Concurrency;
+  taskBudgets?: BudgetLimits;
   ownership?: Ownership;
 }
 
@@ -153,8 +157,10 @@ const SettingsPage = () => {
   const {
     project,
     concurrency,
+    taskBudgets,
     ownership = NO_OWNERSHIP_TRANSFER,
   } = usePage<{ props: Props }>().props as unknown as Props;
+  const budgetsEnabled = useFeatureFlag('taskBudgets');
   const pageErrors = (usePage().props as unknown as { errors?: Record<string, string> }).errors;
 
   const form = useForm({
@@ -163,6 +169,7 @@ const SettingsPage = () => {
       description: project.description || '',
       preferredArtifactsLanguage: project.preferredArtifactsLanguage || 'en',
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
+      taskBudgets: limitsToInputs(taskBudgets),
     },
     validate: zodResolver(schema),
   });
@@ -184,6 +191,7 @@ const SettingsPage = () => {
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
           ...(concurrency.canManage && !concurrency.split ? { concurrency: values.concurrency.trim() } : {}),
+          ...(budgetsEnabled ? { taskBudgets: inputsToLimits(values.taskBudgets) } : {}),
         } as Record<string, FormDataConvertible>,
         {
           preserveScroll: true,
@@ -392,6 +400,28 @@ const SettingsPage = () => {
                           </Text>
                         )}
                       </Box>
+                    )}
+                  </Box>
+                )}
+
+                {budgetsEnabled && (
+                  <Box>
+                    <Text size="sm" fw={500} mb={4}>
+                      Default task budget
+                    </Text>
+                    <Text size="xs" c="dimmed" mb="xs">
+                      Caps what one task may spend across all its runs. Once a limit is used up, no new run of the task
+                      starts. Every task of the project inherits it and counts its whole history, so a limit added now
+                      can stop old tasks at their next run.
+                    </Text>
+                    <BudgetLimitFields
+                      values={form.values.taskBudgets}
+                      onChange={(measure, value) => form.setFieldValue(`taskBudgets.${measure}`, value)}
+                    />
+                    {pageErrors?.taskBudgets && (
+                      <Text size="xs" c="red" mt={4}>
+                        {pageErrors.taskBudgets}
+                      </Text>
                     )}
                   </Box>
                 )}

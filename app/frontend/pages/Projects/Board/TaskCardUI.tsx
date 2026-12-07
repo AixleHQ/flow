@@ -17,6 +17,7 @@ import { admissionWaitCause, inLine } from 'shared/lib/launchStatus';
 import { truncateText } from 'shared/lib/truncateText';
 
 import { formatDuration } from './boardFormat';
+import { BudgetBar } from './BudgetBar';
 import styles from './BoardPage.module.css';
 import { ciGateSummary } from './gates';
 import { RecentRunsTooltip } from './RecentRunsTooltip';
@@ -254,6 +255,8 @@ export function TaskCardUI({
           )}
         </RecentRunsTooltip>
       )}
+
+      <BudgetBar budget={task.budget} />
 
       {/* CI chip — the card's own answer to "what is CI doing?", kept separate from the workflow
           chip above because a green run and a red CI are entirely compatible states. */}

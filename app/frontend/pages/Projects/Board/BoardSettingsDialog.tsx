@@ -5,6 +5,7 @@ import { Box, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { inputsToLimits, limitsToInputs } from 'shared/lib/budget';
 import { apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { apiV1ProjectColumnPath, apiV1ProjectColumnsPath, reorderApiV1ProjectColumnsPath } from 'shared/routes';
@@ -22,6 +23,8 @@ const toColState = (c: Column): ColState => ({
   triggerMode: c.workflowBinding?.triggerMode ?? 'auto',
   bindingId: c.workflowBinding?.id ?? null,
   bindingChanged: false,
+  budget: limitsToInputs(c.budget),
+  budgetShared: c.budgetShared,
 });
 
 export function BoardSettingsDialog({
@@ -66,6 +69,8 @@ export function BoardSettingsDialog({
         triggerMode: 'auto',
         bindingId: null,
         bindingChanged: false,
+        budget: limitsToInputs(null),
+        budgetShared: false,
       },
     ]);
 
@@ -75,7 +80,7 @@ export function BoardSettingsDialog({
     setCols((prev) => prev.filter((_, i) => i !== idx));
   };
 
-  const updateCol = (idx: number, field: keyof ColState, value: string | number | null) => {
+  const updateCol = (idx: number, field: keyof ColState, value: ColState[keyof ColState]) => {
     setCols((prev) =>
       prev.map((c, i) => {
         if (i !== idx) return c;
@@ -119,11 +124,18 @@ export function BoardSettingsDialog({
       const col = cols[i];
       if (col.id) {
         const orig = initialColumns.find((c) => c.id === col.id);
-        if (orig && (orig.name !== col.name || (orig.purpose ?? '') !== col.purpose)) {
+        const budgetChanged = !!orig && JSON.stringify(limitsToInputs(orig.budget)) !== JSON.stringify(col.budget);
+        if (orig && (orig.name !== col.name || (orig.purpose ?? '') !== col.purpose || budgetChanged)) {
           await apiMutate(apiV1ProjectColumnPath(projectId, col.id), {
             method: 'PATCH',
             headers: jsonHeaders,
-            body: JSON.stringify({ boardColumn: { name: col.name, purpose: col.purpose || null } }),
+            body: JSON.stringify({
+              boardColumn: {
+                name: col.name,
+                purpose: col.purpose || null,
+                ...(budgetChanged ? { budget: inputsToLimits(col.budget) } : {}),
+              },
+            }),
           });
         }
       } else if (col.name.trim()) {

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_102512) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_135957) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2199,6 +2199,44 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_102512) do
     t.index ["shared_in_session_id"], name: "index_task_assets_on_shared_in_session_id", where: "(shared_in_session_id IS NOT NULL)"
   end
 
+  create_table "task_budget_defaults", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "project_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "workflow_id"
+    t.bigint "cost_budget"
+    t.bigint "runs_budget"
+    t.bigint "time_budget"
+    t.bigint "tokens_budget"
+    t.index ["project_id", "workflow_id"], name: "index_task_budget_defaults_per_workflow", unique: true, where: "(workflow_id IS NOT NULL)"
+    t.index ["project_id"], name: "index_task_budget_defaults_on_project_id"
+    t.index ["project_id"], name: "index_task_budget_defaults_whole_task", unique: true, where: "(workflow_id IS NULL)"
+    t.index ["workflow_id"], name: "index_task_budget_defaults_on_workflow_id"
+  end
+
+  create_table "task_budgets", force: :cascade do |t|
+    t.bigint "board_task_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "workflow_id"
+    t.bigint "cost_budget"
+    t.bigint "runs_budget"
+    t.bigint "time_budget"
+    t.bigint "tokens_budget"
+    t.bigint "cost_spend", default: 0, null: false
+    t.bigint "runs_spend", default: 0, null: false
+    t.bigint "time_spend", default: 0, null: false
+    t.bigint "tokens_spend", default: 0, null: false
+    t.boolean "cost_unlimited", default: false, null: false
+    t.boolean "runs_unlimited", default: false, null: false
+    t.boolean "time_unlimited", default: false, null: false
+    t.boolean "tokens_unlimited", default: false, null: false
+    t.index ["board_task_id", "workflow_id"], name: "index_task_budgets_per_workflow", unique: true, where: "(workflow_id IS NOT NULL)"
+    t.index ["board_task_id"], name: "index_task_budgets_on_board_task_id"
+    t.index ["board_task_id"], name: "index_task_budgets_whole_task", unique: true, where: "(workflow_id IS NULL)"
+    t.index ["workflow_id"], name: "index_task_budgets_on_workflow_id"
+  end
+
   create_table "task_comments", force: :cascade do |t|
     t.bigint "author_id"
     t.string "author_type", default: "human", null: false
@@ -2845,6 +2883,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_102512) do
     t.index ["user_id"], name: "index_youtrack_pairings_on_user_id"
   end
 
+  add_check_constraint "task_budget_defaults", "time_budget IS NULL OR time_budget > 0", name: "task_budget_defaults_time_positive"
+  add_check_constraint "task_budget_defaults", "cost_budget IS NULL OR cost_budget > 0", name: "task_budget_defaults_cost_positive"
+  add_check_constraint "task_budget_defaults", "tokens_budget IS NULL OR tokens_budget > 0", name: "task_budget_defaults_tokens_positive"
+  add_check_constraint "task_budget_defaults", "runs_budget IS NULL OR runs_budget > 0", name: "task_budget_defaults_runs_positive"
+  add_check_constraint "task_budgets", "NOT time_unlimited OR time_budget IS NULL", name: "task_budgets_time_unlimited_exclusive"
+  add_check_constraint "task_budgets", "time_budget IS NULL OR time_budget > 0", name: "task_budgets_time_positive"
+  add_check_constraint "task_budgets", "NOT cost_unlimited OR cost_budget IS NULL", name: "task_budgets_cost_unlimited_exclusive"
+  add_check_constraint "task_budgets", "cost_budget IS NULL OR cost_budget > 0", name: "task_budgets_cost_positive"
+  add_check_constraint "task_budgets", "NOT tokens_unlimited OR tokens_budget IS NULL", name: "task_budgets_tokens_unlimited_exclusive"
+  add_check_constraint "task_budgets", "tokens_budget IS NULL OR tokens_budget > 0", name: "task_budgets_tokens_positive"
+  add_check_constraint "task_budgets", "NOT runs_unlimited OR runs_budget IS NULL", name: "task_budgets_runs_unlimited_exclusive"
+  add_check_constraint "task_budgets", "runs_budget IS NULL OR runs_budget > 0", name: "task_budgets_runs_positive"
+
   add_foreign_key "act_as_consents", "companies", on_delete: :cascade
   add_foreign_key "act_as_consents", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_act_as_consents_project_company", on_delete: :cascade
   add_foreign_key "act_as_consents", "projects", on_delete: :cascade
@@ -3119,6 +3170,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_102512) do
   add_foreign_key "task_assets", "terminal_sessions", column: "shared_in_session_id", on_delete: :nullify
   add_foreign_key "task_assets", "users", column: "author_id", on_delete: :nullify
   add_foreign_key "task_assets", "users", column: "shared_by_id", on_delete: :nullify
+  add_foreign_key "task_budget_defaults", "projects", on_delete: :cascade
+  add_foreign_key "task_budget_defaults", "workflows", on_delete: :cascade
+  add_foreign_key "task_budgets", "board_tasks", on_delete: :cascade
+  add_foreign_key "task_budgets", "workflows", on_delete: :cascade
   add_foreign_key "task_comments", "board_tasks", on_delete: :cascade
   add_foreign_key "task_comments", "users", column: "author_id", on_delete: :nullify
   add_foreign_key "template_installs", "projects", on_delete: :cascade

@@ -116,6 +116,7 @@ import { GATE_CHIP_WIDTH, GateStatusChip } from './GateStatusChip';
 import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
 import { LatestRunTile } from './LatestRunTile';
+import { TaskBudgetEditor } from './TaskBudgetEditor';
 import { TaskActivityEntry } from './TaskActivityEntry';
 import { TaskDetailSkeleton } from './TaskDetailSkeleton';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
@@ -1052,6 +1053,8 @@ export function TaskDetailSidebar({
       {hasRuns && (
         <LatestRunTile run={(workflowRuns ?? [])[0]} projectId={projectId} onViewRuns={() => setTab('runs')} />
       )}
+
+      <TaskBudgetEditor projectId={projectId} taskId={task.id} columns={columns} refreshKey={task.updatedAt} />
 
       {/* Child tasks — for epics */}
       {task.taskType === 'epic' && (

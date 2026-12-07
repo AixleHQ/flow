@@ -77,6 +77,11 @@ class WorkflowService
       run.errors.add(:workflow, "has been deleted") if workflow.deleted?
       return run if run.errors.any?
 
+      if (stop = budget_stop(task, workflow))
+        run.errors.add(:base, stop.message)
+        return run
+      end
+
       if runner_picked && (error = Runners::Interface.selection_error(runner_id, project: project))
         run.errors.add(:base, error)
         return run
@@ -355,6 +360,15 @@ class WorkflowService
 
     # A step's own "Auto-run available" is a ceiling: an override may hold an
     # auto step for input, never run a step that requires input unattended.
+    # The task's budget refuses a run when a limit that covers it is used up
+    # (docs/design/task-budgets.md §3.3). Checked before any other work on a run
+    # that will not start.
+    def budget_stop(task, workflow)
+      return unless task && Feature.enabled?(:task_budgets, company: task.board.project.company)
+
+      TaskBudgets::Gate.stop_for(task: task, workflow: workflow)
+    end
+
     def validate_mode!(run, workflow, overrides)
       steps = workflow.steps.not_deleted.to_a
 

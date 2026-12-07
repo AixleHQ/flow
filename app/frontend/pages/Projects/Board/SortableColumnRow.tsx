@@ -1,7 +1,12 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ActionIcon, Box, Group, Paper, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Box, Button, Collapse, Group, Paper, Text, TextInput } from '@mantine/core';
 import { IconGripVertical, IconTrash } from '@tabler/icons-react';
+import { useState } from 'react';
+
+import { summarizeInputs, type BudgetMeasure } from 'shared/lib/budget';
+import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
+import { BudgetLimitFields } from 'shared/ui/BudgetLimitFields';
 
 import type { ColState } from './types';
 
@@ -13,12 +18,15 @@ export function SortableColumnRow({
 }: {
   col: ColState;
   idx: number;
-  updateCol: (idx: number, field: keyof ColState, value: string | number | null) => void;
+  updateCol: (idx: number, field: keyof ColState, value: ColState[keyof ColState]) => void;
   removeColumn: (idx: number) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: col.id ? `col-${col.id}` : `col-new-${idx}`,
   });
+
+  const budgetsEnabled = useFeatureFlag('taskBudgets');
+  const [budgetOpen, setBudgetOpen] = useState(false);
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -50,6 +58,29 @@ export function SortableColumnRow({
         size="xs"
         mb="xs"
       />
+      {budgetsEnabled && col.id != null && col.workflowId != null && (
+        <Box mb="xs">
+          <Group gap="xs">
+            <Text size="xs" c="dimmed">
+              Budget: {summarizeInputs(col.budget)}
+            </Text>
+            <Button variant="subtle" size="compact-xs" onClick={() => setBudgetOpen((open) => !open)}>
+              {budgetOpen ? 'Hide' : 'Edit budget'}
+            </Button>
+          </Group>
+          <Collapse in={budgetOpen}>
+            <Text size="xs" c="dimmed" my={4}>
+              Caps this workflow's runs on a task.
+              {col.budgetShared && ' Another column uses the same workflow, so they share this budget and its spend.'}
+            </Text>
+            <BudgetLimitFields
+              size="xs"
+              values={col.budget}
+              onChange={(measure: BudgetMeasure, value: string) => updateCol(idx, 'budget', { ...col.budget, [measure]: value })}
+            />
+          </Collapse>
+        </Box>
+      )}
       <Text size="xs" c="dimmed">
         Triggers (incl. “task enters this column”) are configured per workflow — open a workflow and use the{' '}
         <b>Triggers</b> button.
