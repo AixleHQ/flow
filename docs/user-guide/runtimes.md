@@ -58,7 +58,7 @@ the numbers come from depends on the runtime:
 | Runtime           | Usage source                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------ |
 | `claude_code`     | OpenTelemetry, streamed during the session.                                                |
-| `cursor_cli`      | What Cursor bills, Cursor's token rate on Teams plans included: its usage API, matched to the requests in the session's MITM log at cleanup. |
+| `cursor_cli`      | What Cursor bills, Cursor's token rate on Teams plans included: its usage API, read at cleanup for the session's own chats, its subagents' included. |
 | `codex`           | OpenTelemetry, streamed; the MITM log at cleanup as a fallback.                            |
 | `gemini_cli`      | OpenTelemetry, streamed.                                                                   |
 | `antigravity_cli` | Per-model token totals from `agy`'s conversation transcripts, read at cleanup, priced from each model's configured pricing. |

@@ -1994,7 +1994,7 @@ control.
 - **Parity with hosted out of the box.** The five services come with the image exactly as
   in a hosted pod. They do not have to be re-proved on every customer machine.
 - **Every agent runtime works** (`agent_runtimes: all`, §4), including usage accounting for
-  `cursor_cli` and `grok`, which reads the MITM log.
+  `grok`, which reads the MITM log, and `cursor_cli`, which lists the agent's chats in the container.
 - **One prerequisite:** a Docker daemon and disk.
 - **Cheap, reliable scrub.** Credentials, the prompt, the MITM CA and the agent's home live
   in the container layer, so removing the container removes them (§7.2).
@@ -3804,8 +3804,8 @@ machine used is recorded in the validation task's result.
    ("1 of 1 machines busy") and runs when the first finishes. Nothing is provisioned.
 6. Set `reuse_policy: reset`: after a session the workspace volume is gone and recreated
    empty for the next one; the pulled image stays.
-7. Repeat step 3 with `cursor_cli` and with `grok`: usage is recorded from the MITM log
-   exactly as on hosted.
+7. Repeat step 3 with `cursor_cli` and with `grok`: usage is recorded exactly as on hosted
+   (`grok` from the MITM log, `cursor_cli` from Cursor's usage API for the chats the container lists).
 8. Stop the Docker daemon and restart the runner: the machine goes `failed` at check-in
    with the Docker message. The machine stays `failed` after Docker is back: revoke it, then register the host again with Add machine and run a session on it.
    (Not possible with the Docker variant of "Add machine": stopping Docker stops the
@@ -3881,8 +3881,8 @@ result, so a later re-run knows what it is comparing against.
    time; (d) the same on `reset`: a file under `/workspace` and a repository checkout of
    session one are gone in session two, and under `reuse` the checkout stays and a file
    under `/workspace/outputs` does not. The figures go in row 28's note of §15.
-6. Repeat step 3 with `cursor_cli` and with `grok`: usage is recorded from the MITM log
-   exactly as on hosted, which confirms `agent_runtimes: all` on a provisioned type.
+6. Repeat step 3 with `cursor_cli` and with `grok`: usage is recorded exactly as on hosted
+   (`grok` from the MITM log, `cursor_cli` from Cursor's usage API), which confirms `agent_runtimes: all` on a provisioned type.
 7. Kill the runner's connection (block the workspace's outbound traffic to the platform
    host, for example with a firewall rule on the workspace) for 2 min
    mid-session: the agent continues and the logs back-fill on reconnect. Block it for 20
