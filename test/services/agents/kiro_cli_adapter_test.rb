@@ -647,6 +647,12 @@ module Agents
                        "executionId" => "" } }.to_json
     end
 
+    # An assistant entry of a session's messages.jsonl, as Kiro 3.8 writes it.
+    def assistant_line(model:)
+      { "id" => SecureRandom.uuid, "timestamp" => "2026-12-08T04:49:11.850Z",
+        "payload" => { "type" => "assistant", "operationType" => "Reasoning", "reasoningModelId" => model } }.to_json
+    end
+
     def kiro_session_with_stored_login(baseline:)
       company = create(:company)
       user = create(:user, company: company)
@@ -710,6 +716,43 @@ module Agents
       assert_equal "transcript_credit_split", event["source"]
       assert_equal "sess_abc", event["kiroSessionId"]
       assert_in_delta 3.7063, event["creditsUsed"]
+    end
+
+    # A session that pins nothing runs on Kiro's `auto`, which never says which model it
+    # routed a call to, so `auto` is the model to show, not an empty Models card.
+    test "collect_usage names the model the calls of an unpinned session ran on" do
+      stub_usage_limits(current_usage: 140.0)
+      session = kiro_session_with_stored_login(baseline: 100.0)
+      log = [ mitm_response_line(id: "resp_1", credits: 0.01, model: "simple-task"),
+              mitm_response_line(id: "resp_2", credits: 0.14) ].join("\n")
+
+      @adapter.collect_usage(session, { "logs/http.log" => log })
+
+      assert_equal [ "auto" ], session.reload.usage_statistic.models
+    end
+
+    test "collect_usage reads the model of a session priced from its transcript" do
+      stub_usage_limits(current_usage: 140.0)
+      session = kiro_session_with_stored_login(baseline: 100.0)
+      transcript = [ assistant_line(model: "qdev::auto"), credit_split_line(main: 1.2) ].join("\n")
+
+      @adapter.collect_usage(session, { "logs/sess_abc.messages.jsonl" => transcript })
+
+      stat = session.reload.usage_statistic
+      assert_equal [ "auto" ], stat.models
+      assert_equal "auto", stat.events_data.sole["model"]
+    end
+
+    test "collect_usage keeps the model a session asked for" do
+      stub_usage_limits(current_usage: 140.0)
+      session = kiro_session_with_stored_login(baseline: 100.0)
+      session.update!(requested_model: "claude-sonnet-5.5")
+      log = [ mitm_response_line(id: "resp_1", credits: 0.01, model: "simple-task"),
+              mitm_response_line(id: "resp_2", credits: 0.14, model: "claude-sonnet-5.5") ].join("\n")
+
+      @adapter.collect_usage(session, { "logs/http.log" => log })
+
+      assert_equal [ "claude-sonnet-5.5" ], session.reload.usage_statistic.models
     end
 
     test "collect_usage leaves out what a restored session's transcript already held" do

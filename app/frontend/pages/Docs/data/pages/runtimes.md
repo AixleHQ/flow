@@ -66,6 +66,9 @@ the numbers come from depends on the runtime:
 | `kiro_cli`        | Credits: the CLI's own credit telemetry, else the running total in its session transcript, else the credits on its model responses in the MITM log, else the change in the account's credit counter. |
 | `copilot_cli`     | GitHub AI credits per model call, from the CLI's OpenTelemetry traces, streamed (`COPILOT_AI_CREDIT_USD` per credit). |
 
+A Kiro session that pins no model shows `auto` under **Models**: Kiro routes
+each call to a model itself and does not say which.
+
 If `cost_cents` is `null` on a finished session, the runtime didn't emit
 usage events; check **Admin → Session Logs**.
 
