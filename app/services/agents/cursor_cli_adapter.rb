@@ -125,7 +125,12 @@ module Agents
     # Resume, measured 2026-11-20: the chat store is keyed by a hash of /workspace, the
     # same in every container.
     def conversation_paths = %w[.cursor/chats]
-    def conversation_id_command = "ls -td .cursor/chats/*/*/ 2>/dev/null | head -1 | xargs -r basename"
+    # A subagent's chat is a directory beside its parent's, written after it, without a
+    # meta.json (CLI 2026.12.02): the newest meta.json is the chat the session talks in, so a
+    # restore resumes that one and not the last subagent.
+    def conversation_id_command = "ls -t .cursor/chats/*/*/meta.json 2>/dev/null | head -1 | xargs -r dirname | xargs -r basename"
+    # Every chat the agent opened in the container, its subagents' included, one id per line.
+    def conversation_ids_command = "ls -d .cursor/chats/*/*/ 2>/dev/null | xargs -rn1 basename"
     def resume_arguments(id) = "--resume=#{id}"
 
     # Session command: agent --force (interactive), agent --force -p (non-interactive)
@@ -287,8 +292,7 @@ module Agents
     # cursor.com as well as cursor.sh: Cursor has been moving off the .sh domain (the
     # installer already lives on cursor.com), and our own server-side refresh has been
     # answered with a 404 HTML page since 2026-09-05 — which host the CLI actually talks
-    # to is exactly what the log has to show. #collect_usage reads only the timing and
-    # request ids of AgentService/Run, so no body is kept.
+    # to is exactly what the log has to show. Nothing reads a body, so none is kept.
     def mitm_tracked_domains
       %w[cursor.sh cursor.com]
     end
@@ -307,49 +311,41 @@ module Agents
     end
 
 
-    # Collect and persist usage data at session cleanup.
-    #
-    # Flow:
-    #   1. Parse http2-logger entries from MITM log → RPC windows (request + response timestamps)
-    #   2. One API call: [earliest_request, latest_response + 500ms]
-    #   3. Match each API event to its RPC window [response_ts, response_ts + 500ms]
-    #   4. Persist matched events as UsageStatistic
-    def collect_usage(terminal_session, artifacts = {})
-      mitm_log = artifacts["logs/http.log"]
-      windows = build_rpc_windows(mitm_log)
-
-      if windows.empty?
-        Rails.logger.warn("[CursorCliAdapter] No completed AgentService runs in log for session #{terminal_session.id}")
-        return
-      end
-
+    # Collect and persist the session's usage from Cursor's billing (Cursor::SessionUsage):
+    # at cleanup, and once more a little later when nothing had arrived by then. The chats
+    # the container held come from the cleanup (`conversation_ids` in the metadata).
+    def collect_usage(terminal_session, _artifacts = {}, retry_if_missing: true, exclude_event_ids: [])
       access_token = resolve_access_token(terminal_session)
       unless access_token
         Rails.logger.warn("[CursorCliAdapter] No access token for session #{terminal_session.id}")
         return
       end
 
-      # Single API call covering all windows.
-      api_start = windows.first[:start_ms]
-      api_end = windows.last[:response_ms] + RPC_WINDOW_AFTER_RESPONSE_MS
-      api_events = fetch_filtered_events(access_token, { start_ms: api_start, end_ms: api_end })
-
-      # Store raw API result in metadata for debugging
+      conversation_ids = Array(terminal_session.metadata["conversation_ids"])
+      result = Cursor::SessionUsage.new(
+        access_token: access_token, conversation_ids: conversation_ids, exclude_event_ids: exclude_event_ids,
+        from: terminal_session.started_at || terminal_session.created_at, to: terminal_session.finished_at || Time.current
+      ).call
       terminal_session.merge_jsonb!(:metadata, "usage_api_result" => {
-        "fetched_at" => Time.current.iso8601,
-        "time_window" => { "start_ms" => api_start, "end_ms" => api_end },
-        "events" => api_events || [],
-        "total_fetched" => api_events&.size || 0
+        "fetched_at" => Time.current.iso8601, "matched_by" => result.matched_by, "team_id" => result.team_id,
+        "total_fetched" => result.fetched, "matched" => result.events.size
       })
 
-      if api_events.blank?
-        Rails.logger.warn("[CursorCliAdapter] API returned 0 events for session #{terminal_session.id}")
+      if result.events.empty?
+        Rails.logger.warn("[CursorCliAdapter] No usage events for session #{terminal_session.id} " \
+                          "(#{result.fetched} fetched, matched by #{result.matched_by})")
+        Cursor::CollectSessionUsageJob.set(wait: USAGE_RETRY_AFTER).perform_later(terminal_session.id) if retry_if_missing
         return
       end
 
-      correlation = correlate_events(api_events, windows)
-      persist_usage_statistic(terminal_session, correlation)
+      persist_usage_statistic(terminal_session, result)
+    rescue Cursor::Api::ApiError => e
+      Rails.logger.warn("[CursorCliAdapter] Usage for session #{terminal_session.id} unavailable: #{e.class}: #{e.message}")
+      Cursor::CollectSessionUsageJob.set(wait: USAGE_RETRY_AFTER).perform_later(terminal_session.id) if retry_if_missing
     end
+
+    USAGE_RETRY_AFTER = 2.minutes
+
 
     private
 
@@ -502,10 +498,6 @@ module Agents
       end
     end
 
-    CURSOR_API_BASE = "https://api2.cursor.sh"
-    FILTERED_USAGE_ENDPOINT = "/aiserver.v1.DashboardService/GetFilteredUsageEvents"
-    API_PAGE_SIZE = 200
-
     # =========================================================================
     # Cursor Dashboard API
     # =========================================================================
@@ -519,187 +511,12 @@ module Agents
       credential&.config_data&.dig("accessToken")
     end
 
-    def fetch_filtered_events(access_token, time_window)
-      uri = URI("#{CURSOR_API_BASE}#{FILTERED_USAGE_ENDPOINT}")
-
-      body = {
-        startDate: time_window[:start_ms].to_s,
-        endDate: time_window[:end_ms].to_s,
-        page: 1,
-        pageSize: API_PAGE_SIZE
-      }
-
-      http = Net::HTTP.new(uri.host, uri.port)
-      http.use_ssl = true
-      http.open_timeout = 5
-      http.read_timeout = 10
-
-      request = Net::HTTP::Post.new(uri.path)
-      request["Authorization"] = "Bearer #{access_token}"
-      request["Content-Type"] = "application/json"
-      request["Connect-Protocol-Version"] = "1"
-      request.body = body.to_json
-
-      response = http.request(request)
-
-      unless response.is_a?(Net::HTTPSuccess)
-        Rails.logger.error("[CursorCliAdapter] API returned #{response.code}: #{response.body&.truncate(200)}")
-        return nil
-      end
-
-      data = JSON.parse(response.body)
-      data["usageEventsDisplay"] || []
-    rescue StandardError => e
-      Rails.logger.error("[CursorCliAdapter] API request error: #{e.class}: #{e.message}")
-      nil
-    end
-
-    # Billing timestamp ≈ response_headers_ts + 270ms (empirically ±100ms).
-    # Use 1s window after response for reliable matching.
-    RPC_WINDOW_AFTER_RESPONSE_MS = 1_000
-
-    # =========================================================================
-    # Correlation: RPC windows + Dashboard API events
-    # =========================================================================
-
-    # Correlate Dashboard API events with RPC time windows.
-    # Each window is [response_ts, response_ts + 500ms].
-    def correlate_events(api_events, windows)
-      matched = match_windows_to_api(api_events, windows)
-
-      windows.each_with_index do |w, i|
-        Rails.logger.info(
-          "[CursorCliAdapter] Window[#{i}]: resp=#{format_ts(w[:response_ms])} " \
-          "rid=#{w[:request_id]}"
-        )
-      end
-      Rails.logger.info(
-        "[CursorCliAdapter] Correlation: windows=#{windows.size} " \
-        "api=#{api_events.size} → matched=#{matched.size}"
-      )
-
-      { matched_events: matched, source: "cursor_api",
-        details: { windows_count: windows.size, api_count: api_events.size,
-                   matched_count: matched.size } }
-    end
-
-    AGENT_SERVICE_RUN_PATH = "/agent.v1.AgentService/Run"
-    AGENT_SERVICE_RUN_SSE_PATH = "/agent.v1.AgentService/RunSSE"
-
-    # Build correlation windows from MITM + http2-logger entries.
-    #
-    # HTTP/2 Run (legacy): http2-logger pairs request/response by x-request-id.
-    # HTTP/1 RunSSE (useHttp1ForAgent): mitmproxy logs requests with x-request-id but
-    # streaming responses often omit it — pair those by FIFO order per path.
-    def build_rpc_windows(log_content)
-      requests = {}        # request_id → { start_ms:, request_id:, path: }
-      responses = {}       # request_id → response_ms
-      pending_by_path = {} # path → [request_id] awaiting a response
-
-      (log_content || "").each_line do |line|
-        entry = JSON.parse(line.strip)
-        next unless agent_service_run_path?(entry["path"])
-
-        path = entry["path"]
-        ts = parse_iso_to_epoch_ms(entry["ts"])
-        next unless ts
-        source = entry["_source"]
-        rid = extract_request_id(entry)
-
-        case entry["direction"]
-        when "request"
-          next if source == "node-http-logger"
-          next if rid.blank?
-
-          requests[rid] = { start_ms: ts, request_id: rid, path: path }
-          (pending_by_path[path] ||= []) << rid
-        when "response"
-          if source == "node-http-logger"
-            assign_response_timestamp!(responses, pending_by_path, path, ts)
-            next
-          end
-
-          if rid.present?
-            responses[rid] = ts unless responses.key?(rid)
-            pending_by_path[path]&.delete(rid)
-          else
-            assign_response_timestamp!(responses, pending_by_path, path, ts)
-          end
-        end
-      rescue JSON::ParserError
-        next
-      end
-
-      requests.values.filter_map do |w|
-        response_ms = responses[w[:request_id]]
-        next unless response_ms
-
-        w.merge(response_ms: response_ms)
-      end.sort_by { |w| w[:start_ms] }
-    end
-
-    def assign_response_timestamp!(responses, pending_by_path, path, ts)
-      pending_rid = pending_by_path.dig(path)&.first
-      return if pending_rid.blank?
-      return if responses.key?(pending_rid)
-
-      responses[pending_rid] = ts
-      pending_by_path[path].shift
-    end
-
-    def agent_service_run_path?(path)
-      path == AGENT_SERVICE_RUN_PATH || path == AGENT_SERVICE_RUN_SSE_PATH
-    end
-
-    def extract_request_id(entry)
-      headers = entry["headers"] || {}
-      headers["x-request-id"].presence || headers["X-Request-Id"].presence
-    end
-
-    # Match API events to RPC windows: [response_ms, response_ms + 500ms].
-    # Billing ≈ response_ts + 270ms (empirically +190–310ms).
-    def match_windows_to_api(api_events, windows)
-      matched = Set.new
-
-      windows.each do |w|
-        lo = w[:response_ms]
-        hi = w[:response_ms] + RPC_WINDOW_AFTER_RESPONSE_MS
-
-        api_events.each_with_index do |event, idx|
-          next if matched.include?(idx)
-          matched.add(idx) if event["timestamp"].to_i.between?(lo, hi)
-        end
-      end
-
-      matched.map { |idx| api_events[idx] }
-    end
-
-    # Parse ISO 8601 timestamp to epoch milliseconds.
-    def parse_iso_to_epoch_ms(iso_string)
-      return nil if iso_string.blank?
-
-      (Time.parse(iso_string).to_f * 1000).to_i
-    rescue ArgumentError
-      nil
-    end
-
-    # Format epoch_ms as HH:MM:SS.mmm for readable logs.
-    def format_ts(epoch_ms)
-      Time.at(epoch_ms / 1000.0).utc.strftime("%H:%M:%S.%3N")
-    end
-
     # =========================================================================
     # Usage Persistence (at cleanup)
     # =========================================================================
 
-    def persist_usage_statistic(terminal_session, correlation)
-      events = correlation[:matched_events]
-
-      if events.empty?
-        Rails.logger.info("[CursorCliAdapter] No usage events for session #{terminal_session.id}")
-        return
-      end
-
+    def persist_usage_statistic(terminal_session, result)
+      events = result.events
       totals = aggregate_events(events)
       models = events.map { |e| e["model"] }.compact.uniq
 
@@ -709,38 +526,47 @@ module Agents
         output_tokens: totals[:output_tokens],
         cache_write_tokens: totals[:cache_write_tokens],
         cache_read_tokens: totals[:cache_read_tokens],
-        total_cents_precise: totals[:total_cents],
-        cost_cents: totals[:total_cents].ceil,
+        total_cents_precise: totals[:billed_cents],
+        cost_cents: totals[:billed_cents].ceil,
         models: models,
-        source: correlation[:source],
+        source: USAGE_SOURCE,
         events_count: events.size,
         events_data: events
       )
       stat.save!
+      # A session that already ended took its totals from no usage at all.
+      terminal_session.sync_usage if terminal_session.ended?
 
-      details = correlation[:details]
       Rails.logger.info(
         "[CursorCliAdapter] Session #{terminal_session.id} usage: " \
-        "#{events.size} events (source=#{correlation[:source]}), " \
+        "#{events.size} events (matched by #{result.matched_by}), " \
         "in=#{totals[:input_tokens]} out=#{totals[:output_tokens]} " \
         "cache_r=#{totals[:cache_read_tokens]} cache_w=#{totals[:cache_write_tokens]} " \
-        "cost=$#{'%.2f' % (totals[:total_cents] / 100.0)}" \
-        "#{details[:unmatched_api] ? " unmatched_api=#{details[:unmatched_api]}" : ''}"
+        "billed=$#{'%.2f' % (totals[:billed_cents] / 100.0)}"
       )
     end
+
+    USAGE_SOURCE = "cursor_api"
 
     def aggregate_events(events)
       events.each_with_object(
         { input_tokens: 0, output_tokens: 0, cache_write_tokens: 0,
-          cache_read_tokens: 0, total_cents: 0.0 }
+          cache_read_tokens: 0, billed_cents: 0.0 }
       ) do |event, totals|
         usage = event["tokenUsage"] || {}
         totals[:input_tokens] += usage["inputTokens"].to_i
         totals[:output_tokens] += usage["outputTokens"].to_i
         totals[:cache_write_tokens] += usage["cacheWriteTokens"].to_i
         totals[:cache_read_tokens] += usage["cacheReadTokens"].to_i
-        totals[:total_cents] += usage["totalCents"].to_f
+        totals[:billed_cents] += billed_cents(event, usage)
       end
+    end
+
+    # A session costs what Cursor bills, not its tokens' price: `chargedCents` adds Cursor's
+    # token rate (`cursorTokenFee`) on Teams plans, and under the pre-Router Auto it was often
+    # below `totalCents`. Events older than the field carry only the token price.
+    def billed_cents(event, usage)
+      (event["chargedCents"] || usage["totalCents"]).to_f
     end
 
     # =========================================================================

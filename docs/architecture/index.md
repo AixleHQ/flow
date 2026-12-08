@@ -48,7 +48,7 @@ One adapter per runtime in `app/services/agents/`, registered in `AgentCredentia
 | Adapter | Runtime | Usage comes from |
 |---------|---------|------------------|
 | `ClaudeCodeAdapter` | `claude_code` | OTLP telemetry, streamed during the session |
-| `CursorCliAdapter` | `cursor_cli` | Cursor's usage API, matched to request windows from the MITM log at cleanup |
+| `CursorCliAdapter` | `cursor_cli` | Cursor's usage API at cleanup: the events of the chats the session's container held (`conversation_ids`), subagents' included, from the account's team when it has one |
 | `CodexAdapter` | `codex` | OTLP logs, streamed; the MITM log at cleanup as a fallback |
 | `GeminiCliAdapter` | `gemini_cli` | OTLP telemetry, streamed |
 | `AntigravityCliAdapter` | `antigravity_cli` | The CLI's conversation transcripts (`brain/*/…/transcript.jsonl`), at cleanup |

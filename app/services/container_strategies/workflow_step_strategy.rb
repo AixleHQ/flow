@@ -24,6 +24,7 @@ module ContainerStrategies
       terminal = collect_terminal_output(container, session)
       checkpoint = suspend && take_checkpoint(container, session, agent_service.adapter)
       logs_count += terminal.count
+      record_conversation_ids(container, session, agent_service.adapter)
       collect_usage(session, agent_service, log_contents)
       persist_refreshed_credentials(container, session, agent_service)
       # Only a runtime whose remaining quota is read from the CLI in the container

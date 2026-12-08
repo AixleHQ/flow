@@ -44,9 +44,9 @@ module Agents
   #
   # Billing note: Kiro meters in credits, not tokens, so a session's cost is its credits
   # at Settings.agents.kiro.credit_usd — what a credit's worth of work costs at the
-  # models' public API prices, which is how every other runtime reports cost — and token
-  # counts stay zero. Sources, best first, because each covers a case the next one down
-  # does not:
+  # models' public API prices, as most other runtimes report cost (Cursor reports what
+  # Cursor bills) — and token counts stay zero. Sources, best first, because each covers
+  # a case the next one down does not:
   #
   #   1. The CLI's OpenTelemetry export (#ingest_usage). Its endpoint is configurable,
   #      so the platform points it at the same collector Claude Code reports into, and
