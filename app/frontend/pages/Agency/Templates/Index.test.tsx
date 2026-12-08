@@ -73,16 +73,38 @@ describe('Agency/Templates/Index', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Install Support desk' }));
     const dialog = await screen.findByRole('dialog', { name: 'Install Support desk v3' });
-    expect(within(dialog).getByText('v1 installed')).toBeInTheDocument();
+    expect(within(dialog).getByText('v1 installed, updates to v3')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Install' })).toBeDisabled();
 
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /Acme/ }));
     await userEvent.click(within(dialog).getByRole('checkbox', { name: /Globex/ }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Install in 2 clients' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Install in 1 client and update 1 client' }));
 
     expect(router.post).toHaveBeenCalledWith(
       '/agency/northwind/templates/install',
       { template_id: 5, company_ids: [1, 2] },
+      expect.objectContaining({ preserveScroll: true }),
+    );
+  });
+
+  it('updates the clients on an older version, and a client already current cannot be chosen', async () => {
+    render([
+      buildTemplate({
+        installed: [
+          { companyId: 1, version: 3 },
+          { companyId: 2, version: 2 },
+        ],
+      }),
+    ]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update Support desk' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Install Support desk v3' });
+    expect(within(dialog).getByRole('checkbox', { name: /Acme/ })).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Update 1 client' }));
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/agency/northwind/templates/install',
+      { template_id: 5, company_ids: [2] },
       expect.objectContaining({ preserveScroll: true }),
     );
   });

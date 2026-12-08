@@ -25,6 +25,8 @@ import {
   IconLogout,
   IconMenu2,
   IconMessage,
+  IconPin,
+  IconPinFilled,
   IconPlug,
   IconPlugConnected,
   IconRobot,
@@ -94,6 +96,7 @@ import {
   dashboardPath,
   docsPath,
   notificationsPath,
+  pinCompanyMembershipPath,
   profilePath,
   templatesPath,
 } from 'shared/routes';
@@ -264,11 +267,13 @@ const buildCompanyNavGroups = ({ workersPage }: { workersPage: boolean }): NavGr
 // marked. The link names the company, so Cmd/Ctrl+click opens it in a new tab and
 // leaves this one in the company it is on.
 //
-// Past a handful of squares, or once an agency gives the person its clients, the
-// rail keeps the person's own workspaces and adds a searchable picker that groups
-// the agency's clients under the agency (docs/design/agency-partners.md §6.5).
+// Past a handful of squares the rail keeps the pinned, then the recent, then the
+// person's own workspaces. Past a handful, or once an agency gives the person its
+// clients, a searchable picker lists every workspace: pinned and recent first, the
+// agency's clients grouped under the agency (docs/design/agency-partners.md §6.5).
 
 const RAIL_TILE_LIMIT = 6;
+const RECENT_LIMIT = 5;
 
 type CurrentUserAgency = CurrentUser['agencies'][number];
 
@@ -281,6 +286,24 @@ interface WorkspaceGroup {
 const byCompanyName = (a: Membership, b: Membership) =>
   a.company.name.localeCompare(b.company.name, undefined, { sensitivity: 'base' });
 
+const isPinned = (membership: Membership) => membership.pinnedAt != null;
+
+const openedAt = (membership: Membership) => (membership.lastOpenedAt ? Date.parse(membership.lastOpenedAt) : 0);
+
+const agencyName = (agencies: CurrentUserAgency[], id: number) =>
+  agencies.find((agency) => agency.id === id)?.name ?? 'Partner agency';
+
+function pinnedWorkspaces(memberships: Membership[]): Membership[] {
+  return memberships.filter(isPinned).sort(byCompanyName);
+}
+
+function recentWorkspaces(memberships: Membership[]): Membership[] {
+  return memberships
+    .filter((membership) => !isPinned(membership) && membership.lastOpenedAt != null)
+    .sort((a, b) => openedAt(b) - openedAt(a))
+    .slice(0, RECENT_LIMIT);
+}
+
 function groupWorkspaces(memberships: Membership[], agencies: CurrentUserAgency[]): WorkspaceGroup[] {
   const own = memberships.filter((membership) => membership.agencyId == null);
   const byAgency = new Map<number, Membership[]>();
@@ -288,44 +311,77 @@ function groupWorkspaces(memberships: Membership[], agencies: CurrentUserAgency[
     if (membership.agencyId == null) return;
     byAgency.set(membership.agencyId, [...(byAgency.get(membership.agencyId) ?? []), membership]);
   });
-  const agencyName = (id: number) => agencies.find((agency) => agency.id === id)?.name ?? 'Partner agency';
   const agencyGroups = [...byAgency.entries()]
-    .map(([id, rows]) => ({ key: `agency-${id}`, label: agencyName(id), memberships: rows }))
+    .map(([id, rows]) => ({ key: `agency-${id}`, label: agencyName(agencies, id), memberships: rows }))
     .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
 
   return [...(own.length > 0 ? [{ key: 'own', label: 'Your workspaces', memberships: own }] : []), ...agencyGroups];
 }
 
-function railTiles(memberships: Membership[], groups: WorkspaceGroup[], currentCompanyId: number | null) {
+function pickerGroups(memberships: Membership[], agencies: CurrentUserAgency[]): WorkspaceGroup[] {
+  const pinned = pinnedWorkspaces(memberships);
+  const recent = recentWorkspaces(memberships);
+  const rest = memberships.filter((membership) => !isPinned(membership) && !recent.includes(membership));
+
+  return [
+    ...(pinned.length > 0 ? [{ key: 'pinned', label: 'Pinned', memberships: pinned }] : []),
+    ...(recent.length > 0 ? [{ key: 'recent', label: 'Recent', memberships: recent }] : []),
+    ...groupWorkspaces(rest, agencies).map((group) => ({
+      ...group,
+      memberships: [...group.memberships].sort(byCompanyName),
+    })),
+  ];
+}
+
+function railTiles(memberships: Membership[], agencies: CurrentUserAgency[], currentCompanyId: number | null) {
+  const own = memberships.filter((membership) => membership.agencyId == null);
   const tiles =
     memberships.length > RAIL_TILE_LIMIT
-      ? memberships.filter((membership) => membership.agencyId == null).slice(0, RAIL_TILE_LIMIT)
-      : groups.flatMap((group) => group.memberships);
+      ? [...new Set([...pinnedWorkspaces(memberships), ...recentWorkspaces(memberships), ...own])].slice(
+          0,
+          RAIL_TILE_LIMIT,
+        )
+      : groupWorkspaces(memberships, agencies).flatMap((group) => group.memberships);
   const current = memberships.find((membership) => membership.company.id === currentCompanyId);
   return current && !tiles.includes(current) ? [...tiles, current] : tiles;
 }
 
 const roleLabel = (membership: Membership) => MEMBERSHIP_ROLE_LABELS[membership.role] ?? membership.role;
 
-function WorkspacePicker({ groups, currentCompanyId }: { groups: WorkspaceGroup[]; currentCompanyId: number | null }) {
+function WorkspacePicker({
+  memberships,
+  agencies,
+  currentCompanyId,
+}: {
+  memberships: Membership[];
+  agencies: CurrentUserAgency[];
+  currentCompanyId: number | null;
+}) {
   const [opened, setOpened] = useState(false);
   const [search, setSearch] = useState('');
 
+  const groups = pickerGroups(memberships, agencies);
   const query = search.trim().toLocaleLowerCase();
+  const matches = (membership: Membership) =>
+    membership.company.name.toLocaleLowerCase().includes(query) ||
+    (membership.agencyId != null && agencyName(agencies, membership.agencyId).toLocaleLowerCase().includes(query));
   const visibleGroups = query
     ? groups
-        .map((group) => ({
-          ...group,
-          memberships: group.label.toLocaleLowerCase().includes(query)
-            ? group.memberships
-            : group.memberships.filter((membership) => membership.company.name.toLocaleLowerCase().includes(query)),
-        }))
+        .map((group) => ({ ...group, memberships: group.memberships.filter(matches) }))
         .filter((group) => group.memberships.length > 0)
     : groups;
 
   const handleClick = (event: React.MouseEvent) => {
     if (isModifiedClick(event)) return;
     setOpened(false);
+  };
+
+  const togglePin = (membership: Membership) => {
+    router.patch(
+      pinCompanyMembershipPath(membership.id),
+      { pinned: !isPinned(membership) },
+      { preserveScroll: true, preserveState: true },
+    );
   };
 
   return (
@@ -369,8 +425,10 @@ function WorkspacePicker({ groups, currentCompanyId }: { groups: WorkspaceGroup[
           {visibleGroups.map((group) => (
             <div key={group.key} role="group" aria-label={group.label} className={classes.railPickerGroup}>
               <span className={classes.dpLabel}>{group.label}</span>
-              {[...group.memberships].sort(byCompanyName).map((membership) => {
+              {group.memberships.map((membership) => {
                 const isCurrent = membership.company.id === currentCompanyId;
+                const pinned = isPinned(membership);
+                const pinLabel = `${pinned ? 'Unpin' : 'Pin'} ${membership.company.name}`;
                 return (
                   <div
                     key={membership.id}
@@ -390,6 +448,20 @@ function WorkspacePicker({ groups, currentCompanyId }: { groups: WorkspaceGroup[
                       <span className={classes.railPickerRole}>{roleLabel(membership)}</span>
                       {isCurrent && <IconCheck size={12} className={classes.dpCheck} />}
                     </Link>
+                    <button
+                      type="button"
+                      className={`${classes.dpStar} ${pinned ? classes.dpStarOn : ''}`}
+                      aria-label={pinLabel}
+                      aria-pressed={pinned}
+                      title={pinLabel}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        togglePin(membership);
+                      }}
+                    >
+                      {pinned ? <IconPinFilled size={13} /> : <IconPin size={13} />}
+                    </button>
                   </div>
                 );
               })}
@@ -410,8 +482,7 @@ function CompanyRail({
   agencies: CurrentUserAgency[];
   currentCompanyId: number | null;
 }) {
-  const groups = groupWorkspaces(memberships, agencies);
-  const tiles = railTiles(memberships, groups, currentCompanyId);
+  const tiles = railTiles(memberships, agencies, currentCompanyId);
   const withPicker =
     memberships.length > RAIL_TILE_LIMIT || memberships.some((membership) => membership.agencyId != null);
 
@@ -435,7 +506,9 @@ function CompanyRail({
           </Tooltip>
         );
       })}
-      {withPicker && <WorkspacePicker groups={groups} currentCompanyId={currentCompanyId} />}
+      {withPicker && (
+        <WorkspacePicker memberships={memberships} agencies={agencies} currentCompanyId={currentCompanyId} />
+      )}
     </div>
   );
 }

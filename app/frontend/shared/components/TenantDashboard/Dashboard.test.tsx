@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  buildAgencyCost,
   buildAgencyTenant,
   buildCompanyBreakdown,
   buildDashboardPaths,
@@ -519,6 +520,36 @@ describe('Dashboard', () => {
     expect(screen.getByRole('rowheader', { name: 'Globex' })).toBeInTheDocument();
   });
 
+  it('splits the tiles between the companies that came directly and every agency’s clients, as the filters narrow them', async () => {
+    const channelled = { ...data, tenants: [data.tenants[0], { ...data.tenants[1], channel: 'Northwind Partners' }] };
+    render(<Dashboard paths={paths} data={channelled} now={now} />);
+
+    expect(tile('Companies').getByText('Direct 1 · Agencies 1')).toBeInTheDocument();
+    expect(tile('Average workers').getByText('Direct 2 · Agencies 3')).toBeInTheDocument();
+    expect(tile('Worker hours').getByText('Direct 96 · Agencies 48')).toBeInTheDocument();
+    expect(tile('Busy hours').getByText('Direct 48 · Agencies 48')).toBeInTheDocument();
+    expect(tile('Successful sessions').getByText('Direct 20 · Agencies 38')).toBeInTheDocument();
+    expect(tile('People').queryByText(/Agencies/)).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search companies' }), 'acm');
+
+    expect(tile('Companies').getByText('Direct 1 · Agencies 0')).toBeInTheDocument();
+    expect(tile('Average workers').getByText('Direct 2 · Agencies 0')).toBeInTheDocument();
+    expect(tile('Worker hours').getByText('Direct 96 · Agencies 0')).toBeInTheDocument();
+    expect(tile('Successful sessions').getByText('Direct 20 · Agencies 0')).toBeInTheDocument();
+  });
+
+  it('leaves the tiles unsplit while no company came through an agency, and has no agency cost even when its link sorts by it', () => {
+    window.history.replaceState(null, '', '/admin/dashboard?sort=agencyCostCents.desc');
+
+    render(<Dashboard paths={paths} data={data} now={now} />);
+
+    expect(screen.queryByText(/^Direct .* · Agencies /)).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Agency session cost' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Agency session cost' })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Company' })).toHaveAttribute('aria-sort', 'ascending');
+  });
+
   it('shows the platform tiles and says so when no usage has been measured yet', () => {
     render(<Dashboard paths={paths} data={{ ...data, tenants: [], days: [], measuredThrough: null }} now={now} />);
 
@@ -538,9 +569,56 @@ describe('Dashboard, an agency’s copy', () => {
     days: [...data.days, buildUsageDay({ companyId: 1, day: '2026-10-16', billingClass: 'unlimited' as const })],
   };
 
+  const costed: DashboardData = {
+    ...clients,
+    days: [...clients.days, buildUsageDay({ companyId: 1, day: '2026-10-06' })],
+    agencyCosts: [
+      buildAgencyCost({ companyId: 1, day: '2026-10-06', costCents: 500 }),
+      buildAgencyCost({ companyId: 1, day: '2026-10-14', costCents: 1_250 }),
+      buildAgencyCost({ companyId: 1, day: '2026-10-15', costCents: 250 }),
+      buildAgencyCost({ companyId: 2, day: '2026-10-15', costCents: 4_000 }),
+    ],
+  };
+
   beforeEach(() => {
     answerFetch({ 'GET /agency/northwind/dashboard/waits.json': [] });
     window.history.replaceState(null, '', '/agency/northwind/dashboard');
+  });
+
+  it("adds what its own people's sessions cost in each client, summed over the period and compared with the one before", async () => {
+    render(<Dashboard paths={agencyPaths} data={costed} now={now} variant="agency" />);
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent ?? '');
+    const costOf = (row: string) => within(rowOf(row)).getAllByRole('cell')[headers.indexOf('Agency session cost') - 1];
+
+    expect(costOf('Acme')).toHaveTextContent(/^\$15\.00/);
+    expect(within(costOf('Acme')).getByText('▲ +200%')).toBeInTheDocument();
+    expect(costOf('Globex')).toHaveTextContent(/^\$40\.00/);
+    expect(costOf('Total, all companies')).toHaveTextContent(/^\$55\.00/);
+    expect(tile('Agency session cost').getByText('$55.00')).toBeInTheDocument();
+    expect(tile('Agency session cost').getByText('▲ +1000%')).toBeInTheDocument();
+
+    await showMonth();
+
+    expect(costOf('Acme')).toHaveTextContent(/^\$20\.00/);
+  });
+
+  it("sorts its clients by what its own people's sessions cost there", async () => {
+    render(<Dashboard paths={agencyPaths} data={costed} now={now} variant="agency" />);
+    const companiesInOrder = () => screen.getAllByRole('rowheader').map((cell) => cell.textContent);
+
+    await userEvent.click(sortBy('Agency session cost'));
+    expect(companiesInOrder()).toEqual(['Globex', 'Acme', 'Total, all companies']);
+
+    await userEvent.click(sortBy('Agency session cost'));
+    expect(companiesInOrder()).toEqual(['Acme', 'Globex', 'Total, all companies']);
+  });
+
+  it('never splits its tiles by channel', () => {
+    const channelled = { ...costed, tenants: [costed.tenants[0], { ...costed.tenants[1], channel: 'Northwind' }] };
+
+    render(<Dashboard paths={agencyPaths} data={channelled} now={now} variant="agency" />);
+
+    expect(screen.queryByText(/Agencies/)).not.toBeInTheDocument();
   });
 
   it('leaves out the columns and filters that are ours alone', () => {

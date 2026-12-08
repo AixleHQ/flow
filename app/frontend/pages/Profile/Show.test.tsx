@@ -43,7 +43,9 @@ const buildProfile = (overrides: Partial<CurrentUser> = {}): CurrentUser => ({
   dashboardViewer: false,
   currentRole: 'admin',
   currentCompany: acmeCompany,
-  memberships: [{ id: 5, role: 'admin', state: 'active', company: acmeCompany, agencyId: null }],
+  memberships: [
+    { id: 5, role: 'admin', state: 'active', company: acmeCompany, agencyId: null, pinnedAt: null, lastOpenedAt: null },
+  ],
   productTour: null,
   agencies: [],
   ...overrides,
@@ -126,7 +128,17 @@ describe('Profile/Show', () => {
 
   it("says the logins are the agency's to someone who works in the company through an agency", () => {
     const profile = buildProfile({
-      memberships: [{ id: 5, role: 'employee', state: 'active', company: acmeCompany, agencyId: 3 }],
+      memberships: [
+        {
+          id: 5,
+          role: 'employee',
+          state: 'active',
+          company: acmeCompany,
+          agencyId: 3,
+          pinnedAt: null,
+          lastOpenedAt: null,
+        },
+      ],
       agencies: [{ id: 3, slug: 'northwind', name: 'Northwind Partners', role: 'member' }],
     });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
@@ -370,7 +382,17 @@ describe('Profile/Show', () => {
   it('renders the Employee role badge on an employee membership row', () => {
     const profile = buildProfile({
       currentRole: 'employee',
-      memberships: [{ id: 5, role: 'employee', state: 'active', company: acmeCompany, agencyId: null }],
+      memberships: [
+        {
+          id: 5,
+          role: 'employee',
+          state: 'active',
+          company: acmeCompany,
+          agencyId: null,
+          pinnedAt: null,
+          lastOpenedAt: null,
+        },
+      ],
     });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 

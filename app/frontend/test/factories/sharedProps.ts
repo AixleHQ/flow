@@ -25,6 +25,8 @@ const buildSharedMembership = (overrides: Partial<Membership> = {}): Membership 
   state: 'active',
   company: buildSharedCompany(),
   agencyId: null,
+  pinnedAt: null,
+  lastOpenedAt: null,
   ...overrides,
 });
 

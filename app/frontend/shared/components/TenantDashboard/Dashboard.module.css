@@ -280,7 +280,8 @@
 }
 
 /* Seven tiles: one row where each gets the 170px its longest label needs beside
-   the admin sidebar, otherwise 4 + 3 or pairs, never six and a stray one. */
+   the admin sidebar, otherwise 4 + 3 or pairs, never six and a stray one. An
+   agency's copy has eight, which stay 4 + 4 rather than seven and a stray one. */
 .root .summaryTiles {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -294,6 +295,10 @@
 @media (min-width: 1600px) {
   .root .summaryTiles {
     grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .root .summaryTiles.eightTiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -336,6 +341,13 @@
 .root .tileNote .bad {
   color: var(--app-danger-fg);
   font-weight: 500;
+}
+
+.root .tileChannels {
+  margin: 2px 0 0;
+  color: var(--app-text-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .root .sectionTitle {

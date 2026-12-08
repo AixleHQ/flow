@@ -429,19 +429,23 @@ Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing descriptio
   workspace still stores a request, with no company, that reaches nobody and expires; the console lists each address
   once until a client admin answers, and withdrawing it withdraws it from every workspace it reached. Otherwise the
   list would tell the agency who administers what.
-- **Templates: install, not update** (§6.5). Publishing, withdrawing and installing are the agency admins'; the rest of
-  the staff see the catalog. An agency template is a `catalog_templates` row with `agency_id`, listed to
-  the agency's staff and the people of its live clients only, under the namespace `agency--<slug>`. Publishing again
-  bumps the version. Installing in several clients creates a project in each; updating an installed project in place
-  is not built.
-- **The agency's dashboard has no column for the cost of the agency's own sessions** (§8.1). That cost shows in each
-  client's analytics. The dashboard is the admin's React island moved to
+- **Templates** (§6.5). An agency template is a `catalog_templates` row with `agency_id`, listed to the agency's staff
+  and the people of its live clients only, under the namespace `agency--<slug>`. Publishing again bumps the version.
+  Installing creates a project in each client that has none; in a client on an older version it updates the project
+  the last install went into (`Templates::Installer` with `replace: true`): agents, skills, tools, custom MCP servers
+  and assets of the same name take the new content as a new version of each, a workflow of the same name gets the
+  new steps through the builder's whole-workflow Save (a step whose name is unchanged keeps its row), and what is new
+  is created. The client's triggers, a workflow's repositories, and a connector's version and sign-in are left as
+  they are. Publishing, withdrawing, installing and updating are the agency admins'; the rest of the staff see the
+  catalog.
+- **The agency's own sessions** (§8.1) are those its people ran in a client while their row there carried the
+  agency's id (a revoked row keeps it), summed per client per day of the attachment from `usage_statistics`. The
+  dashboard is the admin's React island moved to
   `app/frontend/shared/components/TenantDashboard/` and rendered in the console without the account type, billing
   method and channel columns or their notes.
-- **`/admin`'s dashboard has a Channel column and filter; its tiles are not split by channel** (§8.3).
-- **The workspace switcher has no pinned or recent workspaces** (§6.5): it groups an agency's clients under the
-  agency and finds a workspace as you type. **Settings → Partner** names our support address for a client that wants
-  out.
+- **Pinned and recent workspaces** (§6.5) are two columns on the person's own row, `company_memberships.pinned_at`
+  and `last_opened_at`, the latter written at most every ten minutes when the workspace is opened.
+- **A client that wants out** (§5.4) finds our support address on **Settings → Partner**.
 - **Notifications** (§8.4) are four Inbox kinds for a client's own admins (`agency.request_received`,
   `agency.attachment_started`, `agency.attachment_ended`, `agency.people_changed`) and five emails (`AgencyMailer`:
   the staff invitation, clients given, a proposal, a request to a client's admins, the answer to the agency admin who

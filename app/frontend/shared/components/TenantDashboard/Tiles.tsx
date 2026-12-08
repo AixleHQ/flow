@@ -1,6 +1,17 @@
 import type { ReactNode } from 'react';
 
-import { deltaOf, workerTotal, type ChangeField, type TenantSummary, type Totals, type Workers } from './aggregate';
+import { formatCostCents } from 'shared/lib/formatUsage';
+
+import {
+  byChannel,
+  deltaOf,
+  workerTotal,
+  type ByChannel,
+  type ChangeField,
+  type TenantSummary,
+  type Totals,
+  type Workers,
+} from './aggregate';
 import classes from './Dashboard.module.css';
 import { formatAverageWorkers, formatCount, formatHours, formatPercent } from './format';
 import type { AccountStatus, AccountType, BillingMethod, DashboardVariant, Snapshot } from './types';
@@ -9,6 +20,7 @@ interface Account {
   accountStatus: AccountStatus | null;
   accountType: AccountType | null;
   billingMethod: BillingMethod | null;
+  channel?: string | null;
 }
 
 interface Props {
@@ -26,16 +38,23 @@ interface Props {
   previous: Totals | null;
   workers: Workers | null;
   previousWorkers: Workers | null;
+  /**
+   * Ours, once a company in the report came through an agency: the workers of the
+   * companies that came directly and of the agencies' clients. Null leaves every
+   * tile unsplit.
+   */
+  channelWorkers: ByChannel<Workers | null> | null;
 }
 
 interface TileProps {
   label: string;
   value: string;
   delta?: { field: ChangeField; current: number; previous: number | null | undefined };
+  channels?: ByChannel<string>;
   children?: ReactNode;
 }
 
-function Tile({ label, value, delta, children }: TileProps) {
+function Tile({ label, value, delta, channels, children }: TileProps) {
   const change = delta ? deltaOf(delta.field, delta.current, delta.previous ?? null) : null;
   const tone = change && change.tone !== 'neutral' ? classes[change.tone] : '';
   return (
@@ -44,9 +63,15 @@ function Tile({ label, value, delta, children }: TileProps) {
       <p className={classes.tileValue}>{value}</p>
       {change && <p className={`${classes.delta} ${tone}`}>{change.text}</p>}
       {children && <p className={classes.tileNote}>{children}</p>}
+      {channels && (
+        <p className={classes.tileChannels}>{`Direct ${channels.direct} · Agencies ${channels.agencies}`}</p>
+      )}
     </section>
   );
 }
+
+const sumOf = (rows: TenantSummary[], pick: (row: TenantSummary) => number) =>
+  rows.reduce((total, row) => total + pick(row), 0);
 
 type AccountGroup = 'paying' | 'active' | 'trial' | 'trial expired' | 'pending' | 'locked' | 'canceled' | 'managed';
 
@@ -96,6 +121,7 @@ export default function Tiles({
   previous,
   workers,
   previousWorkers,
+  channelWorkers,
 }: Props) {
   const ours = variant === 'platform';
   const everyCompany = ours ? 'all companies' : 'all clients';
@@ -114,9 +140,28 @@ export default function Tiles({
   let workerNote = averageWorkers ? 'offered on average' : 'no workers offered';
   if (ours) workerNote = workerSplit.join(' · ') || 'no workers offered';
 
+  const accountsByChannel = channelWorkers && byChannel(companies.accounts);
+  const rowsByChannel = channelWorkers && totals ? byChannel(rows) : null;
+  const splitOf = (pick: (row: TenantSummary) => number, format: (value: number) => string) =>
+    rowsByChannel
+      ? { direct: format(sumOf(rowsByChannel.direct, pick)), agencies: format(sumOf(rowsByChannel.agencies, pick)) }
+      : undefined;
+  const workersOfChannel = (split: Workers | null) => formatAverageWorkers(split ? workerTotal(split) : 0);
+
   return (
-    <div className={`${classes.tiles} ${classes.summaryTiles}`}>
-      <Tile label="Companies" value={formatCount(companies.count)}>
+    <div className={`${classes.tiles} ${classes.summaryTiles} ${ours ? '' : classes.eightTiles}`}>
+      <Tile
+        label="Companies"
+        value={formatCount(companies.count)}
+        channels={
+          accountsByChannel
+            ? {
+                direct: formatCount(accountsByChannel.direct.length),
+                agencies: formatCount(accountsByChannel.agencies.length),
+              }
+            : undefined
+        }
+      >
         {split.join(' · ') || (filtered ? 'none match the filters' : 'none measured yet')}
         {ours && unbilled > 0 && <span className={classes.bad}> · {unbilled} not billed</span>}
       </Tile>
@@ -138,6 +183,14 @@ export default function Tiles({
                 previous: previousWorkers ? workerTotal(previousWorkers) : null,
               }
         }
+        channels={
+          channelWorkers && workers
+            ? {
+                direct: workersOfChannel(channelWorkers.direct),
+                agencies: workersOfChannel(channelWorkers.agencies),
+              }
+            : undefined
+        }
       >
         {workerNote}
         {ours && workers && workers.unbilled > 0 && (
@@ -150,6 +203,7 @@ export default function Tiles({
         delta={
           totals ? { field: 'workerHours', current: totals.workerHours, previous: previous?.workerHours } : undefined
         }
+        channels={splitOf((row) => row.workerHours, formatHours)}
       >
         capacity offered by worker limits
       </Tile>
@@ -157,6 +211,7 @@ export default function Tiles({
         label="Busy hours"
         value={totals ? formatHours(totals.busyHours) : '—'}
         delta={totals ? { field: 'busyHours', current: totals.busyHours, previous: previous?.busyHours } : undefined}
+        channels={splitOf((row) => row.busyHours, formatHours)}
       >
         {ours && totals && totals.busyHours > 0
           ? `${formatPercent(freeBusy / totals.busyHours)} not on a paid plan`
@@ -170,11 +225,25 @@ export default function Tiles({
             ? { field: 'sessionsSucceeded', current: totals.sessionsSucceeded, previous: previous?.sessionsSucceeded }
             : undefined
         }
+        channels={splitOf((row) => row.sessionsSucceeded, formatCount)}
       >
         {sessions > 0
           ? `${formatCount(totals?.sessionsFailed ?? 0)} failed (${formatPercent((totals?.sessionsFailed ?? 0) / sessions)})`
           : 'no sessions ended'}
       </Tile>
+      {!ours && (
+        <Tile
+          label="Agency session cost"
+          value={totals ? formatCostCents(totals.agencyCostCents) : '—'}
+          delta={
+            totals
+              ? { field: 'agencyCostCents', current: totals.agencyCostCents, previous: previous?.agencyCostCents }
+              : undefined
+          }
+        >
+          model cost of the sessions your people ran
+        </Tile>
+      )}
     </div>
   );
 }

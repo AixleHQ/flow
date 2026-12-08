@@ -20,6 +20,13 @@ class Web::Company::MembershipsController < Web::Company::ApplicationController
     end
   end
 
+  def pin
+    membership = current_user.company_memberships.active.find(params[:id])
+    pinned = ActiveModel::Type::Boolean.new.cast(params[:pinned])
+    membership.update_column(:pinned_at, pinned ? Time.current : nil)
+    redirect_back fallback_location: app_home_path
+  end
+
   private
 
   # Leaving the current company is allowed: on the next request AuthConcern

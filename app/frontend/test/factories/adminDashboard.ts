@@ -1,4 +1,10 @@
-import type { CompanyBreakdown, DashboardPaths, Tenant, UsageDay } from 'shared/components/TenantDashboard/types';
+import type {
+  AgencyCost,
+  CompanyBreakdown,
+  DashboardPaths,
+  Tenant,
+  UsageDay,
+} from 'shared/components/TenantDashboard/types';
 
 // The admin's own copy of the page.
 export const buildDashboardPaths = (overrides: Partial<DashboardPaths> = {}): DashboardPaths => ({
@@ -49,6 +55,15 @@ export const buildUsageDay = (overrides: Partial<UsageDay> = {}): UsageDay => ({
   sessionsSucceeded: 38,
   sessionsFailed: 2,
   billingClass: 'paying',
+  ...overrides,
+});
+
+// What an agency's own people's sessions in one client cost in models on one UTC
+// day, as an agency's copy of Usage::TenantReport sends it.
+export const buildAgencyCost = (overrides: Partial<AgencyCost> = {}): AgencyCost => ({
+  companyId: 1,
+  day: '2026-10-14',
+  costCents: 1250,
   ...overrides,
 });
 

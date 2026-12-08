@@ -22,6 +22,36 @@ class Web::Company::MembershipsControllerTest < ActionDispatch::IntegrationTest
     inertia.props[:currentUser][:currentCompany][:id]
   end
 
+  test "a person pins one of their workspaces for the switcher and unpins it again" do
+    patch pin_company_membership_path(@membership_b), params: { pinned: true }
+    assert_not_nil @membership_b.reload.pinned_at
+
+    patch pin_company_membership_path(@membership_b), params: { pinned: false }
+    assert_nil @membership_b.reload.pinned_at
+  end
+
+  test "nobody pins another person's workspace" do
+    other = create(:company_membership, company: @company_b)
+
+    patch pin_company_membership_path(other), params: { pinned: true }
+
+    assert_nil other.reload.pinned_at
+  end
+
+  test "opening a workspace notes when, at most once per interval, for the switcher's recent list" do
+    get company_projects_path(company_slug: @company_b.slug)
+    opened = @membership_b.reload.last_opened_at
+    assert_not_nil opened
+
+    travel 1.minute do
+      get company_projects_path(company_slug: @company_b.slug)
+      assert_equal opened, @membership_b.reload.last_opened_at
+    end
+    get company_projects_path(company_slug: @company_b.slug)
+    serialized = inertia.props[:currentUser][:memberships].find { |m| m[:id] == @membership_b.id }
+    assert_equal opened.utc.iso8601, serialized[:lastOpenedAt]
+  end
+
   test "leaving a non-current membership revokes it and keeps the current company" do
     delete company_membership_path(@membership_b)
 

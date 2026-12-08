@@ -172,13 +172,23 @@ function PublishDrawer({
   );
 }
 
+interface Installing {
+  template: AgencyTemplate;
+  outdatedOnly: boolean;
+}
+
+const outdatedClientIds = (template: AgencyTemplate) =>
+  template.installed.filter((row) => row.version < template.version).map((row) => row.companyId);
+
+const plural = (count: number) => `${count} client${count === 1 ? '' : 's'}`;
+
 function InstallModal({
-  template,
+  installing,
   clients,
   agencySlug,
   onClose,
 }: {
-  template: AgencyTemplate | null;
+  installing: Installing | null;
   clients: AgencyClient[];
   agencySlug: string;
   onClose: () => void;
@@ -187,12 +197,19 @@ function InstallModal({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (template) setChosen([]);
-  }, [template]);
+    if (installing) setChosen(installing.outdatedOnly ? outdatedClientIds(installing.template).map(String) : []);
+  }, [installing]);
 
-  if (!template) return null;
+  if (!installing) return null;
+  const { template } = installing;
 
   const installedVersion = new Map(template.installed.map((row) => [row.companyId, row.version]));
+  const current = (id: number) => installedVersion.get(id) === template.version;
+  const selectable = clients.filter((client) => !current(client.id));
+  const toUpdate = chosen.filter((id) => installedVersion.has(Number(id))).length;
+  const toInstall = chosen.length - toUpdate;
+  let action = toInstall > 0 ? `Install in ${plural(toInstall)}` : '';
+  if (toUpdate > 0) action = action ? `${action} and update ${plural(toUpdate)}` : `Update ${plural(toUpdate)}`;
 
   const install = () => {
     setSaving(true);
@@ -207,8 +224,9 @@ function InstallModal({
     <Modal opened onClose={onClose} title={`Install ${template.name} v${template.version}`} size="lg">
       <Stack gap="md">
         <Text size="sm" c="var(--app-text-secondary)">
-          Each client chosen gets a new project named {template.name}, created as you under that client&apos;s own
-          rules: a client where you may not create projects refuses it.
+          A client without it gets a new project named {template.name}, created as you under that client&apos;s own
+          rules. A client on an older version has its project updated: agents, skills, tools and workflows of the same
+          name take this version, what it adds is created, and the client&apos;s triggers stay as they are.
         </Text>
         {clients.length === 0 ? (
           <Text size="sm" c="dimmed">
@@ -217,7 +235,7 @@ function InstallModal({
         ) : (
           <>
             <Group gap="xs">
-              <Button variant="subtle" size="compact-sm" onClick={() => setChosen(clients.map((c) => String(c.id)))}>
+              <Button variant="subtle" size="compact-sm" onClick={() => setChosen(selectable.map((c) => String(c.id)))}>
                 Select all
               </Button>
               <Button variant="subtle" size="compact-sm" onClick={() => setChosen([])}>
@@ -229,12 +247,16 @@ function InstallModal({
                 <Stack gap="xs" mt="xs">
                   {clients.map((client) => {
                     const version = installedVersion.get(client.id);
+                    let description = 'Not installed';
+                    if (version === template.version) description = `v${version} installed, current`;
+                    else if (version) description = `v${version} installed, updates to v${template.version}`;
                     return (
                       <Checkbox
                         key={client.id}
                         value={String(client.id)}
                         label={client.name}
-                        description={version ? `v${version} installed` : 'Not installed'}
+                        description={description}
+                        disabled={current(client.id)}
                       />
                     );
                   })}
@@ -248,7 +270,7 @@ function InstallModal({
             Cancel
           </Button>
           <Button onClick={install} loading={saving} disabled={chosen.length === 0}>
-            {chosen.length > 0 ? `Install in ${chosen.length} client${chosen.length === 1 ? '' : 's'}` : 'Install'}
+            {action || 'Install'}
           </Button>
         </Group>
       </Stack>
@@ -275,7 +297,7 @@ function InstalledCell({ template, clientCount }: { template: AgencyTemplate; cl
 function TemplatesIndex() {
   const { agency, templates, clients, projects } = usePage<Props>().props;
   const [publishing, setPublishing] = useState(false);
-  const [installing, setInstalling] = useState<AgencyTemplate | null>(null);
+  const [installing, setInstalling] = useState<Installing | null>(null);
 
   const withdraw = (template: AgencyTemplate) =>
     modals.openConfirmModal({
@@ -361,10 +383,20 @@ function TemplatesIndex() {
                           size="xs"
                           variant="light"
                           aria-label={`Install ${template.name}`}
-                          onClick={() => setInstalling(template)}
+                          onClick={() => setInstalling({ template, outdatedOnly: false })}
                         >
                           Install
                         </Button>
+                        {outdatedClientIds(template).length > 0 && (
+                          <Button
+                            size="xs"
+                            variant="light"
+                            aria-label={`Update ${template.name}`}
+                            onClick={() => setInstalling({ template, outdatedOnly: true })}
+                          >
+                            Update
+                          </Button>
+                        )}
                         <Button
                           size="xs"
                           variant="subtle"
@@ -393,7 +425,7 @@ function TemplatesIndex() {
         />
       )}
       <InstallModal
-        template={installing}
+        installing={installing}
         clients={clients}
         agencySlug={agency.slug}
         onClose={() => setInstalling(null)}

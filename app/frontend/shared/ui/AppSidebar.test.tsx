@@ -658,6 +658,96 @@ describe('AppSidebar', () => {
       expect(screen.getByText('No workspace matches')).toBeInTheDocument();
     });
 
+    it('lists the pinned workspaces, then the five most recently opened, then the rest in their groups', async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+        props: {
+          currentUser: {
+            ...agencyUser(),
+            memberships: [
+              ...buildUser().memberships,
+              membershipIn(11, 'Zeta Retail', { agencyId: 4, role: 'admin', pinnedAt: at('09') }),
+              membershipIn(12, 'Orion Labs', { pinnedAt: at('08'), lastOpenedAt: at('12') }),
+              membershipIn(13, 'Acme Foods', { agencyId: 4, lastOpenedAt: at('10') }),
+              membershipIn(14, 'Client Co', { lastOpenedAt: at('11') }),
+              membershipIn(15, 'Borealis', { lastOpenedAt: at('05') }),
+              membershipIn(16, 'Cobalt', { lastOpenedAt: at('06') }),
+              membershipIn(17, 'Ember', { lastOpenedAt: at('07') }),
+              membershipIn(18, 'Fjord', { lastOpenedAt: at('04') }),
+              membershipIn(19, 'Kappa Health', { agencyId: 4 }),
+            ],
+          },
+        },
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Find a workspace' }));
+
+      const groups = await screen.findAllByRole('group');
+      expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+        'Pinned',
+        'Recent',
+        'Your workspaces',
+        'Northwind Partners',
+      ]);
+      expect(workspaceNames(screen.getByRole('group', { name: 'Pinned' }))).toEqual(['Orion Labs', 'Zeta Retail']);
+      expect(workspaceNames(screen.getByRole('group', { name: 'Recent' }))).toEqual([
+        'Client Co',
+        'Acme Foods',
+        'Ember',
+        'Cobalt',
+        'Borealis',
+      ]);
+      expect(workspaceNames(screen.getByRole('group', { name: 'Your workspaces' }))).toEqual(['Fjord', 'Vega Corp']);
+      expect(workspaceNames(screen.getByRole('group', { name: 'Northwind Partners' }))).toEqual(['Kappa Health']);
+
+      await user.type(screen.getByRole('textbox', { name: 'Search workspaces' }), 'northwind');
+      expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual([
+        'Pinned',
+        'Recent',
+        'Northwind Partners',
+      ]);
+      expect(workspaceNames(screen.getByRole('group', { name: 'Pinned' }))).toEqual(['Zeta Retail']);
+      expect(workspaceNames(screen.getByRole('group', { name: 'Recent' }))).toEqual(['Acme Foods']);
+    });
+
+    it('pins and unpins a workspace from the picker without opening it', async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+        props: {
+          currentUser: {
+            ...agencyUser(),
+            memberships: [
+              ...buildUser().memberships,
+              membershipIn(11, 'Zeta Retail', { agencyId: 4, role: 'admin', pinnedAt: at('09') }),
+              membershipIn(12, 'Acme Foods', { agencyId: 4 }),
+            ],
+          },
+        },
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Find a workspace' }));
+      const pin = await screen.findByRole('button', { name: 'Pin Acme Foods' });
+      expect(pin).toHaveAttribute('aria-pressed', 'false');
+      await user.click(pin);
+
+      expect(router.patch).toHaveBeenCalledWith(
+        '/company/memberships/12/pin',
+        { pinned: true },
+        { preserveScroll: true, preserveState: true },
+      );
+
+      const unpin = screen.getByRole('button', { name: 'Unpin Zeta Retail' });
+      expect(unpin).toHaveAttribute('aria-pressed', 'true');
+      await user.click(unpin);
+
+      expect(router.patch).toHaveBeenLastCalledWith(
+        '/company/memberships/11/pin',
+        { pinned: false },
+        { preserveScroll: true, preserveState: true },
+      );
+      expect(screen.getByRole('textbox', { name: 'Search workspaces' })).toBeInTheDocument();
+    });
+
     it('links each agency to its console, and to what needs attention, from the user menu', async () => {
       const user = userEvent.setup();
       renderAuthedPage(<AppSidebar context="company" projects={[]} />, {
@@ -713,6 +803,45 @@ describe('AppSidebar', () => {
 
     await user.click(within(rail).getByRole('button', { name: 'Find a workspace' }));
     expect(within(await screen.findByRole('group', { name: 'Your workspaces' })).getAllByRole('link')).toHaveLength(9);
+  });
+
+  it('puts the pinned, then the recent, then their own workspaces on the rail past a handful', () => {
+    const shortlisted: Record<number, Partial<Membership>> = {
+      2: { lastOpenedAt: at('11') },
+      7: { pinnedAt: at('08') },
+      8: { lastOpenedAt: at('10') },
+    };
+    const memberships = [
+      ...Array.from({ length: 9 }, (_, index) =>
+        membershipIn(index + 1, `Workspace ${index + 1}`, shortlisted[index + 1]),
+      ),
+      membershipIn(10, 'Zeta Retail', { agencyId: 4, role: 'admin', pinnedAt: at('09') }),
+    ];
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: {
+        currentUser: {
+          ...buildUser(),
+          memberships,
+          currentCompany: memberships[8].company,
+          agencies: [{ id: 4, slug: 'northwind', name: 'Northwind Partners', role: 'admin' as const }],
+        },
+      },
+    });
+
+    const rail = screen.getByRole('navigation', { name: 'Switch company' });
+    expect(
+      within(rail)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('aria-label')),
+    ).toEqual([
+      'Workspace 7 (Employee)',
+      'Zeta Retail (Admin)',
+      'Workspace 2 (Employee)',
+      'Workspace 8 (Employee)',
+      'Workspace 1 (Employee)',
+      'Workspace 3 (Employee)',
+      'Workspace 9 (Employee)',
+    ]);
   });
 
   it('offers no picker to someone in a couple of their own workspaces', () => {
@@ -840,6 +969,8 @@ function dualMemberships(): Membership[] {
         secondaryColor: null,
       },
       agencyId: null,
+      pinnedAt: null,
+      lastOpenedAt: null,
     },
   ];
 }
@@ -860,8 +991,20 @@ function membershipIn(id: number, name: string, overrides: Partial<Membership> =
       secondaryColor: null,
     },
     agencyId: null,
+    pinnedAt: null,
+    lastOpenedAt: null,
     ...overrides,
   };
+}
+
+function at(hour: string): string {
+  return `2026-12-08T${hour}:00:00Z`;
+}
+
+function workspaceNames(group: HTMLElement): string[] {
+  return within(group)
+    .getAllByRole('link')
+    .map((link) => (link.getAttribute('aria-label') ?? '').replace(/ \(\w+\)$/, ''));
 }
 
 function buildUser() {
@@ -903,6 +1046,8 @@ function buildUser() {
           secondaryColor: null,
         },
         agencyId: null,
+        pinnedAt: null,
+        lastOpenedAt: null,
       },
     ],
     agencies: [] as { id: number; slug: string; name: string; role: 'admin' | 'member' }[],

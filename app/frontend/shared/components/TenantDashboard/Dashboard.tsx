@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { formatCostCents } from 'shared/lib/formatUsage';
+
 import {
+  byChannel,
   comparisonRange,
   deltaOf,
   periodOf,
@@ -254,13 +257,33 @@ const COLUMNS: Column[] = [
       </>
     ),
   },
+  {
+    key: 'agencyCostCents',
+    label: 'Agency session cost',
+    numeric: true,
+    total: 'agencyCostCents',
+    cell: (row, { previous }) => (
+      <>
+        {formatCostCents(row.agencyCostCents)}
+        {deltaCell('agencyCostCents', row.agencyCostCents, previous?.agencyCostCents)}
+      </>
+    ),
+  },
 ];
 
 const [COMPANY_COLUMN, ...VALUE_COLUMNS] = COLUMNS;
 
 const PLATFORM_ONLY: SortKey[] = ['accountType', 'billingMethod', 'channel'];
+const AGENCY_ONLY: SortKey[] = ['agencyCostCents'];
 
+const PLATFORM_VALUE_COLUMNS = VALUE_COLUMNS.filter((column) => !AGENCY_ONLY.includes(column.key));
 const AGENCY_VALUE_COLUMNS = VALUE_COLUMNS.filter((column) => !PLATFORM_ONLY.includes(column.key));
+
+function formatTotal(field: keyof Totals, value: number) {
+  if (field === 'workerHours' || field === 'busyHours') return formatHours(value);
+  if (field === 'agencyCostCents') return formatCostCents(value);
+  return formatCount(value);
+}
 
 /** The filters a link names, less those this copy of the page does not offer. */
 function offeredFilters(filters: Filters, variant: DashboardVariant, channels: string[]): Filters {
@@ -285,7 +308,7 @@ export default function Dashboard({
 }: Props) {
   const today = todayOf(now);
   const ours = variant === 'platform';
-  const valueColumns = ours ? VALUE_COLUMNS : AGENCY_VALUE_COLUMNS;
+  const valueColumns = ours ? PLATFORM_VALUE_COLUMNS : AGENCY_VALUE_COLUMNS;
   const channels = useMemo(() => channelChoices(data.tenants), [data.tenants]);
   const [initial] = useState(() => viewFromSearch(window.location.search, today));
   const [grain, setGrain] = useState<Grain>(initial.grain);
@@ -293,7 +316,7 @@ export default function Dashboard({
   const [custom, setCustom] = useState<DayRange>(initial.custom);
   const [filters, setFilters] = useState<Filters>(() => offeredFilters(initial.filters, variant, channels));
   const [sort, setSort] = useState<Sort>(() =>
-    !ours && PLATFORM_ONLY.includes(initial.sort.key) ? DEFAULT_SORT : initial.sort,
+    (ours ? AGENCY_ONLY : PLATFORM_ONLY).includes(initial.sort.key) ? DEFAULT_SORT : initial.sort,
   );
   const [opened, setOpened] = useState<TenantSummary | null>(null);
   const closeDetail = useCallback(() => setOpened(null), []);
@@ -329,12 +352,12 @@ export default function Dashboard({
       range = rangeOf(grain, period);
     }
 
-    const rows = summarize(data.days, data.tenants, range);
+    const rows = summarize(data.days, data.tenants, range, data.agencyCosts);
     const dataStart = rows.reduce((first, row) => (!first || row.firstDay < first ? row.firstDay : first), '');
     const dataEnd =
       grain === 'custom' ? lastDataDay : rows.reduce((last, row) => (row.lastDay > last ? row.lastDay : last), '');
     const comparison = rows.length ? comparisonRange(grain, range, dataEnd) : null;
-    const previous = comparison ? summarize(data.days, data.tenants, comparison) : [];
+    const previous = comparison ? summarize(data.days, data.tenants, comparison, data.agencyCosts) : [];
 
     return {
       periods,
@@ -377,6 +400,16 @@ export default function Dashboard({
     const companies = new Set(filterRows(view.previous, filters).map((row) => row.tenantId));
     return workersOf(data.days, view.comparison, companies);
   }, [data.days, view.comparison, view.previous, filters]);
+  const splitByChannel = ours && channels.length > 1;
+  const channelWorkers = useMemo(() => {
+    if (!splitByChannel) return null;
+    const { direct, agencies } = byChannel(filtered);
+    const idsOf = (rows: TenantSummary[]) => new Set(rows.map((row) => row.tenantId));
+    return {
+      direct: workersOf(data.days, view.range, idsOf(direct)),
+      agencies: workersOf(data.days, view.range, idsOf(agencies)),
+    };
+  }, [splitByChannel, filtered, data.days, view.range]);
 
   const visible = useMemo(() => {
     const direction = sort.direction === 'ascending' ? 1 : -1;
@@ -425,6 +458,7 @@ export default function Dashboard({
       previous={previousTotals}
       workers={workers}
       previousWorkers={previousWorkers}
+      channelWorkers={channelWorkers}
     />
   );
 
@@ -472,7 +506,7 @@ export default function Dashboard({
     if (!field) return <td key={column.key} />;
     return (
       <td key={column.key} className={classes.number}>
-        {field === 'workerHours' || field === 'busyHours' ? formatHours(totals[field]) : formatCount(totals[field])}
+        {formatTotal(field, totals[field])}
         {deltaCell(field, totals[field], previousTotals?.[field])}
       </td>
     );
@@ -667,6 +701,12 @@ export default function Dashboard({
             How long a session queued before a worker took it. 95% of the period&apos;s sessions started within the p95
             wait.
           </dd>
+          {!ours && (
+            <>
+              <dt>Agency session cost</dt>
+              <dd>The model cost of the sessions your own people ran in the client, by the UTC day each started.</dd>
+            </>
+          )}
         </dl>
 
         <h3>Company attributes</h3>
@@ -696,6 +736,12 @@ export default function Dashboard({
           {ours ? (
             <>
               <li>People and Projects always count the whole platform.</li>
+              {splitByChannel && (
+                <li>
+                  Direct and Agencies under a tile split its figure between the companies that came to us directly and
+                  those that are an agency&apos;s clients now, every agency together.
+                </li>
+              )}
               <li>
                 “Not billed” in the Companies and Average workers tiles counts companies, or their workers, that run
                 free without being managed, which should never happen.

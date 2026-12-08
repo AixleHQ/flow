@@ -112,6 +112,27 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
     assert_not tenant.key?(:channel)
   end
 
+  test "an agency's report carries the cost of the sessions its own people ran in each client while attached" do
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @acme, starts_at: @day)
+    consultant = create(:user)
+    create(:company_membership, company: @acme, user: consultant, agency: agency)
+    direct = create(:user, company: @acme)
+    session = ->(user, at, cents) do
+      run = create(:terminal_session, user: user, company_id: @acme.id, created_at: at)
+      UsageStatistic.create!(terminal_session: run, cost_cents: cents)
+    end
+    session.call(consultant, @day + 9.hours, 120)
+    session.call(consultant, @day + 15.hours, 30)
+    session.call(consultant, @day - 1.day, 500)
+    session.call(direct, @day + 9.hours, 900)
+
+    report = Usage::TenantReport.new(now: @day + 1.day, agency: agency).to_h
+
+    assert_equal [ { company_id: @acme.id, day: "2026-10-14", cost_cents: 150 } ], report[:agency_costs]
+    assert_not Usage::TenantReport.new(now: @day + 1.day).to_h.key?(:agency_costs)
+  end
+
   test "our report names the agency each tenant came through" do
     agency = create(:agency, name: "Northwind Partners")
     create(:agency_attachment, agency: agency, company: @acme)

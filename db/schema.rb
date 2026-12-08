@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_083525) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_134629) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -876,6 +876,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_083525) do
     t.bigint "user_id", null: false
     t.string "runtime_order", default: [], null: false, array: true
     t.bigint "agency_id"
+    t.datetime "pinned_at"
+    t.datetime "last_opened_at"
     t.index ["agency_id"], name: "index_company_memberships_on_agency_id"
     t.index ["company_id"], name: "index_company_memberships_on_company_id"
     t.index ["invited_by_id"], name: "index_company_memberships_on_invited_by_id"

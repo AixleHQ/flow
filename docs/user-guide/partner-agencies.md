@@ -21,7 +21,7 @@ lands there after signing in.
 
 | Section | What it holds |
 | --- | --- |
-| **Dashboard** | The admin dashboard, over the agency's clients only and for the days each was the agency's client: worker hours, busy hours, peak workers, queue wait and session outcomes per client and period |
+| **Dashboard** | The admin dashboard, over the agency's clients only and for the days each was the agency's client: worker hours, busy hours, peak workers, queue wait and session outcomes per client and period, and the model cost of the sessions the agency's own people ran there |
 | **Clients** | The workspaces the agency works with, the proposals and requests it sent and where each stands. A client's page shows who of the agency works there, with which role, and the hand-over list |
 | **Staff** | The agency's people: their role in the agency, which clients they work in, and their role there |
 | **Agents** | Your agency agent logins and the order they are tried in |
@@ -88,7 +88,10 @@ no agent connected.
 
 From **Templates** an agency admin publishes one of their projects as a template that only the
 agency's clients see, and installs it in several clients at once; each install creates a
-project in that client. Publishing again makes a new version.
+project in that client. Publishing again makes a new version, and **Update** brings the clients
+on an older one up to it: in the project the template was installed into, agents, skills, tools
+and workflows of the same name take the new version and what it adds is created. The client's
+triggers, and a connector's version and sign-in, stay as they are.
 
 ---
 
@@ -113,8 +116,9 @@ These help anyone in many workspaces, an agency's people first.
   the last 7 days, steps waiting for an answer, runs stopped by a provider quota, agent logins
   that need a new sign-in and, for a workspace's admins, a trial ending or a workspace stopped
   for billing. Each item opens where it happened.
-- **The workspace switcher** groups the workspaces you reach through an agency under the
-  agency's name, and finds one as you type.
+- **The workspace switcher** lists the workspaces you pinned, then the ones you opened last,
+  groups the workspaces you reach through an agency under the agency's name, and finds one as
+  you type.
 - **Profile → Notifications**: mute a whole workspace, and turn on a daily email of what reached
   your Inbox unread ([Inbox & notifications](notifications.md)).
 - The personal MCP server ([MCP servers](mcp.md#personal-mcp-connect-your-own-agent)) has

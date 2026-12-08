@@ -37,8 +37,12 @@ class Web::Agency::TemplatesController < Web::Agency::ApplicationController
     outcomes = Agencies::TemplateCatalog.install!(agency: @agency, user: current_user, template_id: params.require(:template_id),
                                                   company_ids: params[:company_ids])
     done, failed = outcomes.partition(&:ok)
+    installed, updated = done.partition { |outcome| outcome.message == "installed" }
     flash = {}
-    flash[:notice] = "Installed in #{done.map { |o| o.company.name }.to_sentence}" if done.any?
+    notice = []
+    notice << "Installed in #{installed.map { |o| o.company.name }.to_sentence}" if installed.any?
+    notice << "Updated in #{updated.map { |o| o.company.name }.to_sentence}" if updated.any?
+    flash[:notice] = notice.join(". ") if notice.any?
     if failed.any?
       flash[:alert] = failed.first(5).map { |o| "#{o.company.name}: #{o.message}" }.join("; ")
     end

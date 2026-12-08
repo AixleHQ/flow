@@ -59,11 +59,20 @@ export interface Snapshot {
   projects: number;
 }
 
+/** The model cost of the sessions an agency's own people ran in one client on one UTC day of the attachment. */
+export interface AgencyCost {
+  companyId: number;
+  day: string;
+  costCents: number;
+}
+
 export interface DashboardData {
   tenants: Tenant[];
   days: UsageDay[];
   measuredThrough: string | null;
   snapshot: Snapshot;
+  /** An agency's copy only. */
+  agencyCosts?: AgencyCost[];
 }
 
 // What Admin::DashboardCompaniesController returns for one company over the

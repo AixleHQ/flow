@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildTenant, buildUsageDay } from 'test/factories/adminDashboard';
+import { buildAgencyCost, buildTenant, buildUsageDay } from 'test/factories/adminDashboard';
 
-import { comparisonRange, deltaOf, mondayOf, periodsFor, rangeOf, summarize, withP95, workersOf } from './aggregate';
+import {
+  byChannel,
+  comparisonRange,
+  deltaOf,
+  mondayOf,
+  periodsFor,
+  rangeOf,
+  summarize,
+  totalsOf,
+  withP95,
+  workersOf,
+} from './aggregate';
 
 const tenants = [buildTenant()];
 
@@ -145,12 +156,62 @@ describe('summarize', () => {
     expect(acme.avgWaitSeconds).toBeNull();
   });
 
+  it("sums the model cost of an agency's own sessions in each client over the range, and its total", () => {
+    const days = [
+      buildUsageDay({ day: '2026-10-13' }),
+      buildUsageDay({ day: '2026-10-14' }),
+      buildUsageDay({ companyId: 2, day: '2026-10-14' }),
+      buildUsageDay({ companyId: 3, day: '2026-10-14' }),
+    ];
+    const costs = [
+      buildAgencyCost({ day: '2026-10-12', costCents: 9_999 }),
+      buildAgencyCost({ day: '2026-10-13', costCents: 1_000 }),
+      buildAgencyCost({ day: '2026-10-14', costCents: 250 }),
+      buildAgencyCost({ companyId: 2, day: '2026-10-14', costCents: 4_000 }),
+      buildAgencyCost({ day: '2026-10-15', costCents: 9_999 }),
+    ];
+
+    const rows = summarize(days, tenants, { start: '2026-10-13', end: '2026-10-14' }, costs);
+
+    expect(rows.map((row) => [row.tenantId, row.agencyCostCents])).toEqual([
+      [1, 1_250],
+      [2, 4_000],
+      [3, 0],
+    ]);
+    expect(totalsOf(rows)?.agencyCostCents).toBe(5_250);
+  });
+
+  it('has no agency cost in our copy, which sends none', () => {
+    const [acme] = summarize([buildUsageDay()], tenants, { start: '2026-10-14', end: '2026-10-14' });
+
+    expect(acme.agencyCostCents).toBe(0);
+  });
+
   it("takes each tenant's p95 from the server, and has none for a tenant it did not measure", () => {
     const rows = summarize([buildUsageDay()], tenants, { start: '2026-10-14', end: '2026-10-14' });
 
     expect(withP95(rows, new Map([[1, 600]]))[0].p95WaitSeconds).toBe(600);
     expect(withP95(rows, new Map())[0].p95WaitSeconds).toBeNull();
     expect(withP95(rows, undefined)[0].p95WaitSeconds).toBeNull();
+  });
+});
+
+describe('byChannel', () => {
+  it('sets the companies every agency brought apart from those that came directly', () => {
+    const rows = summarize(
+      [1, 2, 3, 4].map((companyId) => buildUsageDay({ companyId })),
+      [
+        buildTenant({ id: 1 }),
+        buildTenant({ id: 2, channel: 'Northwind Partners' }),
+        buildTenant({ id: 3, channel: 'Contoso Consulting' }),
+      ],
+      { start: '2026-10-14', end: '2026-10-14' },
+    );
+
+    const { direct, agencies } = byChannel(rows);
+
+    expect(direct.map((row) => row.tenantId)).toEqual([1, 4]);
+    expect(agencies.map((row) => row.tenantId)).toEqual([2, 3]);
   });
 });
 

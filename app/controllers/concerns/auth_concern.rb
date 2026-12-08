@@ -16,6 +16,10 @@ module AuthConcern
   PENDING_TEMPLATE_INSTALL_KEY = :pending_template_install
   TEMPLATE_NAME_FORMAT = /\A[a-z0-9]+(-[a-z0-9]+)*\z/
 
+  # How often opening a workspace is written down for the switcher's recent list:
+  # one write per person per workspace per interval, not one per request.
+  LAST_OPENED_GRANULARITY = 10.minutes
+
   def remember_pending_template_install(namespace:, slug:, version:)
     session[PENDING_TEMPLATE_INSTALL_KEY] = { "namespace" => namespace.to_s, "slug" => slug.to_s, "version" => version.to_i }
   end
@@ -400,6 +404,9 @@ module AuthConcern
   # `broadcasts_to ->(user) { user }` would turn into a cable broadcast on every
   # first request of a session) or run validations.
   def remember_last_company(membership)
+    if membership.last_opened_at.nil? || membership.last_opened_at < LAST_OPENED_GRANULARITY.ago
+      membership.update_column(:last_opened_at, Time.current)
+    end
     return if current_user.last_company_id == membership.company_id
 
     current_user.update_column(:last_company_id, membership.company_id)

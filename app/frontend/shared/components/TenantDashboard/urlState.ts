@@ -20,6 +20,7 @@ const SORT_KEYS = [
   'peakWorkers',
   'sessionsSucceeded',
   'sessionsFailed',
+  'agencyCostCents',
 ] as const satisfies readonly (
   'name' | 'createdAt' | 'accountStatus' | 'accountType' | 'billingMethod' | 'channel' | DeltaField
 )[];

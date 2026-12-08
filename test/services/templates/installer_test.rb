@@ -241,6 +241,41 @@ class Templates::InstallerTest < ActiveSupport::TestCase
     assert_empty project.workflows
   end
 
+  test "an update writes a newer version onto the project an earlier install made, and leaves its triggers alone" do
+    project = installer(inputs: { "review_language" => "German" }).apply.project
+    workflow = project.workflows.sole
+    design = workflow.steps.find_by!(name: "Tech design")
+    implement = workflow.steps.find_by!(name: "Implement")
+    workflow.steps.update_all(allow_non_interactive: true)
+    schedule = workflow.trigger_bindings.sole
+    schedule.update!(enabled: true)
+
+    package = Templates::Package.from_directory(FIXTURE)
+    package.definition["version"] = 4
+    package.definition["agents"].first["persona"] = "Designs systems, then reviews them."
+    steps = package.definition["workflows"].first["steps"]
+    steps.first["instructions"] = "Write the design note."
+    steps << { "key" => "review", "name" => "Review", "agent" => "architect", "depends_on" => [ "implement" ],
+               "allow_non_interactive" => true, "instructions" => "Review what {{step:implement}} opened." }
+    @template.assign_package(package, commit_sha: SecureRandom.hex(20)).save!
+
+    result = installer(target: { project: project }, key: "k2", replace: true,
+                       inputs: { "review_language" => "German" }).apply
+
+    assert_equal project, result.project
+    assert_equal [ "Designs systems, then reviews them." ], project.agents.where(name: "architect").pluck(:persona)
+    assert_equal [ workflow.id ], project.workflows.pluck(:id)
+    live = workflow.steps.not_deleted.order(:position).to_a
+    assert_equal [ design.id, implement.id ], live.first(2).map(&:id), "a step of the same name keeps its row"
+    assert_equal "Write the design note.", live.first.instructions
+    assert_equal "Review what {{step:#{implement.id}}} opened.", live.last.instructions
+    assert_equal [ implement.id ], live.last.depends_on_step_ids
+    assert live.first.allow_non_interactive, "a setting the package leaves out stays as the client set it"
+    assert schedule.reload.enabled, "the client's triggers are left as they were"
+    assert_equal 1, workflow.trigger_bindings.count
+    assert_equal [ 3, 4 ], project.template_installs.order(:id).pluck(:version)
+  end
+
   test "a second workflow install into the same project gets a suffixed name" do
     project = create(:project, company: @company, owner: @user)
     template = catalog_template(workflow_package)

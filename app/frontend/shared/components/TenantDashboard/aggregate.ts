@@ -1,4 +1,4 @@
-import type { AccountStatus, AccountType, BillingClass, BillingMethod, Tenant, UsageDay } from './types';
+import type { AccountStatus, AccountType, AgencyCost, BillingClass, BillingMethod, Tenant, UsageDay } from './types';
 
 // Days are UTC calendar days written as YYYY-MM-DD; weeks start on Monday.
 
@@ -33,6 +33,8 @@ export interface TenantSummary {
   billingMethod: BillingMethod | null;
   /** The agency the company is attached to now; null when it came directly. */
   channel: string | null;
+  /** The model cost of the sessions an agency's own people ran there; zero in our copy, which has none. */
+  agencyCostCents: number;
 }
 
 export interface Totals {
@@ -40,6 +42,7 @@ export interface Totals {
   busyHours: number;
   sessionsSucceeded: number;
   sessionsFailed: number;
+  agencyCostCents: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -115,7 +118,12 @@ export function comparisonRange(grain: Grain, range: DayRange, dataEnd: string):
   return { start, end: addDays(start, length) };
 }
 
-export function summarize(days: UsageDay[], tenants: Tenant[], range: DayRange): TenantSummary[] {
+export function summarize(
+  days: UsageDay[],
+  tenants: Tenant[],
+  range: DayRange,
+  agencyCosts: AgencyCost[] = [],
+): TenantSummary[] {
   const byId = new Map(tenants.map((tenant) => [tenant.id, tenant]));
   const byTenant = new Map<number, UsageDay[]>();
   for (const row of days) {
@@ -123,6 +131,11 @@ export function summarize(days: UsageDay[], tenants: Tenant[], range: DayRange):
     const rows = byTenant.get(row.companyId) ?? [];
     rows.push(row);
     byTenant.set(row.companyId, rows);
+  }
+  const costs = new Map<number, number>();
+  for (const cost of agencyCosts) {
+    if (cost.day < range.start || cost.day > range.end) continue;
+    costs.set(cost.companyId, (costs.get(cost.companyId) ?? 0) + cost.costCents);
   }
 
   return Array.from(byTenant, ([tenantId, rows]) => {
@@ -157,6 +170,7 @@ export function summarize(days: UsageDay[], tenants: Tenant[], range: DayRange):
       accountType: tenant?.accountType ?? null,
       billingMethod: tenant?.billingMethod ?? null,
       channel: tenant?.channel ?? null,
+      agencyCostCents: costs.get(tenantId) ?? 0,
     };
   });
 }
@@ -230,8 +244,20 @@ export function totalsOf(rows: TenantSummary[]): Totals | null {
     busyHours: sum((row) => row.busyHours),
     sessionsSucceeded: sum((row) => row.sessionsSucceeded),
     sessionsFailed: sum((row) => row.sessionsFailed),
+    agencyCostCents: sum((row) => row.agencyCostCents),
   };
 }
+
+export interface ByChannel<T> {
+  direct: T;
+  agencies: T;
+}
+
+/** The companies that came to us directly, and those any agency brought. */
+export const byChannel = <T extends { channel?: string | null }>(rows: T[]): ByChannel<T[]> => ({
+  direct: rows.filter((row) => !row.channel),
+  agencies: rows.filter((row) => Boolean(row.channel)),
+});
 
 export type DeltaField =
   | 'workerHours'
@@ -243,7 +269,8 @@ export type DeltaField =
   | 'avgWaitSeconds'
   | 'p95WaitSeconds'
   | 'sessionsSucceeded'
-  | 'sessionsFailed';
+  | 'sessionsFailed'
+  | 'agencyCostCents';
 
 /** A figure that changes from one period to the next: a table column, or the tiles' average workers. */
 export type ChangeField = DeltaField | 'averageWorkers';
@@ -253,8 +280,8 @@ export interface Delta {
   tone: 'good' | 'bad' | 'neutral';
 }
 
-// Which way is better. Hours and limits have no better direction: more of
-// either is neither good nor bad on its own.
+// Which way is better. Hours, limits and cost have no better direction: more of
+// any is neither good nor bad on its own.
 const BETTER: Partial<Record<ChangeField, 1 | -1>> = {
   utilization: 1,
   avgWaitSeconds: -1,

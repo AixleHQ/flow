@@ -2163,6 +2163,11 @@ export function oauthMCPConnectPath(mcp_server_id: ScalarType, options?: object)
   return "/" + "oauth" + "/" + "mcp" + "/" + mcp_server_id + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["mcp_server_id","format"]);
 }
 
+/** /company/memberships/:id/pin(.:format) */
+export function pinCompanyMembershipPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + "/" + "memberships" + "/" + id + "/" + "pin" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /company/memberships/:id(.:format) */
 export function companyMembershipPath(id: ScalarType, options?: object): string {
   return "/" + "company" + "/" + "memberships" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);

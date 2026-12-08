@@ -712,7 +712,9 @@ scope module: :web, defaults: { format: :html } do
   namespace :company do
     # Self-removal ("Leave company" on the profile page) — id is the
     # MEMBERSHIP id, and it may belong to any of the user's companies.
-    resources :memberships, only: %i[destroy]
+    resources :memberships, only: %i[destroy] do
+      patch :pin, on: :member
+    end
     # GitHub App setup callback: one global endpoint, registered on the App
     # under this path; the project target is carried in `state`.
     get "integrations/github_setup", to: "integrations/github_setup#github_setup",

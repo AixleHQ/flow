@@ -42,12 +42,13 @@ module Usage
     def to_h
       days = daily_rows
       days = days.select { |row| Agencies::Spans.cover?(@spans[row[:company_id]], row[:day]) } if @spans
-      {
+      report = {
         tenants: tenants(days.pluck(:company_id).uniq),
         days: days,
         measured_through: CompanyUsageHour.maximum(:period_start)&.then { |last| (last + 1.hour).utc.iso8601 },
         snapshot: snapshot
       }
+      @agency ? report.merge(agency_costs: agency_costs) : report
     end
 
     private
@@ -61,6 +62,25 @@ module Usage
                       .map do |company_id, day, *values|
                         { company_id: company_id, day: day.iso8601, **AGGREGATES.keys.zip(values).to_h }
                       end
+    end
+
+    # The model cost of the sessions the agency's own people ran in each client,
+    # per UTC day of the attachment (§8.1). A person is the agency's there while
+    # their row carries its agency_id, which a revoked row keeps.
+    def agency_costs
+      day = Arel.sql("(date_trunc('day', terminal_sessions.created_at))::date")
+      TerminalSession.where(created_at: @since.., company_id: @spans.keys)
+                     .joins("JOIN company_memberships ON company_memberships.user_id = terminal_sessions.user_id " \
+                            "AND company_memberships.company_id = terminal_sessions.company_id")
+                     .where(company_memberships: { agency_id: @agency.id })
+                     .joins(:usage_statistic)
+                     .group("terminal_sessions.company_id", day).order(day, "terminal_sessions.company_id")
+                     .pluck("terminal_sessions.company_id", day, Arel.sql("SUM(usage_statistics.cost_cents)"))
+                     .filter_map do |company_id, date, cost|
+                       next unless Agencies::Spans.cover?(@spans[company_id], date)
+
+                       { company_id: company_id, day: date.iso8601, cost_cents: cost.to_i }
+                     end
     end
 
     def snapshot
