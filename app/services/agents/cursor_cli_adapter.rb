@@ -314,7 +314,7 @@ module Agents
     # Collect and persist the session's usage from Cursor's billing (Cursor::SessionUsage):
     # at cleanup, and once more a little later when nothing had arrived by then. The chats
     # the container held come from the cleanup (`conversation_ids` in the metadata).
-    def collect_usage(terminal_session, _artifacts = {}, retry_if_missing: true, exclude_event_ids: [])
+    def collect_usage(terminal_session, _artifacts = {}, retry_if_missing: true)
       access_token = resolve_access_token(terminal_session)
       unless access_token
         Rails.logger.warn("[CursorCliAdapter] No access token for session #{terminal_session.id}")
@@ -323,7 +323,7 @@ module Agents
 
       conversation_ids = Array(terminal_session.metadata["conversation_ids"])
       result = Cursor::SessionUsage.new(
-        access_token: access_token, conversation_ids: conversation_ids, exclude_event_ids: exclude_event_ids,
+        access_token: access_token, conversation_ids: conversation_ids,
         from: terminal_session.started_at || terminal_session.created_at, to: terminal_session.finished_at || Time.current
       ).call
       terminal_session.merge_jsonb!(:metadata, "usage_api_result" => {
