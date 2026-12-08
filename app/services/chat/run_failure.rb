@@ -5,8 +5,8 @@ module Chat
   module RunFailure
     module_function
 
-    # What actually went wrong: the quota case names itself, otherwise the last
-    # failed step's message. Truncated — a container log dump in a chat thread
+    # What actually went wrong: the quota case names itself, otherwise the message
+    # of the step the run failed on. Truncated — a container log dump in a chat thread
     # helps nobody, and the run page has the whole thing.
     def summary(run)
       if run.failure_reason == "quota_exceeded"
