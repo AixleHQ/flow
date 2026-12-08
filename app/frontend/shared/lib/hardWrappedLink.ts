@@ -12,9 +12,12 @@ export interface HardWrappedLink {
 const URL_START = /https?:\/\//;
 const URL_MATCH = /https?:\/\/\S+/;
 
-// A continuation row of a hard-wrapped URL: non-empty, no whitespace inside.
+// A continuation row of a hard-wrapped URL: one solid run of non-whitespace,
+// possibly indented. Antigravity CLI prefixes every wrapped row with a single
+// space, so trimEnd alone rejected the piece and the join stopped at the first
+// wrap. Leading and trailing whitespace are tolerated; inner whitespace is not.
 function isPiece(row: string): boolean {
-  const trimmed = row.trimEnd();
+  const trimmed = row.trim();
   return trimmed.length > 0 && !/\s/.test(trimmed);
 }
 
@@ -46,9 +49,20 @@ export function findHardWrappedLink(
   let end = line;
   while (end < lineCount && isPiece(rowAt(end + 1))) end += 1;
 
-  const rows: string[] = [];
-  for (let n = start; n <= end; n += 1) rows.push(rowAt(n));
-  const match = URL_MATCH.exec(rows.join(''));
+  // Feed the URL regex a join that has leading indentation AND trailing padding
+  // stripped off — otherwise a one-space indent or a trailing space (Antigravity
+  // wraps every URL row with a space on both sides) ends the \S+ run at the
+  // first wrap. Track the per-row leading-whitespace count so positions still
+  // map back to the original cell columns.
+  const stripped: string[] = [];
+  const leadingWs: number[] = [];
+  for (let n = start; n <= end; n += 1) {
+    const row = rowAt(n);
+    const trimmedStart = row.replace(/^\s+/, '');
+    leadingWs.push(row.length - trimmedStart.length);
+    stripped.push(trimmedStart.replace(/\s+$/, ''));
+  }
+  const match = URL_MATCH.exec(stripped.join(''));
   if (!match) return null;
 
   const urlStart = match.index;
@@ -56,10 +70,14 @@ export function findHardWrappedLink(
   let startPos: CellPosition | null = null;
   let endPos: CellPosition | null = null;
   let offset = 0;
-  for (let i = 0; i < rows.length; i += 1) {
-    const rowEnd = offset + rows[i].length;
-    if (urlStart >= offset && urlStart < rowEnd) startPos = { x: urlStart - offset + 1, y: start + i };
-    if (urlLast >= offset && urlLast < rowEnd) endPos = { x: urlLast - offset + 1, y: start + i };
+  for (let i = 0; i < stripped.length; i += 1) {
+    const rowEnd = offset + stripped[i].length;
+    if (urlStart >= offset && urlStart < rowEnd) {
+      startPos = { x: urlStart - offset + leadingWs[i] + 1, y: start + i };
+    }
+    if (urlLast >= offset && urlLast < rowEnd) {
+      endPos = { x: urlLast - offset + leadingWs[i] + 1, y: start + i };
+    }
     offset = rowEnd;
   }
   // A bare word on the row above a URL joins the scan but is not part of the link.
