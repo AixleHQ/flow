@@ -174,6 +174,12 @@ module Agents
     TRANSCRIPT_LOG = %r{\Alogs/(sess_[^/]+)\.messages\.jsonl\z}
     CREDIT_SPLIT_KEY = "creditSplit"
     TRANSCRIPT_SOURCE = "transcript_credit_split"
+    # Each assistant entry of a transcript names its model as `qdev::<model id>`.
+    TRANSCRIPT_MODEL_KEY = "reasoningModelId"
+
+    # The model Kiro runs its auxiliary calls on (`callPath: auxiliary` in its server
+    # log): a session's title, a summary. Never the model the session itself ran on.
+    AUXILIARY_MODEL = "simple-task"
 
     # Kiro's V3 agent only accepts a plain-HTTP MCP server on a loopback host, so the
     # container forwards one to the platform's internal MCP service. The port is
@@ -1321,7 +1327,7 @@ module Agents
 
         carried_total = carried ? carried[:total] : 0.0
         credits = last[:total] >= carried_total ? last[:total] - carried_total : last[:total]
-        { credits: credits, kiro_session_id: kiro_session_id, split: last[:split] }
+        { credits: credits, kiro_session_id: kiro_session_id, split: last[:split], model: transcript_model(content) }
       end
     end
 
@@ -1341,6 +1347,16 @@ module Agents
         carried = last if since && written_before?(entry, since)
       end
       [ carried, last ]
+    end
+
+    def transcript_model(content)
+      content.each_line.reverse_each do |line|
+        next unless line.include?(TRANSCRIPT_MODEL_KEY)
+
+        model = parse_json(line).dig("payload", TRANSCRIPT_MODEL_KEY)
+        return model.delete_prefix("qdev::").presence if model.is_a?(String)
+      end
+      nil
     end
 
     def credit_split(entry)
@@ -1440,7 +1456,7 @@ module Agents
         # There are no per-model counts to break the cost down by — Kiro bills one
         # credit pool — so this records which model the session ran on, which is what
         # the session page's "Models" card is for.
-        models: [ session_model(terminal_session, credential) ].compact,
+        models: session_models(terminal_session, credential, events),
         source: "kiro_credits",
         events_count: [ events.size, 1 ].max,
         events_data: credit_events_data(credits, rate, usage, events, source)
@@ -1477,9 +1493,15 @@ module Agents
 
     # What the session actually ran on: its own request if it made one, else the model
     # pinned on the credential — the same order AgentSessionStrategy#resolve_model uses
-    # to build the launch command.
-    def session_model(terminal_session, credential)
-      terminal_session.requested_model.presence || credential&.default_model.presence
+    # to build the launch command — else the model its calls name. A session that pins
+    # nothing runs on the account's default, `auto` unless changed: Kiro routes each
+    # call itself and names no other model, not in the response, the transcript or its
+    # server log.
+    def session_models(terminal_session, credential, events)
+      pinned = terminal_session.requested_model.presence || credential&.default_model.presence
+      return [ pinned ] if pinned
+
+      events.filter_map { |event| event[:model] }.uniq - [ AUXILIARY_MODEL ]
     end
 
     # The CLI answers in snake_case and the API in camelCase, for the same fields.
