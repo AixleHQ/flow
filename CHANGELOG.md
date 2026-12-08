@@ -17,6 +17,9 @@ governance, community health — carry none.
 - **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on a task. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
 - Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
 
+### Fixed
+- **Sessions & Runs**: two sessions of one project or one person starting at the same moment no longer fail one of them with `Phase create_container failed: … already exists`. Both prepare the same Kubernetes namespace, and the session that found its network policy, pull secret, terminal middleware or the namespace itself already created by the other now uses it.
+
 ## [1.27.0] - 2026-12-08
 
 ### Added
