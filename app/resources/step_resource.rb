@@ -72,6 +72,16 @@ class StepResource < ApplicationResource
   end
 
   typelize "number[]"
+  attribute :page_ids do |step|
+    step.page_ids || []
+  end
+
+  typelize "number[]"
+  attribute :edit_page_ids do |step|
+    step.edit_page_ids || []
+  end
+
+  typelize "number[]"
   attribute :integration_ids do |step|
     step.integration_ids || []
   end

@@ -6,7 +6,7 @@ import { formatElapsedTime } from 'shared/lib/formatElapsedTime';
 import { useElapsedTimer } from 'shared/lib/hooks/useElapsedTimer';
 
 import { CHIP_TOOLTIP_PROPS } from './chipTooltip';
-import { gateCiStatus } from './gates';
+import { gateCiStatus, isReviewGate } from './gates';
 import { WORKFLOW_ACTIVE_STATES, workflowStatusColor } from './taskRuns';
 import type { Task } from './types';
 
@@ -66,7 +66,8 @@ function collapsedTaskStatusLine({ latestRun, pendingGates, staleGate }: Collaps
   }
   if (pendingGates.length > 0) {
     const oldestGate = pendingGates.reduce((a, b) => (a.createdAt < b.createdAt ? a : b));
-    tooltipParts.push(`Waiting — ${formatElapsedTime(oldestGate.createdAt, now)}`);
+    const what = pendingGates.every(isReviewGate) ? 'Waiting for review' : 'Waiting';
+    tooltipParts.push(`${what} — ${formatElapsedTime(oldestGate.createdAt, now)}`);
   }
   if (staleGate) {
     tooltipParts.push(`CI stale — ${staleGate.diagnosticReason ?? 'no CI result'}`);

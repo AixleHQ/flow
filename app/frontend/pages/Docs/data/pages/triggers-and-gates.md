@@ -270,23 +270,128 @@ branch. Its replies are Aixle's own, so they start nothing.
 ## Gates
 
 A **gate** is not a trigger — it is a runtime precondition attached
-to a single task that **holds the column auto-trigger** until an external
-condition clears.
+to a single task that **holds the column auto-trigger** until something outside
+the run decides.
 
-A gate is created **by a running workflow**, via the `board_create_gate` tool —
-for example, an agent opens a pull request and then parks the task until CI is
-green. While any gate is pending, the column auto-trigger will not start the
-next run for that task. When the matching CI event arrives (GitHub checks /
-GitHub Actions / GitLab pipeline / Azure DevOps build / Azure DevOps pull request
-policies / Bitbucket pull request statuses), the gate resolves and the
-auto-trigger re-evaluates — firing only once the **last** gate clears.
+A gate is created **by a running workflow step**. There are two kinds:
+
+- A **CI gate**, made with the `board_create_gate` tool — for example, an agent
+  opens a pull request and then parks the task until CI is green. When the matching
+  CI event arrives (GitHub checks / GitHub Actions / GitLab pipeline / Azure DevOps
+  build / Azure DevOps pull request policies / Bitbucket pull request statuses), the
+  gate resolves with the provider's verdict.
+- A **review gate**, put on the task when an automatic step opens a review of a
+  page with `request_review`. The first verdict a project member gives on the
+  review resolves it. It has no TTL and never goes stale. See
+  [Pages and reviews](/docs/pages#reviews).
+
+While any gate is pending, the column auto-trigger will not start the next run for
+that task. Once the **last** pending gate has ended, the task acts once: it moves
+to the column its gates name, or its column's workflow runs again
+([below](#where-the-task-goes-next)).
 
 | | Trigger | Gate |
 | --- | ------- | ----------- |
-| **Effect** | starts a run | defers the auto-start |
-| **Lifetime** | standing config | runtime, one-shot, per task, TTL-bounded |
-| **Created by** | a person, in config | a workflow step (`board_create_gate`) |
-| **Cleared by** | — | a matching CI event, or reconciliation (see below) |
+| **Effect** | starts a run | defers the auto-start, then may move the task |
+| **Lifetime** | standing config | runtime, one-shot, per task; a CI gate is TTL-bounded, a review gate is not |
+| **Created by** | a person, in config | a workflow step: `board_create_gate` (CI) or `request_review` (review) |
+| **Cleared by** | — | a matching CI event or reconciliation (CI); a member's verdict, or the review closed from the page's chat (review); or a person removing it |
+
+### Where the task goes next
+
+Whoever creates a gate can say where its task goes once the gate ends:
+`on_pass` and `on_fail` each name a column of the board, on `board_create_gate`
+and on `request_review` alike.
+
+| The gates ended as | The task |
+| --- | --- |
+| every one passed: CI green, a review approved (**Looks good**) | moves to the `on_pass` column, and that column's workflow starts as on any move |
+| one failed or went stale: CI red, **CI stale**, a review asking for changes (**Needs changes**) | moves to the `on_fail` column |
+| no column named for that outcome, or the column the task is already in | stays, and its column's workflow runs again |
+
+The move replaces the run in the gate's own column: an approved review does not
+start the agent just to move the card. The rules behind the table:
+
+- **When.** The task acts once, when its last pending gate ends. Only the gates
+  that ended since the task last acted are weighed together: a gate that already
+  decided an earlier round does not count again.
+- **Which column.** A failure among them outweighs the passes. On the deciding
+  side, the latest gate to end that names a column chooses it; when none on that
+  side names one, the column's workflow runs again.
+- **A review closed without a verdict.** Someone can close a review from the
+  page's chat without a verdict. Its gate then counts on the failed side but names
+  no column: beside a passing CI gate with `on_pass`, the task does not move, and
+  its column's workflow runs again (unless another failed gate names `on_fail`).
+- **Column names.** A name must match a column of the task's board exactly, case
+  included: `Code Review`, not `code review`. Spaces around it are ignored. An
+  unknown name is an error listing the board's columns, and no gate is made.
+- **Renaming and deleting.** A route points at the column, not at its name:
+  renaming the column keeps it. Deleting the column drops that route, and that
+  outcome then runs the task's column again.
+- **Where routes are ignored.** `request_review` in an interactive session, or in a
+  run without a board task, puts no gate on anything, so `on_pass` and `on_fail` are
+  ignored there, without an error.
+- **Removing a gate by hand.** Removing a pending gate (the × on its row in the
+  task's sidebar, or `delete_gate` over the personal MCP) decides nothing by itself.
+  If other gates still wait, the task keeps waiting. If none do, the gates that
+  already ended since the task last acted decide; with none, the column's workflow
+  runs again. Removing a gate that has already ended changes nothing.
+- **Drafts.** A gate set by a draft's test run moves the card without starting the
+  next column's workflow.
+
+The column's workflow, here as on any move, starts only for a column bound in
+**Auto** mode.
+
+**Where you see the route.** The card's gate tooltip and the task's sidebar show
+it, as "Pass → Code Review · Fail → this column again" for a CI gate and
+"Approved → Design · Changes → this column again" for a review gate. A review's
+screen says what each verdict will do ("Looks good moves task #42 to Design, Needs
+changes runs its column again"), and the **Reviews** screen says that a verdict
+moves a task on or runs its workflow again. The board activity records a move made
+by a gate as the system's.
+
+A step's instructions say which columns to name, for example: "Open a review of
+the spec with `on_pass: Design`." The agent gets an error listing the board's
+columns when it names one that does not exist.
+
+#### Example: a board that routes itself
+
+A board with **Backlog**, **Spec**, **Design**, **Implementation**, **Code
+Review** and **Done**. **Spec**, **Design** and **Implementation** are bound to
+workflows in **Auto** mode, and each workflow's automatic step ends by making a
+gate:
+
+| Column | Its step ends with | Pass | Fail |
+| --- | --- | --- | --- |
+| **Spec** | the spec as a page, then `request_review` with `on_pass: "Design"` | → **Design** | no `on_fail`: **Spec** runs again with the feedback |
+| **Design** | mockups as a page, then `request_review` with `on_pass: "Implementation"` and `on_fail: "Design"` | → **Implementation** | **Design** is the task's own column: it runs again |
+| **Implementation** | a pull request, then `board_create_gate` with `on_pass: "Code Review"` and `on_fail: "Implementation"` | → **Code Review** | **Implementation** runs again to fix CI |
+
+The Implementation step's instructions end like this:
+
+```markdown
+When the pull request is open, call `board_create_gate` with
+gate_type "github_checks_completed", repo_full_name "acme/shop",
+pr_number <the pull request's number>, on_pass "Code Review",
+on_fail "Implementation". Then call `finish_session`.
+
+On a new run, first call `board_list_gates`. If the task's last CI gate failed or
+went stale, fix the failing checks on the same branch before anything else.
+```
+
+Card #42 then goes: **Spec** (review: **Needs changes**, so Spec runs again;
+**Looks good**) → **Design** (review approved) → **Implementation** (CI red, so
+Implementation runs again; CI green) → **Code Review**, with no one dragging it.
+A CI gate that never gets a verdict goes stale after its TTL and counts as a
+failure, so it too runs **Implementation** again.
+
+Had the Implementation step also opened a review of a change explainer, with its
+own `on_fail: "Design"`, the task would wait for both gates. Green CI with
+**Needs changes** on the review is a failure, and the review is the failed gate
+that names a column: the task goes back to **Design**.
+
+The review side of this loop, from the reviewer's screen to the next run reading
+the feedback, is in [Pages and reviews](/docs/pages#example-7-a-review-loop-on-a-board).
 
 ### TTL and reconciliation
 
@@ -315,8 +420,9 @@ discarded (recorded in the gate's log as `superseded`) — a reported CI failure
 never overwritten by "no verdict", and the card's automation is never released
 twice.
 
-A stale gate stops blocking the column auto-trigger (that is the point: the card
-moves again) but is never recorded as a success. It keeps a `diagnostic_reason`, a
+A stale gate stops blocking the column auto-trigger (that is the point: the task
+moves on, to its `on_fail` column or a new run of its own) but is never recorded as
+a success: it counts as a failure. It keeps a `diagnostic_reason`, a
 `reconciliation_log` of everything the sweep saw, and it raises a board activity
 event. So the four CI states are always distinguishable on the card:
 
@@ -327,14 +433,18 @@ event. So the four CI states are always distinguishable on the card:
 | **CI failed** | provider reported a failure — nothing bypassed it |
 | **CI stale** | no verdict was ever obtained; the reason says why |
 
-`list_gates` returns the same fields (age, TTL, source, diagnostic reason,
-reconciliation log) for an agent, and `delete_gate` still clears a gate by hand.
+A task waiting on a review gate shows **Review** instead, with how long it has
+waited and the route in its tooltip.
+
+`list_gates` and `board_list_gates` return the same fields (age, TTL, source,
+diagnostic reason, reconciliation log, and the `on_pass` / `on_fail` columns) for an
+agent, and `delete_gate` still clears a gate by hand.
 
 The CI webhooks resolve gates on waiting tasks; they do not start runs. To start
 a workflow from a CI or repository event, point the provider's webhook at an
 incoming webhook trigger (below) — see [GitHub](/docs/github) for an example.
 
-> **tip** A card "stuck" in a bound column almost always has a pending gate. Open it: the CI gates panel names the run it is waiting on and how long it has been waiting, and clearing the gate re-evaluates the binding. A gate marked **CI stale** has already stopped blocking the column — read its reason before re-running anything.
+> **tip** A card "stuck" in a bound column almost always has a pending gate. Open it: the CI gates panel names the run it is waiting on and how long it has been waiting, and **Waiting for review** names the page. Removing the gate lets the task go on, as [Where the task goes next](#where-the-task-goes-next) describes. A gate marked **CI stale** has already stopped blocking the column — read its reason before re-running anything.
 
 ## Inbound webhooks = a start API
 
@@ -425,7 +535,7 @@ recovers from a crash, so a restart never drops a trigger.
 | `webhook_endpoints` | a registered inbound source (slug, provider, verification, secret) |
 | `received_webhooks` | raw inbound deliveries + idempotency store |
 | `column_workflow_bindings` | board-native column → workflow binding (`created_by_id` = who added it) |
-| `gates` | runtime CI gates on a task |
+| `gates` | runtime gates on a task, CI and review, with the `on_pass` / `on_fail` columns they route to |
 
 The pipeline is unified; the storage is not. Board bindings and gates keep
 their own tables and semantics — the engine just reads them through the same

@@ -9,7 +9,7 @@ class ColumnTransition < ApplicationRecord
   belongs_to :actor, class_name: "User", optional: true
   belongs_to :workflow_run, optional: true
 
-  enumerize :actor_type, in: %i[human agent auto_trigger]
+  enumerize :actor_type, in: %i[human agent auto_trigger gate]
 
   validates :actor_type, presence: true
 

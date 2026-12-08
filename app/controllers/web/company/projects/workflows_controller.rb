@@ -144,6 +144,15 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
       # The same list is the Trackers picker of the builder (docs/design/session-trackers.md §5.1).
       trackers: ProjectTracker.for_project(current_project).for_picker.order(:created_at).map { |t| TrackerPickerResource.new(t).to_h },
       chat_providers: Chat.trigger_options(current_project),
+      # Page inputs, and the warning on `page_chat_enable` in a workflow that text from
+      # outside can start (docs/design/interactive-pages.md §6.5, T26).
+      pages: InertiaRails.defer(group: "resources") {
+        Page.where(project: current_project).with_state(:enabled, :paused).order(:title).map { |page| { id: page.id, name: page.title } }
+      },
+      page_chat_enable_tool_id: Tool.not_deleted.code_source.find_by(name: "page_chat_enable")&.id,
+      external_trigger: workflow.trigger_bindings.where(enabled: true)
+                                .where("event_type = ? OR event_type LIKE ?", TriggerBinding::EMAIL_EVENT_TYPE,
+                                       "#{TriggerBinding::WEBHOOK_EVENT_PREFIX}%").exists?,
       trigger_repositories: PullRequests.trigger_repositories(current_project),
       email_triggers_available: EmailTriggers::Config.configured?,
       configured_agents: current_project_membership&.configured_agents || [],

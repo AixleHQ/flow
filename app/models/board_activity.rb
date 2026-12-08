@@ -14,6 +14,7 @@ class BoardActivity < ApplicationRecord
     workflow_started workflow_completed workflow_failed workflow_cancelled
     human_help_requested
     gate_reconciled gate_stale
+    review_requested review_submitted review_completed page_chat_enabled step_completed_by_person
   ]
   enumerize :actor_type, in: %i[human agent system]
 

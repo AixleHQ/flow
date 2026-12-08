@@ -13,7 +13,8 @@ class Web::Company::Projects::ApplicationController < Web::Company::ApplicationC
   inertia_share do
     {
       project: InertiaRails.always { project_props },
-      projectPermissions: InertiaRails.always { project_permissions_props }
+      projectPermissions: InertiaRails.always { project_permissions_props },
+      projectPages: InertiaRails.always { project_pages_props }
     }
   end
 
@@ -71,6 +72,16 @@ class Web::Company::Projects::ApplicationController < Web::Company::ApplicationC
                                 .map { |c| c.merge(collaborator: collaborator_ids.include?(c[:id])) }
 
     { can_transfer: true, candidates: candidates }
+  end
+
+  # The sidebar's Pages and Reviews entries, with the count of open reviews
+  # (docs/design/interactive-pages.md §6.9).
+  def project_pages_props
+    return { available: false, openReviews: 0 } unless Pages::Availability.enabled_for?(current_project)
+
+    { available: true, openReviews: PageReview.where(project: current_project, state: "open").count }
+  rescue ActiveRecord::RecordNotFound
+    { available: false, openReviews: 0 }
   end
 
   def project_permissions_props

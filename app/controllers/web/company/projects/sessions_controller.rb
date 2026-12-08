@@ -142,6 +142,7 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
       # Omitted means none (docs/design/session-trackers.md §5.1), and the form preselects the primary tracker only.
       trackers: ProjectTracker.for_project(current_project).attached.for_picker.order(:id).map { |t| TrackerPickerResource.new(t).to_h },
       default_tracker_ids: Trackers::Defaults.ids(current_project),
+      pages: page_options,
       agent_models: current_project_membership&.agent_models_for_props || [],
       configured_agents: current_project_membership&.configured_agents || [],
       default_agent_runtime: current_project_membership&.default_agent_runtime,
@@ -153,6 +154,12 @@ class Web::Company::Projects::SessionsController < Web::Company::Projects::Appli
       # and what has already been spent this month.
       cost_hint: session_cost_hint
     }
+  end
+
+  def page_options
+    return [] unless Pages::Availability.enabled_for?(current_project)
+
+    Page.live.where(project: current_project).order(:title).map { |page| { id: page.id, name: page.title } }
   end
 
   # The Run Workflow drawer needs each workflow's steps to render the Custom

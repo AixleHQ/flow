@@ -22,6 +22,7 @@ module Sessions
       TerminalSession.suspended
                      .where(restore_expires_at: now..(now + Suspension::REMINDER_BEFORE))
                      .where("terminal_sessions.metadata->>'#{Suspension::REMINDED_KEY}' IS NULL")
+                     .where("terminal_sessions.metadata->>'page_id' IS NULL")
                      .find_each.count do |session|
         session.change_jsonb!(:metadata) { |doc| doc[Suspension::REMINDED_KEY] = now.utc.iso8601 }
         SessionMailer.restore_expiring(session.id).deliver_later

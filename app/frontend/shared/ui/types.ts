@@ -98,6 +98,8 @@ export interface SharedProps {
   marketplace?: SharedMarketplace | null;
   /** The signed-in person's Inbox: unread count (capped at 100) and its live stream. */
   inbox?: SharedInbox;
+  /** A project page's Pages and Reviews entries: shown while pages are on, with the open reviews. */
+  projectPages?: { available: boolean; openReviews: number };
   [key: string]: unknown;
 }
 

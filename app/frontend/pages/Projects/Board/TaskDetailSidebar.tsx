@@ -52,6 +52,7 @@ import {
   IconTrash,
   IconWorld,
   IconWorldOff,
+  IconWorldWww,
   IconX,
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -94,6 +95,7 @@ import {
   archiveApiV1ProjectTaskPath,
   unarchiveApiV1ProjectTaskPath,
   triggerWorkflowApiV1ProjectTaskPath,
+  companyProjectPagePath,
   companyProjectTaskPath,
 } from 'shared/routes';
 import { CHART_SERIES } from 'shared/theme/chartPalette';
@@ -111,7 +113,7 @@ import {
 import { formatCostCents, formatDuration, formatTokens } from './boardFormat';
 import styles from './BoardPage.module.css';
 import { canEditComment } from './canEditComment';
-import { gateCiStatus, gateDetail, gateLink, gateTooltip } from './gates';
+import { gateCiStatus, gateDetail, gateLink, gateRoute, gateTooltip, isReviewGate, reviewGatePageId } from './gates';
 import { GATE_CHIP_WIDTH, GateStatusChip } from './GateStatusChip';
 import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
@@ -461,8 +463,9 @@ export function TaskDetailSidebar({
   // The fallback keeps the panel working for a payload serialized before `ciGates` existed.
   const gatesForPanel = useMemo<Gate[]>(() => {
     const history = task?.ciGates ?? [];
-    return history.length > 0 ? history : (task?.pendingGates ?? []);
+    return history.length > 0 ? history : (task?.pendingGates ?? []).filter((gate) => !isReviewGate(gate));
   }, [task?.ciGates, task?.pendingGates]);
+  const reviewGates = useMemo<Gate[]>(() => (task?.pendingGates ?? []).filter(isReviewGate), [task?.pendingGates]);
 
   const hasStaleGate = useMemo(() => gatesForPanel.some((gate) => gateCiStatus(gate) === 'stale'), [gatesForPanel]);
 
@@ -1200,6 +1203,59 @@ export function TaskDetailSidebar({
                     {how}
                   </Text>
                 </Box>
+              );
+            })}
+          </Stack>
+        </Box>
+      )}
+
+      {reviewGates.length > 0 && (
+        <Box>
+          <Group gap={6} mb={4}>
+            <ThemeIcon size={18} variant="light" color="violet" radius="xl">
+              <IconHourglass size={12} />
+            </ThemeIcon>
+            <Text size="xs" c="dimmed" fw={600} tt="uppercase">
+              Waiting for review
+            </Text>
+          </Group>
+          <Stack gap={4}>
+            {reviewGates.map((gate) => {
+              const pageId = reviewGatePageId(gate);
+              return (
+                <Group key={gate.id} gap={8} align="center" wrap="nowrap">
+                  {pageId ? (
+                    <Text
+                      component={Link}
+                      href={companyProjectPagePath(projectId, pageId)}
+                      size="xs"
+                      c="brand"
+                      style={{ flex: 1, minWidth: 0, textDecoration: 'none' }}
+                      lineClamp={1}
+                    >
+                      {gateRoute(gate) ?? "A member's verdict on the page runs this column's workflow again"}
+                    </Text>
+                  ) : (
+                    <Text size="xs" c="dimmed" style={{ flex: 1, minWidth: 0 }} lineClamp={1}>
+                      {gateRoute(gate) ?? "A member's verdict runs this column's workflow again"}
+                    </Text>
+                  )}
+                  <Text size="xs" c="dimmed" style={{ fontSize: 11, flexShrink: 0 }}>
+                    {gateDetail(gate)}
+                  </Text>
+                  {canExecute && (
+                    <ActionIcon
+                      size="xs"
+                      variant="subtle"
+                      color="gray"
+                      aria-label={`Delete gate ${gate.id}`}
+                      onClick={() => handleDeleteGate(gate.id)}
+                      loading={deletingGateId === gate.id}
+                    >
+                      <IconX size={12} />
+                    </ActionIcon>
+                  )}
+                </Group>
               );
             })}
           </Stack>
@@ -2014,6 +2070,46 @@ export function TaskDetailSidebar({
                 );
               })}
             </Stack>
+          )}
+
+          {(task.pages ?? []).length > 0 && (
+            <Box mt="lg">
+              <Text size="xs" fw={600} c="dimmed" mb={8} tt="uppercase">
+                Pages
+              </Text>
+              <Stack gap={8}>
+                {(task.pages ?? []).map((page) => (
+                  <Box
+                    key={page.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '10px 12px',
+                      border: '1px solid var(--app-border-default)',
+                      borderRadius: 8,
+                      background: 'var(--app-bg-paper)',
+                    }}
+                  >
+                    <IconWorldWww size={18} color="var(--mantine-color-placeholder)" style={{ flexShrink: 0 }} />
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                      <Link href={companyProjectPagePath(projectId, page.id)} style={{ textDecoration: 'none' }}>
+                        <Text
+                          style={{ fontSize: 13, color: 'var(--mantine-color-text)', fontWeight: 500 }}
+                          lineClamp={1}
+                        >
+                          {page.title}
+                        </Text>
+                      </Link>
+                      <Text size="xs" c="dimmed">
+                        {page.latestVersion > 0 ? `Version ${page.latestVersion}` : 'No version yet'}
+                        {page.reviewOpen ? ' · review open' : ''}
+                      </Text>
+                    </Box>
+                  </Box>
+                ))}
+              </Stack>
+            </Box>
           )}
         </Tabs.Panel>
 

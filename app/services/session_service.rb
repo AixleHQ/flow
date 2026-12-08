@@ -49,6 +49,7 @@ class SessionService
       return session if fail_on_runner_refusal(session)
 
       attach_derived_integrations(session)
+      Pages::Inputs.attach!(session, params[:page_inputs]) if params[:page_inputs].present?
       Versions::LaunchRecord.record!(session)
       # The writer lock is taken around the queue write only — never around the
       # save, which touches half a dozen join tables.
@@ -417,6 +418,7 @@ class SessionService
       session.input_assets = scoped_resources(Asset, config[:input_asset_ids], session) if config[:input_asset_ids].present?
       session.integrations = scoped_integrations(config[:integration_ids], session) if config[:integration_ids].present?
       session.trackers = scoped_trackers(config[:tracker_ids], session) if config[:tracker_ids].present?
+      Pages::Inputs.attach!(session, config[:page_inputs]) if config[:page_inputs].present?
     end
 
     # An interactive or API session starts with the integrations it was given. What its

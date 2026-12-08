@@ -12,6 +12,19 @@ class GateTest < ActiveSupport::TestCase
     @task = create(:board_task, board: @board, board_column: @column)
   end
 
+  # == routes ==
+
+  test "a gate routes its task only to a column of the task's own board" do
+    other = create(:board_column, board: create(:board, project: create(:project, company: @company, owner: @user)))
+
+    gate = Gate.new(board_task: @task, gate_type: :review, on_pass_column: create(:board_column, board: @board),
+                    on_fail_column: other)
+
+    assert_not gate.valid?
+    assert_equal [ "must be a column of the task's board" ], gate.errors[:on_fail_column]
+    assert_empty gate.errors[:on_pass_column]
+  end
+
   # == TTL ==
 
   test "a new gate gets a TTL deadline from the configured ttl_hours" do
@@ -35,6 +48,16 @@ class GateTest < ActiveSupport::TestCase
 
     assert gate.expired?
     assert_not gate.expired?(2.hours.ago)
+  end
+
+  test "a review gate has no TTL to speak of and the CI reconciler never reads it" do
+    gate = create_gate(gate_type: :review, metadata: { "page_id" => 1 }, created_at: 2.days.ago)
+
+    travel 1.year do
+      assert_not gate.expired?
+      assert_not_includes Gate.reconcilable.pluck(:id), gate.id
+    end
+    assert_operator gate.expires_at, :>, 50.years.from_now
   end
 
   test "age_seconds measures the wait from creation" do

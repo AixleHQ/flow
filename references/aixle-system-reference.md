@@ -46,12 +46,22 @@ not_specified), `priority` (low, medium, high, critical), `tags`, `assignee_id`,
 comments (with tags such as `tech_design`, `code_review`), file attachments, and
 gates.
 
-**Gate**: blocks a column's automatic trigger until an external check finishes.
-Types: `github_checks_completed`, `github_workflow_completed`,
-`gitlab_pipeline_completed`, `azure_devops_build_completed`,
-`azure_devops_pr_policies_satisfied`, `bitbucket_pr_statuses_completed`. Status: pending → resolved, or stale when
-the provider never reported (stale stops blocking). Step agents open gates with
-`board_create_gate`; CI webhooks resolve them.
+**Gate**: holds a task's column automatic trigger until something outside the run
+decides. CI gates wait for a provider: types `github_checks_completed`,
+`github_workflow_completed`, `gitlab_pipeline_completed`,
+`azure_devops_build_completed`, `azure_devops_pr_policies_satisfied`,
+`bitbucket_pr_statuses_completed`. Status: pending → resolved, or stale when the
+provider never reported (stale stops blocking and counts as a failure). Step agents
+open them with `board_create_gate`; CI webhooks and a reconciliation sweep resolve
+them. A `review` gate is put on the task when an automatic step opens a page review
+with `request_review`; a project member's verdict (approved passes, changes
+requested fails) resolves it, and it has no TTL. Either kind may name `on_pass` and
+`on_fail` columns of the task's board (exact names). When the task's last pending
+gate ends, the gates that ended since the task last acted decide together: a
+failure outweighs passes, the latest gate on the deciding side that names a column
+moves the task there and that column's workflow starts; with no column named, or
+the task's own, its column's workflow runs again. A person can remove a gate
+(`delete_gate`).
 
 ---
 
@@ -72,6 +82,7 @@ the provider never reported (stale stops blocking). Step agents open gates with
 | `base_azure_role_ids` | Azure roles every step may get credentials for (the project's Cloud access integration) |
 | `base_integration_ids` | Coder, Slack, Teams and Azure DevOps integrations every step may act through. Never inherited by `inherit_all_project_resources`; a session gets only the integrations attached to it, plus its repositories' and the one that started the run |
 | `base_tracker_ids` | Trackers (`list_trackers`) the `tracker_*` tools of every step may work with. Never inherited by `inherit_all_project_resources`; a session gets only the trackers attached to it, plus the one that started the run |
+| `base_page_ids` / `base_edit_page_ids` | Pages (`list_pages`) every step reads in `/workspace/pages/<id>/content/`, or may publish new versions of with `page_publish`. Pages the run or its task made are editable without being listed |
 | `inherit_all_project_resources` | fall back to every project tool, skill, MCP server and repository |
 
 Unknown config keys are rejected.
@@ -98,6 +109,7 @@ Unknown config keys are rejected.
 | `azure_role_ids` | Azure roles this step may get credentials for (the project's Cloud access integration) |
 | `integration_ids` | Coder, Slack, Teams and Azure DevOps integrations this step may act through, added to the workflow's `base_integration_ids` |
 | `tracker_ids` | Trackers this step's `tracker_*` tools may work with, added to the workflow's `base_tracker_ids` |
+| `page_ids` / `edit_page_ids` | Pages this step reads or may publish, added to the workflow's base lists |
 | `preferred_model` | model id override |
 | `reasoning_effort` | reasoning-effort level for the step's CLI (`low`, `medium`, `high`, …); unset is the CLI's default. Needs an explicit `required_agent_runtime` and `preferred_model` (a level without either is refused; clear it with them), and only a level that runtime takes for that model is accepted |
 | `required_agent_runtime` | pin to one runtime (see §5) |
@@ -262,6 +274,7 @@ files that live on the task.
 ├── outputs/          deliverables — collected as run assets
 ├── assets/           input files (read-only)
 ├── repo/<name>/      cloned repositories, authenticated git
+├── pages/<id>/       the session's pages: page.md, content/, reviews/
 └── references/       reference docs (builder sessions only)
 ```
 
@@ -324,8 +337,18 @@ task, so tagged comments carry structured hand-offs.
   `board_create_task`, `board_update_task`, `board_move_task`, `board_archive_task`,
   `board_add_comment`, `board_get_comments`, `board_manage_tags`,
   `board_attach_asset`, `board_get_task_assets`, `board_list_members`,
-  `board_create_gate`, `board_list_gates`
+  `board_create_gate` (`on_pass` / `on_fail` name the columns the task moves to),
+  `board_list_gates`
 - Files: `promote_asset`, `share_asset`
+- Pages (when the project allows pages): `page_create`
+  (a page from a workspace folder, or with no canvas; brings `page_publish`, which
+  publishes the next version of a page the session may edit), `page_chat_enable`
+  (turns a page's chat on, its page agent set up from this step), `request_review`
+  (opens a review of a page; in an automatic step whose run has a board task it
+  puts a review gate on the task, routed by `on_pass` / `on_fail`; elsewhere the
+  routes are ignored), `review_complete` (interactive sessions: closes a review on the
+  person's word). A page agent always has `page_reply` (`text`, `canvas`, `app`,
+  `reload_app`) and `review_complete`, never `request_review` or `page_chat_enable`
 - Secrets: `get_config_item`
 - Async tools: `read_tool_result`
 - When connected: `chat_post_message`, `chat_read_thread`, `chat_update_message`,

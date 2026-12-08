@@ -14,11 +14,13 @@ module Tools
     SESSION_READERS = %w[list_sessions get_session_log].freeze
 
     # Secret values would have to pass through the agent's transcript, and the
-    # builder does not author custom tools or change project settings.
+    # builder does not author custom tools or change project settings. A review's
+    # verdict is the person's own, never the builder's.
     EXCLUDED = %w[
       create_config_item update_config_item delete_config_item
       create_custom_tool update_custom_tool delete_custom_tool
       update_project_settings
+      submit_review
     ].freeze
 
     ACTIVITY_ENTITIES = {

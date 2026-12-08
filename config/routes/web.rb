@@ -214,6 +214,17 @@ namespace :api, defaults: { format: :json } do
         resources :holders, only: :show, param: :route_token
         resources :checks, only: :create
       end
+      # The `pages` service's calls (docs/design/interactive-pages.md §6.2).
+      resources :pages, only: :show, param: :public_id do
+        member do
+          post :unlock
+          get :messages
+          post :messages, action: :create_message
+          post :wake
+          post :reviews, action: :create_review
+          get :app_target
+        end
+      end
     end
 
     resources :terminal_sessions, only: %i[show create destroy] do
@@ -412,6 +423,12 @@ namespace :admin do
   resources :oauth_clients, only: %i[index show]
   resources :oauth_credentials, only: %i[index show]
   resources :repositories, only: %i[index show]
+  resources :pages, only: %i[index show] do
+    member do
+      post :take_down
+      post :restore
+    end
+  end
   resources :skills, only: %i[index show]
   resources :tools, only: %i[index show]
   resources :tool_files, only: %i[index show], concerns: :file_downloads
@@ -756,6 +773,25 @@ scope module: :web, defaults: { format: :html } do
         post "aixle_builder/start", to: "aixle_builder#start", as: :aixle_builder_start
         get "aixle_builder/:id/session", to: "aixle_builder#show_session", as: :aixle_builder_session
         post "aixle_builder/:id/finish", to: "aixle_builder#finish", as: :aixle_builder_finish
+        # Pages and reviews (docs/design/interactive-pages.md §6.6, §6.9).
+        resources :pages, only: %i[index show create update destroy] do
+          member do
+            post :password
+            post :chat
+            post :suspend
+            post :wake
+            post :app
+            post :reset
+            post :renew
+            post :messages, action: :create_message
+          end
+        end
+        resources :reviews, only: %i[index show] do
+          member do
+            post :submit
+            post :reopen
+          end
+        end
         resources :assets, only: %i[index]
         resources :analytics, only: :index
         resources :repositories, only: %i[index create update destroy]

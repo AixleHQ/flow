@@ -25,6 +25,7 @@ module Templates
         when "integration" then connected.include?(item.detail["provider"])
         when "oauth" then oauth_connected?(item)
         when "secret" then adopt_existing_secret(item)
+        when "pages" then @project.interactive_pages_enabled?
         else false
         end
         item.update!(status: "done") if done
@@ -73,6 +74,20 @@ module Templates
       item.update!(status: "done")
     rescue ActiveRecord::RecordInvalid => e
       raise Error, e.record.errors.full_messages.to_sentence
+    end
+
+    # The project's pages switch, as its settings page turns it on.
+    def enable_pages!(item)
+      expect_kind!(item, "pages")
+      raise Error, "This installation has no pages domain" unless Pages::Urls.enabled?
+
+      context = ProjectContext.new(@user, {}, project: @project)
+      unless Web::Company::Projects::SettingsPolicy.new(context, @project).update?
+        raise Error, "Only someone who can change this project's settings can turn pages on"
+      end
+
+      @project.update!(interactive_pages_enabled: true)
+      item.update!(status: "done")
     end
 
     def recheck!(item)

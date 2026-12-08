@@ -35,6 +35,7 @@ module PersonalTools
               base_azure_role_ids: workflow.base_azure_role_ids,
               base_integration_ids: workflow.base_integration_ids,
               base_tracker_ids: workflow.base_tracker_ids,
+              base_page_ids: workflow.base_page_ids, base_edit_page_ids: workflow.base_edit_page_ids,
               base_asset_ids: workflow.base_asset_ids,
               inherit_all_project_resources: workflow.inherit_all_project_resources,
               steps_count: steps.size, steps: steps)

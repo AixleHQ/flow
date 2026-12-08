@@ -1,0 +1,29 @@
+{{define "unlock.html"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Protected page</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/_flow/static/shell.css">
+<script src="/_flow/static/unlock.js" defer></script>
+</head>
+<body class="unlock-body">
+<main class="card">
+  <span class="brand-mark" aria-hidden="true"></span>
+  <h1>This page is protected</h1>
+  <p class="muted">Enter the password you were given, or open the link that carries it.</p>
+  <form id="unlock-form" class="unlock-form" novalidate>
+    <label for="password">Password</label>
+    <div class="unlock-row">
+      <input id="password" name="password" type="password" autocomplete="current-password" autofocus required>
+      <button type="submit" class="btn primary">Open</button>
+    </div>
+  </form>
+  <p id="unlock-error" class="error" role="alert"{{if not .Error}} hidden{{end}}>{{.Error}}</p>
+  {{if .ReportHref}}<p class="report-line"><a href="{{.ReportHref}}">Report this page</a></p>{{end}}
+</main>
+</body>
+</html>
+{{end}}

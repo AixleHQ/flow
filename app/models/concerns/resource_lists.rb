@@ -36,7 +36,10 @@ module ResourceLists
   def linked_ids(list)
     return [] if new_record?
 
-    public_send(resource_links_name).filter_map(&resource_list_columns.fetch(list.to_s))
+    links = public_send(resource_links_name)
+    access = ResourceLink.page_access_for(list)
+    links = links.select { |link| link.page_access == access } if access
+    links.filter_map(&resource_list_columns.fetch(list.to_s))
   end
 
   def link_resource_lists
@@ -44,7 +47,16 @@ module ResourceLists
     return if assigned.empty?
 
     links = association(resource_links_name)
-    assigned.each { |list, column| links.klass.replace!(self, column, self[list]) }
+    pages, others = assigned.partition { |list, _| ResourceLink.page_access_for(list) }
+    others.each { |list, column| links.klass.replace!(self, column, self[list]) }
+    link_page_lists(links.klass) if pages.any?
     links.reset
+  end
+
+  def link_page_lists(klass)
+    by_access = resource_list_columns.keys.select { |list| ResourceLink.page_access_for(list) }.to_h do |list|
+      [ ResourceLink.page_access_for(list).to_sym, saved_change_to_attribute?(list) ? self[list] : linked_ids(list) ]
+    end
+    klass.replace_pages!(self, **by_access)
   end
 end

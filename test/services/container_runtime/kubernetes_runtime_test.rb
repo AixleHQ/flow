@@ -469,13 +469,14 @@ module ContainerRuntime
         runtime-allow-traefik-ingress
         runtime-allow-traefik-view-ingress
         runtime-allow-traefik-upload-ingress
+        runtime-allow-pages-app-ingress
         runtime-allow-dns-egress
         runtime-allow-aixle-service-egress
         runtime-allow-public-internet-egress
       ].each do |name|
         networking_mock.expects(:get_entity).with("networkpolicies", name, "aixle-project-77").raises(StandardError)
       end
-      7.times do
+      8.times do
         networking_mock.expects(:create_entity).with do |kind, resource_type, resource|
           kind == "NetworkPolicy" &&
             resource_type == "networkpolicies" &&
@@ -497,6 +498,16 @@ module ContainerRuntime
       )
 
       assert_equal "aixle-project-77", result.namespace
+    end
+
+    test "a project namespace lets only the pages service in, and only on the live app port" do
+      policy = @runtime.send(:build_pages_app_ingress_network_policy, "aixle-project-77")
+
+      rule = policy.spec.to_h.fetch(:ingress).sole
+      source = rule.fetch(:from).sole
+      assert_equal({ "app" => "pages" }, source.dig(:podSelector, :matchLabels).stringify_keys)
+      assert_equal({ "kubernetes.io/metadata.name" => "aixle" }, source.dig(:namespaceSelector, :matchLabels).stringify_keys)
+      assert_equal [ { protocol: "TCP", port: Pages::AppTarget::PORT } ], rule.fetch(:ports)
     end
 
     # The agent node group is opt-in. With nothing configured the emitted pod

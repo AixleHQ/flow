@@ -406,6 +406,25 @@ gates:
   # requests. A backlog drains over successive ticks.
   reconcile_batch_size:     <%= (ENV['GATES_RECONCILE_BATCH_SIZE'] || 100).to_i %>
 
+# Interactive pages (docs/design/interactive-pages.md): pages that run JavaScript,
+# with a chat answered by a page agent and reviews, served by the `pages` service on
+# a registrable domain of their own, never a subdomain of the app's. Blank domain:
+# no pages at all, static shares only.
+#
+# - domain: the pages domain, e.g. aixle.page; each page is <id>.<domain>.
+# - scheme: https, or http for local development.
+# - internal_token: the bearer `pages` presents on its calls to this app
+#   (PAGES_INTERNAL_TOKEN on both sides).
+# - signing_key: the HMAC key of signed canvas URLs, access cookies and live app
+#   entries, shared with `pages` (PAGES_SIGNING_KEY on both sides).
+# - expiry_days: how long a page lives before a person renews it.
+pages:
+  domain: <%= ENV['PAGES_DOMAIN'] %>
+  scheme: <%= ENV['PAGES_SCHEME'] || 'https' %>
+  internal_token: <%= ENV['PAGES_INTERNAL_TOKEN'] %>
+  signing_key: <%= ENV['PAGES_SIGNING_KEY'] %>
+  expiry_days: <%= (ENV['PAGES_EXPIRY_DAYS'] || 30).to_i %>
+
 # Microsoft Teams bot (docs/design/teams-integration.md). The bot is an Entra app
 # with an Azure Bot attached; one deployment normally runs it on the same
 # registration as Microsoft sign-in, so unset credentials fall back to
