@@ -23,13 +23,11 @@ module Cursor
     Result = Data.define(:events, :fetched, :matched_by, :user_id, :team_id)
 
     # @param conversation_ids [Array<String>] the chats the session's container held, or [] when unknown
-    # @param exclude_event_ids [Enumerable<String>] events another session already holds
-    def initialize(access_token:, from:, to:, conversation_ids: [], exclude_event_ids: [])
+    def initialize(access_token:, from:, to:, conversation_ids: [])
       @access_token = access_token
       @from_ms = ((from - CLOCK_MARGIN).to_f * 1000).to_i
       @to_ms = ((to + CLOCK_MARGIN).to_f * 1000).to_i
       @conversation_ids = conversation_ids.to_set
-      @exclude_event_ids = exclude_event_ids.to_set
     end
 
     # @return [Result]
@@ -41,17 +39,14 @@ module Cursor
       fetched = fetch(team_id)
       events = fetched.select { |event| session_event?(event, user_id) }
                       .uniq { |event| event_key(event) }
-                      .reject { |event| @exclude_event_ids.include?(event_key(event)) }
 
       Result.new(events: events, fetched: fetched.size, user_id: user_id, team_id: team_id,
                  matched_by: @conversation_ids.any? ? "conversation" : "time")
     end
 
-    def self.event_key(event) = event["usageEventId"].presence || "#{event['timestamp']}:#{event['model']}"
-
     private
 
-    def event_key(event) = self.class.event_key(event)
+    def event_key(event) = event["usageEventId"].presence || "#{event['timestamp']}:#{event['model']}"
 
     def session_event?(event, user_id)
       return false unless event["timestamp"].to_i.between?(@from_ms, @to_ms)

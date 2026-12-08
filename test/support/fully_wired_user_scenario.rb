@@ -33,7 +33,6 @@ class FullyWiredUserScenario
 
   def build_personal_data
     @credential = create(:agent_credential, user: @user, company: @company)
-    @user.company_memberships.find_by!(company: @company).update!(default_agent_credential: @credential)
     create(:company_membership, company: @company, invited_by: @user)
     create(:project_collaborator, project: @project, user: @user)
     create(:project_favorite, project: @project, user: @user)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_055147) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -757,7 +757,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_055147) do
     t.datetime "agent_setup_skipped_at"
     t.bigint "company_id", null: false
     t.datetime "created_at", null: false
-    t.bigint "default_agent_credential_id"
     t.datetime "invited_at"
     t.bigint "invited_by_id"
     t.datetime "onboarding_completed_at"
@@ -774,7 +773,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_055147) do
     t.bigint "user_id", null: false
     t.string "runtime_order", default: [], null: false, array: true
     t.index ["company_id"], name: "index_company_memberships_on_company_id"
-    t.index ["default_agent_credential_id"], name: "index_company_memberships_on_default_agent_credential_id"
     t.index ["invited_by_id"], name: "index_company_memberships_on_invited_by_id"
     t.index ["onboarding_state"], name: "index_company_memberships_on_onboarding_state"
     t.index ["state"], name: "index_company_memberships_on_state"
@@ -3133,7 +3131,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_055147) do
   add_foreign_key "company_billing_state_changes", "companies", on_delete: :cascade
   add_foreign_key "company_capacity_changes", "companies", on_delete: :cascade
   add_foreign_key "company_capacity_usages", "companies", on_delete: :cascade
-  add_foreign_key "company_memberships", "agent_credentials", column: "default_agent_credential_id", on_delete: :nullify
   add_foreign_key "company_memberships", "companies"
   add_foreign_key "company_memberships", "users"
   add_foreign_key "company_memberships", "users", column: "invited_by_id", on_delete: :nullify
