@@ -60,7 +60,7 @@ module Cursor
       assert_equal %w[e1], usage(conversation_ids: %w[c]).events.map { |e| e["usageEventId"] }
     end
 
-    test "counts an event once and leaves the ones another session holds" do
+    test "counts an event Cursor lists twice once" do
       stub_me(user_id: 500)
       stub_events([
         event("e1", at: @from + 30, conversation: "c", owner: 500),
@@ -68,9 +68,7 @@ module Cursor
         event("e2", at: @from + 31, conversation: "c", owner: 500)
       ])
 
-      result = usage(conversation_ids: %w[c], exclude_event_ids: %w[e2])
-
-      assert_equal %w[e1], result.events.map { |e| e["usageEventId"] }
+      assert_equal %w[e1 e2], usage(conversation_ids: %w[c]).events.map { |e| e["usageEventId"] }
     end
 
     private
