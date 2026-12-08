@@ -307,20 +307,15 @@ export const IntegrationsContent = ({
   const [insightsProjectOpen, setInsightsProjectOpen] = useState(false);
   const insightsAvailable = isProjectContext && !!insights?.enabled && !!insights.canConnect && !insights.connection;
 
-  // One Cloud access connection per project, with a Connect entry per cloud: an entry connects
-  // it the first time, and opens that cloud's tab once it is there.
+  // A Connect entry per cloud only opens that cloud's tab. The project's one Cloud access
+  // connection is created by the dialog's Create issuer, so a dialog closed unused leaves nothing.
   const [cloudOpen, setCloudOpen] = useState(false);
   const [cloudTab, setCloudTab] = useState<CloudTab>('aws');
   const cloudAvailable = isProjectContext && projectId !== undefined && !!cloudAccess?.canManage;
-  const cloudConnected = !!cloudAccess?.connection;
-  const handleOpenCloud = useCallback(
-    (tab: CloudTab) => {
-      setCloudTab(tab);
-      if (cloudConnected) setCloudOpen(true);
-      else if (projectId !== undefined) connectCloudAccess(projectId, () => setCloudOpen(true));
-    },
-    [cloudConnected, projectId],
-  );
+  const handleOpenCloud = useCallback((tab: CloudTab) => {
+    setCloudTab(tab);
+    setCloudOpen(true);
+  }, []);
 
   // The Atlassian and Linear apps' callbacks land here with the connection still to finish.
   useEffect(() => {

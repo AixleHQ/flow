@@ -83,6 +83,43 @@ module ProjectTeams
       assert_equal "Claude Code login expired — sign in again in Profile settings", result.skipped.sole.reason
     end
 
+    test "a member whose first runtime is on hold takes the run on the next one in their order" do
+      AgentCredential.find_by!(user: @anna).update_column(:quota_exhausted_until, 2.hours.from_now)
+      create(:agent_credential, user: @anna, company: @company, agent_type: "cursor_cli")
+
+      assert_equal @anna, pick.user
+      preview = Picker.preview(@team.reload)
+      assert_equal @anna, preview.next_user
+      assert_equal "cursor_cli", preview.next_runtime
+    end
+
+    test "a run that pins no runtime goes to the first runtime in the member's own order" do
+      create(:agent_credential, user: @anna, company: @company, agent_type: "cursor_cli")
+      assert_equal "kiro_cli", Picker.preview(@team.reload).next_runtime
+
+      CompanyMembership.find_by!(user: @anna, company: @company).update!(runtime_order: %w[cursor_cli kiro_cli])
+
+      assert_equal "cursor_cli", Picker.preview(@team.reload).next_runtime
+    end
+
+    test "a run started on a chosen runtime is not moved to another runtime of the member" do
+      AgentCredential.find_by!(user: @anna).update_column(:quota_exhausted_until, 2.hours.from_now)
+      create(:agent_credential, user: @anna, company: @company, agent_type: "cursor_cli")
+
+      result = pick(agent_runtime: "kiro_cli")
+
+      assert_equal @pavel, result.user
+      assert_match(/Kiro CLI quota exhausted until/, result.skipped.sole.reason)
+    end
+
+    test "a step pinned to a runtime is not moved to another runtime of the member" do
+      @workflow.steps.sole.update!(required_agent_runtime: "kiro_cli")
+      AgentCredential.find_by!(user: @anna).update_column(:quota_exhausted_until, 2.hours.from_now)
+      create(:agent_credential, user: @anna, company: @company, agent_type: "cursor_cli")
+
+      assert_equal @pavel, pick.user
+    end
+
     test "a member needs a credential for every runtime the steps pin" do
       create(:step, workflow: @workflow, required_agent_runtime: "codex")
       create(:agent_credential, user: @olga, company: @company, agent_type: "codex")
@@ -112,9 +149,6 @@ module ProjectTeams
         counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
         ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { Picker.preview(@team.reload) }
         count
-      end
-      AgentCredential.where(user: [ @anna, @pavel, @olga ]).find_each do |credential|
-        CompanyMembership.find_by!(user: credential.user, company: @company).update!(default_agent_credential: credential)
       end
       small = queries.call
 

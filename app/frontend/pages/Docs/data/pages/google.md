@@ -82,9 +82,10 @@ the service account's binding allows the step's workflow.
 
 ### 1. Connect Google Cloud
 
-On the project's **Integrations** page, choose **Connect → Google Cloud**. Flow connects
-Cloud access (OIDC), if the project does not have it yet, and opens its dialog on the
-**Google Cloud** tab. **Manage** on the **Cloud access (OIDC)** row opens it again later.
+On the project's **Integrations** page, choose **Connect → Google Cloud**. Flow opens the
+Cloud access (OIDC) dialog on the **Google Cloud** tab. If the project does not have Cloud
+access yet, choose **Create issuer** there: it connects Cloud access and creates the project's
+issuer. **Manage** on the **Cloud access (OIDC)** row opens the dialog again later.
 Under **Trust** the tab shows the issuer URL, for example
 `https://flow.example.com/oidc/9fK2…`, and the attribute mapping. Under **Set up in Google
 Cloud** it writes the commands of steps 2, 3 and 5 with your values filled in: pick a role,

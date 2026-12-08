@@ -105,9 +105,10 @@ A member is a candidate when all of these hold:
    the next rule replaces;
 2. the member holds a credential for **every runtime the run will need**: each
    step's `required_agent_runtime`, plus the run's `agent_runtime` if one was
-   requested. Steps with no pinned runtime resolve from the member's own default
-   (`SessionService.build_for_workflow_step`), so they need no more
-   than one credential of any kind;
+   requested. Steps with no pinned runtime resolve from the member's own runtime
+   order (`SessionService.build_for_workflow_step`, since 2026-12-07 the first runtime
+   in that order that can start, see [runtime-order.md](runtime-order.md)), so they
+   need no more than one credential of any kind;
 3. each of those credentials is a working login: `active` (not condemned by the
    refresh sweep) and not `unrecoverably_expired?` — the test
    `SessionService#preflight_agent_credential!` applies at launch. A member who
@@ -178,10 +179,14 @@ A step that failed on quota is never retried for a run without a team
 (`@quota_error_step_run_ids`, `WorkflowExecutionWorkflow`): the same account would
 fail again.
 
+A step that pins no runtime first runs again on its owner's next runtime, if one can
+start ([runtime-order.md](runtime-order.md), "Moving a stopped step"); only then is the
+run handed on.
+
 For a run with `team_id`, a step that stopped on its owner's quota or login
-(`CompleteStepActivity` reports `quota_error` or `auth_error`) goes through
-`workflow_reassign_run_owner_activity` (`ProjectTeams::Handoff`) before anything
-else:
+(`CompleteStepActivity` reports `quota_error` or `auth_error`) and was not moved to
+another runtime goes through `workflow_reassign_run_owner_activity`
+(`ProjectTeams::Handoff`) before anything else:
 
 1. pick the next member with the team's strategy, passing over the run's current
    owner and every member the run has already left (the `run_owner_reassigned`

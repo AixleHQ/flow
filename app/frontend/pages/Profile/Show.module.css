@@ -65,6 +65,24 @@
   flex-shrink: 0;
 }
 
+.orderControls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  width: 28px;
+  flex-shrink: 0;
+}
+
+.groupLabel {
+  font-family: var(--app-font-mono-label);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-text-tertiary);
+  margin: 12px 0 8px;
+}
+
 /* min-width is the floor that stops the text from collapsing; the actions move to their own
    line before it is breached. */
 .agentCardBody {

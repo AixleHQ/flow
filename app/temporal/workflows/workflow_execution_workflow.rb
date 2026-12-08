@@ -300,8 +300,13 @@ module Workflows
       return failed_outcome if failed_outcome != :failed
 
       quota_stop = @quota_error_step_run_ids[step_run_id]
-      if (quota_stop || @auth_error_step_run_ids[step_run_id]) && Temporalio::Workflow.patched("team-handoff")
-        return hand_to_next_team_member(step_data) if reassigned_to_next_team_member?(step_run_id)
+      runtime_stop = quota_stop || @auth_error_step_run_ids[step_run_id]
+      if runtime_stop && Temporalio::Workflow.patched("next-runtime-after-stop") && moved_to_next_runtime?(step_run_id)
+        return run_step_again(step_data)
+      end
+
+      if runtime_stop && Temporalio::Workflow.patched("team-handoff")
+        return run_step_again(step_data) if reassigned_to_next_team_member?(step_run_id)
         return :failed if quota_stop
       elsif quota_stop
         return :failed unless handed_to_next_team_member?(step_data, step_run_id)
@@ -328,19 +333,30 @@ module Workflows
       end
     end
 
-    # A step that stopped on its owner's quota or login runs again as the team's
-    # next member, whatever its on_failure says and without spending its retries
-    # (docs/design/project-teams.md, "Handing a run on"). The handoff never returns
-    # a run to a member it has left, so it ends after at most one per member.
-    # Without a team, or with nobody left, a quota stop fails the step: the same
-    # account would fail again. A login failure goes on to the step's on_failure.
+    # A step that pins no runtime and stopped on its owner's quota or login runs
+    # again on the next runtime in the owner's order, whatever its on_failure says
+    # and without spending its retries (docs/design/runtime-order.md). The run never
+    # goes back to a runtime it stopped on, so this ends after at most one move per
+    # runtime the owner has.
+    def moved_to_next_runtime?(step_run_id)
+      result = execute_activity(activities.workflow_move_to_next_runtime_activity,
+        { workflow_run_id: @workflow_run_id, step_run_id: step_run_id }, start_to_close_timeout: 60)
+      result["moved"] == true
+    end
+
+    # With no runtime of the owner's left, it runs again as the team's next member,
+    # on the same terms (docs/design/project-teams.md, "Handing a run on"). The
+    # handoff never returns a run to a member it has left, so it ends after at most
+    # one per member. Without a team, or with nobody left, a quota stop fails the
+    # step: the same account would fail again. A login failure goes on to the
+    # step's on_failure.
     def reassigned_to_next_team_member?(step_run_id)
       result = execute_activity(activities.workflow_reassign_run_owner_activity,
         { workflow_run_id: @workflow_run_id, step_run_id: step_run_id }, start_to_close_timeout: 60)
       result["reassigned"] == true
     end
 
-    def hand_to_next_team_member(step_data)
+    def run_step_again(step_data)
       @retry_overrides[step_data["step_id"]] = create_retry_step_run(step_data)
       execute_step(step_data)
     end

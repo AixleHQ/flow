@@ -58,6 +58,16 @@ module Notifications
     report(e, "mark_read")
   end
 
+  # `subject` is being deleted: its items would open a page that no longer exists.
+  def forget(subject)
+    scope = Notification.where(subject: subject)
+    user_ids = scope.distinct.pluck(:user_id)
+    return if user_ids.empty?
+
+    scope.delete_all
+    broadcast(user_ids)
+  end
+
   def stream_for(user) = [ user, :inbox ]
 
   def broadcast(user_ids)

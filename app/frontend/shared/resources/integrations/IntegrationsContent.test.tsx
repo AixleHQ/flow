@@ -603,7 +603,7 @@ describe('IntegrationsContent', () => {
       expect(await screen.findByRole('menuitem', { name: 'GitHub' })).toBeInTheDocument();
     };
 
-    it("offers each cloud under Connect only to someone who can manage it, and connecting opens that cloud's tab", async () => {
+    it("offers each cloud under Connect only to someone who can manage it, and an entry opens that cloud's tab without connecting", async () => {
       const user = userEvent.setup();
       const { unmount } = renderCloudAccess({
         integrations: [],
@@ -630,17 +630,33 @@ describe('IntegrationsContent', () => {
       expect(screen.getByRole('menuitem', { name: 'Azure Cloud' })).toBeInTheDocument();
       await user.click(screen.getByRole('menuitem', { name: 'Google Cloud' }));
 
+      const dialog = await screen.findByRole('dialog', { name: 'Cloud access (OIDC)' });
+      expect(within(dialog).getByRole('tab', { name: 'Google Cloud' })).toHaveAttribute('aria-selected', 'true');
+      expect(router.post).not.toHaveBeenCalled();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Create issuer' }));
       expect(router.post).toHaveBeenCalledWith(
         '/company/projects/3/cloud_access/connect',
         {},
         expect.objectContaining({ preserveScroll: true }),
       );
-      // The redirect back brings the new connection; the visit's onSuccess then opens it.
+      // The redirect back brings the new connection into the dialog that is still open.
       rerender(content({ integrations: [cloudRow], cloudAccess: buildCloudAccessProps() }));
-      const options = vi.mocked(router.post).mock.lastCall?.[2] as { onSuccess?: () => void };
-      act(() => options.onSuccess?.());
+      const connected = screen.getByRole('dialog', { name: 'Cloud access (OIDC)' });
+      expect(within(connected).getByRole('table', { name: 'Which kind of role' })).toBeInTheDocument();
+    });
+
+    it('leaves the project without Cloud access when the dialog is closed before creating the issuer', async () => {
+      const user = userEvent.setup();
+      renderCloudAccess({ integrations: [], cloudAccess: buildCloudAccessProps({ connection: null }) });
+
+      await openConnectMenu(user);
+      await user.click(screen.getByRole('menuitem', { name: 'AWS' }));
       const dialog = await screen.findByRole('dialog', { name: 'Cloud access (OIDC)' });
-      expect(within(dialog).getByRole('tab', { name: 'Google Cloud' })).toHaveAttribute('aria-selected', 'true');
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(router.post).not.toHaveBeenCalled();
     });
 
     it("opens a cloud's tab from Connect once connected, without connecting again", async () => {

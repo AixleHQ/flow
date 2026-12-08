@@ -53,7 +53,7 @@ Everything personal lives in **Profile**, on five tabs.
 
 | Tab | What is there |
 | --- | --- |
-| **Account** | Your display name, your connected agent credentials, default models, the companies you belong to, and the [teams](/docs/project-teams) you are in — with **Leave**, and a switch that keeps you out of teams altogether |
+| **Account** | Your display name, your connected agent credentials and the order they run in, default models, the companies you belong to, and the [teams](/docs/project-teams) you are in — with **Leave**, and a switch that keeps you out of teams altogether |
 | **Usage** | Your own sessions, tokens and spend — plus any usage window that applies to you, with the time left on it |
 | **MCP** | Personal access: generate a token so an agent you run *outside* Flow (your own Claude Code, for example) can reach your Aixle projects |
 | **Security** | Your sign-in methods, passkeys, authentication codes, and the devices you are signed in on |
@@ -61,6 +61,18 @@ Everything personal lives in **Profile**, on five tabs.
 
 Credentials expire the way the underlying product's do. Reconnect from the same
 place — the Account tab — and runs pick the new credential up.
+
+**The order your agents run in.** Under **Agent Runtimes**, your connected agents
+are listed in the order a workflow step that pins no runtime tries them. The step
+starts on the first one that can run: an agent whose login has expired, or whose
+quota is used up, is passed over for the next, and the card says which agent starts
+your next step and why another is passed over. When a step stops in the middle
+because its agent's quota ran out or its login failed, it runs again on the next
+agent in your order that can run, on that agent's default model, without using up
+one of its retries; the run does not go back to an agent it stopped on. Move an agent
+with its arrows. An agent you connect for the first time joins the end; one you
+disconnect and connect again keeps its place. Steps that pin a runtime, and runs you
+start with a runtime picked, are not affected: they run on that runtime only.
 
 ## Open your first project
 

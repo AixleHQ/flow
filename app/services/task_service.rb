@@ -538,7 +538,7 @@ class TaskService
         board_task: task, from_column: from_column, to_column: to_column,
         actor: actor, actor_type: actor_type
       )
-      record_activity(task.board, :task_moved, actor, task: task, actor_type: activity.fetch(:actor_type, :human),
+      record_activity(task.board, :task_moved, actor, task: task, actor_type: activity.fetch(:actor_type, actor_type),
         metadata: { from_column: from_column.name, to_column: to_column.name }.merge(activity.fetch(:metadata, {})))
       TriggerEngine.dispatch_pending(pending_event) if pending_event
     end

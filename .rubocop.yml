@@ -80,8 +80,6 @@ Testing/NoAnyInstance:
     - "test/controllers/api/v1/projects/workflow_run_assets_controller_test.rb"
     - "test/controllers/webhooks/slack_controller_test.rb"
     - "test/services/asset_export_service_test.rb"
-    - "test/services/bmad_e2e_all_runtimes_test.rb"
-    - "test/services/bmad_method_injector_test.rb"
     - "test/services/internal_tools/coder_tools_test.rb"
     - "test/temporal/activities/cleanup_stale_sessions_activity_test.rb"
     - "test/support/stub_support.rb" # legacy container fake — replaced by a real FakeRuntime in Phase 3

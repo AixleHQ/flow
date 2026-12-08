@@ -45,7 +45,7 @@ class WorkspaceOnboardingForm
 
   # The refusal reads as a sentence about the documents, not about a field.
   def self.human_attribute_name(attribute, options = {})
-    attribute.to_s == "accept_terms" ? "The Terms of Service and Terms of Use" : super
+    attribute.to_s == "accept_terms" ? "The Terms of Service and Aixle User Terms of Use" : super
   end
 
   # `user:` is the person already signed in, whose address is not theirs to

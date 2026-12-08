@@ -501,7 +501,7 @@ const NewWorkspacePage = () => {
                       <>
                         I am authorized to bind this organization and accept the{' '}
                         <NewTab href={terms.termsOfServiceUrl}>Terms of Service</NewTab> on its behalf, and I accept the{' '}
-                        <NewTab href={terms.termsOfUseUrl}>Terms of Use</NewTab>.
+                        <NewTab href={terms.termsOfUseUrl}>Aixle User Terms of Use</NewTab>.
                       </>
                     }
                     description={

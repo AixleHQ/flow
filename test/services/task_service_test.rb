@@ -162,6 +162,17 @@ class TaskServiceTest < ActiveSupport::TestCase
     assert BoardActivity.exists?(board: @board, event_type: :task_moved, board_task: task)
   end
 
+  test "move records the task_moved activity with the actor_type it was given, human by default" do
+    other = create(:board_column, board: @board, name: "Done")
+    task = create(:board_task, board: @board, board_column: @column)
+
+    TaskService.move(task: task, to_column: other, actor: @user, actor_type: :agent)
+    TaskService.move(task: task, to_column: @column, actor: @user)
+
+    types = BoardActivity.where(board_task: task, event_type: :task_moved).order(:id).pluck(:actor_type)
+    assert_equal %w[agent human], types
+  end
+
   test "update that changes the column fires that column's auto-trigger" do
     other = create(:board_column, board: @board, name: "Done")
     workflow = create(:workflow, scope: @project)
