@@ -5,8 +5,8 @@ module Web
     # Issuing a directory-sync credential decides who can be added to this
     # company in bulk, which is an administrative act.
     class ScimConfigurationsPolicy < ApplicationPolicy
-      def create? = admin?
-      def destroy? = admin?
+      def create? = client_admin?
+      def destroy? = client_admin?
     end
   end
 end

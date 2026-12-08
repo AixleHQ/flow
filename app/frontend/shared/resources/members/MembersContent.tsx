@@ -43,6 +43,13 @@ import { InviteMemberDrawer, type InviteProject } from './InviteMemberDrawer';
 import type { ProjectHandover } from './projectHandover';
 import { ProjectHandoverModal } from './ProjectHandoverModal';
 
+/**
+ * A row an agency keeps in this workspace (docs/design/agency-partners.md §6.3): the client sees it
+ * but cannot change it. Optional because MemberResource does not send the agency yet.
+ */
+
+const isAgencyRow = (user: Member) => user.agencyId != null;
+
 interface MembersContentProps {
   users: Member[];
   basePath: string;
@@ -135,6 +142,16 @@ export function MemberStatusBadge({ member }: { member: Pick<Member, 'state' | '
   return <StatusBadge state="pending" size="sm" />;
 }
 
+function PartnerBadge({ agencyName }: { agencyName?: string | null }) {
+  return (
+    <Tooltip label="The partner agency manages this person's access. Ask support to remove them." withArrow>
+      <Badge size="xs" variant="light" color="gray">
+        {agencyName ? `via ${agencyName}` : 'Partner'}
+      </Badge>
+    </Tooltip>
+  );
+}
+
 export const MembersContent = ({
   users,
   basePath,
@@ -157,7 +174,7 @@ export const MembersContent = ({
   const [removing, setRemoving] = useState(false);
 
   const activeAdminCount = useMemo(
-    () => users.filter((u) => u.role === 'admin' && u.state === 'active').length,
+    () => users.filter((u) => u.role === 'admin' && u.state === 'active' && !isAgencyRow(u)).length,
     [users],
   );
 
@@ -362,6 +379,7 @@ export const MembersContent = ({
                                 You
                               </Badge>
                             )}
+                            {isAgencyRow(user) && <PartnerBadge agencyName={user.agencyName} />}
                           </Group>
                           <Text size="xs" c="dimmed">
                             {user.email}
@@ -387,7 +405,7 @@ export const MembersContent = ({
                         permission there is nothing left for it to offer — the column goes with it. */}
                     {canManageMembers && (
                       <Table.Td>
-                        {isSelf ? null : (
+                        {isSelf || isAgencyRow(user) ? null : (
                           <Group gap={4} justify="flex-end" wrap="nowrap">
                             {user.state === 'invited' && (
                               <Button

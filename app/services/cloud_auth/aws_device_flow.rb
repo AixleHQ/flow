@@ -189,7 +189,7 @@ module CloudAuth
       raise Error, "this authorization is not bound to a company" if company_id.blank?
 
       credential = AgentCredential.find_or_initialize_by(
-        user_id: @user.id, company_id: company_id, agent_type: "claude_code"
+        user_id: @user.id, agent_type: "claude_code", **AgentCredential.owner_for(@user.id, company_id)
       )
       current = credential.persisted? ? credential.config_data : {}
 

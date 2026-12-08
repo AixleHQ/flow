@@ -55,7 +55,7 @@ paths = [
 [[allowlists]]
 description = "Admin dashboard table columns: a sort key named after its field (`key: 'p95WaitSeconds'`, inline or on its own line of a column), not a credential"
 condition = "AND"
-paths = ['''^app/frontend/pages/Admin/Dashboard/Dashboard\.tsx$''']
+paths = ['''^app/frontend/shared/components/TenantDashboard/Dashboard\.tsx$''']
 regexTarget = "line"
 regexes = [
   '''^\s*\{ key: '[A-Za-z0-9]+', label: '[^']+'(?:, cell: .*)? \},$''',

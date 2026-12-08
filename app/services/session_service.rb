@@ -321,7 +321,7 @@ class SessionService
       return if TerminalSession.auth_setup_type?(session_type)
       return unless agent_type.present? && company.present?
 
-      credentials = AgentCredential.where(user_id: user.id, company_id: company.id)
+      credentials = AgentCredential.usable_for(user.id, company.id)
       credential = credentials.find_by(agent_type: agent_type)
       if credential.nil?
         raise AgentCredential::PreflightError.new(agent_type: (agent_type if credentials.exists?))

@@ -1,7 +1,7 @@
 # Agencies: partners who bring and run workspaces for their clients
 
-**Status:** Proposal, 2026-12-08, every product question decided (§11). Nothing is built. The questions for legal are
-in §12.
+**Status:** Built 2026-12-08 (#1049): phases 1–3 of §10, where we host, behind the `agencies` feature flag. Phase 4 is
+not built. Where the build departs from this proposal is in §13; the questions for legal are in §12.
 **Audience:** Leadership deciding the partner program; engineers who will build it; operators who will run it.
 **Related:** [tenant-usage-report.md](./tenant-usage-report.md) (the admin dashboard the agency's dashboard is cut
 from), [../research/technical-aws-marketplace-saas-billing-2026-10-21.md](../research/technical-aws-marketplace-saas-billing-2026-10-21.md)
@@ -298,7 +298,7 @@ Notes for whoever computes the share, collected while designing this:
   periods and comparison, a company's breakdown — over the companies attached to the agency, for the time they were
   attached. Account status (trial, paying, blocked) stays; what is ours alone (managed, the billing class reasons, the
   platform-wide tiles) goes. The model cost of the agency's own sessions per client is added (§6.6). Built from
-  `Usage::TenantReport`'s day rows and the dashboard's React island (`app/frontend/pages/Admin/Dashboard/`), which has
+  `Usage::TenantReport`'s day rows and the dashboard's React island (`app/frontend/shared/components/TenantDashboard/`), which has
   no Mantine and no Administrate dependency, scoped to the agency.
 - **Clients**: proposals and requests and their state (§5.1, §5.2); each client opens in one click; the client page
   with who of the agency works there, in which role, and the hand-over list (§6.6).
@@ -403,3 +403,50 @@ Listed so they are not lost; this document takes no position on them.
 - Agency credentials (§6.6): a client's code and data reaching a model vendor under the agency's account, and whether
   a vendor's terms allow a subscription login (rather than an API key) to serve many clients' work.
 - Paying a commission on revenue collected through AWS Marketplace outside AWS's own channel programs.
+
+## 13. As built
+
+Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing description is
+[../user-guide/partner-agencies.md](../user-guide/partner-agencies.md). Where the build departs from the sections above:
+
+- **Agency logins are made inside a client, not in the console** (§6.6). There is no `terminal_sessions.agency_id`: a
+  login session already runs in a company, and the credential's owner is taken from the person's membership there
+  (`AgentCredential.owner_for`), so a login made from the person's profile inside any client is stored for the agency.
+  The console's **Agents** lists and orders the agency credentials and sends **Connect an agent** to the profile in
+  the first client. An API key is added the same way.
+- **An agency credential is usable only while the person's row in that client is active.** A revoked agency row keeps
+  its `agency_id`, so `AgentCredential.usable_by` and `usable_in` check the row's state; a direct member's credentials
+  are picked as before.
+- **The client's own people are the client's admins' alone, inviting included** (§6.4). An agency admin inside a
+  client cannot invite anyone there either: `MembersPolicy#create?` asks for an admin who is not the agency's.
+- **Answering another agency's request** is refused to an agency's people, whatever their role (§5.2).
+- **No conversion of phase 1's invited consultants** (§10). The phases shipped together. A person given a client they
+  are already a direct member of keeps the direct row; when that row is revoked, the agency's access takes its place
+  (`CompanyMembership#restore_agency_access`).
+- **A person on an agency's staff with no workspace signs in to the console** (§8.1), by password, a redirect provider
+  or a magic link, instead of being refused for having no workspace.
+- **An unanswered request names no workspace on the console** (§5.2). Asking an address that administers no
+  workspace still stores a request, with no company, that reaches nobody and expires; the console lists each address
+  once until a client admin answers, and withdrawing it withdraws it from every workspace it reached. Otherwise the
+  list would tell the agency who administers what.
+- **Templates: install, not update** (§6.5). Publishing, withdrawing and installing are the agency admins'; the rest of
+  the staff see the catalog. An agency template is a `catalog_templates` row with `agency_id`, listed to
+  the agency's staff and the people of its live clients only, under the namespace `agency--<slug>`. Publishing again
+  bumps the version. Installing in several clients creates a project in each; updating an installed project in place
+  is not built.
+- **The agency's dashboard has no column for the cost of the agency's own sessions** (§8.1). That cost shows in each
+  client's analytics. The dashboard is the admin's React island moved to
+  `app/frontend/shared/components/TenantDashboard/` and rendered in the console without the account type, billing
+  method and channel columns or their notes.
+- **`/admin`'s dashboard has a Channel column and filter; its tiles are not split by channel** (§8.3).
+- **The workspace switcher has no pinned or recent workspaces** (§6.5): it groups an agency's clients under the
+  agency and finds a workspace as you type. **Settings → Partner** names our support address for a client that wants
+  out.
+- **Notifications** (§8.4) are four Inbox kinds for a client's own admins (`agency.request_received`,
+  `agency.attachment_started`, `agency.attachment_ended`, `agency.people_changed`) and five emails (`AgencyMailer`:
+  the staff invitation, clients given, a proposal, a request to a client's admins, the answer to the agency admin who
+  asked). A proposal or request that expires after 14 days is dropped by an hourly Temporal schedule and nobody is
+  mailed.
+- **Mute and digest** (§6.5): a per-person, per-workspace mute (`notification_company_mutes`) and a daily digest email
+  (`users.inbox_digest`), sent at 07:00 UTC by a Temporal schedule.
+

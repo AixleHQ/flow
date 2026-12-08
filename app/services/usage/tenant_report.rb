@@ -30,12 +30,18 @@ module Usage
       billing_class: "(ARRAY_AGG(billing_class ORDER BY period_start DESC))[1]"
     }.freeze
 
-    def initialize(now: Time.current)
+    # `agency`: the agency's own dashboard (docs/design/agency-partners.md §8.1) —
+    # its clients only, for the days they were attached, without what is ours
+    # alone (whether we carry a company, who invoices it, the platform's size).
+    def initialize(now: Time.current, agency: nil)
       @since = (now.utc - HISTORY).beginning_of_day
+      @agency = agency
+      @spans = agency && Agencies::Spans.of(agency)
     end
 
     def to_h
       days = daily_rows
+      days = days.select { |row| Agencies::Spans.cover?(@spans[row[:company_id]], row[:day]) } if @spans
       {
         tenants: tenants(days.pluck(:company_id).uniq),
         days: days,
@@ -47,8 +53,9 @@ module Usage
     private
 
     def daily_rows
-      CompanyUsageHour.where(period_start: @since..)
-                      .group(:company_id, DAY)
+      scope = CompanyUsageHour.where(period_start: @since..)
+      scope = scope.where(company_id: @spans.keys) if @spans
+      scope.group(:company_id, DAY)
                       .order(DAY, :company_id)
                       .pluck(:company_id, DAY, *AGGREGATES.values.map { |sql| Arel.sql(sql) })
                       .map do |company_id, day, *values|
@@ -57,18 +64,22 @@ module Usage
     end
 
     def snapshot
+      companies = @agency ? @agency.clients.active : Company.active
       {
-        companies: Company.active.count,
-        members: CompanyMembership.active.where(company_id: Company.active.select(:id))
+        companies: companies.count,
+        members: CompanyMembership.active.where(company_id: companies.select(:id))
                                   .joins(:user).merge(User.not_deleted).distinct.count(:user_id),
-        projects: Project.where(company_id: Company.active.select(:id)).where(state: "active").count
+        projects: Project.where(company_id: companies.select(:id)).where(state: "active").count
       }
     end
 
     def tenants(company_ids)
+      channels = @agency ? {} : Agencies::Spans.live_channels(company_ids)
       Company.where(id: company_ids).order(:name).map do |company|
-        { id: company.id, name: company.name, created_at: company.created_at.utc.iso8601,
-          **Billing::AccountClassification.of(company) }
+        classification = Billing::AccountClassification.of(company)
+        classification = classification.merge(account_type: nil, billing_method: nil) if @agency
+        row = { id: company.id, name: company.name, created_at: company.created_at.utc.iso8601, **classification }
+        @agency ? row : row.merge(channel: channels[company.id])
       end
     end
   end

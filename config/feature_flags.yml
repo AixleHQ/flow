@@ -50,3 +50,13 @@ product_tour:
   client: true
   introduced: 2026-11-25
   remove_by: 2027-03-31
+
+agencies:
+  description: Agencies — partners who bring workspaces and work in them; the agency console and its /admin screens (docs/design/agency-partners.md). Hosted product only.
+  owner: "@AixleHQ/platform"
+  kind: release
+  scope: global
+  default: false
+  client: true
+  introduced: 2026-12-08
+  remove_by: 2027-06-30

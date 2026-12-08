@@ -348,7 +348,7 @@ class WorkflowService
     # would only be cancelled at admission. Which agent each step needs is
     # resolved per step at launch (SessionService.preflight_agent_credential!).
     def validate_agent_credentials!(run, project, user)
-      return if user.nil? || AgentCredential.exists?(user_id: user.id, company_id: project.company_id)
+      return if user.nil? || AgentCredential.usable_for(user.id, project.company_id).exists?
 
       run.errors.add(:base, AgentCredential::PreflightError::NO_CREDENTIALS)
     end

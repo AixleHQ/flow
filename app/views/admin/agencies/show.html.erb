@@ -1,0 +1,128 @@
+<%#
+# Agency Show
+
+Administrate's show page, plus what an operator runs for a partner agency
+(docs/design/agency-partners.md §8.3): its state, staff, clients with their
+attachment history, its own workspaces and the rows its people hold in clients.
+%>
+
+<% agency = page.resource %>
+
+<% content_for(:header_last) do %>
+  <div style="display:flex; gap:.5rem">
+    <% if agency.active? %>
+      <%= button_to "Suspend", suspend_admin_agency_path(agency), method: :post, class: "button button--alt",
+                    data: { turbo_confirm: "Take #{agency.name}'s people out of every client until it is reactivated?" } %>
+    <% elsif agency.suspended? %>
+      <%= button_to "Reactivate", reactivate_admin_agency_path(agency), method: :post, class: "button" %>
+    <% end %>
+    <% unless agency.terminated? %>
+      <%= button_to "Terminate", terminate_admin_agency_path(agency), method: :post, class: "button button--danger",
+                    data: { turbo_confirm: "End every attachment of #{agency.name} for good?" } %>
+    <% end %>
+  </div>
+<% end %>
+
+<% content_for(:after_main) do %>
+  <section class="main-content__body" aria-labelledby="agency-staff-heading">
+    <h2 id="agency-staff-heading">Staff</h2>
+    <table>
+      <thead><tr><th>Person</th><th>Agency role</th><th>Role in clients</th><th>Clients</th><th>State</th></tr></thead>
+      <tbody>
+        <% agency.agency_memberships.includes(:user, :client_assignments).order(:created_at).each do |staff| %>
+          <tr>
+            <td><%= staff.user.name %> (<%= staff.user.email %>)</td>
+            <td><%= staff.role.to_s.humanize %></td>
+            <td><%= staff.client_role.to_s.humanize %></td>
+            <td><%= staff.all_clients? ? "All, including future ones" : staff.client_assignments.size %></td>
+            <td><%= staff.state.to_s.humanize %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% unless agency.terminated? %>
+      <%= form_with url: add_staff_admin_agency_path(agency), method: :post, style: "display:flex; gap:.5rem; margin-top:1rem; align-items:center" do |f| %>
+        <%= f.email_field :email, placeholder: "Email", required: true %>
+        <%= f.select :role, [ [ "Admin", "admin" ], [ "Member", "member" ] ] %>
+        <%= f.select :client_role, [ [ "Employee in clients", "employee" ], [ "Viewer in clients", "viewer" ], [ "Admin in clients", "admin" ] ] %>
+        <label><%= f.check_box :all_clients %> All clients</label>
+        <%= f.submit "Invite", class: "button" %>
+      <% end %>
+    <% end %>
+  </section>
+
+  <section class="main-content__body" aria-labelledby="agency-clients-heading">
+    <h2 id="agency-clients-heading">Clients</h2>
+    <p>Who brought whom and when: the spans the offline commission is computed from.</p>
+    <table>
+      <thead><tr><th>Workspace</th><th>From</th><th>To</th><th>Source</th><th>Ended because</th><th></th></tr></thead>
+      <tbody>
+        <% agency.attachments.includes(:company).order(starts_at: :desc).each do |attachment| %>
+          <tr>
+            <td><%= link_to attachment.company.name, admin_company_path(attachment.company) %></td>
+            <td><%= l(attachment.starts_at, format: :short) %></td>
+            <td><%= attachment.ends_at ? l(attachment.ends_at, format: :short) : "—" %></td>
+            <td><%= attachment.source.to_s.humanize %></td>
+            <td><%= attachment.ended_reason&.humanize %></td>
+            <td>
+              <% if attachment.live? %>
+                <%= button_to "End", end_attachment_admin_agency_path(agency, attachment_id: attachment.id), method: :post,
+                              class: "button button--alt",
+                              data: { turbo_confirm: "End #{attachment.company.name}'s attachment? The agency's people leave it now." } %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <% if agency.active? %>
+      <%= form_with url: attach_admin_agency_path(agency), method: :post, style: "display:flex; gap:.5rem; margin-top:1rem" do |f| %>
+        <%= f.number_field :company_id, placeholder: "Company id", required: true %>
+        <%= f.submit "Attach or move here", class: "button",
+                     data: { turbo_confirm: "Attach this workspace to #{agency.name} from now? A workspace attached elsewhere moves." } %>
+      <% end %>
+    <% end %>
+  </section>
+
+  <section class="main-content__body" aria-labelledby="agency-own-heading">
+    <h2 id="agency-own-heading">The agency's own workspaces</h2>
+    <p>Never attached to it: what they pay earns the agency nothing.</p>
+    <ul>
+      <% agency.own_workspaces.includes(:company).each do |own| %>
+        <li>
+          <%= link_to own.company.name, admin_company_path(own.company) %>
+          <%= button_to "Remove", remove_own_workspace_admin_agency_path(agency, own_workspace_id: own.id), method: :delete,
+                        class: "button button--alt", form: { style: "display:inline" } %>
+        </li>
+      <% end %>
+    </ul>
+    <%= form_with url: add_own_workspace_admin_agency_path(agency), method: :post, style: "display:flex; gap:.5rem" do |f| %>
+      <%= f.number_field :company_id, placeholder: "Company id", required: true %>
+      <%= f.submit "Record", class: "button" %>
+    <% end %>
+  </section>
+
+  <section class="main-content__body" aria-labelledby="agency-rows-heading">
+    <h2 id="agency-rows-heading">Its people in clients</h2>
+    <table>
+      <thead><tr><th>Person</th><th>Workspace</th><th>Role</th><th>State</th><th></th></tr></thead>
+      <tbody>
+        <% agency.company_memberships.includes(:user, :company).where.not(state: "revoked").order(:company_id).each do |row| %>
+          <tr>
+            <td><%= row.user.name %></td>
+            <td><%= link_to row.company.name, admin_company_path(row.company) %></td>
+            <td><%= row.role.to_s.humanize %></td>
+            <td><%= row.state.to_s.humanize %></td>
+            <td>
+              <%= button_to "Revoke", revoke_row_admin_agency_path(agency, company_membership_id: row.id), method: :post,
+                            class: "button button--danger",
+                            data: { turbo_confirm: "Take #{row.user.name} out of #{row.company.name}?" } %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </section>
+<% end %>
+
+<%= render template: "administrate/application/show", locals: { page: page } %>

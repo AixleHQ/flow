@@ -3,7 +3,7 @@
 module Notifications
   # Turns one published event into Inbox items: the kind's recipients, less the person who
   # caused it, anyone who cannot see the company or the project, anyone who turned the kind
-  # off, and anyone who muted the project (unless the kind passes a mute).
+  # off, and anyone who muted the project or the whole workspace (unless the kind passes a mute).
   class FanOut
     def self.call(payload) = new(payload).call
 
@@ -46,9 +46,12 @@ module Notifications
     end
 
     def muted(kind, event, ids)
-      return [] if event.project.nil? || kind.passes_mute?
+      return [] if kind.passes_mute?
 
-      NotificationProjectMute.where(project_id: event.project.id, user_id: ids).pluck(:user_id)
+      muted = NotificationCompanyMute.where(company_id: event.company.id, user_id: ids).pluck(:user_id)
+      return muted if event.project.nil?
+
+      muted | NotificationProjectMute.where(project_id: event.project.id, user_id: ids).pluck(:user_id)
     end
 
     def deliver(kind, event, user_id, params, group_key)

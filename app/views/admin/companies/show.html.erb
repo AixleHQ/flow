@@ -14,6 +14,29 @@ records, and the feature flags this company is an exception to.
 <% end %>
 
 <% content_for(:after_main) do %>
+  <% if Agencies.enabled? %>
+    <% attachments = AgencyAttachment.where(company_id: page.resource.id).includes(:agency).order(starts_at: :desc) %>
+    <section class="main-content__body" aria-labelledby="agency-heading">
+      <h2 id="agency-heading">Partner agency</h2>
+      <% if attachments.any? %>
+        <table>
+          <thead><tr><th>Agency</th><th>From</th><th>To</th><th>Source</th></tr></thead>
+          <tbody>
+            <% attachments.each do |attachment| %>
+              <tr>
+                <td><%= link_to attachment.agency.name, admin_agency_path(attachment.agency) %></td>
+                <td><%= l(attachment.starts_at, format: :short) %></td>
+                <td><%= attachment.ends_at ? l(attachment.ends_at, format: :short) : "—" %></td>
+                <td><%= attachment.source.to_s.humanize %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% else %>
+        <p>Direct: no agency has brought this workspace.</p>
+      <% end %>
+    </section>
+  <% end %>
   <% overrides = page.resource.feature_flag_overrides.includes(:feature_flag, :created_by).order(:created_at) %>
   <section class="main-content__body" aria-labelledby="feature-overrides-heading">
     <h2 id="feature-overrides-heading">Feature overrides</h2>

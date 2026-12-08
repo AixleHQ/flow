@@ -43,8 +43,9 @@ const buildProfile = (overrides: Partial<CurrentUser> = {}): CurrentUser => ({
   dashboardViewer: false,
   currentRole: 'admin',
   currentCompany: acmeCompany,
-  memberships: [{ id: 5, role: 'admin', state: 'active', company: acmeCompany }],
+  memberships: [{ id: 5, role: 'admin', state: 'active', company: acmeCompany, agencyId: null }],
   productTour: null,
+  agencies: [],
   ...overrides,
 });
 
@@ -121,6 +122,17 @@ describe('Profile/Show', () => {
     expect(screen.getAllByText('Acme Robotics').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/Your agents and agent language are set per company/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeInTheDocument();
+  });
+
+  it("says the logins are the agency's to someone who works in the company through an agency", () => {
+    const profile = buildProfile({
+      memberships: [{ id: 5, role: 'employee', state: 'active', company: acmeCompany, agencyId: 3 }],
+      agencies: [{ id: 3, slug: 'northwind', name: 'Northwind Partners', role: 'member' }],
+    });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    expect(screen.getByText(/serves every client of Northwind Partners/)).toBeInTheDocument();
+    expect(screen.queryByText(/never shared with your other companies/)).not.toBeInTheDocument();
   });
 
   it('shows the no-credentials empty state for the default agent runtime when none are configured', () => {
@@ -358,7 +370,7 @@ describe('Profile/Show', () => {
   it('renders the Employee role badge on an employee membership row', () => {
     const profile = buildProfile({
       currentRole: 'employee',
-      memberships: [{ id: 5, role: 'employee', state: 'active', company: acmeCompany }],
+      memberships: [{ id: 5, role: 'employee', state: 'active', company: acmeCompany, agencyId: null }],
     });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 

@@ -351,6 +351,26 @@ What reaches you without opening a project.
   session that asked, and a member's verdict moves a waiting task to the column
   the step named, or runs its column's workflow again.
 
+## 23. Partner agencies
+
+- **What it is.** A partner agency brings workspaces to Flow and its people work
+  inside them. Its people open the **agency console**: a dashboard of its
+  clients, the clients themselves, proposals and requests, the staff and which
+  clients each person works in with which role, their agency agent logins and
+  the agency's own templates. Where we host only.
+- **When to use it.** An agency sets up and runs Flow for many clients without
+  an invitation, an onboarding and an agent login per client. A client's admins
+  see who works in their workspace on **Settings → Partner**.
+- **What you do.** As an agency admin: propose a new workspace or ask an
+  existing one to accept the agency; invite people and give them clients; publish
+  a template from a project and install it in clients. As a client's admin:
+  accept or decline a request; read who of the agency works here and what still
+  runs as them. As anyone in many workspaces: follow **Needs attention**, mute a
+  workspace in the Inbox, turn on the daily digest.
+- *Afterwards:* the agency's people are in every client they were given, signed
+  in once, running on the agency's agent logins; when a person leaves the agency
+  or a client is released, their access ends with it.
+
 ---
 
 ## End-to-end stories

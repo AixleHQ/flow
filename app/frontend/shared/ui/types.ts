@@ -39,6 +39,7 @@ export interface SharedSettings {
 export interface SharedPermissions {
   isAdmin: boolean;
   canManageMembers: boolean;
+  isClientAdmin?: boolean;
   canManageProjects: boolean;
   /** False for a viewer. Optional: a page served by an older pod does not send it. */
   canWrite?: boolean;

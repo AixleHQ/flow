@@ -18,6 +18,8 @@ const member = (overrides: Partial<Member> = {}): Member => ({
   acceptedAt: null,
   invitationExpired: false,
   createdAt: '2026-01-01T00:00:00Z',
+  agencyId: null,
+  agencyName: null,
   invitedBy: null,
   ...overrides,
 });

@@ -229,7 +229,7 @@ class Web::ApplicationController < ApplicationController
     return if current_user.company_memberships.exists?
     return if request.path == new_workspace_path
 
-    redirect_to new_workspace_path
+    redirect_to agency_console_only_path(current_user) || new_workspace_path
   end
 
   # An operator impersonating someone must not accept on their behalf, and is

@@ -35,12 +35,13 @@ class SessionCompany
       CompanyMembership.find_by(user_id: session.user_id, company_id: company_id)
     end
 
-    # Credentials usable by this session, scoped to its company.
+    # Credentials usable by this session in its company: the company's own, or the
+    # agency's for an agency's person (AgentCredential.usable_by).
     def agent_credentials_for(session)
       company_id = company_id_for(session)
       return AgentCredential.none if company_id.blank? || session.user_id.blank?
 
-      AgentCredential.where(user_id: session.user_id, company_id: company_id)
+      AgentCredential.usable_for(session.user_id, company_id)
     end
   end
 end

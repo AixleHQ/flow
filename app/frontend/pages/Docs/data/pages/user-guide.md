@@ -28,6 +28,7 @@ Read in any order:
 - **[Triggers and gates](/docs/triggers-and-gates)** — every way a run starts, who it runs as, and the CI gates that hold one back.
 - **[Email triggers](/docs/email-triggers)** — a workflow started by an email to the trigger's own address, and the agent replying in the thread.
 - **[Pages and reviews](/docs/pages)** — pages agents publish behind a password, their chat and page agent, and reviews with notes on places of a page.
+- **[Partner agencies](/docs/partner-agencies)** — partners who bring workspaces and work inside them: the agency console, who works in which client, agency agent logins, Settings → Partner, and Needs attention across workspaces.
 - **[Prompt guide](/docs/prompt-guide)** — writing session instructions an agent can run.
 - **[Agents](/docs/agents)** — personas, the container, and how session context is built.
 - **[Runtimes](/docs/runtimes)** — the eight LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI), their images, credentials, and cost tracking.

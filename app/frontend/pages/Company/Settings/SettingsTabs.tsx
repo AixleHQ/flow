@@ -5,18 +5,20 @@ import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import {
   companySettingsAccessPath,
   companySettingsBillingPath,
+  companySettingsPartnerPath,
   companySettingsPath,
   companySettingsRunnersPath,
 } from 'shared/routes';
 import type { SharedPermissions } from 'shared/ui';
 
-export type SettingsTab = 'general' | 'access' | 'billing' | 'runners';
+export type SettingsTab = 'general' | 'access' | 'billing' | 'runners' | 'partner';
 
 const TAB_PATHS: Record<SettingsTab, () => string> = {
   general: companySettingsPath,
   access: companySettingsAccessPath,
   billing: companySettingsBillingPath,
   runners: companySettingsRunnersPath,
+  partner: companySettingsPartnerPath,
 };
 
 // Each tab is its own page, not a client-side panel swap. The two halves of
@@ -35,6 +37,7 @@ export function SettingsTabs({
 }) {
   const { permissions } = usePage<{ permissions?: SharedPermissions }>().props;
   const externalRunners = useFeatureFlag('externalRunners');
+  const agencies = useFeatureFlag('agencies');
 
   return (
     <Box px="lg" py="md">
@@ -51,6 +54,7 @@ export function SettingsTabs({
           <Tabs.Tab value="access">Access</Tabs.Tab>
           {permissions?.canViewBilling && <Tabs.Tab value="billing">Billing</Tabs.Tab>}
           {externalRunners && <Tabs.Tab value="runners">Runners</Tabs.Tab>}
+          {agencies && permissions?.isAdmin && <Tabs.Tab value="partner">Partner</Tabs.Tab>}
         </Tabs.List>
       </Tabs>
 

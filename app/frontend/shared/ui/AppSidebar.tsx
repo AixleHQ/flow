@@ -2,10 +2,12 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { Drawer, Menu, Popover, ScrollArea, Tooltip, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import {
+  IconAlertCircle,
   IconAlertTriangle,
   IconBolt,
   IconBook,
   IconBrowser,
+  IconBuildingCommunity,
   IconChartBar,
   IconCheck,
   IconCheckbox,
@@ -27,6 +29,7 @@ import {
   IconPlugConnected,
   IconRobot,
   IconRoute,
+  IconSearch,
   IconServer,
   IconSettings,
   IconTemplate,
@@ -54,6 +57,8 @@ import { inboxCountLabel, useInboxCount } from 'shared/lib/hooks/useInbox';
 import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
+  agencyConsolePath,
+  attentionPath,
   companyAnalyticsPath,
   companyAssetsPath,
   companyMembersPath,
@@ -258,19 +263,163 @@ const buildCompanyNavGroups = ({ workersPage }: { workersPage: boolean }): NavGr
 // at all. Each company is one square linking to its projects; the current one is
 // marked. The link names the company, so Cmd/Ctrl+click opens it in a new tab and
 // leaves this one in the company it is on.
+//
+// Past a handful of squares, or once an agency gives the person its clients, the
+// rail keeps the person's own workspaces and adds a searchable picker that groups
+// the agency's clients under the agency (docs/design/agency-partners.md §6.5).
+
+const RAIL_TILE_LIMIT = 6;
+
+type CurrentUserAgency = CurrentUser['agencies'][number];
+
+interface WorkspaceGroup {
+  key: string;
+  label: string;
+  memberships: Membership[];
+}
+
+const byCompanyName = (a: Membership, b: Membership) =>
+  a.company.name.localeCompare(b.company.name, undefined, { sensitivity: 'base' });
+
+function groupWorkspaces(memberships: Membership[], agencies: CurrentUserAgency[]): WorkspaceGroup[] {
+  const own = memberships.filter((membership) => membership.agencyId == null);
+  const byAgency = new Map<number, Membership[]>();
+  memberships.forEach((membership) => {
+    if (membership.agencyId == null) return;
+    byAgency.set(membership.agencyId, [...(byAgency.get(membership.agencyId) ?? []), membership]);
+  });
+  const agencyName = (id: number) => agencies.find((agency) => agency.id === id)?.name ?? 'Partner agency';
+  const agencyGroups = [...byAgency.entries()]
+    .map(([id, rows]) => ({ key: `agency-${id}`, label: agencyName(id), memberships: rows }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+
+  return [...(own.length > 0 ? [{ key: 'own', label: 'Your workspaces', memberships: own }] : []), ...agencyGroups];
+}
+
+function railTiles(memberships: Membership[], groups: WorkspaceGroup[], currentCompanyId: number | null) {
+  const tiles =
+    memberships.length > RAIL_TILE_LIMIT
+      ? memberships.filter((membership) => membership.agencyId == null).slice(0, RAIL_TILE_LIMIT)
+      : groups.flatMap((group) => group.memberships);
+  const current = memberships.find((membership) => membership.company.id === currentCompanyId);
+  return current && !tiles.includes(current) ? [...tiles, current] : tiles;
+}
+
+const roleLabel = (membership: Membership) => MEMBERSHIP_ROLE_LABELS[membership.role] ?? membership.role;
+
+function WorkspacePicker({ groups, currentCompanyId }: { groups: WorkspaceGroup[]; currentCompanyId: number | null }) {
+  const [opened, setOpened] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const query = search.trim().toLocaleLowerCase();
+  const visibleGroups = query
+    ? groups
+        .map((group) => ({
+          ...group,
+          memberships: group.label.toLocaleLowerCase().includes(query)
+            ? group.memberships
+            : group.memberships.filter((membership) => membership.company.name.toLocaleLowerCase().includes(query)),
+        }))
+        .filter((group) => group.memberships.length > 0)
+    : groups;
+
+  const handleClick = (event: React.MouseEvent) => {
+    if (isModifiedClick(event)) return;
+    setOpened(false);
+  };
+
+  return (
+    <Popover
+      opened={opened}
+      onChange={setOpened}
+      onClose={() => setSearch('')}
+      position="right-start"
+      offset={10}
+      shadow="md"
+      trapFocus
+    >
+      <Popover.Target>
+        <Tooltip label="All workspaces" position="right" withArrow disabled={opened}>
+          <UnstyledButton
+            className={classes.railItem}
+            aria-label="Find a workspace"
+            aria-expanded={opened}
+            onClick={() => setOpened((value) => !value)}
+          >
+            <span className={classes.railTile}>
+              <IconSearch size={15} />
+            </span>
+          </UnstyledButton>
+        </Tooltip>
+      </Popover.Target>
+      <Popover.Dropdown className={classes.railPicker}>
+        <div className={classes.swSearch}>
+          <input
+            className={classes.swSearchInput}
+            type="text"
+            placeholder="Search workspaces…"
+            aria-label="Search workspaces"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+            data-autofocus
+          />
+        </div>
+        <div className={classes.railPickerList}>
+          {visibleGroups.length === 0 && <div className={classes.railPickerEmpty}>No workspace matches</div>}
+          {visibleGroups.map((group) => (
+            <div key={group.key} role="group" aria-label={group.label} className={classes.railPickerGroup}>
+              <span className={classes.dpLabel}>{group.label}</span>
+              {[...group.memberships].sort(byCompanyName).map((membership) => {
+                const isCurrent = membership.company.id === currentCompanyId;
+                return (
+                  <div
+                    key={membership.id}
+                    className={`${classes.dpProjectRow} ${isCurrent ? classes.dpItemActive : ''}`}
+                  >
+                    <Link
+                      href={companyProjectsPath({ company_slug: membership.company.slug })}
+                      aria-label={`${membership.company.name} (${roleLabel(membership)})`}
+                      aria-current={isCurrent ? 'true' : undefined}
+                      className={classes.dpItemLink}
+                      onClick={handleClick}
+                    >
+                      <div className={classes.dpIco}>
+                        <span className={classes.dpIcoLetter}>{getInitials(membership.company.name)}</span>
+                      </div>
+                      <span className={classes.dpName}>{membership.company.name}</span>
+                      <span className={classes.railPickerRole}>{roleLabel(membership)}</span>
+                      {isCurrent && <IconCheck size={12} className={classes.dpCheck} />}
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
 
 function CompanyRail({
   memberships,
+  agencies,
   currentCompanyId,
 }: {
   memberships: Membership[];
+  agencies: CurrentUserAgency[];
   currentCompanyId: number | null;
 }) {
+  const groups = groupWorkspaces(memberships, agencies);
+  const tiles = railTiles(memberships, groups, currentCompanyId);
+  const withPicker =
+    memberships.length > RAIL_TILE_LIMIT || memberships.some((membership) => membership.agencyId != null);
+
   return (
     <div className={classes.rail} role="navigation" aria-label="Switch company">
-      {memberships.map((membership) => {
+      {tiles.map((membership) => {
         const isCurrent = membership.company.id === currentCompanyId;
-        const role = MEMBERSHIP_ROLE_LABELS[membership.role] ?? membership.role;
+        const role = roleLabel(membership);
 
         return (
           <Tooltip key={membership.id} label={`${membership.company.name} — ${role}`} position="right" withArrow>
@@ -286,6 +435,7 @@ function CompanyRail({
           </Tooltip>
         );
       })}
+      {withPicker && <WorkspacePicker groups={groups} currentCompanyId={currentCompanyId} />}
     </div>
   );
 }
@@ -763,6 +913,8 @@ function productTourBlocker(tour: NonNullable<CurrentUser['productTour']>, conne
 
 interface SidebarUserFooterProps {
   userName: string;
+  /** The agencies whose console the person may open. */
+  agencies: CurrentUserAgency[];
   collapsed: boolean;
   feedbackEnabled: boolean;
   dashboardViewer: boolean;
@@ -772,6 +924,7 @@ interface SidebarUserFooterProps {
 
 function SidebarUserFooter({
   userName,
+  agencies,
   collapsed,
   feedbackEnabled,
   dashboardViewer,
@@ -800,6 +953,21 @@ function SidebarUserFooter({
           <Menu.Item component={Link} href="/profile" leftSection={<IconUser size={16} />}>
             My Profile
           </Menu.Item>
+          {agencies.map((agency) => (
+            <Menu.Item
+              key={agency.id}
+              component={Link}
+              href={agencyConsolePath(agency.slug)}
+              leftSection={<IconBuildingCommunity size={16} />}
+            >
+              {agency.name} console
+            </Menu.Item>
+          ))}
+          {agencies.length > 0 && (
+            <Menu.Item component={Link} href={attentionPath()} leftSection={<IconAlertCircle size={16} />}>
+              Needs attention
+            </Menu.Item>
+          )}
           {dashboardViewer && (
             // A full page load: /dashboard is not an Inertia page.
             <Menu.Item component="a" href={dashboardPath()} leftSection={<IconChartBar size={16} />}>
@@ -959,6 +1127,7 @@ function SidebarContent({
       {currentUser && (
         <SidebarUserFooter
           userName={currentUser.name}
+          agencies={currentUser.agencies ?? []}
           collapsed={collapsed}
           feedbackEnabled={settings?.feedbackEnabled ?? false}
           dashboardViewer={currentUser.dashboardViewer}
@@ -1068,7 +1237,13 @@ export const AppSidebar = ({
 
   return (
     <div className={classes.shell}>
-      {multiCompany && <CompanyRail memberships={memberships} currentCompanyId={currentCompanyId} />}
+      {multiCompany && (
+        <CompanyRail
+          memberships={memberships}
+          agencies={currentUser?.agencies ?? []}
+          currentCompanyId={currentCompanyId}
+        />
+      )}
       <nav
         className={`${classes.root} ${collapsed ? classes.rootCollapsed : ''}`}
         style={{ width, minWidth: width }}

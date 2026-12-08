@@ -1,0 +1,6 @@
+<%= render "agency_mailer/card",
+      preheader: "You can now open #{@companies.map(&:name).to_sentence}.",
+      heading: "New clients to work in",
+      body: safe_join([ strong(@agency.name), " gave you access to ", safe_join(@companies.map { |c| strong(c.name) }, ", "),
+                        ". They are in your workspace switcher now." ]),
+      url: @url, cta: "Open the agency console" %>

@@ -961,6 +961,8 @@ function AgentAuthModal({
 function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
   // In the member's runtime order: the server sorts them.
   const credentials = profile.agentCredentials ?? [];
+  const agencyId = profile.memberships.find((m) => m.company.id === profile.currentCompany?.id)?.agencyId;
+  const agency = agencyId ? profile.agencies.find((a) => a.id === agencyId) : undefined;
   const connectedTypes = new Set<string>(credentials.map((c) => c.agentType));
   const notConnected = AVAILABLE_AGENTS.filter((agent) => !connectedTypes.has(agent.type));
   const [reordering, setReordering] = useState(false);
@@ -1240,10 +1242,17 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
         <Title order={5} mb={4}>
           Agent Runtimes
         </Title>
-        <Text size="sm" c="dimmed" mb="md">
-          Manage authentication for AI coding agents in this company. Each company needs its own sign-in, so its agent
-          usage is billed to it and never shared with your other companies.
-        </Text>
+        {agency ? (
+          <Text size="sm" c="dimmed" mb="md">
+            You work in this company through {agency.name}. The logins below are the agency&apos;s: one you connect here
+            serves every client of {agency.name}, and its usage limit is shared by all of them.
+          </Text>
+        ) : (
+          <Text size="sm" c="dimmed" mb="md">
+            Manage authentication for AI coding agents in this company. Each company needs its own sign-in, so its agent
+            usage is billed to it and never shared with your other companies.
+          </Text>
+        )}
 
         <Text size="sm" c="dimmed" mb="md">
           A workflow step that pins no runtime starts on the first agent below that can run: one whose login has expired

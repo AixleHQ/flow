@@ -153,6 +153,7 @@ class User < ApplicationRecord
   # CompanyMembership#credentials_scope, SessionCompany.agent_credentials_for(session),
   # or CloudAuth::CredentialLookup.
   has_many :agent_credentials, dependent: :destroy
+  has_many :agency_memberships, dependent: :destroy
 
   # Every way this person can prove who they are (AD-3), and every live login
   # session they hold (AD-6). "Does this user have credentials?" is

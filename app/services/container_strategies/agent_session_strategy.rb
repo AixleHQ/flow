@@ -281,7 +281,7 @@ module ContainerStrategies
         project_id: session.project_id,
         project_company_id: session.project&.company_id,
         effective_company_id: SessionCompany.company_id_for(session),
-        credential_candidates: AgentCredential.where(user_id: session.user_id).pluck(:id, :company_id, :agent_type)
+        credential_candidates: AgentCredential.where(user_id: session.user_id).pluck(:id, :company_id, :agency_id, :agent_type)
       }
 
       raise ProvisioningError.new("credential_not_resolved", details)

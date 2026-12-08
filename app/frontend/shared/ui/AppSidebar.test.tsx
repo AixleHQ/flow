@@ -586,6 +586,143 @@ describe('AppSidebar', () => {
     );
   });
 
+  describe('with workspaces from an agency', () => {
+    const agencyUser = () => ({
+      ...buildUser(),
+      memberships: [
+        ...buildUser().memberships,
+        membershipIn(11, 'Zeta Retail', { agencyId: 4, role: 'admin' }),
+        membershipIn(12, 'Acme Foods', { agencyId: 4 }),
+      ],
+      agencies: [{ id: 4, slug: 'northwind', name: 'Northwind Partners', role: 'admin' as const }],
+    });
+
+    it('keeps every tile and adds a picker that groups the clients under the agency, own first', async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+        props: { currentUser: agencyUser() },
+      });
+
+      const rail = screen.getByRole('navigation', { name: 'Switch company' });
+      expect(
+        within(rail)
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('aria-label')),
+      ).toEqual(['Vega Corp (Admin)', 'Zeta Retail (Admin)', 'Acme Foods (Employee)']);
+
+      await user.click(within(rail).getByRole('button', { name: 'Find a workspace' }));
+
+      const groups = await screen.findAllByRole('group');
+      expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+        'Your workspaces',
+        'Northwind Partners',
+      ]);
+      const agencyGroup = screen.getByRole('group', { name: 'Northwind Partners' });
+      expect(
+        within(agencyGroup)
+          .getAllByRole('link')
+          .map((link) => link.getAttribute('aria-label')),
+      ).toEqual(['Acme Foods (Employee)', 'Zeta Retail (Admin)']);
+      expect(within(agencyGroup).getByRole('link', { name: 'Acme Foods (Employee)' })).toHaveAttribute(
+        'href',
+        '/company/acme-foods/projects',
+      );
+      expect(
+        within(screen.getByRole('group', { name: 'Your workspaces' })).getByRole('link', { name: /Vega Corp/ }),
+      ).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('narrows the picker to the workspaces, or the agency, the search names', async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+        props: { currentUser: agencyUser() },
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Find a workspace' }));
+      const search = await screen.findByRole('textbox', { name: 'Search workspaces' });
+
+      await user.type(search, 'zeta');
+      expect(screen.queryByRole('group', { name: 'Your workspaces' })).not.toBeInTheDocument();
+      expect(
+        within(screen.getByRole('group', { name: 'Northwind Partners' }))
+          .getAllByRole('link')
+          .map((l) => l.getAttribute('aria-label')),
+      ).toEqual(['Zeta Retail (Admin)']);
+
+      await user.clear(search);
+      await user.type(search, 'northwind');
+      expect(within(screen.getByRole('group', { name: 'Northwind Partners' })).getAllByRole('link')).toHaveLength(2);
+
+      await user.clear(search);
+      await user.type(search, 'nothing like it');
+      expect(screen.getByText('No workspace matches')).toBeInTheDocument();
+    });
+
+    it('links each agency to its console, and to what needs attention, from the user menu', async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(<AppSidebar context="company" projects={[]} />, {
+        props: { currentUser: agencyUser() },
+      });
+
+      await user.click(screen.getByRole('button', { name: /Cassia Vega/ }));
+
+      expect(await screen.findByRole('menuitem', { name: 'Northwind Partners console' })).toHaveAttribute(
+        'href',
+        '/agency/northwind',
+      );
+      expect(screen.getByRole('menuitem', { name: 'Needs attention' })).toHaveAttribute('href', '/attention');
+    });
+  });
+
+  it('offers no agency console or attention item to someone in no agency', async () => {
+    const user = userEvent.setup();
+    renderAuthedPage(<AppSidebar context="company" projects={[]} />, {
+      props: { currentUser: buildUser() },
+    });
+
+    await user.click(screen.getByRole('button', { name: /Cassia Vega/ }));
+
+    expect(await screen.findByRole('menuitem', { name: 'Sign Out' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /console/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Needs attention' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the first own workspaces and the current one on the rail past a handful, the rest in the picker', async () => {
+    const user = userEvent.setup();
+    const memberships = Array.from({ length: 9 }, (_, index) => membershipIn(index + 1, `Workspace ${index + 1}`));
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: {
+        currentUser: { ...buildUser(), memberships, currentCompany: memberships[8].company },
+      },
+    });
+
+    const rail = screen.getByRole('navigation', { name: 'Switch company' });
+    expect(
+      within(rail)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('aria-label')),
+    ).toEqual([
+      'Workspace 1 (Employee)',
+      'Workspace 2 (Employee)',
+      'Workspace 3 (Employee)',
+      'Workspace 4 (Employee)',
+      'Workspace 5 (Employee)',
+      'Workspace 6 (Employee)',
+      'Workspace 9 (Employee)',
+    ]);
+
+    await user.click(within(rail).getByRole('button', { name: 'Find a workspace' }));
+    expect(within(await screen.findByRole('group', { name: 'Your workspaces' })).getAllByRole('link')).toHaveLength(9);
+  });
+
+  it('offers no picker to someone in a couple of their own workspaces', () => {
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: { currentUser: { ...buildUser(), memberships: dualMemberships() } },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Find a workspace' })).not.toBeInTheDocument();
+  });
+
   it('lists favorites before non-favorites in the workspace switcher', async () => {
     const user = userEvent.setup();
     renderAuthedPage(
@@ -702,8 +839,29 @@ function dualMemberships(): Membership[] {
         primaryColor: null,
         secondaryColor: null,
       },
+      agencyId: null,
     },
   ];
+}
+
+function membershipIn(id: number, name: string, overrides: Partial<Membership> = {}): Membership {
+  const slug = name.toLowerCase().replace(/\s+/g, '-');
+  return {
+    id,
+    role: 'employee',
+    state: 'active',
+    company: {
+      id,
+      name,
+      slug,
+      emailDomain: `${slug}.test`,
+      logoUrl: null,
+      primaryColor: null,
+      secondaryColor: null,
+    },
+    agencyId: null,
+    ...overrides,
+  };
 }
 
 function buildUser() {
@@ -744,8 +902,10 @@ function buildUser() {
           primaryColor: null,
           secondaryColor: null,
         },
+        agencyId: null,
       },
     ],
+    agencies: [] as { id: number; slug: string; name: string; role: 'admin' | 'member' }[],
   };
 }
 

@@ -1,4 +1,4 @@
-import type { CompanyBreakdown, DashboardPaths, Tenant, UsageDay } from 'pages/Admin/Dashboard/types';
+import type { CompanyBreakdown, DashboardPaths, Tenant, UsageDay } from 'shared/components/TenantDashboard/types';
 
 // The admin's own copy of the page.
 export const buildDashboardPaths = (overrides: Partial<DashboardPaths> = {}): DashboardPaths => ({
@@ -7,7 +7,7 @@ export const buildDashboardPaths = (overrides: Partial<DashboardPaths> = {}): Da
   ...overrides,
 });
 
-// A company paying through Stripe, as Usage::TenantReport lists it.
+// A company paying through Stripe that came to us directly, as Usage::TenantReport lists it.
 export const buildTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   id: 1,
   name: 'Acme',
@@ -15,6 +15,18 @@ export const buildTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
   accountStatus: 'active_customer',
   accountType: 'paid',
   billingMethod: 'saas_stripe',
+  channel: null,
+  ...overrides,
+});
+
+// A client as an agency's own copy of the report lists it: no account type, billing method or channel.
+export const buildAgencyTenant = (overrides: Partial<Tenant> = {}): Tenant => ({
+  id: 1,
+  name: 'Acme',
+  createdAt: '2026-03-09T22:15:00Z',
+  accountStatus: 'active_customer',
+  accountType: null,
+  billingMethod: null,
   ...overrides,
 });
 

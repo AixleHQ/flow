@@ -925,6 +925,41 @@
   border-color: var(--app-accent);
 }
 
+.railPicker {
+  background: var(--app-bg-paper) !important;
+  border: 1px solid var(--app-border-strong) !important;
+  border-radius: 9px !important;
+  padding: 0 !important;
+  width: 280px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px);
+}
+
+.railPickerList {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 10px 10px 8px;
+  scrollbar-width: thin;
+}
+
+.railPickerGroup + .railPickerGroup {
+  margin-top: 10px;
+}
+
+.railPickerRole {
+  font-size: 11px;
+  color: var(--app-text-tertiary);
+  flex-shrink: 0;
+}
+
+.railPickerEmpty {
+  font-size: 13px;
+  color: var(--app-text-tertiary);
+  padding: 6px;
+}
+
 /* ─── AI Builder banner ──────────────────────────────────────────────────────
    Previously inline styles hardcoded to dark-scheme literals (#d1cfcd on
    #0a0908), which rendered the app's most prominent CTA as grey-on-white — read

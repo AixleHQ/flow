@@ -274,6 +274,17 @@ module AuthConcern
     end
   end
 
+  # Where an agency's person who belongs to no workspace goes instead: the
+  # agency console (docs/design/agency-partners.md §8.1). Nil for anyone with an
+  # active membership, and for everyone while agencies are off.
+  def agency_console_only_path(user)
+    return if user.nil? || user.super_admin? || user.company_memberships.active.exists?
+    return unless Agencies.enabled?
+
+    agency = Agency.where.not(state: "terminated").find_by(id: user.agency_memberships.active.select(:agency_id))
+    agency && agency_console_path(agency_slug: agency.slug)
+  end
+
   # A sign-in that proved the person but leaves them no workspace to enter. Not
   # signed in: there is nothing to sign them in to. The details travel in the
   # flash rather than the URL, so a link cannot make the page name a workspace.

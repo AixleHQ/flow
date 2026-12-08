@@ -404,7 +404,7 @@ module ContainerStrategies
       assert_nil error.details[:project_id]
       assert_nil error.details[:project_company_id]
       assert_equal @company.id, error.details[:effective_company_id]
-      assert_includes error.details[:credential_candidates], [ @credential.id, @company.id, "claude_code" ]
+      assert_includes error.details[:credential_candidates], [ @credential.id, @company.id, nil, "claude_code" ]
     end
 
     test "unresolved credential diagnostic contains no credential secrets" do

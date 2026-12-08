@@ -171,7 +171,7 @@ module ProjectMove
     # People who will have no agent credential in the target, so cannot run an agent
     # there until they sign in again.
     def people_without_agent_credentials
-      with_credentials = AgentCredential.where(company_id: target.id, user_id: people.map(&:id)).distinct.pluck(:user_id)
+      with_credentials = AgentCredential.usable_in(target.id).where(user_id: people.map(&:id)).distinct.pluck(:user_id)
       people.reject { |user| with_credentials.include?(user.id) }
     end
 

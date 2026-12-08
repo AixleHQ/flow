@@ -24,7 +24,7 @@ module WorkflowTriggers
     # be chosen.
     def candidates(project)
       users = eligible_users(project).order(:name).to_a
-      with_agent = AgentCredential.where(company_id: project.company_id, user_id: users.map(&:id)).distinct.pluck(:user_id)
+      with_agent = AgentCredential.usable_in(project.company_id).where(user_id: users.map(&:id)).distinct.pluck(:user_id)
       users.map { |u| { id: u.id, name: u.name, agent_connected: with_agent.include?(u.id) } }
     end
 

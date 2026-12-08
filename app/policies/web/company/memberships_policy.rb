@@ -6,7 +6,7 @@ module Web
       # Self-only: a user may leave (revoke) their OWN membership, in any of
       # their companies. Removing other members is MembersPolicy territory.
       def destroy?
-        target_membership.present? && target_membership.user_id == current_user.id
+        target_membership.present? && target_membership.user_id == current_user.id && !target_membership.delegated?
       end
 
       private

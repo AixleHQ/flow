@@ -17,4 +17,8 @@ class MembershipResource < ApplicationResource
   end
 
   one :company, resource: CompanyResource
+
+  # Set on an agency's row: the switcher groups a consultant's clients under the agency.
+  typelize "number | null"
+  attribute :agency_id, &:agency_id
 end

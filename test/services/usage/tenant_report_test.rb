@@ -94,4 +94,33 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
     assert_empty report[:days]
     assert_empty report[:tenants]
   end
+
+  test "an agency's report holds only its clients, for the days they were attached, and none of our billing" do
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @acme, starts_at: @day + 10.hours)
+    hour(@acme, @day - 1.day + 9.hours)
+    hour(@acme, @day + 11.hours)
+    hour(@globex, @day + 11.hours)
+
+    report = Usage::TenantReport.new(now: @day + 1.day, agency: agency).to_h
+
+    assert_equal [ [ @acme.id, "2026-10-14" ] ], report[:days].map { |day| [ day[:company_id], day[:day] ] }
+    tenant = report[:tenants].sole
+    assert_equal @acme.id, tenant[:id]
+    assert_nil tenant[:account_type]
+    assert_nil tenant[:billing_method]
+    assert_not tenant.key?(:channel)
+  end
+
+  test "our report names the agency each tenant came through" do
+    agency = create(:agency, name: "Northwind Partners")
+    create(:agency_attachment, agency: agency, company: @acme)
+    hour(@acme, @day + 9.hours)
+    hour(@globex, @day + 9.hours)
+
+    tenants = Usage::TenantReport.new(now: @day + 1.day).to_h[:tenants].index_by { |tenant| tenant[:id] }
+
+    assert_equal "Northwind Partners", tenants[@acme.id][:channel]
+    assert_nil tenants[@globex.id][:channel]
+  end
 end

@@ -44,7 +44,7 @@ module Agents
       return [ [], [] ] if user_id.blank? || company_id.blank?
 
       order = CompanyMembership.where(user_id: user_id, company_id: company_id).pick(:runtime_order) || []
-      [ AgentCredential.where(user_id: user_id, company_id: company_id).to_a, order ]
+      [ AgentCredential.usable_for(user_id, company_id).to_a, order ]
     end
   end
 end
