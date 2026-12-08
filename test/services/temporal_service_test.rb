@@ -468,6 +468,25 @@ class TemporalServiceTest < ActiveSupport::TestCase
     assert_match(/alpha: Temporalio::Error::RPCError: Not enough hosts/, failures.first)
   end
 
+  # With Temporal down, every call fails only after the SDK's own retries; the
+  # sync must not then wait again for each schedule in turn.
+  test "sync_schedules stops repeating once it has used its retries" do
+    with_definitions("alpha", "beta")
+    alpha = mock("alpha")
+    alpha.expects(:update).times(3).raises(unavailable)
+    beta = mock("beta")
+    beta.expects(:update).once.raises(unavailable)
+    client = mock("client")
+    client.stubs(:schedule_handle).with("Alpha").returns(alpha)
+    client.stubs(:schedule_handle).with("Beta").returns(beta)
+    client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha"), OpenStruct.new(id: "Beta") ])
+    schedule_env(client)
+    ScheduleReconciler.stubs(:reconcile_all)
+    TemporalService.expects(:sleep).twice
+
+    assert_equal 2, TemporalService.sync_schedules.size
+  end
+
   test "sync_schedules does not repeat an update refused for a lasting reason" do
     with_definitions("alpha")
     denied = Temporalio::Error::RPCError.new(
