@@ -6,13 +6,16 @@ require "temporalio/worker"
 class TemporalService
   # gRPC codes Temporal answers with while it cannot serve a request it would
   # serve a moment later: a server pod still joining, a deadline missed, a rate
-  # limit. Schedule sync repeats such a call; the waits are 1 s and 2 s.
+  # limit. Schedule sync repeats such a call, but only TRANSIENT_RPC_RETRIES
+  # times in one sync, waiting 1 s and then 2 s: the SDK has already spent
+  # several seconds retrying each call by itself, so a Temporal that is down
+  # for longer must not hold the worker's boot for every schedule in turn.
   TRANSIENT_RPC_CODES = [
     Temporalio::Error::RPCError::Code::UNAVAILABLE,
     Temporalio::Error::RPCError::Code::DEADLINE_EXCEEDED,
     Temporalio::Error::RPCError::Code::RESOURCE_EXHAUSTED
   ].freeze
-  TRANSIENT_RPC_ATTEMPTS = 3
+  TRANSIENT_RPC_RETRIES = 2
   TRANSIENT_RPC_BASE_DELAY = 1.0
 
   class << self
@@ -106,15 +109,16 @@ class TemporalService
     def sync_schedules
       failures = []
       keep = []
+      retries = { left: TRANSIENT_RPC_RETRIES }
       schedule_definitions.select(&:enabled).each do |definition|
         # Kept even when its update fails below: a schedule that could not be
         # updated is still wanted, and must not be pruned for it.
         keep << static_schedule_id(definition)
-        with_transient_rpc_retry(definition.workflow) { upsert_schedule(definition) }
+        with_transient_rpc_retry(definition.workflow, retries) { upsert_schedule(definition) }
       rescue StandardError => e
         failures << "#{definition.workflow}: #{e.class}: #{e.message}"
       end
-      failures.concat(prune_schedules(keep: keep))
+      failures.concat(prune_schedules(keep: keep, retries: retries))
       # Per-binding schedule triggers live only in the database; a redeploy has
       # to be able to restore them too.
       ScheduleReconciler.reconcile_all
@@ -286,13 +290,13 @@ class TemporalService
     # what it could not delete. Per-binding schedule triggers are never touched
     # here — they belong to ScheduleReconciler, and wiping them once wiped every
     # user's schedule trigger on deploy.
-    def prune_schedules(keep:)
+    def prune_schedules(keep:, retries: { left: TRANSIENT_RPC_RETRIES })
       failures = []
       with_client do |cl|
         cl.list_schedules.map(&:id).each do |id|
           next if id.start_with?(ScheduleReconciler::SCHEDULE_ID_PREFIX) || keep.include?(id)
 
-          with_transient_rpc_retry("#{id} (delete)") { cl.schedule_handle(id).delete }
+          with_transient_rpc_retry("#{id} (delete)", retries) { cl.schedule_handle(id).delete }
         rescue Temporalio::Error::RPCError => e
           next if e.code == Temporalio::Error::RPCError::Code::NOT_FOUND
 
@@ -375,23 +379,21 @@ class TemporalService
       Rails.logger.info("[Temporal] Schedule #{id} already exists")
     end
 
-    # Repeats a schedule call that Temporal refused with a transient code, then
+    # Repeats a schedule call that Temporal refused with a transient code, while
+    # the sync has retries left (`retries` is shared by all its calls), then
     # lets the error through. The worker syncs schedules at boot, and a worker
     # that boots while a Temporal server pod is still joining its cluster gets
-    # "Not enough hosts to serve the request" (UNAVAILABLE) for a second or two.
-    def with_transient_rpc_retry(subject)
-      attempt = 1
-      begin
-        yield
-      rescue Temporalio::Error::RPCError => e
-        raise unless TRANSIENT_RPC_CODES.include?(e.code) && attempt < TRANSIENT_RPC_ATTEMPTS
+    # "Not enough hosts to serve the request" (UNAVAILABLE) for a moment.
+    def with_transient_rpc_retry(subject, retries)
+      yield
+    rescue Temporalio::Error::RPCError => e
+      raise unless TRANSIENT_RPC_CODES.include?(e.code) && retries[:left].positive?
 
-        delay = TRANSIENT_RPC_BASE_DELAY * (2**(attempt - 1))
-        Rails.logger.warn("[Temporal] schedule sync: #{subject}: #{e.message}, retrying in #{delay}s")
-        sleep delay
-        attempt += 1
-        retry
-      end
+      delay = TRANSIENT_RPC_BASE_DELAY * (2**(TRANSIENT_RPC_RETRIES - retries[:left]))
+      retries[:left] -= 1
+      Rails.logger.warn("[Temporal] schedule sync: #{subject}: #{e.message}, retrying in #{delay}s")
+      sleep delay
+      retry
     end
 
     def report_schedule_failures(failures)
