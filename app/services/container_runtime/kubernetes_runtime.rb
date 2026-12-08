@@ -1510,28 +1510,51 @@ module ContainerRuntime
     end
 
     def ensure_image_pull_secret(namespace, secret_name)
-      core_client.get_secret(secret_name, namespace)
-      nil
-    rescue StandardError
-      source_secret = core_client.get_secret(secret_name, runtime_namespace)
-      payload = {
-        apiVersion: "v1",
-        kind: "Secret",
-        metadata: {
-          name: secret_name,
-          namespace: namespace
-        },
-        type: source_secret.type,
-        data: source_secret.data
-      }
+      ensure_present(
+        "secret #{secret_name}", namespace,
+        get: -> { core_client.get_secret(secret_name, namespace) },
+        create: lambda {
+          source_secret = core_client.get_secret(secret_name, runtime_namespace)
+          payload = {
+            apiVersion: "v1",
+            kind: "Secret",
+            metadata: {
+              name: secret_name,
+              namespace: namespace
+            },
+            type: source_secret.type,
+            data: source_secret.data
+          }
 
-      core_client.create_secret(Kubeclient::Resource.new(payload))
+          core_client.create_secret(Kubeclient::Resource.new(payload))
+        }
+      )
+      nil
     end
 
     def ensure_namespace(namespace, context)
-      core_client.get_namespace(namespace)
-    rescue StandardError
-      core_client.create_namespace(build_namespace_resource(namespace, context))
+      ensure_present(
+        "namespace", namespace,
+        get: -> { core_client.get_namespace(namespace) },
+        create: -> { core_client.create_namespace(build_namespace_resource(namespace, context)) }
+      )
+    end
+
+    # Every session of a project or user shares one runtime namespace, so two
+    # sessions starting together both find a bootstrap object missing and both
+    # create it. The one that gets 409 has what it wanted: the object exists.
+    # Only a 404 counts as missing; any other read error is raised as it is.
+    def ensure_present(description, namespace, get:, create:)
+      get.call
+    rescue Kubeclient::ResourceNotFoundError
+      begin
+        create.call
+      rescue Kubeclient::HttpError => e
+        raise unless e.error_code.to_i == 409
+
+        Rails.logger.info("[KubernetesRuntime] #{description} already exists in #{namespace}: created concurrently")
+        get.call
+      end
     end
 
     def build_namespace_resource(namespace, context)
@@ -1568,10 +1591,20 @@ module ContainerRuntime
     def ensure_terminal_auth_middleware(namespace = traefik_namespace)
       existing = begin
         traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace)
-      rescue StandardError
+      rescue Kubeclient::ResourceNotFoundError
         nil
       end
-      return traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace)) if existing.nil?
+      if existing.nil?
+        begin
+          return traefik_client.create_entity("Middleware", "middlewares", build_terminal_auth_middleware(namespace))
+        rescue Kubeclient::HttpError => e
+          raise unless e.error_code.to_i == 409
+
+          # A concurrent session created it first: check theirs like any other.
+          Rails.logger.info("[KubernetesRuntime] middleware #{traefik_auth_middleware} already exists in #{namespace}: created concurrently")
+          existing = traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace)
+        end
+      end
 
       forward_auth = existing.spec&.forwardAuth
       return existing if forward_auth&.authResponseHeadersRegex == TERMINAL_AUTH_RESPONSE_HEADERS_REGEX &&
@@ -1606,9 +1639,11 @@ module ContainerRuntime
     end
 
     def ensure_network_policy(namespace, policy)
-      networking_client.get_entity("networkpolicies", policy.metadata[:name], namespace)
-    rescue StandardError
-      networking_client.create_entity("NetworkPolicy", "networkpolicies", policy)
+      ensure_present(
+        "network policy #{policy.metadata[:name]}", namespace,
+        get: -> { networking_client.get_entity("networkpolicies", policy.metadata[:name], namespace) },
+        create: -> { networking_client.create_entity("NetworkPolicy", "networkpolicies", policy) }
+      )
     end
 
     def runtime_network_policies(namespace)
