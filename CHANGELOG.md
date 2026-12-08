@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-08
+
 ### Added
 - **Pages**: agents publish pages that run JavaScript, each at its own address on the pages domain behind a password. A step makes one with `page_create` and publishes new versions with `page_publish`; the project's **Pages** section lists them, and a page's screen shows its versions, its link and password, and who can reach what. Pages expire after 30 days unless renewed. Off until an operator sets `PAGES_DOMAIN` and runs the `pages` service, then turned on per project under **Interactive pages** in the project's Settings.
 - **Pages**: a page can have a chat. Visitors write on the page and a page agent answers, redrawing it when asked; it takes its tools, skills and access from a workflow step you pick, starts with the first message, and suspends after the page's **Suspend after** time or 23 hours, waking on the next message. A person turns the chat on from the page's screen; a step given the `page_chat_enable` tool turns it on itself and the page's owner is told. The page agent of a page made for a board task starts with that task, as a workflow step does, and the board tools its step has reach that task only. A page agent can show a web app it serves in the page's **App** tab, on the page and on its screen in Flow; its agent reloads the tab for everyone after restarting the app. Comments on the canvas, now on Flow's page screen too, wait above the composer and go with your next message, so a round of comments makes one redraw. A page need not have a canvas, so a page can be just a chat or just that app. Publishing the same files again makes no new version. Chat runs on Claude Code steps.
@@ -32,7 +34,8 @@ governance, community health — carry none.
 ### Fixed
 - **Sessions & Runs**: a Kiro session that pins no model shows the model it ran on under **Models**, `auto` (Kiro's own router, which does not say which model it picked), instead of nothing. Past sessions whose model calls named it are filled in by a migration.
 - **Templates**: exporting a project whose steps use the pull request tools, or that has a Slack button trigger, no longer fails validation.
-- **Profile**: clicking the sign-in URL in the Antigravity CLI auth terminal opens the whole URL. `agy` indents every wrapped row of the URL with a single space, and the in-page terminal's URL stitcher was rejecting a row that carried any whitespace — so only the first row was clickable and opened a URL cut off at the first wrap.
+- **Profile**: clicking the sign-in URL in the Antigravity CLI auth terminal opens the whole URL, not only its first row cut off at the first wrap.
+- **Tasks**: a card an agent moves (`board_move_task`) shows as moved by the agent in the task's activity, not by a person.
 - **Integrations**: choosing **Connect → AWS**, **Google Cloud** or **Azure Cloud** no longer connects Cloud access (OIDC) and creates the project's issuer before you set anything up. The entry opens the dialog on that cloud's tab, and the first time the tab offers **Create issuer**; closing the dialog before that leaves the project's integrations as they were.
 - **Inbox**: deleting a task now deletes its Inbox items for everyone. An item about a deleted task (an assignment, new comments) stayed in the Inbox and opened "Page not found"; those already left behind are removed on upgrade.
 - **Sessions & Runs**: a failed run's notice in Slack, Teams and the tracker names the step the run failed on and its error. It used to name the last step the failure touched, often one that never started. Steps a failed run never reached now show **Cancelled** with "The run failed before this step started", not **Failed**.
@@ -2118,7 +2121,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.26.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.27.0...develop
+[1.27.0]: https://github.com/AixleHQ/flow/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/AixleHQ/flow/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/AixleHQ/flow/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/AixleHQ/flow/compare/v1.23.0...v1.24.0
