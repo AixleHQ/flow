@@ -5,15 +5,15 @@ module Chat
   module RunFailure
     module_function
 
-    # What actually went wrong: the quota case names itself, otherwise the last
-    # failed step's message. Truncated — a container log dump in a chat thread
+    # What actually went wrong: the quota case names itself, otherwise the message
+    # of the step the run failed on. Truncated — a container log dump in a chat thread
     # helps nobody, and the run page has the whole thing.
     def summary(run)
       if run.failure_reason == "quota_exceeded"
         return "#{run.failed_agent_credential&.agent_type || 'The connected account'} ran out of credits."
       end
 
-      step = run.step_runs.with_state(:failed).order(:updated_at).last
+      step = run.failing_step_run
       [ step&.step&.name, step&.error_message.to_s.truncate(400).presence ].compact.join(": ").presence ||
         run.failure_reason.to_s.humanize.presence
     end

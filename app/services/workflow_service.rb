@@ -483,14 +483,20 @@ class WorkflowService
       Rails.logger.warn("[WorkflowService] Failed to comment on the runner refusal of run ##{run.id}: #{e.message}")
     end
 
-    # A crashed run's leftover steps are marked failed, not cancelled: the run
-    # failed, so an unfinished step failed with it. Its session is stopped first
-    # so the container is not left running behind a dead run.
+    # A crashed run's step in flight fails with it, its session stopped first so the
+    # container is not left running behind a dead run. A step the run never reached is
+    # cancelled instead: marked failed, it read as the step the run failed on in every
+    # failure notice (WorkflowRun#failing_step_run).
     def fail_active_step_runs(run)
       run.step_runs.unfinished.find_each do |sr|
         session = sr.terminal_session
-        Sessions::Lifecycle.fail(session) if session && !session.ended?
-        sr.mark_failed!(diagnosed_reason(session) || "Run failed while this step was in flight")
+        if sr.pending? && sr.started_at.nil?
+          Sessions::Lifecycle.cancel(session) if session
+          sr.mark_cancelled!(StepRun::NOT_REACHED)
+        else
+          Sessions::Lifecycle.fail(session) if session && !session.ended?
+          sr.mark_failed!(diagnosed_reason(session) || StepRun::FAILED_IN_FLIGHT)
+        end
       rescue StandardError => e
         Rails.logger.warn("[WorkflowService] Failed to fail step_run ##{sr.id}: #{e.message}")
       end
