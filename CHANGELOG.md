@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
+
 ## [1.27.0] - 2026-12-08
 
 ### Added
