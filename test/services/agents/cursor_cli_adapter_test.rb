@@ -437,6 +437,46 @@ module Agents
       assert_equal [ "in-window" ], stat.models
     end
 
+    test "collect_usage prices an event at what Cursor charged, its token rate included" do
+      stat = collect_usage_of(
+        { "model" => "claude-sonnet (Auto Balanced)", "isTokenBasedCall" => true,
+          "tokenUsage" => { "inputTokens" => 30, "outputTokens" => 900, "cacheReadTokens" => 70_000,
+                            "cacheWriteTokens" => 6_000, "totalCents" => 12.5 },
+          "cursorTokenFee" => 3.25, "chargedCents" => 15.75 }
+      )
+
+      assert_equal BigDecimal("15.75"), stat.total_cents_precise
+      assert_equal 16, stat.cost_cents
+      assert_equal 70_000, stat.cache_read_tokens
+    end
+
+    test "collect_usage prices an event Cursor reported no charge for at its token price" do
+      stat = collect_usage_of({ "model" => "gpt-5", "tokenUsage" => { "inputTokens" => 500, "totalCents" => 4.4 } })
+
+      assert_equal BigDecimal("4.4"), stat.total_cents_precise
+      assert_equal 5, stat.cost_cents
+    end
+
+    test "collect_usage prices an Auto event at its charge when that is below its token price" do
+      stat = collect_usage_of(
+        { "model" => "default", "tokenUsage" => { "inputTokens" => 500, "totalCents" => 9.0 }, "chargedCents" => 6.0 }
+      )
+
+      assert_equal BigDecimal("6.0"), stat.total_cents_precise
+      assert_equal 6, stat.cost_cents
+    end
+
+    test "collect_usage adds nothing for an event that is not token-based" do
+      stat = collect_usage_of(
+        { "model" => "gpt-5", "tokenUsage" => { "inputTokens" => 500, "totalCents" => 1.5 }, "chargedCents" => 1.5 },
+        { "model" => "gpt-5", "isTokenBasedCall" => false, "chargedCents" => 0 }
+      )
+
+      assert_equal BigDecimal("1.5"), stat.total_cents_precise
+      assert_equal 2, stat.cost_cents
+      assert_equal 2, stat.events_count
+    end
+
     # =========================================================================
     # fetch_subscription_usage — dashboard plan windows
     # =========================================================================
@@ -657,6 +697,28 @@ module Agents
     end
 
     private
+
+    def collect_usage_of(*events)
+      user = create(:user, company: create(:company))
+      session = create(:terminal_session, :collected, agent_type: "cursor_cli", user: user)
+      create(:agent_credential, :cursor_cli, user: user, config_data: { "accessToken" => "session-token" })
+
+      response_iso = "2026-05-21T19:32:31.000Z"
+      response_ms = @adapter.send(:parse_iso_to_epoch_ms, response_iso)
+      mitm_log = [
+        { ts: "2026-05-21T19:32:30.461Z", direction: "request", path: "/agent.v1.AgentService/Run",
+          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" },
+        { ts: response_iso, direction: "response", path: "/agent.v1.AgentService/Run",
+          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" }
+      ].map(&:to_json).join("\n")
+      api_events = events.each_with_index.map { |e, i| e.merge("timestamp" => (response_ms + 100 + i).to_s) }
+      stub_request(:post, "https://api2.cursor.sh/aiserver.v1.DashboardService/GetFilteredUsageEvents")
+        .to_return(status: 200, body: { "usageEventsDisplay" => api_events }.to_json,
+                   headers: { "Content-Type" => "application/json" })
+
+      @adapter.collect_usage(session, { "logs/http.log" => mitm_log })
+      session.reload.usage_statistic
+    end
 
     # Minimal unsigned JWT carrying an `exp` claim (seconds).
     def jwt_with_exp(exp_seconds)

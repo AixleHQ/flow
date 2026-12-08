@@ -709,8 +709,8 @@ module Agents
         output_tokens: totals[:output_tokens],
         cache_write_tokens: totals[:cache_write_tokens],
         cache_read_tokens: totals[:cache_read_tokens],
-        total_cents_precise: totals[:total_cents],
-        cost_cents: totals[:total_cents].ceil,
+        total_cents_precise: totals[:billed_cents],
+        cost_cents: totals[:billed_cents].ceil,
         models: models,
         source: correlation[:source],
         events_count: events.size,
@@ -724,7 +724,7 @@ module Agents
         "#{events.size} events (source=#{correlation[:source]}), " \
         "in=#{totals[:input_tokens]} out=#{totals[:output_tokens]} " \
         "cache_r=#{totals[:cache_read_tokens]} cache_w=#{totals[:cache_write_tokens]} " \
-        "cost=$#{'%.2f' % (totals[:total_cents] / 100.0)}" \
+        "billed=$#{'%.2f' % (totals[:billed_cents] / 100.0)}" \
         "#{details[:unmatched_api] ? " unmatched_api=#{details[:unmatched_api]}" : ''}"
       )
     end
@@ -732,15 +732,22 @@ module Agents
     def aggregate_events(events)
       events.each_with_object(
         { input_tokens: 0, output_tokens: 0, cache_write_tokens: 0,
-          cache_read_tokens: 0, total_cents: 0.0 }
+          cache_read_tokens: 0, billed_cents: 0.0 }
       ) do |event, totals|
         usage = event["tokenUsage"] || {}
         totals[:input_tokens] += usage["inputTokens"].to_i
         totals[:output_tokens] += usage["outputTokens"].to_i
         totals[:cache_write_tokens] += usage["cacheWriteTokens"].to_i
         totals[:cache_read_tokens] += usage["cacheReadTokens"].to_i
-        totals[:total_cents] += usage["totalCents"].to_f
+        totals[:billed_cents] += billed_cents(event, usage)
       end
+    end
+
+    # A session costs what Cursor bills, not its tokens' price: `chargedCents` adds Cursor's
+    # token rate (`cursorTokenFee`) on Teams plans, and under the pre-Router Auto it was often
+    # below `totalCents`. Events older than the field carry only the token price.
+    def billed_cents(event, usage)
+      (event["chargedCents"] || usage["totalCents"]).to_f
     end
 
     # =========================================================================
