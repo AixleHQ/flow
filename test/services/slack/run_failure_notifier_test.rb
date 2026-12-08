@@ -46,6 +46,17 @@ module Slack
       assert_match(%r{/workflow_runs/}, msg[:text])
     end
 
+    test "names the step the run failed on, not a later one the failure cancelled or failed with it" do
+      run = failed_run
+      later = create(:step, workflow: @workflow, name: "Publish", position: 2, allow_non_interactive: true)
+      create(:step_run, :failed, workflow_run: run, step: later, error_message: StepRun::FAILED_IN_FLIGHT)
+
+      assert Slack::RunFailureNotifier.call(run)
+      text = fake_slack.last_posted_message[:text]
+      assert_match(/Render Output: container exited with code 1/, text)
+      assert_no_match(/Publish/, text)
+    end
+
     test "links the run on the deployment's own protocol and domain" do
       run = failed_run
 

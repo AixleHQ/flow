@@ -278,6 +278,16 @@ class WorkflowRun < ApplicationRecord
     step_runs.with_state(:failed).order(updated_at: :desc).first
   end
 
+  # The step this run failed on, for a failure notice. A run's failure also fails every
+  # other step still in flight (WorkflowService#fail_active_step_runs), so the step that
+  # failed last is usually one of those: a step with its own error comes first, then the
+  # one that failed earliest.
+  def failing_step_run
+    step_runs.with_state(:failed).includes(:step).min_by do |sr|
+      [ sr.error_message == StepRun::FAILED_IN_FLIGHT ? 1 : 0, sr.completed_at || sr.updated_at, sr.id ]
+    end
+  end
+
   # May `viewer` STEER this run — cancel it, or approve / retry / skip one of its
   # steps? Reaching a run is a project-level question and stays that way (the
   # whole team watches the board's automation); acting on one is not. A run is

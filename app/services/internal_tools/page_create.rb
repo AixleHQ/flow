@@ -18,8 +18,8 @@ module InternalTools
                   "(never the password). Only use this tool when your instructions ask you to publish a page."
       tags :pages
       availability ->(ctx) { ctx.project.present? && Pages::Availability.enabled_for?(ctx.project) }
-      unavailable_message "Interactive pages are off for this project: an admin turns them on in the company's " \
-                          "and the project's settings, on an installation with a pages domain."
+      unavailable_message "Interactive pages are off for this project: anyone who can change the project's " \
+                          "settings turns them on there, on an installation with a pages domain."
       param :title, type: :string, required: true, description: "The page's title, shown to its visitors."
       param :folder, type: :string,
                      description: "The folder to publish as the canvas, inside /workspace (e.g. " \

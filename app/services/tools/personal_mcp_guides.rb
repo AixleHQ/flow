@@ -134,7 +134,8 @@ module Tools
       { tag: :reviews, title: "Pages & reviews",
         blurb: "A project's pages, for the page lists of workflows and steps, and pages opened for " \
                "feedback: what waits for your review, the feedback so far, and submitting yours. Your " \
-               "verdict on a review an automatic step opened closes it and runs its task's workflow again." }
+               "verdict on a review an automatic step opened closes it and moves its task to the column the " \
+               "step named, or runs its column's workflow again." }
     ].freeze
 
     class << self
@@ -237,6 +238,18 @@ module Tools
             trigger cron and title templates, and variable values.
           - Read every step's instructions and agent persona for names, URLs or ids
             that only make sense in this project; generalise them or turn them into inputs.
+          - Show the user the export's `notes`: what stayed with the project (attached
+            pages, runners, cloud roles, integrations, trackers, the team a trigger runs
+            as) and how the installer gets it back.
+          - Steps that publish pages list `page_create`, `request_review` or
+            `page_chat_enable`; the install turns pages on in the project it creates, or
+            adds a checklist item in an existing one. `page_publish` and `page_reply`
+            are never listed: sessions get them on their own.
+          - A step that routes a gate (`on_pass` / `on_fail` of `request_review` or
+            `board_create_gate`) names board columns in quotes. In a whole-project
+            template each must be one of `board.columns` by its exact name, or the
+            validator refuses the template. A workflow-only template routes to columns
+            the installing project's board must have: say which in `SETUP.md`.
           - Write `README.md` (what it does, who it is for) and `SETUP.md` (what to do
             after installing: which integrations to connect, which secrets to add,
             which repository to attach). `SETUP.md` is required when `requires` is not empty.

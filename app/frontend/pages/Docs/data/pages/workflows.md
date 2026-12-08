@@ -22,6 +22,7 @@ agent session in one container.
 | `config.base_asset_ids`          | Files always pre-loaded into `/workspace/assets/`.                           |
 | `config.base_integration_ids`    | Coder, Slack and Teams integrations every step may act through. Never inherited, see [Integrations of a session](#integrations-of-a-session). |
 | `config.base_tracker_ids`        | Trackers the `tracker_*` tools of every step may work with. Never inherited, see [Trackers of a session](#trackers-of-a-session). |
+| `config.base_page_ids` / `config.base_edit_page_ids` | Pages every step reads, or may publish new versions of, in `/workspace/pages/<id>/content/`: the builder's **Pages to read** and **Pages to edit**. See [Pages as inputs](/docs/pages#pages-as-inputs). |
 | `config.inherit_all_project_resources` | If true, the project's resources merge in additively; its repositories only when no level names one. |
 
 A workflow has no mode of its own. Each run picks its `mode` when it starts:
@@ -48,6 +49,7 @@ One Step = one agent session = one container = one major deliverable.
 | `repository_ids`       | Repos cloned under `/workspace/repo/` (merged with workflow base).       |
 | `integration_ids`      | Integrations this step may act through, added to the workflow's (see [Integrations of a session](#integrations-of-a-session)). |
 | `tracker_ids`          | Trackers this step's `tracker_*` tools may work with, added to the workflow's (see [Trackers of a session](#trackers-of-a-session)). |
+| `page_ids` / `edit_page_ids` | Pages this step reads or may publish, added to the workflow's. Pages the run or its task made are editable without being listed. |
 | `depends_on_step_ids`  | DAG dependencies — enables parallel execution.                           |
 | `preferred_model`      | LLM model override for this step.                                        |
 | `required_agent_runtime` | Runtime the step must run on (`claude_code`, `cursor_cli`, …). Unset: the runtime picked when the run was started by hand, else the first agent in the run owner's order (**Profile → Agent Runtimes**) that can run — one with an expired login or a used-up quota is passed over, and a step that stops on its agent's quota or login runs again on the next one. |

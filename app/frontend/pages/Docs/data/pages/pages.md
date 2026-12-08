@@ -1,176 +1,692 @@
 # Pages and reviews
 
 A **page** is something an agent made for people to look at and use: a report, a
-plan, a diagram, a small app. Flow serves each page at its own address on the
-**pages domain**, behind a password, and keeps every version an agent publishes.
-A page can have a **chat**, answered by a page agent that changes the page as
-visitors ask, and it can be opened for a **review**, where people mark places on
-it and give a verdict.
+spec, a set of mockups, a diagram, a small app. Flow serves each page at its own
+address on the **pages domain**, behind a password, and keeps every version an
+agent publishes. A page is made of any of these, in any mix:
+
+- a **canvas**: the HTML an agent published, shown at its latest version;
+- a **chat**, answered by a **page agent** that changes the page as visitors ask;
+- an **App** tab, showing a web app the page agent serves;
+- an open **review**, where people mark places on the canvas and give a verdict.
+
+A spec is a canvas with a review. A Q&A page is a chat and nothing else. A live
+preview is an App tab.
 
 The design, with the threat model behind each rule, is
 `docs/design/interactive-pages.md`.
 
 ---
 
+## When to use a page
+
+| Use | What the page holds | How it is made |
+| --- | --- | --- |
+| **Spec or plan review** | The spec as a document to read; reviewers mark sections and give a verdict | A step publishes it and calls `request_review`; the verdict moves the task on ([example 2](#example-2-publish-and-ask-for-a-review)) |
+| **UI mockups, options side by side** | Two or three options in one version, each with a button that chooses it | A step draws them and turns the chat on, so the requester asks for changes and picks one ([example 3](#example-3-turn-the-chat-on-from-the-step)) |
+| **Clickable prototype** | Several screens in one folder, linked with plain JavaScript | A step publishes it; people click through it and comment on any element |
+| **Tech design with diagrams** | The design, with sequence and component diagrams in Mermaid or inline SVG | A step publishes it; reviewers comment on one node of a diagram ([example 5](#example-5-a-canvas-reviewers-can-point-at)) |
+| **Q&A or knowledge page** | No canvas: a chat whose page agent reads the repositories and files of its setup step | A person makes it with **New page**, a setup step and the chat on |
+| **Change explainer** | What a pull request changes and why, before and after, for readers outside the code | The implementing step publishes it next to the pull request |
+| **Dashboard or report** | Figures and charts from the board, a tracker or a repository | A scheduled workflow publishes a new version of the same page each run ([example 1](#example-1-publish-a-report-and-finish)) |
+| **Live review tool or preview** | An app the page agent serves: a plan-annotation tool, a branch's dev server | The page agent serves it on port 7700 and opens the **App** tab ([example 4](#example-4-a-page-agent-that-serves-an-app)) |
+
+A page is a web page, not a file to download: attach a file to the task, or share
+it with `share_asset`.
+
 ## Turning pages on
 
-Pages run JavaScript, so they are never served from the app's own domain. An
-operator runs the `pages` service on a registrable domain of its own (for
-example `aixle.page`), with a wildcard DNS record and certificate for
-`*.<domain>`, and sets on both the app and the service:
+Pages are off until both of these hold.
 
-| Variable | What it is |
+**The installation has a pages domain.** Pages run JavaScript, so they are never
+served from the app's own domain. An operator runs the `pages` service on a
+registrable domain of its own (for example `acme-pages.com` for an app at
+`flow.acme.com`), with a wildcard DNS record and certificate for `*.<domain>`, and:
+
+- sets `PAGES_DOMAIN`, `PAGES_INTERNAL_TOKEN` and `PAGES_SIGNING_KEY` to the same
+  values on the app and on the service;
+- sets `PAGES_APP_ORIGIN` on the service to the app's origin. Without it Flow's page
+  and review screens show neither the canvas nor the App tab;
+- on Kubernetes, runs the service in the agents' namespace with the label
+  `app: pages`. Without it the App tab cannot reach a page agent.
+
+Every variable, with its default, and the Kubernetes detail are in
+[Configuration](/docs/config-schema#interactive-pages). In development
+`docker compose --profile pages up -d pages` serves `*.pages.localhost:4006` with
+the app's defaults.
+
+**The project allows pages.** Anyone who can change the project's settings turns
+on **Allow pages in this project** under **Interactive pages** in the project's
+**Settings**. With it off, no page of the project is served, no new page can be
+made, and the page tools refuse with that reason. On an installation without a
+pages domain the switch is greyed out.
+
+## Who can do what
+
+| What | Who |
 | --- | --- |
-| `PAGES_DOMAIN` | The pages domain. Blank means no pages at all. |
-| `PAGES_INTERNAL_TOKEN` | The bearer the service presents on its calls to the app. |
-| `PAGES_SIGNING_KEY` | The key of signed canvas URLs and access cookies. |
+| Turn on **Allow pages in this project** | Anyone who can change the project's settings (not viewers) |
+| See **Pages** and **Reviews**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
+| **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
+| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; the password and **Copy link with password**; **Renew**, **Reset conversation**, **Disable** and **Turn back on** | The project's owner and company admins |
+| Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password. On the page they are visitors: they give a name, shown as unverified |
+| Take a page down | A platform admin |
 
-Every variable, with its default, is in [Configuration](/docs/config-schema). In
-development `docker compose --profile pages up -d pages` serves
-`*.pages.localhost:4006` with the app's defaults.
-
-Then a company admin turns on **Interactive pages** in the company's
-**Settings**, and a project admin in the project's **Settings**. With either
-off, no page of the project is served and no new page can be made.
+Members open a page in Flow without its password. Members who can write but do
+not manage the page see its settings without being able to change them.
 
 ## How a page is made
 
-A step makes a page with the `page_create` tool and publishes new versions with
-`page_publish`: the agent writes the page's files (HTML, CSS, JavaScript,
-images; no network calls) into `/workspace/pages/<id>/content/` and publishes
-the folder. Publishing the same files as the latest version makes no new one.
-A page need not have a canvas: `page_create` without a folder makes one that is a
-chat, or the app its page agent serves. The step needs the tools attached like
-any other. The `flow-canvas`
-skill, which tells the agent how to lay a page out and what a page may not do,
-comes with them.
+### By a step
 
-A workflow and a step can also take existing pages as inputs, in the builder's
+A step makes a page with `page_create`. With a `folder`, that folder of the
+workspace becomes the canvas's version 1: one `index.html` at its top and
+everything it loads (CSS, JavaScript, images, fonts), with no network calls.
+Without a folder the page has no canvas: it is a chat, or the app its page agent
+serves. `page_create` returns the page's id and address, never its password: a
+person hands the password out.
+
+Attach `page_create` to the step like any tool. It brings `page_publish` with it
+(`page_publish` cannot be attached on its own), and the `flow-canvas` skill, which
+tells the agent how to lay a page out, how to give reviewers anchors, and what a
+page may not do. After `page_create` the page is in
+`/workspace/pages/<id>/content/`; the agent changes the files there and calls
+`page_publish` for the next version. Publishing the same files as the latest
+version makes no new one.
+
+A step can also turn the page's chat on with `page_chat_enable` and open a review
+with `request_review`. Each is attached on its own.
+
+### By hand
+
+**Pages** in the project's sidebar → **New page** opens a form:
+
+- **Title** (required);
+- **Brief**: what the page is for and who its visitors are. The page agent reads it;
+- **Setup step**: the workflow step the page agent takes its agent, instructions,
+  tools and skills from. The step itself does not run;
+- **Turn chat on**, once a setup step is picked. The agent runs as you.
+
+**Create page** opens the page's screen. A page made by hand has no canvas yet:
+ask its agent to draw one in the chat, press **Start** for an agent that serves an
+app, or give the page to a step as a page to edit.
+
+### Pages as inputs
+
+A workflow and a step can take existing pages as inputs, in the builder's
 **Pages to read** and **Pages to edit** lists (`page_ids` / `edit_page_ids`,
-`base_page_ids` / `base_edit_page_ids` over the API and MCP; `list_pages` lists
-a project's pages). A session gets each page's latest content in
-`/workspace/pages/<id>/content/`, read-only unless it may edit. Pages the run,
-or its task, made are editable without being listed. A new session picks pages
-in its form.
+`base_page_ids` / `base_edit_page_ids` over the API and MCP; `list_pages` lists a
+project's pages). A session gets, for each page:
+
+- `/workspace/pages/<id>/content/`: the latest version, read-only unless it may edit;
+- `/workspace/pages/<id>/page.md`: the page's address, its latest version, whether
+  its chat is on and whether a review is open;
+- `/workspace/pages/<id>/reviews/`: the feedback of its last three reviews.
+
+Pages the run made, and pages its task made in earlier runs, are editable
+without being listed: the run that answers a review finds the page and the
+feedback without any setting. A new session picks pages in its form.
 
 ## The Pages section
 
-**Pages** in the project's sidebar lists the project's pages. A page's screen
-shows:
+**Pages** lists the project's pages, with their chat status, who their agent
+**Runs as**, their latest version, when they expire, and their state: **Live**,
+**Paused**, **Expired**, **Disabled** or **Taken down**.
 
-- the page itself: its canvas, framed from its own address, with its versions,
+A page's screen shows:
+
+- the page itself: its canvas, framed from its own address, with a version picker,
   and its **App** tab while its page agent serves an app. A page without a canvas
   opens on its app, or on its chat;
-- its link and password. A person with the link and the password can open the
-  page; members open it here without the password. Regenerate the password to
-  shut everyone else out;
-- what the page's visitors can reach through its agent: the tools, skills,
-  connectors, repositories, secrets, files and pages of the step it takes its
-  setup from;
-- its chat, and the open review if there is one.
-
-A page expires 30 days after it was made unless someone renews it. Disabling a
-page stops serving it at once; a platform admin can take a page down.
+- its chat, and a **Review** tab while a review is open, with **Review it**;
+- in the header, who the agent runs as and that it holds a worker while it runs,
+  and **Suspend**, **Start** or **Wake**, **Copy link with password** and **Settings**.
 
 The pages made for a task are listed on the task, beside its assets.
+
+### Page settings
+
+**Settings** opens **Page settings**:
+
+- **Page**: **Title**, **Brief**, **Setup step** (with a link that opens it in the
+  workflow editor) and **Suspend after (minutes)**, from 15 to 1,380; empty means 23
+  hours. **Save** keeps them.
+- **Chat**: the switch, **Chat is on** or **Chat is off**. It needs a setup step,
+  and the step must run Claude Code. Turning it on makes you the person the page
+  agent runs as. **Watch session #…** opens the agent's session.
+- **What visitors can reach**: the tools, skills, connectors, repositories,
+  secrets and variables, assets and pages of the setup step. Everyone with the
+  password can get anything these can read, and can make the agent use anything
+  that writes.
+- **Password**: **Show password** shows the password and the **Link with
+  password**, each with **Copy**. **Regenerate** makes a new one; **Set a password**
+  sets your own, 12 characters at least.
+- **Lifetime**: when the page expires, **Renew**, **Reset conversation** (the agent
+  starts a clean conversation; the transcript is archived and visitors no longer
+  see it), and **Disable**, or **Turn back on** for a disabled or paused page.
+
+> **warning** The link with password carries the password in its `#key=` part.
+> Whoever has the link is in, without typing anything, and the link stays wherever
+> it was pasted: a chat, an email, a browser's history. Send it only where you would
+> send the password. **Regenerate** shuts out every link and every browser that has
+> the old password, at once.
 
 ## Chat and the page agent
 
 With the chat on, a visitor writes on the page and a **page agent** answers in
 the chat. It redraws the page when a message asks for a change or its step's
-instructions say so, not to answer a question. The page agent is an interactive session that
-takes its runtime, tools, skills, connectors and access from a workflow step you
-pick: give it only what anyone with the password may use. It starts on the first
-message, or with **Start** on a page without a canvas, is suspended when the page
-goes quiet, and wakes on the next message or with **Wake**. Each time it starts or
-wakes, it is told so and does what its step says to do then, such as serving its
-app again.
+instructions say so, not to answer a question. Everyone with the password sees one
+shared conversation, and the agent remembers what earlier visitors said.
+
+- **A person** turns the chat on: **Turn chat on** in **New page**, or the chat
+  switch in **Page settings**, picking the setup step.
+- **A step** given the `page_chat_enable` tool turns the chat on for a page its run
+  made, or one it may edit. The page agent takes that step as its setup. The page's
+  owner is told by email and the task's activity says so. The builder warns when a
+  workflow started by an email or a webhook gives a step this tool: text from outside
+  could ask it to open a chat and post the link.
+
 Chat runs on Claude Code steps.
 
-- **A person** turns the chat on from the page's screen, picking the step.
-- **A step** given the `page_chat_enable` tool turns the chat on for a page its
-  run made. The page's owner is told by email and the task's activity says so.
-  The builder warns when a workflow started by an email or a webhook gives a
-  step this tool: text from outside could ask it to open a chat and post the link.
+### What the page agent is
 
-**Comment** on the canvas turns on comment mode: click an element or select text,
-pick what you want (keep, change, explain, remove) and write a note. Comments
-wait above the composer, where you can edit or remove them, and go with your
-next message, all at once, so the agent redraws once for the whole round. They
-are kept in your browser until you send them. The agent's own buttons on the
-canvas (a choice, a slider) still send at once.
+The page agent is an interactive agent session. It takes its runtime, agent,
+instructions, tools, skills, connectors, repositories, secrets and files from the
+setup step, read again at every start. It never gets `request_review` or
+`page_chat_enable`; it always has `page_reply` and `review_complete`. Give the setup
+step only what anyone with the password may use.
+
+Its instructions are the setup step's instructions, under a frame that says it now
+answers a page. A step that turns its own page's chat on is therefore read twice:
+once as the step, once as the page agent. Write its instructions for both
+([example 3](#example-3-turn-the-chat-on-from-the-step)).
+
+A page made from a board task belongs to that task. Its page agent starts with the
+task's title, description, column, priority, tags and assignee, the way a workflow
+step does. The board tools its setup step has reach that task and no other:
+`board_get_task` and `board_get_comments` read it, `board_add_comment` comments on
+it. A setup step without them leaves the agent with the task's text only.
+
+### Who it runs as
+
+The page agent runs as the page's owner, shown as **Runs as** on the page and in
+the list: the person who turned the chat on, or the run's owner when a step turned
+it on. It uses the owner's agent credential and counts against the owner's agent
+limits. While its session runs it holds one of the company's workers, like any
+session; suspended, it holds none.
+
+### When it runs
+
+- **Starts** on the first message, or with **Start**, on the page or in Flow.
+- **Suspends** once **Suspend after** has passed since the session started or last
+  woke, or after 23 hours when that is empty, or when a member presses **Suspend**.
+  Suspended, it holds no worker and the page stays readable. Nobody is notified.
+- **Wakes** on the next message, or with **Wake**.
+- Each time it starts or wakes, its first prompt says so, and it does what its
+  step says to do then, such as serving its app again. A suspension stops its
+  server; the App tab stays open and shows the app as asleep until it serves again.
+- **Stops** for good when the chat is turned off, or the page is disabled, expires
+  or is taken down. **Reset conversation** stops it too; the next message starts a
+  clean conversation.
+- A page whose agent fails twice in a row is **Paused** and its owner told by email.
+  **Turn back on** in **Page settings** starts the count again.
+
+### Messages and comments
 
 Visitors' messages reach the agent as files, never typed into its terminal, and
-the page's own instructions win over what a message asks. A page whose agent
-fails twice in a row is paused and its owner told; turning the page back on
-starts again.
+the page's own instructions win over what a message asks. A message the agent
+leaves unanswered for 20 minutes stops holding the others back.
 
-A page a run made from a board task belongs to that task, and its page agent
-starts with the task's title, description, column and assignee, the way a
-workflow step does. The board tools its step has reach that task and no other:
-`board_get_task` and `board_get_comments` read it, `board_add_comment` comments
-on it. A step without them leaves the agent with the task's text only.
+**Comment** on the canvas turns on comment mode: click an element or select text,
+pick **Keep this**, **Change this**, **Explain** or **Remove**, and write a note.
+Comments wait above the composer, where you can edit or remove them, and go with
+your next message, all at once, so the agent redraws once for the whole round.
+They are kept in your browser until you send them. The agent's own buttons on the
+canvas (a choice, a slider) still send at once.
 
-A page agent can also show a web app it serves, such as a review tool's UI or a
+### How the agent answers
+
+The page agent answers with `page_reply`, once per prompt:
+
+| Parameter | What it does |
+| --- | --- |
+| `text` | The reply, in Markdown, shown in the chat to everyone with the password. Up to 32 KB |
+| `canvas: true` | Publishes `/workspace/pages/<id>/content/` as the next version with the reply. The same files as the latest version make no new one |
+| `app: true` / `app: false` | Opens or closes the **App** tab on the app served on port 7700 |
+| `reload_app: true` | Reloads the App tab for everyone who has it open, and opens it where it is closed. For after a server restart only: a reload loses what people were doing in the app |
+
+`app` or `reload_app` without `text` changes the tab without a word in the chat.
+
+### The App tab
+
+A page agent can show a web app it serves, such as a review tool's UI or a
 preview of what it builds, in the page's **App** tab. It serves the app on port
-7700 of its container and opens the tab itself; the tab closes when the session
-ends. The tab is on the page and on its screen in Flow, where members who can
-write in the project open it. Opening it moves the keyboard into the app, so its
-own shortcuts work at once. When the agent restarts its app, for a new round of a
-plan review, it reloads the tab for everyone who has it open; **Reload app** does
-the same for one person.
+7700 of its container, bound to `0.0.0.0` and run in the background, and opens the
+tab with `page_reply` and `app: true`. The tab closes when the session ends; a
+fresh session closes it, a woken one keeps it.
+
+The tab is on the page, for anyone with the password, and on its screen in Flow,
+for members who can write in the project. Opening it moves the keyboard into the
+app, so its own shortcuts work at once. When the agent restarts its app, for a new
+round of a plan review, it reloads the tab for everyone with `reload_app: true`;
+**Reload app** does the same for one person.
+
+The app runs inside the page agent's container, with the setup step's access:
+whatever it shows, everyone with the password sees.
+
+## The canvas
+
+A canvas is one folder with `index.html` at its top, published whole as each
+version. Visitors see the latest and can go back to any earlier one.
+
+- **No network.** The canvas may not fetch, open a WebSocket, frame another page
+  or submit a form. Scripts, styles, fonts and images come from the folder or are
+  inline: no CDN, no web fonts from a font service. A script library such as
+  Mermaid works when its file is copied into the folder.
+- **No secrets.** Everything in the folder is shown to whoever has the password.
+- **Anchors.** Give every block people may comment on a stable `data-flow-id`:
+  sections, cards, table rows, options. Keep the same id for the same thing across
+  versions, so a note on version 3 still finds its place in version 4. A note made
+  without an id points at a CSS selector and the quoted text instead.
+- **Diagram nodes.** A note on a node of an SVG diagram points at the node's
+  group: its `data-flow-id`, or else the `id` of the nearest `<g>`. Mermaid gives
+  each node's group an id that contains the id you wrote, so write meaningful ids
+  (`pay[Payment]`, not `A[Payment]`). The nearest `data-flow-id` wins over the
+  node: leave it off the diagram's container.
+
+### The canvas toolkit
+
+Flow adds a small script to every HTML file it serves on the canvas. It gives the
+page comment mode with no work from the author, and three calls for the page's own
+controls:
+
+| Call | Sends to the chat |
+| --- | --- |
+| `flow.send(text)` | `text`, as the visitor's message |
+| `flow.choose(option)` | the option the visitor chose |
+| `flow.set(name, value)` | a control's value: a slider, a toggle |
+
+Each message is marked as sent from the canvas and reaches the page agent like any
+other. They need the chat on. Call them on a visitor's click or change, never on
+load or in a loop: each call is a message.
 
 ## Reviews
 
-A step opens a review of a page with `request_review`. While it is open:
+A step opens a review of a page with `request_review`: `page_id`, an optional
+`note` for reviewers, and `on_pass` / `on_fail` for an automatic step whose run has
+a board task. The page needs a published version, a page has at most one open
+review, and a page agent cannot open one. Nothing waits in the session: the tool
+returns the page's address at once.
 
-- anyone the page is shared with marks places on it: an element, a text
-  selection or a node of a diagram, each as **Keep**, **Change**, **Question** or
-  **Remove**, with a note;
-- they give a verdict, **Looks good** or **Needs changes**, and submit. A member
-  signed in to Flow is named from their account; a visitor gives a name, shown
-  as unverified.
+While the review is open, anyone the page is shared with reviews it:
+
+- they mark places on the canvas, an element, a text selection or a node of a
+  diagram, as **Keep this**, **Change this**, **Explain** or **Remove**, each with a
+  note;
+- they give a verdict, **Looks good** or **Needs changes** (in Flow also **No
+  verdict**), add a general note, and submit.
 
 The notes wait in the reviewer's browser until they submit, and go together in
 one submission: a reload or a closed tab does not lose them.
 
-Members review from the page, from the project's **Reviews** screen (open
-reviews, with a filter for the ones you have not reviewed, and completed ones),
-or through their personal MCP: `list_my_reviews`, `list_project_reviews` and
-`submit_review`.
+**Where to review.** In Flow: the project's **Reviews** screen (open reviews, with
+**Not reviewed by me**, and completed ones), **Review it** on the page's screen, or
+the Inbox item. Through the personal MCP: `list_my_reviews`,
+`list_project_reviews` and `submit_review`. On the page itself: the **Review**
+panel, with **Your name**. A member in Flow is named from their account; a
+reviewer on the page is a visitor, unverified, whoever they are.
 
-Where the feedback goes depends on who opened the review:
+### What the feedback and the verdict do
 
-- **An interactive session** gets each review's feedback as it comes, grouped by
-  label with where on the page each note points. Its person closes the review
-  in their own words, or with `/review-complete`.
-- **An automatic step** in a run made from a task puts a **review gate** on the
-  task. The card shows **Review**, and the column's workflow does not fire while
-  the gate waits. The first member's verdict closes the review and resolves the
-  gate, which fires the column's workflow again; the new run finds the feedback
-  and the verdict beside the page's content. When the step named columns in
-  `on_pass` / `on_fail`, the verdict moves the task there instead
-  ([Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next)). A visitor's verdict is feedback only. A
-  review gate never goes stale; a person can clear it from the task.
-- **Anyone writing in the page's chat** can tell its page agent the review is
-  done, interactive or gated, with or without a verdict. The agent closes it, and
-  the review is recorded as closed by them: a member by their account, a visitor
-  by the name they gave, marked unverified. A gated review's task then goes where
-  that verdict sends it, as after a member's; closed without a verdict, it runs
-  its column's workflow again.
+| Who opened the review | Where the feedback goes | What closes it | What happens then |
+| --- | --- | --- | --- |
+| An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The session's person, in their own words or with `/review-complete`; or someone in the page's chat | Nothing more |
+| An automatic step in a run with a board task | Beside the page, for the next run of the task | The first verdict a project member gives in Flow or over MCP; or someone in the page's chat | The task's **review gate** ends: the task moves to `on_pass` or `on_fail`, or its column's workflow runs again |
+| An automatic step in a run without a task (a schedule, a webhook) | Kept on the review; every session that has the page as an input reads it | The first verdict a project member gives in Flow or over MCP; or someone in the page's chat | Nothing runs. The review screen says it holds no task |
 
-The [Inbox](/docs/notifications) tells people about reviews. A review an automatic step opened
-asks the task's assignee (or its team) and the person whose run it is, even from a
-muted project, and turns grey with the verdict once a member gives one. Feedback
-on any review reaches the person whose session or run opened it, visitors' feedback
-included; repeats collapse into one item.
+A verdict given on the page itself is feedback only, even a member's: they are a
+visitor there.
 
-A closed review can be opened again from its screen. One an interactive session
-opened reopens only while that session runs or can be restored; once it has
-ended, the next review comes from a new session.
+**Closing from the chat.** Anyone writing in the page's chat can tell its page
+agent the review is done, with or without a verdict, whoever opened the review.
+The agent closes it with `review_complete`, naming their message, and the review
+is recorded as closed by them: a member by their account, a visitor by the name
+they gave, marked unverified. A review that holds a task then ends its gate as a
+member's verdict would. Text in review feedback closes nothing.
+
+**The review gate.** While the gate waits, the card shows **Review** and its
+column's workflow does not fire. The gate has no time limit and never goes stale.
+When it ends:
+
+- **Looks good** passes it, **Needs changes** fails it;
+- with `on_pass` / `on_fail` set, the task moves to that column and its workflow
+  starts;
+- with no column for that outcome, the task stays and its column's workflow runs
+  again. The new run finds the page as a page to edit, and the verdict and the
+  notes in its `reviews/` folder;
+- closed from the chat without a verdict, it counts as not passed but names no
+  column: the column's workflow runs again.
+
+The task's sidebar shows the route under **Waiting for review**; the review screen
+says what each verdict will do. A person can remove the gate from the task (the ×
+on its row): the task then goes on as the other gates decide, or its column's
+workflow runs again. The whole set of rules, for a task with several gates, is in
+[Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next).
+
+### Notifications and reopening
+
+The [Inbox](/docs/notifications) tells people about reviews. A review an automatic
+step opened asks the task's assignee (or its team) and the person whose run it is,
+even from a muted project, and turns grey with the verdict once the review closes.
+Feedback on any review reaches the person whose session or run opened it,
+visitors' feedback included; repeats collapse into one item.
+
+**Open again** on a closed review's screen opens a new review of the latest
+version, with the same note and route; for an automatic step's review it puts a
+new gate on the task. One an interactive session opened reopens only while that
+session runs or can be restored; once it has ended, the next review comes from a
+new session.
+
+---
+
+## Examples
+
+Each example names the tools to attach and gives step instructions you can paste
+into the step and adapt. A step that turns a chat on, or is a page agent's setup,
+must run Claude Code.
+
+### Example 1: publish a report and finish
+
+**A new page each time.** Attach `page_create` and the board tools the step reads
+with.
+
+```markdown
+Write the delivery report for this week as a page.
+
+1. Read the board with `board_list_tasks`: what reached Done in the last 7 days,
+   what is blocked and why, what has waited more than 14 days.
+2. Build the report in `/workspace/report/`: an `index.html` with its CSS beside it.
+   Nothing may load from the network. Give each section and each table row a
+   `data-flow-id`.
+3. Publish it with `page_create`: title "Delivery report, week of <date>",
+   folder `/workspace/report`, brief "Weekly delivery report for the team leads".
+4. If the run has a board task, comment on it with the page's address
+   (`board_add_comment`). Never write a password anywhere: a person shares it.
+5. Call `finish_session`.
+```
+
+Then the project's owner or a company admin opens the page, presses **Copy link
+with password**, and sends the link.
+
+**The same page each time** (a dashboard). Make the page once, from a first run or
+with **New page**. Add it to the workflow's **Pages to edit**, start the workflow
+from a schedule, and attach the board tools; `page_publish` comes with the page to
+edit.
+
+```markdown
+Refresh the delivery dashboard.
+
+1. Your context lists one page you can edit. Its current version is in
+   `/workspace/pages/<id>/content/`.
+2. Read the board with `board_list_tasks` and work out this week's figures.
+3. Change the figures and charts in `content/index.html`. Keep every
+   `data-flow-id` the page already has.
+4. Publish it with `page_publish`. If nothing changed, no new version is made.
+5. Call `finish_session`.
+```
+
+The page's address and password stay the same, so a link sent once keeps working.
+
+### Example 2: publish and ask for a review
+
+A **Write spec** workflow, bound to the board's **Spec** column in **Auto** mode.
+Attach `page_create`, `request_review`, `board_get_task` and `board_get_comments`.
+The step must run automatically: in an interactive session the review gets no gate
+and the route is ignored.
+
+```markdown
+Write the specification for this task as a page and ask for a review.
+
+1. Read the task with `board_get_task` and its comments with `board_get_comments`.
+2. If `/workspace/pages/` holds a page this task made, this is a new round: read its
+   `content/` and every file in its `reviews/`. Change what reviewers marked Change or
+   Remove, answer what they marked Questions in the spec itself, keep what they marked
+   Keep, and publish with `page_publish`.
+3. Otherwise write the spec in `/workspace/spec/` (`index.html`, no network; a
+   `data-flow-id` on every section) and publish it with `page_create`,
+   title "Spec: <task title>".
+4. Open a review with `request_review`: note "Check the scope, the API and the edge
+   cases", on_pass "Design".
+5. Call `finish_session`. Do not wait for the review.
+```
+
+The card shows **Review**, and the Inbox asks the task's assignee to review the
+page. **Looks good** from a member moves the task to **Design**,
+whose workflow starts. **Needs changes** names no column, so the **Spec** workflow
+runs again, finds the feedback (step 2), publishes the next version and opens a new
+review. `on_fail: "Spec"` would do the same, since the task is already there.
+
+### Example 3: turn the chat on from the step
+
+Mockups the requester refines by talking to the page. Attach `page_create`,
+`page_chat_enable`, `board_get_task` and `board_add_comment`. The page agent takes
+this same step as its setup, so the instructions cover both roles.
+
+```markdown
+Draw the options for the screen this task describes, and open the page for a
+conversation.
+
+1. Read the task with `board_get_task`.
+2. Draw two or three options side by side in `/workspace/options/index.html`, each in
+   its own `<section data-flow-id="option-a">` with a heading, its trade-offs, and a
+   button: `<button type="button" onclick="flow.choose('Option A: tabs')">Choose A</button>`.
+3. Publish it with `page_create`, title "Options: <task title>".
+4. Turn the chat on with `page_chat_enable` for that page.
+5. Comment on the task with the page's address, then call `finish_session`.
+
+## As the page's agent
+
+When your context says you are the agent of a page, steps 1 to 5 are done: never call
+`page_create`. Answer visitors in the chat. Redraw the options only when someone
+asks, keeping each option's `data-flow-id`, and say what changed. When someone
+chooses an option, confirm it in the chat and comment on the task with
+`board_add_comment`: "Chosen: <option>, by <name>".
+```
+
+The run's owner gets an email that the chat is on, and the task's activity records
+it. The page agent runs as the run's owner.
+
+### Example 4: a page agent that serves an app
+
+A live preview of a web app, for people who do not run it themselves. The page has
+no canvas; its agent serves the app's dev server on port 7700.
+
+1. Make a workflow that holds page agents' setups, for example **Page agents**, with
+   a step **Live preview**. Give it no trigger: the step never runs on its own. Attach
+   the repository, pin the step to Claude Code, and write:
+
+   ```markdown
+   You serve a live preview of the web app in the attached repository.
+
+   When your session starts, new or woken:
+   1. In the repository, run `npm ci` if `node_modules` is missing.
+   2. Start the dev server in the background, on all interfaces, port 7700:
+      `nohup npm run dev -- --host 0.0.0.0 --port 7700 > /tmp/app.log 2>&1 &`
+   3. Wait until `curl -sf http://127.0.0.1:7700/` answers, then call `page_reply`
+      with `app: true` and no text.
+
+   When a message asks for a change, make it in the repository and say in the chat
+   what you changed; the dev server reloads by itself. If you had to restart the
+   server, pass `reload_app: true` with your reply. Never commit or push.
+   ```
+
+2. **Pages** → **New page**: title "Checkout preview", a brief, **Setup step**
+   **Live preview**, **Turn chat on**, **Create page**.
+3. On the page's screen, press **Start**. The agent starts, serves the app and
+   opens the **App** tab.
+
+The App tab shows the app to everyone with the password, and anyone with the
+password can ask the agent for changes in the chat. On Kubernetes the App tab needs
+the operator's setup ([Turning pages on](#turning-pages-on)).
+
+### Example 5: a canvas reviewers can point at
+
+A tech design with a table and a Mermaid diagram. Copy `mermaid.min.js` into the
+folder (from the `mermaid` npm package's `dist/`): the canvas loads nothing from
+the network.
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkout redesign</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <section data-flow-id="summary">
+      <h1>Checkout redesign</h1>
+      <p>One page instead of three; guest checkout by default.</p>
+    </section>
+
+    <section data-flow-id="scope">
+      <h2>Scope</h2>
+      <table>
+        <tr data-flow-id="scope-guest"><td>Guest checkout</td><td>In</td></tr>
+        <tr data-flow-id="scope-wallets"><td>Wallet payments</td><td>Later</td></tr>
+      </table>
+    </section>
+
+    <h2>Flow</h2>
+    <figure>
+      <pre class="mermaid">
+flowchart LR
+  cart[Cart] --> details[Details] --> pay[Payment] --> done[Confirmation]
+  pay -- declined --> details
+      </pre>
+      <figcaption>A declined payment returns to the details step.</figcaption>
+    </figure>
+  </main>
+  <script src="./mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true });</script>
+</body>
+</html>
+```
+
+A note on the row comes back with `data-flow-id=scope-wallets`; a note on the
+**Payment** node comes back with the id Mermaid gave the node's group, which
+contains `pay` (for example `flowchart-pay-2`). The figure carries no
+`data-flow-id`, so that the node, not the whole diagram, is what a note points at.
+In a hand-drawn SVG, put the id on the node's group: `<g data-flow-id="pay">`.
+
+A review's feedback, as the next run reads it in `reviews/`:
+
+```markdown
+## Sam Lee (member): needs changes
+
+### Change
+- data-flow-id=scope-wallets — quote: "Wallet payments"
+  We need these in the first release.
+
+### Questions
+- diagram node flowchart-pay-2 — quote: "Payment"
+  What happens after three declines?
+```
+
+### Example 6: controls that talk to the agent
+
+On a page with the chat on, the canvas toolkit turns the page's own controls into
+chat messages:
+
+```html
+<section data-flow-id="option-a">
+  <h2>A: tabs across the top</h2>
+  <p>Fastest to scan; crowded past six sections.</p>
+  <button type="button" onclick="flow.choose('Option A: tabs across the top')">Choose A</button>
+</section>
+
+<label>Density
+  <input type="range" min="1" max="3" value="2" onchange="flow.set('density', this.value)">
+</label>
+
+<button type="button" onclick="flow.send('Show the same screen in dark mode')">
+  Dark mode
+</button>
+```
+
+A click on **Choose A** writes "Option A: tabs across the top" into the chat as the
+visitor's message, marked as sent from the canvas, and the page agent answers it.
+The slider uses `onchange`, so releasing it sends one message, not one per step.
+
+### Example 7: a review loop on a board
+
+A board with **Backlog**, **Spec**, **Design**, **Implementation**, **Code
+Review** and **Done**, where **Spec** and **Design** are bound in **Auto** mode:
+
+| Column | Its step ends with | Looks good | Needs changes |
+| --- | --- | --- | --- |
+| **Spec** | the spec page, `request_review` with `on_pass: "Design"` ([example 2](#example-2-publish-and-ask-for-a-review)) | moves to **Design** | **Spec** runs again with the feedback |
+| **Design** | the options page of [example 3](#example-3-turn-the-chat-on-from-the-step), then `request_review` with `on_pass: "Implementation"`; on a new round it revises its page, as the spec step does | moves to **Implementation** | **Design** runs again with the feedback |
+
+What happens to a card:
+
+1. Card #42 enters **Spec**. The step publishes "Spec: Guest checkout", opens a
+   review and finishes. The card shows **Review**; its assignee gets an Inbox item.
+2. The assignee opens the review from the Inbox, selects "Wallet payments" on the
+   canvas, marks it **Change this**: "Needed in the first release", picks **Needs
+   changes** and submits.
+3. The review closes and its gate fails. No `on_fail` column, so **Spec** runs
+   again. The new run reads the note in `reviews/`, publishes version 2 and opens a
+   new review.
+4. The assignee checks version 2 and submits **Looks good**. The card moves to
+   **Design**, and the **Design** workflow starts. It reads the spec page (a page
+   its task made) and draws the options.
+5. The requester talks to the Design page's agent, chooses an option, and writes in
+   the chat that the review is done, approved. The agent closes the review; the card
+   moves to **Implementation**.
+
+How several gates on one task decide, and a board that also routes on CI, are in
+[Triggers and Gates](/docs/triggers-and-gates#where-the-task-goes-next).
+
+---
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| A version | 20 MB and 500 files, with `index.html` at its top; regular files only (no symbolic links); `.git` folders are left out |
+| The canvas | No network: no fetch or WebSocket, no frames, no form submissions |
+| A chat message | 8 KB, comments sent with it included |
+| Comments sent with one message | 50 |
+| A page agent's reply | 32 KB |
+| Visitors' messages waiting for the agent | 50; past that the page refuses new ones until the agent catches up |
+| Open reviews | One per page, and only on a page with a published version |
+| One review submission | 200 notes, 64 KB |
+| Submissions to one review | 500 |
+| Title / brief / review note | 200 / 4,000 / 4,000 characters |
+| A password you set | 12 characters at least; Flow's own are 24 |
+| Wrong passwords | 10 from one address, or 100 in all, within 15 minutes; then the page refuses every unlock from that address, or from everyone, until the 15 minutes end |
+| Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address on each of the page's hosts (300 by default) |
+| Chat | Claude Code steps only |
+| **Suspend after** | 15 to 1,380 minutes; empty means 23 hours |
+| Lifetime | 30 days from creation or the last **Renew** (`PAGES_EXPIRY_DAYS`) |
+
+## Expiry and retention
+
+- A page expires 30 days after it was made (the operator's `PAGES_EXPIRY_DAYS`)
+  unless someone renews it. An expired page is not served and its agent stops;
+  nothing is deleted, and **Renew** serves it again for another 30 days.
+- **Disable** stops serving a page at once and stops its agent. A disabled page,
+  with its versions and transcript, is deleted 30 days after it was disabled.
+- After **Reset conversation**, the archived transcript's messages are deleted once
+  they are 30 days old.
+- Every version is kept while the page exists.
+- A platform admin can take a page down; it is then not served.
 
 ## Activity
 
 A task's activity records each review opened, each review submitted and who
-closed it, a chat turned on by a step, and, for a step that needs a person, who
-completed it.
+closed it, a chat turned on by a step, a move made by a gate, and, for a step that
+needs a person, who completed it.

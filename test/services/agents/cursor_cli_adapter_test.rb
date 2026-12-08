@@ -2,9 +2,12 @@
 
 require "test_helper"
 require "shellwords"
+require "open3"
 
 module Agents
   class CursorCliAdapterTest < ActiveSupport::TestCase
+    include ActiveJob::TestHelper
+
     setup do
       @adapter = CursorCliAdapter.new
     end
@@ -154,45 +157,18 @@ module Agents
       assert_equal "0", @adapter.default_env_vars(session, callbacks: hosted_callbacks)["CURSOR_CLI_DPOP_LOGIN"]
     end
 
-    test "build_rpc_windows pairs http2 Run request and response by x-request-id" do
-      log = [
-        { ts: "2026-05-21T19:32:30.461Z", direction: "request", path: "/agent.v1.AgentService/Run",
-          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" },
-        { ts: "2026-05-21T19:32:31.000Z", direction: "response", path: "/agent.v1.AgentService/Run",
-          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" }
-      ].map(&:to_json).join("\n")
-
-      windows = @adapter.send(:build_rpc_windows, log)
-
-      assert_equal 1, windows.size
-      assert_equal "req-1", windows.first[:request_id]
-      assert windows.first[:response_ms].present?
+    # A subagent writes its chat beside its parent's, after it, without a meta.json — the
+    # layout CLI 2026.12.02 leaves in ~/.cursor/chats.
+    test "conversation_id_command names the newest chat the session talks in, never a subagent's" do
+      in_cursor_home(chats: { "older" => 100, "newer" => 200 }, subagents: { "subagent" => 300 }) do |home|
+        assert_equal "newer", run_in(home, @adapter.conversation_id_command)
+      end
     end
 
-    test "build_rpc_windows pairs mitm RunSSE when response omits x-request-id" do
-      log = [
-        { ts: "2026-05-21T19:43:56.338089Z", direction: "request", path: "/agent.v1.AgentService/RunSSE",
-          headers: { "x-request-id" => "req-sse-1" } },
-        { ts: "2026-05-21T19:43:57.033Z", direction: "response", status_code: 200,
-          path: "/agent.v1.AgentService/RunSSE", _source: "node-http-logger" },
-        { ts: "2026-05-21T19:44:02.435065Z", direction: "response", status_code: 200,
-          path: "/agent.v1.AgentService/RunSSE", headers: {} }
-      ].map(&:to_json).join("\n")
-
-      windows = @adapter.send(:build_rpc_windows, log)
-
-      assert_equal 1, windows.size
-      assert_equal "req-sse-1", windows.first[:request_id]
-      assert_equal @adapter.send(:parse_iso_to_epoch_ms, "2026-05-21T19:43:57.033Z"), windows.first[:response_ms]
-    end
-
-    test "build_rpc_windows ignores http2 requests without a matching response" do
-      log = [
-        { ts: "2026-05-21T19:32:30.461Z", direction: "request", path: "/agent.v1.AgentService/Run",
-          headers: { "x-request-id" => "orphan" }, _source: "http2-logger" }
-      ].map(&:to_json).join("\n")
-
-      assert_empty @adapter.send(:build_rpc_windows, log)
+    test "conversation_ids_command lists every chat in the container, subagents' included" do
+      in_cursor_home(chats: { "older" => 100, "newer" => 200 }, subagents: { "subagent" => 300 }) do |home|
+        assert_equal %w[newer older subagent], run_in(home, @adapter.conversation_ids_command).split.sort
+      end
     end
 
     # =========================================================================
@@ -347,94 +323,97 @@ module Agents
     end
 
     # =========================================================================
-    # collect_usage — MITM RPC windows correlated with Dashboard API events
+    # collect_usage — the events Cursor billed for the session's chats
     # =========================================================================
 
-    test "collect_usage correlates API events to RPC windows and persists a UsageStatistic" do
-      user = create(:user, company: create(:company))
-      session = create(:terminal_session, :collected, agent_type: "cursor_cli", user: user)
-      create(:agent_credential, :cursor_cli, user: user, config_data: { "accessToken" => "session-token" })
+    test "collect_usage persists the events of the session's chats as a UsageStatistic" do
+      session = cursor_session(conversation_ids: %w[parent subagent])
+      stub_cursor_events(
+        usage_event("e1", session, conversation: "parent", model: "claude-4-sonnet",
+                    tokens: { "inputTokens" => 1000, "outputTokens" => 200, "cacheReadTokens" => 800,
+                              "cacheWriteTokens" => 50, "totalCents" => 3.5 }),
+        usage_event("e2", session, conversation: "subagent", model: "gpt-5",
+                    tokens: { "inputTokens" => 500, "outputTokens" => 100, "totalCents" => 1.5 }),
+        usage_event("e3", session, conversation: "a-neighbour", model: "gpt-5",
+                    tokens: { "inputTokens" => 999, "totalCents" => 9.9 })
+      )
 
-      response_iso = "2026-05-21T19:32:31.000Z"
-      response_ms = @adapter.send(:parse_iso_to_epoch_ms, response_iso)
-      mitm_log = [
-        { ts: "2026-05-21T19:32:30.461Z", direction: "request", path: "/agent.v1.AgentService/Run",
-          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" },
-        { ts: response_iso, direction: "response", path: "/agent.v1.AgentService/Run",
-          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" }
-      ].map(&:to_json).join("\n")
-
-      api_events = [
-        {
-          "timestamp" => (response_ms + 100).to_s,
-          "model" => "claude-4-sonnet",
-          "tokenUsage" => { "inputTokens" => 1000, "outputTokens" => 200,
-                            "cacheReadTokens" => 800, "cacheWriteTokens" => 50, "totalCents" => 3.5 }
-        },
-        {
-          "timestamp" => (response_ms + 200).to_s,
-          "model" => "gpt-5",
-          "tokenUsage" => { "inputTokens" => 500, "outputTokens" => 100, "totalCents" => 1.5 }
-        }
-      ]
-      stub_request(:post, "https://api2.cursor.sh/aiserver.v1.DashboardService/GetFilteredUsageEvents")
-        .to_return(status: 200,
-                   body: { "usageEventsDisplay" => api_events }.to_json,
-                   headers: { "Content-Type" => "application/json" })
-
-      @adapter.collect_usage(session, { "logs/http.log" => mitm_log })
+      @adapter.collect_usage(session, {})
 
       stat = session.reload.usage_statistic
-      assert stat, "UsageStatistic should be persisted"
       assert_equal 1500, stat.input_tokens
       assert_equal 300, stat.output_tokens
       assert_equal 800, stat.cache_read_tokens
       assert_equal 50, stat.cache_write_tokens
       assert_equal BigDecimal("5.0"), stat.total_cents_precise
-      assert_equal 5, stat.cost_cents
-      assert_equal %w[claude-4-sonnet gpt-5].sort, stat.models.sort
-      assert_equal 2, stat.events_count
-      assert_equal 2, stat.events_data.size
+      assert_equal %w[claude-4-sonnet gpt-5], stat.models.sort
+      assert_equal %w[e1 e2], stat.events_data.map { |e| e["usageEventId"] }.sort
       assert_equal "cursor_api", stat.source
-
-      # Raw API result is stashed in session metadata for debugging.
-      api_result = session.metadata["usage_api_result"]
-      assert_equal 2, api_result["total_fetched"]
-      assert_equal 2, api_result["events"].size
+      assert_equal({ "matched_by" => "conversation", "total_fetched" => 3, "matched" => 2 },
+                   session.metadata["usage_api_result"].slice("matched_by", "total_fetched", "matched"))
     end
 
-    test "collect_usage drops API events that fall outside every RPC window" do
-      user = create(:user, company: create(:company))
-      session = create(:terminal_session, :collected, agent_type: "cursor_cli", user: user)
-      create(:agent_credential, :cursor_cli, user: user, config_data: { "accessToken" => "session-token" })
+    test "collect_usage brings the totals of a session that already ended up to date" do
+      session = cursor_session(conversation_ids: %w[parent])
+      stub_cursor_events(usage_event("e1", session, conversation: "parent", charged: 4.2))
 
-      response_iso = "2026-05-21T19:32:31.000Z"
-      response_ms = @adapter.send(:parse_iso_to_epoch_ms, response_iso)
-      mitm_log = [
-        { ts: "2026-05-21T19:32:30.461Z", direction: "request", path: "/agent.v1.AgentService/Run",
-          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" },
-        { ts: response_iso, direction: "response", path: "/agent.v1.AgentService/Run",
-          headers: { "x-request-id" => "req-1" }, _source: "http2-logger" }
-      ].map(&:to_json).join("\n")
+      @adapter.collect_usage(session, {})
 
-      api_events = [
-        { "timestamp" => (response_ms + 100).to_s, "model" => "in-window",
-          "tokenUsage" => { "inputTokens" => 10, "totalCents" => 0.1 } },
-        # 5s after the response — well past the 1s matching window, so it is ignored.
-        { "timestamp" => (response_ms + 5_000).to_s, "model" => "out-of-window",
-          "tokenUsage" => { "inputTokens" => 999, "totalCents" => 9.9 } }
-      ]
-      stub_request(:post, "https://api2.cursor.sh/aiserver.v1.DashboardService/GetFilteredUsageEvents")
-        .to_return(status: 200,
-                   body: { "usageEventsDisplay" => api_events }.to_json,
-                   headers: { "Content-Type" => "application/json" })
+      assert_equal 5, session.reload.cost_cents
+    end
 
-      @adapter.collect_usage(session, { "logs/http.log" => mitm_log })
+    test "collect_usage reads again a little later when Cursor has billed nothing yet" do
+      session = cursor_session(conversation_ids: %w[parent])
+      stub_cursor_events
 
-      stat = session.reload.usage_statistic
-      assert_equal 1, stat.events_count
-      assert_equal 10, stat.input_tokens
-      assert_equal [ "in-window" ], stat.models
+      assert_enqueued_with(job: Cursor::CollectSessionUsageJob, args: [ session.id ]) do
+        @adapter.collect_usage(session, {})
+      end
+      assert_nil session.reload.usage_statistic
+
+      assert_no_enqueued_jobs(only: Cursor::CollectSessionUsageJob) do
+        @adapter.collect_usage(session, {}, retry_if_missing: false)
+      end
+    end
+
+    test "collect_usage prices an event at what Cursor charged, its token rate included" do
+      stat = collect_usage_of(
+        { "model" => "claude-sonnet (Auto Balanced)", "isTokenBasedCall" => true,
+          "tokenUsage" => { "inputTokens" => 30, "outputTokens" => 900, "cacheReadTokens" => 70_000,
+                            "cacheWriteTokens" => 6_000, "totalCents" => 12.5 },
+          "cursorTokenFee" => 3.25, "chargedCents" => 15.75 }
+      )
+
+      assert_equal BigDecimal("15.75"), stat.total_cents_precise
+      assert_equal 16, stat.cost_cents
+      assert_equal 70_000, stat.cache_read_tokens
+    end
+
+    test "collect_usage prices an event Cursor reported no charge for at its token price" do
+      stat = collect_usage_of({ "model" => "gpt-5", "tokenUsage" => { "inputTokens" => 500, "totalCents" => 4.4 } })
+
+      assert_equal BigDecimal("4.4"), stat.total_cents_precise
+      assert_equal 5, stat.cost_cents
+    end
+
+    test "collect_usage prices an Auto event at its charge when that is below its token price" do
+      stat = collect_usage_of(
+        { "model" => "default", "tokenUsage" => { "inputTokens" => 500, "totalCents" => 9.0 }, "chargedCents" => 6.0 }
+      )
+
+      assert_equal BigDecimal("6.0"), stat.total_cents_precise
+      assert_equal 6, stat.cost_cents
+    end
+
+    test "collect_usage adds nothing for an event that is not token-based" do
+      stat = collect_usage_of(
+        { "model" => "gpt-5", "tokenUsage" => { "inputTokens" => 500, "totalCents" => 1.5 }, "chargedCents" => 1.5 },
+        { "model" => "gpt-5", "isTokenBasedCall" => false, "chargedCents" => 0 }
+      )
+
+      assert_equal BigDecimal("1.5"), stat.total_cents_precise
+      assert_equal 2, stat.cost_cents
+      assert_equal 2, stat.events_count
     end
 
     # =========================================================================
@@ -657,6 +636,62 @@ module Agents
     end
 
     private
+
+    def collect_usage_of(*events)
+      session = cursor_session(conversation_ids: %w[chat])
+      stub_cursor_events(*events.each_with_index.map do |e, i|
+        e.merge("usageEventId" => "e#{i}", "conversationId" => "chat", "owningUser" => "500",
+                "timestamp" => ((session.started_at + 1.minute + i).to_f * 1000).to_i.to_s)
+      end)
+
+      @adapter.collect_usage(session, {})
+      session.reload.usage_statistic
+    end
+
+    def cursor_session(conversation_ids:)
+      user = create(:user, company: create(:company))
+      create(:agent_credential, :cursor_cli, user: user, config_data: { "accessToken" => "session-token" })
+      create(:terminal_session, :collected, agent_type: "cursor_cli", user: user,
+                                            metadata: { "conversation_ids" => conversation_ids })
+    end
+
+    def stub_cursor_events(*events)
+      stub_request(:post, "#{Cursor::Api::DASHBOARD_SERVICE_URL}/GetMe")
+        .to_return(status: 200, body: { userId: 500 }.to_json)
+      stub_request(:post, "#{Cursor::Api::DASHBOARD_SERVICE_URL}/GetFilteredUsageEvents")
+        .to_return(status: 200, body: { usageEventsDisplay: events, totalUsageEventsCount: events.size }.to_json)
+    end
+
+    def usage_event(id, session, conversation:, model: "composer-2.5", charged: nil, tokens: { "totalCents" => 1.0 })
+      { "usageEventId" => id, "conversationId" => conversation, "owningUser" => "500", "model" => model,
+        "timestamp" => ((session.started_at + 1.minute).to_f * 1000).to_i.to_s, "tokenUsage" => tokens,
+        "chargedCents" => charged }.compact
+    end
+
+    # Chat directories as ~/.cursor/chats/<workspace hash>/<id>/ with the given mtimes; a
+    # main chat has a meta.json, a subagent's has none.
+    def in_cursor_home(chats:, subagents:)
+      Dir.mktmpdir do |home|
+        workspace = File.join(home, ".cursor/chats/0123abcd")
+        chats.merge(subagents).each do |id, mtime|
+          dir = File.join(workspace, id)
+          FileUtils.mkdir_p(dir)
+          if chats.key?(id)
+            File.write(File.join(dir, "meta.json"), "{}")
+            File.utime(mtime, mtime, File.join(dir, "meta.json"))
+          end
+          File.write(File.join(dir, "store.db"), "")
+          File.utime(mtime, mtime, dir)
+        end
+        yield home
+      end
+    end
+
+    def run_in(home, command)
+      output, status = Open3.capture2("sh", "-c", "cd #{Shellwords.shellescape(home)} && #{command}")
+      assert status.success?, "#{command} failed"
+      output.strip
+    end
 
     # Minimal unsigned JWT carrying an `exp` claim (seconds).
     def jwt_with_exp(exp_seconds)

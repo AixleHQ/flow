@@ -40,11 +40,7 @@ module Pages
       assert_not Availability.enabled_for?(@page.project)
     end
 
-    test "availability needs the company's switch and then the project's" do
-      company = @page.project.company
-
-      assert_match(/off for this company/, Availability.refusal(@page.project))
-      company.update!(interactive_pages_enabled: true)
+    test "availability needs the project's switch" do
       assert_match(/off for this project/, Availability.refusal(@page.project))
       @page.project.update!(interactive_pages_enabled: true)
       assert_nil Availability.refusal(@page.project)

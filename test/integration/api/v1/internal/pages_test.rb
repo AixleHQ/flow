@@ -8,7 +8,7 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
   setup do
-    company = create(:company, interactive_pages_enabled: true)
+    company = create(:company)
     @owner = create(:user, company: company)
     @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
     @step = create(:step, workflow: create(:workflow, scope: @project))

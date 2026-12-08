@@ -49,8 +49,12 @@ moves and gates, and its tracker uploads, are recorded under their name.
 
 ## Gates
 
-A **gate** is a check a card waits on before work moves on — usually CI. The
-card shows a compact chip:
+A **gate** is a check a card waits on before work moves on. Most gates wait for
+CI. A review gate waits for a member's verdict on a [page](/docs/pages).
+
+The card shows its newest CI gate as a badge (**CI pending**, **CI passed**,
+**CI failed** or **CI stale**) and a waiting review as **Review**. In the
+task's sidebar, each CI gate under **CI Gates** has a compact chip:
 
 | Chip | Meaning |
 | --- | --- |
@@ -62,6 +66,10 @@ card shows a compact chip:
 **failed** and **stale** need different reactions, which is why they do not
 share a colour. A failure means the work is wrong; a stale gate means you do
 not know yet, and should look at why CI went quiet.
+
+A gate can also name the column its task goes to when it passes or fails
+(`on_pass` and `on_fail`). Without one, the column's workflow runs again. See
+[Where the task goes next](/docs/triggers-and-gates#where-the-task-goes-next).
 
 A collapsed column keeps this visible: a card that is gated shows as waiting
 rather than as its running run, so a blocked card cannot hide behind a busy

@@ -44,6 +44,20 @@ class Web::Company::Projects::TemplateInstallsControllerTest < ActionDispatch::I
     assert_match(/auto-run/, flash[:alert])
   end
 
+  test "turning pages on from the checklist switches the project's pages on" do
+    Pages::Urls.stubs(:enabled?).returns(true)
+    item = @install.setup_items.create!(kind: "pages", ref: "pages", position: 99)
+
+    get company_project_template_install_path(@project, @install)
+    assert_inertia_props { |props| props[:items].pluck(:label).include?("Turn on interactive pages for this project") }
+
+    patch company_project_template_install_setup_item_path(@project, @install, item), params: { operation: "enable_pages" }
+
+    assert_redirected_to company_project_template_install_path(@project, @install)
+    assert @project.reload.interactive_pages_enabled?
+    assert_equal "done", item.reload.status
+  end
+
   test "a viewer can read the checklist but not act on it" do
     viewer = create(:user, :viewer, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     @project.add_collaborator(viewer)

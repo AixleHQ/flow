@@ -50,8 +50,8 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
     assert_match(%r{\A/surprise: .*disallowed additional property}, errors.first)
   end
 
-  test "a template may require only an integration a user can connect, or a tracker" do
-    [ *Integration::CONNECTABLE_PROVIDERS, Trackers::CAPABILITY ].each do |provider|
+  test "a template may require only an integration a user can connect, a tracker or pull requests" do
+    [ *Integration::CONNECTABLE_PROVIDERS, Trackers::CAPABILITY, PullRequests::CAPABILITY ].each do |provider|
       errors = errors_for do |d|
         d["requires"]["integrations"] = [ provider ]
         d["tools"].first["requires_integration"] = provider
@@ -65,6 +65,29 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
     end
     assert_match(%r{/requires/integrations/0}, errors.join)
     assert_match(%r{/tools/0/requires_integration}, errors.join)
+  end
+
+  test "a step lists only the platform tools it can attach; a name this installation lacks is the planner's" do
+    errors = errors_for do |d|
+      d["tools"] += [ { "key" => "publish", "platform" => "page_publish" },
+                      { "key" => "log", "platform" => "get_session_log" },
+                      { "key" => "review", "platform" => "request_review" },
+                      { "key" => "newer", "platform" => "a_tool_of_a_newer_flow" } ]
+    end
+
+    assert_equal [ "tool publish: page_publish is not a tool a step can list — sessions get it on their own",
+                   "tool log: get_session_log is not a tool a step can list" ], errors
+  end
+
+  test "a gate route names a column of the template's board, exactly" do
+    errors = errors_for do |d|
+      step = d["workflows"].first["steps"].first
+      step["instructions"] += ' Then request_review(on_pass: "Code Review", on_fail: "Tech design").'
+      step["sub_steps"].first["instructions"] = "If tests fail, board_create_gate with on_fail: `Backlog`."
+    end
+
+    assert_equal [ 'workflow delivery step design: on_fail names column "Tech design", which is not on the ' \
+                   "template's board" ], errors
   end
 
   test "a docker image without a digest is refused" do

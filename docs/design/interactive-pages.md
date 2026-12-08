@@ -207,7 +207,8 @@ cheaper ones ship first.
     turns each one on by hand.
 12. **Everything is off unless configured.** No pages domain configured → only
     static shares exist, exactly as today. Company and project settings gate each
-    kind; the defaults are off.
+    kind; the defaults are off. Updated 2026-12-07: the company setting is dropped,
+    and the project's setting alone gates pages (§15).
 13. **Pages are served by `pages`, a service and image of its own** (Go, like
     `runner-relay`), never by the app (§6.2). The same image runs on our cluster,
     on a self-hosted install and in local development.
@@ -459,7 +460,8 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   what it loads) as version 1 of a new page (as built, `folder` is optional: §15). The page then is the session's edit
   input at `/workspace/pages/<id>/content/`, and `page_publish` sends later
   versions. It needs the pages domain, the company setting "Interactive pages"
-  and the project setting of the same name, all off by default.
+  and the project setting of the same name, all off by default (as built, the
+  project setting alone: §15).
 - `share_asset` stays as it is, for static shares.
 - A session with both `page_create` and `request_review` can open a review on
   the page it made (§6.9).
@@ -1310,6 +1312,11 @@ the sections above:
   longer starts the agent only to move the card. A review closed without a
   verdict names no outcome and runs the column again. A gate set by a draft's
   test run moves the card without starting a workflow.
+- **One switch, the project's** (decision 12, amended 2026-12-07). The company's
+  "Interactive pages" setting is gone (`companies.interactive_pages_enabled`
+  dropped); `Pages::Availability` asks only for the pages domain and the
+  project's **Allow pages in this project**, which anyone who may change the
+  project's settings turns on.
 - **The page agent and the run's task** (§6.5). A page agent whose page belongs
   to a task starts with the task in its context, as a workflow step does: board,
   number, title, column, priority, tags, assignee and the description (whole up
@@ -1415,8 +1422,11 @@ the sections above:
   (`message: n`); the review records its author as the closer (`closed_by`, or
   `closed_by_name` for a visitor, shown unverified), and a gated review's gate
   resolves as on a member's verdict. Text in review feedback still closes nothing.
-- **A page agent's suspension** notifies nobody, by email or in the Inbox: it
-  happens whenever the page goes quiet.
+- **A page agent's suspension** notifies nobody, by email or in the Inbox: it is
+  routine. The sweep suspends the agent once the page's **Suspend after** has passed
+  since its session started or last woke (`Pages::Sweep`), and an empty setting
+  leaves it to the 23-hour limit of every interactive session. Suspending after a
+  stretch of silence is later work (§11).
 - **The canvas toolkit** writes the allowed parent origins (the shell and
   `PAGES_APP_ORIGIN`, for Flow's review screen) into `canvas.js` when serving it.
   Its script tag goes before the last `</body>` of an HTML file up to 2 MiB, read
