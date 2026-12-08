@@ -39,7 +39,6 @@ export const buildSharedUser = (overrides: Partial<CurrentUser> = {}): CurrentUs
   selectedAgents: [],
   onboardingState: 'completed',
   onboardingCompletedAt: '2026-01-01T00:00:00Z',
-  defaultAgentCredentialId: null,
   defaultAgentRuntime: null,
   configuredAgents: [],
   agentCredentials: [],
