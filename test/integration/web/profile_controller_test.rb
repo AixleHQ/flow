@@ -88,19 +88,6 @@ class Web::ProfileControllerTest < ActionDispatch::IntegrationTest
     assert_empty @user.company_memberships.find_by!(company: @company).runtime_order
   end
 
-  # A Profile page loaded before runtime order shipped (docs/design/runtime-order.md,
-  # "Rollout"). Remove with the shim in the release after it.
-  test "a default credential picked on an older page moves its runtime to the front" do
-    create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
-    cursor = create(:agent_credential, user: @user, company: @company, agent_type: "cursor_cli")
-
-    patch profile_path, params: { profile: { default_agent_credential_id: cursor.id } }
-
-    assert_equal %w[cursor_cli claude_code], @user.company_memberships.find_by!(company: @company).runtime_order
-    get profile_path
-    assert_equal cursor.id, inertia.props.dig(:profile, :defaultAgentCredentialId)
-  end
-
   # The usage panel reads Anthropic over HTTP. Deferring it is the contract that
   # keeps a slow or throttled vendor off the profile page's critical path.
   test "show defers the usage limits prop rather than blocking the render on the vendor" do

@@ -52,14 +52,6 @@ class MembershipRuntimeOrderTest < ActiveSupport::TestCase
     assert_equal %w[claude_code gemini_cli codex], @membership.reload.configured_agents
   end
 
-  test "move_runtime_to_front puts one runtime first and keeps the rest in order" do
-    @membership.runtime_order = %w[claude_code cursor_cli codex]
-
-    @membership.move_runtime_to_front("codex")
-
-    assert_equal %w[codex claude_code cursor_cli], @membership.runtime_order
-  end
-
   test "the order may name only known runtimes, each once" do
     @membership.runtime_order = %w[claude_code made_up claude_code]
 
@@ -76,17 +68,5 @@ class MembershipRuntimeOrderTest < ActiveSupport::TestCase
 
     assert_equal %w[claude_code], @membership.reload.runtime_order
     assert_equal %w[gemini_cli], other_membership.reload.runtime_order
-  end
-
-  test "a credential from ANOTHER company cannot be the default credential here" do
-    other_company = create(:company)
-    create(:company_membership, user: @user, company: other_company)
-    foreign = create(:agent_credential, user: @user, company: other_company, agent_type: "claude_code")
-
-    @membership.default_agent_credential_id = foreign.id
-
-    assert_not @membership.valid?
-    assert_includes @membership.errors[:default_agent_credential_id],
-                    "must be a credential of this member in this company"
   end
 end

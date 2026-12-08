@@ -23,7 +23,6 @@ class CompanyMembership < ApplicationRecord
   belongs_to :user
   belongs_to :company
   belongs_to :invited_by, class_name: "User", optional: true
-  belongs_to :default_agent_credential, class_name: "AgentCredential", optional: true
 
   # This member's credentials IN THIS COMPANY. Deliberately keyed on both ids —
   # the same user has a different credential per company.
@@ -152,7 +151,6 @@ class CompanyMembership < ApplicationRecord
   validates :user_id, uniqueness: { scope: :company_id, message: "already has a membership in this company" }
   validates :preferred_agent_language, inclusion: { in: AGENT_LANGUAGES }, allow_nil: true
   validate :selected_agents_valid
-  validate :default_agent_credential_matches_scope
   validate :runtime_order_valid
   validate :cannot_remove_last_admin, on: :update
   before_destroy :refuse_to_remove_last_admin, unless: -> { destroyed_by_association&.active_record == Company }
@@ -263,10 +261,6 @@ class CompanyMembership < ApplicationRecord
   # order that can start a session (docs/design/runtime-order.md).
   def default_agent_runtime
     Agents::RuntimeOrder.pick(credentials, runtime_order)&.agent_type
-  end
-
-  def move_runtime_to_front(agent_type)
-    self.runtime_order = [ agent_type, *(runtime_order - [ agent_type ]) ]
   end
 
   # A viewer is read-only, so they never run an agent and onboarding must not
@@ -522,15 +516,6 @@ class CompanyMembership < ApplicationRecord
     unknown = runtime_order - AVAILABLE_AGENTS
     errors.add(:runtime_order, "contains unknown runtimes: #{unknown.join(', ')}") if unknown.any?
     errors.add(:runtime_order, "lists a runtime twice") if runtime_order.uniq.size != runtime_order.size
-  end
-
-  # The default must be one of THIS membership's credentials — pointing at
-  # another company's credential would run that company's billed token here.
-  def default_agent_credential_matches_scope
-    return if default_agent_credential_id.blank?
-    return if credentials_scope.exists?(id: default_agent_credential_id)
-
-    errors.add(:default_agent_credential_id, "must be a credential of this member in this company")
   end
 
   def becoming_revoked?
