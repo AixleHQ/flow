@@ -21,11 +21,17 @@
       <% if @report["detached_repositories"].any? || @report["detached_trackers"].any? %>
         <li>Attach the detached repositories and trackers to integrations of <%= @report["target_company"]["name"] %>.</li>
       <% end %>
+      <% if (@report["detached_integrations"] || []).any? { |integration| !integration["switched_to"] } %>
+        <li>Attach integrations of <%= @report["target_company"]["name"] %> to the workflows and steps listed under "Integrations detached from workflows".</li>
+      <% end %>
       <% if @report["deactivated_integrations"].any? %>
         <li>Connect the disconnected integrations again in the project's settings.</li>
       <% end %>
       <% if @report["chat_triggers"].any? %>
         <li>Connect the chat workspace and its channels in <%= @report["target_company"]["name"] %>, then choose a channel for each chat trigger and switch it on.</li>
+      <% end %>
+      <% if (@report["emptied_teams"] || []).any? %>
+        <li>Add members to the teams listed under "Teams left with no one": what runs as them fails until then.</li>
       <% end %>
       <% if @report["without_agent_credentials"].any? %>
         <li>Ask the people listed under "Agent sign-in needed" to sign in to their agents in <%= @report["target_company"]["name"] %>.</li>
@@ -54,6 +60,18 @@
       <ul>
         <% @report["dropped_members"].each do |user| %>
           <li><%= user["email"] %></li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if (@report["emptied_teams"] || []).any? %>
+    <section class="move-section move-section--warning">
+      <h2>Teams left with no one</h2>
+      <p class="move-muted">Everyone in these teams was taken off the project.</p>
+      <ul>
+        <% @report["emptied_teams"].each do |team| %>
+          <li><%= team["name"] %> — <%= pluralize(team["triggers"], "trigger") %>, <%= pluralize(team["tasks"], "assigned task") %></li>
         <% end %>
       </ul>
     </section>

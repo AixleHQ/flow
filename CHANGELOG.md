@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-09
+
 ### Added
 - **Partner agencies**: where we host, a partner agency can bring workspaces and work inside them. Its people open the agency console at `/agency/<slug>` from the agency's square at the top of the workspace rail, or from the user menu, and it keeps the app's sidebar, with its own **Needs attention** over its clients: a dashboard of its clients like the admin one, its clients with the proposals and requests it sent, its staff and its own templates. Each of its people connects their agency agent logins once, on their profile inside any client, and they serve every client. An agency admin proposes a new workspace, which the client's admin creates from the emailed link, or asks an existing workspace's admins to accept the agency; gives each person a list of clients or all of them, and one role in them (Viewer, Employee or Admin). Those people are in each client at once, with no invitation and no onboarding, and out of it when they leave the agency or the client is released. They run agents on logins connected once for the agency, and never reach a client's billing, workers, sign-in settings or its own people.
 - **Partner agencies**: a client's admins see the agency that works in their workspace on **Settings → Partner**: since when, its people here and their role, the triggers that still run as them and who of the client's people has no agent connected. They accept or decline an agency's request there. A workspace already paying us joins an agency once we approve it. The agency's people show in **Members** marked as the partner's, and only the agency or we can change them.
@@ -27,6 +29,7 @@ governance, community health — carry none.
 
 ### Changed
 - **Admin**: moving a project to another company no longer waits for its agents to finish. Confirming the move cancels every run and session still at work in the project, live agents included, and then moves it; the report names each cancelled session and whose it was. A move that is blocked says why beside **Move project**.
+- **Admin**: the project move page says what taking people off costs: each person's assigned tasks and teams, and which teams would be left with no one to run their triggers. It lists the workflows and steps that lose each integration, and a company-wide Slack or Teams that the target company has connected for the same workspace now stays attached to them through the target's integration.
 - **Reviews**: the first verdict on a review an interactive session opened closes it, whoever gives it, a visitor on the page included; notes alone leave it open. The session still gets that last feedback, told that a verdict closed the review. The review's screen says who asked and who decides ("asked by Dana · any member decides"), and the page's review panel says what a verdict does.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
@@ -2160,7 +2163,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.27.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.28.0...develop
+[1.28.0]: https://github.com/AixleHQ/flow/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/AixleHQ/flow/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/AixleHQ/flow/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/AixleHQ/flow/compare/v1.24.0...v1.25.0
