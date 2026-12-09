@@ -85,12 +85,17 @@ module Usage
 
     def snapshot
       companies = @agency ? @agency.clients.active : Company.active
-      {
+      snapshot = {
         companies: companies.count,
         members: CompanyMembership.active.where(company_id: companies.select(:id))
                                   .joins(:user).merge(User.not_deleted).distinct.count(:user_id),
         projects: Project.where(company_id: companies.select(:id)).where(state: "active").count
       }
+      return snapshot if @agency
+
+      # The Companies tile counts every active company, measured or not, so its
+      # Direct / Agencies split has to come from the same count.
+      snapshot.merge(agency_clients: companies.where(id: AgencyAttachment.live.select(:company_id)).count)
     end
 
     def tenants(company_ids)

@@ -445,6 +445,13 @@ export default function Dashboard({
         count: data.snapshot.companies,
         accounts: data.tenants,
         unbilled: unbilledAmong(Array.from(latestClass.keys())),
+        channels:
+          data.snapshot.agencyClients === undefined
+            ? undefined
+            : {
+                direct: data.snapshot.companies - data.snapshot.agencyClients,
+                agencies: data.snapshot.agencyClients,
+              },
       };
 
   const tiles = (

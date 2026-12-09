@@ -521,10 +521,15 @@ describe('Dashboard', () => {
   });
 
   it('splits the tiles between the companies that came directly and every agency’s clients, as the filters narrow them', async () => {
-    const channelled = { ...data, tenants: [data.tenants[0], { ...data.tenants[1], channel: 'Northwind Partners' }] };
+    const channelled = {
+      ...data,
+      tenants: [data.tenants[0], { ...data.tenants[1], channel: 'Northwind Partners' }],
+      snapshot: { ...data.snapshot, companies: 3, agencyClients: 2 },
+    };
     render(<Dashboard paths={paths} data={channelled} now={now} />);
 
-    expect(tile('Companies').getByText('Direct 1 · Agencies 1')).toBeInTheDocument();
+    expect(tile('Companies').getByText('3')).toBeInTheDocument();
+    expect(tile('Companies').getByText('Direct 1 · Agencies 2')).toBeInTheDocument();
     expect(tile('Average workers').getByText('Direct 2 · Agencies 3')).toBeInTheDocument();
     expect(tile('Worker hours').getByText('Direct 96 · Agencies 48')).toBeInTheDocument();
     expect(tile('Busy hours').getByText('Direct 48 · Agencies 48')).toBeInTheDocument();

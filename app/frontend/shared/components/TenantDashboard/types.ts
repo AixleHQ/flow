@@ -57,6 +57,8 @@ export interface Snapshot {
   companies: number;
   members: number;
   projects: number;
+  /** The platform's report only: how many of the active companies are an agency's clients now. */
+  agencyClients?: number;
 }
 
 /** The model cost of the sessions an agency's own people ran in one client on one UTC day of the attachment. */

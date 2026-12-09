@@ -30,7 +30,8 @@ interface Props {
    * The companies the Companies tile counts, split by the same account columns
    * as the table, and how many ran their latest hour unbilled.
    */
-  companies: { count: number; accounts: Account[]; unbilled: number };
+  /** `channels` is the split of `count` where it covers companies `accounts` lacks: those not measured yet. */
+  companies: { count: number; accounts: Account[]; unbilled: number; channels?: ByChannel<number> };
   /** Whether filters narrow the tiles; People and Projects always count every company of the report. */
   filtered: boolean;
   rows: TenantSummary[];
@@ -156,8 +157,8 @@ export default function Tiles({
         channels={
           accountsByChannel
             ? {
-                direct: formatCount(accountsByChannel.direct.length),
-                agencies: formatCount(accountsByChannel.agencies.length),
+                direct: formatCount(companies.channels?.direct ?? accountsByChannel.direct.length),
+                agencies: formatCount(companies.channels?.agencies ?? accountsByChannel.agencies.length),
               }
             : undefined
         }

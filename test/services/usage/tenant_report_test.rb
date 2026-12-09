@@ -79,11 +79,13 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
     create(:user, company: @globex)
     create(:project, company: @acme, owner: owner)
     create(:project, company: @acme, owner: owner, state: :archived)
+    create(:agency_attachment, company: @acme)
+    create(:agency_attachment, company: @globex)
     @globex.suspend!
 
     snapshot = Usage::TenantReport.new(now: @day).to_h[:snapshot]
 
-    assert_equal({ companies: 1, members: 1, projects: 1 }, snapshot)
+    assert_equal({ companies: 1, members: 1, projects: 1, agency_clients: 1 }, snapshot)
   end
 
   test "history older than the report carries is left out" do
