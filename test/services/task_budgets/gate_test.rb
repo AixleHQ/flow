@@ -99,7 +99,8 @@ class TaskBudgets::GateTest < ActiveSupport::TestCase
       task_row = example["task"] && TaskBudget.new(example["task"].except("spent"))
       default_row = example["default"] && TaskBudgetDefault.new(example["default"])
 
-      assert_equal example["limit"], TaskBudgets::Gate.effective_limit(task_row, default_row, :time)
+      limit = TaskBudgets::Gate.effective_limit(task_row, default_row, :time)
+      example["limit"].nil? ? assert_nil(limit) : assert_equal(example["limit"], limit)
     end
   end
 end
