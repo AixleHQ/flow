@@ -432,7 +432,10 @@ Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing descriptio
 - **Templates** (§6.5). An agency template is a `catalog_templates` row with `agency_id`, seen by the agency's staff
   only (not by the clients' own people, who never install one themselves), under the namespace `agency--<slug>`; the
   package inside carries `agency-<slug>`, since the package schema forbids `--`. Publishing again bumps the version.
-  A project whose steps use its own assets cannot be published (the export leaves project assets out).
+  Publishing exports with `include_assets`: the project assets its steps use go into the package and each client
+  gets its own copy (decided 12-09: an agency template is meant to be shared across its clients). **Update** writes
+  every changed row through `Versions.save!` and a file as a new `AssetVersion`, so what the client had is in its
+  version history and revertible; there is no preview of the changes before it.
   Installing creates a project in each client that has none; in a client on an older version it updates the project
   the last install went into (`Templates::Installer` with `replace: true`): agents, skills, tools, custom MCP servers
   and assets of the same name take the new content as a new version of each, a workflow of the same name gets the

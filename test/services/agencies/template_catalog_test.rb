@@ -12,6 +12,10 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
     @template = create_catalog_template.tap { |template| template.update!(agency_id: @agency.id) }
   end
 
+  def upload(asset, text, version)
+    create(:asset_version, asset: asset, version: version, file: AssetFileUploader.upload(StringIO.new(text), :store))
+  end
+
   def install
     Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: @template.id,
                                        company_ids: [ @client.id ]).sole
@@ -50,18 +54,33 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
     assert_equal [ "support_agent" ], Project.find(outcome.project_id).agents.pluck(:name)
   end
 
-  test "a project whose step uses one of its own files is refused, saying why, and nothing is published" do
+  test "a project's files go with it, and an update leaves the client's last version one revert away" do
     project = create(:project, company: @client, owner: @admin)
+    agent = create(:agent, scope: project, name: "quoter", persona: "Quotes in euros.")
     asset = create(:asset, scope: project, name: "pricing.md")
-    create(:step, workflow: create(:workflow, scope: project, name: "Quote"), name: "Price", asset_ids: [ asset.id ])
+    upload(asset, "v1 prices", 1)
+    create(:step, workflow: create(:workflow, scope: project, name: "Quote"), name: "Price", agent: agent,
+                  asset_ids: [ asset.id ])
+    other = create(:company, :trialing)
+    AgencyAttachment.start!(agency: @agency, company: other, source: "operator")
 
-    error = assert_raises(Templates::Exporter::ExportError) do
-      Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Quotes")
-    end
+    first = Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Quotes")
+    installed = Project.find(Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: first.id,
+                                                                company_ids: [ other.id ]).sole.project_id)
+    copy = installed.assets.find_by!(name: "pricing.md")
+    assert_equal "v1 prices", copy.versions.order(:version).last.file.read
 
-    assert_match(/uses the project's file pricing\.md/, error.message)
-    assert_match(/carries no project files/, error.message)
-    assert_no_match(/include_assets/, error.message)
-    assert_not CatalogTemplate.exists?(agency_id: @agency.id, slug: "quotes")
+    Versions.save!(agent, actor: Versions::Actor.ui(@admin)) { agent.update!(persona: "Quotes in dollars.") }
+    upload(asset, "v2 prices", 2)
+    second = Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Quotes")
+    assert Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: second.id,
+                                              company_ids: [ other.id ]).sole.ok
+
+    client_agent = installed.agents.find_by!(name: "quoter")
+    assert_equal "Quotes in dollars.", client_agent.persona
+    assert_equal [ "v2 prices", "v1 prices" ], copy.versions.order(version: :desc).map { |version| version.file.read }
+
+    Versions.revert!(client_agent, to: client_agent.entity_versions.last, actor: Versions::Actor.ui(@admin))
+    assert_equal "Quotes in euros.", client_agent.reload.persona
   end
 end
