@@ -28,7 +28,6 @@
     "eslint-plugin-testing-library": "^7.16.3",
     "globals": "^17.14.0",
     "jsdom": "^31",
-    "license-checker-rseidelsohn": "^5.0.1",
     "prettier": "^3.10.1",
     "prettier-plugin-packagejson": "^3.1.0",
     "sass-embedded": "^1.108.2",
@@ -94,10 +93,7 @@
   },
   "resolutions": {
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
-    "glob@npm:^13.0.0": "npm:^14.0.6",
-    "minimatch@npm:^10.0.3": "npm:^11.0.9",
-    "minimatch@npm:^10.1.1": "npm:^11.0.9"
+    "@codemirror/view": "^6.44.2"
   },
   "scripts": {
     "tsc": "tsc",

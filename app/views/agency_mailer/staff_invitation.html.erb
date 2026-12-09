@@ -1,0 +1,6 @@
+<%= render "agency_mailer/card",
+      preheader: "#{@inviter&.name || 'An admin'} invited you to #{@agency.name} on Aixle Flow.",
+      heading: "Join #{@agency.name}",
+      body: safe_join([ strong(@inviter&.name || "An admin of the agency"), " invited you to the staff of ", strong(@agency.name),
+                        ". You will see the agency's clients and work in the ones you are given. The link expires in 7 days." ]),
+      url: @url, cta: "Join #{@agency.name}" %>

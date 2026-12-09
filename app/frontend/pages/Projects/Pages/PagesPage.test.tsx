@@ -67,20 +67,32 @@ describe('Projects/Pages/PagesPage', () => {
     expect(screen.queryByRole('button', { name: 'New page' })).not.toBeInTheDocument();
   });
 
-  it('creates a page with chat on only once a setup step is picked', async () => {
+  it('creates a page with chat on and no setup step', async () => {
     renderPages();
 
     await userEvent.click(screen.getByRole('button', { name: 'New page' }));
     const dialog = await screen.findByRole('dialog', { name: 'New page' });
-    const chat = within(dialog).getByRole('switch', { name: /^Turn chat on/ });
-    expect(chat).toBeDisabled();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Ask us');
+    await userEvent.click(within(dialog).getByRole('switch', { name: /^Turn chat on/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create page' }));
 
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages',
+      { title: 'Ask us', brief: '', setup_step_id: null, chat_enabled: true },
+      expect.anything(),
+    );
+  });
+
+  it('creates a page whose agent takes its setup from the picked step', async () => {
+    renderPages();
+
+    await userEvent.click(screen.getByRole('button', { name: 'New page' }));
+    const dialog = await screen.findByRole('dialog', { name: 'New page' });
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Launch plan');
     await userEvent.type(within(dialog).getByRole('textbox', { name: 'Brief' }), 'For the launch team');
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Setup step' }));
     await userEvent.click(await screen.findByRole('option', { name: 'Answer clients' }));
-    expect(chat).toBeEnabled();
-    await userEvent.click(chat);
+    await userEvent.click(within(dialog).getByRole('switch', { name: /^Turn chat on/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create page' }));
 
     expect(router.post).toHaveBeenCalledWith(

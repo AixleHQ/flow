@@ -46,7 +46,7 @@ class Web::Company::TemplateInstallsController < Web::Company::ApplicationContro
     redirect_to login_path
   end
 
-  def find_template = CatalogTemplate.find_by!(namespace: params[:namespace], slug: params[:slug])
+  def find_template = CatalogTemplate.visible_to(current_user).find_by!(namespace: params[:namespace], slug: params[:slug])
 
   def build_installer(template, idempotency_key:, secrets: nil, confirmed_digest: nil)
     Templates::Installer.new(

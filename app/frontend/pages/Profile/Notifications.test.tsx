@@ -44,6 +44,9 @@ const settings = (overrides: Partial<PageProps['settings']> = {}): PageProps['se
   ],
   mutedProjects: [{ id: 4, name: 'Legacy', companyName: 'Test Company' }],
   mutableProjects: [{ id: 5, name: 'Web', companyName: 'Test Company' }],
+  mutedCompanies: [{ id: 7, name: 'Quiet Client' }],
+  mutableCompanies: [{ id: 8, name: 'Busy Client' }],
+  digest: false,
   customized: false,
   ...overrides,
 });
@@ -74,7 +77,7 @@ describe('Profile/Notifications', () => {
       { kinds: { 'run.finished.trigger': true } },
       expect.anything(),
     );
-    expect(screen.getByText('Sent from muted projects too.')).toBeInTheDocument();
+    expect(screen.getByText('Sent from muted projects and workspaces too.')).toBeInTheDocument();
   });
 
   it('unmutes a muted project', async () => {
@@ -93,5 +96,37 @@ describe('Profile/Notifications', () => {
     renderSettings({ customized: true });
     await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
     expect(router.post).toHaveBeenCalledWith('/profile/notifications/reset', {}, expect.anything());
+  });
+
+  it('mutes and unmutes a whole workspace', async () => {
+    renderSettings();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Unmute Quiet Client' }));
+    expect(router.delete).toHaveBeenCalledWith('/profile/notification_company_mutes/7', expect.anything());
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Mute a workspace' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Busy Client' }));
+    expect(router.post).toHaveBeenCalledWith(
+      '/profile/notification_company_mutes',
+      { company_id: '8' },
+      expect.anything(),
+    );
+  });
+
+  it('offers no workspace mute to someone in one workspace', () => {
+    renderSettings({ mutedCompanies: [], mutableCompanies: [{ id: 8, name: 'Busy Client' }] });
+
+    expect(screen.queryByRole('heading', { name: 'Muted workspaces' })).not.toBeInTheDocument();
+  });
+
+  it('turns the daily digest email on and off', async () => {
+    const { unmount } = renderSettings();
+    await userEvent.click(screen.getByRole('switch', { name: 'Daily digest email' }));
+    expect(router.patch).toHaveBeenCalledWith('/profile/notifications', { digest: true }, expect.anything());
+    unmount();
+
+    renderSettings({ digest: true });
+    await userEvent.click(screen.getByRole('switch', { name: 'Daily digest email' }));
+    expect(router.patch).toHaveBeenCalledWith('/profile/notifications', { digest: false }, expect.anything());
   });
 });

@@ -62,6 +62,7 @@ export const NAV_STRUCTURE: NavSection[] = [
       { slug: 'triggers-and-gates', label: 'Triggers and gates' },
       { slug: 'email-triggers', label: 'Email triggers' },
       { slug: 'pages', label: 'Pages and reviews' },
+      { slug: 'partner-agencies', label: 'Partner agencies' },
       { slug: 'integrations', label: 'Integrations' },
       { slug: 'github', label: 'GitHub' },
       { slug: 'gitlab', label: 'GitLab' },

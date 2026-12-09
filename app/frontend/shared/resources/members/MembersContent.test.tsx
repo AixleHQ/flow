@@ -19,6 +19,8 @@ const makeUser = (over: Partial<Member> = {}): Member => ({
   acceptedAt: null,
   invitationExpired: false,
   createdAt: '2024-01-01T00:00:00Z',
+  agencyId: null,
+  agencyName: null,
   invitedBy: null,
   ...over,
 });
@@ -405,5 +407,52 @@ describe('MembersContent', () => {
     const otherRow = screen.getByText('Grace Hopper').closest('tr') as HTMLElement;
     expect(within(otherRow).queryByText('You')).not.toBeInTheDocument();
     expect(within(otherRow).getByRole('button')).toBeInTheDocument();
+  });
+
+  describe("a partner agency's people", () => {
+    const agencyRow = (over: Partial<Member> = {}, agencyName: string | null = 'Northwind Partners'): Member => ({
+      ...makeUser(over),
+      agencyId: 4,
+      agencyName,
+    });
+
+    it('are tagged with their agency and offer the client no action', () => {
+      renderAuthedPage(
+        <MembersContent
+          {...baseProps([
+            makeUser({ id: 2, name: 'Grace Hopper', role: 'admin' }),
+            agencyRow({ id: 3, name: 'Pia Consultant', role: 'admin' }),
+          ])}
+        />,
+      );
+
+      const pia = screen.getByRole('row', { name: /Pia Consultant/ });
+      expect(within(pia).getByText('via Northwind Partners')).toBeInTheDocument();
+      expect(within(pia).getByText('Added by Northwind Partners')).toBeInTheDocument();
+      expect(within(pia).queryByRole('button', { name: 'Actions for Pia Consultant' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Actions for Grace Hopper' })).toBeInTheDocument();
+    });
+
+    it('read Partner when the agency is not named', () => {
+      renderAuthedPage(<MembersContent {...baseProps([agencyRow({ id: 3, name: 'Pia Consultant' }, null)])} />);
+
+      expect(within(screen.getByRole('row', { name: /Pia Consultant/ })).getByText('Partner')).toBeInTheDocument();
+    });
+
+    it("do not count as the client's own admins", async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(
+        <MembersContent
+          {...baseProps([
+            makeUser({ id: 2, name: 'Grace Hopper', role: 'admin' }),
+            agencyRow({ id: 3, name: 'Pia Consultant', role: 'admin' }),
+          ])}
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Actions for Grace Hopper' }));
+
+      expect(await screen.findByRole('menuitem', { name: 'Remove' })).toBeDisabled();
+    });
   });
 });

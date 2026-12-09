@@ -13,7 +13,11 @@ class AgentCredential < ApplicationRecord
   # Credentials are per (user, company): the same person authenticates a separate
   # agent account per company so vendor spend is billed to the company that
   # incurred it, never pooled across tenants.
-  belongs_to :company
+  belongs_to :company, optional: true
+  # An agency's person holds one credential per runtime for every client they work
+  # in (docs/design/agency-partners.md §6.6): referenced, never copied, because a
+  # login's refresh token rotates and a copy would be revoked by the first refresh.
+  belongs_to :agency, optional: true
 
   enumerize :status, in: %i[active error], default: :active, predicates: true
 
@@ -30,12 +34,58 @@ class AgentCredential < ApplicationRecord
     in: CompanyMembership::AVAILABLE_AGENTS,
     message: "%{value} is not a valid agent type"
   }
-  validates :agent_type, uniqueness: { scope: %i[user_id company_id] }
+  validates :agent_type, uniqueness: { scope: %i[user_id company_id] }, if: :company_id?
+  validates :agent_type, uniqueness: { scope: %i[user_id agency_id] }, if: :agency_id?
+  validate :exactly_one_owner
   validate :owner_is_a_member_of_the_company
+  validate :owner_is_on_the_agency_staff
   validates :encrypted_config_data, presence: true
 
   # Scope helper: this company's credentials only.
   scope :for_company, ->(company) { where(company: company) }
+
+  # The credentials a member runs on in their company: the company's own for a
+  # direct member, their agency's for an agency's person. Every pick of a
+  # credential for a (user, company) goes through here or #usable_in. A revoked
+  # agency row keeps its agency_id, so the agency's credential is usable only
+  # while the row is active.
+  scope :usable_by, lambda { |membership|
+    next none if membership.nil?
+
+    if membership.agency_id
+      next none unless membership.active?
+
+      where(user_id: membership.user_id, agency_id: membership.agency_id)
+    else
+      where(user_id: membership.user_id, company_id: membership.company_id)
+    end
+  }
+
+  # Every member's usable credentials in one company, for the pickers that ask
+  # about many people at once.
+  scope :usable_in, lambda { |company_id|
+    where(<<~SQL.squish, company_id: company_id)
+      EXISTS (SELECT 1 FROM company_memberships cm
+              WHERE cm.company_id = :company_id AND cm.user_id = agent_credentials.user_id
+                AND ((cm.agency_id IS NULL AND agent_credentials.company_id = cm.company_id)
+                  OR (cm.agency_id IS NOT NULL AND cm.state = 'active'
+                      AND agent_credentials.agency_id = cm.agency_id)))
+    SQL
+  }
+
+  def self.usable_for(user_id, company_id)
+    return none if user_id.blank? || company_id.blank?
+
+    usable_by(CompanyMembership.find_by(user_id: user_id, company_id: company_id))
+  end
+
+  # Where a credential written for `user_id` acting in `company_id` is stored.
+  def self.owner_for(user_id, company_id)
+    agency_id = CompanyMembership.where(user_id: user_id, company_id: company_id).pick(:agency_id)
+    agency_id ? { agency_id: agency_id } : { company_id: company_id }
+  end
+
+  def owner_attributes = agency_id ? { agency_id: agency_id } : { company_id: company_id }
 
   # Callbacks
   after_create :join_runtime_order
@@ -141,20 +191,22 @@ class AgentCredential < ApplicationRecord
   # The other half of without_live_session: credentials a live container does hold. The
   # sweep treats them separately — it can still refresh them, but only by handing the
   # result to the holders (Agents::CredentialDelivery).
-  scope :with_live_session, -> {
-    held = TerminalSession.active
-                          .where("terminal_sessions.user_id = agent_credentials.user_id")
-                          .where("terminal_sessions.company_id = agent_credentials.company_id")
-                          .where("terminal_sessions.agent_type = agent_credentials.agent_type")
-    where(held.arel.exists)
-  }
-  scope :without_live_session, -> {
-    held = TerminalSession.active
-                          .where("terminal_sessions.user_id = agent_credentials.user_id")
-                          .where("terminal_sessions.company_id = agent_credentials.company_id")
-                          .where("terminal_sessions.agent_type = agent_credentials.agent_type")
-    where.not(held.arel.exists)
-  }
+  scope :with_live_session, -> { where(held_by_live_sessions.arel.exists) }
+  scope :without_live_session, -> { where.not(held_by_live_sessions.arel.exists) }
+
+  # An agency credential is held by its person's sessions in every client of the agency.
+  def self.held_by_live_sessions
+    TerminalSession.active
+                   .where("terminal_sessions.user_id = agent_credentials.user_id")
+                   .where("terminal_sessions.agent_type = agent_credentials.agent_type")
+                   .where(<<~SQL.squish)
+                     terminal_sessions.company_id = agent_credentials.company_id
+                     OR EXISTS (SELECT 1 FROM company_memberships cm
+                                WHERE cm.company_id = terminal_sessions.company_id
+                                  AND cm.user_id = terminal_sessions.user_id
+                                  AND cm.agency_id = agent_credentials.agency_id)
+                   SQL
+  end
 
   # Whether a refresh result means the credential is now unusable. The adapter says
   # so itself when it can tell an add-on block apart from the base login; the
@@ -248,8 +300,12 @@ class AgentCredential < ApplicationRecord
   # new auth cannot invoke ("There's an issue with the selected model … Run /model").
   # Token REFRESH must not pass this — rotating a token is not a new authorization,
   # and wiping the user's pick on every refresh would be its own bug.
-  def self.from_artifacts(user_id, company_id, agent_type, artifacts_hash, new_authorization: false)
-    credential = find_or_initialize_by(user_id: user_id, company_id: company_id, agent_type: agent_type)
+  # `company_id` is the company the credential was used or signed in for; an
+  # agency's person stores into their agency's credential (#owner_for). A writer
+  # that holds the credential itself passes its `owner:` (#owner_attributes).
+  def self.from_artifacts(user_id, company_id, agent_type, artifacts_hash, new_authorization: false, owner: nil)
+    owner ||= owner_for(user_id, company_id)
+    credential = find_or_initialize_by(user_id: user_id, agent_type: agent_type, **owner)
     credential.config_data = artifacts_hash
     credential.status = :active
     credential.refresh_error = nil
@@ -371,7 +427,12 @@ class AgentCredential < ApplicationRecord
   # The live sessions currently holding a copy of this credential's tokens. `excluding` is
   # the session asking (its own container has not been handed anything yet).
   def live_holder_sessions(excluding_session_id: nil)
-    scope = TerminalSession.active.where(user_id: user_id, company_id: company_id, agent_type: agent_type)
+    scope = TerminalSession.active.where(user_id: user_id, agent_type: agent_type)
+    scope = if agency_id
+              scope.where(company_id: CompanyMembership.where(user_id: user_id, agency_id: agency_id).select(:company_id))
+    else
+              scope.where(company_id: company_id)
+    end
     scope = scope.where.not(id: excluding_session_id) if excluding_session_id
     scope
   end
@@ -627,7 +688,8 @@ class AgentCredential < ApplicationRecord
     return if user&.email.blank?
 
     AgentCredentialMailer.refresh_failed(self).deliver_later
-    Notifications.publish("agent_credential.needs_login", subject: self, company: company)
+    inbox_company = company || CompanyMembership.active.find_by(user_id: user_id, agency_id: agency_id)&.company
+    Notifications.publish("agent_credential.needs_login", subject: self, company: inbox_company) if inbox_company
   rescue StandardError => e
     # A credential that cannot be renewed is already the problem; failing to post the
     # letter about it must not also fail the sweep that discovered it.
@@ -642,13 +704,31 @@ class AgentCredential < ApplicationRecord
   # One removed and connected again keeps the place it had. One statement, so two
   # logins finishing together cannot drop each other's runtime.
   def join_runtime_order
-    CompanyMembership.where(user_id: user_id, company_id: company_id)
-                     .where.not("? = ANY(runtime_order)", agent_type)
-                     .update_all([ "runtime_order = array_append(runtime_order, ?)", agent_type ])
+    memberships = if agency_id
+                    AgencyMembership.where(user_id: user_id, agency_id: agency_id)
+                                    .where.not("? = ANY(runtime_order)", agent_type)
+                                    .update_all([ "runtime_order = array_append(runtime_order, ?)", agent_type ])
+                    CompanyMembership.where(user_id: user_id, agency_id: agency_id)
+    else
+                    CompanyMembership.where(user_id: user_id, company_id: company_id)
+    end
+    memberships.where.not("? = ANY(runtime_order)", agent_type)
+               .update_all([ "runtime_order = array_append(runtime_order, ?)", agent_type ])
   end
 
   # A credential only makes sense while its owner belongs to that company;
   # otherwise it would bill a company the user has no relationship with.
+  def exactly_one_owner
+    errors.add(:base, "belongs to a company or to an agency, never both") unless company_id.present? ^ agency_id.present?
+  end
+
+  def owner_is_on_the_agency_staff
+    return if user_id.blank? || agency_id.blank?
+    return if AgencyMembership.not_revoked.exists?(user_id: user_id, agency_id: agency_id)
+
+    errors.add(:agency, "must be one the user works for")
+  end
+
   def owner_is_a_member_of_the_company
     return if user_id.blank? || company_id.blank?
     return if CompanyMembership.exists?(user_id: user_id, company_id: company_id)

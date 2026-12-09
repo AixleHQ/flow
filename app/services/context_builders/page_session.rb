@@ -19,6 +19,7 @@ module ContextBuilders
       [
         section(tag: "page_agent_role", priority: :critical, position_hint: :top, content: role),
         (section(tag: "page_step_instructions", priority: :important, position_hint: :top, content: step_instructions) if setup_instructions.present?),
+        (section(tag: "page_no_step", priority: :important, position_hint: :top, content: no_step) unless page.setup_step),
         (section(tag: "page_brief", priority: :important, position_hint: :top, content: brief) if page.brief.present?),
         (section(tag: "page_task", priority: :important, position_hint: :top, content: task_context) if page.board_task),
         section(tag: "page_live_app", priority: :important, content: live_app)
@@ -87,7 +88,17 @@ module ContextBuilders
     end
 
     def setup_instructions
-      @setup_instructions ||= page.setup_step ? ::Pages::AgentSetup.new(page).send(:instructions) : ""
+      @setup_instructions ||= ::Pages::AgentSetup.new(page).instructions
+    end
+
+    def no_step
+      <<~MD
+        # No workflow step
+
+        The page names no workflow step, so you have no instructions beyond the brief
+        below and no tools beyond the page's own. Answer from the brief, the page's
+        content and what visitors write.
+      MD
     end
 
     def step_instructions

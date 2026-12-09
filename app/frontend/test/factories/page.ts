@@ -22,6 +22,7 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   takenDownAt: null,
   chatStatus: 'ready',
   waiting: 0,
+  pausedReason: null,
   ownerName: 'Dana Kim',
   setupStepName: 'Design › Draw the page',
   setupWorkflowId: 41,
@@ -95,5 +96,6 @@ export const buildPageReviewSubmission = (overrides: Partial<PageReviewSubmissio
   via: 'flow',
   notes: [],
   createdAt: '2026-12-01T11:00:00Z',
+  pageVersion: 2,
   ...overrides,
 });

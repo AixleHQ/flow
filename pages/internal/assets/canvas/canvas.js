@@ -5,8 +5,10 @@
 //
 // and a comment mode the shell turns on: click an element, or select text, pick a
 // reaction and write a comment. Everything goes to the parent frame by postMessage; the
-// shell (Flow's code) decides what to do with it. The toolkit's own UI lives in a closed
-// shadow root, so the page's CSS does not reach it.
+// shell (Flow's code) decides what to do with it. The toolkit's own UI lives in a shadow
+// root, so the page's CSS does not reach it. The root is open: a closed one kept browser
+// automation (an agent checking a page, a Playwright test) from finding the comment box by
+// role, and it guarded nothing, since the page's own script can post the same messages.
 (() => {
   "use strict";
   if (window.__flowCanvasToolkit) return;
@@ -241,7 +243,7 @@
     if (ui) return ui;
     host = document.createElement("flow-canvas-toolkit");
     host.setAttribute("style", "all: initial; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647;");
-    const root = host.attachShadow({ mode: "closed" });
+    const root = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = STYLE;
     const make = (tag, cls, attrs) => {

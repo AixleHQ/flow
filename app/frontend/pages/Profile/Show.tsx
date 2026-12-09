@@ -26,6 +26,7 @@ import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { type Subscription } from '@rails/actioncable';
 import {
+  IconBuildingCommunity,
   IconCheck,
   IconChevronDown,
   IconChevronUp,
@@ -550,22 +551,43 @@ function CompaniesSection({
                 </Badge>
               )}
             </Group>
-            <Button
-              variant="subtle"
-              color="red"
-              size="xs"
-              leftSection={<IconDoorExit size={14} />}
-              loading={leavingId === membership.id}
-              onClick={() => leaveCompany(membership)}
-              aria-label={`Leave ${membership.company.name}`}
-              style={{ flexShrink: 0 }}
-            >
-              Leave
-            </Button>
+            {membership.agencyId != null ? (
+              <AgencyMark name={profile.agencies?.find((a) => a.id === membership.agencyId)?.name ?? 'your agency'} />
+            ) : (
+              <Button
+                variant="subtle"
+                color="red"
+                size="xs"
+                leftSection={<IconDoorExit size={14} />}
+                loading={leavingId === membership.id}
+                onClick={() => leaveCompany(membership)}
+                aria-label={`Leave ${membership.company.name}`}
+                style={{ flexShrink: 0 }}
+              >
+                Leave
+              </Button>
+            )}
           </Group>
         ))}
       </Stack>
     </Card>
+  );
+}
+
+function AgencyMark({ name }: { name: string }) {
+  return (
+    <Tooltip label={`Through ${name}: only the agency takes you out`} withArrow>
+      <ThemeIcon
+        variant="light"
+        color="gray"
+        size="md"
+        role="img"
+        aria-label={`Through ${name}`}
+        style={{ flexShrink: 0 }}
+      >
+        <IconBuildingCommunity size={14} />
+      </ThemeIcon>
+    </Tooltip>
   );
 }
 
@@ -961,6 +983,8 @@ function AgentAuthModal({
 function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
   // In the member's runtime order: the server sorts them.
   const credentials = profile.agentCredentials ?? [];
+  const agencyId = profile.memberships.find((m) => m.company.id === profile.currentCompany?.id)?.agencyId;
+  const agency = agencyId ? profile.agencies.find((a) => a.id === agencyId) : undefined;
   const connectedTypes = new Set<string>(credentials.map((c) => c.agentType));
   const notConnected = AVAILABLE_AGENTS.filter((agent) => !connectedTypes.has(agent.type));
   const [reordering, setReordering] = useState(false);
@@ -1240,10 +1264,17 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
         <Title order={5} mb={4}>
           Agent Runtimes
         </Title>
-        <Text size="sm" c="dimmed" mb="md">
-          Manage authentication for AI coding agents in this company. Each company needs its own sign-in, so its agent
-          usage is billed to it and never shared with your other companies.
-        </Text>
+        {agency ? (
+          <Text size="sm" c="dimmed" mb="md">
+            You work in this company through {agency.name}. The logins below are the agency&apos;s: one you connect here
+            serves every client of {agency.name}, and its usage limit is shared by all of them.
+          </Text>
+        ) : (
+          <Text size="sm" c="dimmed" mb="md">
+            Manage authentication for AI coding agents in this company. Each company needs its own sign-in, so its agent
+            usage is billed to it and never shared with your other companies.
+          </Text>
+        )}
 
         <Text size="sm" c="dimmed" mb="md">
           A workflow step that pins no runtime starts on the first agent below that can run: one whose login has expired

@@ -8,7 +8,7 @@ class Web::Company::MembersController < Web::Company::ApplicationController
                                  # product; their membership row stays for
                                  # history but must not be listed or actionable.
                                  .joins(:user).where(users: { deleted_at: nil })
-                                 .includes(:user, :invited_by)
+                                 .includes(:user, :invited_by, :agency)
                                  .ransack(params[:q])
                                  .result
                                  .order(created_at: :desc)

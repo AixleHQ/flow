@@ -26,6 +26,7 @@ class FullyWiredUserScenario
     build_company_records
     build_cloud_access
     build_pages
+    build_agency
     self
   end
 
@@ -45,11 +46,23 @@ class FullyWiredUserScenario
     build_notifications
   end
 
+  def build_agency
+    agency = create(:agency, created_by: @user)
+    membership = create(:agency_membership, agency: agency, user: @user)
+    create(:agency_membership, agency: agency, user: @heir, invited_by: @user)
+    AgencyClientAssignment.create!(agency_membership: membership, company: @company)
+    create(:agency_attachment, agency: agency, company: create(:company), approved_by: @user, ended_by: @user,
+                               ends_at: Time.current, ended_reason: "released_by_agency")
+    create(:agency_client_request, agency: agency, company: @company, requested_by: @user, answered_by: @user,
+                                   approved_by: @user, state: "completed")
+  end
+
   def build_notifications
     create(:notification, user: @user, company: @company, project: @project)
     create(:notification, user: @heir, company: @company, actor: @user)
     NotificationPreference.create!(user: @user, kind: "run.finished.trigger", enabled: true)
     NotificationProjectMute.create!(user: @user, project: @project)
+    NotificationCompanyMute.create!(user: @user, company: @company)
   end
 
   def build_sign_ins

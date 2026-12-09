@@ -26,7 +26,7 @@ The design, with the threat model behind each rule, is
 | **UI mockups, options side by side** | Two or three options in one version, each with a button that chooses it | A step draws them and turns the chat on, so the requester asks for changes and picks one ([example 3](#example-3-turn-the-chat-on-from-the-step)) |
 | **Clickable prototype** | Several screens in one folder, linked with plain JavaScript | A step publishes it; people click through it and comment on any element |
 | **Tech design with diagrams** | The design, with sequence and component diagrams in Mermaid or inline SVG | A step publishes it; reviewers comment on one node of a diagram ([example 5](#example-5-a-canvas-reviewers-can-point-at)) |
-| **Q&A or knowledge page** | No canvas: a chat whose page agent reads the repositories and files of its setup step | A person makes it with **New page**, a setup step and the chat on |
+| **Q&A or knowledge page** | No canvas: a chat whose page agent reads the repositories and files of its setup step, or answers from its brief alone | A person makes it with **New page** and the chat on, with a setup step or without one |
 | **Change explainer** | What a pull request changes and why, before and after, for readers outside the code | The implementing step publishes it next to the pull request |
 | **Dashboard or report** | Figures and charts from the board, a tracker or a repository | A scheduled workflow publishes a new version of the same page each run ([example 1](#example-1-publish-a-report-and-finish)) |
 | **Live review tool or preview** | An app the page agent serves: a plan-annotation tool, a branch's dev server | The page agent serves it on port 7700 and opens the **App** tab ([example 4](#example-4-a-page-agent-that-serves-an-app)) |
@@ -47,10 +47,12 @@ registrable domain of its own (for example `acme-pages.com` for an app at
   values on the app and on the service;
 - sets `PAGES_APP_ORIGIN` on the service to the app's origin. Without it Flow's page
   and review screens show neither the canvas nor the App tab;
-- on Kubernetes, runs the service in the agents' namespace with the label
-  `app: pages`. Without it the App tab cannot reach a page agent.
+- on Kubernetes, runs the service in the `K8S_NAMESPACE` namespace (the app's own,
+  not the namespaces agent pods run in) with the label `app: pages`. Without it the
+  App tab cannot reach a page agent.
 
-Every variable, with its default, and the Kubernetes detail are in
+The app's variables, with their defaults, the Kubernetes detail and where the
+service's own variables are listed, are in
 [Configuration](../reference/configuration.md#interactive-pages). In development
 `docker compose --profile pages up -d pages` serves `*.pages.localhost:4006` with
 the app's defaults.
@@ -104,13 +106,33 @@ with `request_review`. Each is attached on its own. An interactive session given
 
 - **Title** (required);
 - **Brief**: what the page is for and who its visitors are. The page agent reads it;
-- **Setup step**: the workflow step the page agent takes its agent, instructions,
-  tools and skills from. The step itself does not run;
-- **Turn chat on**, once a setup step is picked. The agent runs as you.
+- **Setup step**, optional: the workflow step the page agent takes its agent,
+  instructions, tools and skills from. The step itself does not run. Without one the
+  agent has only the brief and the page ([No setup step](#no-setup-step));
+- **Turn chat on**. The agent runs as you.
 
 **Create page** opens the page's screen. A page made by hand has no canvas yet:
 ask its agent to draw one in the chat, press **Start** for an agent that serves an
 app, or give the page to a step as a page to edit.
+
+### Through the personal MCP
+
+The personal MCP makes and changes pages as you, with the same rights as the
+Pages section:
+
+- `create_page`: a title, a brief, the canvas as `html` (one self-contained HTML
+  file) or `upload_id` (a folder), the chat switch and an optional setup step. The
+  page is yours, as one made with **New page** is;
+- `create_page_upload`: a URL to PUT a folder to, packed as a gzipped tar
+  (`tar -czf page.tgz -C <folder> .`), for `create_page` or `publish_page_version`;
+- `publish_page_version`: the next version of a page's canvas, from `html` or an upload;
+- `update_page`: title, brief, setup step, chat, **Suspend after**, turning the page
+  off or back on, and a new password;
+- `get_page` and `list_pages`: a page, and a project's pages.
+
+`create_page`, `publish_page_version`, `update_page` and `get_page` return the page
+with its password and its link with password, as **Page settings** shows them. The
+Aixle Builder is not given these tools.
 
 ### Pages as inputs
 
@@ -122,7 +144,8 @@ project's pages). A session gets, for each page:
 - `/workspace/pages/<id>/content/`: the latest version, read-only unless it may edit;
 - `/workspace/pages/<id>/page.md`: the page's address, its latest version, whether
   its chat is on and whether a review is open;
-- `/workspace/pages/<id>/reviews/`: the feedback of its last three reviews.
+- `/workspace/pages/<id>/reviews/`: the feedback of its last three reviews, each
+  reviewer's feedback naming the page version they had open.
 
 Pages the run made, and pages its task made in earlier runs, are editable
 without being listed: the run that answers a review finds the page and the
@@ -152,10 +175,11 @@ The pages made for a task are listed on the task, beside its assets.
 - **Page**: **Title**, **Brief**, **Setup step** (with a link that opens it in the
   workflow editor) and **Suspend after (minutes)**, from 15 to 1,380; empty means 23
   hours. **Save** keeps them.
-- **Chat**: the switch, **Chat is on** or **Chat is off**. It needs a setup step,
-  on any runtime. Turning it on makes you the person the page agent runs as. **Watch session #…** opens the agent's session.
+- **Chat**: the switch, **Chat is on** or **Chat is off**, with or without a setup
+  step, on any runtime. Turning it on makes you the person the page agent runs as. **Watch session #…** opens the agent's session.
 - **What visitors can reach**: the tools, skills, connectors, repositories,
-  secrets and variables, assets and pages of the setup step. Everyone with the
+  secrets and variables, assets and pages of the setup step, or only the page's own
+  tools and the page without one. Everyone with the
   password can get anything these can read, and can make the agent use anything
   that writes.
 - **Password**: **Show password** shows the password and the **Link with
@@ -178,8 +202,9 @@ the chat. It redraws the page when a message asks for a change or its step's
 instructions say so, not to answer a question. Everyone with the password sees one
 shared conversation, and the agent remembers what earlier visitors said.
 
-- **A person** turns the chat on: **Turn chat on** in **New page**, or the chat
-  switch in **Page settings**, picking the setup step.
+- **A person** turns the chat on: **Turn chat on** in **New page**, the chat
+  switch in **Page settings**, or `update_page` through the personal MCP, with a
+  setup step or without one.
 - **A step** given the `page_chat_enable` tool turns the chat on for a page its run
   made, or one it may edit. The page agent takes that step as its setup. The page's
   owner is told by email and the task's activity says so. The builder warns when a
@@ -195,6 +220,15 @@ instructions, tools, skills, connectors, repositories, secrets and files from th
 setup step, read again at every start. It never gets `request_review` or
 `page_chat_enable`; it always has `page_reply` and `review_complete`. Give the setup
 step only what anyone with the password may use.
+
+#### No setup step
+
+A page with no setup step gets a bare page agent. It runs on the first runtime in
+its owner's order that can start, with the runtime's default model, and its only
+instructions are the brief. It has no skills, connectors, repositories, secrets or
+files, and no tools but the page's own: `page_reply`, `page_publish` for its page
+and `review_complete`. It keeps the `flow-canvas` skill every page agent has, so it
+can still draw the canvas. Pick a setup step when the agent needs more.
 
 Its instructions are the setup step's instructions, under a frame that says it now
 answers a page. A step that turns its own page's chat on is therefore read twice:
@@ -230,6 +264,12 @@ session; suspended, it holds none.
   clean conversation.
 - A page whose agent fails twice in a row is **Paused** and its owner told by email.
   **Turn back on** in **Page settings** starts the count again.
+- A page whose agent cannot start until someone changes a setting is **Paused** at
+  once, with the reason on its screen in Flow: its owner has no login for the
+  runtime the setup step needs, a connector the step uses is not connected, or the
+  page has no owner. Nobody is emailed. Fix the cause, then **Turn back on** on the
+  page's screen or in **Page settings**; the messages that waited go to the agent.
+  Visitors see the chat as paused, without the reason.
 
 ### Messages and comments
 
@@ -272,7 +312,9 @@ round of a plan review, it reloads the tab for everyone with `reload_app: true`;
 **Reload app** does the same for one person.
 
 The app runs inside the page agent's container, with the setup step's access:
-whatever it shows, everyone with the password sees.
+whatever it shows, everyone with the password sees. A setup step that runs on a
+runner of your own gets no App tab: the pages service cannot reach a runner's
+machine, and the tab shows the app as asleep.
 
 ## The canvas
 
@@ -329,6 +371,12 @@ While the review is open, anyone the page is shared with reviews it:
 The notes wait in the reviewer's browser until they submit, and go together in
 one submission: a reload or a closed tab does not lose them.
 
+Each submission records the page version its reviewer had open, since a page can
+get a new version while its review is open. The review screen shows it beside each
+feedback, and says **opened on version 1 · showing version 2** when the page has
+moved on since the review was opened. Through MCP, `submit_review` takes
+`page_version`; without it the feedback counts for the latest version.
+
 **Where to review.** In Flow: the project's **Reviews** screen (open reviews, with
 **Not reviewed by me**, and completed ones), **Review it** on the page's screen, or
 the Inbox item. Through the personal MCP: `list_my_reviews`,
@@ -340,17 +388,18 @@ reviewer on the page is a visitor, unverified, whoever they are.
 
 | Who opened the review | Where the feedback goes | What closes it | What happens then |
 | --- | --- | --- | --- |
-| An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The session's person, in their own words; or someone in the page's chat | Nothing more |
+| An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The first verdict anyone gives, on the page, in Flow or over MCP; the session's person, in their own words; or someone in the page's chat | The session gets the last feedback too, told that a verdict closed the review |
 | An automatic step in a run with a board task | Beside the page, for the next run of the task | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | The task's **review gate** ends: the task moves to `on_pass` or `on_fail`, or its column's workflow runs again |
 | An automatic step in a run without a task (a schedule, a webhook) | Kept on the review; every session that has the page as an input reads it | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | Nothing runs. The review screen says it holds no task |
 
-A verdict given on the page itself is feedback until a member accepts it, even a
-member's: they are a visitor there, and the page tells its reviewers that the team
-closes the review. The person who asked for the review is told of each verdict in
+On a review an automatic step opened, a verdict given on the page itself is
+feedback until a member accepts it, even a member's: they are a visitor there, and
+the page tells its reviewers that the team closes the review. On one an interactive
+session opened, the page says that the verdict closes it. The person who asked for the review is told of each verdict in
 the Inbox. On the review's screen in Flow, **Accept verdict** on that feedback
 closes the review with its verdict, recorded as the accepting member's and naming
 whose verdict it was. A review an interactive session opened has no **Accept
-verdict**: its person closes it.
+verdict**: any verdict closes it.
 
 **Closing from the chat.** Anyone writing in the page's chat can tell its page
 agent the review is done, with or without a verdict, whoever opened the review.
@@ -665,14 +714,14 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | A chat message | 8 KB, comments sent with it included |
 | Comments sent with one message | 50 |
 | A page agent's reply | 32 KB |
-| Visitors' messages waiting for the agent | 50; past that the page refuses new ones until the agent catches up |
+| Messages waiting for the agent | 50, members' included; past that the page refuses visitors' new messages until the agent catches up. Members in Flow can still write |
 | Open reviews | One per page, and only on a page with a published version |
 | One review submission | 200 notes, 64 KB |
 | Submissions to one review | 500 |
 | Title / brief / review note | 200 / 4,000 / 4,000 characters |
 | A password you set | 12 characters at least; Flow's own are 24 |
 | Wrong passwords | 10 from one address, or 100 in all, within 15 minutes; then the page refuses every unlock from that address, or from everyone, until the 15 minutes end |
-| Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address on each of the page's hosts (300 by default) |
+| Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address across all pages, counted apart for pages, their canvases and their App tabs (300 by default) |
 | **Suspend after** | 15 to 1,380 minutes; empty means 23 hours |
 | Lifetime | 30 days from creation or the last **Renew** (`PAGES_EXPIRY_DAYS`) |
 
@@ -682,7 +731,8 @@ How several gates on one task decide, and a board that also routes on CI, are in
   unless someone renews it. An expired page is not served and its agent stops;
   nothing is deleted, and **Renew** serves it again for another 30 days.
 - **Disable** stops serving a page at once and stops its agent. A disabled page,
-  with its versions and transcript, is deleted 30 days after it was disabled.
+  with its versions and transcript, is deleted 30 days after it was disabled, or
+  after its settings were last saved, if that was later.
 - After **Reset conversation**, the archived transcript's messages are deleted once
   they are 30 days old.
 - Every version is kept while the page exists.

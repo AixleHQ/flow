@@ -21,7 +21,7 @@ class Web::TemplatesController < Web::ApplicationController
   end
 
   def show
-    template = CatalogTemplate.find_by!(namespace: params[:namespace], slug: params[:slug])
+    template = CatalogTemplate.visible_to(current_user).find_by!(namespace: params[:namespace], slug: params[:slug])
     render inertia: "Templates/ShowPage", props: {
       template: Templates::Presenter.detail(template),
       install_path: template.revoked? ? nil : install_template_path(template.namespace, template.slug, version: template.version),

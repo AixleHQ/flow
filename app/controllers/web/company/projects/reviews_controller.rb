@@ -26,6 +26,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
       earlier: page.reviews.where.not(id: review.id).includes(gate: %i[on_pass_column on_fail_column])
                    .order(created_at: :desc).limit(10).map { |r| PageReviewResource.new(r).to_h },
       canvas_url: page.served? && review.page_version.positive? ? Pages::Urls.canvas_url(page, latest_number(page, review)) : nil,
+      canvas_version: page.served? && review.page_version.positive? ? latest_number(page, review) : nil,
       canvas_origin: Pages::Urls.canvas_origin(page),
       page_id: page.id,
       can_close: review.gated? && review.open?,
@@ -38,7 +39,7 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
     notes = Array(params[:notes]).map { |note| PageNote.normalize(note) }
     Pages::Reviews.submit!(review: review, reviewer_name: current_user.name, user: current_user,
                            verdict: params[:verdict].to_s.presence_in(%w[looks_good needs_changes none]) || "none",
-                           note: params[:note], notes: notes, via: "flow")
+                           note: params[:note], notes: notes, via: "flow", page_version: params[:page_version])
     redirect_back fallback_location: company_project_review_path(current_project, review), notice: "Review submitted"
   rescue ActiveRecord::RecordInvalid, Pages::Reviews::Refused => e
     redirect_back fallback_location: company_project_review_path(current_project, review), alert: e.message

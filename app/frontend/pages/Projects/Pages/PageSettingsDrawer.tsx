@@ -35,7 +35,7 @@ import {
 import { ResourceDrawer } from 'shared/ui/ResourceDrawer';
 
 import { MIN_PASSWORD_LENGTH, type PagePassword, type PasswordChange, requestPagePassword } from './pagePassword';
-import { type SetupStep, stepOptions } from './pageStatus';
+import { SETUP_STEP_HINT, type SetupStep, stepOptions } from './pageStatus';
 
 export interface PageReach {
   tools: string[];
@@ -191,7 +191,7 @@ function ReachSection({ reach }: { reach: PageReach | null }) {
     <Section title="What visitors can reach">
       {reach === null ? (
         <Text size="sm" c="dimmed">
-          Pick a setup step to see what the page agent can read and write.
+          The page has no owner to run its agent as.
         </Text>
       ) : (
         <>
@@ -200,7 +200,7 @@ function ReachSection({ reach }: { reach: PageReach | null }) {
           </Text>
           {groups.length === 0 ? (
             <Text size="sm" c="dimmed">
-              The setup step gives the agent no tools, skills, connectors, repositories, secrets, assets or pages.
+              The agent gets no tools, skills, connectors, repositories, secrets, assets or pages.
             </Text>
           ) : (
             <Stack gap={4}>
@@ -264,11 +264,10 @@ export function PageSettingsDrawer({
     );
   };
 
-  const chatStep = form.setupStepId ?? (page.setupStepId ? String(page.setupStepId) : null);
   const toggleChat = (enabled: boolean) =>
     router.post(
       chatCompanyProjectPagePath(projectId, page.id),
-      { enabled, setup_step_id: chatStep ? Number(chatStep) : null },
+      { enabled, setup_step_id: form.setupStepId ? Number(form.setupStepId) : null },
       visit,
     );
 
@@ -304,7 +303,7 @@ export function PageSettingsDrawer({
           />
           <Select
             label="Setup step"
-            description="The page agent takes its agent, instructions, tools and skills from this step, read at every session start"
+            description={SETUP_STEP_HINT}
             placeholder="No step"
             data={stepOptions(steps)}
             value={form.setupStepId}
@@ -344,14 +343,9 @@ export function PageSettingsDrawer({
           <Switch
             label={page.chatEnabled ? 'Chat is on' : 'Chat is off'}
             checked={page.chatEnabled}
-            disabled={!canEdit || (!page.chatEnabled && !chatStep)}
+            disabled={!canEdit}
             onChange={(event) => toggleChat(event.currentTarget.checked)}
           />
-          {!page.chatEnabled && !chatStep && (
-            <Text size="xs" c="dimmed">
-              Pick a setup step first.
-            </Text>
-          )}
           <Alert color="gray" variant="light">
             <Stack gap={6}>
               <Text size="sm">

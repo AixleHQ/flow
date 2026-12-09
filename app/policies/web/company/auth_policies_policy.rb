@@ -6,8 +6,8 @@ module Web
     # of its doors: it tells anyone who can see it which one to go at, and it is
     # not information an ordinary member needs.
     class AuthPoliciesPolicy < ApplicationPolicy
-      def index? = admin?
-      def update? = admin?
+      def index? = client_admin?
+      def update? = client_admin?
     end
   end
 end

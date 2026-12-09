@@ -20,6 +20,17 @@ module Web
         membership&.admin? || false
       end
 
+      # An agency's person (docs/design/agency-partners.md §6.4): whatever their role,
+      # never the client's billing and workers, its own people or the way in.
+      def delegated?
+        membership&.delegated? || false
+      end
+
+      # An admin who is the client's own, not an agency's.
+      def client_admin?
+        admin? && !delegated?
+      end
+
       # Fail closed: no active membership in this company reads as read-only.
       def read_only?
         membership.nil? || !!membership.viewer?

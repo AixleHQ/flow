@@ -2,22 +2,25 @@
 
 module PersonalTools
   # A member's review through their own agent (docs/design/interactive-pages.md §6.9),
-  # recorded under their name with `via: mcp`. On a review an automatic step opened, a
-  # verdict closes it and resolves the board task's review gate.
+  # recorded under their name with `via: mcp`. A verdict closes the review; on one an
+  # automatic step opened it also resolves the board task's review gate.
   class SubmitReview < Base
     LABELS = PageNote::LABELS
 
     tool do
       display_name "Submit Review"
       description "Submit your review of a page: a verdict (looks_good or needs_changes; omit it to leave notes " \
-                  "only), a general note, and notes on places of the page. On a review an automatic step opened, " \
-                  "your verdict closes the review and the board task moves on. Recorded under your name."
+                  "only), a general note, and notes on places of the page. Your verdict closes the review: on one " \
+                  "an interactive session opened, the session gets it; on one an automatic step opened, the board " \
+                  "task moves on. Recorded under your name."
       audience :user
       tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :review_id, type: :integer, required: true, description: "The review (see list_my_reviews)."
       param :verdict, type: :string, enum: %w[looks_good needs_changes], description: "Your verdict."
       param :note, type: :string, description: "A general note."
+      param :page_version, type: :integer,
+                           description: "The page version you reviewed (the review's version, or a later one). Omit for the latest."
       param :notes, type: :array, description: "Notes on places of the page.",
             items: { type: "object", required: [ "label" ],
                      properties: { label: { type: "string", enum: LABELS },
@@ -34,7 +37,7 @@ module PersonalTools
 
       submission = Pages::Reviews.submit!(review: review, reviewer_name: user.name, user: user,
                                           verdict: params[:verdict].presence || "none", note: params[:note],
-                                          notes: notes, via: "mcp")
+                                          notes: notes, via: "mcp", page_version: params[:page_version])
       success(review: ReviewRow.call(review.reload), submission_id: submission.id)
     rescue Pages::Reviews::Refused, ActiveRecord::RecordInvalid => e
       error(e.message)

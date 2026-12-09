@@ -7,20 +7,22 @@ module Web
         true
       end
 
+      # Inviting, changing and removing the client's people is the client's own
+      # admins' job; an agency's rows are kept by the agency (Agencies::AccessSync).
       def create?
-        admin?
+        client_admin?
       end
 
       def resend?
-        admin? && same_company?
+        client_admin? && same_company? && !target_membership.delegated?
       end
 
       def update?
-        admin? && same_company? && not_changing_own_role?
+        client_admin? && same_company? && !target_membership.delegated? && not_changing_own_role?
       end
 
       def destroy?
-        admin? && same_company? && not_self?
+        client_admin? && same_company? && !target_membership.delegated? && not_self?
       end
 
       private

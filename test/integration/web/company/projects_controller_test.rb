@@ -164,6 +164,16 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: project))
   end
 
+  test "a person in several workspaces opens one where we host without an N+1 over the others" do
+    saas!
+    2.times { create(:company_membership, user: @user, company: create(:company), role: "admin") }
+
+    get company_projects_path(company_slug: @company.slug)
+
+    assert_response :success
+    assert inertia.props[:permissions][:canManageBilling]
+  end
+
   test "UC-2.1: while nothing waits the page carries nothing about workers" do
     saas!
 
@@ -188,6 +198,26 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, waiting[:count], "the session that has the worker is not waiting"
     assert_equal longest.created_at.iso8601, waiting[:oldestSince]
     assert_equal [ { "projectId" => marketing.id, "count" => 3 } ], waiting[:projects]
+  end
+
+  test "UC-2.2: with several projects waiting, the longest wait is the oldest of all of them" do
+    saas!
+    with_company_limit(@company, 1)
+    marketing = create(:project, company: @company, owner: @user)
+    sdlc = create(:project, company: @company, owner: @user)
+    travel_to(50.minutes.ago) { enqueue(marketing) }
+    longest = travel_to(42.minutes.ago) { enqueue(sdlc) }
+    travel_to(30.minutes.ago) { enqueue(marketing) }
+    enqueue(marketing)
+    SessionAdmissionService.drain!
+
+    get company_projects_path
+
+    waiting = inertia.props[:waiting]
+    assert_equal 3, waiting[:count]
+    assert_equal longest.created_at.iso8601, waiting[:oldestSince]
+    assert_equal [ { "projectId" => marketing.id, "count" => 2 }, { "projectId" => sdlc.id, "count" => 1 } ],
+                 waiting[:projects].sort_by { |row| row["projectId"] }
   end
 
   # == the prompt to add workers (§8) ==

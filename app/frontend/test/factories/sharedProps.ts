@@ -24,6 +24,9 @@ const buildSharedMembership = (overrides: Partial<Membership> = {}): Membership 
   role: 'admin',
   state: 'active',
   company: buildSharedCompany(),
+  agencyId: null,
+  pinnedAt: null,
+  lastOpenedAt: null,
   ...overrides,
 });
 
@@ -51,6 +54,7 @@ export const buildSharedUser = (overrides: Partial<CurrentUser> = {}): CurrentUs
   currentRole: 'admin',
   currentCompany: buildSharedCompany(),
   memberships: [buildSharedMembership()],
+  agencies: [],
   ...overrides,
 });
 

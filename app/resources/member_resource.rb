@@ -45,6 +45,14 @@ class MemberResource < ApplicationResource
     membership.user.created_at
   end
 
+  typelize "number | null"
+  attribute :agency_id, &:agency_id
+
+  typelize "string | null"
+  attribute :agency_name do |membership|
+    membership.agency&.name
+  end
+
   typelize "{ id: number; name: string } | null"
   attribute :invited_by do |membership|
     next nil if membership.invited_by.blank?

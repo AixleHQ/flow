@@ -106,4 +106,15 @@ class CurrentUserResource < ApplicationResource
       b_finished: membership.product_tour_finished?("b"),
       hello_flow_available: ProductTour.hello_flow_available? }
   end
+
+  # The agencies whose console this person may open (docs/design/agency-partners.md §8.1):
+  # the user menu's Agency item and the switcher's group names.
+  typelize "{ id: number; slug: string; name: string; role: 'admin' | 'member' }[]"
+  attribute :agencies do |user|
+    next [] unless Agencies.enabled?
+
+    AgencyMembership.active.joins(:agency).merge(Agency.with_state(:active, :suspended)).where(user_id: user.id)
+                    .order("agencies.name").pluck("agencies.id", "agencies.slug", "agencies.name", :role)
+                    .map { |id, slug, name, role| { id: id, slug: slug, name: name, role: role } }
+  end
 end

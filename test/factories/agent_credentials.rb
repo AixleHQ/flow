@@ -26,7 +26,7 @@ FactoryBot.define do
     # membership, creating one when the user has none rather than inventing an
     # unrelated company the validation would (correctly) reject.
     before(:create) do |credential|
-      next if credential.company_id.present?
+      next if credential.company_id.present? || credential.agency_id.present?
 
       membership = if credential.user
         credential.user.company_memberships.first ||

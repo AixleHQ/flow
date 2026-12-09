@@ -16,6 +16,10 @@ class ProjectTest < ActiveSupport::TestCase
     assert_equal %w[project project-1], [ first.slug, second.slug ]
   end
 
+  test "underscores in a name become hyphens in its slug" do
+    assert_equal "support-desk-v2", create(:project, company: @company, owner: @project_owner, name: "_Support_desk v2").slug
+  end
+
   test "accessible_by? is true for owner" do
     assert @project.accessible_by?(@project_owner)
   end

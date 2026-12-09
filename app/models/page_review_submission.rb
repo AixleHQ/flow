@@ -13,6 +13,7 @@ class PageReviewSubmission < ApplicationRecord
 
   validates :reviewer_name, presence: true, length: { maximum: 80 }
   validates :note, length: { maximum: 8_000 }
+  validates :page_version, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
   validate :notes_shape
 
   def counts_as_verdict?

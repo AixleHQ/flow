@@ -24,16 +24,36 @@ class ProjectMove::PreflightTest < ActiveSupport::TestCase
     assert_equal "pending", @s.pending_run.reload.state
   end
 
-  test "a live agent, the project's own company and an inactive company each block the move" do
-    create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "running")
+  test "the project's own company and an inactive company each block the move" do
     @s.target.suspend!
 
     blockers = ProjectMove::Preflight.new(project: @s.project, target: @s.target).blockers
     own = ProjectMove::Preflight.new(project: @s.project, target: @s.source).blockers
 
-    assert_equal [ "Contoso is suspended and cannot take projects.",
-                   "1 session(s) are running in this project. Stop them before moving it." ], blockers
+    assert_equal [ "Contoso is suspended and cannot take projects." ], blockers
     assert_includes own, "The project already belongs to Northwind."
+  end
+
+  test "a live agent does not block the move; its session is listed to cancel, with whose it is" do
+    live = create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "running")
+
+    preflight = ProjectMove::Preflight.new(project: @s.project, target: @s.target)
+
+    assert preflight.movable?, preflight.blockers.to_sentence
+    assert_equal [ live ], preflight.sessions_to_cancel
+    assert_equal [ { "id" => live.id, "state" => "running", "type" => "agent_session", "user" => @s.owner.name } ],
+                 preflight.to_h["cancelled_sessions"]
+  end
+
+  test "a run's own step session is cancelled with its run, not listed on its own" do
+    run = create(:workflow_run, :running, workflow: @s.workflow, project: @s.project, user: @s.owner)
+    step_session = create(:terminal_session, project: @s.project, user: @s.owner, state: "running")
+    create(:step_run, :running, workflow_run: run, step: @s.step, terminal_session: step_session)
+
+    preflight = ProjectMove::Preflight.new(project: @s.project, target: @s.target)
+
+    assert_equal [ @s.pending_run, run ], preflight.runs_to_cancel
+    assert_empty preflight.sessions_to_cancel
   end
 
   test "a queued session no run accounts for is cancelled on its own" do
@@ -52,6 +72,45 @@ class ProjectMove::PreflightTest < ActiveSupport::TestCase
 
     assert_not_includes preflight.people_without_agent_credentials, @s.shared_member
     assert_includes preflight.people_without_agent_credentials, @s.owner
+  end
+
+  test "counts each person's assigned tasks and names their teams, and the teams their leaving empties" do
+    crew = create(:project_team, project: @s.project, name: "Release crew")
+    create(:project_team_member, project_team: crew, user: @s.outsider)
+    mixed = create(:project_team, project: @s.project, name: "Mixed")
+    create(:project_team_member, project_team: mixed, user: @s.outsider)
+    create(:project_team_member, project_team: mixed, user: @s.shared_member)
+    @s.schedule_binding.update!(run_as_team: crew)
+
+    preflight = ProjectMove::Preflight.new(project: @s.project, target: @s.target)
+
+    assert_equal({ @s.outsider.id => 1, @s.shared_member.id => 1 }, preflight.assignment_counts)
+    assert_equal [ crew, mixed ], preflight.teams_by_member[@s.outsider.id]
+    assert_equal [ crew ], preflight.teams_emptied_by([ @s.outsider.id ])
+    assert_equal({ "id" => crew.id, "name" => "Release crew", "triggers" => 1, "tasks" => 0 }, preflight.team_row(crew))
+  end
+
+  test "lists where each detached integration is attached, and which ones a Slack of the target takes over" do
+    shared = slack_install(@s.source, "T0SHARED")
+    other = slack_install(@s.source, "T0OTHER")
+    successor = slack_install(@s.target, "T0SHARED")
+    @s.workflow.merge_config!("base_integration_ids" => [ shared.id ])
+    @s.step.update!(integration_ids: [ shared.id, other.id ])
+
+    rows = ProjectMove::Preflight.new(project: @s.project, target: @s.target).to_h["detached_integrations"]
+
+    assert_equal [
+      { "id" => shared.id, "name" => shared.name, "provider" => "slack", "attached_to" => [ "Release", "Release › Draft" ],
+        "switched_to" => { "id" => successor.id, "name" => successor.name } },
+      { "id" => other.id, "name" => other.name, "provider" => "slack", "attached_to" => [ "Release › Draft" ] }
+    ], rows.sort_by { |row| row["id"] }
+  end
+
+  private
+
+  def slack_install(company, team_id)
+    create(:integration, provider: :slack, status: :active, company: company, name: "#{company.name} #{team_id}",
+                         settings: { "team_id" => team_id, "team_name" => team_id })
   end
 end
 

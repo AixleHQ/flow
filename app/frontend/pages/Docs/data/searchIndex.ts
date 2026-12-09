@@ -274,7 +274,13 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'pages',
     title: 'Pages and reviews',
     section: 'User guide',
-    desc: 'Pages agents publish on the pages domain behind a password: when to use one (spec review, mockups, diagrams, Q&A, dashboards, live previews), turning them on, who can do what, page settings and the password link, the chat and its page agent, the App tab, the canvas toolkit, reviews and the review gate, worked examples, limits and retention.',
+    desc: 'Pages agents publish on the pages domain behind a password: when to use one (spec review, mockups, diagrams, Q&A, dashboards, live previews), turning them on, who can do what, pages through the personal MCP, page settings and the password link, the chat and its page agent (with a setup step or without), a paused page and why, the App tab, the canvas toolkit, reviews and the review gate, worked examples, limits and retention.',
+  },
+  {
+    slug: 'partner-agencies',
+    title: 'Partner agencies',
+    section: 'User guide',
+    desc: 'Partners who bring workspaces and work inside them: the agency console (dashboard, clients, staff, agents, templates), who works in which client and with which role, proposals and requests, agency agent logins, handing over, Settings → Partner for the client, Needs attention, workspace mutes and the daily digest.',
   },
   {
     slug: 'trackers',

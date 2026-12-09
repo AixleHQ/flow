@@ -229,7 +229,7 @@ class Project < ApplicationRecord
     return if slug.present?
 
     # parameterize drops what it cannot transliterate, so a name like "Проект" gives "".
-    base_slug = name.to_s.parameterize.presence || "project"
+    base_slug = name.to_s.tr("_", " ").parameterize.presence || "project"
     self.slug = base_slug
 
     # Ensure uniqueness within company

@@ -5,8 +5,9 @@ module ProjectMove
   # copied: their tenant columns change in one transaction, so every id, task
   # number, Temporal schedule id and webhook slug stays what it was.
   #
-  # Before the transaction it cancels the work that has not started and copies the
-  # company assets the project points at. Inside it, under the project's row lock
+  # Before the transaction it cancels the project's runs and sessions still at work,
+  # live agents included, and copies the company assets the project points at.
+  # Inside it, under the project's row lock
   # and the row locks of the project's workflows (lock_workflows!),
   # it reads the preflight again and refuses if anything changed: a run or session
   # created in the meantime waits on that lock (their foreign key to the project
@@ -38,11 +39,12 @@ module ProjectMove
     def call
       preflight = Preflight.new(project: @project, target: @target)
       refuse_unless_allowed!(preflight)
-      cancel_waiting_work!(preflight)
+      cancelled = preflight.cancellation_report
+      cancel_work!(preflight)
       copier = AssetCopier.new(project: @project, assets: preflight.company_assets, source: @source).copy!
 
       begin
-        Project.transaction { move!(preflight, copier) }
+        Project.transaction { move!(cancelled, copier) }
       rescue StandardError
         copier.discard!
         raise
@@ -64,22 +66,27 @@ module ProjectMove
       return if !preflight.cancellations? || @confirm_cancellations
 
       refuse!("Confirm that the move cancels #{preflight.runs_to_cancel.size} run(s) and " \
-              "#{preflight.sessions_to_cancel.size} queued session(s).")
+              "#{preflight.sessions_to_cancel.size} session(s).")
     end
 
-    def cancel_waiting_work!(preflight)
+    # Lifecycle.cancel ends a live session at once, so the second preflight finds
+    # nothing at work; its container is torn down afterwards, in a namespace named
+    # after the project (KubernetesRuntime#namespace_for), which the move keeps.
+    def cancel_work!(preflight)
       preflight.runs_to_cancel.each { |run| WorkflowService.cancel(run: run, by: @actor) }
-      preflight.waiting_sessions.find_each { |session| Sessions::Lifecycle.cancel(session) }
+      preflight.sessions_at_work.find_each do |session|
+        Sessions::Lifecycle.cancel(session, error_message: "The project moved to #{@target.name}.")
+      end
     end
 
-    def move!(first_reading, copier)
+    def move!(cancelled, copier)
       @project.lock!
       lock_workflows!
       preflight = Preflight.new(project: @project, target: @target)
       refuse!(preflight.blockers.join(" ")) unless preflight.movable?
       refuse!("A run or session started in #{@project.name} while it was being moved. Try again.") if preflight.cancellations?
 
-      report = preflight.to_h.merge(first_reading.cancellation_report)
+      report = preflight.to_h.merge(cancelled)
       report["copied_assets"] = report["copied_assets"].map { |row| row.merge("copy_id" => copier.copies[row["id"]]&.id) }
       previous_owner_id = @project.owner_id
 
@@ -108,6 +115,7 @@ module ProjectMove
       Repository.where(id: preflight.detached_repositories.map(&:id)).update_all(integration_id: nil, updated_at: Time.current)
       ProjectTracker.where(id: preflight.detached_trackers.map(&:id))
                     .update_all(status: "detached", primary: false, updated_at: Time.current)
+      switch_chat_links!(preflight)
       preflight.integration_links.each { |_, links| links.delete_all }
       Integration.where(id: preflight.deactivated_integrations.map(&:first).map(&:id))
                  .update_all(status: "inactive", updated_at: Time.current)
@@ -117,6 +125,19 @@ module ProjectMove
       TriggerBinding.release_chat_channels!(TriggerBinding.where(project_id: @project.id))
       ChatChannelConnection.where(project_id: @project.id).delete_all
       ChatConnectCode.where(project_id: @project.id).delete_all
+    end
+
+    # A link that would duplicate one the workflow or step already has to the
+    # successor goes, since a workflow or step attaches an integration once.
+    def switch_chat_links!(preflight)
+      preflight.chat_successors.each do |integration_id, successor|
+        preflight.integration_links.each do |model, links|
+          owner = model == StepResourceLink ? :step_id : :workflow_id
+          moving = links.where(integration_id: integration_id)
+          moving.where(owner => model.where(integration_id: successor.id).select(owner)).delete_all
+          moving.update_all(integration_id: successor.id)
+        end
+      end
     end
 
     # Every runner the project's rows name is one of the source company's, and
@@ -202,7 +223,8 @@ module ProjectMove
         "member_policy" => @member_policy,
         "added_members" => added.map { |user| { "id" => user.id, "email" => user.email } },
         "dropped_members" => dropped.map { |user| { "id" => user.id, "email" => user.email } },
-        "cleared_assignments" => cleared
+        "cleared_assignments" => cleared,
+        "emptied_teams" => preflight.teams_emptied_by(dropped.map(&:id)).map { |team| preflight.team_row(team) }
       }
     end
 

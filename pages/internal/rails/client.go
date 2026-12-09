@@ -54,11 +54,13 @@ type Version struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// Review is a page's open review.
+// Review is a page's open review. Mode "interactive" means the first verdict, anyone's,
+// closes it; on a "gated" one a visitor's verdict waits for a member.
 type Review struct {
 	ID          int64  `json:"id"`
 	Note        string `json:"note"`
 	PageVersion int    `json:"page_version"`
+	Mode        string `json:"mode"`
 }
 
 // Page is the answer of `GET /api/v1/internal/pages/<id>`. Fields the struct does not
@@ -132,14 +134,16 @@ type ReviewNote struct {
 	Text   string  `json:"text"`
 }
 
-// NewReview is a reviewer's submission.
+// NewReview is a reviewer's submission. PageVersion is the version the reviewer had
+// open; zero leaves it to the app (the version live when it records the submission).
 type NewReview struct {
-	ReviewID int64        `json:"review_id"`
-	Name     string       `json:"name"`
-	Verdict  string       `json:"verdict"`
-	Note     string       `json:"note"`
-	Notes    []ReviewNote `json:"notes"`
-	IP       string       `json:"ip"`
+	ReviewID    int64        `json:"review_id"`
+	Name        string       `json:"name"`
+	Verdict     string       `json:"verdict"`
+	Note        string       `json:"note"`
+	Notes       []ReviewNote `json:"notes"`
+	PageVersion int          `json:"page_version,omitempty"`
+	IP          string       `json:"ip"`
 }
 
 // AppTarget is where a page's live app answers now.

@@ -3,12 +3,13 @@
 module Pages
   # Reviews: a page open for feedback (docs/design/interactive-pages.md §6.9).
   #
-  # An interactive session gets the feedback as it comes and its person closes the
-  # review. An automatic step leaves its board task waiting on a review gate; the first
-  # member's verdict closes the review and resolves the gate, which moves the task to the
-  # column the review names for that verdict or fires its column's workflow again
-  # (Gates::Route). A visitor's verdict is feedback until a member accepts it. Anyone writing in the page's
-  # chat can have its page agent close the review, gated or not.
+  # An interactive session gets the feedback as it comes; the first verdict on it closes
+  # the review, whoever gives it, a visitor included, and so does its person. An automatic
+  # step leaves its board task waiting on a review gate; the first member's verdict closes
+  # the review and resolves the gate, which moves the task to the column the review names
+  # for that verdict or fires its column's workflow again (Gates::Route). There a visitor's
+  # verdict is feedback until a member accepts it, since it would move the task. Anyone
+  # writing in the page's chat can have its page agent close the review, gated or not.
   module Reviews
     class Refused < StandardError; end
 
@@ -45,14 +46,15 @@ module Pages
     end
 
     # @param user [User, nil] a signed-in member, or nil for a visitor with the password
-    def submit!(review:, reviewer_name:, verdict:, note:, notes:, via:, user: nil)
+    # @param page_version [Integer, String, nil] the version the reviewer had open
+    def submit!(review:, reviewer_name:, verdict:, note:, notes:, via:, user: nil, page_version: nil)
       raise Refused, "This review is closed" unless review.open?
 
       submission = review.submissions.create!(
         user: user, reviewer_name: (user&.name.presence || reviewer_name.to_s.strip).truncate(80),
         verified: user.present?, verdict: verdict.presence || "none", note: note.to_s.strip.presence,
         notes: Array(notes).map { |n| n.respond_to?(:to_unsafe_h) ? n.to_unsafe_h : n.to_h }.map(&:deep_stringify_keys),
-        via: via
+        via: via, page_version: reviewed_version(review, page_version)
       )
       activity(review, :review_submitted, user, actor_type: user ? :human : :system,
                extra: { "reviewer_name" => submission.reviewer_name, "verified" => submission.verified?,
@@ -60,8 +62,11 @@ module Pages
       Notifications.publish("review.feedback", subject: review, project: review.project, actor: user,
                                                submission_id: submission.id, reviewer_name: submission.reviewer_name,
                                                verified: submission.verified?, verdict: submission.verdict.to_s)
-      close!(review: review, user: user, verdict: VERDICT_FOR.fetch(submission.verdict.to_s)) if closes_gated?(review, submission)
-      Pages::DeliveryJob.kick("review", review.id) if review.reload.interactive? && review.open?
+      if closes?(review, submission)
+        close!(review: review, user: user, verdict: VERDICT_FOR.fetch(submission.verdict.to_s),
+               name: (submission.reviewer_name unless user))
+      end
+      Pages::DeliveryJob.kick("review", review.id) if review.reload.interactive?
       Pages::Events.review(review.page)
       submission
     end
@@ -69,7 +74,7 @@ module Pages
     # A member takes a visitor's verdict as their own: it closes the review as their verdict
     # would, recorded as given by them and naming whose verdict it was.
     def accept!(review:, submission:, user:)
-      raise Refused, "A review an interactive session opened is closed by its person" unless review.gated?
+      raise Refused, "A verdict on a review an interactive session opened closes it as it is" unless review.gated?
       raise Refused, "That feedback gives no verdict to accept" unless submission.verdict.to_s.in?(VERDICT_FOR.keys)
       raise Refused, "Only a member of the project accepts a verdict" unless member?(review, user)
 
@@ -79,8 +84,9 @@ module Pages
     end
 
     # Closes the review: by the interactive session's person or by someone writing in the
-    # page's chat (both through `review_complete`), or by the first member's verdict on a
-    # gated one. `name` is who closed it when they have no account: a visitor in the chat.
+    # page's chat (both through `review_complete`), or by the first verdict on it (a
+    # member's, on a gated one). `name` is who closed it when they have no account: a
+    # visitor on the page or in the chat.
     def close!(review:, user:, verdict: nil, name: nil)
       closed = PageReview.transaction do
         review.lock!
@@ -100,8 +106,19 @@ module Pages
       review
     end
 
-    def closes_gated?(review, submission)
-      review.gated? && submission.counts_as_verdict? && member?(review, submission.user)
+    # A page can get a new version while its review is open, so the version a reviewer
+    # had open is theirs to say. A client that does not say (an agent through MCP, a
+    # page shell from before the field) reviewed the version live when it submitted.
+    def reviewed_version(review, page_version)
+      latest = review.page.latest_version
+      version = Integer(page_version, exception: false)
+      version&.between?(1, latest) ? version : latest
+    end
+
+    def closes?(review, submission)
+      return submission.verdict.to_s.in?(VERDICT_FOR.keys) if review.interactive?
+
+      submission.counts_as_verdict? && member?(review, submission.user)
     end
 
     def member?(review, user)

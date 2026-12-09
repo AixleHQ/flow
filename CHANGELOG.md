@@ -13,24 +13,46 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-09
+
 ### Added
 - **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on a task. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
 - Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
+- **Partner agencies**: where we host, a partner agency can bring workspaces and work inside them. Its people open the agency console at `/agency/<slug>` from the agency's square at the top of the workspace rail, or from the user menu, and it keeps the app's sidebar, with its own **Needs attention** over its clients: a dashboard of its clients like the admin one, its clients with the proposals and requests it sent, its staff and its own templates. Each of its people connects their agency agent logins once, on their profile inside any client, and they serve every client. An agency admin proposes a new workspace, which the client's admin creates from the emailed link, or asks an existing workspace's admins to accept the agency; gives each person a list of clients or all of them, and one role in them (Viewer, Employee or Admin). Those people are in each client at once, with no invitation and no onboarding, and out of it when they leave the agency or the client is released. They run agents on logins connected once for the agency, and never reach a client's billing, workers, sign-in settings or its own people.
+- **Partner agencies**: a client's admins see the agency that works in their workspace on **Settings → Partner**: since when, its people here and their role, the triggers that still run as them and who of the client's people has no agent connected. They accept or decline an agency's request there. A workspace already paying us joins an agency once we approve it. The agency's people show in **Members** marked as the partner's, and only the agency or we can change them.
+- **Partner agencies**: an agency admin publishes a project, with the files its steps use, as a template only the agency's people see, installs it in many clients at once, and brings the clients on an older version up to the new one in place; what a client had before stays in its version history.
+- **Partner agencies**: **Needs attention** (`/attention`) lists, across every workspace you are in, the runs that failed, steps waiting for an answer, runs stopped by a provider quota, agent logins that need a new sign-in and, for admins, a trial ending or a workspace stopped for billing. The workspace switcher lists pinned and recently opened workspaces first and groups an agency's clients under the agency. The personal MCP server has `list_attention` and `list_agency_clients`.
+- **Inbox**: mute a whole workspace under **Profile → Notifications**, and turn on a daily email of what reached your Inbox unread.
+- **Admin**: **Agencies** in `/admin`: create, suspend, reactivate and terminate an agency, add its staff, attach a workspace to it or move one between agencies, end an attachment, record its own workspaces and take one person out of one client. **Agency client requests** is the queue of accepted requests for workspaces already paying us, approved or rejected there. The dashboard has a **Channel** column and filter, the agency a company came through or Direct, and its tiles are split between Direct and agencies.
+- **Sessions & Runs**: agent containers have PyYAML, so an agent's Python script that reads YAML (BMad's ticket tree script among them) runs with plain `python3`.
+- **Pages**: make and change pages through the personal MCP: `create_page` (a canvas from one HTML file, or from a folder uploaded with `create_page_upload`), `publish_page_version`, `update_page` and `get_page`. They return the page's password and its link with password, as its settings in Flow show them.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
 
 ### Changed
+- **Admin**: moving a project to another company no longer waits for its agents to finish. Confirming the move cancels every run and session still at work in the project, live agents included, and then moves it; the report names each cancelled session and whose it was. A move that is blocked says why beside **Move project**.
+- **Admin**: the project move page says what taking people off costs: each person's assigned tasks and teams, and which teams would be left with no one to run their triggers. It lists the workflows and steps that lose each integration, and a company-wide Slack or Teams that the target company has connected for the same workspace now stays attached to them through the target's integration.
+- **Reviews**: the first verdict on a review an interactive session opened closes it, whoever gives it, a visitor on the page included; notes alone leave it open. The session still gets that last feedback, told that a verdict closed the review. The review's screen says who asked and who decides ("asked by Dana · any member decides"), and the page's review panel says what a verdict does.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
+- **Pages**: a page's chat turns on without a setup step. Its page agent then runs on your first runtime with only the page's brief and the page's own tools; pick a setup step to give it a workflow step's instructions, tools, skills and repositories. Clearing a page's setup step no longer turns its chat off.
 
 ### Removed
 - **Reviews**: the `/review-complete` command. The person of an interactive session closes a review by telling the agent in their own words, on every runtime.
 
 ### Fixed
 - **Sessions & Runs**: two sessions of one project or one person starting at the same moment no longer fail one of them with `Phase create_container failed: … already exists`. Both prepare the same Kubernetes namespace, and the session that found its network policy, pull secret, terminal middleware or the namespace itself already created by the other now uses it.
+- **Companies & projects**: the projects list no longer fails with an error when the last session waiting for a worker gets one while the page loads.
+- **Pages**: browser automation, an agent checking a page among it, can reach the comment box on a page's canvas by its role; it sat in a closed shadow root.
+- **Templates**: `templates:validate` no longer warns that a step names a tool it does not list when the step says it does not have that tool.
+- **Reviews**: each feedback records the page version its reviewer had open. The review screen shows it beside the feedback and says when the page has moved on since the review was opened ("opened on version 1 · showing version 2"), and the feedback an agent reads names it per reviewer, so a verdict given on an older version is no longer taken for the latest.
+- **Pages**: a page whose setup step has a GitHub, GitLab, Bitbucket or Azure DevOps repository starts its page agent. The start was refused with "Integrations contains integrations of a provider that cannot be attached".
+- **Pages**: a page whose agent cannot start is paused, with the reason on its screen in Flow and **Turn back on**, instead of showing the chat as starting for ever. Turning it back on sends the agent the messages that waited.
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
+- **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.
 - **Reviews**: an interactive session given `request_review` gets `review_complete` with it, so its person can close the review it opened even when the step attached only `request_review`.
 - **Sessions & Runs**: a worker that starts while a Temporal server is restarting no longer reports `Schedule sync left 1 schedule(s) unconverged … Not enough hosts to serve the request`. The schedule sync at worker start repeats a call Temporal refuses for a moment, at most twice in one sync, and reports only what still fails.
+- **Sessions & Runs**: Gemini CLI sessions get Flow's tools again, `finish_session` included. Since the agent images moved to Node 26 (October), Gemini could not connect to any HTTP MCP server, so an automatic Gemini step could not end itself.
 
 ## [1.27.0] - 2026-12-08
 
@@ -2143,7 +2165,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.27.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.28.0...develop
+[1.28.0]: https://github.com/AixleHQ/flow/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/AixleHQ/flow/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/AixleHQ/flow/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/AixleHQ/flow/compare/v1.24.0...v1.25.0

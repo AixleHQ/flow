@@ -116,11 +116,13 @@ module Pages
       assert_nil @page.reload.current_session
     end
 
-    test "a page whose agent cannot start stops delivery" do
+    test "a page whose agent cannot start stops delivery and is paused with the reason" do
       create(:page_message, page: @page)
-      @page.update!(current_session: nil, setup_step: nil)
+      @page.update!(current_session: nil)
 
       assert_equal :stop, Delivery.messages(@page)
+      assert_equal "paused", @page.reload.chat_status
+      assert_not_nil @page.paused_reason
     end
 
     test "new feedback on an interactive review is written beside the page and its session is prompted once" do
@@ -136,6 +138,18 @@ module Pages
       assert_not_nil submission.reload.delivered_at
       assert_equal :done, Delivery.review(review)
       assert_equal 1, typed.size
+    end
+
+    test "the feedback whose verdict closed an interactive review still reaches its session, which is told so" do
+      review = create(:page_review, page: @page, session: ready_session, state: "completed", verdict: "approved",
+                                    closed_by_name: "Pat")
+      create(:page_review_submission, page_review: review, reviewer_name: "Pat", verdict: "looks_good")
+      path = "#{review.feedback_dir}/#{review.id}.md"
+
+      assert_equal :done, Delivery.review(review)
+
+      assert_includes @runtime.fs[path], "State: completed — approved"
+      assert_equal [ "A verdict closed the review on the page: #{path}" ], typed
     end
 
     test "feedback and chat messages reach a session on any runtime" do

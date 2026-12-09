@@ -752,13 +752,13 @@ class SessionContextServiceTest < ActiveSupport::TestCase
 
   test "Gemini adapter session_command returns gemini --yolo for interactive mode" do
     adapter = Agents::GeminiCliAdapter.new
-    assert_equal "gemini --yolo", adapter.session_command(mode: "interactive")
+    assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", adapter.session_command(mode: "interactive")
   end
 
   test "Gemini adapter session_command returns yolo command for non_interactive mode" do
     adapter = Agents::GeminiCliAdapter.new
     result = adapter.session_command(mode: "non_interactive")
-    assert_equal "gemini --yolo", result
+    assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", result
   end
 
   test "Grok adapter session_command returns grok --yolo --minimal for both modes" do

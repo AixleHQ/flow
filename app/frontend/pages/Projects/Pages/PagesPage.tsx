@@ -29,7 +29,7 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-import { chatStatus, pageState, type SetupStep, stepOptions } from './pageStatus';
+import { chatStatus, pageState, SETUP_STEP_HINT, type SetupStep, stepOptions } from './pageStatus';
 
 interface Props extends SharedProps {
   project: Project;
@@ -76,7 +76,7 @@ function NewPageModal({
         title: form.title.trim(),
         brief: form.brief.trim(),
         setup_step_id: form.setupStepId ? Number(form.setupStepId) : null,
-        chat_enabled: Boolean(form.setupStepId) && form.chatEnabled,
+        chat_enabled: form.chatEnabled,
       },
       { onSuccess: close, onFinish: () => setSaving(false) },
     );
@@ -108,26 +108,19 @@ function NewPageModal({
         />
         <Select
           label="Setup step"
-          description="The page agent takes its agent, instructions, tools and skills from this workflow step. The step itself does not run."
-          placeholder={steps.length ? 'Pick a step' : 'No workflow steps in this project'}
+          description={SETUP_STEP_HINT}
+          placeholder={steps.length ? 'No step' : 'No workflow steps in this project'}
           data={stepOptions(steps)}
           value={form.setupStepId}
-          onChange={(setupStepId) =>
-            setForm((f) => ({ ...f, setupStepId, chatEnabled: setupStepId ? f.chatEnabled : false }))
-          }
+          onChange={(setupStepId) => setForm((f) => ({ ...f, setupStepId }))}
           searchable
           clearable
           disabled={steps.length === 0}
         />
         <Switch
           label="Turn chat on"
-          description={
-            form.setupStepId
-              ? 'The first message starts the agent, which draws the first version. It runs as you.'
-              : 'Pick a setup step to turn chat on.'
-          }
+          description="The first message starts the agent. It runs as you."
           checked={form.chatEnabled}
-          disabled={!form.setupStepId}
           onChange={(event) => {
             const chatEnabled = event.currentTarget.checked;
             setForm((f) => ({ ...f, chatEnabled }));

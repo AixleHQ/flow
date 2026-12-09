@@ -35,6 +35,32 @@ class Admin::ProjectMovesTest < ActionDispatch::IntegrationTest
     assert_includes body, "reserved 2 concurrent sessions"
   end
 
+  test "a live agent is offered for cancelling, and the move can be confirmed" do
+    live = create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "running")
+    sign_in_as(@admin)
+
+    get new_admin_project_move_path(@s.project, target_company_id: @s.target.id)
+
+    assert_response :success
+    page = Nokogiri::HTML(response.body)
+    assert_includes page.text.squish, "Session ##{live.id} — Agent session, #{@s.owner.name} (running)"
+    assert page.at_css("input[type=checkbox][name=confirm_cancellations]"), "the cancellation can be confirmed"
+    assert_not page.at_css("input[type=submit][value='Move project']")["disabled"]
+  end
+
+  test "a blocked move says why beside the button, with nothing to confirm" do
+    create(:runner, company: @s.source, project: @s.project, name: "Lab")
+    sign_in_as(@admin)
+
+    get new_admin_project_move_path(@s.project, target_company_id: @s.target.id)
+
+    page = Nokogiri::HTML(response.body)
+    actions = page.at_css(".move-actions:has(input[value='Move project'])")
+    assert actions.at_css("input[type=submit]")["disabled"]
+    assert_includes actions.text.squish, "Runner Lab belongs to this project"
+    assert_nil actions.at_css("input[name=confirm_cancellations]"), "there is a run to cancel, but the move is blocked"
+  end
+
   test "the preflight and the report list the workflows that switch to Hosted" do
     runner = create(:runner, company: @s.source, name: "Prod VPC")
     @s.workflow.update!(runner: runner)
@@ -53,6 +79,34 @@ class Admin::ProjectMovesTest < ActionDispatch::IntegrationTest
 
     assert_includes response.body, "Workflows switched to Hosted"
     assert_nil @s.workflow.reload.runner_id
+  end
+
+  test "the preflight and the report say what taking people off costs and where an integration goes missing" do
+    crew = create(:project_team, project: @s.project, name: "Release crew")
+    create(:project_team_member, project_team: crew, user: @s.outsider)
+    @s.schedule_binding.update!(run_as_team: crew)
+    slack = create(:integration, provider: :slack, status: :active, company: @s.source, name: "Northwind Slack",
+                                 settings: { "team_id" => "T0NORTH", "team_name" => "Northwind" })
+    @s.step.update!(integration_ids: [ slack.id ])
+    sign_in_as(@admin)
+
+    get new_admin_project_move_path(@s.project, target_company_id: @s.target.id)
+
+    assert_response :success
+    body = response.body.squish
+    assert_includes body, "1 assigned task, in team Release crew"
+    assert_includes body, "Take them off the project and clear their 1 task assignment"
+    assert_includes body, "leaves no one in team Release crew (1 trigger, 0 assigned tasks)"
+    assert_includes body, "Integrations to detach from workflows"
+    assert_includes body, "<li>Release › Draft</li>"
+
+    post admin_project_move_path(@s.project), params: move_params(member_policy: "drop")
+    follow_redirect!
+
+    body = response.body.squish
+    assert_includes body, "Teams left with no one"
+    assert_includes body, "Release crew — 1 trigger, 0 assigned tasks"
+    assert_includes body, "Integrations detached from workflows"
   end
 
   test "moving shows the report and leaves it on the project" do

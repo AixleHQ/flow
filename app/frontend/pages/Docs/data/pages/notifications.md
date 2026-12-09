@@ -74,6 +74,7 @@ make them; **Reset to defaults** puts every switch back.
 | Your agent login can't be renewed | the owner of the CLI login (Claude Code, Codex, Cursor…) | on |
 | A connection you made needs reconnecting | the owner of the OAuth connection (connectors and integrations) | on |
 | Someone asked to join a workspace you administer | every admin of the workspace; only admins see this switch | on |
+| A partner agency asked to work in your workspace | every admin of the workspace who is not a partner's; done once any of them accepts or declines it on **Settings → Partner** | on |
 
 ### Runs
 
@@ -106,6 +107,8 @@ Comments and assignments made by agents count, and name the agent.
 | Your session was suspended or can soon no longer be restored | on |
 | Your role in a workspace changed | on |
 | Someone accepted your invitation | on |
+| A partner agency started or stopped working with your workspace (admins) | on |
+| A partner agency's people joined or left your workspace (admins) | on |
 
 You are never notified about something you did yourself.
 
@@ -115,6 +118,19 @@ A muted project sends you nothing, except **A step is waiting for your decision*
 waits for your review**: a run that waits on you fails without the first, and a task stays on
 its review gate without the second. Mute a project from an item's menu or with **Mute a project…** on
 the settings page; **Unmute** brings it back.
+
+### Muted workspaces
+
+A muted workspace sends you nothing from any of its projects, with the same two exceptions as a
+muted project. Mute one under **Mute a workspace** on the settings page; **Unmute** brings it back.
+It helps someone in many workspaces, such as a [partner agency](/docs/partner-agencies)'s people,
+who looks in some of them only now and then.
+
+### Daily digest
+
+Turn on **Daily digest email** on the settings page to get one email a day, at 07:00 UTC, of what
+reached your Inbox unread since the last one, grouped by workspace. A day with nothing unread sends
+nothing. It is off until you turn it on.
 
 ## Who can see an item
 

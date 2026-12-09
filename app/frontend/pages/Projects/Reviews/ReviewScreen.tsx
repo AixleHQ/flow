@@ -38,6 +38,7 @@ interface Props extends SharedProps {
   submissions: PageReviewSubmission[];
   earlier: PageReview[];
   canvasUrl: string | null;
+  canvasVersion: number | null;
   canvasOrigin: string;
   pageId: number;
   canClose: boolean;
@@ -69,8 +70,19 @@ function verdictExplanation(review: PageReview): string {
 }
 
 const ReviewScreen = () => {
-  const { project, currentUser, review, submissions, earlier, canvasUrl, canvasOrigin, pageId, canClose, cableStream } =
-    usePage<Props>().props;
+  const {
+    project,
+    currentUser,
+    review,
+    submissions,
+    earlier,
+    canvasUrl,
+    canvasVersion,
+    canvasOrigin,
+    pageId,
+    canClose,
+    cableStream,
+  } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const isOpen = review.state === 'open';
@@ -111,6 +123,7 @@ const ReviewScreen = () => {
         verdict,
         note: note.trim(),
         notes: notes.map(({ label, text, anchor }) => ({ label, text: text.trim(), anchor })),
+        page_version: canvasVersion,
       },
       {
         preserveScroll: true,
@@ -138,11 +151,13 @@ const ReviewScreen = () => {
   const closedVerdict = review.verdict ? REVIEW_VERDICTS[review.verdict] : null;
   const meta = [
     review.mode === 'gated' ? 'Opened by an automatic step' : 'Opened by an interactive session',
-    review.requestedByName && `for ${review.requestedByName}`,
+    review.requestedByName && `asked by ${review.requestedByName}`,
+    isOpen && (review.mode === 'gated' ? 'any member decides' : 'any reviewer decides'),
     formatDateMedium(review.createdAt),
   ].filter(Boolean);
 
-  let explanation = 'The session that asked gets your feedback; its person closes the review.';
+  let explanation =
+    "The session that asked gets your feedback. The first verdict closes the review, yours or anyone's on the page; notes alone do not.";
   if (review.gated) {
     explanation = canClose ? verdictExplanation(review) : `This review held task #${review.boardTaskNumber}.`;
   } else if (review.mode === 'gated') {
@@ -172,7 +187,9 @@ const ReviewScreen = () => {
                   Review of {review.pageTitle}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  version {review.pageVersion}
+                  {canvasVersion !== null && canvasVersion !== review.pageVersion
+                    ? `opened on version ${review.pageVersion} · showing version ${canvasVersion}`
+                    : `version ${review.pageVersion}`}
                 </Text>
                 {isOpen ? (
                   <StatusBadge state="open" tone="info">

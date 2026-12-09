@@ -51,14 +51,22 @@
           <h2>People who are not in <%= @target.name %></h2>
           <ul>
             <% @preflight.missing_members.each do |user| %>
+              <% tasks = @preflight.assignment_counts[user.id].to_i %>
+              <% teams = @preflight.teams_by_member.fetch(user.id, []) %>
               <li>
                 <%= user.name %> (<%= user.email %>)
+                <% if tasks.positive? || teams.any? %>
+                  — <%= [ (pluralize(number_with_delimiter(tasks), "assigned task") if tasks.positive?),
+                          ("in #{'team'.pluralize(teams.size)} #{teams.map(&:name).to_sentence}" if teams.any?) ].compact.join(", ") %>
+                <% end %>
                 <% if (state = @preflight.inactive_target_memberships[user.id]) %>
                   — <%= state %> in <%= @target.name %>; adding leaves that as it is and takes them off the project
                 <% end %>
               </li>
             <% end %>
           </ul>
+          <% cleared = @preflight.missing_members.sum { |user| @preflight.assignment_counts[user.id].to_i } %>
+          <% emptied = @preflight.teams_emptied_by(@preflight.missing_members.map(&:id)).map { |team| @preflight.team_row(team) } %>
           <fieldset>
             <legend class="move-muted">What happens to them</legend>
             <div class="move-choice">
@@ -67,8 +75,16 @@
             </div>
             <div class="move-choice">
               <%= radio_button_tag :member_policy, "drop" %>
-              <%= label_tag :member_policy_drop, "Take them off the project and clear their tasks" %>
+              <%= label_tag :member_policy_drop,
+                            cleared.positive? ? "Take them off the project and clear their #{pluralize(number_with_delimiter(cleared), 'task assignment')}" : "Take them off the project" %>
             </div>
+            <% if emptied.any? %>
+              <p class="move-muted move-choice-note" role="note">
+                Taking them off leaves no one in <%= "team".pluralize(emptied.size) %>
+                <%= emptied.map { |team| "#{team['name']} (#{pluralize(team['triggers'], 'trigger')}, #{pluralize(team['tasks'], 'assigned task')})" }.to_sentence %>:
+                what runs as <%= emptied.one? ? "that team" : "those teams" %> has no one to run as until someone joins.
+              </p>
+            <% end %>
             <div class="move-choice">
               <%= radio_button_tag :member_policy, "block" %>
               <%= label_tag :member_policy_block, "Do not move the project" %>
@@ -80,13 +96,16 @@
       <% end %>
 
       <div class="move-actions">
-        <% if @preflight.cancellations? %>
+        <% if @preflight.cancellations? && @preflight.movable? %>
           <div class="move-choice">
             <%= check_box_tag :confirm_cancellations, "1" %>
             <%= label_tag :confirm_cancellations, "Cancel the runs and sessions listed above" %>
           </div>
         <% end %>
         <%= submit_tag "Move project", class: "button button--danger", name: nil, disabled: !@preflight.movable? %>
+        <% unless @preflight.movable? %>
+          <span class="move-muted"><%= @preflight.blockers.join(" ") %></span>
+        <% end %>
       </div>
     <% end %>
   <% end %>

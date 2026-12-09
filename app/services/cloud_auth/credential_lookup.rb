@@ -18,7 +18,7 @@ module CloudAuth
     def claude_code(user_id:, company_id:)
       return nil if user_id.blank? || company_id.blank?
 
-      AgentCredential.find_by(user_id: user_id, company_id: company_id, agent_type: AGENT_TYPE)
+      AgentCredential.usable_for(user_id, company_id).find_by(agent_type: AGENT_TYPE)
     end
 
     def for_session(session)

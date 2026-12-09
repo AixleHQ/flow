@@ -19,13 +19,16 @@
 <% if report["cancelled_runs"].any? || report["cancelled_sessions"].any? %>
   <section class="move-section move-section--warning">
     <h2><%= verb.call("Will be cancelled", "Cancelled") %></h2>
-    <p class="move-muted">Work that had not started yet. A run or session with a live agent blocks the move instead.</p>
+    <p class="move-muted">Live agents included: what a running agent has not saved is lost.</p>
     <ul>
       <% report["cancelled_runs"].each do |run| %>
         <li>Run #<%= run["id"] %> — <%= run["workflow"] %> (<%= run["state"] %>)</li>
       <% end %>
       <% report["cancelled_sessions"].each do |session| %>
-        <li>Session #<%= session["id"] %> (<%= session["state"] %>)</li>
+        <li>
+          Session #<%= session["id"] %><%= " — #{session['type'].humanize}" if session["type"] %><%= ", #{session['user']}" if session["user"] %>
+          (<%= session["state"] %>)
+        </li>
       <% end %>
     </ul>
   </section>
@@ -73,6 +76,47 @@
     <ul>
       <% report["deactivated_integrations"].each do |integration| %>
         <li><%= integration["name"] %> (<%= integration["provider"] %>) — <%= integration["reason"] %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<% switched, detached = (report["detached_integrations"] || []).partition { |integration| integration["switched_to"] } %>
+<% if detached.any? %>
+  <section class="move-section move-section--warning">
+    <h2><%= verb.call("Integrations to detach from workflows", "Integrations detached from workflows") %></h2>
+    <p class="move-muted">They belong to <%= source %>. Until an integration of <%= target %> is attached in their place, these workflows and steps run without them.</p>
+    <ul>
+      <% detached.each do |integration| %>
+        <li>
+          <%= integration["name"] %><%= " (#{integration['provider']})" if integration["provider"] %>
+          <% if integration["attached_to"].present? %>
+            <ul>
+              <% integration["attached_to"].each do |place| %>
+                <li><%= place %></li>
+              <% end %>
+            </ul>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<% if switched.any? %>
+  <section class="move-section">
+    <h2><%= verb.call("Integrations to switch to #{target}'s", "Integrations switched to #{target}'s") %></h2>
+    <p class="move-muted"><%= target %> has connected the same workspace, so these workflows and steps keep it through <%= target %>'s integration.</p>
+    <ul>
+      <% switched.each do |integration| %>
+        <li>
+          <%= integration["name"] %> (<%= integration["provider"] %>) → <%= integration["switched_to"]["name"] %>
+          <ul>
+            <% integration["attached_to"].each do |place| %>
+              <li><%= place %></li>
+            <% end %>
+          </ul>
+        </li>
       <% end %>
     </ul>
   </section>

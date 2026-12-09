@@ -73,7 +73,7 @@ they name a flow users would recognize.
 | **Members** | Who is on the project and with what access (roles: Admin, Employee, Viewer) |
 | **Teams** | Named groups of project members a card can be assigned to and a trigger can run as; each run goes to one member, picked by the team's strategy |
 | **Analytics** | Spend, sessions, tokens, success — by project, agent, and source |
-| **Settings** | Project name, language, archive, delete |
+| **Settings** | Project name, language, workers, archive, delete |
 
 ### Build with AI
 
@@ -92,6 +92,12 @@ they name a flow users would recognize.
 | **Company assets** | Workspace-level files (admins) |
 | **Company members** | Who belongs to the company |
 | **Company settings** | Company name, branding and workers; sign-in access, SSO connections, domain verification and directory sync; billing (admins) |
+
+### Partners
+
+| Area | What it covers |
+| --- | --- |
+| **Partner agencies** | Partners who bring workspaces and work inside them, where we host: the agency console at `/agency/<slug>` (the dashboard of the agency's clients, its clients with proposals and requests, its staff and the clients and role each person has, the person's agency agent logins, the agency's own templates), **Settings → Partner** in a client workspace, and **Needs attention** across every workspace a person is in |
 
 ### Platform admin
 
@@ -153,6 +159,7 @@ Every area above is documented in one chapter of the
 | Sessions & Runs | 8. Sessions & Runs |
 | Assets | 9. Assets |
 | Pages, Reviews | 22. Pages & reviews |
+| Partner agencies | 23. Partner agencies |
 | Agents | 10. Agents |
 | Wrappers | 11. Wrappers |
 | Skills | 12. Skills |

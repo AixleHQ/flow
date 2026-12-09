@@ -44,10 +44,11 @@ class Web::MagicLinksController < Web::ApplicationController
 
     user = Auth::IdentityResolver.new(assertion, auto_join: false).resolve
     return redirect_to(login_path(error: "account_deleted")) if user.deleted?
-    return refuse_without_workspace(user) if no_active_membership?(user)
+    console = agency_console_only_path(user)
+    return refuse_without_workspace(user) if console.nil? && no_active_membership?(user)
 
     sign_in_or_prove(user, provider: provider)
-    redirect_to take_pending_sign_in_path || app_home_path
+    redirect_to console || take_pending_sign_in_path || app_home_path
   rescue Auth::IdentityResolver::SuperAdminProviderError
     redirect_to login_path(error: "super_admin_password_only")
   end
@@ -58,6 +59,8 @@ class Web::MagicLinksController < Web::ApplicationController
   # actually accept it — otherwise the mail promises a door that is bolted.
   def magic_link_offered_to?(user)
     return false unless Auth::PolicyResolver.deployment_allowlist_kinds.include?("magic_link")
+
+    return true if agency_console_only_path(user)
 
     magic_link_id = IdentityProvider.deployment!("magic_link").id
     user.company_memberships.active.any? do |membership|

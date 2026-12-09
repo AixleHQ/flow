@@ -58,10 +58,10 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `session_list` / `session_log` | List the project's other sessions, and read the tail of one (default 20 lines, up to 2000). Sessions their owner keeps private are hidden. Tag: **Session supervision**. |
 | `session_log_full` | Write a finished session's whole stored log, without ANSI sequences, to `/workspace/session-logs/session-<id>.log` and return the path, size and line count. A session that is still running is refused: read its live tail with `session_log`. Tag: **Session supervision**. |
 | `list_sub_steps` / `mark_sub_step` | Track progress within a step. |
-| `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
+| `finish_session` / `fail_session` | Signal a session done or failed. Interactive sessions have them too: a person can tell one to finish when it is done. |
 | `read_tool_result` | Fetch the result of an async container tool. |
-| `page_create` / `page_publish` | Make a page, from a folder of files or with no canvas, and publish a folder as a page's next version (see [Pages and reviews](/docs/pages)). |
-| `request_review` / `review_complete` | Open a review of a page (in an automatic step, `on_pass` / `on_fail` name where the task goes on the verdict); close the open review on the session's person's word (interactive sessions only). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
+| `page_create` / `page_publish` | Make a page, from a folder of files or with no canvas, and publish a folder as a page's next version (`page_publish` comes with `page_create` or a page to edit, and cannot be attached on its own; see [Pages and reviews](/docs/pages)). |
+| `request_review` / `review_complete` | Open a review of a page (in an automatic step, `on_pass` / `on_fail` name where the task goes on the verdict); close the open review on the session's person's word (interactive sessions only; an interactive session given `request_review` gets `review_complete` with it). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
 | `page_chat_enable` | Turn a page's chat on, its page agent set up from this step (workflow steps only). |
 | `page_reply` | A page agent's answer: `text` (Markdown for the chat), `canvas: true` to publish its content folder as the next version, `app: true` / `false` to open or close the page's **App** tab, `reload_app: true` to reload it for everyone. `app` or `reload_app` without `text` posts nothing in the chat. Page agents only; not attachable ([Pages and reviews](/docs/pages#how-the-agent-answers)). |
 
@@ -108,22 +108,25 @@ swap the code out from under you.
 
 ## How tools become available
 
-You rarely attach every tool by hand. For a given session Aixle assembles:
+A session gets the tools attached to it, and the few it needs to work at all.
+For a given session Aixle assembles:
 
-1. **What you attached** — the tools you picked on a workflow step (or added
-   to a session). *Manual.*
-2. **Your project's custom tools** — pulled in automatically when a session
-   has a project and you didn't attach custom tools yourself. *Automatic.*
-3. **Built-ins the context needs** — *automatic*:
-   - board and workflow-control tools when a workflow step runs;
-   - `read_tool_result` when a container tool is present;
-   - `finish_session` / `fail_session` in non-interactive runs.
+1. **What was attached**: the tools picked on the workflow (its base tools), on
+   the step, or on the session itself. *Manual.*
+2. **Plumbing the session needs**: *automatic*:
+   - `finish_session` / `fail_session` and `list_sub_steps` / `mark_sub_step`, in
+     every session, interactive ones too;
+   - `read_tool_result` when a container tool is attached;
+   - `get_config_item` when a config item is attached;
+   - for pages: `page_reply` in a page's agent, `page_publish` with a page to edit
+     or with `page_create`, and `review_complete` in a page's agent or in an
+     interactive session given `request_review`.
 
-So workflow mechanics attach themselves — a workflow started from a board
-task already has the board tools. You attach **by hand** when you want a
-tool the rules don't add: for example, giving the board tools to a workflow
-that did *not* start from a board task, or adding a specific custom tool to
-one step.
+Nothing else comes on its own. A board task, a connected integration, an attached
+repository or a tracker grants no tool, and a session with no custom tool attached
+gets none of the project's. Attach the board tools to a step that works on its
+task, the `coder_*` tools to a step that uses a Coder workspace, and each custom
+tool to the steps that call it.
 
 ### Resource resolution
 

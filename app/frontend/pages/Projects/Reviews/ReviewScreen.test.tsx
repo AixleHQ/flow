@@ -22,6 +22,7 @@ const renderReview = (props: Record<string, unknown> = {}) =>
       submissions: [],
       earlier: [],
       canvasUrl,
+      canvasVersion: 2,
       canvasOrigin,
       pageId: 31,
       canClose: true,
@@ -94,9 +95,22 @@ describe('Projects/Reviews/ReviewScreen', () => {
           },
           { label: 'like', text: 'Chose: Plan B', anchor: null },
         ],
+        page_version: 2,
       },
       expect.objectContaining({ preserveScroll: true }),
     );
+  });
+
+  it('says so when the page has moved on since the review was opened, and each feedback names its version', () => {
+    renderReview({
+      review: buildPageReview({ pageVersion: 1 }),
+      submissions: [buildPageReviewSubmission({ pageVersion: 1, note: 'Looked at the first draft' })],
+    });
+
+    expect(screen.getByText('opened on version 1 · showing version 2')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('listitem', { name: 'Feedback from Olga' })).getByText(/on version 1/),
+    ).toBeInTheDocument();
   });
 
   it('keeps the notes when the server refuses the review, and clears them once it is taken', async () => {
@@ -208,6 +222,16 @@ describe('Projects/Reviews/ReviewScreen', () => {
         /A member's verdict closes this review and runs the workflow of task #12 again\. Notes alone do not\./,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('says who asked and who decides: any member on an automatic step, any reviewer on an interactive session', () => {
+    const { unmount } = renderReview();
+    expect(screen.getByText(/asked by Dana Kim · any member decides/)).toBeInTheDocument();
+    unmount();
+
+    renderReview({ review: buildPageReview({ mode: 'interactive', gated: false, boardTaskNumber: null }) });
+    expect(screen.getByText(/asked by Dana Kim · any reviewer decides/)).toBeInTheDocument();
+    expect(screen.getByText(/The first verdict closes the review, yours or anyone's on the page/)).toBeInTheDocument();
   });
 
   it("accepts a visitor's verdict; a member's own verdict and feedback without one offer nothing to accept", async () => {

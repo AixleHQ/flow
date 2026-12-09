@@ -107,6 +107,7 @@ export function ReviewSubmissionList({
               </Group>
               <Text size="xs" c="dimmed">
                 {formatDateTimeShort(submission.createdAt)}
+                {submission.pageVersion !== null && ` · on version ${submission.pageVersion}`}
               </Text>
               {submission.note && (
                 <Text size="sm" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>

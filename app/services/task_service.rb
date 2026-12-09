@@ -407,7 +407,7 @@ class TaskService
       membership = candidate.company_memberships.active.find_by(company_id: company_id)
       return false if membership.nil? || membership.viewer?
 
-      AgentCredential.exists?(user_id: candidate.id, company_id: company_id)
+      AgentCredential.usable_by(membership).exists?
     end
 
     private

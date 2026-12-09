@@ -21,4 +21,5 @@ export type {
   ProjectPermissions,
   AgentType,
   UserRole,
+  SidebarAgency,
 } from './types';

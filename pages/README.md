@@ -24,8 +24,8 @@ same key the app signs with (`app/services/pages/urls.rb`); change both or neith
 | `PAGES_INTERNAL_TOKEN` | required | Bearer on every call to the app |
 | `PAGES_SIGNING_KEY` | required | HMAC key shared with the app, 16 characters or more |
 | `PAGES_REDIS_URL` | required | `redis://` or `rediss://`: events and the flood guard |
-| `PAGES_REDIS_CHANNEL_PREFIX` | none | Action Cable's channel prefix; joined as `<prefix>:pages:events:<id>` |
-| `PAGES_APP_ORIGIN` | none | The app's origin, allowed to frame the canvas and the app (Flow's review screen); unset allows the shell only |
+| `PAGES_REDIS_CHANNEL_PREFIX` | none | Action Cable's channel prefix, `aixle_<RAILS_ENV>` (`config/cable.yml`); joined as `<prefix>:pages:events:<id>`. A wrong one leaves pages without live updates |
+| `PAGES_APP_ORIGIN` | none | The app's origin, allowed to frame the page, its canvas and its app (Flow's page and review screens); unset, nobody frames the page, and only the page itself frames its canvas and app |
 | `PAGES_STORAGE` | required | `dir` or `s3` |
 | `PAGES_STORAGE_DIR` | | With `dir`: the directory that holds `pages/<id>/v/<n>/…` |
 | `PAGES_S3_BUCKET`, `PAGES_S3_REGION` | | With `s3`; credentials from the default chain (IRSA) |
