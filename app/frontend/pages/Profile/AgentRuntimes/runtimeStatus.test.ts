@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+
+import { buildAgentCredential as credential } from 'test/factories/agentCredential';
+
+import { actionLabel, runtimeStatus, skippedAhead, skippedSubject, skipReason, statusLine } from './runtimeStatus';
+
+describe('runtimeStatus', () => {
+  it('is connected for a healthy login', () => {
+    expect(runtimeStatus(credential())).toBe('connected');
+  });
+
+  it('is expiring while the login can still run', () => {
+    expect(runtimeStatus(credential({ connectionStatus: 'expiring' }))).toBe('expiring');
+  });
+
+  it.each([
+    { connectionStatus: 'error' as const },
+    { connectionStatus: 'expired' as const },
+    { launchable: false },
+    { reauthRequired: true },
+  ])('asks for a sign-in when %o', (overrides) => {
+    expect(runtimeStatus(credential(overrides))).toBe('signin');
+  });
+
+  it('reports a usage limit only when the login itself is fine', () => {
+    expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z' }))).toBe('limit');
+    expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z', launchable: false }))).toBe(
+      'signin',
+    );
+  });
+});
+
+describe('actionLabel', () => {
+  it('offers a primary action only where signing in helps', () => {
+    expect(actionLabel('connected')).toBeNull();
+    expect(actionLabel('limit')).toBeNull();
+    expect(actionLabel('signin')).toBe('Sign in again');
+    expect(actionLabel('expiring')).toBe('Renew');
+  });
+});
+
+describe('statusLine', () => {
+  const now = new Date(2026, 11, 8, 15, 47);
+
+  it('says when the runtime was last used, or that it has not been', () => {
+    expect(statusLine(credential({ lastUsedAt: new Date(2026, 11, 7, 11, 20).toISOString() }), 'connected', now)).toBe(
+      'Last used yesterday',
+    );
+    expect(statusLine(credential(), 'connected', now)).toBe('Not used yet');
+  });
+
+  it('says a skipped login lapsed, in an English date', () => {
+    const lapsed = new Date(2026, 9, 21, 10, 0).toISOString();
+    expect(statusLine(credential({ expiresAt: lapsed }), 'signin', now)).toBe('Skipped · sign-in expired Oct 21');
+    expect(statusLine(credential(), 'signin', now)).toBe('Skipped · sign-in expired');
+  });
+
+  it('says when a usage limit resets and when a login runs out', () => {
+    const resets = new Date(2026, 11, 9, 14, 0).toISOString();
+    expect(statusLine(credential({ quotaExhaustedUntil: resets }), 'limit', now)).toBe(
+      'Skipped · limit resets Dec 9, 2:00 PM',
+    );
+    const soon = new Date(2026, 11, 8, 16, 5).toISOString();
+    expect(statusLine(credential({ loginExpiresAt: soon }), 'expiring', now)).toBe('Sign-in expires in 18 min');
+  });
+});
+
+describe('skipReason', () => {
+  it('names the vendor and keeps the raw error out', () => {
+    expect(skipReason(credential({ refreshError: 'claudeAiOauth invalid_grant' }))).toMatch(
+      /^Anthropic rejected the saved sign-in\./,
+    );
+    expect(skipReason(credential({ refreshError: 'claudeAiOauth invalid_grant' }))).not.toMatch(/invalid_grant/);
+  });
+});
+
+describe('skippedAhead', () => {
+  it('lists the broken runtimes above the one that starts the next step', () => {
+    const broken = credential({ id: 1, agentType: 'claude_code', connectionStatus: 'error' });
+    const fine = credential({ id: 2, agentType: 'codex' });
+    const below = credential({ id: 3, agentType: 'cursor_cli', connectionStatus: 'error' });
+    expect(skippedAhead([broken, fine, below], 'codex')).toEqual([broken]);
+    expect(skippedAhead([fine, broken], 'codex')).toEqual([]);
+    expect(skippedAhead([broken, fine], null)).toEqual([]);
+  });
+});
+
+describe('skippedSubject', () => {
+  it('reads as one name or a list of them', () => {
+    expect(skippedSubject(['Claude Code'])).toEqual({ subject: 'Claude Code', verb: 'is' });
+    expect(skippedSubject(['Claude Code', 'Codex'])).toEqual({ subject: 'Claude Code and Codex', verb: 'are' });
+    expect(skippedSubject(['A', 'B', 'C'])).toEqual({ subject: 'A, B and C', verb: 'are' });
+  });
+});

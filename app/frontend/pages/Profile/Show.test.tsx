@@ -99,6 +99,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const openDetails = async (agentName: string) => {
+  await userEvent.click(screen.getByRole('button', { name: `Connection details for ${agentName}` }));
+  return within(await screen.findByRole('dialog'));
+};
+
 // The page reads the AWS connection when it mounts; the auth modal starts a session and polls it.
 const authSession = { data: { id: 1, state: 'starting' } };
 const profileFetch = (extra: Record<string, unknown> = {}) =>
@@ -175,8 +180,8 @@ describe('Profile/Show', () => {
     expect(
       screen.getByText('No agent credentials configured. Authenticate an agent under Agent Runtimes to run workflows.'),
     ).toBeInTheDocument();
-    // Each available agent renders an Authenticate CTA when not yet connected.
-    expect(screen.getAllByRole('button', { name: 'Authenticate' }).length).toBeGreaterThan(0);
+    expect(screen.getByText('Connect a runtime to run workflow steps')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Connect / }).length).toBeGreaterThan(0);
   });
 
   it('disables Save and never submits when the display name is too short to be valid', async () => {
@@ -201,22 +206,17 @@ describe('Profile/Show', () => {
     expect(form.patch).toHaveBeenCalledWith('/profile', expect.objectContaining({ preserveScroll: true }));
   });
 
-  it('removes a credential via router.delete after the user confirms the prompt', async () => {
+  it('disconnects a runtime via router.delete after the user confirms the prompt', async () => {
     const credential = buildCredential({ id: 777, agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    // The connected agent card shows a Connected badge, a Re-authenticate button, and an
-    // icon-only remove button. Locate the card via its unique Re-authenticate action.
     expect(screen.getByText('Connected')).toBeInTheDocument();
-    const reauth = screen.getByRole('button', { name: 'Re-authenticate' });
-    const card = reauth.closest('.mantine-Card-root') as HTMLElement;
-    const buttons = within(card).getAllByRole('button');
-    // The remove-credentials icon button is the last action in the card.
-    await userEvent.click(buttons[buttons.length - 1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect Claude Code' }));
 
     const dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(within(dialog).getByText('Disconnect Claude Code?')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Disconnect' }));
 
     await waitFor(() =>
       expect(router.delete).toHaveBeenCalledWith(
@@ -248,45 +248,70 @@ describe('Profile/Show', () => {
     );
   });
 
-  it('offers a Connect Design button for a Claude credential with a claude.ai OAuth token', () => {
+  it('offers Claude Design in the runtime details for a Claude credential with a claude.ai OAuth token', async () => {
     const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth'] });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    expect(screen.getByRole('button', { name: 'Connect Design' })).toBeInTheDocument();
+    expect(screen.queryByText('Claude Design')).not.toBeInTheDocument();
+    const details = await openDetails('Claude Code');
+
+    expect(details.getByText('Claude Design')).toBeInTheDocument();
+    expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 
-  it('labels the design button "Reconnect Design" once a designOauth block exists', () => {
+  it('offers Reconnect, and says Claude Design is connected, once a designOauth block exists', async () => {
     const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth', 'designOauth'] });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    expect(screen.getByRole('button', { name: 'Reconnect Design' })).toBeInTheDocument();
+    const details = await openDetails('Claude Code');
+
+    expect(details.getByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
+    expect(details.getByText('Connected')).toBeInTheDocument();
   });
 
-  it('offers Connect Design for a Console (managed-key) Claude credential too', () => {
+  it('offers Claude Design for a Console (managed-key) Claude credential too', async () => {
     // /design-login layers on either base — claude.ai OR the platform.claude.com key.
     const credential = buildCredential({ agentType: 'claude_code', configKeys: ['primaryApiKey'] });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    expect(screen.getByRole('button', { name: 'Connect Design' })).toBeInTheDocument();
+    const details = await openDetails('Claude Code');
+
+    expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 
-  it('offers Connect Design for a Claude Platform login', () => {
+  it('offers Claude Design for a Claude Platform login', async () => {
     const credential = buildCredential({ agentType: 'claude_code', configKeys: ['platformOauth', 'platformProfile'] });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    expect(screen.getByRole('button', { name: 'Connect Design' })).toBeInTheDocument();
+    const details = await openDetails('Claude Code');
+
+    expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 
-  it('hides the design button for a Claude credential with no base login at all', () => {
+  it('offers no Claude Design for a Claude credential with no base login at all', async () => {
     const credential = buildCredential({ agentType: 'claude_code', configKeys: [] });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    expect(screen.queryByRole('button', { name: /Design/ })).not.toBeInTheDocument();
+    const details = await openDetails('Claude Code');
+
+    expect(details.queryByText('Claude Design')).not.toBeInTheDocument();
+  });
+
+  it('opens the Design login from the runtime details', async () => {
+    authSessionFetch();
+    const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth'] });
+    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    const details = await openDetails('Claude Code');
+    await userEvent.click(details.getByRole('button', { name: 'Connect' }));
+
+    expect(await screen.findByText('Connect Design for Claude Code')).toBeInTheDocument();
   });
 
   it('shows an "Expiring soon" badge for an agent credential nearing token expiry', () => {
@@ -298,7 +323,7 @@ describe('Profile/Show', () => {
     expect(screen.queryByText('Connected')).not.toBeInTheDocument();
   });
 
-  it('shows a sign-in badge and the vendor reason for a credential the platform gave up on', () => {
+  it('says a sign-in is needed in plain words and keeps the vendor error behind the details', async () => {
     const credential = buildCredential({
       agentType: 'claude_code',
       connectionStatus: 'error',
@@ -309,19 +334,22 @@ describe('Profile/Show', () => {
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     expect(screen.getByText('Sign-in required')).toBeInTheDocument();
-    expect(screen.getByText('claudeAiOauth invalid_grant — reconnection required')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
     expect(screen.queryByText('Connected')).not.toBeInTheDocument();
+    expect(screen.queryByText(/invalid_grant/)).not.toBeInTheDocument();
+
+    const details = await openDetails('Claude Code');
+
+    expect(details.getByText(/^Anthropic rejected the saved sign-in\./)).toBeInTheDocument();
+    expect(details.getByText('claudeAiOauth invalid_grant — reconnection required')).toBeInTheDocument();
   });
 
-  it('does NOT remove a credential when the user cancels the confirm prompt', async () => {
+  it('does NOT disconnect a runtime when the user cancels the confirm prompt', async () => {
     const credential = buildCredential({ id: 888, agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const reauth = screen.getByRole('button', { name: 'Re-authenticate' });
-    const card = reauth.closest('.mantine-Card-root') as HTMLElement;
-    const buttons = within(card).getAllByRole('button');
-    await userEvent.click(buttons[buttons.length - 1]);
+    await userEvent.click(screen.getByRole('button', { name: 'Disconnect Claude Code' }));
 
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -457,7 +485,7 @@ describe('Profile/Show', () => {
     expect(screen.getAllByText('Claude Code').length).toBeGreaterThan(1);
   });
 
-  it('lists connected agents first, in the order steps try them, and says which one starts the next step', () => {
+  it('lists connected agents first, in the order steps try them, and says which one runs first', () => {
     const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
     const claude = buildCredential({ id: 100, agentType: 'claude_code' });
     const profile = buildProfile({
@@ -467,15 +495,27 @@ describe('Profile/Show', () => {
     });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const upButtons = screen.getAllByRole('button', { name: /^Move .* up$/ });
-    expect(upButtons.map((b) => b.getAttribute('aria-label'))).toEqual(['Move Cursor CLI up', 'Move Claude Code up']);
-    expect(upButtons[0]).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Move Claude Code down' })).toBeDisabled();
-    expect(screen.getAllByText('Starts your next step that pins no runtime')).toHaveLength(1);
+    const handles = screen.getAllByRole('button', { name: /^Reorder / });
+    expect(handles.map((h) => h.getAttribute('aria-label'))).toEqual(['Reorder Cursor CLI', 'Reorder Claude Code']);
+    expect(screen.getAllByText('Runs first')).toHaveLength(1);
+    expect(screen.getByText('2 connected')).toBeInTheDocument();
     expect(screen.getByText('Not connected')).toBeInTheDocument();
+    expect(screen.getByText(/^Flow tries runtimes top to bottom\./)).toBeInTheDocument();
   });
 
-  it('says why an agent is passed over: a quota hold or a login that has to be renewed', () => {
+  it('explains the fallback rules on request', async () => {
+    const profile = buildProfile();
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    expect(screen.queryByText(/always use that runtime/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'How it works' }));
+
+    expect(screen.getByText('Steps that pick a specific runtime always use that runtime.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    expect(screen.queryByText(/always use that runtime/)).not.toBeInTheDocument();
+  });
+
+  it('says why a runtime is skipped and which one steps start on instead', () => {
     const claude = buildCredential({ id: 100, agentType: 'claude_code', quotaExhaustedUntil: '2026-12-07T14:00:00Z' });
     const codex = buildCredential({ id: 300, agentType: 'codex', launchable: false });
     const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
@@ -486,26 +526,12 @@ describe('Profile/Show', () => {
     });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    expect(screen.getByText(/^Passed over until .*: quota used up$/)).toBeInTheDocument();
-    expect(screen.getByText('Passed over: sign in again to use it')).toBeInTheDocument();
-  });
-
-  it('moves an agent up the order and saves the whole order', async () => {
-    const claude = buildCredential({ id: 100, agentType: 'claude_code' });
-    const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
-    const profile = buildProfile({
-      configuredAgents: ['claude_code', 'cursor_cli'],
-      agentCredentials: [claude, cursor],
-      defaultAgentRuntime: 'claude_code',
-    });
-    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Move Cursor CLI up' }));
-
-    expect(router.patch).toHaveBeenCalledWith(
-      '/profile',
-      { profile: { runtimeOrder: ['cursor_cli', 'claude_code'] } },
-      expect.objectContaining({ preserveScroll: true }),
+    expect(screen.getByText('Limit reached')).toBeInTheDocument();
+    expect(screen.getByText('Sign-in required')).toBeInTheDocument();
+    expect(screen.getByText(/^Skipped · limit resets /)).toBeInTheDocument();
+    expect(screen.getByText(/^Skipped · sign-in expired/)).toBeInTheDocument();
+    expect(screen.getByText(/skipped, so steps start on/)).toHaveTextContent(
+      'Claude Code and OpenAI Codex are skipped, so steps start on Cursor CLI.',
     );
   });
 
@@ -516,46 +542,49 @@ describe('Profile/Show', () => {
     expect(screen.queryByText('Default Models')).not.toBeInTheDocument();
   });
 
-  it('shows configured/last-used metadata for a connected credential', () => {
+  it('says when a connected runtime was last used, in relative terms', () => {
     const credential = buildCredential({
       id: 200,
       agentType: 'cursor_cli',
-      createdAt: '2026-01-02T00:00:00Z',
-      lastUsedAt: '2026-02-10T00:00:00Z',
+      lastUsedAt: new Date().toISOString(),
     });
     const profile = buildProfile({ configuredAgents: ['cursor_cli'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     expect(screen.getByText('Connected')).toBeInTheDocument();
-    // formatDate renders "Configured <date> · Last used <date>" inside one Text node.
-    expect(screen.getByText(/Configured/)).toHaveTextContent(/Last used/);
+    expect(screen.getByText('Last used today')).toBeInTheDocument();
   });
 
   // A subscription token lives 8 hours, so a date alone never changed after a re-login and
   // users kept signing in again to make it move.
-  it('shows when the user signed in and how long the login itself has left', () => {
-    const inSevenHours = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString();
+  it('says how long the login itself has left once it is about to lapse', async () => {
+    const inEighteenMinutes = new Date(Date.now() + 18 * 60 * 1000).toISOString();
     const credential = buildCredential({
+      connectionStatus: 'expiring',
       signedInAt: '2026-09-28T17:40:00Z',
-      loginExpiresAt: inSevenHours,
-      expiresAt: new Date(Date.now() - 60 * 1000).toISOString(),
+      loginExpiresAt: inEighteenMinutes,
     });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const meta = screen.getByText(/Signed in/);
-    expect(meta).toHaveTextContent(/Expires in 7 h/);
-    expect(meta).not.toHaveTextContent(/Configured/);
+    expect(screen.getByText('Expiring soon')).toBeInTheDocument();
+    expect(screen.getByText(/^Sign-in expires in 1[78] min$/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Renew' })).toBeInTheDocument();
+
+    const details = await openDetails('Claude Code');
+
+    expect(details.getByText('Signed in')).toBeInTheDocument();
+    expect(details.queryByText('Configured')).not.toBeInTheDocument();
   });
 
-  it('renders Authenticate (not Re-authenticate) for an agent that has no credential', () => {
-    // Only claude_code is configured; every other runtime shows Authenticate.
+  it('offers Connect, and no sign-in button, for a runtime that has no credential', () => {
+    // Only claude_code is connected; every other runtime shows Connect.
     const credential = buildCredential({ id: 300, agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    expect(screen.getByRole('button', { name: 'Re-authenticate' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Authenticate' })).toHaveLength(7);
+    expect(screen.queryByRole('button', { name: 'Sign in again' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(7);
   });
 
   it('shows the session visibility switches in the state the profile reports', () => {
@@ -735,13 +764,13 @@ describe('Profile/Show', () => {
     );
   });
 
-  it('opens the authentication modal and starts a terminal session when Re-authenticate is clicked', async () => {
+  it('opens the authentication modal and starts a terminal session when Sign in again is clicked', async () => {
     const fetchSpy = authSessionFetch();
-    const credential = buildCredential({ id: 400, agentType: 'claude_code' });
+    const credential = buildCredential({ id: 400, agentType: 'claude_code', connectionStatus: 'error' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Re-authenticate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
 
     // Modal launches `claude` directly — the login method is chosen inside Claude's own TUI.
     expect(await screen.findByText('Authenticate Claude Code')).toBeInTheDocument();
@@ -756,10 +785,9 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: [], agentCredentials: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const codexCard = screen.getByText('OpenAI Codex').closest('.mantine-Card-root') as HTMLElement;
-    expect(within(codexCard).queryByRole('link', { name: 'Authenticate' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Connect OpenAI Codex/ })).not.toBeInTheDocument();
 
-    await userEvent.click(within(codexCard).getByRole('button', { name: 'Authenticate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenAI Codex' }));
 
     expect(await screen.findByText('Authenticate OpenAI Codex')).toBeInTheDocument();
     await waitFor(() =>
@@ -780,8 +808,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: [], agentCredentials: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const card = screen.getByText('Antigravity CLI').closest('.mantine-Card-root') as HTMLElement;
-    await userEvent.click(within(card).getByRole('button', { name: 'Authenticate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Antigravity CLI' }));
 
     expect(await screen.findByText('Authenticate Antigravity CLI')).toBeInTheDocument();
     await waitFor(() =>
@@ -812,8 +839,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: [], agentCredentials: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const card = screen.getByText('OpenAI Codex').closest('.mantine-Card-root') as HTMLElement;
-    await userEvent.click(within(card).getByRole('button', { name: 'Authenticate' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Connect OpenAI Codex' }));
     await waitFor(() => expect(FakeWebSocket.latest()?.url).toBe('wss://term.example/1'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Start over' }));
@@ -849,7 +875,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: [], agentCredentials: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Authenticate' }).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Connect / }).length).toBeGreaterThan(0));
     expect(screen.queryByRole('button', { name: /Connect AWS/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Reconnect AWS/i })).not.toBeInTheDocument();
   });
