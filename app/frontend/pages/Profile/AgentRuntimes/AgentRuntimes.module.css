@@ -380,7 +380,11 @@
       '. . . trail trail trail';
     row-gap: 10px;
     align-items: start;
-    padding-left: 8px;
+    padding-left: 4px;
+  }
+
+  .rank + .logo {
+    margin-left: -4px;
   }
 
   .rowSolo,
@@ -420,7 +424,7 @@
 
 @media (pointer: coarse) {
   .row {
-    --grip-width: 32px;
+    --grip-width: 26px;
   }
 
   .grip {
