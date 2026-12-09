@@ -133,12 +133,29 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_unmoved
   end
 
-  test "refuses while an agent is live in the project" do
-    create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "ready")
+  test "cancels the live agents, a run's and someone's own, then moves the project" do
+    interactive = create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "ready")
+    run = create(:workflow_run, :running, workflow: @s.workflow, project: @s.project, user: @s.owner)
+    step_session = create(:terminal_session, project: @s.project, user: @s.owner, state: "running")
+    create(:step_run, :running, workflow_run: run, step: @s.step, terminal_session: step_session)
 
-    error = assert_raises(ProjectMove::Refused) { move(member_policy: "add") }
+    report = move(member_policy: "add")
 
-    assert_match(/1 session\(s\) are running/, error.message)
+    assert_equal @s.target, @s.project.reload.company
+    assert_equal [ "cancelled", "cancelled", "cancelled" ],
+                 [ interactive.reload.state, step_session.reload.state, run.reload.state ]
+    assert_equal "The project moved to Contoso.", interactive.error_message
+    assert_equal [ @s.pending_run.id, run.id ], report["cancelled_runs"].pluck("id")
+    assert_equal [ interactive.id ], report["cancelled_sessions"].pluck("id")
+  end
+
+  test "leaves the live agents alone when the cancellations are not confirmed" do
+    live = create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "running")
+
+    error = assert_raises(ProjectMove::Refused) { move(member_policy: "add", confirm_cancellations: false) }
+
+    assert_match(/cancels 1 run\(s\) and 1 session\(s\)/, error.message)
+    assert_equal "running", live.reload.state
     assert_unmoved
   end
 

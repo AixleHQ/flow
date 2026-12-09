@@ -19,13 +19,16 @@
 <% if report["cancelled_runs"].any? || report["cancelled_sessions"].any? %>
   <section class="move-section move-section--warning">
     <h2><%= verb.call("Will be cancelled", "Cancelled") %></h2>
-    <p class="move-muted">Work that had not started yet. A run or session with a live agent blocks the move instead.</p>
+    <p class="move-muted">Live agents included: what a running agent has not saved is lost.</p>
     <ul>
       <% report["cancelled_runs"].each do |run| %>
         <li>Run #<%= run["id"] %> — <%= run["workflow"] %> (<%= run["state"] %>)</li>
       <% end %>
       <% report["cancelled_sessions"].each do |session| %>
-        <li>Session #<%= session["id"] %> (<%= session["state"] %>)</li>
+        <li>
+          Session #<%= session["id"] %><%= " — #{session['type'].humanize}" if session["type"] %><%= ", #{session['user']}" if session["user"] %>
+          (<%= session["state"] %>)
+        </li>
       <% end %>
     </ul>
   </section>
