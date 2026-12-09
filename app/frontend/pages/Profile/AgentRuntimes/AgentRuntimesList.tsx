@@ -3,8 +3,6 @@ import {
   closestCenter,
   DndContext,
   type DragEndEvent,
-  KeyboardSensor,
-  PointerSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
@@ -25,6 +23,7 @@ import type { AgentType } from 'shared/ui';
 import { AgentRuntimeIdleRow } from './AgentRuntimeIdleRow';
 import { AgentRuntimeRow } from './AgentRuntimeRow';
 import classes from './AgentRuntimes.module.css';
+import { CardKeyboardSensor, CardMouseSensor, CardTouchSensor } from './cardSensors';
 import { runtimeStatus, skippedAhead, skippedSubject } from './runtimeStatus';
 import type { RuntimeAgent } from './types';
 
@@ -62,8 +61,10 @@ export function AgentRuntimesList({
   const [howtoOpen, setHowtoOpen] = useState(false);
   const howtoId = useId();
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(CardMouseSensor, { activationConstraint: { distance: 4 } }),
+    // A hold, so that a swipe across the cards still scrolls the page.
+    useSensor(CardTouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
+    useSensor(CardKeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   const agentOf = (type: string) => agents.find((agent) => agent.type === type);
