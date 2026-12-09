@@ -75,7 +75,7 @@ class Web::OnboardingControllerTest < ActionDispatch::IntegrationTest
     membership = admin.company_memberships.sole.reload
     assert_equal "completed", membership.onboarding_state
     assert membership.agent_setup_skipped_at.present?
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
   end
 
   test "an employee skips the agent step and lands in the app" do
@@ -88,7 +88,7 @@ class Web::OnboardingControllerTest < ActionDispatch::IntegrationTest
     membership.reload
     assert_equal "completed", membership.onboarding_state
     assert membership.agent_setup_skipped_at.present?
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
   end
 
   test "non-viewer completes onboarding at step2 with an agent credential" do

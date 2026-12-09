@@ -887,18 +887,16 @@ function SidebarContent({
     return () => window.removeEventListener(EXPAND_SIDEBAR_EVENT, expandGroups);
   }, []);
 
-  const productTourEnabled = useFeatureFlag('productTour');
   const { start: startProductTour, resume: resumeProductTour, paused: pausedTour } = useProductTour();
   const tour = currentUser?.productTour ?? null;
   const resumable = pausedTour?.variant === tour?.variant;
-  const productTour =
-    productTourEnabled && tour
-      ? {
-          start: resumable ? resumeProductTour : () => startProductTour(tour.variant),
-          blockedBy: productTourBlocker(tour, currentUser?.configuredAgents.length ?? 0),
-          resumable,
-        }
-      : null;
+  const productTour = tour
+    ? {
+        start: resumable ? resumeProductTour : () => startProductTour(tour.variant),
+        blockedBy: productTourBlocker(tour, currentUser?.configuredAgents.length ?? 0),
+        resumable,
+      }
+    : null;
   const toggleGroup = useCallback((label: string) => {
     setCollapsedGroups((prev) => {
       const next = new Set(prev);

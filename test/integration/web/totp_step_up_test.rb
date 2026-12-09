@@ -75,7 +75,7 @@ class Web::TotpStepUpTest < ActionDispatch::IntegrationTest
 
     post step_up_path, params: { step_up: { kind: "totp", code: ROTP::TOTP.new(secret).now } }
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
     assert_includes user_session.reload.proved_provider_ids, @totp.id
   end
 
