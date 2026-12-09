@@ -57,21 +57,24 @@ func TestHostInstallMakesTheAgentAndItsDirectories(t *testing.T) {
 			t.Errorf("%s has mode %v, want %v", dir, info.Mode(), mode|os.ModeDir)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(m.WorkspaceDir, hostmode.WorkspaceMarker)); err != nil {
-		t.Errorf("the workspace has no marker: %v", err)
+	// The record that the install made /workspace is in the state, and nothing is
+	// written into /workspace: the agent owns it and `env.reset` empties it.
+	if err := hostmode.CheckWorkspace(m.WorkspaceDir, m.StateDir); err != nil {
+		t.Errorf("the state does not record the workspace: %v", err)
+	}
+	if entries, err := os.ReadDir(m.WorkspaceDir); err != nil || len(entries) != 0 {
+		t.Errorf("the workspace is not empty: %v, %v", entries, err)
 	}
 
 	owners := map[string][2]int{}
 	for _, c := range *chowns {
 		owners[c.path] = [2]int{c.uid, c.gid}
 	}
-	marker := filepath.Join(m.WorkspaceDir, hostmode.WorkspaceMarker)
 	wantOwners := []struct {
 		path  string
 		owner [2]int
 	}{
 		{m.WorkspaceDir, [2]int{1001, 1001}},
-		{marker, [2]int{1001, 1001}},
 		{m.OptDir, [2]int{0, 0}},
 		{m.MitmDir, [2]int{0, 1001}},
 		{m.StateDir, [2]int{0, 0}},
@@ -187,6 +190,37 @@ func TestHostInstallRefusesAWorkspaceThatIsNotOurs(t *testing.T) {
 	}
 	if len(rec.commands) != 0 {
 		t.Fatalf("ran %v", rec.commands)
+	}
+	if _, err := os.Stat(filepath.Join(m.StateDir, hostmode.WorkspaceRecord)); !os.IsNotExist(err) {
+		t.Fatalf("a refused install recorded the workspace as its own: %v", err)
+	}
+}
+
+func TestHostInstallAgainAfterTheAgentEmptiedTheWorkspace(t *testing.T) {
+	m, _, _ := hostManager(t)
+	if err := m.Install(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	// What the agent, or `env.reset`, may do: put files in, then remove everything, dotfiles included.
+	for _, name := range []string{"repo", ".aixle-host", ".cache"} {
+		if err := os.WriteFile(filepath.Join(m.WorkspaceDir, name), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := os.ReadDir(m.WorkspaceDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(m.WorkspaceDir, e.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := hostmode.CheckWorkspace(m.WorkspaceDir, m.StateDir); err != nil {
+		t.Fatalf("the check-in after the workspace was emptied: %v", err)
+	}
+	if err := m.Install(context.Background()); err != nil {
+		t.Fatalf("a repeated install: %v", err)
 	}
 }
 

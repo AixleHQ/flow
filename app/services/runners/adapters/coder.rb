@@ -83,17 +83,11 @@ module Runners
       end
 
       # An `unreachable` runner takes no session; a `degraded` one does.
-      #
-      # A host runner (`HostMode.install?`) is also refused while the runner the platform
-      # installs on a new workspace, its recommended version, is older than the host protocol
-      # (runner-host-mode.md §3.7): the workspace would register and take no host session.
       def launch_refusal(runner, pick_from: nil)
-        if runner.unreachable?
-          reason = runner.status_reason.presence || "its Coder integration cannot be reached."
-          return Refusal.new(reason: Reasons::UNREACHABLE, message: "Runner \"#{runner.name}\" is unreachable: #{reason}")
-        end
+        return nil unless runner.unreachable?
 
-        host_protocol_refusal(runner)
+        reason = runner.status_reason.presence || "its Coder integration cannot be reached."
+        Refusal.new(reason: Reasons::UNREACHABLE, message: "Runner \"#{runner.name}\" is unreachable: #{reason}")
       end
 
       def listed_environments(runner)
@@ -292,17 +286,6 @@ module Runners
 
         Infrastructure::Gateway::InstallScript.render(version: version, gateway_url: Infrastructure::Gateway::Platform.gateway_url,
                                                       digests: digests)
-      end
-
-      def host_protocol_refusal(runner)
-        return nil unless HostMode.install?(runner)
-
-        recommended = Infrastructure::Gateway::Release.pins.recommended_version
-        return nil if HostMode.supported_by?(recommended)
-
-        Refusal.new(reason: Reasons::UNAVAILABLE,
-                    message: "Runner \"#{runner.name}\" hosts sessions on the machine, which needs aixle-runner #{HostMode::MIN_RUNNER_VERSION} " \
-                             "or later. The platform installs #{recommended || 'no runner version'}.")
       end
 
       def run_install!(workspaces, environment, token, script, host_sessions: false)

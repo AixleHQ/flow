@@ -22,14 +22,15 @@ module Sessions
     end
 
     test "reads every requested part with one exec" do
-      @runtime.set_terminal_pane("● Working\n> \n", last_output_at: 3.minutes.ago)
+      last_output_at = 3.minutes.ago
+      @runtime.set_terminal_pane("● Working\n> \n", last_output_at: last_output_at)
       @runtime.set_terminal_clients([ [ false, 2.minutes.ago ] ])
 
       snapshot = read(%i[scrollback log_mtime clients])
 
       assert_equal 1, @runtime.execs.size
       assert_equal "● Working\n> \n", snapshot.scrollback
-      assert_in_delta 3.minutes.ago, snapshot.last_output_at, 1.second
+      assert_in_delta last_output_at, snapshot.last_output_at, 1.second
       assert snapshot.clients.input_within?(10.minutes)
       refute snapshot.clients.input_within?(1.minute)
     end

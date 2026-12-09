@@ -104,7 +104,7 @@ func Run(ctx context.Context, env Env) (Report, error) {
 	}
 
 	if env.Host != nil {
-		host, hostFailures := env.Host.run()
+		host, hostFailures := env.Host.run(env.StateDir)
 		report.Host = &host
 		failures = append(failures, hostFailures...)
 	}
