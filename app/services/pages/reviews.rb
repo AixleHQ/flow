@@ -7,7 +7,7 @@ module Pages
   # review. An automatic step leaves its board task waiting on a review gate; the first
   # member's verdict closes the review and resolves the gate, which moves the task to the
   # column the review names for that verdict or fires its column's workflow again
-  # (Gates::Route). A visitor's verdict is feedback only. Anyone writing in the page's
+  # (Gates::Route). A visitor's verdict is feedback until a member accepts it. Anyone writing in the page's
   # chat can have its page agent close the review, gated or not.
   module Reviews
     class Refused < StandardError; end
@@ -64,6 +64,18 @@ module Pages
       Pages::DeliveryJob.kick("review", review.id) if review.reload.interactive? && review.open?
       Pages::Events.review(review.page)
       submission
+    end
+
+    # A member takes a visitor's verdict as their own: it closes the review as their verdict
+    # would, recorded as given by them and naming whose verdict it was.
+    def accept!(review:, submission:, user:)
+      raise Refused, "A review an interactive session opened is closed by its person" unless review.gated?
+      raise Refused, "That feedback gives no verdict to accept" unless submission.verdict.to_s.in?(VERDICT_FOR.keys)
+      raise Refused, "Only a member of the project accepts a verdict" unless member?(review, user)
+
+      submit!(review: review, reviewer_name: user.name, user: user, verdict: submission.verdict.to_s,
+              note: "Accepted the verdict of #{submission.reviewer_name}#{' (unverified)' unless submission.verified?}.",
+              notes: [], via: "flow")
     end
 
     # Closes the review: by the interactive session's person or by someone writing in the

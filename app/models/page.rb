@@ -14,9 +14,6 @@ class Page < ApplicationRecord
   PUBLIC_ID_FORMAT = /\A[a-z0-9]{10,32}\z/
   PASSWORD_LENGTH = 24
   MIN_PASSWORD_LENGTH = 12
-  # Chat types into the agent's pane and reads its replies through `page_reply`;
-  # only runtimes where that is proven may answer a page (§6.5).
-  CHAT_RUNTIMES = %w[claude_code].freeze
   REPLY_TIMEOUT = 20.minutes
 
   belongs_to :project

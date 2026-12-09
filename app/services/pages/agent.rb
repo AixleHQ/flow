@@ -111,9 +111,6 @@ module Pages
 
     def start
       setup = Pages::AgentSetup.for(@page)
-      unless Page::CHAT_RUNTIMES.include?(setup.runtime)
-        raise Refused, "Chat is available for Claude Code steps only; the step runs #{setup.runtime}"
-      end
 
       session = SessionService.create_and_start(
         user: @page.owner, project: @page.project, session_type: "agent_session",

@@ -160,7 +160,7 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert @page.reload.current_session.page_agent?
   end
 
-  test "chat is turned on with a Claude Code step, as the member, and off again with its agent stopped" do
+  test "chat is turned on with a step, as the member, and off again with its agent stopped" do
     post chat_company_project_page_path(@project, @page), params: { enabled: "true", setup_step_id: @step.id }
 
     @page.reload
@@ -171,14 +171,14 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_equal "Chat is off", flash[:notice]
   end
 
-  test "chat refuses a step that runs another agent, and a page with no step to take the setup from" do
+  test "chat refuses a page with no step to take the setup from, and turns on for a step on any runtime" do
     post chat_company_project_page_path(@project, @page), params: { enabled: "true" }
     assert_equal "Pick the step the page agent takes its setup from", flash[:alert]
 
     @step.update!(required_agent_runtime: "codex")
     post chat_company_project_page_path(@project, @page), params: { enabled: "true", setup_step_id: @step.id }
-    assert_equal "Chat is available for Claude Code steps only; that step runs codex", flash[:alert]
-    assert_not @page.reload.chat_enabled?
+    assert_equal "Chat is on", flash[:notice]
+    assert @page.reload.chat_enabled?
   end
 
   test "a member's message is queued for the page agent and delivery starts" do

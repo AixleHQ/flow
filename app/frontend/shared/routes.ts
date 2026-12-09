@@ -2323,6 +2323,11 @@ export function submitCompanyProjectReviewPath(project_id: ScalarType, id: Scala
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + "/" + id + "/" + "submit" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
+/** /company/:company_slug/projects/:project_id/reviews/:id/accept(.:format) */
+export function acceptCompanyProjectReviewPath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + "/" + id + "/" + "accept" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
 /** /company/:company_slug/projects/:project_id/reviews/:id/reopen(.:format) */
 export function reopenCompanyProjectReviewPath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + "/" + id + "/" + "reopen" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);

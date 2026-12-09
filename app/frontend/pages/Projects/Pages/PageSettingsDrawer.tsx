@@ -32,7 +32,6 @@ import {
   renewCompanyProjectPagePath,
   resetCompanyProjectPagePath,
 } from 'shared/routes';
-import { agentLabel } from 'shared/ui/agentRuntimes';
 import { ResourceDrawer } from 'shared/ui/ResourceDrawer';
 
 import { MIN_PASSWORD_LENGTH, type PagePassword, type PasswordChange, requestPagePassword } from './pagePassword';
@@ -228,8 +227,7 @@ export function PageSettingsDrawer({
   page,
   steps,
   reach,
-  chatRuntimes,
-  canManage,
+  canEdit,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -237,8 +235,7 @@ export function PageSettingsDrawer({
   page: Page;
   steps: SetupStep[];
   reach: PageReach | null;
-  chatRuntimes: string[];
-  canManage: boolean;
+  canEdit: boolean;
 }) {
   const [form, setForm] = useState<SettingsForm>(() => formFrom(page));
   const [formFor, setFormFor] = useState(opened);
@@ -284,8 +281,6 @@ export function PageSettingsDrawer({
       onConfirm,
     });
 
-  const runtimes = chatRuntimes.map(agentLabel).join(', ');
-
   return (
     <ResourceDrawer opened={opened} onClose={onClose} title="Page settings">
       <Stack gap="xl">
@@ -294,7 +289,7 @@ export function PageSettingsDrawer({
             label="Title"
             required
             value={form.title}
-            disabled={!canManage}
+            disabled={!canEdit}
             onChange={(event) => set('title', event.currentTarget.value)}
           />
           <Textarea
@@ -304,7 +299,7 @@ export function PageSettingsDrawer({
             minRows={3}
             maxRows={10}
             value={form.brief}
-            disabled={!canManage}
+            disabled={!canEdit}
             onChange={(event) => set('brief', event.currentTarget.value)}
           />
           <Select
@@ -316,7 +311,7 @@ export function PageSettingsDrawer({
             onChange={(value) => set('setupStepId', value)}
             searchable
             clearable
-            disabled={!canManage}
+            disabled={!canEdit}
           />
           {page.setupWorkflowId && (
             <Anchor component={Link} href={companyProjectWorkflowPath(projectId, page.setupWorkflowId)} size="sm">
@@ -331,10 +326,10 @@ export function PageSettingsDrawer({
             max={1380}
             allowDecimal={false}
             value={form.suspendAfterMinutes}
-            disabled={!canManage}
+            disabled={!canEdit}
             onChange={(value) => set('suspendAfterMinutes', value)}
           />
-          {canManage && (
+          {canEdit && (
             <Group justify="flex-end">
               <Button onClick={save} loading={saving} disabled={!form.title.trim()}>
                 Save
@@ -349,7 +344,7 @@ export function PageSettingsDrawer({
           <Switch
             label={page.chatEnabled ? 'Chat is on' : 'Chat is off'}
             checked={page.chatEnabled}
-            disabled={!canManage || (!page.chatEnabled && !chatStep)}
+            disabled={!canEdit || (!page.chatEnabled && !chatStep)}
             onChange={(event) => toggleChat(event.currentTarget.checked)}
           />
           {!page.chatEnabled && !chatStep && (
@@ -367,11 +362,6 @@ export function PageSettingsDrawer({
                 Chat is shared memory: everyone with the password sees the whole conversation, and the agent remembers
                 what earlier visitors said. Reset starts a clean conversation.
               </Text>
-              {runtimes && (
-                <Text size="sm" c="dimmed">
-                  Chat works for steps that run {runtimes}.
-                </Text>
-              )}
             </Stack>
           </Alert>
           {page.currentSessionId && (
@@ -388,7 +378,7 @@ export function PageSettingsDrawer({
 
         <ReachSection reach={reach} />
 
-        {canManage && (
+        {canEdit && (
           <>
             <Divider />
             <PasswordSection projectId={projectId} page={page} />
