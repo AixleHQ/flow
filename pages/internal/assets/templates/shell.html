@@ -60,7 +60,7 @@
         <label><input type="radio" name="verdict" value="looks_good"> Looks good</label>
         <label><input type="radio" name="verdict" value="needs_changes"> Needs changes</label>
       </fieldset>
-      <p class="muted small">Your verdict goes to the team that asked for this review. One of them accepts it and closes the review.</p>
+      <p id="review-verdict-hint" class="muted small">Your verdict goes to the team that asked for this review. One of them accepts it and closes the review.</p>
       <label class="field"><span>General note</span><textarea id="review-note" rows="3"></textarea></label>
       <label class="field"><span>Your name</span><input id="review-name" class="name-input" autocomplete="name" maxlength="80" placeholder="Shown as unverified"></label>
       <p id="review-error" class="error" role="alert" hidden></p>

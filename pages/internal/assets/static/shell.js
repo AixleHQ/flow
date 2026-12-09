@@ -18,6 +18,7 @@
     side: $("side"), sideTabs: $("side-tabs"), sideTabReview: $("side-tab-review"), sideTabChat: $("side-tab-chat"),
     review: $("review"), reviewRequest: $("review-request"), reviewNotes: $("review-notes"), reviewNote: $("review-note"),
     reviewName: $("review-name"), reviewError: $("review-error"), reviewDone: $("review-done"), reviewSubmit: $("review-submit"),
+    reviewVerdictHint: $("review-verdict-hint"),
     chat: $("chat"), transcript: $("transcript"), chatStatus: $("chat-status"), chatName: $("chat-name"), chatText: $("chat-text"),
     chatSend: $("chat-send"), chatError: $("chat-error"), chatNotes: $("chat-notes"), toast: $("toast"),
   };
@@ -554,7 +555,18 @@
     if (sidePane === "chat" && !hasChat) sidePane = hasReview ? "review" : null;
     if (!sidePane) sidePane = hasReview ? "review" : hasChat ? "chat" : null;
     showPane(sidePane);
-    if (hasReview) el.reviewRequest.textContent = state.review.note || "";
+    if (hasReview) {
+      el.reviewRequest.textContent = state.review.note || "";
+      el.reviewVerdictHint.textContent = closesOnVerdict(state.review)
+        ? "Your verdict closes this review; the team that asked gets your notes with it."
+        : "Your verdict goes to the team that asked for this review. One of them accepts it and closes the review.";
+    }
+  }
+
+  // An interactive session's review closes on the first verdict, a visitor's included; on
+  // an automatic step's, a visitor's verdict waits for a member, since it moves a task.
+  function closesOnVerdict(review) {
+    return review.mode === "interactive";
   }
 
   function showPane(name) {
@@ -876,13 +888,15 @@
     try {
       const body = { review_id: state.review.id, name: displayName(), verdict, note, notes: reviewNotes };
       if (shownVersion > 0) body.page_version = shownVersion;
+      const closes = closesOnVerdict(state.review);
       await api("POST", "/_flow/reviews", body);
       reviewNotes = [];
       saveReviewDraft();
       el.reviewNote.value = "";
       if (checked) checked.checked = false;
       renderReviewNotes();
-      el.reviewDone.textContent = "Thank you, your review was sent. The team that asked for it closes the review.";
+      if (!closes) el.reviewDone.textContent = "Thank you, your review was sent. The team that asked for it closes the review.";
+      else el.reviewDone.textContent = verdict === "none" ? "Thank you, your notes were sent." : "Thank you, your verdict closed the review.";
       el.reviewDone.hidden = false;
     } catch (e) {
       el.reviewError.textContent = e.message;

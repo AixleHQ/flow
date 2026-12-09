@@ -388,17 +388,18 @@ reviewer on the page is a visitor, unverified, whoever they are.
 
 | Who opened the review | Where the feedback goes | What closes it | What happens then |
 | --- | --- | --- | --- |
-| An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The session's person, in their own words; or someone in the page's chat | Nothing more |
+| An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The first verdict anyone gives, on the page, in Flow or over MCP; the session's person, in their own words; or someone in the page's chat | The session gets the last feedback too, told that a verdict closed the review |
 | An automatic step in a run with a board task | Beside the page, for the next run of the task | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | The task's **review gate** ends: the task moves to `on_pass` or `on_fail`, or its column's workflow runs again |
 | An automatic step in a run without a task (a schedule, a webhook) | Kept on the review; every session that has the page as an input reads it | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | Nothing runs. The review screen says it holds no task |
 
-A verdict given on the page itself is feedback until a member accepts it, even a
-member's: they are a visitor there, and the page tells its reviewers that the team
-closes the review. The person who asked for the review is told of each verdict in
+On a review an automatic step opened, a verdict given on the page itself is
+feedback until a member accepts it, even a member's: they are a visitor there, and
+the page tells its reviewers that the team closes the review. On one an interactive
+session opened, the page says that the verdict closes it. The person who asked for the review is told of each verdict in
 the Inbox. On the review's screen in Flow, **Accept verdict** on that feedback
 closes the review with its verdict, recorded as the accepting member's and naming
 whose verdict it was. A review an interactive session opened has no **Accept
-verdict**: its person closes it.
+verdict**: any verdict closes it.
 
 **Closing from the chat.** Anyone writing in the page's chat can tell its page
 agent the review is done, with or without a verdict, whoever opened the review.

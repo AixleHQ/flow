@@ -11,9 +11,10 @@ module InternalTools
       display_name "Request Review"
       description "Open a review of a page you can edit: anyone the page is shared with can mark places on it, " \
                   "give a verdict and leave notes. Returns the page's address. You do not wait: in an interactive " \
-                  "session feedback arrives as files under /workspace/pages/<id>/reviews/ with a prompt; in an " \
-                  "automatic step the board task waits until a project member closes the review, and the next run " \
-                  "finds the feedback beside the page. A page has at most one open review."
+                  "session feedback arrives as files under /workspace/pages/<id>/reviews/ with a prompt, and the " \
+                  "first verdict, anyone's, closes the review; in an automatic step the board task waits until a " \
+                  "project member closes the review, and the next run finds the feedback beside the page. A page " \
+                  "has at most one open review."
       tags :pages
       availability ->(ctx) { ctx.project.present? && Pages::Availability.enabled_for?(ctx.project) }
       unavailable_message "Interactive pages are off for this project."

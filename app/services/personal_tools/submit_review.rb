@@ -2,16 +2,17 @@
 
 module PersonalTools
   # A member's review through their own agent (docs/design/interactive-pages.md §6.9),
-  # recorded under their name with `via: mcp`. On a review an automatic step opened, a
-  # verdict closes it and resolves the board task's review gate.
+  # recorded under their name with `via: mcp`. A verdict closes the review; on one an
+  # automatic step opened it also resolves the board task's review gate.
   class SubmitReview < Base
     LABELS = PageNote::LABELS
 
     tool do
       display_name "Submit Review"
       description "Submit your review of a page: a verdict (looks_good or needs_changes; omit it to leave notes " \
-                  "only), a general note, and notes on places of the page. On a review an automatic step opened, " \
-                  "your verdict closes the review and the board task moves on. Recorded under your name."
+                  "only), a general note, and notes on places of the page. Your verdict closes the review: on one " \
+                  "an interactive session opened, the session gets it; on one an automatic step opened, the board " \
+                  "task moves on. Recorded under your name."
       audience :user
       tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."

@@ -256,13 +256,14 @@ func TestTheAPIGuard(t *testing.T) {
 func TestStateShowsWhatTheShellNeedsAndNoSecrets(t *testing.T) {
 	h := newHarness(t)
 	h.rails.set(func(f *fakeRails) {
-		f.page.Review = &rails.Review{ID: 9, Note: "look at the header", PageVersion: 2}
+		f.page.Review = &rails.Review{ID: 9, Note: "look at the header", PageVersion: 2, Mode: "interactive"}
 		f.page.AppGeneration = 4
 	})
 	rec := h.api("GET", "/_flow/state", "")
 	v := decodeJSON(t, rec)
+	review := v["review"].(map[string]any)
 	if v["title"] != "Launch plan" || v["status"] != "ready" || v["latest_version"] != float64(2) || v["chat"] != true ||
-		v["review"].(map[string]any)["id"] != float64(9) || v["app"] != true || v["app_generation"] != float64(4) {
+		review["id"] != float64(9) || review["mode"] != "interactive" || v["app"] != true || v["app_generation"] != float64(4) {
 		t.Fatalf("%v", v)
 	}
 	if _, ok := v["password_version"]; ok {

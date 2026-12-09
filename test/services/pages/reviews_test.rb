@@ -183,18 +183,31 @@ module Pages
       assert_match(/closed/, assert_raises(Reviews::Refused) { Reviews.accept!(review: review, submission: verdict, user: @owner) }.message)
 
       interactive = Reviews.open!(page: @page, session: session_for("interactive"))
-      visitor = submit(interactive, verdict: "looks_good")
+      visitor = submit(interactive, notes: [ { label: "like", text: "Nice" } ])
       assert_match(/interactive/, assert_raises(Reviews::Refused) { Reviews.accept!(review: interactive, submission: visitor, user: @owner) }.message)
-      assert interactive.reload.open?
     end
 
-    test "feedback on an interactive review is sent on to its session and never closes it" do
+    test "notes on an interactive review are sent on to its session and leave it open" do
       review = Reviews.open!(page: @page, session: session_for("interactive"))
 
       assert_enqueued_with(job: Pages::DeliveryJob, args: [ "review", review.id, 0 ]) do
-        submit(review, user: @owner, verdict: "looks_good")
+        submit(review, notes: [ { label: "question", text: "Why Q3?" } ])
       end
       assert review.reload.open?
+    end
+
+    test "the first verdict on an interactive review closes it, a visitor's too, and still reaches its session" do
+      review = Reviews.open!(page: @page, session: session_for("interactive"))
+
+      assert_enqueued_with(job: Pages::DeliveryJob, args: [ "review", review.id, 0 ]) do
+        submit(review, name: "Pat", verdict: "needs_changes")
+      end
+
+      review.reload
+      assert_equal [ "completed", "changes_requested", "Pat (unverified)" ], [ review.state, review.verdict, review.closer_name ]
+      member = Reviews.open!(page: @page, session: session_for("interactive"))
+      submit(member, user: @owner, verdict: "looks_good")
+      assert_equal [ "approved", "Dana Kim" ], [ member.reload.verdict, member.closer_name ]
     end
 
     test "a submission records the page version its reviewer had open, the live one when they do not say" do

@@ -26,6 +26,7 @@ governance, community health — carry none.
 
 ### Changed
 - **Admin**: moving a project to another company no longer waits for its agents to finish. Confirming the move cancels every run and session still at work in the project, live agents included, and then moves it; the report names each cancelled session and whose it was. A move that is blocked says why beside **Move project**.
+- **Reviews**: the first verdict on a review an interactive session opened closes it, whoever gives it, a visitor on the page included; notes alone leave it open. The session still gets that last feedback, told that a verdict closed the review. The review's screen says who asked and who decides ("asked by Dana · any member decides"), and the page's review panel says what a verdict does.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
 - **Pages**: a page's chat turns on without a setup step. Its page agent then runs on your first runtime with only the page's brief and the page's own tools; pick a setup step to give it a workflow step's instructions, tools, skills and repositories. Clearing a page's setup step no longer turns its chat off.
@@ -35,6 +36,8 @@ governance, community health — carry none.
 
 ### Fixed
 - **Companies & projects**: the projects list no longer fails with an error when the last session waiting for a worker gets one while the page loads.
+- **Pages**: browser automation, an agent checking a page among it, can reach the comment box on a page's canvas by its role; it sat in a closed shadow root.
+- **Templates**: `templates:validate` no longer warns that a step names a tool it does not list when the step says it does not have that tool.
 - **Reviews**: each feedback records the page version its reviewer had open. The review screen shows it beside the feedback and says when the page has moved on since the review was opened ("opened on version 1 · showing version 2"), and the feedback an agent reads names it per reviewer, so a verdict given on an older version is no longer taken for the latest.
 - **Pages**: a page whose setup step has a GitHub, GitLab, Bitbucket or Azure DevOps repository starts its page agent. The start was refused with "Integrations contains integrations of a provider that cannot be attached".
 - **Pages**: a page whose agent cannot start is paused, with the reason on its screen in Flow and **Turn back on**, instead of showing the chat as starting for ever. Turning it back on sends the agent the messages that waited.

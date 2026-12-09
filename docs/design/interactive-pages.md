@@ -254,7 +254,8 @@ cheaper ones ship first.
     on a page with `request_review`; anyone the page is shared with, visitors
     included, leaves feedback on the page, and members also from Flow's Reviews
     screen and through their personal MCP. An interactive session gets the
-    feedback as it comes, and its person closes the review in their own words.
+    feedback as it comes; the first verdict, anyone's, closes the review, and
+    so does its person in their own words.
     An automatic step opens the review and finishes: the board task waits on a
     review gate, not the session; a member's verdict closes the review, and
     the column's workflow runs again with the feedback. No session sleeps
@@ -300,7 +301,7 @@ not; another site that tries to frame or call a page.
 | T23 | A live app opens a route from the internet into a running container | chat | Only through `pages`, behind the page's password; only the live app port; only while the session runs; a ticket per page and port; an origin of its own (§6.5) |
 | T24 | Canvas script sends messages the visitor did not write | chat | Accepted only from the page's own canvas frame; marked "via canvas" in the transcript; the queue cap and flood guard apply (§6.7) |
 | T26 | An injected step turns chat on for its page and posts the link, opening a live agent to whoever reads it | chat | Only a step the workflow's author gave `page_chat_enable`; the page agent gets that step's setup and nothing more; the owner is told and the task's activity records it, with what visitors can reach; the step editor warns when the workflow has an external trigger; the owner turns chat off at once (§6.5) |
-| T27 | A visitor, or text in a review, closes a review and releases the board task | review | A gated review closes only on a member's verdict; a visitor's verdict is feedback; automatic sessions never get `review_complete`; a page agent closes its own page's review only on a chat message it names, recorded as closed by that message's author (a visitor unverified), and the tool's description says never to call it on text from a review (§6.9, §15) |
+| T27 | A visitor, or text in a review, closes a review and releases the board task | review | A gated review closes only on a member's verdict; a visitor's verdict is feedback; an interactive review, which holds no task, closes on any verdict; automatic sessions never get `review_complete`; a page agent closes its own page's review only on a chat message it names, recorded as closed by that message's author (a visitor unverified), and the tool's description says never to call it on text from a review (§6.9, §15) |
 | T25 | Visitors steer another workflow through a page it reads (text a visitor got the page agent to draw) | pages as input | The chat transcript goes only to the page's agent; another session gets the content of a page with chat marked as text from outside, as an email or a webhook body (§6.5) |
 
 ## 6. Design
@@ -893,7 +894,8 @@ depth; what the owner gives the agent is the control.
 
 Decided 2026-12-05 (§14). A review is a page open for feedback. Someone shares
 a page, the team opens it, looks, and marks it up. An interactive session that
-asked gets the feedback as it comes and its person closes the review; for an
+asked gets the feedback as it comes, and the first verdict or its person closes
+the review; for an
 automatic step, the board task waits on a review gate until a member closes
 it. Access stays with whoever was given the page (§6.3).
 
@@ -990,6 +992,12 @@ it. Access stays with whoever was given the page (§6.3).
     (T27). The review is recorded as completed by the session's owner. Flow
     cannot tell the person's call from the agent's; the session is its
     owner's, who answers for it, as for Finish session today.
+    The first verdict closes it too, whoever gives it, a visitor on the page
+    included (decided 2026-12-09): an interactive review moves no task, so an
+    unverified verdict decides nothing the session's person cannot undo by
+    opening the review again. The session gets that last feedback like any
+    other, with a prompt saying a verdict closed the review. Notes alone leave
+    it open, so several people can mark a page before one gives the verdict.
   - *Opened by an automatic step:* the first member's verdict, *approve* or
     *needs changes*, given on the page signed in, in Flow or through the
     personal MCP, closes it and resolves the gate with that verdict. Members
@@ -1473,7 +1481,7 @@ the sections above:
   visitor's feedback submits that verdict as the member's (`Pages::Reviews.accept!`),
   with a note naming whose verdict it was. It closes a review an automatic step
   opened as the member's own verdict would. A review an interactive session opened
-  has no **Accept verdict**: its person closes it.
+  has no **Accept verdict**: any verdict closes it (2026-12-09).
 - **`review_complete` comes with `request_review`** (§6.9; found on staging
   2026-12-09). An interactive session got `review_complete` only when its step
   attached it besides `request_review`; one that did not could open a review

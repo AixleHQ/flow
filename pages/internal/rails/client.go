@@ -54,11 +54,13 @@ type Version struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// Review is a page's open review.
+// Review is a page's open review. Mode "interactive" means the first verdict, anyone's,
+// closes it; on a "gated" one a visitor's verdict waits for a member.
 type Review struct {
 	ID          int64  `json:"id"`
 	Note        string `json:"note"`
 	PageVersion int    `json:"page_version"`
+	Mode        string `json:"mode"`
 }
 
 // Page is the answer of `GET /api/v1/internal/pages/<id>`. Fields the struct does not
