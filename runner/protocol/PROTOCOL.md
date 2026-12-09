@@ -628,7 +628,9 @@ check-in refreshes what the platform records about it.
 
 A machine installed for host sessions (`--host-sessions`) also reports `facts.host`, an object: `ok`
 (boolean), `agent_user`, `agent_uid`, `tools` (the path of each program found) and `problems` (the
-failed checks, as text). A failed check is also in `facts.preflight_error`.
+failed checks, as text). A failed check is also in `facts.preflight_error`. One of the checks is that
+`/workspace` is absent or was made by the install: the install records that in the runner's state
+directory, which only root writes, and puts no file into `/workspace`, which the agent owns.
 
 A `facts.preflight_error` (a string) says the machine can no longer run sessions, for example that
 the Docker daemon is not reachable. The platform moves the machine to `failed` with that text in its

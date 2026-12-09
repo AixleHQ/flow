@@ -100,8 +100,12 @@ func TestCheckIdentity(t *testing.T) {
 
 func TestCheckWorkspace(t *testing.T) {
 	root := t.TempDir()
+	state := filepath.Join(root, "state")
+	if err := os.Mkdir(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
 
-	if err := CheckWorkspace(filepath.Join(root, "absent")); err != nil {
+	if err := CheckWorkspace(filepath.Join(root, "absent"), state); err != nil {
 		t.Fatalf("an absent directory: %v", err)
 	}
 
@@ -109,26 +113,40 @@ func TestCheckWorkspace(t *testing.T) {
 	if err := os.Mkdir(foreign, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckWorkspace(foreign); err == nil || !strings.Contains(err.Error(), "was not made by the runner") {
-		t.Fatalf("a directory with no marker: %v", err)
+	if err := CheckWorkspace(foreign, state); err == nil || !strings.Contains(err.Error(), "was not made by the runner") {
+		t.Fatalf("a directory the state does not record: %v", err)
 	}
 
 	ours := filepath.Join(root, "ours")
 	if err := os.Mkdir(ours, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(ours, WorkspaceMarker), nil, 0o644); err != nil {
+	if err := RecordWorkspace(state, ours); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckWorkspace(ours); err != nil {
-		t.Fatalf("a directory with the marker: %v", err)
+	if err := CheckWorkspace(ours, state); err != nil {
+		t.Fatalf("a directory the state records: %v", err)
+	}
+	// What the agent does to its own directory changes nothing: the record is not in it.
+	if err := os.WriteFile(filepath.Join(ours, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(ours, "file")); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckWorkspace(ours, state); err != nil {
+		t.Fatalf("the recorded directory after it was emptied: %v", err)
+	}
+	// The record names one directory: another one that exists is still foreign.
+	if err := CheckWorkspace(foreign, state); err == nil {
+		t.Fatal("a directory other than the recorded one was taken as ours")
 	}
 
 	file := filepath.Join(root, "file")
 	if err := os.WriteFile(file, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckWorkspace(file); err == nil || !strings.Contains(err.Error(), "not a directory") {
+	if err := CheckWorkspace(file, state); err == nil || !strings.Contains(err.Error(), "not a directory") {
 		t.Fatalf("a file: %v", err)
 	}
 }

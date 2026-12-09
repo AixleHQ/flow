@@ -73,6 +73,7 @@ func TestHostChecks(t *testing.T) {
 		LookupUID:   func(string) (*user.User, error) { return &user.User{Username: "ubuntu", Uid: "1001"}, nil },
 		LookupGroup: func(gid string) (*user.Group, error) { return nil, user.UnknownGroupIdError(gid) },
 	}
+	state := t.TempDir()
 	tests := []struct {
 		name    string
 		change  func(*HostEnv)
@@ -99,7 +100,7 @@ func TestHostChecks(t *testing.T) {
 			if err := os.Mkdir(h.Workspace, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(h.Workspace, hostmode.WorkspaceMarker), nil, 0o644); err != nil {
+			if err := hostmode.RecordWorkspace(state, h.Workspace); err != nil {
 				t.Fatal(err)
 			}
 		}},
@@ -107,6 +108,7 @@ func TestHostChecks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := env()
+			e.StateDir = state
 			e.Host = hostEnv(t)
 			tt.change(e.Host)
 			report, err := Run(context.Background(), e)

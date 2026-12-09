@@ -50,8 +50,9 @@ func (h HostReport) Facts() map[string]any {
 // container.
 var requiredTools = []string{"bash", "tar", "git", "curl", "nsenter"}
 
-// run makes the host checks. Each failed check is one error.
-func (h HostEnv) run() (HostReport, []error) {
+// run makes the host checks. stateDir is where the install recorded that it made
+// the workspace. Each failed check is one error.
+func (h HostEnv) run(stateDir string) (HostReport, []error) {
 	if h.LookPath == nil {
 		h.LookPath = exec.LookPath
 	}
@@ -90,7 +91,7 @@ func (h HostEnv) run() (HostReport, []error) {
 	if err := hostmode.CheckIdentity(h.Accounts); err != nil {
 		fail("%v", err)
 	}
-	if err := hostmode.CheckWorkspace(h.Workspace); err != nil {
+	if err := hostmode.CheckWorkspace(h.Workspace, stateDir); err != nil {
 		fail("%v", err)
 	}
 	return report, failures

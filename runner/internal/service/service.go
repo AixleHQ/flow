@@ -172,7 +172,7 @@ func (m *Manager) prepareServiceUser(ctx context.Context) error {
 
 // prepareHost makes what a host session needs on the machine (runner-host-mode.md
 // §3.3, §3.7, D-20b-9): the user `aixle-agent` (uid and gid 1001, in the docker
-// group, shell bash), `/workspace` owned by it with mode 0755 and a marker, the
+// group, shell bash), `/workspace` owned by it with mode 0755 (recorded in the state directory as the runner's own), the
 // root-owned `/opt/aixle`, and `/var/log/mitm` (root, group 1001, 2775). It
 // refuses, before it changes anything, a machine where uid or gid 1001 belongs to
 // someone else or `/workspace` is not ours. Running it again changes nothing that
@@ -181,7 +181,15 @@ func (m *Manager) prepareHost(ctx context.Context) error {
 	if err := hostmode.CheckIdentity(m.Accounts); err != nil {
 		return err
 	}
-	if err := hostmode.CheckWorkspace(m.WorkspaceDir); err != nil {
+	if err := hostmode.CheckWorkspace(m.WorkspaceDir, m.StateDir); err != nil {
+		return err
+	}
+	// The record comes before the directory, so an install that stops in between
+	// finds its own directory again. CheckWorkspace has refused one that is not ours.
+	if err := os.MkdirAll(m.StateDir, 0o700); err != nil {
+		return fmt.Errorf("creating %s: %w", m.StateDir, err)
+	}
+	if err := hostmode.RecordWorkspace(m.StateDir, m.WorkspaceDir); err != nil {
 		return err
 	}
 	lookup := m.Accounts.LookupUser
@@ -239,13 +247,6 @@ func (m *Manager) prepareHost(ctx context.Context) error {
 		if err := m.Chmod(d.path, d.mode); err != nil {
 			return fmt.Errorf("setting the mode of %s: %w", d.path, err)
 		}
-	}
-	marker := filepath.Join(m.WorkspaceDir, hostmode.WorkspaceMarker)
-	if err := fsutil.WriteFileAtomic(marker, []byte("made by aixle-runner service install --host-sessions\n"), 0o644); err != nil {
-		return fmt.Errorf("writing %s: %w", marker, err)
-	}
-	if err := m.Chown(marker, hostmode.AgentUID, hostmode.AgentGID); err != nil {
-		return fmt.Errorf("handing %s to uid %d: %w", marker, hostmode.AgentUID, err)
 	}
 	return nil
 }
