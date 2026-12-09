@@ -260,7 +260,7 @@ describe('Profile/Show', () => {
     expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 
-  it('shows the runtime details on hover and hides them when the pointer leaves', async () => {
+  it('shows the runtime details on a mouse hover and hides them when the pointer leaves', async () => {
     const credential = buildCredential({ agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
@@ -273,17 +273,29 @@ describe('Profile/Show', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('keeps the runtime details open after a click, so a touch screen can reach them', async () => {
+  it('does not pin the runtime details on a mouse click: they follow the pointer', async () => {
     const credential = buildCredential({ agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
     const trigger = screen.getByRole('button', { name: 'Connection details for Claude Code' });
 
     await userEvent.click(trigger);
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await userEvent.unhover(trigger);
 
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('opens the runtime details on a tap and keeps them open until the next tap', async () => {
+    const credential = buildCredential({ agentType: 'claude_code' });
+    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+    const trigger = screen.getByRole('button', { name: 'Connection details for Claude Code' });
+
+    await userEvent.pointer({ keys: '[TouchA]', target: trigger });
     expect(await screen.findByRole('dialog')).toHaveTextContent('Run order');
-    await userEvent.click(trigger);
+
+    await userEvent.pointer({ keys: '[TouchA]', target: trigger });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
