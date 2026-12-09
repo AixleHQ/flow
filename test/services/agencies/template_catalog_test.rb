@@ -49,4 +49,19 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
     assert outcome.ok, outcome.message
     assert_equal [ "support_agent" ], Project.find(outcome.project_id).agents.pluck(:name)
   end
+
+  test "a project whose step uses one of its own files is refused, saying why, and nothing is published" do
+    project = create(:project, company: @client, owner: @admin)
+    asset = create(:asset, scope: project, name: "pricing.md")
+    create(:step, workflow: create(:workflow, scope: project, name: "Quote"), name: "Price", asset_ids: [ asset.id ])
+
+    error = assert_raises(Templates::Exporter::ExportError) do
+      Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Quotes")
+    end
+
+    assert_match(/uses the project's file pricing\.md/, error.message)
+    assert_match(/carries no project files/, error.message)
+    assert_no_match(/include_assets/, error.message)
+    assert_not CatalogTemplate.exists?(agency_id: @agency.id, slug: "quotes")
+  end
 end

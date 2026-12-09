@@ -89,8 +89,9 @@ no agent connected.
 ### Templates for your clients
 
 From **Templates** an agency admin publishes one of their projects as a template that only the
-agency's clients see, and installs it in several clients at once; each install creates a
-project in that client. Publishing again makes a new version, and **Update** brings the clients
+agency's people see, and installs it in several clients at once; each install creates a
+project in that client. A template carries no project files, so a project whose steps use one of
+its own files is refused until the file is taken off the step. Publishing again makes a new version, and **Update** brings the clients
 on an older one up to it: in the project the template was installed into, agents, skills, tools
 and workflows of the same name take the new version and what it adds is created. The client's
 triggers, and a connector's version and sign-in, stay as they are.

@@ -22,14 +22,31 @@ module Agencies
       row = CatalogTemplate.find_or_initialize_by(agency_id: agency.id, namespace: namespace, slug: slug)
       # The row's namespace has the "--" the package schema forbids, which is what keeps
       # public catalog rows out of it; the package itself must still pass that schema.
-      result = Templates::Exporter.new(project: project, namespace: "agency-#{agency.slug.squeeze('-')}", slug: slug,
-                                       name: name.to_s.strip, summary: summary.presence).call
+      result = export(agency, project, slug, name, summary)
       package = result.package
       package.definition["version"] = (row.version || 0) + 1
       row.assign_package(package, commit_sha: "agency-#{package.digest.first(12)}")
       row.namespace = namespace
       row.save!
       row
+    end
+
+    PROJECT_FILE = /: uses asset (.+) — export with include_assets\z/
+
+    def export(agency, project, slug, name, summary)
+      Templates::Exporter.new(project: project, namespace: "agency-#{agency.slug.squeeze('-')}", slug: slug,
+                              name: name.to_s.strip, summary: summary.presence).call
+    rescue Templates::Exporter::ExportError => e
+      raise Templates::Exporter::ExportError, e.errors.map { |message| in_agency_terms(message) }
+    end
+
+    # The exporter's wording is for export_template, whose include_assets an agency
+    # does not have: a client's files never travel to the agency's other clients.
+    def in_agency_terms(message)
+      message.sub(PROJECT_FILE) do
+        " uses the project's file #{Regexp.last_match(1)}. An agency template carries no project files, so " \
+          "none goes from one client to another: take the file off the step to publish"
+      end
     end
 
     def withdraw!(agency:, template_id:)
