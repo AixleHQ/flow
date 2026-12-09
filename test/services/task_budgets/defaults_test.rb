@@ -104,4 +104,22 @@ class TaskBudgets::DefaultsTest < ActiveSupport::TestCase
     row = @project.task_budget_defaults.find_by!(workflow_id: @workflow.id)
     assert_equal [ 600, 5 ], [ row.time_budget, row.runs_budget ]
   end
+
+  test "a real unique violation inside the caller's transaction is retried" do
+    proxy = @project.task_budget_defaults
+    stale = proxy.build(workflow_id: @workflow.id)
+    stale.define_singleton_method(:save!) do |*|
+      proxy.unstub(:find_or_initialize_by)
+      self.class.instance_method(:save!).bind(self).call(validate: false)
+    end
+    create(:task_budget_default, project: @project, workflow: @workflow, runs_budget: 5)
+    proxy.stubs(:find_or_initialize_by).returns(stale)
+
+    ActiveRecord::Base.transaction do
+      TaskBudgets::Defaults.replace!(project: @project, workflow: @workflow, fields: { time_budget: 600 })
+    end
+
+    row = @project.task_budget_defaults.find_by!(workflow_id: @workflow.id)
+    assert_equal [ 600, 5 ], [ row.time_budget, row.runs_budget ]
+  end
 end
