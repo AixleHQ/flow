@@ -14,7 +14,7 @@ module PersonalTools
                   "page and stops its agent; `enabled` turns it back on. `regenerate_password` locks out " \
                   "every link and browser holding the old one."
       audience :user
-      tags :pages
+      tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :page_id, type: :integer, required: true, description: PAGE_ID_PARAM
       param :title, type: :string, description: "The page's title, shown to its visitors."

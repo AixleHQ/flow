@@ -19,7 +19,7 @@ module PersonalTools
                   "valid for one hour (`curl -sS -X PUT -T page.tgz '<upload_url>'`), then pass the upload_id " \
                   "to create_page or publish_page_version. One HTML file needs no upload: pass it as `html`."
       audience :user
-      tags :pages
+      tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
     end
 

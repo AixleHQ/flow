@@ -1096,7 +1096,8 @@ unlocks. An alert fires when a page pauses after a second session failure.
   given the tool.
 - **A copy of the publishing session's setup**, for a page a session started on
   its own published. Considered the same day; dropped: it is a page-owned setup
-  again. Such a page names a step before chat turns on.
+  again. Such a page names a step before chat turns on (amended 2026-12-09: or
+  none, and its agent is a bare one, §15).
 - **Pages only from steps** (sessions started on their own may edit pages but
   not publish new ones). Considered the same day; dropped: a quick page without
   a workflow is worth keeping.

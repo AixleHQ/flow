@@ -11,7 +11,7 @@ module PersonalTools
       description "Get a page: its addresses, latest version, chat, setup step, and its password with the link " \
                   "that carries it, to hand to the page's visitors."
       audience :user
-      tags :pages
+      tags :reviews
       read_only
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :page_id, type: :integer, required: true, description: PAGE_ID_PARAM

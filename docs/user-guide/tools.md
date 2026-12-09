@@ -60,8 +60,8 @@ and lifecycle tools. A board tool that acts on one task takes either its
 | `list_sub_steps` / `mark_sub_step` | Track progress within a step. |
 | `finish_session` / `fail_session` | Signal a non-interactive session done or failed. |
 | `read_tool_result` | Fetch the result of an async container tool. |
-| `page_create` / `page_publish` | Make a page, from a folder of files or with no canvas, and publish a folder as a page's next version (see [Pages and reviews](pages.md)). |
-| `request_review` / `review_complete` | Open a review of a page (in an automatic step, `on_pass` / `on_fail` name where the task goes on the verdict); close the open review on the session's person's word (interactive sessions only). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
+| `page_create` / `page_publish` | Make a page, from a folder of files or with no canvas, and publish a folder as a page's next version (`page_publish` comes with `page_create` or a page to edit, and cannot be attached on its own; see [Pages and reviews](pages.md)). |
+| `request_review` / `review_complete` | Open a review of a page (in an automatic step, `on_pass` / `on_fail` name where the task goes on the verdict); close the open review on the session's person's word (interactive sessions only; an interactive session given `request_review` gets `review_complete` with it). Every page's agent also has `review_complete`, to close its page's review when someone in the chat says so. |
 | `page_chat_enable` | Turn a page's chat on, its page agent set up from this step (workflow steps only). |
 | `page_reply` | A page agent's answer: `text` (Markdown for the chat), `canvas: true` to publish its content folder as the next version, `app: true` / `false` to open or close the page's **App** tab, `reload_app: true` to reload it for everyone. `app` or `reload_app` without `text` posts nothing in the chat. Page agents only; not attachable ([Pages and reviews](pages.md#how-the-agent-answers)). |
 

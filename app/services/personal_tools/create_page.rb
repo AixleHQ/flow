@@ -15,7 +15,7 @@ module PersonalTools
                   "step's setup, without one it has only the brief and the page. Returns the page with its " \
                   "password and the link that carries it, to hand to the page's visitors."
       audience :user
-      tags :pages
+      tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :title, type: :string, required: true, description: "The page's title, shown to its visitors."
       param :brief, type: :string, description: "What the page is for and who its visitors are. The page agent reads it."

@@ -13,7 +13,7 @@ module PersonalTools
                   "latest; the same files as the latest version make no new one. A page agent already running " \
                   "reads the new version when its session next starts."
       audience :user
-      tags :pages
+      tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :page_id, type: :integer, required: true, description: PAGE_ID_PARAM
       param :html, type: :string, description: HTML_PARAM

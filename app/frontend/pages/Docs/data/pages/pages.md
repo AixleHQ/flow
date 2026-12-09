@@ -47,10 +47,12 @@ registrable domain of its own (for example `acme-pages.com` for an app at
   values on the app and on the service;
 - sets `PAGES_APP_ORIGIN` on the service to the app's origin. Without it Flow's page
   and review screens show neither the canvas nor the App tab;
-- on Kubernetes, runs the service in the agents' namespace with the label
-  `app: pages`. Without it the App tab cannot reach a page agent.
+- on Kubernetes, runs the service in the `K8S_NAMESPACE` namespace (the app's own,
+  not the namespaces agent pods run in) with the label `app: pages`. Without it the
+  App tab cannot reach a page agent.
 
-Every variable, with its default, and the Kubernetes detail are in
+The app's variables, with their defaults, the Kubernetes detail and where the
+service's own variables are listed, are in
 [Configuration](/docs/config-schema#interactive-pages). In development
 `docker compose --profile pages up -d pages` serves `*.pages.localhost:4006` with
 the app's defaults.
@@ -310,7 +312,9 @@ round of a plan review, it reloads the tab for everyone with `reload_app: true`;
 **Reload app** does the same for one person.
 
 The app runs inside the page agent's container, with the setup step's access:
-whatever it shows, everyone with the password sees.
+whatever it shows, everyone with the password sees. A setup step that runs on a
+runner of your own gets no App tab: the pages service cannot reach a runner's
+machine, and the tab shows the app as asleep.
 
 ## The canvas
 
@@ -709,14 +713,14 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | A chat message | 8 KB, comments sent with it included |
 | Comments sent with one message | 50 |
 | A page agent's reply | 32 KB |
-| Visitors' messages waiting for the agent | 50; past that the page refuses new ones until the agent catches up |
+| Messages waiting for the agent | 50, members' included; past that the page refuses visitors' new messages until the agent catches up. Members in Flow can still write |
 | Open reviews | One per page, and only on a page with a published version |
 | One review submission | 200 notes, 64 KB |
 | Submissions to one review | 500 |
 | Title / brief / review note | 200 / 4,000 / 4,000 characters |
 | A password you set | 12 characters at least; Flow's own are 24 |
 | Wrong passwords | 10 from one address, or 100 in all, within 15 minutes; then the page refuses every unlock from that address, or from everyone, until the 15 minutes end |
-| Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address on each of the page's hosts (300 by default) |
+| Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address across all pages, counted apart for pages, their canvases and their App tabs (300 by default) |
 | **Suspend after** | 15 to 1,380 minutes; empty means 23 hours |
 | Lifetime | 30 days from creation or the last **Renew** (`PAGES_EXPIRY_DAYS`) |
 
@@ -726,7 +730,8 @@ How several gates on one task decide, and a board that also routes on CI, are in
   unless someone renews it. An expired page is not served and its agent stops;
   nothing is deleted, and **Renew** serves it again for another 30 days.
 - **Disable** stops serving a page at once and stops its agent. A disabled page,
-  with its versions and transcript, is deleted 30 days after it was disabled.
+  with its versions and transcript, is deleted 30 days after it was disabled, or
+  after its settings were last saved, if that was later.
 - After **Reset conversation**, the archived transcript's messages are deleted once
   they are 30 days old.
 - Every version is kept while the page exists.
