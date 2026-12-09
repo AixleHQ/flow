@@ -75,6 +75,20 @@ module Sessions
       assert_equal "finishing", session.state
     end
 
+    test "a session of a task's run that ends records the task's spend in the same transaction" do
+      board = create(:board, project: @project)
+      task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+      workflow_run = create(:workflow_run, :completed, project: @project, user: @user, board_task: task)
+      step_run = create(:step_run, workflow_run: workflow_run, step: create(:step, workflow: workflow_run.workflow))
+      session = create(:terminal_session, :running, user: @user, project: @project, session_type: "workflow_step")
+      step_run.update!(terminal_session: session)
+      UsageStatistic.create!(terminal_session: session, cost_cents: 40)
+
+      Sessions::Lifecycle.fail(session)
+
+      assert_equal [ 40, 1 ], task.task_budgets.find_by!(workflow_id: nil).then { |row| [ row.cost_spend, row.runs_spend ] }
+    end
+
     test "finish raises InvalidStateError for non-finishable session" do
       session = create(:terminal_session, user: @user, state: "finished")
 

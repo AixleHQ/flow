@@ -120,15 +120,7 @@ class BoardTaskResource < ApplicationResource
     end
   end
 
-  BUDGET_ENTRY_TYPE = "{ label: string; measure: \"time\" | \"cost\" | \"tokens\" | \"runs\"; spent: number; limit: number; " \
-                      "amounts: string; ratio: number; source: \"inherited\" | \"overridden\" | \"own\"; usedUp: boolean }"
-
-  # Null when the task has no effective limit. The frontend hides it unless
-  # `features.taskBudgets` is on.
-  typelize "{ nearest: #{BUDGET_ENTRY_TYPE}; usedUp: { label: string; workflowName: string | null } | null; entries: Array<#{BUDGET_ENTRY_TYPE}> } | null"
-  attribute :budget do |task|
-    task.budget_status
-  end
+  many :task_budgets, resource: TaskBudgetResource
 
   typelize GATE_TYPE
   attribute :pending_gates do |task|

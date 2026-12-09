@@ -24,15 +24,4 @@ class BoardColumnResource < ApplicationResource
       }
     end
   end
-
-  typelize "{ time: number | null; cost: number | null; tokens: number | null; runs: number | null } | null"
-  attribute :budget do |column|
-    default = column.budget_default
-    default && TaskBudgets::MEASURES.index_with { |measure| default.limit(measure) }
-  end
-
-  typelize :boolean
-  attribute :budget_shared do |column|
-    column.budget_shared?
-  end
 end

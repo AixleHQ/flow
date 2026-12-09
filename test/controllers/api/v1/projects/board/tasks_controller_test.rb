@@ -25,16 +25,13 @@ module Api
           assert_response :success
         end
 
-        test "index carries each card's budget without a query per card" do
-          create(:task_budget_default, project: @project, runs_budget: 4)
-          create(:task_budget, board_task: @task, runs_spend: 3)
+        test "index carries each card's budget rows without a query per card" do
+          create(:task_budget, board_task: @task, runs_budget: 4, runs_spend: 3)
 
           get :index, params: { project_id: @project.id }
 
-          budget = response.parsed_body.first["budget"]
-          assert_equal "Total runs", budget["nearest"]["label"]
-          assert_equal "3 runs of 4 runs", budget["nearest"]["amounts"]
-          assert_nil budget["usedUp"]
+          row = response.parsed_body.first["taskBudgets"].sole
+          assert_equal [ 4, 3 ], row.values_at("runsBudget", "runsSpend")
 
           create_list(:board_task, 3, board: @board, board_column: @col1)
           queries = []
@@ -42,13 +39,13 @@ module Api
           ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
             get :index, params: { project_id: @project.id }
           end
-          assert_operator queries.size, :<=, 2
+          assert_operator queries.size, :<=, 1
         end
 
-        test "a task with no limit has a null budget" do
+        test "a task with no budget row has no budget rows" do
           get :index, params: { project_id: @project.id }
 
-          assert_nil response.parsed_body.first["budget"]
+          assert_empty response.parsed_body.first["taskBudgets"]
         end
 
         test "index pages one column and reports its unpaginated total" do

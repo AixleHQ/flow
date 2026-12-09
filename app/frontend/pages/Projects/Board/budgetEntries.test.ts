@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+
+import { buildTaskBudget, buildTaskBudgetDefault } from 'test/factories/taskBudget';
+import cases from 'test/taskBudgetCases.json';
+import type TaskBudget from 'types/generated/TaskBudget';
+import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
+
+import {
+  budgetEntries,
+  effectiveLimit,
+  entryAmounts,
+  entryLabel,
+  nearestEntry,
+  type BudgetEntry,
+} from './budgetEntries';
+
+const taskRow = buildTaskBudget;
+const defaultRow = buildTaskBudgetDefault;
+
+const camel = (fields: Record<string, unknown> | null) =>
+  fields &&
+  Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [key.replace(/_(\w)/g, (_, c) => c.toUpperCase()), value]),
+  );
+
+describe('effectiveLimit', () => {
+  it.each(cases)('$name', (example) => {
+    const task = example.task && taskRow(camel(example.task) as Partial<TaskBudget>);
+    const fallback = example.default && defaultRow(camel(example.default) as Partial<TaskBudgetDefault>);
+
+    expect(effectiveLimit(task, fallback, 'time')).toBe(example.limit);
+  });
+});
+
+describe('budgetEntries', () => {
+  it('has no entry without a limit', () => {
+    expect(budgetEntries([], [])).toEqual([]);
+    expect(budgetEntries([taskRow({ timeSpend: 50 })], [])).toEqual([]);
+  });
+
+  it('inherits a default and counts what the task spent', () => {
+    const [entry] = budgetEntries([taskRow({ timeSpend: 600 })], [defaultRow({ timeBudget: 1800 })]);
+
+    expect(entry).toMatchObject({ workflowId: null, measure: 'time', limit: 1800, spent: 600, source: 'inherited' });
+    expect(entry.usedUp).toBe(false);
+  });
+
+  it('marks an overridden, an own and a switched off entry', () => {
+    const entries = budgetEntries(
+      [taskRow({ timeBudget: 600, costBudget: 500, runsUnlimited: true })],
+      [defaultRow({ timeBudget: 1800, runsBudget: 3 })],
+    );
+
+    expect(entries.map((entry) => [entry.measure, entry.limit, entry.source])).toEqual([
+      ['time', 600, 'overridden'],
+      ['cost', 500, 'own'],
+      ['runs', null, 'unlimited'],
+    ]);
+  });
+
+  it('is used up when spent reaches the limit', () => {
+    const entries = budgetEntries([taskRow({ runsSpend: 3 })], [defaultRow({ runsBudget: 3 })]);
+
+    expect(entries[0]).toMatchObject({ usedUp: true, ratio: 1 });
+  });
+
+  it('lists the whole task first, then each workflow', () => {
+    const entries = budgetEntries(
+      [taskRow({ workflowId: 7, runsBudget: 2 })],
+      [defaultRow({ runsBudget: 5 }), defaultRow({ id: 2, workflowId: 7, timeBudget: 60 })],
+    );
+
+    expect(entries.map((entry) => [entry.workflowId, entry.measure])).toEqual([
+      [null, 'runs'],
+      [7, 'time'],
+      [7, 'runs'],
+    ]);
+  });
+
+  it('names the entry nearest its limit', () => {
+    const entries = budgetEntries(
+      [taskRow({ timeSpend: 1500, runsSpend: 1 })],
+      [defaultRow({ timeBudget: 1800, runsBudget: 5 })],
+    );
+
+    expect(nearestEntry(entries)?.measure).toBe('time');
+    expect(nearestEntry([])).toBeNull();
+  });
+});
+
+describe('entry text', () => {
+  const entry = (over: Partial<BudgetEntry>): BudgetEntry => ({
+    workflowId: null,
+    measure: 'time',
+    limit: 1800,
+    spent: 1500,
+    source: 'inherited',
+    usedUp: false,
+    ratio: 0.8,
+    ...over,
+  });
+
+  it('labels the scope and the measure', () => {
+    expect(entryLabel(entry({}), new Map())).toBe('Total time');
+    expect(entryLabel(entry({ workflowId: 7, measure: 'runs' }), new Map([[7, 'QA']]))).toBe('QA runs');
+    expect(entryLabel(entry({ workflowId: 8 }), new Map())).toBe('Workflow 8 time');
+  });
+
+  it('shows spend and limit as absolute values', () => {
+    expect(entryAmounts(entry({}))).toBe('25m 0s of 30m 0s');
+    expect(entryAmounts(entry({ measure: 'cost', spent: 250, limit: 500 }))).toBe('$2.50 of $5.00');
+    expect(entryAmounts(entry({ measure: 'runs', spent: 1, limit: 5 }))).toBe('1 run of 5 runs');
+    expect(entryAmounts(entry({ limit: null }))).toBeNull();
+  });
+});

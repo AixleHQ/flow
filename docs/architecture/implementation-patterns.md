@@ -106,6 +106,8 @@ What the controllers return — no envelope around the resource:
   The frontend's `apiRequest`/`apiMutate` (`shared/lib/apiFetch.ts`) read `message`, then
   `error`, then `errors`, so a new endpoint may use either shape.
 - **Keys** are camelCase on the wire: Alba resources camelize their own keys.
+- **A resource mirrors its model.** Serialize a record's columns with `attributes`, so Typelizer infers the TypeScript types from the schema. Write `typelize` by hand only for a computed attribute. Do not reshape stored rows into another structure for the frontend and back: the frontend works with the rows as stored, and a write sends the row's own fields. Example: `TaskBudgetResource` and `TaskBudgetDefaultResource` (task budgets, `docs/design/task-budgets.md` §5).
+- **The API carries values; the frontend builds the text.** Labels, units and formatted amounts are built on the frontend with the shared formatters, so they can be translated in one place. The server builds text only for what it writes itself: system comments, notifications, tool errors. Example: a task budget's card and editor build "QA time: 25 min of 30 min" from the rows; the server writes only the refusal of a run.
 
 ### Key Principles
 - `Ransack` — filtering: `Model.ransack(params[:q]).result`

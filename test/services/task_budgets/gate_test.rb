@@ -18,7 +18,7 @@ class TaskBudgets::GateTest < ActiveSupport::TestCase
 
     result = stop
 
-    assert_equal "Total time", result.entry.label
+    assert_equal [ "Total", :time ], [ result.scope_name, result.measure ]
     assert_equal "Task budget used up: Total time, 15 min of 10 min. Review agent did not start.", result.message
   end
 
@@ -32,14 +32,14 @@ class TaskBudgets::GateTest < ActiveSupport::TestCase
     create(:task_budget, board_task: @task, cost_budget: 100)
     budget_run(state: "running", cost_cents: 100)
 
-    assert_equal "Total cost", stop.entry.label
+    assert_equal [ "Total", :cost ], stop.then { |r| [ r.scope_name, r.measure ] }
   end
 
   test "a pending run counts as a run" do
     create(:task_budget, board_task: @task, runs_budget: 1)
     budget_run(state: "pending")
 
-    assert_equal "Total runs", stop.entry.label
+    assert_equal [ "Total", :runs ], stop.then { |r| [ r.scope_name, r.measure ] }
   end
 
   test "the stored rows are not read: a stored spend of zero does not let a run through" do
@@ -54,7 +54,8 @@ class TaskBudgets::GateTest < ActiveSupport::TestCase
     budget_run(workflow: @workflow)
 
     assert_nil stop
-    assert_equal "QA agent runs", TaskBudgets::Gate.stop_for(task: @task, workflow: @workflow).entry.label
+    assert_equal [ "QA agent", :runs ],
+                 TaskBudgets::Gate.stop_for(task: @task, workflow: @workflow).then { |r| [ r.scope_name, r.measure ] }
   end
 
   test "an inherited default is enforced and a task override replaces it" do
@@ -90,5 +91,16 @@ class TaskBudgets::GateTest < ActiveSupport::TestCase
 
     WorkflowRun.expects(:budget_spend_by_workflow_live).never
     assert_nil stop
+  end
+
+  # The same cases the card runs on the frontend (app/frontend/pages/Projects/Board/budgetEntries.test.ts).
+  JSON.parse(Rails.root.join("app/frontend/test/taskBudgetCases.json").read).each do |example|
+    test "effective limit: #{example['name']}" do
+      task_row = example["task"] && TaskBudget.new(example["task"].except("spent"))
+      default_row = example["default"] && TaskBudgetDefault.new(example["default"])
+
+      limit = TaskBudgets::Gate.effective_limit(task_row, default_row, :time)
+      example["limit"].nil? ? assert_nil(limit) : assert_equal(example["limit"], limit)
+    end
   end
 end

@@ -143,23 +143,11 @@ module Api
             bind(@col1, workflow)
 
             patch :update, as: :json, params: { project_id: @project.id, id: @col1.id,
-                                                board_column: { budget: { time: 1800, cost: nil, tokens: nil, runs: 3 } } }
+                                                board_column: { budget: { time_budget: 1800, cost_budget: nil, runs_budget: 3 } } }
 
             assert_response :success
-            assert_equal({ "time" => 1800, "cost" => nil, "tokens" => nil, "runs" => 3 }, response.parsed_body["budget"])
-            assert_equal 1800, @project.task_budget_defaults.find_by!(workflow_id: workflow.id).time_budget
-          end
-
-          test "two columns on one workflow show one budget and say it is shared" do
-            workflow = create(:workflow, scope: @project)
-            bind(@col1, workflow)
-            bind(@col2, workflow)
-            create(:task_budget_default, project: @project, workflow: workflow, runs_budget: 2)
-
-            get :show, params: { project_id: @project.id, id: @col2.id }
-
-            assert_equal 2, response.parsed_body["budget"]["runs"]
-            assert response.parsed_body["budgetShared"]
+            default = @project.task_budget_defaults.find_by!(workflow_id: workflow.id)
+            assert_equal [ 1800, nil, 3 ], [ default.time_budget, default.cost_budget, default.runs_budget ]
           end
 
           test "a nested or array budget value is refused and keeps the default" do
@@ -167,7 +155,7 @@ module Api
             bind(@col1, workflow)
             create(:task_budget_default, project: @project, workflow: workflow, time_budget: 600)
 
-            [ { time: { a: 1 }, cost: nil, tokens: nil, runs: nil }, { time: [ 5 ], cost: nil, tokens: nil, runs: nil } ].each do |budget|
+            [ { time_budget: { a: 1 } }, { time_budget: [ 5 ] } ].each do |budget|
               patch :update, as: :json, params: { project_id: @project.id, id: @col1.id, board_column: { budget: budget } }
 
               assert_response :unprocessable_entity
@@ -186,10 +174,10 @@ module Api
 
           test "a column without a workflow has no budget and refuses one" do
             patch :update, as: :json, params: { project_id: @project.id, id: @col1.id,
-                                                board_column: { budget: { time: 60, cost: nil, tokens: nil, runs: nil } } }
+                                                board_column: { budget: { time_budget: 60 } } }
 
             assert_response :unprocessable_entity
-            assert_nil @col1.reload.then { |c| c.budget_default }
+            assert_equal 0, @project.task_budget_defaults.count
           end
         end
       end

@@ -5,7 +5,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     render inertia: "Projects/Settings/SettingsPage", props: {
       project: settings_project_props,
       concurrency: concurrency_props,
-      task_budgets: task_budgets_props,
+      task_budget_defaults: -> { current_project.task_budget_defaults.map { |row| TaskBudgetDefaultResource.new(row).to_h } },
       ownership: ownership_props
     }
   end
@@ -19,7 +19,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     ActiveRecord::Base.transaction do
       errors.merge!(current_project.errors.to_hash) unless current_project.update(project_params)
       errors.merge!(apply_concurrency_limit) if params.key?(:concurrency)
-      errors.merge!(apply_task_budgets) if params.key?(:task_budgets)
+      errors.merge!(apply_task_budgets) if params.key?(:task_budget_default)
       raise ActiveRecord::Rollback if errors.any?
     end
 
@@ -66,18 +66,13 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     errors.empty? ? {} : { concurrency: errors.values.join(", ") }
   end
 
-  # The project's default total budget of a task (docs/design/task-budgets.md §5).
+  # The project's default total budget of a task (docs/design/task-budgets.md §5): the
+  # whole-task default row's `<measure>_budget` fields.
   def apply_task_budgets
-    limits = params.require(:task_budgets).permit(*TaskBudgets::MEASURES).to_h
-    TaskBudgets::Defaults.replace!(project: current_project, workflow: nil, limits: limits)
+    TaskBudgets::Defaults.replace!(project: current_project, workflow: nil, fields: params[:task_budget_default])
     {}
   rescue TaskBudgets::Invalid => e
     { task_budgets: e.message }
-  end
-
-  def task_budgets_props
-    row = TaskBudgets::Defaults.for_workflow(project: current_project, workflow: nil)
-    TaskBudgets::MEASURES.index_with { |measure| row&.limit(measure) }
   end
 
   def limit_refusal

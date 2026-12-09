@@ -84,7 +84,6 @@ class WorkflowRun < ApplicationRecord
 
   broadcasts_to ->(run) { run }, on: :update
   after_commit :broadcast_run_list_update, on: :update
-  after_commit :record_budget_spend_later, on: :update, if: -> { saved_change_to_state? && ended? }
 
   # Transactional outbox for run dispatch, mirroring TriggerEvent's. `state` is
   # the run's own lifecycle; `relay_state` answers a different question — was the
@@ -248,14 +247,6 @@ class WorkflowRun < ApplicationRecord
   # Completed, failed or cancelled.
   def ended?
     completed? || failed? || cancelled?
-  end
-
-  # Recomputes the task's stored budget spend once the surrounding transaction has
-  # committed. Idempotent, so a repeat is harmless.
-  def record_budget_spend_later
-    return unless board_task_id
-
-    TaskBudgets::RecordSpendJob.perform_later(board_task_id, workflow_id)
   end
 
   def can_run_non_interactive?

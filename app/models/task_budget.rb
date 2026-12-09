@@ -18,6 +18,9 @@ class TaskBudget < ApplicationRecord
 
   def spend(measure) = self[:"#{measure}_spend"]
 
+  # The row changes what the project's defaults would give the task.
+  def overriding? = any_limit? || TaskBudgets::MEASURES.any? { |measure| unlimited?(measure) }
+
   private
 
   def unlimited_excludes_limit

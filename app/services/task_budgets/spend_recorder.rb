@@ -3,11 +3,18 @@
 module TaskBudgets
   # Stores the spend of a task's ended runs for the card (docs/design/task-budgets.md
   # §3.6). It recomputes from the runs and never adds, so a repeated or reordered
-  # call gives the same rows.
+  # call gives the same rows. Called in the transaction that ends a session
+  # (`Sessions::Lifecycle`) or a run (`WorkflowRunStateMachine`), with no job.
   module SpendRecorder
     ZERO = MEASURES.index_with { 0 }.freeze
 
     module_function
+
+    # The recompute a run's end asks for; a run with no task has no budget.
+    def record_run!(run)
+      task = run&.board_task
+      record!(task, workflow_id: run.workflow_id) if task
+    end
 
     # Writes the whole-task row and the row of `workflow_id`; their limits stay as they are.
     def record!(task, workflow_id:)

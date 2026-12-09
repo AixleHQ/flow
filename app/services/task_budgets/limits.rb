@@ -1,24 +1,32 @@
 # frozen_string_literal: true
 
 module TaskBudgets
+  # The fields of a budget row a request may write: `<measure>_budget` on a default row,
+  # and with `<measure>_unlimited` on a task's own row.
   module Limits
+    BUDGET_FIELDS = MEASURES.map { |measure| :"#{measure}_budget" }.freeze
+    UNLIMITED_FIELDS = MEASURES.map { |measure| :"#{measure}_unlimited" }.freeze
+    TASK_FIELDS = (BUDGET_FIELDS + UNLIMITED_FIELDS).freeze
+
     module_function
 
-    # A hash of measure => Integer or nil, with every measure present. A value of
-    # another type is refused, not coerced.
-    def strict!(limits)
-      limits = limits.to_unsafe_h if limits.respond_to?(:to_unsafe_h)
-      raise Invalid, "A budget must be an object of limits" unless limits.is_a?(Hash)
+    # The fields of `allowed` that are present, as a Hash. A limit is nil or a whole number and
+    # an unlimited flag is true or false; a value of another type, and a field that is not
+    # allowed, are refused, not coerced or dropped.
+    def strict!(fields, allowed:)
+      fields = fields.to_unsafe_h if fields.respond_to?(:to_unsafe_h)
+      raise Invalid, "A budget must be an object of fields" unless fields.is_a?(Hash)
 
-      limits = limits.symbolize_keys
-      unknown = limits.keys - MEASURES
-      raise Invalid, "Unknown measure: #{unknown.join(', ')}" if unknown.any?
+      fields = fields.symbolize_keys
+      unknown = fields.keys - allowed
+      raise Invalid, "Unknown field: #{unknown.join(', ')}" if unknown.any?
 
-      MEASURES.index_with do |measure|
-        value = limits[measure]
-        raise Invalid, "#{measure} limit must be a whole number" unless value.nil? || value.is_a?(Integer)
-
-        value
+      fields.each do |field, value|
+        if UNLIMITED_FIELDS.include?(field)
+          raise Invalid, "#{field} must be true or false" unless [ true, false ].include?(value)
+        elsif !(value.nil? || value.is_a?(Integer))
+          raise Invalid, "#{field} must be a whole number or empty"
+        end
       end
     end
   end

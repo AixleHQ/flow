@@ -18,41 +18,47 @@ module Api
               sign_in @user
             end
 
-            def entries = response.parsed_body["entries"]
+            def patch_row(**fields) = patch(:update, as: :json, params: { project_id: @project.id, task_id: @task.id }.merge(fields))
 
-            test "show lists the effective entries in camelCase" do
-              create(:task_budget_default, project: @project, workflow: @workflow, time_budget: 1800)
-
-              get :show, params: { project_id: @project.id, task_id: @task.id }
+            test "update writes the task's own limit and returns the row" do
+              patch_row(cost_budget: 500, cost_unlimited: false)
 
               assert_response :success
-              assert_equal [ { "workflowId" => @workflow.id, "workflowName" => "QA agent", "measure" => "time", "limit" => 1800,
-                               "spent" => 0, "source" => "inherited", "usedUp" => false, "label" => "QA agent time",
-                               "amounts" => "0 s of 30 min" } ], entries
+              assert_equal [ nil, 500, false ], response.parsed_body.values_at("workflowId", "costBudget", "costUnlimited")
+              assert_equal 500, @task.task_budgets.find_by!(workflow_id: nil).cost_budget
             end
 
-            test "update sets an own limit" do
-              patch :update, as: :json, params: { project_id: @project.id, task_id: @task.id, measure: "cost", mode: "limit", limit_value: 500 }
+            test "update writes the row of one workflow" do
+              patch_row(workflow_id: @workflow.id, time_budget: 600)
 
-              assert_response :success
-              assert_equal [ [ "cost", 500, "own" ] ], entries.map { |e| e.values_at("measure", "limit", "source") }
+              assert_equal 600, @task.task_budgets.find_by!(workflow_id: @workflow.id).time_budget
             end
 
-            test "update switches an inherited limit off for this task and back" do
+            test "update switches an inherited limit off for this task, and a nil limit takes it back" do
               create(:task_budget_default, project: @project, runs_budget: 3)
 
-              patch :update, as: :json, params: { project_id: @project.id, task_id: @task.id, measure: "runs", mode: "unlimited" }
-              assert_equal [ "unlimited" ], entries.map { |e| e["source"] }
+              patch_row(runs_budget: nil, runs_unlimited: true)
+              assert_predicate @task.task_budgets.find_by!(workflow_id: nil), :runs_unlimited
 
-              patch :update, as: :json, params: { project_id: @project.id, task_id: @task.id, measure: "runs", mode: "inherit" }
-              assert_equal [ "inherited" ], entries.map { |e| e["source"] }
+              patch_row(runs_budget: nil, runs_unlimited: false)
+              assert_not @task.task_budgets.find_by!(workflow_id: nil).runs_unlimited
             end
 
-            test "update refuses a limit that is not a number" do
-              patch :update, as: :json, params: { project_id: @project.id, task_id: @task.id, measure: "time", mode: "limit", limit_value: "30" }
+            test "update refuses a limit that is not a number, and a nested value" do
+              [ "30", { a: 1 }, [ 5 ] ].each do |value|
+                patch_row(time_budget: value)
+
+                assert_response :unprocessable_entity
+              end
+              assert_equal 0, @task.task_budgets.count
+            end
+
+            test "update refuses a workflow of another project" do
+              other = create(:workflow, scope: create(:project, company: @company, owner: @user))
+
+              patch_row(workflow_id: other.id, time_budget: 600)
 
               assert_response :unprocessable_entity
-              assert_equal [ "The limit must be a whole number" ], response.parsed_body["errors"]
             end
 
             test "another company's task is not found" do
@@ -60,7 +66,7 @@ module Api
               other_board = create(:board, project: create(:project, company: other_company, owner: create(:user, :admin, company: other_company)))
               other = create(:board_task, board: other_board, board_column: create(:board_column, board: other_board))
 
-              get :show, params: { project_id: @project.id, task_id: other.id }
+              patch :update, as: :json, params: { project_id: @project.id, task_id: other.id, time_budget: 60 }
 
               assert_response :not_found
             end

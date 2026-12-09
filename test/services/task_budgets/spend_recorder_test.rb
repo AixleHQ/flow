@@ -86,4 +86,20 @@ class TaskBudgets::SpendRecorderTest < ActiveSupport::TestCase
 
     TaskBudgets::SpendRecorder.record!(@task, workflow_id: @workflow.id)
   end
+
+  test "recording for a run covers its task and its workflow" do
+    run = budget_run(seconds: 30)
+
+    TaskBudgets::SpendRecorder.record_run!(run)
+
+    assert_equal [ 30, 1 ], @task.task_budgets.find_by!(workflow_id: @workflow.id).then { |r| [ r.time_spend, r.runs_spend ] }
+  end
+
+  test "a run with no task records nothing" do
+    run = create(:workflow_run, workflow: @workflow, project: @project, user: @user)
+
+    assert_no_difference -> { TaskBudget.count } do
+      TaskBudgets::SpendRecorder.record_run!(run)
+    end
+  end
 end

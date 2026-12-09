@@ -6,7 +6,6 @@ module Web
       module Board
         module Task
           class BudgetsPolicy < Web::Company::ApplicationPolicy
-            def show? = project_accessible?
             def update? = project_writable?
           end
         end
