@@ -25,6 +25,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Sign-in & onboarding**: in the product tour, the step "Name it after a company" now highlights the Create task form as soon as its drawer has opened, instead of leaving it dimmed until the window was resized, and its popover no longer covers the title field.
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 
