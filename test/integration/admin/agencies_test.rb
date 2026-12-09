@@ -29,6 +29,21 @@ class Admin::AgenciesTest < ActionDispatch::IntegrationTest
     assert_equal "moved", agency.attachments.sole.ended_reason
   end
 
+  test "the staff table says which clients each person works in" do
+    agency = create(:agency)
+    company = create(:company)
+    AgencyAttachment.start!(agency: agency, company: company, source: "operator")
+    create(:agency_membership, :all_clients, agency: agency)
+    chosen = create(:agency_membership, agency: agency)
+    chosen.assign_clients!([ company.id ])
+
+    get admin_agency_path(agency)
+
+    assert_response :success
+    assert_select "#agency-staff-heading ~ table td", text: "All, including future ones"
+    assert_select "#agency-staff-heading ~ table td", text: "1"
+  end
+
   test "suspending takes the agency's people out and reactivating lets them back" do
     agency = create(:agency)
     company = create(:company)

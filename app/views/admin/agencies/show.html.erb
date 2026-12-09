@@ -29,12 +29,14 @@ attachment history, its own workspaces and the rows its people hold in clients.
     <table>
       <thead><tr><th>Person</th><th>Agency role</th><th>Role in clients</th><th>Clients</th><th>State</th></tr></thead>
       <tbody>
-        <% agency.agency_memberships.includes(:user, :client_assignments).order(:created_at).each do |staff| %>
+        <% staff_rows = agency.agency_memberships.includes(:user).order(:created_at).to_a %>
+        <% assigned = AgencyClientAssignment.where(agency_membership_id: staff_rows.map(&:id)).group(:agency_membership_id).count %>
+        <% staff_rows.each do |staff| %>
           <tr>
             <td><%= staff.user.name %> (<%= staff.user.email %>)</td>
             <td><%= staff.role.to_s.humanize %></td>
             <td><%= staff.client_role.to_s.humanize %></td>
-            <td><%= staff.all_clients? ? "All, including future ones" : staff.client_assignments.size %></td>
+            <td><%= staff.all_clients? ? "All, including future ones" : assigned.fetch(staff.id, 0) %></td>
             <td><%= staff.state.to_s.humanize %></td>
           </tr>
         <% end %>

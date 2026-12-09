@@ -45,6 +45,7 @@ governance, community health — carry none.
 ### Fixed
 - **Sessions & Runs**: a Kiro session that pins no model shows the model it ran on under **Models**, `auto` (Kiro's own router, which does not say which model it picked), instead of nothing. Past sessions whose model calls named it are filled in by a migration.
 - **Templates**: exporting a project whose steps use the pull request tools, or that has a Slack button trigger, no longer fails validation.
+- **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.
 - **Profile**: clicking the sign-in URL in the Antigravity CLI auth terminal opens the whole URL, not only its first row cut off at the first wrap.
 - **Tasks**: a card an agent moves (`board_move_task`) shows as moved by the agent in the task's activity, not by a person.
 - **Integrations**: choosing **Connect → AWS**, **Google Cloud** or **Azure Cloud** no longer connects Cloud access (OIDC) and creates the project's issuer before you set anything up. The entry opens the dialog on that cloud's tab, and the first time the tab offers **Create issuer**; closing the dialog before that leaves the project's integrations as they were.

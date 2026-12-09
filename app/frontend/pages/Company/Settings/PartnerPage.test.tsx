@@ -110,6 +110,7 @@ describe('Company/Settings/PartnerPage', () => {
 
     expect(screen.getByText('Contoso Agency asks to work in this workspace')).toBeInTheDocument();
     expect(screen.getByText(/Sam Seller asked/)).toBeInTheDocument();
+    expect(screen.queryByText('No partner works here')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     const dialog = await screen.findByRole('dialog', { name: 'Accept Contoso Agency?' });

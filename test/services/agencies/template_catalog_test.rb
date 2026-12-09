@@ -32,4 +32,21 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
     assert_equal 1, @client.projects.count
     assert_equal({ @client.id => 4 }, Agencies::TemplateCatalog.installed_versions(@template, [ @client.id ]))
   end
+
+  test "a project the agency publishes goes into its own namespace and installs in another client" do
+    project = create(:project, company: @client, owner: @admin)
+    agent = create(:agent, scope: project, name: "support_agent")
+    create(:step, workflow: create(:workflow, scope: project, name: "Triage"), name: "Answer", agent: agent)
+    other = create(:company, :trialing)
+    AgencyAttachment.start!(agency: @agency, company: other, source: "operator")
+
+    published = Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Support_desk v2")
+    outcome = Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: published.id,
+                                                 company_ids: [ other.id ]).sole
+
+    assert_equal [ CatalogTemplate.agency_namespace(@agency), "support-desk-v2", 1 ],
+                 [ published.namespace, published.slug, published.version ]
+    assert outcome.ok, outcome.message
+    assert_equal [ "support_agent" ], Project.find(outcome.project_id).agents.pluck(:name)
+  end
 end

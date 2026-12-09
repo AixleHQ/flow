@@ -17,14 +17,17 @@ module Agencies
     # Publishes `project` as a whole-project template, or a new version of the one
     # already published from it under the same name.
     def publish!(agency:, project:, name:, summary: nil)
-      slug = name.to_s.parameterize.presence || "template"
+      slug = name.to_s.tr("_", " ").parameterize.presence || "template"
       namespace = CatalogTemplate.agency_namespace(agency)
       row = CatalogTemplate.find_or_initialize_by(agency_id: agency.id, namespace: namespace, slug: slug)
-      result = Templates::Exporter.new(project: project, namespace: namespace, slug: slug, name: name.to_s.strip,
-                                       summary: summary.presence).call
+      # The row's namespace has the "--" the package schema forbids, which is what keeps
+      # public catalog rows out of it; the package itself must still pass that schema.
+      result = Templates::Exporter.new(project: project, namespace: "agency-#{agency.slug.squeeze('-')}", slug: slug,
+                                       name: name.to_s.strip, summary: summary.presence).call
       package = result.package
       package.definition["version"] = (row.version || 0) + 1
       row.assign_package(package, commit_sha: "agency-#{package.digest.first(12)}")
+      row.namespace = namespace
       row.save!
       row
     end

@@ -45,9 +45,8 @@ import { ProjectHandoverModal } from './ProjectHandoverModal';
 
 /**
  * A row an agency keeps in this workspace (docs/design/agency-partners.md §6.3): the client sees it
- * but cannot change it. Optional because MemberResource does not send the agency yet.
+ * but cannot change it.
  */
-
 const isAgencyRow = (user: Member) => user.agencyId != null;
 
 interface MembersContentProps {
@@ -398,7 +397,11 @@ export const MembersContent = ({
                         {formatDateMedium(user.invitedAt ?? user.createdAt)}
                       </Text>
                       <Text size="xs" c="dimmed">
-                        {user.invitedBy ? `by ${user.invitedBy.name}` : 'Self-registered'}
+                        {isAgencyRow(user)
+                          ? `Added by ${user.agencyName ?? 'the partner'}`
+                          : user.invitedBy
+                            ? `by ${user.invitedBy.name}`
+                            : 'Self-registered'}
                       </Text>
                     </Table.Td>
                     {/* The row menu holds only membership-mutating items, so without the

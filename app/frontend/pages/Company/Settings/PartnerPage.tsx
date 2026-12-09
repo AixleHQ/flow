@@ -104,8 +104,8 @@ function RequestCard({
           <Badge color="yellow">Waiting for you</Badge>
         </Group>
         <Text size="sm" c="var(--app-text-secondary)">
-          {request.requestedBy ? `${request.requestedBy} asked` : 'Asked'} on {formatDateMedium(request.createdAt)}. The
-          request expires on {formatDateMedium(request.expiresAt)}.
+          {request.requestedBy ? `${request.requestedBy} asked` : 'Asked'} on {formatDateMedium(request.createdAt)} ·
+          expires on {formatDateMedium(request.expiresAt)}
         </Text>
         <Text size="sm" c="var(--app-text-secondary)">
           If you accept, {request.agencyName}&apos;s people work in {companyName} as members with the roles the agency
@@ -250,10 +250,10 @@ function PartnerCard({ partner }: { partner: Partner }) {
           </Group>
           <Text size="sm" c="var(--app-text-secondary)" mt={4}>
             Working in this workspace since {formatDateMedium(partner.since)}
-            {partner.until && `, until ${formatDateMedium(partner.until)}`}.
+            {partner.until && `, until ${formatDateMedium(partner.until)}`}
             {partner.contactEmail && (
               <>
-                {' '}
+                {' · '}
                 Contact: <Anchor href={`mailto:${partner.contactEmail}`}>{partner.contactEmail}</Anchor>
               </>
             )}
@@ -315,13 +315,16 @@ export default function PartnerPage() {
               <HandoverCard partner={partner} />
             </>
           ) : (
-            <Card withBorder padding={0}>
-              <EmptyState
-                icon={<IconBuildingStore size={22} />}
-                title="No partner works here"
-                description="When an agency asks to work in this workspace, its request shows up here for you to answer."
-              />
-            </Card>
+            requests.length === 0 &&
+            awaitingApproval.length === 0 && (
+              <Card withBorder padding={0}>
+                <EmptyState
+                  icon={<IconBuildingStore size={22} />}
+                  title="No partner works here"
+                  description="When an agency asks to work in this workspace, its request shows up here for you to answer."
+                />
+              </Card>
+            )
           )}
 
           {past.length > 0 && <PastPartners past={past} />}

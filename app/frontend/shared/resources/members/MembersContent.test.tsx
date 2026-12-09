@@ -428,6 +428,7 @@ describe('MembersContent', () => {
 
       const pia = screen.getByRole('row', { name: /Pia Consultant/ });
       expect(within(pia).getByText('via Northwind Partners')).toBeInTheDocument();
+      expect(within(pia).getByText('Added by Northwind Partners')).toBeInTheDocument();
       expect(within(pia).queryByRole('button', { name: 'Actions for Pia Consultant' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Actions for Grace Hopper' })).toBeInTheDocument();
     });
