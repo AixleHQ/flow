@@ -449,8 +449,11 @@
     grid-area: name;
   }
 
+  /* The status may run on under the two icons, which are short enough to end above it. */
   .chip {
+    grid-column-end: -1;
     justify-self: start;
+    max-width: 100%;
     margin-top: 4px;
   }
 
@@ -466,6 +469,23 @@
   .action {
     margin-top: 10px;
     margin-right: 6px;
+  }
+
+  /* The touch-screen rule in global.css makes small buttons and icons 44px tall. Here that makes the
+     action button bulky, and stretches the icons down over the status that runs under them. */
+  @media (pointer: coarse) {
+    .row .action {
+      --button-height: 28px;
+      --button-padding-x: 10px;
+
+      min-height: 0;
+    }
+
+    .row .disconnect,
+    .row .detailsButton {
+      min-height: 32px;
+      height: 32px;
+    }
   }
 }
 
