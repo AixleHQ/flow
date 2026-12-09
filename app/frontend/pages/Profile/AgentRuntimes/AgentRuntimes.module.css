@@ -379,7 +379,9 @@
    so that their height does not open a gap between the name and its status. */
 @container runtimes (max-width: 600px) {
   .row {
-    grid-template-columns: var(--grip-width) 22px 32px minmax(0, 1fr) 28px 28px;
+    --icon-size: 28px;
+
+    grid-template-columns: var(--grip-width) 22px 32px minmax(0, 1fr) var(--icon-size) var(--icon-size);
     grid-template-areas:
       'grip rank logo name dc info'
       'grip . logo chip dc info'
@@ -389,7 +391,7 @@
     row-gap: 0;
     column-gap: 8px;
     align-items: start;
-    padding-right: 6px;
+    padding-right: 4px;
     padding-left: 4px;
   }
 
@@ -398,13 +400,14 @@
   }
 
   .rowSolo {
-    grid-template-columns: 32px minmax(0, 1fr) 28px 28px;
+    grid-template-columns: 32px minmax(0, 1fr) var(--icon-size) var(--icon-size);
     grid-template-areas:
       'logo name dc info'
       'logo chip dc info'
       '. meta meta meta'
       '. billing billing billing'
       '. act act act';
+    padding-right: 12px;
     padding-left: 12px;
   }
 
@@ -415,6 +418,7 @@
       'logo meta'
       '. billing'
       '. act';
+    padding-right: 12px;
     padding-left: 12px;
   }
 
@@ -468,12 +472,16 @@
 
   .action {
     margin-top: 10px;
-    margin-right: 6px;
   }
 
-  /* The touch-screen rule in global.css makes small buttons and icons 44px tall. Here that makes the
-     action button bulky, and stretches the icons down over the status that runs under them. */
+  /* The touch-screen rule in global.css makes small buttons and icons 44px tall and wide. Here that
+     makes the action button bulky, and the icons spill out of their columns to the card's edge and
+     down over the status that runs under them. */
   @media (pointer: coarse) {
+    .row {
+      --icon-size: 32px;
+    }
+
     .row .action {
       --button-height: 28px;
       --button-padding-x: 10px;
@@ -483,8 +491,10 @@
 
     .row .disconnect,
     .row .detailsButton {
-      min-height: 32px;
-      height: 32px;
+      width: var(--icon-size);
+      min-width: var(--icon-size);
+      height: var(--icon-size);
+      min-height: var(--icon-size);
     }
   }
 }
