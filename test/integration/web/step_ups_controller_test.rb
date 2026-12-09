@@ -31,7 +31,7 @@ class Web::StepUpsControllerTest < ActionDispatch::IntegrationTest
 
     get step_up_path
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
   end
 
   test "a company with no method this session can prove still renders, without a password form" do

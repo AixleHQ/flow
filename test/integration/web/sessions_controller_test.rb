@@ -120,7 +120,7 @@ class Web::SessionsControllerTest < ActionDispatch::IntegrationTest
 
     post login_path, params: { user: { email: member.email, password: AuthHelper::TEST_PASSWORD } }
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
     assert_equal member, UserSession.live.sole.user
   end
 

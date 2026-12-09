@@ -11,7 +11,17 @@ class AuthenticationTest < ApplicationSystemTestCase
                                   password: AuthHelper::TEST_PASSWORD)
   end
 
-  test "user logs in with valid credentials and lands on the projects page" do
+  test "a member who has not taken the product tour logs in and lands on getting started" do
+    login = LoginPage.new
+    login.load
+    login.sign_in(@user.email, AuthHelper::TEST_PASSWORD)
+
+    assert_current_path "/company/#{@company.slug}/getting_started", wait: 10
+    assert_selector "h1", text: "Welcome to Flow"
+  end
+
+  test "a member who has taken the product tour logs in and lands on the projects page" do
+    @user.company_memberships.find_by!(company: @company).finish_product_tour!("a")
     login = LoginPage.new
     login.load
     login.sign_in(@user.email, AuthHelper::TEST_PASSWORD)
