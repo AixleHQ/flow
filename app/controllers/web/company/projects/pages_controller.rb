@@ -40,7 +40,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   def create
     page = Page.new(project: current_project, title: params[:title].to_s.strip, brief: params[:brief].to_s.strip.presence,
                     owner: current_user, created_by: current_user, setup_step: project_step(params[:setup_step_id]))
-    page.chat_enabled = page.setup_step.present? && ActiveModel::Type::Boolean.new.cast(params[:chat_enabled])
+    page.chat_enabled = ActiveModel::Type::Boolean.new.cast(params[:chat_enabled]) || false
     page.chat_enabled_via = "person" if page.chat_enabled
     if page.save
       redirect_to company_project_page_path(current_project, page), notice: "Page created"
@@ -53,11 +53,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     attrs = params.permit(:title, :brief, :suspend_after_minutes, :state).to_h
     attrs["suspend_after_minutes"] = attrs["suspend_after_minutes"].presence&.to_i if attrs.key?("suspend_after_minutes")
     attrs["setup_step"] = project_step(params[:setup_step_id]) if params.key?(:setup_step_id)
-    attrs["chat_enabled"] = false if attrs.key?("setup_step") && attrs["setup_step"].nil?
-    attrs["session_failures"] = 0 if attrs["state"] == "enabled"
-    if @page.update(attrs)
-      Pages::Agent.stop(@page) unless @page.live? && @page.chat_enabled?
-      Pages::Events.state(@page)
+    if Pages::PageSettings.update(@page, attrs)
       redirect_back fallback_location: page_path, notice: "Page updated"
     else
       redirect_back fallback_location: page_path, alert: @page.errors.full_messages.to_sentence
@@ -89,16 +85,9 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def chat
-    if ActiveModel::Type::Boolean.new.cast(params[:enabled])
-      step = project_step(params[:setup_step_id]) || @page.setup_step
-      return redirect_back(fallback_location: page_path, alert: "Pick the step the page agent takes its setup from") unless step
-
-      @page.update!(chat_enabled: true, chat_enabled_via: "person", setup_step: step, owner: current_user, session_failures: 0)
-    else
-      @page.update!(chat_enabled: false)
-      Pages::Agent.stop(@page)
-    end
-    Pages::Events.state(@page)
+    enabled = ActiveModel::Type::Boolean.new.cast(params[:enabled]) || false
+    step = params.key?(:setup_step_id) ? project_step(params[:setup_step_id]) : @page.setup_step
+    Pages::PageSettings.chat!(@page, enabled: enabled, user: current_user, setup_step: step)
     redirect_back fallback_location: page_path, notice: @page.chat_enabled? ? "Chat is on" : "Chat is off"
   end
 
@@ -181,9 +170,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def project_steps
-    Step.not_deleted.joins(:workflow)
-        .merge(Workflow.active.not_drafts.for_project(current_project))
-        .includes(:workflow).order("workflows.name", :position)
+    Pages::PageSettings.steps(current_project).includes(:workflow).order("workflows.name", :position)
   end
 
   def project_step(id)
@@ -205,9 +192,10 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   # What visitors can reach (§6.5): everything the page agent can read and write, worked
-  # out from the setup step now. A statement, not a form.
+  # out from the setup step now, or the page's own tools alone without one. A statement,
+  # not a form.
   def reach
-    return nil unless @page.setup_step && @page.owner
+    return nil unless @page.owner
 
     setup = Pages::AgentSetup.for(@page).params
     {

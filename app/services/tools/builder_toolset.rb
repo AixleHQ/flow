@@ -15,12 +15,14 @@ module Tools
 
     # Secret values would have to pass through the agent's transcript, and the
     # builder does not author custom tools or change project settings. A review's
-    # verdict is the person's own, never the builder's.
+    # verdict is the person's own, never the builder's. The page tools hand out a
+    # page's password, which belongs to the person, not to an agent's transcript.
     EXCLUDED = %w[
       create_config_item update_config_item delete_config_item
       create_custom_tool update_custom_tool delete_custom_tool
       update_project_settings
       submit_review
+      create_page create_page_upload publish_page_version update_page get_page
     ].freeze
 
     ACTIVITY_ENTITIES = {

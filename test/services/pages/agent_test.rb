@@ -31,15 +31,24 @@ module Pages
       @page.update!(state: "enabled", chat_enabled: false)
       assert_equal "Chat is off on this page", refusal
 
-      @page.update!(chat_enabled: true, setup_step: nil)
-      assert_equal "The page names no step to take its agent's setup from", refusal
-
-      @page.update!(setup_step: @step, owner: nil)
+      @page.update!(chat_enabled: true, owner: nil)
       assert_equal "The page has no owner to run as", refusal
 
       @page.update!(owner: @owner)
       @project.update!(interactive_pages_enabled: false)
       assert_match(/off for this project/, refusal)
+    end
+
+    test "a page with no step starts a bare agent on the owner's first runtime, with only the page's own tools" do
+      mock_temporal_start
+      create(:agent_credential, user: @owner, company: @company, agent_type: "codex")
+      @page.update!(setup_step: nil)
+
+      session = Agent.ensure_running(@page)
+
+      assert_equal [ "codex", nil, [], [], [] ],
+                   [ session.agent_type, session.configured_agent_id, session.tool_ids, session.skill_ids, session.mcp_server_ids ]
+      assert_equal({ @page.id => "edit" }, session.session_pages.pluck(:page_id, :access).to_h)
     end
 
     test "a step on any runtime answers a page" do

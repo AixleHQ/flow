@@ -112,10 +112,6 @@ class Page < ApplicationRecord
     "#{url}#key=#{password}"
   end
 
-  def page_agent?
-    chat_enabled? && setup_step_id.present?
-  end
-
   # The chat's status for visitors (§6.5): none, starting, ready, working,
   # suspended, waking, paused.
   def chat_status

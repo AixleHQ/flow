@@ -103,7 +103,6 @@ module Pages
     def start_refusal
       return "This page is not live" unless @page.live?
       return "Chat is off on this page" unless @page.chat_enabled?
-      return "The page names no step to take its agent's setup from" unless @page.setup_step
       return "The page has no owner to run as" unless @page.owner
 
       Pages::Availability.refusal(@page.project)

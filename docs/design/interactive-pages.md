@@ -578,7 +578,7 @@ workflow step, never from settings of the page's own. The agent and model,
 instructions, skills, tools, connectors (MCP servers), repositories, config items and
 knowledge assets are that step's, read at every session start, so editing the
 workflow changes the page agent from its next session. Chat turns on only once
-the page names a step: turning it on asks which one, with the author step
+the page names a step (amended 2026-12-09: the step is optional, §15): turning it on asks which one, with the author step
 already chosen when a step published the page. A page created in the Pages
 section or published by a session started on its own has no author step, and
 the person picks any step of the project. The owner can point a page at another
@@ -1275,6 +1275,7 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Pages as an input; the page agent | Sessions gain one thing: pages as an input next to repositories and assets, with read or edit access, and page tools. Workflows get no setting about answering pages. The page agent takes its agent, instructions, skills, tools, connectors, repositories (writable ones too), config items and assets from a workflow step the page refers to, by default its author step, read at every session start; Flow's page context frames the instructions. Leaving the step's instructions out was proposed and dropped the same day: the workflow is where a team prepares its agent. The page keeps only its password, chat switch, brief, access to the run's task, live app port and lifetime. A page agent never resumes the author step's conversation (§6.5). |
 | 2026-12-04 | Responsibility | The page's owner answers for their data: no admin acknowledgement, no forced read-only repositories, no refused write tools. The page states what its agent can read and write. Nothing is refused, the owner's personal connections included; they are listed in a group of their own (§6.8). |
 | 2026-12-04 | Limits | No product limits for now: no cap on a page's messages or its agent's turns, no breaker. Only technical guards stay: unlock throttling, message size, queue cap, request flood, canvas size (§6.7). Back later if pages need them. |
+| 2026-12-09 | Chat without a step; pages from the personal MCP | A page's setup step is optional: without one the chat starts a bare page agent, with the brief and the page's own tools only. Members make and change pages through the personal MCP, which returns a page's password as its settings in Flow show it (§15). |
 | 2026-12-06 | App tab in Flow; no version without a change | Members open a page's live app on its screen in Flow, as on the page; asking questions on a page makes no new versions (§15). |
 | 2026-12-06 | Pages without a canvas | A page's canvas is optional: a page can be a chat, or the live app its agent serves, with nothing drawn (§15). |
 | 2026-12-06 | No task access, no app port | The page's *Task access* and *Live app port* settings are dropped. The board tools the setup step has reach the page's task, as a workflow step's reach its run's; the agent opens the App tab itself on one fixed port, 7700, which a Kubernetes NetworkPolicy can allow (§15). |
@@ -1479,3 +1480,24 @@ the sections above:
   nobody closed but the page's chat. Every interactive session given
   `request_review` now gets `review_complete` by injection (`review_opener`); an
   automatic one still never does.
+- **A page agent without a step** (§6.5; decided 2026-12-09). The proposal turned
+  the chat on only once the page named a step, so a quick Q&A page needed a
+  workflow made for it. The step is optional now (`Pages::AgentSetup`): without one
+  the agent runs on the first runtime in its owner's order that can start
+  (`CompanyMembership#default_agent_runtime`), with the default model, no
+  instructions but the brief (its context says it has no step), and no skills,
+  connectors, repositories, config items or assets. Its tools are the page's own,
+  which come by injection: `page_reply`, `page_publish` for its page and
+  `review_complete`; the `flow-canvas` skill comes with every page agent. Clearing a
+  page's step no longer turns its chat off: the next session starts bare.
+- **Pages from the personal MCP** (§6.6; decided 2026-12-09). Members make and
+  change pages through their own agents as in the Pages section, with the same
+  policy (`project_writable?`): `create_page` (canvas from `html`, one file, or from
+  `upload_id`, a folder), `create_page_upload` (a signed slot to PUT a gzipped tar
+  to, as `create_task_asset_upload`), `publish_page_version`, `update_page`
+  (settings, chat, state, a new password) and `get_page`. Versions they publish have
+  source `manual`. They return the page's password and its link with password: a
+  page's settings show both to the same member, and a page is not a secret of the
+  project. The Aixle Builder is not given them, so no password reaches an agent's
+  transcript. Flow's page settings and these tools change a page through one
+  module, `Pages::PageSettings`.

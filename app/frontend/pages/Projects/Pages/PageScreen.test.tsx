@@ -355,6 +355,23 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
+  it('turns the chat on for a page with no setup step', async () => {
+    renderScreen({
+      page: buildPage({ chatEnabled: false, setupStepId: null, setupStepName: null, setupWorkflowId: null }),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const chat = await screen.findByRole('switch', { name: 'Chat is off' });
+    expect(chat).toBeEnabled();
+    await userEvent.click(chat);
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/chat',
+      { enabled: true, setup_step_id: null },
+      expect.anything(),
+    );
+  });
+
   it('lists what visitors can reach in the settings', async () => {
     renderScreen({
       reach: {

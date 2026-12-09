@@ -72,12 +72,17 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_response :not_found
   end
 
-  test "create makes a page owned by the member, with chat on only when a step is named" do
-    post company_project_pages_path(@project), params: { title: " Pricing ", brief: "For sales", chat_enabled: "1" }
+  test "create makes a page owned by the member, with chat on with or without a step" do
+    post company_project_pages_path(@project), params: { title: " Pricing ", brief: "For sales" }
 
     page = Page.find_by!(title: "Pricing")
     assert_redirected_to company_project_page_path(@project, page)
     assert_equal [ @user, @user, false ], [ page.owner, page.created_by, page.chat_enabled? ]
+
+    post company_project_pages_path(@project), params: { title: "Ask us", chat_enabled: "1" }
+
+    ask = Page.find_by!(title: "Ask us")
+    assert_equal [ true, "person", nil ], [ ask.chat_enabled?, ask.chat_enabled_via, ask.setup_step ]
 
     post company_project_pages_path(@project), params: { title: "Quote", setup_step_id: @step.id, chat_enabled: "1" }
 
@@ -171,14 +176,30 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_equal "Chat is off", flash[:notice]
   end
 
-  test "chat refuses a page with no step to take the setup from, and turns on for a step on any runtime" do
+  test "chat turns on without a step, keeps the page's step when none is passed, and drops it when cleared" do
     post chat_company_project_page_path(@project, @page), params: { enabled: "true" }
-    assert_equal "Pick the step the page agent takes its setup from", flash[:alert]
-
-    @step.update!(required_agent_runtime: "codex")
-    post chat_company_project_page_path(@project, @page), params: { enabled: "true", setup_step_id: @step.id }
     assert_equal "Chat is on", flash[:notice]
-    assert @page.reload.chat_enabled?
+    assert_equal [ true, nil ], [ @page.reload.chat_enabled?, @page.setup_step ]
+
+    @page.update!(setup_step: @step, chat_enabled: false)
+    post chat_company_project_page_path(@project, @page), params: { enabled: "true" }
+    assert_equal @step, @page.reload.setup_step
+
+    post chat_company_project_page_path(@project, @page), as: :json, params: { enabled: true, setup_step_id: nil }
+    assert_equal [ true, nil ], [ @page.reload.chat_enabled?, @page.setup_step ]
+  end
+
+  test "settings list only the page's own tools as what visitors reach on a page with no step" do
+    @page.update!(chat_enabled: true)
+
+    get company_project_page_path(@project, @page)
+
+    assert_inertia_props do |props|
+      reach = props[:reach]
+      assert_equal [ "review_complete" ], reach[:tools]
+      assert_equal [ [], [], [], [], [] ], reach.values_at(:skills, :mcpServers, :repositories, :configItems, :assets)
+      assert_equal [ "Launch plan" ], reach[:pages]
+    end
   end
 
   test "a member's message is queued for the page agent and delivery starts" do
@@ -234,7 +255,7 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_equal [ "canvas", "flow" ], @page.messages.order(:n).pluck(:via)
   end
 
-  test "clearing the setup step turns chat off and stops the page agent" do
+  test "clearing the setup step keeps the chat on, for an agent with no step from its next start" do
     session = create(:terminal_session, :agent_session, :running, user: @user, project: @project, mode: "interactive")
     @page.update!(chat_enabled: true, setup_step: @step, current_session: session)
 
@@ -242,8 +263,8 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
 
     @page.reload
     assert_nil @page.setup_step
-    assert_equal false, @page.chat_enabled? # rubocop:disable Minitest/RefuteFalse
-    assert_equal "finished", session.reload.state
+    assert @page.chat_enabled?
+    assert_equal "running", session.reload.state
   end
 
   test "project pages share whether pages are on and the open reviews, for the sidebar" do

@@ -26,7 +26,7 @@ The design, with the threat model behind each rule, is
 | **UI mockups, options side by side** | Two or three options in one version, each with a button that chooses it | A step draws them and turns the chat on, so the requester asks for changes and picks one ([example 3](#example-3-turn-the-chat-on-from-the-step)) |
 | **Clickable prototype** | Several screens in one folder, linked with plain JavaScript | A step publishes it; people click through it and comment on any element |
 | **Tech design with diagrams** | The design, with sequence and component diagrams in Mermaid or inline SVG | A step publishes it; reviewers comment on one node of a diagram ([example 5](#example-5-a-canvas-reviewers-can-point-at)) |
-| **Q&A or knowledge page** | No canvas: a chat whose page agent reads the repositories and files of its setup step | A person makes it with **New page**, a setup step and the chat on |
+| **Q&A or knowledge page** | No canvas: a chat whose page agent reads the repositories and files of its setup step, or answers from its brief alone | A person makes it with **New page** and the chat on, with a setup step or without one |
 | **Change explainer** | What a pull request changes and why, before and after, for readers outside the code | The implementing step publishes it next to the pull request |
 | **Dashboard or report** | Figures and charts from the board, a tracker or a repository | A scheduled workflow publishes a new version of the same page each run ([example 1](#example-1-publish-a-report-and-finish)) |
 | **Live review tool or preview** | An app the page agent serves: a plan-annotation tool, a branch's dev server | The page agent serves it on port 7700 and opens the **App** tab ([example 4](#example-4-a-page-agent-that-serves-an-app)) |
@@ -104,13 +104,33 @@ with `request_review`. Each is attached on its own. An interactive session given
 
 - **Title** (required);
 - **Brief**: what the page is for and who its visitors are. The page agent reads it;
-- **Setup step**: the workflow step the page agent takes its agent, instructions,
-  tools and skills from. The step itself does not run;
-- **Turn chat on**, once a setup step is picked. The agent runs as you.
+- **Setup step**, optional: the workflow step the page agent takes its agent,
+  instructions, tools and skills from. The step itself does not run. Without one the
+  agent has only the brief and the page ([No setup step](#no-setup-step));
+- **Turn chat on**. The agent runs as you.
 
 **Create page** opens the page's screen. A page made by hand has no canvas yet:
 ask its agent to draw one in the chat, press **Start** for an agent that serves an
 app, or give the page to a step as a page to edit.
+
+### Through the personal MCP
+
+The personal MCP makes and changes pages as you, with the same rights as the
+Pages section:
+
+- `create_page`: a title, a brief, the canvas as `html` (one self-contained HTML
+  file) or `upload_id` (a folder), the chat switch and an optional setup step. The
+  page is yours, as one made with **New page** is;
+- `create_page_upload`: a URL to PUT a folder to, packed as a gzipped tar
+  (`tar -czf page.tgz -C <folder> .`), for `create_page` or `publish_page_version`;
+- `publish_page_version`: the next version of a page's canvas, from `html` or an upload;
+- `update_page`: title, brief, setup step, chat, **Suspend after**, turning the page
+  off or back on, and a new password;
+- `get_page` and `list_pages`: a page, and a project's pages.
+
+`create_page`, `publish_page_version`, `update_page` and `get_page` return the page
+with its password and its link with password, as **Page settings** shows them. The
+Aixle Builder is not given these tools.
 
 ### Pages as inputs
 
@@ -153,10 +173,11 @@ The pages made for a task are listed on the task, beside its assets.
 - **Page**: **Title**, **Brief**, **Setup step** (with a link that opens it in the
   workflow editor) and **Suspend after (minutes)**, from 15 to 1,380; empty means 23
   hours. **Save** keeps them.
-- **Chat**: the switch, **Chat is on** or **Chat is off**. It needs a setup step,
-  on any runtime. Turning it on makes you the person the page agent runs as. **Watch session #…** opens the agent's session.
+- **Chat**: the switch, **Chat is on** or **Chat is off**, with or without a setup
+  step, on any runtime. Turning it on makes you the person the page agent runs as. **Watch session #…** opens the agent's session.
 - **What visitors can reach**: the tools, skills, connectors, repositories,
-  secrets and variables, assets and pages of the setup step. Everyone with the
+  secrets and variables, assets and pages of the setup step, or only the page's own
+  tools and the page without one. Everyone with the
   password can get anything these can read, and can make the agent use anything
   that writes.
 - **Password**: **Show password** shows the password and the **Link with
@@ -179,8 +200,9 @@ the chat. It redraws the page when a message asks for a change or its step's
 instructions say so, not to answer a question. Everyone with the password sees one
 shared conversation, and the agent remembers what earlier visitors said.
 
-- **A person** turns the chat on: **Turn chat on** in **New page**, or the chat
-  switch in **Page settings**, picking the setup step.
+- **A person** turns the chat on: **Turn chat on** in **New page**, the chat
+  switch in **Page settings**, or `update_page` through the personal MCP, with a
+  setup step or without one.
 - **A step** given the `page_chat_enable` tool turns the chat on for a page its run
   made, or one it may edit. The page agent takes that step as its setup. The page's
   owner is told by email and the task's activity says so. The builder warns when a
@@ -196,6 +218,15 @@ instructions, tools, skills, connectors, repositories, secrets and files from th
 setup step, read again at every start. It never gets `request_review` or
 `page_chat_enable`; it always has `page_reply` and `review_complete`. Give the setup
 step only what anyone with the password may use.
+
+#### No setup step
+
+A page with no setup step gets a bare page agent. It runs on the first runtime in
+its owner's order that can start, with the runtime's default model, and its only
+instructions are the brief. It has no skills, connectors, repositories, secrets or
+files, and no tools but the page's own: `page_reply`, `page_publish` for its page
+and `review_complete`. It keeps the `flow-canvas` skill every page agent has, so it
+can still draw the canvas. Pick a setup step when the agent needs more.
 
 Its instructions are the setup step's instructions, under a frame that says it now
 answers a page. A step that turns its own page's chat on is therefore read twice:

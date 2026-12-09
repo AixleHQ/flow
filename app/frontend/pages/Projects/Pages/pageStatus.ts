@@ -36,6 +36,9 @@ export function pageState(page: Page, now: Date = new Date()): { label: string; 
 
 export const RUNNING_STATUSES: Page['chatStatus'][] = ['starting', 'ready', 'working'];
 
+export const SETUP_STEP_HINT =
+  'Optional. The page agent takes its agent, instructions, tools and skills from this workflow step, read at every start; the step itself does not run. Without one the agent has only the brief and the page.';
+
 export function stepOptions(steps: SetupStep[]) {
   const groups = new Map<number, { group: string; items: { value: string; label: string }[] }>();
   for (const step of steps) {

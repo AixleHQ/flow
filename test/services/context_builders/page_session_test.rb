@@ -29,6 +29,17 @@ class ContextBuilders::PageSessionTest < ActiveSupport::TestCase
     assert_includes built["page_step_instructions"].content, "Answer pricing questions."
     assert_includes built["page_brief"].content, "For prospects"
     assert_not built.key?("page_task")
+    assert_not built.key?("page_no_step")
+  end
+
+  test "tells the agent of a page with no step that it has only the brief and the page's own tools" do
+    @page.update!(setup_step: nil)
+
+    built = sections
+
+    assert_not built.key?("page_step_instructions")
+    assert_includes built["page_no_step"].content, "no tools beyond the page's own"
+    assert_includes built["page_brief"].content, "For prospects"
   end
 
   test "gives the agent its page's task, as a workflow step gets its run's, with or without board tools" do
