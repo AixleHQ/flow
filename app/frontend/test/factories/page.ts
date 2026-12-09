@@ -22,6 +22,7 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   takenDownAt: null,
   chatStatus: 'ready',
   waiting: 0,
+  pausedReason: null,
   ownerName: 'Dana Kim',
   setupStepName: 'Design › Draw the page',
   setupWorkflowId: 41,

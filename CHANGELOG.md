@@ -21,17 +21,21 @@ governance, community health — carry none.
 - **Inbox**: mute a whole workspace under **Profile → Notifications**, and turn on a daily email of what reached your Inbox unread.
 - **Admin**: **Agencies** in `/admin`: create, suspend, reactivate and terminate an agency, add its staff, attach a workspace to it or move one between agencies, end an attachment, record its own workspaces and take one person out of one client. **Agency client requests** is the queue of accepted requests for workspaces already paying us, approved or rejected there. The dashboard has a **Channel** column and filter, the agency a company came through or Direct, and its tiles are split between Direct and agencies.
 - **Sessions & Runs**: agent containers have PyYAML, so an agent's Python script that reads YAML (BMad's ticket tree script among them) runs with plain `python3`.
+- **Pages**: make and change pages through the personal MCP: `create_page` (a canvas from one HTML file, or from a folder uploaded with `create_page_upload`), `publish_page_version`, `update_page` and `get_page`. They return the page's password and its link with password, as its settings in Flow show them.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
 
 ### Changed
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
+- **Pages**: a page's chat turns on without a setup step. Its page agent then runs on your first runtime with only the page's brief and the page's own tools; pick a setup step to give it a workflow step's instructions, tools, skills and repositories. Clearing a page's setup step no longer turns its chat off.
 
 ### Removed
 - **Reviews**: the `/review-complete` command. The person of an interactive session closes a review by telling the agent in their own words, on every runtime.
 
 ### Fixed
 - **Reviews**: each feedback records the page version its reviewer had open. The review screen shows it beside the feedback and says when the page has moved on since the review was opened ("opened on version 1 · showing version 2"), and the feedback an agent reads names it per reviewer, so a verdict given on an older version is no longer taken for the latest.
+- **Pages**: a page whose setup step has a GitHub, GitLab, Bitbucket or Azure DevOps repository starts its page agent. The start was refused with "Integrations contains integrations of a provider that cannot be attached".
+- **Pages**: a page whose agent cannot start is paused, with the reason on its screen in Flow and **Turn back on**, instead of showing the chat as starting for ever. Turning it back on sends the agent the messages that waited.
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 - **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.

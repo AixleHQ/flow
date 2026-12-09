@@ -26,6 +26,11 @@ class PageResource < ApplicationResource
   attribute :waiting, &:waiting_count
 
   typelize "string | null"
+  attribute :paused_reason do |page|
+    page.paused? ? page.paused_reason : nil
+  end
+
+  typelize "string | null"
   attribute :owner_name do |page|
     page.owner&.name
   end

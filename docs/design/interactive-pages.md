@@ -578,7 +578,7 @@ workflow step, never from settings of the page's own. The agent and model,
 instructions, skills, tools, connectors (MCP servers), repositories, config items and
 knowledge assets are that step's, read at every session start, so editing the
 workflow changes the page agent from its next session. Chat turns on only once
-the page names a step: turning it on asks which one, with the author step
+the page names a step (the step is optional now, §15): turning it on asks which one, with the author step
 already chosen when a step published the page. A page created in the Pages
 section or published by a session started on its own has no author step, and
 the person picks any step of the project. The owner can point a page at another
@@ -1096,7 +1096,8 @@ unlocks. An alert fires when a page pauses after a second session failure.
   given the tool.
 - **A copy of the publishing session's setup**, for a page a session started on
   its own published. Considered the same day; dropped: it is a page-owned setup
-  again. Such a page names a step before chat turns on.
+  again. Such a page names a step before chat turns on (now it may name none, and
+  its agent is a bare one, §15).
 - **Pages only from steps** (sessions started on their own may edit pages but
   not publish new ones). Considered the same day; dropped: a quick page without
   a workflow is worth keeping.
@@ -1479,3 +1480,43 @@ the sections above:
   nobody closed but the page's chat. Every interactive session given
   `request_review` now gets `review_complete` by injection (`review_opener`); an
   automatic one still never does.
+- **A page agent without a step** (§6.5). The proposal turned
+  the chat on only once the page named a step, so a quick Q&A page needed a
+  workflow made for it. The step is optional now (`Pages::AgentSetup`): without one
+  the agent runs on the first runtime in its owner's order that can start
+  (`CompanyMembership#default_agent_runtime`), with the default model, no
+  instructions but the brief (its context says it has no step), and no skills,
+  connectors, repositories, config items or assets. Its tools are the page's own,
+  which come by injection: `page_reply`, `page_publish` for its page and
+  `review_complete`; the `flow-canvas` skill comes with every page agent. Clearing a
+  page's step no longer turns its chat off: the next session starts bare.
+- **Pages from the personal MCP** (§6.6). Members make and
+  change pages through their own agents as in the Pages section, with the same
+  policy (`project_writable?`): `create_page` (canvas from `html`, one file, or from
+  `upload_id`, a folder), `create_page_upload` (a signed slot to PUT a gzipped tar
+  to, as `create_task_asset_upload`), `publish_page_version`, `update_page`
+  (settings, chat, state, a new password) and `get_page`. Versions they publish have
+  source `manual`. They return the page's password and its link with password: a
+  page's settings show both to the same member, and a page is not a secret of the
+  project. The Aixle Builder is not given them, so no password reaches an agent's
+  transcript. Flow's page settings and these tools change a page through one
+  module, `Pages::PageSettings`.
+- **A page agent's setup is attached as a step session's is** (§6.5; found on
+  staging). `Pages::Agent` handed the setup it resolved from the step to
+  `SessionService.create_and_start` as ids a person picked, which are checked
+  strictly on create. The integration a step's GitHub, GitLab, Bitbucket or Azure
+  DevOps repository brings is one a person cannot attach, so the page agent of every
+  step with such a repository was refused (`Integrations contains integrations of a
+  provider that cannot be attached`), while the step itself ran. The setup now
+  travels as `params[:resolved]`, attached after the save and scoped to the project,
+  as a step's own session gets it: what that session would drop, such as an archived
+  skill, is dropped here too, and does not refuse the start.
+- **A page agent that cannot start pauses its page** (§6.5). A
+  refused start was only logged: the queued message kept the chat at *Starting* for
+  ever, and only Reset followed by Start showed why. Now a start that cannot succeed
+  until someone changes a setting (no login for the runtime, a connector not
+  connected, a page with no owner, a session the app refuses) pauses the page with
+  the reason (`pages.paused_reason`). Flow's page screen shows it with **Turn back
+  on**; visitors see the chat as paused, without the reason. Nobody is emailed (the
+  pause after two failed sessions still emails the owner). Turning the page back on,
+  or its chat on, clears the reason and delivers the messages that waited.

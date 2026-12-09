@@ -274,7 +274,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'pages',
     title: 'Pages and reviews',
     section: 'User guide',
-    desc: 'Pages agents publish on the pages domain behind a password: when to use one (spec review, mockups, diagrams, Q&A, dashboards, live previews), turning them on, who can do what, page settings and the password link, the chat and its page agent, the App tab, the canvas toolkit, reviews and the review gate, worked examples, limits and retention.',
+    desc: 'Pages agents publish on the pages domain behind a password: when to use one (spec review, mockups, diagrams, Q&A, dashboards, live previews), turning them on, who can do what, pages through the personal MCP, page settings and the password link, the chat and its page agent (with a setup step or without), a paused page and why, the App tab, the canvas toolkit, reviews and the review gate, worked examples, limits and retention.',
   },
   {
     slug: 'partner-agencies',

@@ -39,7 +39,7 @@ are not). Then:
   turned off on this installation, a step that routes tasks to a column the
   board does not have, or page tools on an installation with no pages domain.
 - **Pages.** A template whose steps publish [pages](/docs/pages) (they list
-  `page_create`, `request_review` or `page_chat_enable`) turns **Allow pages in
+  a page tool, such as `page_create`, `request_review` or `page_chat_enable`) turns **Allow pages in
   this project** on in the new project it creates. Installed into a project
   where pages are off, it leaves a checklist item instead.
 

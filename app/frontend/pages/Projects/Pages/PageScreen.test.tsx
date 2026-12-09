@@ -355,6 +355,35 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
+  it('says why a paused page is paused and turns it back on', async () => {
+    renderScreen({
+      page: buildPage({ state: 'paused', chatStatus: 'paused', pausedReason: 'Connect Codex to run this agent.' }),
+    });
+
+    const alert = screen.getByRole('alert', { name: 'The page is paused' });
+    expect(within(alert).getByText(/Connect Codex to run this agent\./)).toBeInTheDocument();
+    await userEvent.click(within(alert).getByRole('button', { name: 'Turn back on' }));
+
+    expect(router.patch).toHaveBeenCalledWith('/company/projects/7/pages/31', { state: 'enabled' }, expect.anything());
+  });
+
+  it('turns the chat on for a page with no setup step', async () => {
+    renderScreen({
+      page: buildPage({ chatEnabled: false, setupStepId: null, setupStepName: null, setupWorkflowId: null }),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const chat = await screen.findByRole('switch', { name: 'Chat is off' });
+    expect(chat).toBeEnabled();
+    await userEvent.click(chat);
+
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31/chat',
+      { enabled: true, setup_step_id: null },
+      expect.anything(),
+    );
+  });
+
   it('lists what visitors can reach in the settings', async () => {
     renderScreen({
       reach: {

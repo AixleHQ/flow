@@ -86,7 +86,9 @@ module Tools
       - Secrets never travel over this server. Config item values are
         write-only and come back masked, MCP header/env values are never
         returned, and integrations are connected by the user in the browser
-        (`get_integration_setup_url`).
+        (`get_integration_setup_url`). A page's password is the exception: the
+        page tools return it, as the page's settings in Flow show it, for the
+        user to share.
       - Installing from a public catalog (`install_connector`, `install_skill`)
         puts third-party code or prompt text into a project. Read the entry
         first (`get_connector`, `get_registry_skill`) and confirm with the user.
@@ -132,7 +134,8 @@ module Tools
         blurb: "The containers a run actually executes in: what they are printing right now, " \
                "how long they have been silent, and how to stop one." },
       { tag: :reviews, title: "Pages & reviews",
-        blurb: "A project's pages, for the page lists of workflows and steps, and pages opened for " \
+        blurb: "A project's pages: making one, publishing its next version and changing its settings (these " \
+               "return the page's password), the page lists of workflows and steps, and pages opened for " \
                "feedback: what waits for your review, the feedback so far, and submitting yours. Your " \
                "verdict on a review an automatic step opened closes it and moves its task to the column the " \
                "step named, or runs its column's workflow again." }

@@ -233,7 +233,7 @@ to the release they run.
 | `KUBECONFIG`                      | no       | `$HOME/.kube/config`                                   | Kubeconfig path when running outside the cluster.           |
 | `KUBERNETES_SERVICE_HOST`         | no       | `kubernetes.default.svc`                               | Kubernetes API host (the kubelet injects this in-cluster).  |
 | `KUBERNETES_SERVICE_PORT`         | no       | `443`                                                  | Kubernetes API port.                                        |
-| `K8S_NAMESPACE`                   | no       | `aixle`                                                | Namespace agent pods are created in.                        |
+| `K8S_NAMESPACE`                   | no       | `aixle`                                                | The app's namespace. Agent pods run in namespaces named from it, `<K8S_NAMESPACE>-project-<id>` (or `-user-<id>`). |
 | `K8S_SA_TOKEN_PATH`               | no       | `/var/run/secrets/kubernetes.io/serviceaccount/token`  | Service account token path.                                 |
 | `K8S_SA_CA_PATH`                  | no       | `/var/run/secrets/kubernetes.io/serviceaccount/ca.crt` | Service account CA certificate path.                        |
 | `K8S_AGENTS_IMAGE_PULL_SECRETS`   | no       | empty                                                  | Comma-separated image pull secrets for agent pods.          |
@@ -288,15 +288,15 @@ stored on the integration row, not environment variables.
 Pages that run JavaScript, with a chat answered by a page agent and reviews
 (docs/design/interactive-pages.md). The `pages` service serves them on a registrable
 domain of their own; the app links to it and answers its internal calls. With
-`PAGES_DOMAIN` blank there are no interactive pages, and the projects' switches
+`PAGES_DOMAIN` or `PAGES_SIGNING_KEY` blank there are no interactive pages, and the projects' switches
 stay off.
 
 | Variable               | Required | Default | Purpose |
 | ---------------------- | -------- | ------- | ------- |
 | `PAGES_DOMAIN`         | no       | none (development: `pages.localhost:4006`) | The pages domain. Each page is served at `<id>.<domain>`. Never a subdomain of the app's domain. |
-| `PAGES_SCHEME`         | no       | `https` (development: `http`) | The scheme of page links. |
-| `PAGES_INTERNAL_TOKEN` | with `PAGES_DOMAIN` | none | The bearer `pages` presents on its calls to `/api/v1/internal/pages/*`, which refuse every call while it is blank. Set the same value on both. |
-| `PAGES_SIGNING_KEY`    | with `PAGES_DOMAIN` | none | The HMAC key of signed canvas URLs, access cookies and live app entries, shared with `pages`. |
+| `PAGES_SCHEME`         | no       | `https` (development: `http`) | The scheme of page links. `http` only with `PAGES_INSECURE=1` on the service, which takes its scheme from that. |
+| `PAGES_INTERNAL_TOKEN` | with `PAGES_DOMAIN` | none (development: `dev-pages-internal-token`) | The bearer `pages` presents on its calls to `/api/v1/internal/pages/*`, which refuse every call while it is blank. Set the same value on both. |
+| `PAGES_SIGNING_KEY`    | with `PAGES_DOMAIN` | none (development: `dev-pages-signing-key`) | The HMAC key of signed canvas URLs, access cookies and live app entries, shared with `pages`. 16 characters or more: the service refuses a shorter one (`openssl rand -hex 32`). |
 | `PAGES_EXPIRY_DAYS`    | no       | `30`    | How long a page lives before a person renews it. |
 
 The `pages` service has variables of its own (the app's URL, Redis, where it

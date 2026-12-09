@@ -1,7 +1,8 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Anchor, Badge, Button, Group, SegmentedControl, Select, Stack, Tabs, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Group, SegmentedControl, Select, Stack, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
+  IconAlertTriangle,
   IconBrowser,
   IconChevronLeft,
   IconMessageCircle,
@@ -279,6 +280,32 @@ const PageScreen = () => {
             </Button>
           </Group>
         </header>
+
+        {page.state === 'paused' && (
+          <Alert
+            color="yellow"
+            variant="light"
+            radius={0}
+            icon={<IconAlertTriangle size={16} />}
+            title="The page is paused"
+            style={{ flexShrink: 0 }}
+          >
+            <Group justify="space-between" wrap="nowrap" gap="md">
+              <Text size="sm">
+                {page.pausedReason ?? 'Its agent stopped.'} Visitors can read the page; the chat waits.
+              </Text>
+              {canExecute && (
+                <Button
+                  size="xs"
+                  variant="default"
+                  onClick={() => router.patch(companyProjectPagePath(project.id, page.id), { state: 'enabled' }, visit)}
+                >
+                  Turn back on
+                </Button>
+              )}
+            </Group>
+          </Alert>
+        )}
 
         <div className={classes.body}>
           {showSide && (

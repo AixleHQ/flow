@@ -89,10 +89,22 @@ module Pages
       @page.update!(session_failures: failures, current_session: nil)
       return if failures <= RESTART_LIMIT
 
-      @page.update!(state: "paused")
+      pause!("The page agent's session failed twice in a row. Check its last session, then turn the page back on.")
       PageMailer.paused(@page.id).deliver_later
-      Pages::Events.state(@page)
       raise Refused, "The page agent failed twice; the page is paused until a member turns it back on"
+    end
+
+    # A start that cannot succeed until someone changes a setting pauses the page with
+    # the reason, which Flow shows on the page's screen. Without it the queued message
+    # would show the chat as starting for ever.
+    def refuse!(reason)
+      pause!(reason)
+      raise Refused, reason
+    end
+
+    def pause!(reason)
+      @page.update!(state: "paused", paused_reason: reason.to_s.truncate(255))
+      Pages::Events.state(@page)
     end
 
     # What was delivered to a session that ended without answering goes to the next one.
@@ -103,28 +115,27 @@ module Pages
     def start_refusal
       return "This page is not live" unless @page.live?
       return "Chat is off on this page" unless @page.chat_enabled?
-      return "The page names no step to take its agent's setup from" unless @page.setup_step
-      return "The page has no owner to run as" unless @page.owner
 
       Pages::Availability.refusal(@page.project)
     end
 
     def start
+      refuse!("The page has no owner to run its agent as: turn its chat on to run it as you.") unless @page.owner
       setup = Pages::AgentSetup.for(@page)
 
       session = SessionService.create_and_start(
         user: @page.owner, project: @page.project, session_type: "agent_session",
         agent_type: setup.runtime, configured_agent: setup.configured_agent,
-        params: setup.params.merge(
+        params: {
           mode: "interactive", requested_model: setup.model, reasoning_effort: setup.reasoning_effort,
-          metadata: { "page_id" => @page.id }
-        )
+          metadata: { "page_id" => @page.id }, resolved: setup.resources
+        }
       )
-      raise Refused, session.errors.full_messages.to_sentence.presence || "The page agent could not start" unless session.persisted?
+      refuse!(session.errors.full_messages.to_sentence.presence || "The page agent could not start") unless session.persisted?
 
       session
     rescue *SessionService::PREFLIGHT_REFUSALS => e
-      raise Refused, e.message
+      refuse!(e.message)
     end
 
     def wake(session)
