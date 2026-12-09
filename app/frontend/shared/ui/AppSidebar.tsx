@@ -8,6 +8,7 @@ import {
   IconBook,
   IconBrowser,
   IconBuildingCommunity,
+  IconBuildingStore,
   IconChartBar,
   IconCheck,
   IconCheckbox,
@@ -59,7 +60,12 @@ import { inboxCountLabel, useInboxCount } from 'shared/lib/hooks/useInbox';
 import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
+  agencyAgentsPath,
+  agencyClientsPath,
   agencyConsolePath,
+  agencyDashboardPath,
+  agencyStaffIndexPath,
+  agencyTemplatesPath,
   attentionPath,
   companyAnalyticsPath,
   companyAssetsPath,
@@ -103,7 +109,7 @@ import {
 
 import classes from './AppSidebar.module.css';
 import { ColorSchemeToggle } from './ColorSchemeToggle';
-import type { SharedPermissions, SharedProject, SharedProps } from './types';
+import type { SharedPermissions, SharedProject, SharedProps, SidebarAgency } from './types';
 
 const SIDEBAR_WIDTH = 220;
 const SIDEBAR_COLLAPSED_WIDTH = 60;
@@ -147,12 +153,38 @@ interface NavItem {
   external?: boolean;
   /** A count shown after the label, when above zero. */
   count?: number;
+  /** Other paths that open this same page. */
+  alsoActiveOn?: string[];
 }
 
 interface NavGroup {
   label?: string;
   items: NavItem[];
 }
+
+// ─── Agency console nav (docs/design/agency-partners.md §8.1) ────────────────
+
+const buildAgencyNavGroups = (slug: string): NavGroup[] => [
+  {
+    label: 'Agency',
+    items: [
+      {
+        label: 'Dashboard',
+        icon: <IconChartBar size={18} />,
+        path: agencyDashboardPath(slug),
+        alsoActiveOn: [agencyConsolePath(slug)],
+      },
+      { label: 'Clients', icon: <IconBuildingStore size={18} />, path: agencyClientsPath(slug) },
+      { label: 'Staff', icon: <IconUsers size={18} />, path: agencyStaffIndexPath(slug) },
+      { label: 'Agents', icon: <IconRobot size={18} />, path: agencyAgentsPath(slug) },
+      { label: 'Templates', icon: <IconTemplate size={18} />, path: agencyTemplatesPath(slug) },
+    ],
+  },
+  {
+    label: 'Across clients',
+    items: [{ label: 'Needs attention', icon: <IconAlertCircle size={18} />, path: attentionPath() }],
+  },
+];
 
 // ─── Project-level nav ────────────────────────────────────────────────────────
 
@@ -477,10 +509,12 @@ function CompanyRail({
   memberships,
   agencies,
   currentCompanyId,
+  currentAgencySlug,
 }: {
   memberships: Membership[];
   agencies: CurrentUserAgency[];
   currentCompanyId: number | null;
+  currentAgencySlug: string | null;
 }) {
   const tiles = railTiles(memberships, agencies, currentCompanyId);
   const withPicker =
@@ -488,6 +522,25 @@ function CompanyRail({
 
   return (
     <div className={classes.rail} role="navigation" aria-label="Switch company">
+      {agencies.map((agency) => {
+        const isCurrent = agency.slug === currentAgencySlug;
+        return (
+          <Tooltip key={`agency-${agency.id}`} label={`${agency.name} — agency console`} position="right" withArrow>
+            <UnstyledButton
+              component={Link}
+              href={agencyDashboardPath(agency.slug)}
+              className={`${classes.railItem} ${isCurrent ? classes.railItemActive : ''}`}
+              aria-label={`${agency.name} (agency console)`}
+              aria-current={isCurrent ? 'true' : undefined}
+            >
+              <span className={`${classes.railTile} ${classes.railTileAgency}`}>
+                <IconBuildingCommunity size={16} />
+              </span>
+            </UnstyledButton>
+          </Tooltip>
+        );
+      })}
+      {agencies.length > 0 && tiles.length > 0 && <span className={classes.railDivider} aria-hidden="true" />}
       {tiles.map((membership) => {
         const isCurrent = membership.company.id === currentCompanyId;
         const role = roleLabel(membership);
@@ -647,7 +700,10 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
             {!groupCollapsed &&
               visibleItems.map((item, itemIdx) => {
                 const isActive =
-                  !item.external && (currentPath === item.path || currentPath.startsWith(item.path + '/'));
+                  !item.external &&
+                  (currentPath === item.path ||
+                    currentPath.startsWith(item.path + '/') ||
+                    (item.alsoActiveOn?.includes(currentPath) ?? false));
                 const isOverview = groupIdx === 0 && itemIdx === 0 && !group.label;
                 const LinkEl = item.external ? 'a' : Link;
                 const newTabProps = item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
@@ -1075,18 +1131,41 @@ function SidebarUserFooter({
 
 // ─── AppSidebar ───────────────────────────────────────────────────────────────
 
+type SidebarContext = 'project' | 'company' | 'agency';
+
 interface AppSidebarProps {
   projectId?: string | null;
   currentTab?: string;
-  context?: 'project' | 'company';
+  context?: SidebarContext;
+  /** Set on the agency console: the sidebar shows the agency's sections instead of a workspace's. */
+  agency?: SidebarAgency | null;
   projects?: SharedProject[];
   currentProjectId?: string | null;
   permissions?: SharedPermissions;
 }
 
+function SidebarAgencyHeader({ agency, collapsed }: { agency: SidebarAgency; collapsed: boolean }) {
+  return (
+    <div className={`${classes.swArea} ${collapsed ? classes.swAreaCollapsed : ''}`}>
+      <div className={`${classes.swBtn} ${classes.swStatic} ${collapsed ? classes.swBtnCollapsed : ''}`}>
+        <div className={`${classes.swIco} ${classes.swIcoCompany} ${collapsed ? classes.swIcoCollapsed : ''}`}>
+          <IconBuildingCommunity size={14} style={{ color: 'var(--app-text-secondary)' }} />
+        </div>
+        <div className={`${classes.swText} ${collapsed ? classes.swTextCollapsed : ''}`}>
+          <div className={classes.swName}>{agency.name}</div>
+          <div className={classes.swSub}>
+            {agency.state === 'suspended' ? 'Agency console · suspended' : 'Agency console'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SidebarContent({
   projectId,
   context,
+  agency,
   projects,
   currentProjectId,
   permissions,
@@ -1096,7 +1175,8 @@ function SidebarContent({
   onNavigate,
 }: {
   projectId?: string | null;
-  context: 'project' | 'company';
+  context: SidebarContext;
+  agency?: SidebarAgency | null;
   projects: SharedProject[];
   currentProjectId: string | null;
   permissions?: SharedPermissions;
@@ -1110,8 +1190,10 @@ function SidebarContent({
   const companyName = currentUser?.currentCompany?.name ?? '';
 
   const externalRunners = useFeatureFlag('externalRunners');
-  const navGroups =
-    context === 'project' && projectId
+  const inAgency = context === 'agency' && agency != null;
+  const navGroups = inAgency
+    ? buildAgencyNavGroups(agency.slug)
+    : context === 'project' && projectId
       ? buildProjectNavGroups(projectId, {
           externalRunners,
           pages: projectPages ?? { available: false, openReviews: 0 },
@@ -1155,15 +1237,19 @@ function SidebarContent({
 
   return (
     <>
-      <SidebarWorkspaceSwitcher
-        collapsed={collapsed}
-        projects={projects}
-        currentProjectId={currentProjectId}
-        companyName={companyName}
-        context={context}
-        canCreateProject={permissions?.canWrite ?? true}
-        onExpand={onExpand}
-      />
+      {inAgency ? (
+        <SidebarAgencyHeader agency={agency} collapsed={collapsed} />
+      ) : (
+        <SidebarWorkspaceSwitcher
+          collapsed={collapsed}
+          projects={projects}
+          currentProjectId={currentProjectId}
+          companyName={companyName}
+          context={context === 'project' ? 'project' : 'company'}
+          canCreateProject={permissions?.canWrite ?? true}
+          onExpand={onExpand}
+        />
+      )}
 
       <SidebarInbox collapsed={collapsed} onNavigate={onNavigate} />
 
@@ -1178,13 +1264,15 @@ function SidebarContent({
         />
       </ScrollArea>
 
-      {currentUser?.needsAgentSetup && <AgentSetupNudge collapsed={collapsed} />}
+      {!inAgency && currentUser?.needsAgentSetup && <AgentSetupNudge collapsed={collapsed} />}
 
-      <AiBanner
-        collapsed={collapsed}
-        projectId={projectId}
-        needsAgent={(currentUser?.configuredAgents.length ?? 0) === 0}
-      />
+      {!inAgency && (
+        <AiBanner
+          collapsed={collapsed}
+          projectId={projectId}
+          needsAgent={(currentUser?.configuredAgents.length ?? 0) === 0}
+        />
+      )}
 
       <div className={`${classes.collapseRow} ${collapsed ? classes.collapseRowCollapsed : ''}`}>
         <ColorSchemeToggle className={classes.collapseBtn} tooltipPosition={collapsed ? 'right' : 'top'} />
@@ -1214,6 +1302,7 @@ function SidebarContent({
 export const AppSidebar = ({
   projectId,
   context: propContext,
+  agency = null,
   projects: propProjects,
   currentProjectId: propCurrentProjectId,
   permissions: propPermissions,
@@ -1221,13 +1310,15 @@ export const AppSidebar = ({
   const { projects: pageProjects = [], permissions: pagePermissions, currentUser } = usePage<SharedProps>().props;
   // The rail is the only tenancy chrome a single-company user must never see.
   const memberships = currentUser?.memberships ?? [];
-  const currentCompanyId = currentUser?.currentCompany?.id ?? null;
-  const currentCompanyName = currentUser?.currentCompany?.name ?? '';
-  const multiCompany = memberships.length > 1;
+  const agencies = currentUser?.agencies ?? [];
+  const inAgency = agency != null;
+  const currentCompanyId = inAgency ? null : (currentUser?.currentCompany?.id ?? null);
+  const currentCompanyName = inAgency ? agency.name : (currentUser?.currentCompany?.name ?? '');
+  const showRail = memberships.length > 1 || agencies.length > 0;
 
   const projects = propProjects ?? pageProjects;
   const permissions = propPermissions ?? pagePermissions;
-  const context = propContext ?? (projectId ? 'project' : 'company');
+  const context: SidebarContext = inAgency ? 'agency' : (propContext ?? (projectId ? 'project' : 'company'));
   const currentProjectId = propCurrentProjectId ?? projectId ?? null;
 
   const [collapsed, setCollapsed] = useState(() => {
@@ -1295,6 +1386,7 @@ export const AppSidebar = ({
           <SidebarContent
             projectId={projectId}
             context={context}
+            agency={agency}
             projects={projects}
             currentProjectId={currentProjectId}
             permissions={permissions}
@@ -1310,21 +1402,25 @@ export const AppSidebar = ({
 
   return (
     <div className={classes.shell}>
-      {multiCompany && (
+      {showRail && (
         <CompanyRail
           memberships={memberships}
-          agencies={currentUser?.agencies ?? []}
+          agencies={agencies}
           currentCompanyId={currentCompanyId}
+          currentAgencySlug={agency?.slug ?? null}
         />
       )}
       <nav
         className={`${classes.root} ${collapsed ? classes.rootCollapsed : ''}`}
         style={{ width, minWidth: width }}
-        aria-label={context === 'project' ? 'Project navigation' : 'Workspace navigation'}
+        aria-label={
+          context === 'project' ? 'Project navigation' : inAgency ? 'Agency navigation' : 'Workspace navigation'
+        }
       >
         <SidebarContent
           projectId={projectId}
           context={context}
+          agency={agency}
           projects={projects}
           currentProjectId={currentProjectId}
           permissions={permissions}

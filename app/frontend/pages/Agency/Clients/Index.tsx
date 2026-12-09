@@ -210,7 +210,7 @@ export default function AgencyClientsIndex({ clients, requests }: Props) {
   ) : undefined;
 
   return (
-    <AgencyLayout section="clients">
+    <AgencyLayout>
       <Head title="Clients" />
       <PageHeader title="Clients" subtitle="The workspaces your agency works in." actions={addButton} />
 

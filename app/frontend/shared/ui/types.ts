@@ -20,6 +20,13 @@ export interface ProjectPermissions {
 
 export type SharedProject = Pick<Project, 'id' | 'name' | 'slug' | 'state' | 'favorite'>;
 
+/** The agency whose console the page belongs to (Web::Agency::ApplicationController). */
+export interface SidebarAgency {
+  slug: string;
+  name: string;
+  state: 'active' | 'suspended' | 'terminated';
+}
+
 export interface SharedSettings {
   env: string;
   domain: string;

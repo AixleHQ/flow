@@ -102,7 +102,7 @@ function AgentsShow() {
   );
 
   return (
-    <AgencyLayout section="agents">
+    <AgencyLayout>
       <PageHeader
         title="My agents"
         subtitle={`Your own agent logins for ${agency.name}. Every client you work in runs your steps on them, in the order below.`}

@@ -160,7 +160,7 @@ export default function AgencyClientShow({ client, people, handover }: Props) {
     });
 
   return (
-    <AgencyLayout section="clients">
+    <AgencyLayout>
       <Head title={client.name} />
       <Anchor component={Link} href={agencyClientsPath(agency.slug)} size="sm" c="var(--app-text-secondary)">
         <IconArrowLeft size={14} style={{ verticalAlign: 'middle' }} /> All clients

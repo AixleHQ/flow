@@ -13,6 +13,7 @@ import {
   LegalLinks,
   MarketplaceBanner,
   type SharedProps,
+  type SidebarAgency,
   TrialBanner,
 } from 'shared/ui';
 
@@ -23,9 +24,11 @@ interface AuthLayoutProps {
   projectId?: string;
   currentTab?: string;
   noPadding?: boolean;
+  /** The agency console: the same shell, with the agency's sections in the sidebar. */
+  agency?: SidebarAgency;
 }
 
-export function AuthLayout({ children, projectId: propProjectId, noPadding }: AuthLayoutProps) {
+export function AuthLayout({ children, projectId: propProjectId, noPadding, agency }: AuthLayoutProps) {
   const pageProps = usePage().props as unknown as SharedProps & {
     project?: { id: number; name: string };
   };
@@ -72,20 +75,22 @@ export function AuthLayout({ children, projectId: propProjectId, noPadding }: Au
   }
 
   const isOnboardingCompleted = currentUser.onboardingState === 'completed';
-  const showChrome = isOnboardingCompleted;
+  // Onboarding is a workspace's; a person on an agency's staff may belong to none.
+  const showChrome = isOnboardingCompleted || agency != null;
 
   return (
     <Box className={classes.root}>
       {/* Above the sidebar as well as the content: a workspace that has spent
           its free capacity looks, from every other screen, like sessions that
           silently never start. */}
-      <TrialBanner />
-      <MarketplaceBanner />
+      {!agency && <TrialBanner />}
+      {!agency && <MarketplaceBanner />}
       <Box className={classes.shell}>
         {showChrome && (
           <AppSidebar
             projectId={projectId}
             context={context}
+            agency={agency}
             projects={projects}
             currentProjectId={projectId ?? null}
             permissions={permissions}

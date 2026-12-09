@@ -429,8 +429,10 @@ Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing descriptio
   workspace still stores a request, with no company, that reaches nobody and expires; the console lists each address
   once until a client admin answers, and withdrawing it withdraws it from every workspace it reached. Otherwise the
   list would tell the agency who administers what.
-- **Templates** (§6.5). An agency template is a `catalog_templates` row with `agency_id`, listed to the agency's staff
-  and the people of its live clients only, under the namespace `agency--<slug>`. Publishing again bumps the version.
+- **Templates** (§6.5). An agency template is a `catalog_templates` row with `agency_id`, seen by the agency's staff
+  only (not by the clients' own people, who never install one themselves), under the namespace `agency--<slug>`; the
+  package inside carries `agency-<slug>`, since the package schema forbids `--`. Publishing again bumps the version.
+  A project whose steps use its own assets cannot be published (the export leaves project assets out).
   Installing creates a project in each client that has none; in a client on an older version it updates the project
   the last install went into (`Templates::Installer` with `replace: true`): agents, skills, tools, custom MCP servers
   and assets of the same name take the new content as a new version of each, a workflow of the same name gets the
@@ -438,6 +440,9 @@ Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing descriptio
   is created. The client's triggers, a workflow's repositories, and a connector's version and sign-in are left as
   they are. Publishing, withdrawing, installing and updating are the agency admins'; the rest of the staff see the
   catalog.
+- **The console is in the app's shell** (§8.1). The agency is a round square at the top of the workspace rail, shown
+  to anyone on its staff even in a single workspace, and on the console the sidebar holds its sections and **Needs
+  attention** in place of a workspace's; a workspace's trial banner is not shown there. The user-menu item stays.
 - **The agency's own sessions** (§8.1) are those its people ran in a client while their row there carried the
   agency's id (a revoked row keeps it), summed per client per day of the attachment from `usage_statistics`. The
   dashboard is the admin's React island moved to

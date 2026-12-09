@@ -313,7 +313,7 @@ function TemplatesIndex() {
     });
 
   return (
-    <AgencyLayout section="templates">
+    <AgencyLayout>
       <PageHeader
         title="Templates"
         subtitle="Projects the agency built, published for its own people only, and installed in many clients at once."

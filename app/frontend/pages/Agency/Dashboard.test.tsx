@@ -29,6 +29,7 @@ describe('Agency dashboard', () => {
     const base = '/agency/northwind/dashboard';
     renderPage(<AgencyDashboard report={report} base={base} />, {
       props: { ...buildAgencyPageProps(), report, base },
+      url: base,
     });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();

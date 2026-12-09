@@ -15,9 +15,10 @@ flag. The design, with the reasons behind each rule, is
 
 ### The agency console
 
-The console is at `/agency/<slug>`; the user menu has one **<agency> console** item for each
-agency you are on the staff of. Someone on an agency's staff who belongs to no workspace yet
-lands there after signing in.
+The console is at `/agency/<slug>`, in the same shell as a workspace: the agency's round square
+at the top of the workspace rail opens it, and so does its **<agency> console** item in the user
+menu. Inside, the sidebar lists the sections below and **Needs attention**. Someone on an agency's
+staff who belongs to no workspace yet lands there after signing in.
 
 | Section | What it holds |
 | --- | --- |
@@ -25,7 +26,7 @@ lands there after signing in.
 | **Clients** | The workspaces the agency works with, the proposals and requests it sent and where each stands. A client's page shows who of the agency works there, with which role, and the hand-over list |
 | **Staff** | The agency's people: their role in the agency, which clients they work in, and their role there |
 | **Agents** | Your agency agent logins and the order they are tried in |
-| **Templates** | The agency's own templates, which only its clients see |
+| **Templates** | The agency's own templates: only its people see them, and an agency admin installs or updates them in clients |
 
 The console never shows a client's workflows, sessions, files or secrets. You reach those inside
 the client, where you are a member.

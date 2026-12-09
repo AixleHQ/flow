@@ -316,7 +316,7 @@ function StaffIndex() {
     });
 
   return (
-    <AgencyLayout section="staff">
+    <AgencyLayout>
       <PageHeader
         title="Staff"
         subtitle="The agency's people: their role here, which clients they work in and the role they hold there."

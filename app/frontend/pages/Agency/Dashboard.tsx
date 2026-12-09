@@ -13,7 +13,7 @@ interface Props {
 
 export default function AgencyDashboard({ report, base }: Props) {
   return (
-    <AgencyLayout section="dashboard">
+    <AgencyLayout>
       <Head title="Dashboard" />
       <PageHeader title="Dashboard" subtitle="What your clients used, for the days they were your clients." />
       <Dashboard data={report} paths={{ base }} variant="agency" />

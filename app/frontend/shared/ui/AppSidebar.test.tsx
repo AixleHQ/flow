@@ -608,7 +608,12 @@ describe('AppSidebar', () => {
         within(rail)
           .getAllByRole('link')
           .map((link) => link.getAttribute('aria-label')),
-      ).toEqual(['Vega Corp (Admin)', 'Zeta Retail (Admin)', 'Acme Foods (Employee)']);
+      ).toEqual([
+        'Northwind Partners (agency console)',
+        'Vega Corp (Admin)',
+        'Zeta Retail (Admin)',
+        'Acme Foods (Employee)',
+      ]);
 
       await user.click(within(rail).getByRole('button', { name: 'Find a workspace' }));
 
@@ -630,6 +635,47 @@ describe('AppSidebar', () => {
       expect(
         within(screen.getByRole('group', { name: 'Your workspaces' })).getByRole('link', { name: /Vega Corp/ }),
       ).toHaveAttribute('aria-current', 'true');
+    });
+
+    it("puts the agency's console on the rail, above the workspaces, for someone in one workspace", () => {
+      renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+        props: {
+          currentUser: {
+            ...buildUser(),
+            memberships: [buildUser().memberships[0]],
+            agencies: [{ id: 4, slug: 'northwind', name: 'Northwind Partners', role: 'admin' as const }],
+          },
+        },
+      });
+
+      const console = screen.getByRole('link', { name: 'Northwind Partners (agency console)' });
+      expect(console).toHaveAttribute('href', '/agency/northwind/dashboard');
+      expect(console).not.toHaveAttribute('aria-current');
+    });
+
+    it("shows the agency's sections instead of the workspace's on its console", () => {
+      renderAuthedPage(
+        <AppSidebar agency={{ slug: 'northwind', name: 'Northwind Partners', state: 'active' }} projects={[]} />,
+        { props: { currentUser: agencyUser() }, url: '/agency/northwind/clients/11' },
+      );
+
+      const nav = screen.getByRole('navigation', { name: 'Agency navigation' });
+      expect(within(nav).getByText('Agency console')).toBeInTheDocument();
+      expect(within(nav).getByRole('link', { name: 'Clients' })).toHaveAttribute('aria-current', 'page');
+      expect(within(nav).getByRole('link', { name: 'Templates' })).toHaveAttribute(
+        'href',
+        '/agency/northwind/templates',
+      );
+      expect(within(nav).queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Northwind Partners (agency console)' })).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      expect(
+        within(screen.getByRole('navigation', { name: 'Switch company' })).getByRole('link', {
+          name: 'Vega Corp (Admin)',
+        }),
+      ).not.toHaveAttribute('aria-current');
     });
 
     it('narrows the picker to the workspaces, or the agency, the search names', async () => {
@@ -834,6 +880,7 @@ describe('AppSidebar', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('aria-label')),
     ).toEqual([
+      'Northwind Partners (agency console)',
       'Workspace 7 (Employee)',
       'Zeta Retail (Admin)',
       'Workspace 2 (Employee)',

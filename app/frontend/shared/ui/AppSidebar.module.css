@@ -273,6 +273,12 @@
   background: var(--app-action-hover);
 }
 
+.swStatic,
+.swStatic:hover {
+  cursor: default;
+  background: none;
+}
+
 .swBtnCollapsed {
   gap: 0;
   padding: 6px 0;
@@ -923,6 +929,19 @@
 .railItemActive .railTile {
   color: var(--app-text-primary);
   border-color: var(--app-accent);
+}
+
+/* An agency's console sits above the workspaces: round, so it never reads as one of them. */
+.railTileAgency {
+  border-radius: 50%;
+}
+
+.railDivider {
+  width: 24px;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--app-border-default);
+  flex-shrink: 0;
 }
 
 .railPicker {
