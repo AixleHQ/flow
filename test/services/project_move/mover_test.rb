@@ -118,6 +118,32 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_equal [ @s.parent_task.number ], report["cleared_assignments"].pluck("number")
   end
 
+  test "dropping everyone in a team reports the team as left with no one" do
+    crew = create(:project_team, project: @s.project, name: "Release crew")
+    create(:project_team_member, project_team: crew, user: @s.outsider)
+    @s.schedule_binding.update!(run_as_team: crew)
+
+    report = move(member_policy: "drop")
+
+    assert_equal [ { "id" => crew.id, "name" => "Release crew", "triggers" => 1, "tasks" => 0 } ], report["emptied_teams"]
+    assert_equal [ @s.outsider ], crew.reload.members, "the team keeps them, so adding them back restores it"
+  end
+
+  test "a Slack the target connected for the same workspace takes over the links; another is detached" do
+    shared = slack_install(@s.source, "T0SHARED")
+    other = slack_install(@s.source, "T0OTHER")
+    successor = slack_install(@s.target, "T0SHARED")
+    @s.workflow.merge_config!("base_integration_ids" => [ shared.id ])
+    @s.step.update!(integration_ids: [ shared.id, other.id ])
+
+    report = move(member_policy: "add")
+
+    assert_equal [ successor.id ], WorkflowResourceLink.where(workflow: @s.workflow).where.not(integration_id: nil).pluck(:integration_id)
+    assert_equal [ successor.id ], StepResourceLink.where(step: @s.step).where.not(integration_id: nil).pluck(:integration_id)
+    assert_equal({ shared.id => successor.id, other.id => nil },
+                 report["detached_integrations"].to_h { |row| [ row["id"], row.dig("switched_to", "id") ] })
+  end
+
   test "a new owner takes over and the previous one stays on as a collaborator" do
     move(member_policy: "add", owner: @s.target_admin)
 
@@ -315,6 +341,11 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
   end
 
   private
+
+  def slack_install(company, team_id)
+    create(:integration, provider: :slack, status: :active, company: company, name: "#{company.name} #{team_id}",
+                         settings: { "team_id" => team_id, "team_name" => team_id })
+  end
 
   def move(member_policy:, owner: @s.owner, confirm_cancellations: true)
     ProjectMove::Mover.new(project: @s.project, target: @s.target, owner: owner, member_policy: member_policy,

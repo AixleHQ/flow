@@ -26,6 +26,7 @@ governance, community health — carry none.
 
 ### Changed
 - **Admin**: moving a project to another company no longer waits for its agents to finish. Confirming the move cancels every run and session still at work in the project, live agents included, and then moves it; the report names each cancelled session and whose it was. A move that is blocked says why beside **Move project**.
+- **Admin**: the project move page says what taking people off costs: each person's assigned tasks and teams, and which teams would be left with no one to run their triggers. It lists the workflows and steps that lose each integration, and a company-wide Slack or Teams that the target company has connected for the same workspace now stays attached to them through the target's integration.
 - **Reviews**: the first verdict on a review an interactive session opened closes it, whoever gives it, a visitor on the page included; notes alone leave it open. The session still gets that last feedback, told that a verdict closed the review. The review's screen says who asked and who decides ("asked by Dana · any member decides"), and the page's review panel says what a verdict does.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.

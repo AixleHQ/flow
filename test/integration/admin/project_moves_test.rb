@@ -81,6 +81,34 @@ class Admin::ProjectMovesTest < ActionDispatch::IntegrationTest
     assert_nil @s.workflow.reload.runner_id
   end
 
+  test "the preflight and the report say what taking people off costs and where an integration goes missing" do
+    crew = create(:project_team, project: @s.project, name: "Release crew")
+    create(:project_team_member, project_team: crew, user: @s.outsider)
+    @s.schedule_binding.update!(run_as_team: crew)
+    slack = create(:integration, provider: :slack, status: :active, company: @s.source, name: "Northwind Slack",
+                                 settings: { "team_id" => "T0NORTH", "team_name" => "Northwind" })
+    @s.step.update!(integration_ids: [ slack.id ])
+    sign_in_as(@admin)
+
+    get new_admin_project_move_path(@s.project, target_company_id: @s.target.id)
+
+    assert_response :success
+    body = response.body.squish
+    assert_includes body, "1 assigned task, in team Release crew"
+    assert_includes body, "Take them off the project and clear their 1 task assignment"
+    assert_includes body, "leaves no one in team Release crew (1 trigger, 0 assigned tasks)"
+    assert_includes body, "Integrations to detach from workflows"
+    assert_includes body, "<li>Release › Draft</li>"
+
+    post admin_project_move_path(@s.project), params: move_params(member_policy: "drop")
+    follow_redirect!
+
+    body = response.body.squish
+    assert_includes body, "Teams left with no one"
+    assert_includes body, "Release crew — 1 trigger, 0 assigned tasks"
+    assert_includes body, "Integrations detached from workflows"
+  end
+
   test "moving shows the report and leaves it on the project" do
     sign_in_as(@admin)
 
