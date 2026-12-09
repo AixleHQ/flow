@@ -56,15 +56,19 @@ class Web::Company::ProjectsController < Web::Company::ApplicationController
 
   # Nil while nothing waits: the page is then exactly as it was
   # (docs/design/worker-priorities.md §7.2).
+  # One query: separate count and minimum reads raced a draining queue, and the
+  # minimum came back nil after the count had found waiters.
   def waiting_summary
-    queued = SessionAdmission.queued.of_company(current_company.id)
-    by_project = queued.group("terminal_sessions.project_id").count
-    return nil if by_project.empty?
+    rows = SessionAdmission.queued.of_company(current_company.id)
+                           .group("terminal_sessions.project_id")
+                           .pluck(Arel.sql("terminal_sessions.project_id"), Arel.sql("COUNT(*)"),
+                                  Arel.sql("MIN(session_admissions.created_at)"))
+    return nil if rows.empty?
 
     {
-      count: by_project.values.sum,
-      oldest_since: queued.minimum(:created_at).iso8601,
-      projects: by_project.map { |project_id, count| { project_id: project_id, count: count } },
+      count: rows.sum { |_, count, _| count },
+      oldest_since: rows.map(&:last).min.iso8601,
+      projects: rows.map { |project_id, count, _| { project_id: project_id, count: count } },
       add_workers: add_workers_prompt.for_company(SessionAdmissionForecast.new(current_company.id))
     }
   end
