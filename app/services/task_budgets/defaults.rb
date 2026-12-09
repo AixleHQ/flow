@@ -25,14 +25,18 @@ module TaskBudgets
     def write!(project:, workflow_id:, fields:)
       attempts = 0
       begin
-        row = project.task_budget_defaults.find_or_initialize_by(workflow_id: workflow_id)
-        row.assign_attributes(fields)
-        if row.any_limit?
-          row.save!
-        elsif row.persisted?
-          row.destroy!
+        # A savepoint: a failed insert aborts the caller's open transaction in PostgreSQL, so the
+        # retry needs the attempt rolled back to its own savepoint first.
+        project.task_budget_defaults.transaction(requires_new: true) do
+          row = project.task_budget_defaults.find_or_initialize_by(workflow_id: workflow_id)
+          row.assign_attributes(fields)
+          if row.any_limit?
+            row.save!
+          elsif row.persisted?
+            row.destroy!
+          end
+          row
         end
-        row
       rescue ActiveRecord::RecordNotUnique
         attempts += 1
         retry if attempts < MAX_ATTEMPTS
