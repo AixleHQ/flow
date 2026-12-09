@@ -71,7 +71,9 @@ that bundled undici as the `dispatcher` of Node's `fetch`. Node 26 returns such 
 status and no headers, so the MCP SDK fails `initialize` with `Streamable HTTP error: Unexpected
 content type: null` and the server shows as Disconnected. The container always exports `NO_PROXY`
 (`docker/base/logger/start-mitm.sh`), so from the Node 26 base image (#384, 2026-10-01) until this
-was found, Gemini sessions had no Flow tools.
+was found, Gemini sessions had no Flow tools. It reproduces without Gemini: in `node:26-slim`
+with `undici@7` installed, `fetch(url, { dispatcher: new Agent() })` returns the status and no
+headers; in `node:24-slim` the headers are there.
 
 The launcher unsets `NO_PROXY` for the CLI. Gemini then uses its global dispatcher, which Node 26
 still accepts, and its traffic, MCP included, goes through the container's proxy. The proxy logs
