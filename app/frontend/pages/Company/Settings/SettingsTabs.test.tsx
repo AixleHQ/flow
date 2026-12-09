@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it } from 'vitest';
 
-import { buildSharedPermissions } from 'test/factories/sharedProps';
+import { buildSharedPermissions, buildSharedSettings } from 'test/factories/sharedProps';
 import { renderAuthedPage, screen } from 'test/renderPage';
 
 import { SettingsTabs } from './SettingsTabs';
@@ -33,12 +33,13 @@ describe('Company/Settings/SettingsTabs', () => {
       </SettingsTabs>
     );
 
-    const { unmount } = renderAuthedPage(tabs, { props: { features: { agencies: true } } });
+    const agencies = buildSharedSettings({ agencies: true });
+    const { unmount } = renderAuthedPage(tabs, { props: { settings: agencies } });
     expect(screen.getByRole('tab', { name: 'Partner' })).toBeInTheDocument();
     unmount();
 
     const { unmount: unmountMember } = renderAuthedPage(tabs, {
-      props: { features: { agencies: true }, permissions: buildSharedPermissions({ isAdmin: false }) },
+      props: { settings: agencies, permissions: buildSharedPermissions({ isAdmin: false }) },
     });
     expect(screen.queryByRole('tab', { name: 'Partner' })).not.toBeInTheDocument();
     unmountMember();

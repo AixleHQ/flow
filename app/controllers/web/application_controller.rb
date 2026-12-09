@@ -45,7 +45,10 @@ class Web::ApplicationController < ApplicationController
         legal_pages: LegalDocument.published?,
         feedback_enabled: signed_in? && Feedback.enabled?,
         # Company → Workers and the waiting signals exist where we host only.
-        workers_page: Deployment.saas?
+        workers_page: Deployment.saas?,
+        # The deployment rule as well as the flag: the flag alone may be on in
+        # an installation where agencies do not exist.
+        agencies: Agencies.enabled?
       },
       # Flags declared `client: true` only, read by useFeatureFlag. Always
       # re-evaluated, so a partial reload picks up a flip. Anonymous pages get

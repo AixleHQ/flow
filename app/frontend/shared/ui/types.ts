@@ -41,6 +41,8 @@ export interface SharedSettings {
   feedbackEnabled?: boolean;
   /** Company → Workers and the waiting signals: where we host only. Optional: a page served by an older pod does not send it. */
   workersPage?: boolean;
+  /** Partner agencies: where we host, behind the `agencies` flag. Optional: a page served by an older pod does not send it. */
+  agencies?: boolean;
 }
 
 export interface SharedPermissions {

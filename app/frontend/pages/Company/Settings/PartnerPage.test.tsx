@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { router } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { buildSharedSettings } from 'test/factories/sharedProps';
 import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
 
 import PartnerPage from './PartnerPage';
@@ -54,7 +55,7 @@ const render = (props: Record<string, unknown> = {}) =>
       requests: [],
       awaitingApproval: [],
       canAnswer: true,
-      features: { agencies: true },
+      settings: buildSharedSettings({ agencies: true }),
       ...props,
     },
   });

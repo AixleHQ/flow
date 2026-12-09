@@ -9,7 +9,7 @@ import {
   companySettingsPath,
   companySettingsRunnersPath,
 } from 'shared/routes';
-import type { SharedPermissions } from 'shared/ui';
+import type { SharedPermissions, SharedSettings } from 'shared/ui';
 
 export type SettingsTab = 'general' | 'access' | 'billing' | 'runners' | 'partner';
 
@@ -35,9 +35,9 @@ export function SettingsTabs({
   companyName: string;
   children: React.ReactNode;
 }) {
-  const { permissions } = usePage<{ permissions?: SharedPermissions }>().props;
+  const { permissions, settings } = usePage<{ permissions?: SharedPermissions; settings?: SharedSettings }>().props;
   const externalRunners = useFeatureFlag('externalRunners');
-  const agencies = useFeatureFlag('agencies');
+  const agencies = settings?.agencies ?? false;
 
   return (
     <Box px="lg" py="md">

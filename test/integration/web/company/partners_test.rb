@@ -41,6 +41,18 @@ class Web::Company::PartnersTest < ActionDispatch::IntegrationTest
     assert CompanyMembership.find_by!(user: agency_admin, company: @company).active?
   end
 
+  test "the browser hears agencies are on only where we host, whatever the flag says" do
+    sign_in_as(@client_admin)
+    get company_settings_path
+    assert inertia.props.dig(:settings, :agencies)
+
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SELF_HOSTED))
+    get company_settings_path
+    assert_not inertia.props.dig(:settings, :agencies)
+    get company_settings_partner_path
+    assert_response :not_found
+  end
+
   test "a direct admin cannot remove an agency's person from the members list" do
     AgencyAttachment.start!(agency: @agency, company: @company, source: "operator")
     consultant = create(:agency_membership, :all_clients, agency: @agency).user
