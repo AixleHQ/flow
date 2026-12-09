@@ -22,15 +22,13 @@ class Billing::MarketplaceListingTest < ActiveSupport::TestCase
   test "a listing outside Express Checkout names nothing of it" do
     configure(listing_url: LISTING, express_checkout_url: "")
 
-    assert_not Billing::MarketplaceListing.express_checkout?
+    assert_equal false, Billing::MarketplaceListing.express_checkout? # rubocop:disable Minitest/RefuteFalse
     assert_nil Billing::MarketplaceListing.express_checkout_url
     assert_nil Billing::MarketplaceListing.express_account_url
     assert_equal({ subscriptions_url: Billing::MarketplaceListing::SUBSCRIPTIONS_URL, express_account_url: nil },
                  Billing::MarketplaceListing.account_links)
   end
 
-  # My Account is one address for every product, so only the checkout link is
-  # configured, and it is what says the listing is sold that way.
   test "a listing in Express Checkout names its checkout and the buyer's My Account" do
     configure(express_checkout_url: CHECKOUT)
 

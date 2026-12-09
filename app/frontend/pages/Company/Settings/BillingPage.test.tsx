@@ -417,8 +417,6 @@ describe('Company billing page', () => {
       expect(screen.queryByRole('link', { name: 'Pay via AWS Marketplace' })).not.toBeInTheDocument();
     });
 
-    // The listing's page needs an AWS account; Express Checkout is the same
-    // AWS bill for a buyer who has none.
     it('offers Express Checkout beside the listing where the listing is sold that way', () => {
       render({
         billing: { status: 'canceled', hasSubscription: false, cancelsAt: null },
@@ -645,8 +643,6 @@ describe('Company billing page', () => {
       expect(screen.getByRole('link', { name: /Manage subscription/ })).toHaveAttribute('href', AWS_SUBSCRIPTIONS_URL);
     });
 
-    // AWS does not say how a subscription was bought, and an Express Checkout
-    // buyer cannot open the console the two buttons lead to.
     it('also points at My Account where the listing is sold through Express Checkout', () => {
       render({ active: aws(), expressAccountUrl: EXPRESS_ACCOUNT_URL });
 

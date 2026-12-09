@@ -111,7 +111,6 @@ interface MarketplaceProposal {
   canDecide: boolean;
 }
 
-/** Where the buyer manages an AWS Marketplace subscription, which is never here. */
 interface MarketplaceLinks {
   subscriptionsUrl: string;
   /** My Account in AWS Marketplace Express Checkout. Null where the listing is not sold that way. */
@@ -420,10 +419,6 @@ function InvoicesButton({ href }: { href: string }) {
   );
 }
 
-/**
- * AWS does not say which subscriptions were bought through Express Checkout,
- * and such a buyer cannot open the AWS console the buttons above lead to.
- */
 function ExpressAccountNote({ href, ended = false }: { href: string; ended?: boolean }) {
   const account = (
     <Anchor href={href} target="_blank" rel="noopener noreferrer" size="sm">

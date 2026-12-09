@@ -27,8 +27,6 @@ describe('MarketplaceBanner', () => {
     expect(screen.getByRole('link', { name: 'Subscribe again' })).toHaveAttribute('href', LISTING_URL);
   });
 
-  // AWS does not say how a subscription was bought, and the listing's page
-  // needs an AWS account an Express Checkout buyer does not have.
   it('offers Express Checkout beside the listing where the listing is sold that way', () => {
     renderPage(<MarketplaceBanner />, {
       props: { marketplace: { status: 'canceled', listingUrl: LISTING_URL, expressCheckoutUrl: CHECKOUT_URL } },

@@ -71,8 +71,6 @@ class Web::MarketplaceRegistrationTest < ActionDispatch::IntegrationTest
     assert_match(/AWS Marketplace/, flash[:alert])
   end
 
-  # AWS marks no arrival as an Express Checkout one, and such a buyer has no
-  # "Set up your account" to go back to: theirs is "Set up product" in My Account.
   test "an expired link names both ways back where the listing is in Express Checkout" do
     Settings.stubs(:aws_marketplace).returns(
       Hashie::Mash.new(saas: { express_checkout_url: "https://expresscheckout.marketplace.aws.com/procurement/?productId=prod-x" })
