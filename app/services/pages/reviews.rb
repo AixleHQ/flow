@@ -45,14 +45,15 @@ module Pages
     end
 
     # @param user [User, nil] a signed-in member, or nil for a visitor with the password
-    def submit!(review:, reviewer_name:, verdict:, note:, notes:, via:, user: nil)
+    # @param page_version [Integer, String, nil] the version the reviewer had open
+    def submit!(review:, reviewer_name:, verdict:, note:, notes:, via:, user: nil, page_version: nil)
       raise Refused, "This review is closed" unless review.open?
 
       submission = review.submissions.create!(
         user: user, reviewer_name: (user&.name.presence || reviewer_name.to_s.strip).truncate(80),
         verified: user.present?, verdict: verdict.presence || "none", note: note.to_s.strip.presence,
         notes: Array(notes).map { |n| n.respond_to?(:to_unsafe_h) ? n.to_unsafe_h : n.to_h }.map(&:deep_stringify_keys),
-        via: via
+        via: via, page_version: reviewed_version(review, page_version)
       )
       activity(review, :review_submitted, user, actor_type: user ? :human : :system,
                extra: { "reviewer_name" => submission.reviewer_name, "verified" => submission.verified?,
@@ -98,6 +99,15 @@ module Pages
       activity(review, :review_completed, user, extra: { "verdict" => review.verdict.to_s, "closed_by" => review.closer_name }.compact)
       Pages::Events.review(review.page)
       review
+    end
+
+    # A page can get a new version while its review is open, so the version a reviewer
+    # had open is theirs to say. A client that does not say (an agent through MCP, a
+    # page shell from before the field) reviewed the version live when it submitted.
+    def reviewed_version(review, page_version)
+      latest = review.page.latest_version
+      version = Integer(page_version, exception: false)
+      version&.between?(1, latest) ? version : latest
     end
 
     def closes_gated?(review, submission)

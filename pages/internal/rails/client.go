@@ -132,14 +132,16 @@ type ReviewNote struct {
 	Text   string  `json:"text"`
 }
 
-// NewReview is a reviewer's submission.
+// NewReview is a reviewer's submission. PageVersion is the version the reviewer had
+// open; zero leaves it to the app (the version live when it records the submission).
 type NewReview struct {
-	ReviewID int64        `json:"review_id"`
-	Name     string       `json:"name"`
-	Verdict  string       `json:"verdict"`
-	Note     string       `json:"note"`
-	Notes    []ReviewNote `json:"notes"`
-	IP       string       `json:"ip"`
+	ReviewID    int64        `json:"review_id"`
+	Name        string       `json:"name"`
+	Verdict     string       `json:"verdict"`
+	Note        string       `json:"note"`
+	Notes       []ReviewNote `json:"notes"`
+	PageVersion int          `json:"page_version,omitempty"`
+	IP          string       `json:"ip"`
 }
 
 // AppTarget is where a page's live app answers now.

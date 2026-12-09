@@ -95,5 +95,6 @@ export const buildPageReviewSubmission = (overrides: Partial<PageReviewSubmissio
   via: 'flow',
   notes: [],
   createdAt: '2026-12-01T11:00:00Z',
+  pageVersion: 2,
   ...overrides,
 });

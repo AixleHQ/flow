@@ -403,7 +403,7 @@ func TestCanvasURLs(t *testing.T) {
 
 func TestReviews(t *testing.T) {
 	h := newHarness(t)
-	rec := h.api("POST", "/_flow/reviews", `{"review_id":9,"name":"Ann","verdict":"needs_changes","note":"close",
+	rec := h.api("POST", "/_flow/reviews", `{"review_id":9,"name":"Ann","verdict":"needs_changes","note":"close","page_version":2,
 		"notes":[{"anchor":{"selector":"#hero","flow_id":"hero","quote":"Big title","prefix":"","suffix":"","node":null},"label":"change","text":"smaller"},
 		{"anchor":null,"label":"like","text":"Chose: B"}]}`)
 	if rec.Code != http.StatusCreated {
@@ -412,15 +412,15 @@ func TestReviews(t *testing.T) {
 	b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews")
 	notes := b["notes"].([]any)
 	first := notes[0].(map[string]any)
-	if b["review_id"] != float64(9) || b["verdict"] != "needs_changes" || b["ip"] != "192.0.2.1" ||
+	if b["review_id"] != float64(9) || b["verdict"] != "needs_changes" || b["ip"] != "192.0.2.1" || b["page_version"] != float64(2) ||
 		first["anchor"].(map[string]any)["flow_id"] != "hero" || first["label"] != "change" || notes[1].(map[string]any)["anchor"] != nil {
 		t.Fatalf("the review call: %v", b)
 	}
 	h.api("POST", "/_flow/reviews", `{"review_id":9,"note":"ok"}`)
-	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews"); b["verdict"] != "none" || len(b["notes"].([]any)) != 0 {
+	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews"); b["verdict"] != "none" || len(b["notes"].([]any)) != 0 || b["page_version"] != nil {
 		t.Fatalf("defaults: %v", b)
 	}
-	for _, body := range []string{`{"review_id":9,"verdict":"maybe"}`, `{"verdict":"none"}`, `{"review_id":9,"notes":[{"label":"love","text":"x"}]}`} {
+	for _, body := range []string{`{"review_id":9,"verdict":"maybe"}`, `{"verdict":"none"}`, `{"review_id":9,"notes":[{"label":"love","text":"x"}]}`, `{"review_id":9,"page_version":-1}`} {
 		if rec := h.api("POST", "/_flow/reviews", body); rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d", body, rec.Code)
 		}

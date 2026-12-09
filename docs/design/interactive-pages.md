@@ -968,6 +968,12 @@ it. Access stays with whoever was given the page (§6.3).
 - **Where feedback goes.** Feedback is kept with the review, as files under
   `/workspace/pages/<id>/reviews/` wherever the page is an input. Visitors
   wrote it, so it is text from outside (T25).
+  - Each submission records the page version its reviewer had open (added
+    2026-12-09, found in a dev-pipeline run): an agent may publish a new version while the
+    review is open, and a verdict on version 1 says nothing about what changed in
+    version 2. The review screen, the page shell and `submit_review` send the version
+    they show; without one the submission counts for the latest. The feedback file
+    names it per reviewer (`## Dana (member): looks good — on version 1`).
   - *To an interactive session* each submitted review is delivered as it comes,
     by the same mechanism as a visitor's message (§6.5): the file, never typed,
     and one fixed prompt at the next turn end; the person is in the loop. A

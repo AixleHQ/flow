@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_134629) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_125042) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1612,6 +1612,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_134629) do
     t.datetime "delivered_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "page_version"
     t.index ["page_review_id"], name: "index_page_review_submissions_on_page_review_id"
     t.index ["user_id"], name: "index_page_review_submissions_on_user_id"
   end

@@ -454,11 +454,12 @@ var reviewTexts = map[int]string{
 
 func (s *Server) review(w http.ResponseWriter, r *http.Request, p rails.Page) {
 	var in struct {
-		ReviewID int64              `json:"review_id"`
-		Name     string             `json:"name"`
-		Verdict  string             `json:"verdict"`
-		Note     string             `json:"note"`
-		Notes    []rails.ReviewNote `json:"notes"`
+		ReviewID    int64              `json:"review_id"`
+		Name        string             `json:"name"`
+		Verdict     string             `json:"verdict"`
+		Note        string             `json:"note"`
+		Notes       []rails.ReviewNote `json:"notes"`
+		PageVersion int                `json:"page_version"`
 	}
 	if !decode(w, r, reviewBodyLimit, &in) {
 		return
@@ -466,7 +467,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, p rails.Page) {
 	if in.Verdict == "" {
 		in.Verdict = "none"
 	}
-	if in.ReviewID <= 0 || !verdicts[in.Verdict] {
+	if in.ReviewID <= 0 || in.PageVersion < 0 || !verdicts[in.Verdict] {
 		jsonError(w, http.StatusUnprocessableEntity, "The review was not accepted.")
 		return
 	}
@@ -480,7 +481,8 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request, p rails.Page) {
 		in.Notes = []rails.ReviewNote{}
 	}
 	err := s.opt.Rails.SubmitReview(r.Context(), p.PublicID, rails.NewReview{
-		ReviewID: in.ReviewID, Name: in.Name, Verdict: in.Verdict, Note: in.Note, Notes: in.Notes, IP: s.clientIP(r),
+		ReviewID: in.ReviewID, Name: in.Name, Verdict: in.Verdict, Note: in.Note, Notes: in.Notes,
+		PageVersion: in.PageVersion, IP: s.clientIP(r),
 	})
 	if err != nil {
 		s.callFailed(w, p.PublicID, "reviews", err, reviewTexts)

@@ -38,6 +38,7 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert_inertia_props do |props|
       assert props[:canClose]
       assert props[:canvasUrl].start_with?("https://#{@page.public_id}-c.pages.test/v/1/")
+      assert_equal 1, props[:canvasVersion]
       assert_equal "Check Q3", props[:review][:note]
     end
     assert_not_includes response.body, @page.password
@@ -54,13 +55,14 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
 
   test "a member's verdict closes a gated review and resolves the gate; notes keep their anchors" do
     post submit_company_project_review_path(@project, @review), params: {
-      verdict: "needs_changes", note: "Shorter please",
+      verdict: "needs_changes", note: "Shorter please", page_version: 1,
       notes: [ { label: "change", text: "Cut this", anchor: { selector: "p.intro", flowId: "intro" } } ]
     }
 
     assert_equal "Review submitted", flash[:notice]
     submission = @review.submissions.last
-    assert_equal [ "Dana Kim", true, "flow" ], [ submission.reviewer_name, submission.verified?, submission.via.to_s ]
+    assert_equal [ "Dana Kim", true, "flow", 1 ],
+                 [ submission.reviewer_name, submission.verified?, submission.via.to_s, submission.page_version ]
     assert_equal [ { "label" => "change", "text" => "Cut this", "anchor" => { "selector" => "p.intro", "flow_id" => "intro" } } ],
                  submission.notes
     assert_equal [ "completed", "changes_requested" ], [ @review.reload.state, @review.verdict ]
