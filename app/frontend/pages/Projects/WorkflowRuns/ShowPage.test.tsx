@@ -614,7 +614,7 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     const idle = buildStepRun({ id: 702, stepName: 'Lay out the one-pager', stepPosition: 2, state: 'pending' });
     renderAuthedPage(
       <ProductTourProvider
-        initialPage={{ component: 'Projects/WorkflowRuns/ShowPage', props: { features: { productTour: true } } }}
+        initialPage={{ component: 'Projects/WorkflowRuns/ShowPage', props: {} }}
         highlighter={{ show: vi.fn(), clear: vi.fn() }}
       >
         <ShowPage />

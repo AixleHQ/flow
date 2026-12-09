@@ -165,7 +165,7 @@ class Web::InvitationsControllerTest < ActionDispatch::IntegrationTest
     assert_inertia_props variant: "login", invitedEmail: invitee.email
 
     sign_in_as(invitee)
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
 
     assert membership.reload.active?
 

@@ -37,7 +37,7 @@ Nothing can run on your behalf until you connect at least one agent.
 
 ## Getting started and the product tour
 
-Where your installation has the product tour switched on, onboarding ends on a
+Onboarding ends on a
 **Getting started** page instead of the project list. Its cards connect an
 agent, open the template catalog, start AI Builder or set up Personal MCP, and
 start the **product tour**. In about five minutes it sets up a small assistant:

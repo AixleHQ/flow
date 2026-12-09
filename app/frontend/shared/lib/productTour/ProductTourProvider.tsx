@@ -117,9 +117,6 @@ function loadState(page: TourPage | null): TourState {
   return { owner, watched: stored.watched, tour: page ? arriveAt(resumed, page, pendingStepId) : resumed };
 }
 
-const tourEnabled = (page: TourPage | null) =>
-  Boolean((page?.props.features as { productTour?: boolean } | undefined)?.productTour);
-
 // Takes the pending step once its page is there, and the ids the tour needs from the page. The same
 // object when nothing changed: live pages reload their props, and each reload is a navigate event.
 function arriveAt(tour: StoredTour, page: TourPage, pendingStepId: string | null | undefined): StoredTour {
@@ -323,7 +320,6 @@ export function ProductTourProvider({
     [finish, highlighter, setTour],
   );
 
-  const enabled = tourEnabled(page);
   const memberHasAgent = hasAgent(page);
   const memberFirstProjectId = firstProjectId(page);
   const memberFeedbackEnabled = feedbackEnabled(page);
@@ -331,7 +327,7 @@ export function ProductTourProvider({
 
   useEffect(() => {
     if (!tour || !component) return;
-    if (!enabled || tour.pausedAt) {
+    if (tour.pausedAt) {
       highlighter().clear();
       return;
     }
@@ -569,7 +565,6 @@ export function ProductTourProvider({
     tour,
     owner,
     component,
-    enabled,
     memberHasAgent,
     memberFirstProjectId,
     memberFeedbackEnabled,
@@ -633,7 +628,7 @@ export function ProductTourProvider({
     return { active: tour !== null && !paused, paused, start, resume, dismiss };
   }, [tour, start, resume, dismiss]);
 
-  const currentStep = tour && !tour.pausedAt && enabled ? findStep(tour.variant, tour.stepId) : undefined;
+  const currentStep = tour && !tour.pausedAt ? findStep(tour.variant, tour.stepId) : undefined;
   const showRunIndicator =
     currentStep?.watchRun &&
     tour?.projectId &&
