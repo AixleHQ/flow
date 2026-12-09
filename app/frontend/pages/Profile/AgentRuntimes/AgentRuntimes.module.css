@@ -125,6 +125,14 @@
   padding-left: 14px;
 }
 
+/* A long press picks the card up, so it must not select text or open the iOS callout first. */
+.rowSortable {
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .rowSkipped {
   border-color: var(--app-danger-border);
 }

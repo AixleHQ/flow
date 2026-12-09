@@ -77,7 +77,7 @@ export function AgentRuntimeRow({
 
   const rowClass = [
     classes.row,
-    solo && classes.rowSolo,
+    solo ? classes.rowSolo : classes.rowSortable,
     skipped && classes.rowSkipped,
     isDragging && classes.rowLifted,
   ]
@@ -97,6 +97,7 @@ export function AgentRuntimeRow({
       ref={setNodeRef}
       className={rowClass}
       style={{ transform: CSS.Transform.toString(transform && { ...transform, x: 0 }), transition }}
+      {...listeners}
     >
       {!solo && (
         <>
@@ -105,8 +106,8 @@ export function AgentRuntimeRow({
             type="button"
             className={classes.grip}
             aria-label={`Reorder ${agent.name}`}
+            data-drag-handle
             {...attributes}
-            {...listeners}
           >
             <IconGripVertical size={15} aria-hidden />
           </button>
