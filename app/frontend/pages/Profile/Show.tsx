@@ -56,6 +56,7 @@ import { AGENT_RUNTIMES, AGENT_TYPES } from 'shared/ui/agentRuntimes';
 import { LiveTerminal } from 'shared/ui/sessions';
 
 import { AgentRuntimesList } from './AgentRuntimes/AgentRuntimesList';
+import { isRunnable, runtimeStatus } from './AgentRuntimes/runtimeStatus';
 import type { RuntimeAgent } from './AgentRuntimes/types';
 import { ProfileTabs } from './ProfileTabs';
 import classes from './Show.module.css';
@@ -941,6 +942,12 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
     ? [...credentials].sort((a, b) => pendingOrder.indexOf(a.agentType) - pendingOrder.indexOf(b.agentType))
     : credentials;
 
+  // Until the saved order comes back, the server's first runtime is still the old one; the new order's
+  // first is picked the way the server picks it: the first that can run, else the first in order.
+  const firstType = pendingOrder
+    ? (orderedCredentials.find((c) => isRunnable(runtimeStatus(c))) ?? orderedCredentials[0])?.agentType
+    : profile.defaultAgentRuntime;
+
   useEffect(() => {
     if (!orderSaved) return;
     const timer = setTimeout(() => setOrderSaved(false), 1600);
@@ -1138,7 +1145,7 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
         <AgentRuntimesList
           agents={AVAILABLE_AGENTS}
           credentials={orderedCredentials}
-          firstType={profile.defaultAgentRuntime}
+          firstType={firstType}
           saved={orderSaved}
           reordering={pendingOrder !== null}
           disconnecting={disconnecting}

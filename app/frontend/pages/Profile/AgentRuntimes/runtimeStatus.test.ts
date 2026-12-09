@@ -17,16 +17,21 @@ describe('runtimeStatus', () => {
     { connectionStatus: 'error' as const },
     { connectionStatus: 'expired' as const },
     { launchable: false },
-    { reauthRequired: true },
   ])('asks for a sign-in when %o', (overrides) => {
     expect(runtimeStatus(credential(overrides))).toBe('signin');
   });
 
-  it('reports a usage limit only when the login itself is fine', () => {
-    expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z' }))).toBe('limit');
+  it('reports a usage limit, which the server also reports as not launchable', () => {
     expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z', launchable: false }))).toBe(
+      'limit',
+    );
+    expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z', connectionStatus: 'error' }))).toBe(
       'signin',
     );
+  });
+
+  it('keeps a working login connected though the server cannot renew it by itself', () => {
+    expect(runtimeStatus(credential({ agentType: 'gemini_cli', reauthRequired: true }))).toBe('connected');
   });
 });
 
@@ -49,10 +54,14 @@ describe('statusLine', () => {
     expect(statusLine(credential(), 'connected', now)).toBe('Not used yet');
   });
 
-  it('says a skipped login lapsed, in an English date', () => {
+  it('says a skipped login lapsed, in an English date, and gives no date that has not come yet', () => {
     const lapsed = new Date(2026, 9, 21, 10, 0).toISOString();
     expect(statusLine(credential({ expiresAt: lapsed }), 'signin', now)).toBe('Skipped · sign-in expired Oct 21');
-    expect(statusLine(credential(), 'signin', now)).toBe('Skipped · sign-in expired');
+    const ahead = new Date(2026, 11, 20, 10, 0).toISOString();
+    expect(statusLine(credential({ connectionStatus: 'error', loginExpiresAt: ahead }), 'signin', now)).toBe(
+      'Skipped · sign-in no longer works',
+    );
+    expect(statusLine(credential(), 'signin', now)).toBe('Skipped · sign-in no longer works');
   });
 
   it('says when a usage limit resets and when a login runs out', () => {
@@ -66,11 +75,18 @@ describe('statusLine', () => {
 });
 
 describe('skipReason', () => {
-  it('names the vendor and keeps the raw error out', () => {
-    expect(skipReason(credential({ refreshError: 'claudeAiOauth invalid_grant' }))).toMatch(
-      /^Anthropic rejected the saved sign-in\./,
-    );
-    expect(skipReason(credential({ refreshError: 'claudeAiOauth invalid_grant' }))).not.toMatch(/invalid_grant/);
+  const now = new Date(2026, 11, 8, 15, 47);
+
+  it('names the vendor that rejected the login and keeps the raw error out', () => {
+    const rejected = credential({ connectionStatus: 'error', refreshError: 'claudeAiOauth invalid_grant' });
+    expect(skipReason(rejected, now)).toMatch(/^Anthropic rejected the saved sign-in\./);
+    expect(skipReason(rejected, now)).not.toMatch(/invalid_grant/);
+  });
+
+  it('says a lapsed login expired, and otherwise that it can no longer start a session', () => {
+    const lapsed = credential({ connectionStatus: 'expired', loginExpiresAt: new Date(2026, 9, 21).toISOString() });
+    expect(skipReason(lapsed, now)).toMatch(/^The saved sign-in has expired\./);
+    expect(skipReason(credential({ launchable: false }), now)).toMatch(/^The saved sign-in can no longer start/);
   });
 });
 

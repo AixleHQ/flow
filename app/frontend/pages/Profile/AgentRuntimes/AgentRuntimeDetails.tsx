@@ -91,7 +91,7 @@ export function AgentRuntimeDetails({
         </>
       )}
 
-      {runnable && (
+      {status !== 'signin' && (
         <Button
           variant="default"
           size="xs"
