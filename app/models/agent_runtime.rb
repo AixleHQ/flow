@@ -3,11 +3,11 @@
 # A built-in agent runtime as config/agent_runtimes.json declares it. CI builds the
 # images from the same file, so a runtime list kept anywhere else drifts from what
 # was actually published.
-AgentRuntime = Data.define(:id, :label, :image, :cli_version, :reasoning_effort) do
+AgentRuntime = Data.define(:id, :label, :product_name, :image, :cli_version, :reasoning_effort) do
   def self.all
     @all ||= JSON.parse(Rails.root.join("config/agent_runtimes.json").read).fetch("runtimes").map do |entry|
-      new(id: entry.fetch("id"), label: entry.fetch("label"), image: entry.fetch("image"), cli_version: entry.fetch("cli_version"),
-          reasoning_effort: entry["reasoning_effort"])
+      new(id: entry.fetch("id"), label: entry.fetch("label"), product_name: entry.fetch("product_name"),
+          image: entry.fetch("image"), cli_version: entry.fetch("cli_version"), reasoning_effort: entry["reasoning_effort"])
     end.freeze
   end
 
@@ -21,6 +21,11 @@ AgentRuntime = Data.define(:id, :label, :image, :cli_version, :reasoning_effort)
 
   def self.label_for(id)
     all.find { |runtime| runtime.id == id.to_s }&.label || id.to_s.humanize
+  end
+
+  # The product's own name ("OpenAI Codex" where the label is "Codex"), as the profile's runtime cards show it.
+  def self.product_name_for(id)
+    all.find { |runtime| runtime.id == id.to_s }&.product_name || label_for(id)
   end
 
   # Every effort level any runtime takes for any model, in order. The enum of the

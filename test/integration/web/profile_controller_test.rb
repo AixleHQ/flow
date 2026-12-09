@@ -131,7 +131,14 @@ class Web::ProfileControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_response :redirect
-    assert_equal "#{AgentRuntime.label_for(credential.agent_type)} disconnected", flash[:notice]
+  end
+
+  test "destroy_credential names the runtime as its card does" do
+    credential = create(:agent_credential, user: @user, company: @company, agent_type: "codex")
+
+    delete destroy_credential_profile_path, params: { agent_credential_id: credential.id }
+
+    assert_equal "OpenAI Codex disconnected", flash[:notice]
   end
 
   # The page only renders the CURRENT company's credentials, and these two actions take
