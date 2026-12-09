@@ -4,6 +4,8 @@ import 'driver.js/dist/driver.css';
 
 import classes from './productTour.module.css';
 
+export type PopoverSide = 'top' | 'right' | 'bottom' | 'left';
+
 export interface HighlightAction {
   label: string;
   onClick: () => void;
@@ -14,6 +16,8 @@ export interface Highlight {
   element?: Element;
   title: string;
   description: string;
+  /** Where the popover sits against the element; driver.js picks a side when absent. */
+  side?: PopoverSide;
   /** The highlighted element takes clicks; everything else under the mask does not. */
   interactive: boolean;
   /** The primary button (Next, Finish); none on a step the member advances by clicking. */
@@ -41,13 +45,39 @@ function button(label: string, onClick: () => void, className: string): HTMLButt
   return element;
 }
 
+const SETTLE_FALLBACK_MS = 500;
+
 // Driver.js draws one step at a time here: the step order, page changes and
 // progress belong to ProductTourProvider, so the library stays replaceable.
 export function createDriverHighlighter(): TourHighlighter {
   let instance: Driver | null = null;
+  let tracking: AbortController | null = null;
+  let fallback: ReturnType<typeof setTimeout> | undefined;
+
+  const stopTracking = () => {
+    tracking?.abort();
+    tracking = null;
+    clearTimeout(fallback);
+  };
+
+  // Driver.js measures the target again only on resize and scroll. A target that is still sliding in,
+  // such as a form in a drawer (a `transform`, which its ResizeObserver does not see), would keep its
+  // cut-out where it started, off-screen (#416). A transition that never fires its end event
+  // (interrupted, or none at all) is covered by the timer.
+  const followTarget = (current: Driver, element: Element) => {
+    tracking = new AbortController();
+    const refreshWhenSettled = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(element)) current.refresh();
+    };
+    const options = { capture: true, signal: tracking.signal };
+    document.addEventListener('transitionend', refreshWhenSettled, options);
+    document.addEventListener('animationend', refreshWhenSettled, options);
+    fallback = setTimeout(() => current.refresh(), SETTLE_FALLBACK_MS);
+  };
 
   return {
-    show({ element, title, description, interactive, primary, actions, progress, onClose }) {
+    show({ element, title, description, side, interactive, primary, actions, progress, onClose }) {
+      stopTracking();
       instance?.destroy();
       instance = driver({
         allowClose: false,
@@ -76,9 +106,11 @@ export function createDriverHighlighter(): TourHighlighter {
           );
         },
       });
-      instance.highlight({ element, popover: { title, description } });
+      instance.highlight({ element, popover: { title, description, side } });
+      if (element) followTarget(instance, element);
     },
     clear() {
+      stopTracking();
       instance?.destroy();
       instance = null;
     },

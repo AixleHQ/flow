@@ -188,6 +188,6 @@ to the template repository is in the same position.
   that every target and page a step names exists in the source.
 - The run spends the member's own tokens; a quota error makes the first experience a failure. The
   tour does not wait on success (see A17), and Hello Flow must stay small.
-- The Create task drawer is in a Mantine portal under Driver's overlay. The highlighted form stays
-  usable through the cut-out; the rest of the page is dimmed.
+- Targets inside a drawer are highlighted while it slides in; the highlighter refreshes the cut-out
+  on `transitionend`/`animationend` of any ancestor, and drawer steps pin their popover to the left.
 - Hello Flow's research needs internet access in the agent's container.

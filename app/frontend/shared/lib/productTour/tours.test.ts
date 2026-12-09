@@ -58,4 +58,13 @@ describe('product tours', () => {
     expect(walk('b', ctx())).toEqual(['b1', 'b2', 'b3', 'b4']);
     expect(walk('b', ctx({ firstProjectId: null }))).toEqual(['b1', 'b4']);
   });
+
+  it('keeps the popover of a step inside the right-hand drawer to the left of it', () => {
+    const drawerSteps = TOURS.a.filter((step) => ['create-task-form', 'task-latest-run'].includes(step.target ?? ''));
+
+    expect(drawerSteps.map((step) => [step.id, step.popoverSide])).toEqual([
+      ['a11', 'left'],
+      ['a14', 'left'],
+    ]);
+  });
 });

@@ -394,7 +394,12 @@ export function ProductTourProvider({
 
       if (element instanceof HTMLElement && step.openTarget?.(ctx)) element.click();
 
-      const base = { element: element ?? undefined, title: step.title, description: stepBody(step, ctx) };
+      const base = {
+        element: element ?? undefined,
+        title: step.title,
+        description: stepBody(step, ctx),
+        side: step.popoverSide,
+      };
       if (step.advance === 'appear') {
         show({ ...base, interactive: true });
         const appeared = await waitForSelector(step.appears ?? '', APPEAR_WAIT_MS, aborter.signal);

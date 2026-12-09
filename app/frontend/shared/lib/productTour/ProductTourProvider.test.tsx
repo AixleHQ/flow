@@ -140,6 +140,7 @@ describe('ProductTourProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'board-add-task' }));
 
     await waitFor(() => expect(lastShown()?.title).toBe('Name it after a company'));
+    expect(lastShown()?.side).toBe('left');
   });
 
   it('moves on once the card the member created is on the board, and again once it is in Researching', async () => {
