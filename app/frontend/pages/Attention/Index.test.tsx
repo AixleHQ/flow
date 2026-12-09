@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it } from 'vitest';
 
+import { buildAgencyPageProps } from 'test/factories/agencyConsole';
 import { renderAuthedPage, screen, within } from 'test/renderPage';
 
 import AttentionIndex from './Index';
@@ -77,5 +78,17 @@ describe('Attention/Index', () => {
 
     expect(screen.getByText('Nothing needs you')).toBeInTheDocument();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
+  });
+
+  it("stays in the agency console's shell when opened from it, over the agency's clients", () => {
+    const props = { ...buildAgencyPageProps({ name: 'Northwind Partners' }), items: [item()] };
+    renderAuthedPage(<AttentionIndex items={props.items} />, { props, url: '/agency/northwind/attention' });
+
+    expect(screen.getByText(/Across Northwind Partners's clients you work in/)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Agency navigation' })).getByRole('link', {
+        name: 'Needs attention',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 });

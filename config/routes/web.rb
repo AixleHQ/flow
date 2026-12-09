@@ -604,6 +604,7 @@ scope module: :web, defaults: { format: :html } do
     get "dashboard/companies/:id", to: "dashboard_companies#show", as: :dashboard_company
     get "dashboard/companies/:id/hours", to: "dashboard_companies#hours", as: :dashboard_company_hours
     get "dashboard", to: "dashboards#show", as: :dashboard
+    get "attention", to: "attention#show", as: :attention
     resources :clients, only: %i[index show] do
       post :release, on: :member
     end

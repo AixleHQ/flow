@@ -1898,6 +1898,11 @@ export function agencyDashboardPath(agency_slug: ScalarType, options?: object): 
   return "/" + "agency" + "/" + agency_slug + "/" + "dashboard" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
 }
 
+/** /agency/:agency_slug/attention(.:format) */
+export function agencyAttentionPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "attention" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
 /** /agency/:agency_slug/clients/:id/release(.:format) */
 export function releaseAgencyClientPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "agency" + "/" + agency_slug + "/" + "clients" + "/" + id + "/" + "release" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);

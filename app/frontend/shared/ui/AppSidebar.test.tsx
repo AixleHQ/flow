@@ -666,6 +666,10 @@ describe('AppSidebar', () => {
         'href',
         '/agency/northwind/templates',
       );
+      expect(within(nav).getByRole('link', { name: 'Needs attention' })).toHaveAttribute(
+        'href',
+        '/agency/northwind/attention',
+      );
       expect(within(nav).queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Northwind Partners (agency console)' })).toHaveAttribute(
         'aria-current',

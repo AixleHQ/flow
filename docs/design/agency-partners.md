@@ -443,6 +443,9 @@ Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing descriptio
 - **The console is in the app's shell** (§8.1). The agency is a round square at the top of the workspace rail, shown
   to anyone on its staff even in a single workspace, and on the console the sidebar holds its sections and **Needs
   attention** in place of a workspace's; a workspace's trial banner is not shown there. The user-menu item stays.
+  The console's **Needs attention** (`/agency/<slug>/attention`) is the §6.5 feed over the agency's clients only, so
+  its people stay in the console; `/attention` still covers every workspace. Neither lists a client's billing to the
+  agency's people (§6.4).
 - **The agency's own sessions** (§8.1) are those its people ran in a client while their row there carried the
   agency's id (a revoked row keeps it), summed per client per day of the attachment from `usage_statistics`. The
   dashboard is the admin's React island moved to

@@ -97,7 +97,8 @@ module Attention
     end
 
     def billing
-      @memberships.select(&:admin?).filter_map do |membership|
+      # An agency's people never reach a client's billing (docs/design/agency-partners.md §6.4).
+      @memberships.select { |membership| membership.admin? && !membership.delegated? }.filter_map do |membership|
         company = membership.company
         case company.billing_status
         when "payment_failed"

@@ -26,12 +26,29 @@ class Web::Agency::ConsoleTest < ActionDispatch::IntegrationTest
       agency_client_path(agency_slug: slug, id: @client.id) => "Agency/Clients/Show",
       agency_staff_index_path(agency_slug: slug) => "Agency/Staff/Index",
       agency_agents_path(agency_slug: slug) => "Agency/Agents/Show",
-      agency_templates_path(agency_slug: slug) => "Agency/Templates/Index"
+      agency_templates_path(agency_slug: slug) => "Agency/Templates/Index",
+      agency_attention_path(agency_slug: slug) => "Attention/Index"
     }.each do |path, component|
       get path
       assert_inertia_page component
     end
     assert_equal "member", inertia.props[:agency][:role]
+  end
+
+  test "the console's Needs attention covers the agency's clients and none of the person's own workspaces" do
+    own = create(:company, name: "Own shop")
+    create(:company_membership, user: @admin, company: own, role: "admin")
+    Agencies::AccessSync.for_agency(@agency)
+    [ @client, own ].each do |company|
+      project = create(:project, company: company, owner: @admin)
+      create(:workflow_run, :failed, project: project, workflow: create(:workflow, scope: project), user: @admin)
+    end
+    sign_in_as(@admin)
+
+    get agency_attention_path(agency_slug: slug)
+
+    assert_inertia_page "Attention/Index"
+    assert_equal [ "Contoso" ], inertia.props[:items].map { |item| item[:companyName] }.uniq
   end
 
   test "anyone else, or anyone while agencies are off, finds nothing there" do

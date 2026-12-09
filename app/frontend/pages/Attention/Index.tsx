@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { Badge, Group, Stack, Text } from '@mantine/core';
 import {
   IconCircleCheck,
@@ -13,6 +13,7 @@ import {
 import { formatDistanceToNowStrict } from 'date-fns';
 import type { ReactNode } from 'react';
 
+import { AgencyLayout, type AgencyShared } from 'layouts/AgencyLayout';
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import { EmptyState } from 'shared/ui';
@@ -116,14 +117,17 @@ function AttentionRow({ item }: { item: AttentionItem }) {
 
 export default function AttentionIndex({ items }: PageProps) {
   const workspaces = groupByWorkspace(items);
+  const { agency } = usePage<{ agency?: AgencyShared }>().props;
+  const Layout = agency ? AgencyLayout : AuthLayout;
+  const scope = agency ? `${agency.name}'s clients you work in` : 'every workspace you are in';
 
   return (
-    <AuthLayout>
+    <Layout>
       <Head title="Needs attention" />
       <Stack gap="md" maw={880} mx="auto" w="100%">
         <PageHeader
           title="Needs attention"
-          subtitle="Across every workspace you are in: failed runs, steps waiting for an answer, runs stopped on a provider quota, agent sign-ins that stopped working, and billing."
+          subtitle={`Across ${scope}: failed runs, steps waiting for an answer, runs stopped on a provider quota, agent sign-ins that stopped working, and billing.`}
           mb={0}
         />
 
@@ -131,7 +135,7 @@ export default function AttentionIndex({ items }: PageProps) {
           <EmptyState
             icon={<IconCircleCheck size={22} />}
             title="Nothing needs you"
-            description="No failed run, waiting step, quota stop, agent sign-in or billing issue in any of your workspaces."
+            description={`No failed run, waiting step, quota stop, agent sign-in or billing issue across ${scope}.`}
           />
         ) : (
           <>
@@ -154,6 +158,6 @@ export default function AttentionIndex({ items }: PageProps) {
           </>
         )}
       </Stack>
-    </AuthLayout>
+    </Layout>
   );
 }

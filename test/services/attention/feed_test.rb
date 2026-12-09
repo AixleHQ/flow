@@ -36,6 +36,17 @@ class Attention::FeedTest < ActiveSupport::TestCase
     assert_equal [ "Beta" ], items.map { |item| item.company.name }
   end
 
+  test "a client's billing never reaches the agency's people, even its admins there" do
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @beta)
+    consultant = create(:agency_membership, :admin, :all_clients, agency: agency, client_role: "admin").user
+    Agencies::AccessSync.for_agency(agency)
+    @beta.update!(billing_state: "blocked", billing_block_reason: "payment_failed")
+
+    assert CompanyMembership.find_by!(user: consultant, company: @beta).admin?
+    assert_empty(Attention::Feed.new(consultant).items.select { |item| item.kind == "billing_blocked" })
+  end
+
   test "an agency's login in error shows once, however many clients use it" do
     agency = create(:agency)
     [ @alpha, @beta ].each { |company| create(:agency_attachment, agency: agency, company: company) }

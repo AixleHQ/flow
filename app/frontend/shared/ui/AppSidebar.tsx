@@ -61,6 +61,7 @@ import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
   agencyAgentsPath,
+  agencyAttentionPath,
   agencyClientsPath,
   agencyConsolePath,
   agencyDashboardPath,
@@ -182,7 +183,7 @@ const buildAgencyNavGroups = (slug: string): NavGroup[] => [
   },
   {
     label: 'Across clients',
-    items: [{ label: 'Needs attention', icon: <IconAlertCircle size={18} />, path: attentionPath() }],
+    items: [{ label: 'Needs attention', icon: <IconAlertCircle size={18} />, path: agencyAttentionPath(slug) }],
   },
 ];
 

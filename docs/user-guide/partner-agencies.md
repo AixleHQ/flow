@@ -17,8 +17,9 @@ flag. The design, with the reasons behind each rule, is
 
 The console is at `/agency/<slug>`, in the same shell as a workspace: the agency's round square
 at the top of the workspace rail opens it, and so does its **<agency> console** item in the user
-menu. Inside, the sidebar lists the sections below and **Needs attention**. Someone on an agency's
-staff who belongs to no workspace yet lands there after signing in.
+menu. Inside, the sidebar lists the sections below and **Needs attention**, which there covers
+the agency's clients only. Someone on an agency's staff who belongs to no workspace yet lands
+there after signing in.
 
 | Section | What it holds |
 | --- | --- |
