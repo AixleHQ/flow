@@ -5,6 +5,8 @@ import { IconBellOff } from '@tabler/icons-react';
 import { AuthLayout } from 'layouts/AuthLayout';
 
 import {
+  profileNotificationCompanyMutePath,
+  profileNotificationCompanyMutesPath,
   profileNotificationMutePath,
   profileNotificationMutesPath,
   profileNotificationsPath,
@@ -41,10 +43,18 @@ interface ProjectOption {
   companyName: string;
 }
 
+interface CompanyOption {
+  id: number;
+  name: string;
+}
+
 interface Settings {
   categories: Category[];
   mutedProjects: ProjectOption[];
   mutableProjects: ProjectOption[];
+  mutedCompanies: CompanyOption[];
+  mutableCompanies: CompanyOption[];
+  digest: boolean;
   customized: boolean;
 }
 
@@ -115,7 +125,7 @@ function CategoryCard({ category }: { category: Category }) {
               )}
               {row.passesMute && (
                 <Text size="xs" c="var(--app-text-tertiary)">
-                  Sent from muted projects too.
+                  Sent from muted projects and workspaces too.
                 </Text>
               )}
             </Stack>
@@ -183,7 +193,90 @@ function MutedProjectsCard({ muted, mutable }: { muted: ProjectOption[]; mutable
   );
 }
 
+function MutedCompaniesCard({ muted, mutable }: { muted: CompanyOption[]; mutable: CompanyOption[] }) {
+  return (
+    <Card withBorder padding="lg">
+      <Title order={4} mb={4}>
+        Muted workspaces
+      </Title>
+      <Text size="sm" c="var(--app-text-secondary)" mb="md">
+        Nothing from a muted workspace reaches your Inbox, except a step waiting for your decision.
+      </Text>
+      <Stack gap="xs">
+        {muted.length === 0 && (
+          <Text size="sm" c="var(--app-text-tertiary)">
+            No muted workspaces.
+          </Text>
+        )}
+        {muted.map((company) => (
+          <Group key={company.id} justify="space-between">
+            <Group gap={8}>
+              <IconBellOff size={14} aria-hidden="true" />
+              <Text size="sm">{company.name}</Text>
+            </Group>
+            <Button
+              size="xs"
+              variant="subtle"
+              aria-label={`Unmute ${company.name}`}
+              onClick={() => router.delete(profileNotificationCompanyMutePath(company.id), { preserveScroll: true })}
+            >
+              Unmute
+            </Button>
+          </Group>
+        ))}
+        {mutable.length > 0 && (
+          <Select
+            mt="xs"
+            size="xs"
+            maw={320}
+            searchable
+            placeholder="Mute a workspace…"
+            aria-label="Mute a workspace"
+            value={null}
+            data={mutable.map((company) => ({ value: String(company.id), label: company.name }))}
+            onChange={(value) => {
+              if (value) {
+                router.post(profileNotificationCompanyMutesPath(), { company_id: value }, { preserveScroll: true });
+              }
+            }}
+          />
+        )}
+      </Stack>
+    </Card>
+  );
+}
+
+function DigestCard({ enabled }: { enabled: boolean }) {
+  return (
+    <Card withBorder padding="lg">
+      <Group justify="space-between" align="flex-start" wrap="nowrap" gap="lg">
+        <Stack gap={2}>
+          <Text size="sm" fw={500}>
+            Daily digest email
+          </Text>
+          <Text size="xs" c="var(--app-text-tertiary)">
+            One email a day with what reached your Inbox unread since the last one.
+          </Text>
+        </Stack>
+        <Switch
+          checked={enabled}
+          aria-label="Daily digest email"
+          onChange={(event) =>
+            router.patch(
+              profileNotificationsPath(),
+              { digest: event.currentTarget.checked },
+              { preserveScroll: true, preserveState: true },
+            )
+          }
+        />
+      </Group>
+    </Card>
+  );
+}
+
 export default function ProfileNotifications({ settings }: PageProps) {
+  const companies = settings.mutedCompanies.length + settings.mutableCompanies.length;
+
   return (
     <AuthLayout>
       <Stack gap="lg">
@@ -207,6 +300,8 @@ export default function ProfileNotifications({ settings }: PageProps) {
           <CategoryCard key={category.key} category={category} />
         ))}
         <MutedProjectsCard muted={settings.mutedProjects} mutable={settings.mutableProjects} />
+        {companies > 1 && <MutedCompaniesCard muted={settings.mutedCompanies} mutable={settings.mutableCompanies} />}
+        <DigestCard enabled={settings.digest} />
       </Stack>
     </AuthLayout>
   );

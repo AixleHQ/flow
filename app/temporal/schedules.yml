@@ -302,6 +302,19 @@ schedules:
     overlap: skip
     enabled: true
 
+  # Agency proposals and requests nobody answered in 14 days
+  # (docs/design/agency-partners.md §5.2).
+  - workflow: agency_request_expiry_workflow
+    cron: "35 * * * *"
+    overlap: skip
+    enabled: true
+
+  # The daily Inbox digest for people who turned it on (docs/design/agency-partners.md §6.5).
+  - workflow: inbox_digest_workflow
+    cron: "0 7 * * *"
+    overlap: skip
+    enabled: true
+
   - workflow: session_admission_reconciliation_workflow
     cron: "* * * * *"
     overlap: skip

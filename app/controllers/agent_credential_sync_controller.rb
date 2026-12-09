@@ -110,7 +110,8 @@ class AgentCredentialSyncController < ActionController::API
                                                                   credential_id: credential.id)
         next false if merged == current
 
-        AgentCredential.from_artifacts(credential.user_id, credential.company_id, credential.agent_type, merged)
+        AgentCredential.from_artifacts(credential.user_id, credential.company_id, credential.agent_type, merged,
+                                      owner: credential.owner_attributes)
         true
       end
     end

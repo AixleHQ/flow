@@ -1,0 +1,38 @@
+<%
+  font = "font-family:#{email_font};"
+%>
+<div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">
+  <%= @count %> unread since your last digest.&nbsp;&zwnj;&nbsp;&zwnj;
+</div>
+
+<tr>
+  <td style="background-color:#121110; border:1px solid #292726; border-radius:8px; padding:44px 44px 40px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td role="heading" aria-level="1" style="<%= font %> font-size:20px; line-height:28px; font-weight:600; color:#d1cfcd; padding-bottom:16px;">
+          Your Inbox, by workspace
+        </td>
+      </tr>
+      <% @lines_by_company.each do |company, lines| %>
+        <tr>
+          <td style="<%= font %> font-size:14px; line-height:22px; color:#d1cfcd; font-weight:600; padding:12px 0 4px;"><%= company %></td>
+        </tr>
+        <% lines.each do |line| %>
+          <tr>
+            <td style="<%= font %> font-size:14px; line-height:22px; color:#9f9d9c; padding-bottom:4px;">· <%= line[:text] %></td>
+          </tr>
+        <% end %>
+      <% end %>
+      <tr>
+        <td style="padding:24px 0 8px;">
+          <a href="<%= @url %>" style="<%= font %> display:inline-block; padding:11px 24px; background-color:#cf6b4a; border-radius:5px; font-size:14px; font-weight:600; color:#0a0908; text-decoration:none;">Open the Inbox</a>
+        </td>
+      </tr>
+      <tr>
+        <td style="<%= font %> font-size:12px; line-height:18px; color:#5d5b5a; border-top:1px solid #292726; padding-top:24px;">
+          You get this because the daily digest is on in your notification settings.
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>

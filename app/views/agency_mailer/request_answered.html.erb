@@ -1,0 +1,5 @@
+<%= render "agency_mailer/card",
+      preheader: "#{@what} was #{@outcome}.",
+      heading: "#{@what} was #{@outcome}",
+      body: safe_join([ @request.completed? ? "The workspace is now one of " : "Nothing changed for ", strong(@agency.name), "." ]),
+      url: @url, cta: "Open your clients" %>

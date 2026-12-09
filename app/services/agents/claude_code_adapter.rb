@@ -439,7 +439,8 @@ module Agents
           # has no expiresAt and would lose to the stored stale one.
           invalidated_blocks.each_key { |k| merged[k] = incoming[k] }
           if merged != fresh
-            AgentCredential.from_artifacts(credential.user_id, credential.company_id, "claude_code", merged)
+            AgentCredential.from_artifacts(credential.user_id, credential.company_id, "claude_code", merged,
+                                          owner: credential.owner_attributes)
             written = true
           end
         end

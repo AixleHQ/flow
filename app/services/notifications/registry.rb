@@ -10,6 +10,7 @@ module Notifications
       Kinds::NeedsAction::AgentLoginExpired,
       Kinds::NeedsAction::ConnectionNeedsReconnect,
       Kinds::NeedsAction::JoinRequested,
+      Kinds::Agency::RequestReceived,
       Kinds::Runs::FailedMine,
       Kinds::Runs::FailedTriggered,
       Kinds::Runs::FinishedMine,
@@ -23,7 +24,10 @@ module Notifications
       Kinds::Personal::TeamMembershipChanged,
       Kinds::Personal::SessionSuspended,
       Kinds::Personal::RoleChanged,
-      Kinds::Personal::InvitationAccepted
+      Kinds::Personal::InvitationAccepted,
+      Kinds::Agency::AttachmentChanged,
+      Kinds::Agency::AttachmentEnded,
+      Kinds::Agency::PeopleChanged
     ].freeze
 
     class UnknownKind < ArgumentError; end

@@ -446,6 +446,7 @@ module Admin
     # Administrate turns every searchable attribute into `CAST(col AS CHAR(256)) LIKE ?`,
     # so a jsonb column or a virtual attribute left searchable 500s every search.
     test "every dashboard index answers a search" do
+      enable_agencies!
       controllers = Rails.application.routes.routes.filter_map do |route|
         route.defaults[:controller] if route.defaults[:action] == "index" && route.defaults[:controller]&.start_with?("admin/")
       end.uniq

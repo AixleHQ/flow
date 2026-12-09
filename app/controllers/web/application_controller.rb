@@ -45,7 +45,8 @@ class Web::ApplicationController < ApplicationController
         legal_pages: LegalDocument.published?,
         feedback_enabled: signed_in? && Feedback.enabled?,
         # Company → Workers and the waiting signals exist where we host only.
-        workers_page: Deployment.saas?
+        workers_page: Deployment.saas?,
+        agencies: Agencies.enabled?
       },
       # Flags declared `client: true` only, read by useFeatureFlag. Always
       # re-evaluated, so a partial reload picks up a flip. Anonymous pages get
@@ -229,7 +230,7 @@ class Web::ApplicationController < ApplicationController
     return if current_user.company_memberships.exists?
     return if request.path == new_workspace_path
 
-    redirect_to new_workspace_path
+    redirect_to agency_console_only_path(current_user) || new_workspace_path
   end
 
   # An operator impersonating someone must not accept on their behalf, and is

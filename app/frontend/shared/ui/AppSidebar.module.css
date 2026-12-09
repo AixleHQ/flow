@@ -273,6 +273,12 @@
   background: var(--app-action-hover);
 }
 
+.swStatic,
+.swStatic:hover {
+  cursor: default;
+  background: none;
+}
+
 .swBtnCollapsed {
   gap: 0;
   padding: 6px 0;
@@ -923,6 +929,54 @@
 .railItemActive .railTile {
   color: var(--app-text-primary);
   border-color: var(--app-accent);
+}
+
+/* An agency's console sits above the workspaces: round, so it never reads as one of them. */
+.railTileAgency {
+  border-radius: 50%;
+}
+
+.railDivider {
+  width: 24px;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--app-border-default);
+  flex-shrink: 0;
+}
+
+.railPicker {
+  background: var(--app-bg-paper) !important;
+  border: 1px solid var(--app-border-strong) !important;
+  border-radius: 9px !important;
+  padding: 0 !important;
+  width: 280px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px);
+}
+
+.railPickerList {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 10px 10px 8px;
+  scrollbar-width: thin;
+}
+
+.railPickerGroup + .railPickerGroup {
+  margin-top: 10px;
+}
+
+.railPickerRole {
+  font-size: 11px;
+  color: var(--app-text-tertiary);
+  flex-shrink: 0;
+}
+
+.railPickerEmpty {
+  font-size: 13px;
+  color: var(--app-text-tertiary);
+  padding: 6px;
 }
 
 /* ─── AI Builder banner ──────────────────────────────────────────────────────

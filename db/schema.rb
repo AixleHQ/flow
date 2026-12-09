@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_134629) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -30,9 +30,106 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
     t.index ["user_id"], name: "index_act_as_consents_on_user_id"
   end
 
+  create_table "agencies", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.string "state", default: "active", null: false
+    t.string "contact_email"
+    t.text "notes"
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_agencies_on_created_by_id"
+    t.index ["slug"], name: "index_agencies_on_slug", unique: true
+  end
+
+  create_table "agency_attachments", force: :cascade do |t|
+    t.bigint "agency_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at"
+    t.string "source", null: false
+    t.string "ended_reason"
+    t.bigint "approved_by_id"
+    t.bigint "ended_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agency_id"], name: "index_agency_attachments_on_agency_id"
+    t.index ["approved_by_id"], name: "index_agency_attachments_on_approved_by_id"
+    t.index ["company_id"], name: "index_agency_attachments_on_company_id"
+    t.index ["company_id"], name: "index_agency_attachments_one_live_per_company", unique: true, where: "(ends_at IS NULL)"
+    t.index ["ended_by_id"], name: "index_agency_attachments_on_ended_by_id"
+    t.check_constraint "ends_at IS NULL OR ends_at >= starts_at", name: "agency_attachments_ends_after_start"
+  end
+
+  create_table "agency_client_assignments", force: :cascade do |t|
+    t.bigint "agency_membership_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agency_membership_id", "company_id"], name: "index_agency_client_assignments_unique", unique: true
+    t.index ["agency_membership_id"], name: "index_agency_client_assignments_on_agency_membership_id"
+    t.index ["company_id"], name: "index_agency_client_assignments_on_company_id"
+  end
+
+  create_table "agency_client_requests", force: :cascade do |t|
+    t.bigint "agency_id", null: false
+    t.string "kind", null: false
+    t.string "state", default: "pending", null: false
+    t.string "email", null: false
+    t.string "workspace_name"
+    t.bigint "company_id"
+    t.bigint "requested_by_id"
+    t.bigint "answered_by_id"
+    t.datetime "answered_at"
+    t.bigint "approved_by_id"
+    t.datetime "approved_at"
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agency_id", "state"], name: "index_agency_client_requests_on_agency_id_and_state"
+    t.index ["agency_id"], name: "index_agency_client_requests_on_agency_id"
+    t.index ["answered_by_id"], name: "index_agency_client_requests_on_answered_by_id"
+    t.index ["approved_by_id"], name: "index_agency_client_requests_on_approved_by_id"
+    t.index ["company_id", "state"], name: "index_agency_client_requests_on_company_id_and_state"
+    t.index ["company_id"], name: "index_agency_client_requests_on_company_id"
+    t.index ["requested_by_id"], name: "index_agency_client_requests_on_requested_by_id"
+    t.check_constraint "kind::text <> 'proposal'::text OR workspace_name IS NOT NULL", name: "agency_client_requests_proposal_names_workspace"
+  end
+
+  create_table "agency_memberships", force: :cascade do |t|
+    t.bigint "agency_id", null: false
+    t.bigint "user_id", null: false
+    t.string "role", default: "member", null: false
+    t.string "client_role", default: "employee", null: false
+    t.boolean "all_clients", default: false, null: false
+    t.string "state", default: "invited", null: false
+    t.string "runtime_order", default: [], null: false, array: true
+    t.string "position"
+    t.string "preferred_agent_language", default: "en", null: false
+    t.bigint "invited_by_id"
+    t.datetime "invited_at"
+    t.datetime "accepted_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agency_id", "user_id"], name: "index_agency_memberships_on_agency_id_and_user_id", unique: true
+    t.index ["agency_id"], name: "index_agency_memberships_on_agency_id"
+    t.index ["invited_by_id"], name: "index_agency_memberships_on_invited_by_id"
+    t.index ["user_id"], name: "index_agency_memberships_on_user_id"
+  end
+
+  create_table "agency_own_workspaces", force: :cascade do |t|
+    t.bigint "agency_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agency_id"], name: "index_agency_own_workspaces_on_agency_id"
+    t.index ["company_id"], name: "index_agency_own_workspaces_on_company_id", unique: true
+  end
+
   create_table "agent_credentials", force: :cascade do |t|
     t.string "agent_type", null: false
-    t.bigint "company_id", null: false
+    t.bigint "company_id"
     t.datetime "created_at", null: false
     t.text "encrypted_config_data", null: false
     t.datetime "expires_at"
@@ -46,11 +143,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.datetime "quota_exhausted_until"
+    t.bigint "agency_id"
+    t.index ["agency_id"], name: "index_agent_credentials_on_agency_id"
     t.index ["agent_type"], name: "index_agent_credentials_on_agent_type"
     t.index ["company_id"], name: "index_agent_credentials_on_company_id"
     t.index ["status", "expires_at"], name: "index_agent_credentials_on_status_and_expires_at"
+    t.index ["user_id", "agency_id", "agent_type"], name: "index_agent_credentials_on_user_agency_agent", unique: true, where: "(agency_id IS NOT NULL)"
     t.index ["user_id", "company_id", "agent_type"], name: "index_agent_credentials_on_user_company_agent", unique: true
     t.index ["user_id"], name: "index_agent_credentials_on_user_id"
+    t.check_constraint "num_nonnulls(company_id, agency_id) = 1", name: "agent_credentials_one_owner"
   end
 
   create_table "agents", force: :cascade do |t|
@@ -534,6 +635,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
     t.datetime "synced_at", null: false
     t.datetime "updated_at", null: false
     t.integer "version", null: false
+    t.bigint "agency_id"
+    t.index ["agency_id"], name: "index_catalog_templates_on_agency_id"
     t.index ["kind"], name: "index_catalog_templates_on_kind"
     t.index ["namespace", "slug"], name: "index_catalog_templates_on_namespace_and_slug", unique: true
   end
@@ -772,6 +875,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.string "runtime_order", default: [], null: false, array: true
+    t.bigint "agency_id"
+    t.datetime "pinned_at"
+    t.datetime "last_opened_at"
+    t.index ["agency_id"], name: "index_company_memberships_on_agency_id"
     t.index ["company_id"], name: "index_company_memberships_on_company_id"
     t.index ["invited_by_id"], name: "index_company_memberships_on_invited_by_id"
     t.index ["onboarding_state"], name: "index_company_memberships_on_onboarding_state"
@@ -1332,6 +1439,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
   end
 
   add_check_constraint "mcp_servers", "project_id IS NULL AND company_id IS NULL OR scope_type IS NULL AND scope_id IS NULL AND project_id IS NULL AND company_id IS NULL OR scope_type::text = 'Project'::text AND project_id = scope_id AND company_id IS NOT NULL", name: "mcp_servers_tenant_columns", validate: false
+
+  create_table "notification_company_mutes", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id"], name: "index_notification_company_mutes_on_company_id"
+    t.index ["user_id", "company_id"], name: "index_notification_company_mutes_on_user_id_and_company_id", unique: true
+    t.index ["user_id"], name: "index_notification_company_mutes_on_user_id"
+  end
 
   create_table "notification_preferences", force: :cascade do |t|
     t.bigint "user_id", null: false
@@ -2791,6 +2908,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
     t.datetime "password_changed_at"
     t.boolean "exclude_from_teams", default: false, null: false
     t.boolean "dashboard_viewer", default: false, null: false
+    t.boolean "inbox_digest", default: false, null: false
+    t.datetime "inbox_digest_sent_at"
     t.index ["deleted_at"], name: "index_users_on_deleted_at", where: "(deleted_at IS NOT NULL)"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["mcp_token_digest"], name: "index_users_on_mcp_token_digest", unique: true
@@ -2999,6 +3118,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
   add_foreign_key "act_as_consents", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_act_as_consents_project_company", on_delete: :cascade
   add_foreign_key "act_as_consents", "projects", on_delete: :cascade
   add_foreign_key "act_as_consents", "users", on_delete: :cascade
+  add_foreign_key "agencies", "users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "agency_attachments", "agencies", on_delete: :cascade
+  add_foreign_key "agency_attachments", "companies", on_delete: :cascade
+  add_foreign_key "agency_attachments", "users", column: "approved_by_id", on_delete: :nullify
+  add_foreign_key "agency_attachments", "users", column: "ended_by_id", on_delete: :nullify
+  add_foreign_key "agency_client_assignments", "agency_memberships", on_delete: :cascade
+  add_foreign_key "agency_client_assignments", "companies", on_delete: :cascade
+  add_foreign_key "agency_client_requests", "agencies", on_delete: :cascade
+  add_foreign_key "agency_client_requests", "companies", on_delete: :cascade
+  add_foreign_key "agency_client_requests", "users", column: "answered_by_id", on_delete: :nullify
+  add_foreign_key "agency_client_requests", "users", column: "approved_by_id", on_delete: :nullify
+  add_foreign_key "agency_client_requests", "users", column: "requested_by_id", on_delete: :nullify
+  add_foreign_key "agency_memberships", "agencies", on_delete: :cascade
+  add_foreign_key "agency_memberships", "users", column: "invited_by_id", on_delete: :nullify
+  add_foreign_key "agency_memberships", "users", on_delete: :cascade
+  add_foreign_key "agency_own_workspaces", "agencies", on_delete: :cascade
+  add_foreign_key "agency_own_workspaces", "companies", on_delete: :cascade
+  add_foreign_key "agent_credentials", "agencies", on_delete: :cascade
   add_foreign_key "agent_credentials", "companies"
   add_foreign_key "agent_credentials", "users"
   add_foreign_key "agents", "companies", on_delete: :cascade, validate: false
@@ -3051,6 +3188,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
   add_foreign_key "board_view_presets", "boards", on_delete: :cascade
   add_foreign_key "board_view_presets", "users"
   add_foreign_key "boards", "projects", on_delete: :cascade
+  add_foreign_key "catalog_templates", "agencies", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "chat_conversations", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "companies", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "projects", on_delete: :cascade
@@ -3081,6 +3219,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
   add_foreign_key "company_billing_state_changes", "companies", on_delete: :cascade
   add_foreign_key "company_capacity_changes", "companies", on_delete: :cascade
   add_foreign_key "company_capacity_usages", "companies", on_delete: :cascade
+  add_foreign_key "company_memberships", "agencies"
   add_foreign_key "company_memberships", "companies"
   add_foreign_key "company_memberships", "users"
   add_foreign_key "company_memberships", "users", column: "invited_by_id", on_delete: :nullify
@@ -3147,6 +3286,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_062423) do
   add_foreign_key "mcp_servers", "companies", on_delete: :cascade, validate: false
   add_foreign_key "mcp_servers", "projects", column: ["project_id", "company_id"], primary_key: ["id", "company_id"], name: "fk_mcp_servers_project_company", on_delete: :cascade, validate: false
   add_foreign_key "mcp_servers", "projects", on_delete: :cascade, validate: false
+  add_foreign_key "notification_company_mutes", "companies", on_delete: :cascade
+  add_foreign_key "notification_company_mutes", "users", on_delete: :cascade
   add_foreign_key "notification_preferences", "users", on_delete: :cascade
   add_foreign_key "notification_project_mutes", "projects", on_delete: :cascade
   add_foreign_key "notification_project_mutes", "users", on_delete: :cascade

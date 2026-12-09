@@ -19,6 +19,9 @@ module Notifications
         end,
         muted_projects: muted_projects(user),
         mutable_projects: mutable_projects(user),
+        muted_companies: muted_companies(user),
+        mutable_companies: mutable_companies(user),
+        digest: user.inbox_digest,
         customized: overrides.any?
       }
     end
@@ -70,6 +73,22 @@ module Notifications
         end
       }
     end
+
+    def muted_companies(user)
+      muted = NotificationCompanyMute.where(user_id: user.id).pluck(:company_id)
+      companies_of(user).select { |company| muted.include?(company.id) }.map { |company| company_option(company) }
+    end
+
+    def mutable_companies(user)
+      muted = NotificationCompanyMute.where(user_id: user.id).pluck(:company_id)
+      companies_of(user).reject { |company| muted.include?(company.id) }.map { |company| company_option(company) }
+    end
+
+    def companies_of(user)
+      Company.where(id: user.company_memberships.active.select(:company_id)).order(:name).to_a
+    end
+
+    def company_option(company) = { id: company.id, name: company.name }
 
     def muted_projects(user)
       NotificationProjectMute.where(user_id: user.id, project_id: Project.for_user(user).select(:id))

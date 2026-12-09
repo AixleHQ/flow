@@ -47,7 +47,26 @@ module ProjectResources
       created(MCPServer.new(attributes.to_h.symbolize_keys.slice(*MCP_SERVER_ATTRIBUTES).merge(scope: @project)))
     end
 
+    # Rewriting a row in place, as one new version of it: a template update.
+    def update_agent!(agent, attributes) = updated(agent, attributes, AGENT_ATTRIBUTES)
+    def update_skill!(skill, attributes) = updated(skill, attributes, SKILL_ATTRIBUTES)
+    def update_mcp_server!(server, attributes) = updated(server, attributes, MCP_SERVER_ATTRIBUTES)
+
+    def update_tool!(tool, attributes, files: [])
+      Versions.save!(tool, actor: @actor) do
+        tool.update!(attributes.to_h.symbolize_keys.slice(*TOOL_ATTRIBUTES))
+        tool.tool_files.destroy_all
+        files.each { |file| tool.tool_files.create!(file.to_h.symbolize_keys.slice(:path, :content)) }
+      end
+      tool
+    end
+
     private
+
+    def updated(record, attributes, allowed)
+      Versions.save!(record, actor: @actor) { record.update!(attributes.to_h.symbolize_keys.slice(*allowed)) }
+      record
+    end
 
     def created(record)
       Versions.save!(record, actor: @actor) { record.save! }

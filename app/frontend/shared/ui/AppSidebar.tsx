@@ -2,10 +2,13 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { Drawer, Menu, Popover, ScrollArea, Tooltip, UnstyledButton } from '@mantine/core';
 import { useDisclosure, useMediaQuery } from '@mantine/hooks';
 import {
+  IconAlertCircle,
   IconAlertTriangle,
   IconBolt,
   IconBook,
   IconBrowser,
+  IconBuildingCommunity,
+  IconBuildingStore,
   IconChartBar,
   IconCheck,
   IconCheckbox,
@@ -23,10 +26,13 @@ import {
   IconLogout,
   IconMenu2,
   IconMessage,
+  IconPin,
+  IconPinFilled,
   IconPlug,
   IconPlugConnected,
   IconRobot,
   IconRoute,
+  IconSearch,
   IconServer,
   IconSettings,
   IconTemplate,
@@ -54,6 +60,13 @@ import { inboxCountLabel, useInboxCount } from 'shared/lib/hooks/useInbox';
 import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
+  agencyAttentionPath,
+  agencyClientsPath,
+  agencyConsolePath,
+  agencyDashboardPath,
+  agencyStaffIndexPath,
+  agencyTemplatesPath,
+  attentionPath,
   companyAnalyticsPath,
   companyAssetsPath,
   companyMembersPath,
@@ -89,13 +102,14 @@ import {
   dashboardPath,
   docsPath,
   notificationsPath,
+  pinCompanyMembershipPath,
   profilePath,
   templatesPath,
 } from 'shared/routes';
 
 import classes from './AppSidebar.module.css';
 import { ColorSchemeToggle } from './ColorSchemeToggle';
-import type { SharedPermissions, SharedProject, SharedProps } from './types';
+import type { SharedPermissions, SharedProject, SharedProps, SidebarAgency } from './types';
 
 const SIDEBAR_WIDTH = 220;
 const SIDEBAR_COLLAPSED_WIDTH = 60;
@@ -139,12 +153,37 @@ interface NavItem {
   external?: boolean;
   /** A count shown after the label, when above zero. */
   count?: number;
+  /** Other paths that open this same page. */
+  alsoActiveOn?: string[];
 }
 
 interface NavGroup {
   label?: string;
   items: NavItem[];
 }
+
+// ─── Agency console nav (docs/design/agency-partners.md §8.1) ────────────────
+
+const buildAgencyNavGroups = (slug: string): NavGroup[] => [
+  {
+    label: 'Agency',
+    items: [
+      {
+        label: 'Dashboard',
+        icon: <IconChartBar size={18} />,
+        path: agencyDashboardPath(slug),
+        alsoActiveOn: [agencyConsolePath(slug)],
+      },
+      { label: 'Clients', icon: <IconBuildingStore size={18} />, path: agencyClientsPath(slug) },
+      { label: 'Staff', icon: <IconUsers size={18} />, path: agencyStaffIndexPath(slug) },
+      { label: 'Templates', icon: <IconTemplate size={18} />, path: agencyTemplatesPath(slug) },
+    ],
+  },
+  {
+    label: 'Across clients',
+    items: [{ label: 'Needs attention', icon: <IconAlertCircle size={18} />, path: agencyAttentionPath(slug) }],
+  },
+];
 
 // ─── Project-level nav ────────────────────────────────────────────────────────
 
@@ -258,19 +297,252 @@ const buildCompanyNavGroups = ({ workersPage }: { workersPage: boolean }): NavGr
 // at all. Each company is one square linking to its projects; the current one is
 // marked. The link names the company, so Cmd/Ctrl+click opens it in a new tab and
 // leaves this one in the company it is on.
+//
+// Past a handful of squares the rail keeps the pinned, then the recent, then the
+// person's own workspaces. Past a handful, or once an agency gives the person its
+// clients, a searchable picker lists every workspace: pinned and recent first, the
+// agency's clients grouped under the agency (docs/design/agency-partners.md §6.5).
 
-function CompanyRail({
+const RAIL_TILE_LIMIT = 6;
+const RECENT_LIMIT = 5;
+
+type CurrentUserAgency = CurrentUser['agencies'][number];
+
+interface WorkspaceGroup {
+  key: string;
+  label: string;
+  memberships: Membership[];
+}
+
+const byCompanyName = (a: Membership, b: Membership) =>
+  a.company.name.localeCompare(b.company.name, undefined, { sensitivity: 'base' });
+
+const isPinned = (membership: Membership) => membership.pinnedAt != null;
+
+const openedAt = (membership: Membership) => (membership.lastOpenedAt ? Date.parse(membership.lastOpenedAt) : 0);
+
+const agencyName = (agencies: CurrentUserAgency[], id: number) =>
+  agencies.find((agency) => agency.id === id)?.name ?? 'Partner agency';
+
+function pinnedWorkspaces(memberships: Membership[]): Membership[] {
+  return memberships.filter(isPinned).sort(byCompanyName);
+}
+
+function recentWorkspaces(memberships: Membership[]): Membership[] {
+  return memberships
+    .filter((membership) => !isPinned(membership) && membership.lastOpenedAt != null)
+    .sort((a, b) => openedAt(b) - openedAt(a))
+    .slice(0, RECENT_LIMIT);
+}
+
+function groupWorkspaces(memberships: Membership[], agencies: CurrentUserAgency[]): WorkspaceGroup[] {
+  const own = memberships.filter((membership) => membership.agencyId == null);
+  const byAgency = new Map<number, Membership[]>();
+  memberships.forEach((membership) => {
+    if (membership.agencyId == null) return;
+    byAgency.set(membership.agencyId, [...(byAgency.get(membership.agencyId) ?? []), membership]);
+  });
+  const agencyGroups = [...byAgency.entries()]
+    .map(([id, rows]) => ({ key: `agency-${id}`, label: agencyName(agencies, id), memberships: rows }))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+
+  return [...(own.length > 0 ? [{ key: 'own', label: 'Your workspaces', memberships: own }] : []), ...agencyGroups];
+}
+
+function pickerGroups(memberships: Membership[], agencies: CurrentUserAgency[]): WorkspaceGroup[] {
+  const pinned = pinnedWorkspaces(memberships);
+  const recent = recentWorkspaces(memberships);
+  const rest = memberships.filter((membership) => !isPinned(membership) && !recent.includes(membership));
+
+  return [
+    ...(pinned.length > 0 ? [{ key: 'pinned', label: 'Pinned', memberships: pinned }] : []),
+    ...(recent.length > 0 ? [{ key: 'recent', label: 'Recent', memberships: recent }] : []),
+    ...groupWorkspaces(rest, agencies).map((group) => ({
+      ...group,
+      memberships: [...group.memberships].sort(byCompanyName),
+    })),
+  ];
+}
+
+function railTiles(memberships: Membership[], agencies: CurrentUserAgency[], currentCompanyId: number | null) {
+  const own = memberships.filter((membership) => membership.agencyId == null);
+  const tiles =
+    memberships.length > RAIL_TILE_LIMIT
+      ? [...new Set([...pinnedWorkspaces(memberships), ...recentWorkspaces(memberships), ...own])].slice(
+          0,
+          RAIL_TILE_LIMIT,
+        )
+      : groupWorkspaces(memberships, agencies).flatMap((group) => group.memberships);
+  const current = memberships.find((membership) => membership.company.id === currentCompanyId);
+  return current && !tiles.includes(current) ? [...tiles, current] : tiles;
+}
+
+const roleLabel = (membership: Membership) => MEMBERSHIP_ROLE_LABELS[membership.role] ?? membership.role;
+
+function WorkspacePicker({
   memberships,
+  agencies,
   currentCompanyId,
 }: {
   memberships: Membership[];
+  agencies: CurrentUserAgency[];
   currentCompanyId: number | null;
 }) {
+  const [opened, setOpened] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const groups = pickerGroups(memberships, agencies);
+  const query = search.trim().toLocaleLowerCase();
+  const matches = (membership: Membership) =>
+    membership.company.name.toLocaleLowerCase().includes(query) ||
+    (membership.agencyId != null && agencyName(agencies, membership.agencyId).toLocaleLowerCase().includes(query));
+  const visibleGroups = query
+    ? groups
+        .map((group) => ({ ...group, memberships: group.memberships.filter(matches) }))
+        .filter((group) => group.memberships.length > 0)
+    : groups;
+
+  const handleClick = (event: React.MouseEvent) => {
+    if (isModifiedClick(event)) return;
+    setOpened(false);
+  };
+
+  const togglePin = (membership: Membership) => {
+    router.patch(
+      pinCompanyMembershipPath(membership.id),
+      { pinned: !isPinned(membership) },
+      { preserveScroll: true, preserveState: true },
+    );
+  };
+
+  return (
+    <Popover
+      opened={opened}
+      onChange={setOpened}
+      onClose={() => setSearch('')}
+      position="right-start"
+      offset={10}
+      shadow="md"
+      trapFocus
+    >
+      <Popover.Target>
+        <Tooltip label="All workspaces" position="right" withArrow disabled={opened}>
+          <UnstyledButton
+            className={classes.railItem}
+            aria-label="Find a workspace"
+            aria-expanded={opened}
+            onClick={() => setOpened((value) => !value)}
+          >
+            <span className={classes.railTile}>
+              <IconSearch size={15} />
+            </span>
+          </UnstyledButton>
+        </Tooltip>
+      </Popover.Target>
+      <Popover.Dropdown className={classes.railPicker}>
+        <div className={classes.swSearch}>
+          <input
+            className={classes.swSearchInput}
+            type="text"
+            placeholder="Search workspaces…"
+            aria-label="Search workspaces"
+            value={search}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+            data-autofocus
+          />
+        </div>
+        <div className={classes.railPickerList}>
+          {visibleGroups.length === 0 && <div className={classes.railPickerEmpty}>No workspace matches</div>}
+          {visibleGroups.map((group) => (
+            <div key={group.key} role="group" aria-label={group.label} className={classes.railPickerGroup}>
+              <span className={classes.dpLabel}>{group.label}</span>
+              {group.memberships.map((membership) => {
+                const isCurrent = membership.company.id === currentCompanyId;
+                const pinned = isPinned(membership);
+                const pinLabel = `${pinned ? 'Unpin' : 'Pin'} ${membership.company.name}`;
+                return (
+                  <div
+                    key={membership.id}
+                    className={`${classes.dpProjectRow} ${isCurrent ? classes.dpItemActive : ''}`}
+                  >
+                    <Link
+                      href={companyProjectsPath({ company_slug: membership.company.slug })}
+                      aria-label={`${membership.company.name} (${roleLabel(membership)})`}
+                      aria-current={isCurrent ? 'true' : undefined}
+                      className={classes.dpItemLink}
+                      onClick={handleClick}
+                    >
+                      <div className={classes.dpIco}>
+                        <span className={classes.dpIcoLetter}>{getInitials(membership.company.name)}</span>
+                      </div>
+                      <span className={classes.dpName}>{membership.company.name}</span>
+                      <span className={classes.railPickerRole}>{roleLabel(membership)}</span>
+                      {isCurrent && <IconCheck size={12} className={classes.dpCheck} />}
+                    </Link>
+                    <button
+                      type="button"
+                      className={`${classes.dpStar} ${pinned ? classes.dpStarOn : ''}`}
+                      aria-label={pinLabel}
+                      aria-pressed={pinned}
+                      title={pinLabel}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        togglePin(membership);
+                      }}
+                    >
+                      {pinned ? <IconPinFilled size={13} /> : <IconPin size={13} />}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
+function CompanyRail({
+  memberships,
+  agencies,
+  currentCompanyId,
+  currentAgencySlug,
+}: {
+  memberships: Membership[];
+  agencies: CurrentUserAgency[];
+  currentCompanyId: number | null;
+  currentAgencySlug: string | null;
+}) {
+  const tiles = railTiles(memberships, agencies, currentCompanyId);
+  const withPicker =
+    memberships.length > RAIL_TILE_LIMIT || memberships.some((membership) => membership.agencyId != null);
+
   return (
     <div className={classes.rail} role="navigation" aria-label="Switch company">
-      {memberships.map((membership) => {
+      {agencies.map((agency) => {
+        const isCurrent = agency.slug === currentAgencySlug;
+        return (
+          <Tooltip key={`agency-${agency.id}`} label={`${agency.name} — agency console`} position="right" withArrow>
+            <UnstyledButton
+              component={Link}
+              href={agencyDashboardPath(agency.slug)}
+              className={`${classes.railItem} ${isCurrent ? classes.railItemActive : ''}`}
+              aria-label={`${agency.name} (agency console)`}
+              aria-current={isCurrent ? 'true' : undefined}
+            >
+              <span className={`${classes.railTile} ${classes.railTileAgency}`}>
+                <IconBuildingCommunity size={16} />
+              </span>
+            </UnstyledButton>
+          </Tooltip>
+        );
+      })}
+      {agencies.length > 0 && tiles.length > 0 && <span className={classes.railDivider} aria-hidden="true" />}
+      {tiles.map((membership) => {
         const isCurrent = membership.company.id === currentCompanyId;
-        const role = MEMBERSHIP_ROLE_LABELS[membership.role] ?? membership.role;
+        const role = roleLabel(membership);
 
         return (
           <Tooltip key={membership.id} label={`${membership.company.name} — ${role}`} position="right" withArrow>
@@ -286,6 +558,9 @@ function CompanyRail({
           </Tooltip>
         );
       })}
+      {withPicker && (
+        <WorkspacePicker memberships={memberships} agencies={agencies} currentCompanyId={currentCompanyId} />
+      )}
     </div>
   );
 }
@@ -424,7 +699,10 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
             {!groupCollapsed &&
               visibleItems.map((item, itemIdx) => {
                 const isActive =
-                  !item.external && (currentPath === item.path || currentPath.startsWith(item.path + '/'));
+                  !item.external &&
+                  (currentPath === item.path ||
+                    currentPath.startsWith(item.path + '/') ||
+                    (item.alsoActiveOn?.includes(currentPath) ?? false));
                 const isOverview = groupIdx === 0 && itemIdx === 0 && !group.label;
                 const LinkEl = item.external ? 'a' : Link;
                 const newTabProps = item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
@@ -763,6 +1041,8 @@ function productTourBlocker(tour: NonNullable<CurrentUser['productTour']>, conne
 
 interface SidebarUserFooterProps {
   userName: string;
+  /** The agencies whose console the person may open. */
+  agencies: CurrentUserAgency[];
   collapsed: boolean;
   feedbackEnabled: boolean;
   dashboardViewer: boolean;
@@ -772,6 +1052,7 @@ interface SidebarUserFooterProps {
 
 function SidebarUserFooter({
   userName,
+  agencies,
   collapsed,
   feedbackEnabled,
   dashboardViewer,
@@ -800,6 +1081,21 @@ function SidebarUserFooter({
           <Menu.Item component={Link} href="/profile" leftSection={<IconUser size={16} />}>
             My Profile
           </Menu.Item>
+          {agencies.map((agency) => (
+            <Menu.Item
+              key={agency.id}
+              component={Link}
+              href={agencyConsolePath(agency.slug)}
+              leftSection={<IconBuildingCommunity size={16} />}
+            >
+              {agency.name} console
+            </Menu.Item>
+          ))}
+          {agencies.length > 0 && (
+            <Menu.Item component={Link} href={attentionPath()} leftSection={<IconAlertCircle size={16} />}>
+              Needs attention
+            </Menu.Item>
+          )}
           {dashboardViewer && (
             // A full page load: /dashboard is not an Inertia page.
             <Menu.Item component="a" href={dashboardPath()} leftSection={<IconChartBar size={16} />}>
@@ -834,18 +1130,41 @@ function SidebarUserFooter({
 
 // ─── AppSidebar ───────────────────────────────────────────────────────────────
 
+type SidebarContext = 'project' | 'company' | 'agency';
+
 interface AppSidebarProps {
   projectId?: string | null;
   currentTab?: string;
-  context?: 'project' | 'company';
+  context?: SidebarContext;
+  /** Set on the agency console: the sidebar shows the agency's sections instead of a workspace's. */
+  agency?: SidebarAgency | null;
   projects?: SharedProject[];
   currentProjectId?: string | null;
   permissions?: SharedPermissions;
 }
 
+function SidebarAgencyHeader({ agency, collapsed }: { agency: SidebarAgency; collapsed: boolean }) {
+  return (
+    <div className={`${classes.swArea} ${collapsed ? classes.swAreaCollapsed : ''}`}>
+      <div className={`${classes.swBtn} ${classes.swStatic} ${collapsed ? classes.swBtnCollapsed : ''}`}>
+        <div className={`${classes.swIco} ${classes.swIcoCompany} ${collapsed ? classes.swIcoCollapsed : ''}`}>
+          <IconBuildingCommunity size={14} style={{ color: 'var(--app-text-secondary)' }} />
+        </div>
+        <div className={`${classes.swText} ${collapsed ? classes.swTextCollapsed : ''}`}>
+          <div className={classes.swName}>{agency.name}</div>
+          <div className={classes.swSub}>
+            {agency.state === 'suspended' ? 'Agency console · suspended' : 'Agency console'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SidebarContent({
   projectId,
   context,
+  agency,
   projects,
   currentProjectId,
   permissions,
@@ -855,7 +1174,8 @@ function SidebarContent({
   onNavigate,
 }: {
   projectId?: string | null;
-  context: 'project' | 'company';
+  context: SidebarContext;
+  agency?: SidebarAgency | null;
   projects: SharedProject[];
   currentProjectId: string | null;
   permissions?: SharedPermissions;
@@ -869,8 +1189,10 @@ function SidebarContent({
   const companyName = currentUser?.currentCompany?.name ?? '';
 
   const externalRunners = useFeatureFlag('externalRunners');
-  const navGroups =
-    context === 'project' && projectId
+  const inAgency = context === 'agency' && agency != null;
+  const navGroups = inAgency
+    ? buildAgencyNavGroups(agency.slug)
+    : context === 'project' && projectId
       ? buildProjectNavGroups(projectId, {
           externalRunners,
           pages: projectPages ?? { available: false, openReviews: 0 },
@@ -914,15 +1236,19 @@ function SidebarContent({
 
   return (
     <>
-      <SidebarWorkspaceSwitcher
-        collapsed={collapsed}
-        projects={projects}
-        currentProjectId={currentProjectId}
-        companyName={companyName}
-        context={context}
-        canCreateProject={permissions?.canWrite ?? true}
-        onExpand={onExpand}
-      />
+      {inAgency ? (
+        <SidebarAgencyHeader agency={agency} collapsed={collapsed} />
+      ) : (
+        <SidebarWorkspaceSwitcher
+          collapsed={collapsed}
+          projects={projects}
+          currentProjectId={currentProjectId}
+          companyName={companyName}
+          context={context === 'project' ? 'project' : 'company'}
+          canCreateProject={permissions?.canWrite ?? true}
+          onExpand={onExpand}
+        />
+      )}
 
       <SidebarInbox collapsed={collapsed} onNavigate={onNavigate} />
 
@@ -937,13 +1263,15 @@ function SidebarContent({
         />
       </ScrollArea>
 
-      {currentUser?.needsAgentSetup && <AgentSetupNudge collapsed={collapsed} />}
+      {!inAgency && currentUser?.needsAgentSetup && <AgentSetupNudge collapsed={collapsed} />}
 
-      <AiBanner
-        collapsed={collapsed}
-        projectId={projectId}
-        needsAgent={(currentUser?.configuredAgents.length ?? 0) === 0}
-      />
+      {!inAgency && (
+        <AiBanner
+          collapsed={collapsed}
+          projectId={projectId}
+          needsAgent={(currentUser?.configuredAgents.length ?? 0) === 0}
+        />
+      )}
 
       <div className={`${classes.collapseRow} ${collapsed ? classes.collapseRowCollapsed : ''}`}>
         <ColorSchemeToggle className={classes.collapseBtn} tooltipPosition={collapsed ? 'right' : 'top'} />
@@ -959,6 +1287,7 @@ function SidebarContent({
       {currentUser && (
         <SidebarUserFooter
           userName={currentUser.name}
+          agencies={currentUser.agencies ?? []}
           collapsed={collapsed}
           feedbackEnabled={settings?.feedbackEnabled ?? false}
           dashboardViewer={currentUser.dashboardViewer}
@@ -972,6 +1301,7 @@ function SidebarContent({
 export const AppSidebar = ({
   projectId,
   context: propContext,
+  agency = null,
   projects: propProjects,
   currentProjectId: propCurrentProjectId,
   permissions: propPermissions,
@@ -979,13 +1309,15 @@ export const AppSidebar = ({
   const { projects: pageProjects = [], permissions: pagePermissions, currentUser } = usePage<SharedProps>().props;
   // The rail is the only tenancy chrome a single-company user must never see.
   const memberships = currentUser?.memberships ?? [];
-  const currentCompanyId = currentUser?.currentCompany?.id ?? null;
-  const currentCompanyName = currentUser?.currentCompany?.name ?? '';
-  const multiCompany = memberships.length > 1;
+  const agencies = currentUser?.agencies ?? [];
+  const inAgency = agency != null;
+  const currentCompanyId = inAgency ? null : (currentUser?.currentCompany?.id ?? null);
+  const currentCompanyName = inAgency ? agency.name : (currentUser?.currentCompany?.name ?? '');
+  const showRail = memberships.length > 1 || agencies.length > 0;
 
   const projects = propProjects ?? pageProjects;
   const permissions = propPermissions ?? pagePermissions;
-  const context = propContext ?? (projectId ? 'project' : 'company');
+  const context: SidebarContext = inAgency ? 'agency' : (propContext ?? (projectId ? 'project' : 'company'));
   const currentProjectId = propCurrentProjectId ?? projectId ?? null;
 
   const [collapsed, setCollapsed] = useState(() => {
@@ -1053,6 +1385,7 @@ export const AppSidebar = ({
           <SidebarContent
             projectId={projectId}
             context={context}
+            agency={agency}
             projects={projects}
             currentProjectId={currentProjectId}
             permissions={permissions}
@@ -1068,15 +1401,25 @@ export const AppSidebar = ({
 
   return (
     <div className={classes.shell}>
-      {multiCompany && <CompanyRail memberships={memberships} currentCompanyId={currentCompanyId} />}
+      {showRail && (
+        <CompanyRail
+          memberships={memberships}
+          agencies={agencies}
+          currentCompanyId={currentCompanyId}
+          currentAgencySlug={agency?.slug ?? null}
+        />
+      )}
       <nav
         className={`${classes.root} ${collapsed ? classes.rootCollapsed : ''}`}
         style={{ width, minWidth: width }}
-        aria-label={context === 'project' ? 'Project navigation' : 'Workspace navigation'}
+        aria-label={
+          context === 'project' ? 'Project navigation' : inAgency ? 'Agency navigation' : 'Workspace navigation'
+        }
       >
         <SidebarContent
           projectId={projectId}
           context={context}
+          agency={agency}
           projects={projects}
           currentProjectId={currentProjectId}
           permissions={permissions}

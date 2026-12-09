@@ -17,6 +17,7 @@ module Templates
     InvalidInputs = Class.new(Error)
 
     # action: create | reuse | conflict (unresolved) | copy (resolved: install as a copy)
+    #         | replace (update mode: the existing row takes the package's content)
     Item = Struct.new(:section, :key, :name, :action, :existing_id, :install_name, keyword_init: true) do
       def ref = "#{section}.#{key}"
       def to_h = super.compact
@@ -52,9 +53,13 @@ module Templates
     # @param provided_secrets [Array<String>] names of the secrets the user is supplying now
     # @param require_inputs [Boolean] false lets a required input stay blank: the install page
     #   shows the plan before the user has typed the inputs, which only the install itself needs
+    # @param replace [Boolean] update an earlier install in its project: a row or workflow of the
+    #   same name takes the package's content instead of being a conflict, and the workflow's
+    #   triggers are left as they are
     def initialize(catalog_template:, user:, target:, inputs: {}, resolutions: {}, expected: nil, provided_secrets: [],
-                   require_inputs: true)
+                   require_inputs: true, replace: false)
       @catalog_template = catalog_template
+      @replace = replace
       @require_inputs = require_inputs
       @user = user
       @target = target.to_h.symbolize_keys
@@ -110,7 +115,9 @@ module Templates
 
     def resolve_target!(package)
       if (project = @target[:project])
-        raise NotAllowed, "A whole-project template always installs as a new project" if package.kind == "project"
+        if package.kind == "project" && !@replace
+          raise NotAllowed, "A whole-project template always installs as a new project"
+        end
         raise NotAllowed, "You cannot add resources to this project" unless policy(project: project).install_into_project?
 
         [ project, project.company, "existing_project" ]
@@ -186,10 +193,7 @@ module Templates
           plan.items << plan_item(plan, section, entry)
         end
       end
-      plan.package.section("workflows").each do |workflow|
-        plan.items << Item.new(section: "workflows", key: workflow["key"], name: workflow["name"], action: "create",
-                               install_name: unique_workflow_name(plan, workflow["name"]))
-      end
+      plan.package.section("workflows").each { |workflow| plan.items << workflow_item(plan, workflow) }
       plan.package.config_item_names.each do |name|
         existing = plan.project && ConfigItem.for_project(plan.project).find_by(name: name)
         plan.items << Item.new(section: "config_items", key: name, name: name,
@@ -197,11 +201,28 @@ module Templates
       end
     end
 
+    def workflow_item(plan, workflow)
+      existing = @replace && plan.project&.workflows&.active&.find_by(name: workflow["name"], draft_of_id: nil)
+      if existing
+        return Item.new(section: "workflows", key: workflow["key"], name: workflow["name"], action: "replace",
+                        existing_id: existing.id, install_name: existing.name)
+      end
+
+      Item.new(section: "workflows", key: workflow["key"], name: workflow["name"], action: "create",
+               install_name: unique_workflow_name(plan, workflow["name"]))
+    end
+
     def plan_item(plan, section, entry)
       name = resource_name(plan.package, section, entry)
       existing = plan.project && existing_row(plan.project, section, name, entry)
       return Item.new(section: section, key: entry["key"], name: name, action: "create", install_name: name) unless existing
       return Item.new(section: section, key: entry["key"], name: name, action: "reuse", existing_id: existing.id) if same_content?(plan, section, entry, existing)
+      # A connector keeps the version and the sign-in it has: updating one is the connector's own upgrade.
+      if @replace
+        action = section == "mcp_servers" && entry["connector"] ? "reuse" : "replace"
+        return Item.new(section: section, key: entry["key"], name: name, action: action, existing_id: existing.id,
+                        install_name: name)
+      end
 
       case @resolutions["#{section}.#{entry['key']}"]
       when "use_existing" then Item.new(section: section, key: entry["key"], name: name, action: "reuse", existing_id: existing.id)
@@ -353,6 +374,8 @@ module Templates
         plan.checklist << { kind: "repository", ref: "repository:#{repo['key']}", detail: repo.slice("key", "purpose") }
       end
       plan.package.section("triggers").each_with_index do |trigger, index|
+        next if plan.item("workflows", trigger["workflow"])&.action == "replace"
+
         plan.checklist << { kind: "trigger", ref: "trigger:#{index}", detail: trigger.slice("kind", "workflow", "column", "trigger_mode") }
       end
     end

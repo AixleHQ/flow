@@ -1,0 +1,9 @@
+<%= render "agency_mailer/card",
+      preheader: "#{@agency.name} prepared #{@request.workspace_name} for you. Create it in one click.",
+      heading: "Your workspace is ready to create",
+      body: safe_join([ strong(@agency.name), ", your partner, proposed the ", strong(@request.workspace_name),
+                        " workspace on Aixle Flow for you. Opening the link lets you accept the Terms for your company and create it, ",
+                        "with you as its administrator. ", @agency.name, "'s people will set it up and test it there on their own model accounts. ",
+                        "The link expires in #{@days} days." ]),
+      url: @url, cta: "Review and create",
+      footnote: "If you did not expect this, ignore this message. Nothing is created until you open the link." %>

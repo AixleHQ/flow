@@ -20,6 +20,13 @@ export interface ProjectPermissions {
 
 export type SharedProject = Pick<Project, 'id' | 'name' | 'slug' | 'state' | 'favorite'>;
 
+/** The agency whose console the page belongs to (Web::Agency::ApplicationController). */
+export interface SidebarAgency {
+  slug: string;
+  name: string;
+  state: 'active' | 'suspended' | 'terminated';
+}
+
 export interface SharedSettings {
   env: string;
   domain: string;
@@ -34,11 +41,14 @@ export interface SharedSettings {
   feedbackEnabled?: boolean;
   /** Company → Workers and the waiting signals: where we host only. Optional: a page served by an older pod does not send it. */
   workersPage?: boolean;
+  /** Partner agencies: where we host only. Optional: a page served by an older pod does not send it. */
+  agencies?: boolean;
 }
 
 export interface SharedPermissions {
   isAdmin: boolean;
   canManageMembers: boolean;
+  isClientAdmin?: boolean;
   canManageProjects: boolean;
   /** False for a viewer. Optional: a page served by an older pod does not send it. */
   canWrite?: boolean;

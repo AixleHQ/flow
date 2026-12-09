@@ -164,6 +164,16 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     SessionAdmissionService.enqueue!(create(:terminal_session, user: @user, project: project))
   end
 
+  test "a person in several workspaces opens one where we host without an N+1 over the others" do
+    saas!
+    2.times { create(:company_membership, user: @user, company: create(:company), role: "admin") }
+
+    get company_projects_path(company_slug: @company.slug)
+
+    assert_response :success
+    assert inertia.props[:permissions][:canManageBilling]
+  end
+
   test "UC-2.1: while nothing waits the page carries nothing about workers" do
     saas!
 
