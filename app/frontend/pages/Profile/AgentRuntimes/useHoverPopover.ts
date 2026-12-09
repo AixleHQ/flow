@@ -1,17 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 
 const OPEN_DELAY_MS = 120;
 const CLOSE_DELAY_MS = 200;
 
+const isHoverPointer = (event: PointerEvent) => event.pointerType === 'mouse' || event.pointerType === 'pen';
+
 /**
- * A details panel that opens on hover or focus and closes shortly after the pointer or focus
- * leaves, so the pointer can cross the gap into the panel. A click pins it open, which is the only
- * way to open it on a touch screen, where there is no hover.
+ * A details panel that follows a mouse: it opens on hover and closes shortly after the pointer
+ * leaves, so the pointer can cross the gap into the panel. A touch screen has no hover, so a tap
+ * opens it and pins it until the next tap. Focus from the keyboard opens it too, and Enter pins it.
  */
 export function useHoverPopover() {
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Not every browser's click event reports a pointer type, so the press before it says whether the
+  // click came from a mouse (hover already handled it) or from a finger or the keyboard.
+  const pressedWith = useRef('');
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -42,15 +47,22 @@ export function useHoverPopover() {
     pinned,
     close,
     targetProps: {
-      onMouseEnter: () => schedule(true, OPEN_DELAY_MS),
-      onMouseLeave: () => schedule(false, CLOSE_DELAY_MS),
+      onPointerEnter: (event: PointerEvent) => isHoverPointer(event) && schedule(true, OPEN_DELAY_MS),
+      onPointerLeave: (event: PointerEvent) => isHoverPointer(event) && schedule(false, CLOSE_DELAY_MS),
+      onPointerDown: (event: PointerEvent) => {
+        pressedWith.current = event.pointerType;
+      },
+      onClick: () => {
+        const byMouse = pressedWith.current === 'mouse' || pressedWith.current === 'pen';
+        pressedWith.current = '';
+        if (!byMouse) togglePin();
+      },
       onFocus: () => schedule(true, 0),
       onBlur: () => schedule(false, CLOSE_DELAY_MS),
-      onClick: togglePin,
     },
     dropdownProps: {
-      onMouseEnter: cancel,
-      onMouseLeave: () => schedule(false, CLOSE_DELAY_MS),
+      onPointerEnter: (event: PointerEvent) => isHoverPointer(event) && cancel(),
+      onPointerLeave: (event: PointerEvent) => isHoverPointer(event) && schedule(false, CLOSE_DELAY_MS),
       onFocus: cancel,
       onBlur: () => schedule(false, CLOSE_DELAY_MS),
     },
