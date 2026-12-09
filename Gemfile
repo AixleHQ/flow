@@ -188,37 +188,37 @@ group :test do
   gem "site_prism"
 end
 
-gem "shrine", "~> 3.11"
+gem "shrine", "~> 3.12"
 # Content types, for Shrine's determine_mime_type analyzer and the code that labels
 # session logs and step outputs. Nothing else requires it: the app does not load
 # Active Storage, which would.
 gem "marcel", "~> 1.0"
-gem "aws-sdk-s3", "~> 1.246"
+gem "aws-sdk-s3", "~> 1.247"
 
 # Bedrock runtime, for the cloud-connection health check: the only way to tell a user
 # their permission set cannot actually invoke a model is to try. Claude Code hides
 # Bedrock errors, so without this the failure surfaces as an agent that never answers.
 # (STS, SSO and SSO-OIDC clients already ship inside aws-sdk-core.)
-gem "aws-sdk-bedrockruntime", "~> 1.98"
+gem "aws-sdk-bedrockruntime", "~> 1.99"
 
 # Bedrock control plane, for listing the inference profiles an account can actually invoke.
 # That list is the only truthful model catalogue for a Bedrock connection — it includes the
 # account's own application inference profiles, which is what enterprise deployments pin.
-gem "aws-sdk-bedrock", "~> 1.108"
+gem "aws-sdk-bedrock", "~> 1.109"
 
 # AWS Marketplace metering. Only an installation bought through Marketplace ever
 # calls it, and only from the pod whose service account carries the role.
-gem "aws-sdk-marketplacemetering", "~> 1.117"
+gem "aws-sdk-marketplacemetering", "~> 1.120"
 
 # Asked at registration what state the agreement is already in, because the
 # event that would say so races the buyer's arrival on the fulfilment page.
-gem "aws-sdk-marketplaceagreement", "~> 1.61"
+gem "aws-sdk-marketplaceagreement", "~> 1.62"
 
 # The queue a rule in the seller account delivers SaaS subscription events into.
 # Unlike the metering call above, that queue is in THIS account, so it is read
 # with the pod's own identity rather than the seller role.
-gem "aws-sdk-sqs", "~> 1.129"
-gem "image_processing", "~> 2.2"
+gem "aws-sdk-sqs", "~> 1.132"
+gem "image_processing", "~> 2.3"
 gem "ruby-vips", "~> 2.3" # image_processing 2.0 no longer declares it; shrine.rb requires image_processing/vips
 
 gem "faraday-retry", "~> 2.3"
