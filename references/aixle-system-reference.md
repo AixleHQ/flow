@@ -289,10 +289,12 @@ repository. How the run started never changes this.
 
 **Tools, skills, MCP servers**: workflow base + step (+ every project resource
 with `inherit_all_project_resources`). The internal `aixle-tools` MCP server is
-always connected: session lifecycle, sub-steps, board tools, and integration
-tools (Slack and Microsoft Teams, Azure DevOps, Coder) when connected. Task tracker tools
-(`tracker_*`) are attached like other tools once the project has a tracker; a run started
-by a tracker event gets them without attaching.
+always connected. It serves the tools attached to the workflow's base or the step
+(board, chat, Azure DevOps, Coder, `tracker_*` and custom tools among them) and the
+plumbing every session gets: `finish_session`, `fail_session`, `list_sub_steps` and
+`mark_sub_step`, plus `read_tool_result`, `get_config_item` and the page tools when what
+they follow is attached. A connected integration, a repository, a tracker, a board task
+or the event that started the run grants no tool.
 
 **Secrets**: the step reads its config items with `get_config_item`; MCP
 credentials are resolved from config items at launch.

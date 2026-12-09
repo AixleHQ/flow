@@ -1,6 +1,6 @@
 # Tool Attachment: a session gets only the tools attached to it
 
-**Status:** Design (task #290), round 5, with the review decisions (no feature flag, one migration, no templates change, no migration tests, AI Builder text, tracker and repository reachability)
+**Status:** Built 2026-11-27 (#912). Design (task #290), round 5, with the review decisions (no feature flag, one migration, no templates change, no migration tests, AI Builder text, tracker and repository reachability)
 **Scope:** Which tools a session is served, and how the platform stops granting tools that nobody attached.
 
 ## 1. Overview
