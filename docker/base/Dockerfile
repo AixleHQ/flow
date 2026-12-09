@@ -75,6 +75,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
     pipx \
+    # PyYAML for the agent's own scripts: BMad's ticket tree script (tickets.py)
+    # imports yaml, and without it `python3 tickets.py` fails on the first line.
+    python3-yaml \
     # Build tools (for native npm modules): node-gyp compiles C++ on the spot when a
     # dependency ships no prebuilt binary for this platform (sharp, better-sqlite3,
     # canvas, bcrypt, node-pty). ~233 MiB with its pulled-in deps, and it has to be
