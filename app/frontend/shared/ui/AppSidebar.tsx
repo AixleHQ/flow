@@ -60,7 +60,6 @@ import { inboxCountLabel, useInboxCount } from 'shared/lib/hooks/useInbox';
 import { EXPAND_SIDEBAR_EVENT, useProductTour } from 'shared/lib/productTour';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import {
-  agencyAgentsPath,
   agencyAttentionPath,
   agencyClientsPath,
   agencyConsolePath,
@@ -177,7 +176,6 @@ const buildAgencyNavGroups = (slug: string): NavGroup[] => [
       },
       { label: 'Clients', icon: <IconBuildingStore size={18} />, path: agencyClientsPath(slug) },
       { label: 'Staff', icon: <IconUsers size={18} />, path: agencyStaffIndexPath(slug) },
-      { label: 'Agents', icon: <IconRobot size={18} />, path: agencyAgentsPath(slug) },
       { label: 'Templates', icon: <IconTemplate size={18} />, path: agencyTemplatesPath(slug) },
     ],
   },

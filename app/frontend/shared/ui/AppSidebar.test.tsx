@@ -671,6 +671,7 @@ describe('AppSidebar', () => {
         '/agency/northwind/attention',
       );
       expect(within(nav).queryByRole('link', { name: 'Projects' })).not.toBeInTheDocument();
+      expect(within(nav).queryByRole('link', { name: 'Agents' })).not.toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Northwind Partners (agency console)' })).toHaveAttribute(
         'aria-current',
         'true',

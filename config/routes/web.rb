@@ -614,10 +614,9 @@ scope module: :web, defaults: { format: :html } do
     resources :staff, only: %i[index create update destroy] do
       post :resend, on: :member
     end
-    resource :agents, only: %i[show update] do
+    resource :agents, only: [] do
       get :connect
     end
-    delete "agents/:id", to: "agents#destroy", as: :agent
     resources :templates, only: %i[index create destroy] do
       post :install, on: :collection
     end

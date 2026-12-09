@@ -121,7 +121,7 @@ module Attention
     def slug(project) = @companies[project.company_id].slug
 
     def login_path_for(credential)
-      credential.agency ? agency_agents_path(agency_slug: credential.agency.slug) : profile_path
+      credential.agency ? connect_agency_agents_path(agency_slug: credential.agency.slug) : profile_path
     end
   end
 end

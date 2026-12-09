@@ -1953,16 +1953,6 @@ export function connectAgencyAgentsPath(agency_slug: ScalarType, options?: objec
   return "/" + "agency" + "/" + agency_slug + "/" + "agents" + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
 }
 
-/** /agency/:agency_slug/agents(.:format) */
-export function agencyAgentsPath(agency_slug: ScalarType, options?: object): string {
-  return "/" + "agency" + "/" + agency_slug + "/" + "agents" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
-}
-
-/** /agency/:agency_slug/agents/:id(.:format) */
-export function agencyAgentPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
-  return "/" + "agency" + "/" + agency_slug + "/" + "agents" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
-}
-
 /** /agency/:agency_slug/templates/install(.:format) */
 export function installAgencyTemplatesPath(agency_slug: ScalarType, options?: object): string {
   return "/" + "agency" + "/" + agency_slug + "/" + "templates" + "/" + "install" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);

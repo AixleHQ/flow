@@ -54,14 +54,6 @@ class AgencyMembership < ApplicationRecord
     Agencies::AccessSync.for_membership(self)
   end
 
-  def credentials_scope
-    AgentCredential.where(user_id: user_id, agency_id: agency_id).order(created_at: :desc, id: :desc)
-  end
-
-  def credentials
-    @credentials ||= Agents::RuntimeOrder.sort(credentials_scope.to_a, runtime_order)
-  end
-
   def accept!
     update!(state: "active", accepted_at: Time.current)
   end

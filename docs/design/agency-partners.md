@@ -304,7 +304,8 @@ Notes for whoever computes the share, collected while designing this:
   with who of the agency works there, in which role, and the hand-over list (§6.6).
 - **Staff** (agency admins): invite, agency role, which clients (chosen, or all including future ones), the role in
   them.
-- **My agents**: the person's agency credentials and runtime order (§6.6).
+- **My agents**: dropped in the build: the person's agency credentials are connected, ordered and removed on their
+  profile inside any client (§13).
 
 Entry: an "Agency" item in the user menu for anyone with an active agency membership. A member with no workspace of
 their own lands in the console instead of the "No workspace to open yet" screen.
@@ -412,8 +413,9 @@ Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing descriptio
 - **Agency logins are made inside a client, not in the console** (§6.6). There is no `terminal_sessions.agency_id`: a
   login session already runs in a company, and the credential's owner is taken from the person's membership there
   (`AgentCredential.owner_for`), so a login made from the person's profile inside any client is stored for the agency.
-  The console's **Agents** lists and orders the agency credentials and sends **Connect an agent** to the profile in
-  the first client. An API key is added the same way.
+  The console has no page for them (dropped 12-09): connecting, ordering and removing are all on that profile, and
+  `/agency/<slug>/agents/connect` only sends the person there, in their first client — Needs attention links a
+  broken agency login to it. An API key is added the same way.
 - **An agency credential is usable only while the person's row in that client is active.** A revoked agency row keeps
   its `agency_id`, so `AgentCredential.usable_by` and `usable_in` check the row's state; a direct member's credentials
   are picked as before.

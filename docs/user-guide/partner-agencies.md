@@ -26,7 +26,6 @@ there after signing in.
 | **Dashboard** | The admin dashboard, over the agency's clients only and for the days each was the agency's client: worker hours, busy hours, peak workers, queue wait and session outcomes per client and period, and the model cost of the sessions the agency's own people ran there |
 | **Clients** | The workspaces the agency works with, the proposals and requests it sent and where each stands. A client's page shows who of the agency works there, with which role, and the hand-over list |
 | **Staff** | The agency's people: their role in the agency, which clients they work in, and their role there |
-| **Agents** | Your agency agent logins and the order they are tried in |
 | **Templates** | The agency's own templates: only its people see them, and an agency admin installs or updates them in clients |
 
 The console never shows a client's workflows, sessions, files or secrets. You reach those inside
@@ -72,8 +71,8 @@ What you run in a client runs on **your agency agent logins**, connected once an
 client. They are there to set up and test; the client's real work is meant to run as the
 client's own people.
 
-Connect one from **Agents → Connect an agent**: it opens your profile inside one of the clients,
-and the login you make there is kept for the agency. **Agents** also orders them; a step that
+Connect one under **Profile → Agent Runtimes** inside any of your clients: the login you make
+there is kept for the agency and serves every client. The arrows there order them; a step that
 pins no runtime starts on the first one that can run. A login's usage limit is shared by every
 client you test in.
 

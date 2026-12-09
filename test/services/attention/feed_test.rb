@@ -55,6 +55,6 @@ class Attention::FeedTest < ActiveSupport::TestCase
 
     items = Attention::Feed.new(consultant).items.select { |item| item.kind == "agent_login" }
 
-    assert_equal [ "/agency/#{agency.slug}/agents" ], items.map(&:path)
+    assert_equal [ "/agency/#{agency.slug}/agents/connect" ], items.map(&:path)
   end
 end

@@ -25,7 +25,6 @@ class Web::Agency::ConsoleTest < ActionDispatch::IntegrationTest
       agency_clients_path(agency_slug: slug) => "Agency/Clients/Index",
       agency_client_path(agency_slug: slug, id: @client.id) => "Agency/Clients/Show",
       agency_staff_index_path(agency_slug: slug) => "Agency/Staff/Index",
-      agency_agents_path(agency_slug: slug) => "Agency/Agents/Show",
       agency_templates_path(agency_slug: slug) => "Agency/Templates/Index",
       agency_attention_path(agency_slug: slug) => "Attention/Index"
     }.each do |path, component|
@@ -49,6 +48,17 @@ class Web::Agency::ConsoleTest < ActionDispatch::IntegrationTest
 
     assert_inertia_page "Attention/Index"
     assert_equal [ "Contoso" ], inertia.props[:items].map { |item| item[:companyName] }.uniq
+  end
+
+  test "the person's agent logins open on the profile inside one of their clients, or not without a client" do
+    sign_in_as(@admin)
+    get connect_agency_agents_path(agency_slug: slug)
+    assert_redirected_to profile_path
+    assert_equal @client.id, session[:current_company_id]
+
+    sign_in_as(@member)
+    get connect_agency_agents_path(agency_slug: slug)
+    assert_redirected_to agency_console_path(agency_slug: slug)
   end
 
   test "anyone else, or anyone while agencies are off, finds nothing there" do
