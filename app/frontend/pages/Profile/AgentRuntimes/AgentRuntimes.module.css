@@ -398,10 +398,10 @@
       '. trail trail trail';
   }
 
-  .grip,
-  .rank,
-  .logo {
-    align-self: center;
+  /* The handle is taller than its icon (a finger-sized target), so its icon sits at the top, level
+     with the number, the logo and the runtime's name; the rest of the target hangs below. */
+  .grip {
+    align-items: flex-start;
   }
 
   .trail {
