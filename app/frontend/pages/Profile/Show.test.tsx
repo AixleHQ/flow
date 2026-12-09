@@ -147,6 +147,27 @@ describe('Profile/Show', () => {
     expect(screen.queryByText(/never shared with your other companies/)).not.toBeInTheDocument();
   });
 
+  it('offers no way to leave a company the person is in through an agency, and names the agency', () => {
+    const profile = buildProfile({
+      memberships: [
+        {
+          id: 5,
+          role: 'admin',
+          state: 'active',
+          company: acmeCompany,
+          agencyId: 3,
+          pinnedAt: null,
+          lastOpenedAt: null,
+        },
+      ],
+      agencies: [{ id: 3, slug: 'northwind', name: 'Northwind Partners', role: 'member' }],
+    });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    expect(screen.queryByRole('button', { name: 'Leave Acme Robotics' })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Through Northwind Partners' })).toBeInTheDocument();
+  });
+
   it('shows the no-credentials empty state for the default agent runtime when none are configured', () => {
     const profile = buildProfile({ agentCredentials: [], configuredAgents: [] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });

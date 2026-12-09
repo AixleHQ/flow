@@ -26,6 +26,7 @@ import { modals } from '@mantine/modals';
 import { notifications } from '@mantine/notifications';
 import { type Subscription } from '@rails/actioncable';
 import {
+  IconBuildingCommunity,
   IconCheck,
   IconChevronDown,
   IconChevronUp,
@@ -550,22 +551,43 @@ function CompaniesSection({
                 </Badge>
               )}
             </Group>
-            <Button
-              variant="subtle"
-              color="red"
-              size="xs"
-              leftSection={<IconDoorExit size={14} />}
-              loading={leavingId === membership.id}
-              onClick={() => leaveCompany(membership)}
-              aria-label={`Leave ${membership.company.name}`}
-              style={{ flexShrink: 0 }}
-            >
-              Leave
-            </Button>
+            {membership.agencyId != null ? (
+              <AgencyMark name={profile.agencies?.find((a) => a.id === membership.agencyId)?.name ?? 'your agency'} />
+            ) : (
+              <Button
+                variant="subtle"
+                color="red"
+                size="xs"
+                leftSection={<IconDoorExit size={14} />}
+                loading={leavingId === membership.id}
+                onClick={() => leaveCompany(membership)}
+                aria-label={`Leave ${membership.company.name}`}
+                style={{ flexShrink: 0 }}
+              >
+                Leave
+              </Button>
+            )}
           </Group>
         ))}
       </Stack>
     </Card>
+  );
+}
+
+function AgencyMark({ name }: { name: string }) {
+  return (
+    <Tooltip label={`Through ${name}: only the agency takes you out`} withArrow>
+      <ThemeIcon
+        variant="light"
+        color="gray"
+        size="md"
+        role="img"
+        aria-label={`Through ${name}`}
+        style={{ flexShrink: 0 }}
+      >
+        <IconBuildingCommunity size={14} />
+      </ThemeIcon>
+    </Tooltip>
   );
 }
 
