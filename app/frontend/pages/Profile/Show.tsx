@@ -861,7 +861,7 @@ function AgentAuthModal({
       return (
         <Box style={{ display: 'flex', flexDirection: 'column', height: 500 }}>
           <Box style={{ flex: 1, overflow: 'hidden', borderRadius: 8 }}>
-            <LiveTerminal url={terminalSocketUrl} label={`Sign in to ${agentInfo.name}`} />
+            <LiveTerminal url={terminalSocketUrl} label={`Authenticate ${agentInfo.name}`} />
           </Box>
           <Group justify="space-between" p="sm" style={{ borderTop: '1px solid var(--app-border-default)' }}>
             {authDetected && finishError ? (
@@ -916,7 +916,7 @@ function AgentAuthModal({
       title={
         <Group gap="sm">
           <Box style={{ width: 4, height: 24, borderRadius: 4, backgroundColor: agentInfo.color }} />
-          <Text fw={600}>{isDesign ? `Connect Design for ${agentInfo.name}` : `Sign in to ${agentInfo.name}`}</Text>
+          <Text fw={600}>{isDesign ? `Connect Design for ${agentInfo.name}` : `Authenticate ${agentInfo.name}`}</Text>
         </Group>
       }
       size="lg"
