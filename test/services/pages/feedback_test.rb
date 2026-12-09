@@ -55,7 +55,13 @@ module Pages
       markdown = Feedback.review(@review)
 
       assert_includes markdown, "State: completed — changes requested"
-      assert_includes markdown, "## Pat (visitor, name not verified): needs changes"
+      assert_includes markdown, "## Pat (visitor, name not verified): needs changes\n"
+    end
+
+    test "each submission names the page version its reviewer had open" do
+      create(:page_review_submission, page_review: @review, reviewer_name: "Pat", verdict: "needs_changes", page_version: 2)
+
+      assert_includes Feedback.review(@review), "## Pat (visitor, name not verified): needs changes — on version 2\n"
     end
   end
 end

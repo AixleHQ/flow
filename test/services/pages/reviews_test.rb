@@ -197,6 +197,22 @@ module Pages
       assert review.reload.open?
     end
 
+    test "a submission records the page version its reviewer had open, the live one when they do not say" do
+      review = Reviews.open!(page: @page, session: session_for("interactive"))
+      create(:page_version, page: @page, number: 2)
+      @page.update!(latest_version: 2)
+
+      on_v1 = Reviews.submit!(review: review, reviewer_name: "Pat", verdict: "none", note: "v1 notes", notes: [],
+                              via: "page", page_version: "1")
+      unsaid = Reviews.submit!(review: review, reviewer_name: "Pat", verdict: "none", note: "later", notes: [],
+                               via: "mcp")
+      unknown = Reviews.submit!(review: review, reviewer_name: "Pat", verdict: "none", note: "bad", notes: [],
+                                via: "page", page_version: 9)
+
+      assert_equal [ 1, 2, 2 ], [ on_v1, unsaid, unknown ].map(&:page_version)
+      assert_equal 1, review.reload.page_version
+    end
+
     test "a closed review takes no more feedback" do
       review = gated_review
       Reviews.close!(review: review, user: @owner, verdict: "approved")

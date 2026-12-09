@@ -874,7 +874,9 @@
     }
     el.reviewSubmit.disabled = true;
     try {
-      await api("POST", "/_flow/reviews", { review_id: state.review.id, name: displayName(), verdict, note, notes: reviewNotes });
+      const body = { review_id: state.review.id, name: displayName(), verdict, note, notes: reviewNotes };
+      if (shownVersion > 0) body.page_version = shownVersion;
+      await api("POST", "/_flow/reviews", body);
       reviewNotes = [];
       saveReviewDraft();
       el.reviewNote.value = "";

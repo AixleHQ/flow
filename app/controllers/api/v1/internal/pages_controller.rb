@@ -75,7 +75,7 @@ module Api
 
           Pages::Reviews.submit!(review: review, reviewer_name: params[:name].to_s.strip.presence || "Visitor",
                                  verdict: params[:verdict].to_s.presence_in(%w[looks_good needs_changes none]) || "none",
-                                 note: params[:note], notes: notes, via: "page")
+                                 note: params[:note], notes: notes, via: "page", page_version: params[:page_version])
           head :created
         rescue ActiveRecord::RecordInvalid, Pages::Reviews::Refused
           head :unprocessable_content

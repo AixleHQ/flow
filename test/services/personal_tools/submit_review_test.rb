@@ -38,6 +38,7 @@ module PersonalTools
       submit(notes: [ { label: "question", text: "Why Q3?" } ])
 
       assert @review.reload.open?
+      assert_equal 1, @review.submissions.last.page_version
       assert @gate.reload.pending?
     end
 

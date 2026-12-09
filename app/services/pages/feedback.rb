@@ -23,7 +23,8 @@ module Pages
 
     def submission_markdown(submission)
       who = submission.verified? ? "#{submission.reviewer_name} (member)" : "#{submission.reviewer_name} (visitor, name not verified)"
-      lines = [ "## #{who}: #{VERDICTS.fetch(submission.verdict.to_s, 'no verdict')}" ]
+      on = " — on version #{submission.page_version}" if submission.page_version
+      lines = [ "## #{who}: #{VERDICTS.fetch(submission.verdict.to_s, 'no verdict')}#{on}" ]
       lines << "" << submission.note.to_s.strip if submission.note.present?
       grouped = Array(submission.notes).group_by { |note| note["label"].to_s }
       LABEL_HEADINGS.each do |label, heading|

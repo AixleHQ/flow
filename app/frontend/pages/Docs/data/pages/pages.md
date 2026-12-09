@@ -122,7 +122,8 @@ project's pages). A session gets, for each page:
 - `/workspace/pages/<id>/content/`: the latest version, read-only unless it may edit;
 - `/workspace/pages/<id>/page.md`: the page's address, its latest version, whether
   its chat is on and whether a review is open;
-- `/workspace/pages/<id>/reviews/`: the feedback of its last three reviews.
+- `/workspace/pages/<id>/reviews/`: the feedback of its last three reviews, each
+  reviewer's feedback naming the page version they had open.
 
 Pages the run made, and pages its task made in earlier runs, are editable
 without being listed: the run that answers a review finds the page and the
@@ -328,6 +329,12 @@ While the review is open, anyone the page is shared with reviews it:
 
 The notes wait in the reviewer's browser until they submit, and go together in
 one submission: a reload or a closed tab does not lose them.
+
+Each submission records the page version its reviewer had open, since a page can
+get a new version while its review is open. The review screen shows it beside each
+feedback, and says **opened on version 1 · showing version 2** when the page has
+moved on since the review was opened. Through MCP, `submit_review` takes
+`page_version`; without it the feedback counts for the latest version.
 
 **Where to review.** In Flow: the project's **Reviews** screen (open reviews, with
 **Not reviewed by me**, and completed ones), **Review it** on the page's screen, or

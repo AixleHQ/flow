@@ -140,14 +140,15 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     review = create(:page_review, page: @page)
 
     post reviews_api_v1_internal_page_path(@page.public_id), headers: auth, params: {
-      review_id: review.id, name: "Pat", verdict: "looks_good", note: "Nice",
+      review_id: review.id, name: "Pat", verdict: "looks_good", note: "Nice", page_version: 1,
       notes: [ { label: "like", anchor: { selector: "h1" } } ]
     }
 
     assert_response :created
     submission = review.submissions.last
-    assert_equal [ "Pat", false, "looks_good", "page" ],
-                 [ submission.reviewer_name, submission.verified?, submission.verdict, submission.via.to_s ]
+    assert_equal [ "Pat", false, "looks_good", "page", 1 ],
+                 [ submission.reviewer_name, submission.verified?, submission.verdict, submission.via.to_s,
+                   submission.page_version ]
     assert_equal [ { "label" => "like", "text" => "", "anchor" => { "selector" => "h1" } } ], submission.notes
   end
 
