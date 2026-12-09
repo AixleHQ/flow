@@ -3,8 +3,8 @@
 module Web
   module Company
     module Projects
-      # Pages in Flow (docs/design/interactive-pages.md §6.6): viewers watch, members
-      # talk, wake and open the live app, project admins change settings.
+      # Pages in Flow (docs/design/interactive-pages.md §6.6): viewers watch; members who
+      # can write in the project make pages, talk, and change any page's settings.
       class PagesPolicy < Web::Company::ApplicationPolicy
         def index? = project_accessible?
         def show? = project_accessible?
@@ -12,19 +12,13 @@ module Web
         def wake? = project_writable?
         def app? = project_writable?
         def create? = project_writable?
-        def update? = project_manager?
-        def password? = project_manager?
-        def chat? = project_manager?
+        def update? = project_writable?
+        def password? = project_writable?
+        def chat? = project_writable?
         def suspend? = project_writable?
-        def reset? = project_manager?
-        def renew? = project_manager?
-        def destroy? = project_manager?
-
-        private
-
-        def project_manager?
-          project_writable? && (admin? || project.admin?(current_user))
-        end
+        def reset? = project_writable?
+        def renew? = project_writable?
+        def destroy? = project_writable?
       end
     end
   end

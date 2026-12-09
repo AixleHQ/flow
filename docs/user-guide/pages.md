@@ -67,13 +67,13 @@ pages domain the switch is greyed out.
 | --- | --- |
 | Turn on **Allow pages in this project** | Anyone who can change the project's settings (not viewers) |
 | See **Pages** and **Reviews**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
-| **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
-| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; the password and **Copy link with password**; **Renew**, **Reset conversation**, **Disable** and **Turn back on** | The project's owner and company admins |
+| **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow, or **Accept verdict** on a visitor's feedback; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
+| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; the password and **Copy link with password**; **Renew**, **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
 | Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password. On the page they are visitors: they give a name, shown as unverified |
 | Take a page down | A platform admin |
 
-Members open a page in Flow without its password. Members who can write but do
-not manage the page see its settings without being able to change them.
+Members open a page in Flow without its password. Viewers see its settings
+without being able to change them.
 
 ## How a page is made
 
@@ -152,8 +152,7 @@ The pages made for a task are listed on the task, beside its assets.
   workflow editor) and **Suspend after (minutes)**, from 15 to 1,380; empty means 23
   hours. **Save** keeps them.
 - **Chat**: the switch, **Chat is on** or **Chat is off**. It needs a setup step,
-  and the step must run Claude Code. Turning it on makes you the person the page
-  agent runs as. **Watch session #…** opens the agent's session.
+  on any runtime. Turning it on makes you the person the page agent runs as. **Watch session #…** opens the agent's session.
 - **What visitors can reach**: the tools, skills, connectors, repositories,
   secrets and variables, assets and pages of the setup step. Everyone with the
   password can get anything these can read, and can make the agent use anything
@@ -186,7 +185,7 @@ shared conversation, and the agent remembers what earlier visitors said.
   workflow started by an email or a webhook gives a step this tool: text from outside
   could ask it to open a chat and post the link.
 
-Chat runs on Claude Code steps.
+Chat runs on steps of every runtime.
 
 ### What the page agent is
 
@@ -340,12 +339,17 @@ reviewer on the page is a visitor, unverified, whoever they are.
 
 | Who opened the review | Where the feedback goes | What closes it | What happens then |
 | --- | --- | --- | --- |
-| An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The session's person, in their own words or with `/review-complete`; or someone in the page's chat | Nothing more |
-| An automatic step in a run with a board task | Beside the page, for the next run of the task | The first verdict a project member gives in Flow or over MCP; or someone in the page's chat | The task's **review gate** ends: the task moves to `on_pass` or `on_fail`, or its column's workflow runs again |
-| An automatic step in a run without a task (a schedule, a webhook) | Kept on the review; every session that has the page as an input reads it | The first verdict a project member gives in Flow or over MCP; or someone in the page's chat | Nothing runs. The review screen says it holds no task |
+| An interactive session | To the session as it comes: files in `/workspace/pages/<id>/reviews/`, grouped by label, each note with where it points, and a prompt | The session's person, in their own words; or someone in the page's chat | Nothing more |
+| An automatic step in a run with a board task | Beside the page, for the next run of the task | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | The task's **review gate** ends: the task moves to `on_pass` or `on_fail`, or its column's workflow runs again |
+| An automatic step in a run without a task (a schedule, a webhook) | Kept on the review; every session that has the page as an input reads it | The first verdict a project member gives in Flow or over MCP, or a visitor's verdict a member accepts; or someone in the page's chat | Nothing runs. The review screen says it holds no task |
 
-A verdict given on the page itself is feedback only, even a member's: they are a
-visitor there.
+A verdict given on the page itself is feedback until a member accepts it, even a
+member's: they are a visitor there, and the page tells its reviewers that the team
+closes the review. The person who asked for the review is told of each verdict in
+the Inbox. On the review's screen in Flow, **Accept verdict** on that feedback
+closes the review with its verdict, recorded as the accepting member's and naming
+whose verdict it was. A review an interactive session opened has no **Accept
+verdict**: its person closes it.
 
 **Closing from the chat.** Anyone writing in the page's chat can tell its page
 agent the review is done, with or without a verdict, whoever opened the review.
@@ -392,8 +396,7 @@ new session.
 ## Examples
 
 Each example names the tools to attach and gives step instructions you can paste
-into the step and adapt. A step that turns a chat on, or is a page agent's setup,
-must run Claude Code.
+into the step and adapt.
 
 ### Example 1: publish a report and finish
 
@@ -503,7 +506,7 @@ no canvas; its agent serves the app's dev server on port 7700.
 
 1. Make a workflow that holds page agents' setups, for example **Page agents**, with
    a step **Live preview**. Give it no trigger: the step never runs on its own. Attach
-   the repository, pin the step to Claude Code, and write:
+   the repository, and write:
 
    ```markdown
    You serve a live preview of the web app in the attached repository.
@@ -669,7 +672,6 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | A password you set | 12 characters at least; Flow's own are 24 |
 | Wrong passwords | 10 from one address, or 100 in all, within 15 minutes; then the page refuses every unlock from that address, or from everyone, until the 15 minutes end |
 | Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address on each of the page's hosts (300 by default) |
-| Chat | Claude Code steps only |
 | **Suspend after** | 15 to 1,380 minutes; empty means 23 hours |
 | Lifetime | 30 days from creation or the last **Renew** (`PAGES_EXPIRY_DAYS`) |
 

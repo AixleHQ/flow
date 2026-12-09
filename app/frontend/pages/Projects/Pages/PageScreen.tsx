@@ -57,7 +57,6 @@ interface Props extends SharedProps {
   openReview: OpenReview | null;
   reach: PageReach | null;
   steps?: SetupStep[];
-  chatRuntimes: string[];
   cableStream: string;
 }
 
@@ -105,10 +104,9 @@ const PageScreen = () => {
     openReview,
     reach,
     steps,
-    chatRuntimes,
     cableStream,
   } = usePage<Props>().props;
-  const { canExecute, canManage } = useProjectPermissions();
+  const { canExecute } = useProjectPermissions();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [copying, setCopying] = useState(false);
   const [tab, setTab] = useState<string | null>('chat');
@@ -260,7 +258,7 @@ const PageScreen = () => {
                   {page.chatStatus === 'none' ? 'Start' : 'Wake'}
                 </Button>
               )}
-            {canManage && (
+            {canExecute && (
               <Button
                 variant="default"
                 size="xs"
@@ -423,8 +421,7 @@ const PageScreen = () => {
           page={page}
           steps={steps ?? []}
           reach={reach}
-          chatRuntimes={chatRuntimes}
-          canManage={canManage}
+          canEdit={canExecute}
         />
       </div>
     </>

@@ -15,6 +15,7 @@ import { PendingNotes } from 'shared/resources/reviews/PendingNotes';
 import { NOTE_LABEL_ORDER, NOTE_LABELS, plural, REVIEW_VERDICTS } from 'shared/resources/reviews/reviewNotes';
 import { ReviewSubmissionList } from 'shared/resources/reviews/ReviewSubmissionList';
 import {
+  acceptCompanyProjectReviewPath,
   companyProjectBoardPath,
   companyProjectPagePath,
   companyProjectReviewPath,
@@ -126,6 +127,13 @@ const ReviewScreen = () => {
       },
     );
   };
+
+  const acceptVerdict = (submission: PageReviewSubmission) =>
+    router.post(
+      acceptCompanyProjectReviewPath(project.id, review.id),
+      { submission_id: submission.id },
+      { preserveScroll: true, preserveState: true },
+    );
 
   const closedVerdict = review.verdict ? REVIEW_VERDICTS[review.verdict] : null;
   const meta = [
@@ -325,7 +333,10 @@ const ReviewScreen = () => {
                     {review.note}
                   </Text>
                 )}
-                <ReviewSubmissionList submissions={submissions} />
+                <ReviewSubmissionList
+                  submissions={submissions}
+                  onAccept={canClose && accepting ? acceptVerdict : undefined}
+                />
               </Stack>
               {earlier.length > 0 && (
                 <Stack gap="xs">

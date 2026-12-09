@@ -110,8 +110,7 @@ module Pages
     end
 
     def deliverable?(session)
-      session&.ready? && session.container_id.present? && Sessions::ToolsListed.listed?(session) &&
-        Page::CHAT_RUNTIMES.include?(session.agent_type.to_s)
+      session&.ready? && session.container_id.present? && Sessions::ToolsListed.listed?(session)
     end
 
     def claim_messages(page)

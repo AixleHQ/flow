@@ -262,15 +262,10 @@ module InternalTools
       assert_equal "Draft plan", activity.metadata["step_name"]
     end
 
-    test "page_chat_enable refuses a page this run did not make and cannot edit, and a non-Claude step" do
+    test "page_chat_enable refuses a page this run did not make and cannot edit" do
       other = create(:page, :published, project: @project)
       assert_equal "No page with that id that this session can edit", call(PageChatEnable, page_id: other.public_id)[:stderr]
-
-      made = create(:page, :published, project: @project, workflow_run: @run)
-      @step.update!(required_agent_runtime: "codex")
-      assert_equal "Chat is available for Claude Code steps only; this step runs codex",
-                   call(PageChatEnable, page_id: made.public_id)[:stderr]
-      assert_not made.reload.chat_enabled?
+      assert_not other.reload.chat_enabled?
     end
 
     test "page_chat_enable is refused in a test run of a draft" do

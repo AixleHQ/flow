@@ -854,6 +854,7 @@ scope module: :web, defaults: { format: :html } do
         resources :reviews, only: %i[index show] do
           member do
             post :submit
+            post :accept
             post :reopen
           end
         end

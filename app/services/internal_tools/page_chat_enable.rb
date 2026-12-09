@@ -26,11 +26,6 @@ module InternalTools
       return error(page_unavailable) unless page && (page.workflow_run_id == workflow_run.id || Pages::Inputs.editable?(session, page))
       return success(page_json(page, chat: true)) if page.chat_enabled? && page.setup_step_id == step_run.step_id
 
-      runtime = Pages::AgentSetup.new(page.tap { |p| p.assign_attributes(setup_step: step_run.step, owner: workflow_run.user) }).call.runtime
-      unless Page::CHAT_RUNTIMES.include?(runtime)
-        return error("Chat is available for Claude Code steps only; this step runs #{runtime}")
-      end
-
       page.update!(chat_enabled: true, chat_enabled_via: "step", setup_step: step_run.step, owner: workflow_run.user)
       record_activity(page)
       PageMailer.chat_enabled(page.id, step_run.step_id).deliver_later

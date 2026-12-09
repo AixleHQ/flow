@@ -1446,3 +1446,24 @@ the sections above:
   is written into every session that has `page_create`, an edit input, or is a
   page agent.
 
+- **Who changes a page's settings** (§6.6; decided 2026-12-09). The proposal gave a
+  page's settings and its password to the project's admins, so a member who made a
+  page could not copy its link with the password or turn its chat on. Every member
+  who can write in the project now changes any page's settings, password and chat,
+  as they can make a page; viewers still only watch.
+- **Chat on every runtime** (§6.5; decided 2026-12-09). The build first allowed only
+  Claude Code steps (`Page::CHAT_RUNTIMES`), and the same list held back review
+  feedback from interactive sessions on other runtimes, which never received it. The
+  list is gone: `Sessions::PaneInput` already types every runtime's reminders, and
+  "answered" no longer reads the pane (above).
+- **No `/review-complete`** (§6.9; decided 2026-12-09). The command was a Claude
+  Code file; with every runtime allowed, the person of an interactive session
+  closes a review in their own words on all of them, and Flow writes no command.
+- **Accepting a visitor's verdict** (§6.9; decided 2026-12-09). A visitor's verdict
+  stays feedback, but reviewers outside the project could not tell that their review
+  closed nothing. The page's review panel now says that the team that asked closes
+  the review, and on the review's screen in Flow a member's **Accept verdict** on a
+  visitor's feedback submits that verdict as the member's (`Pages::Reviews.accept!`),
+  with a note naming whose verdict it was. It closes a review an automatic step
+  opened as the member's own verdict would. A review an interactive session opened
+  has no **Accept verdict**: its person closes it.

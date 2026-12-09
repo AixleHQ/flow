@@ -42,11 +42,15 @@ module Pages
       assert_match(/off for this project/, refusal)
     end
 
-    test "only a Claude Code step may answer a page" do
+    test "a step on any runtime answers a page" do
+      mock_temporal_start
+      create(:agent_credential, user: @owner, company: @company, agent_type: "codex")
       @step.update!(required_agent_runtime: "codex")
 
-      assert_equal "Chat is available for Claude Code steps only; the step runs codex", refusal
-      assert_nil @page.reload.current_session
+      session = Agent.ensure_running(@page)
+
+      assert_equal "codex", session.agent_type
+      assert_equal session, @page.reload.current_session
     end
 
     test "the first message starts an interactive agent session run as the owner, with the page to edit and the App tab closed" do

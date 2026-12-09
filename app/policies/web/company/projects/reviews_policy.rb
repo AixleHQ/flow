@@ -8,6 +8,7 @@ module Web
         def index? = project_accessible?
         def show? = project_accessible?
         def submit? = project_writable?
+        def accept? = project_writable?
         def reopen? = project_writable?
       end
     end

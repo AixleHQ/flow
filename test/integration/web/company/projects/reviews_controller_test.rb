@@ -67,6 +67,16 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert @gate.reload.resolved?
   end
 
+  test "a member accepts a visitor's verdict, which closes the review and resolves the gate" do
+    visitor = create(:page_review_submission, page_review: @review, reviewer_name: "Pat", verified: false, verdict: "looks_good")
+
+    post accept_company_project_review_path(@project, @review), params: { submission_id: visitor.id }
+
+    assert_equal "Verdict accepted", flash[:notice]
+    assert_equal [ "completed", "approved", @user ], [ @review.reload.state, @review.verdict, @review.closed_by ]
+    assert @gate.reload.resolved?
+  end
+
   test "a closed review refuses more feedback, and an invalid note is refused with its reason" do
     post submit_company_project_review_path(@project, @review), params: { notes: [ { label: "change" } ] }
     assert_match(/each note needs a label/, flash[:alert])

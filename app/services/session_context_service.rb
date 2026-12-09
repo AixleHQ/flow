@@ -345,7 +345,9 @@ class SessionContextService
       return "error: runtime has no skills directory"
     end
 
-    write_skill_files(adapter, skill, { "SKILL.md" => skill.content.to_s })
+    # `content` wins over a stored SKILL.md: editing the skill changes `content` only,
+    # while `files` keeps the scripts a template installed alongside it.
+    write_skill_files(adapter, skill, skill.files.to_h.merge("SKILL.md" => skill.content.to_s))
   end
 
   # The Agent Skills spec requires the directory name to equal the skill's `name`,

@@ -34,7 +34,6 @@ const renderScreen = (props: Record<string, unknown> = {}) =>
       openReview: null,
       reach: null,
       steps: [{ id: 501, name: 'Draw the page', workflowName: 'Design', workflowId: 41 }],
-      chatRuntimes: ['claude_code'],
       cableStream: 'signed-stream',
       ...props,
     },
@@ -247,7 +246,7 @@ describe('Projects/Pages/PageScreen', () => {
     });
 
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeDisabled();
-    expect(screen.getByText('Chat is off on this page. A project admin turns it on in Settings.')).toBeInTheDocument();
+    expect(screen.getByText('Chat is off on this page. Turn it on in Settings.')).toBeInTheDocument();
   });
 
   it('gives a viewer no composer and no page actions', () => {
@@ -256,6 +255,14 @@ describe('Projects/Pages/PageScreen', () => {
     expect(screen.queryByRole('textbox', { name: 'Message' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Suspend' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy link with password' })).not.toBeInTheDocument();
+  });
+
+  it('lets a member who does not manage the project copy the link and change the settings', async () => {
+    renderScreen({ projectPermissions: { canExecute: true, canManage: false } });
+
+    expect(screen.getByRole('button', { name: 'Copy link with password' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(await screen.findByRole('textbox', { name: 'Title' })).toBeEnabled();
   });
 
   it('suspends a running page agent and wakes a suspended one', async () => {

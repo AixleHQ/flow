@@ -157,6 +157,37 @@ module Pages
                    [ submitted.actor_type, *submitted.metadata.values_at("reviewer_name", "verified", "verdict") ]
     end
 
+    test "a member accepting a visitor's verdict closes a gated review with it, recorded as theirs" do
+      review = gated_review
+      visitor = submit(review, verdict: "needs_changes", name: "Pat")
+
+      accepted = Reviews.accept!(review: review, submission: visitor, user: @owner)
+
+      assert_equal [ "Dana Kim", true, "needs_changes", "Accepted the verdict of Pat (unverified)." ],
+                   [ accepted.reviewer_name, accepted.verified?, accepted.verdict.to_s, accepted.note ]
+      assert_equal [ "completed", "changes_requested", @owner ], [ review.reload.state, review.verdict, review.closed_by ]
+      assert review.gate.reload.resolved?
+    end
+
+    test "accepting is refused for feedback without a verdict, an outsider, an interactive review and a closed one" do
+      review = gated_review
+      outsider = create(:user, company: create(:company))
+      no_verdict = submit(review, notes: [ { label: "question", text: "Why Q3?" } ])
+      verdict = submit(review, verdict: "looks_good")
+
+      assert_match(/no verdict/, assert_raises(Reviews::Refused) { Reviews.accept!(review: review, submission: no_verdict, user: @owner) }.message)
+      assert_match(/member/, assert_raises(Reviews::Refused) { Reviews.accept!(review: review, submission: verdict, user: outsider) }.message)
+      assert review.reload.open?
+
+      Reviews.close!(review: review, user: @owner)
+      assert_match(/closed/, assert_raises(Reviews::Refused) { Reviews.accept!(review: review, submission: verdict, user: @owner) }.message)
+
+      interactive = Reviews.open!(page: @page, session: session_for("interactive"))
+      visitor = submit(interactive, verdict: "looks_good")
+      assert_match(/interactive/, assert_raises(Reviews::Refused) { Reviews.accept!(review: interactive, submission: visitor, user: @owner) }.message)
+      assert interactive.reload.open?
+    end
+
     test "feedback on an interactive review is sent on to its session and never closes it" do
       review = Reviews.open!(page: @page, session: session_for("interactive"))
 

@@ -210,6 +210,40 @@ describe('Projects/Reviews/ReviewScreen', () => {
     ).toBeInTheDocument();
   });
 
+  it("accepts a visitor's verdict; a member's own verdict and feedback without one offer nothing to accept", async () => {
+    renderReview({
+      submissions: [
+        buildPageReviewSubmission({
+          id: 90,
+          reviewerName: 'Pat',
+          verified: false,
+          verdict: 'needs_changes',
+          via: 'page',
+        }),
+        buildPageReviewSubmission({ id: 91, reviewerName: 'Lee', verified: false, verdict: 'none', via: 'page' }),
+        buildPageReviewSubmission({ id: 92, reviewerName: 'Olga', verified: true, verdict: 'looks_good' }),
+      ],
+    });
+
+    expect(screen.getAllByRole('button', { name: 'Accept verdict' })).toHaveLength(1);
+    const pat = screen.getByRole('listitem', { name: 'Feedback from Pat' });
+    await userEvent.click(within(pat).getByRole('button', { name: 'Accept verdict' }));
+    expect(router.post).toHaveBeenCalledWith(
+      '/company/projects/7/reviews/71/accept',
+      { submission_id: 90 },
+      expect.anything(),
+    );
+  });
+
+  it('offers no Accept verdict on a review a verdict does not close', () => {
+    renderReview({
+      canClose: false,
+      submissions: [buildPageReviewSubmission({ reviewerName: 'Pat', verified: false, verdict: 'looks_good' })],
+    });
+
+    expect(screen.queryByRole('button', { name: 'Accept verdict' })).not.toBeInTheDocument();
+  });
+
   it('shows a completed review read-only, with its feedback, earlier reviews and Open again', async () => {
     renderReview({
       review: buildPageReview({ state: 'completed', verdict: 'approved', closedByName: 'Olga', submissionsCount: 1 }),

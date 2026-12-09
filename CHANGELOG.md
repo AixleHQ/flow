@@ -20,6 +20,19 @@ governance, community health — carry none.
 - **Partner agencies**: **Needs attention** (`/attention`) lists, across every workspace you are in, the runs that failed, steps waiting for an answer, runs stopped by a provider quota, agent logins that need a new sign-in and, for admins, a trial ending or a workspace stopped for billing. The workspace switcher lists pinned and recently opened workspaces first and groups an agency's clients under the agency. The personal MCP server has `list_attention` and `list_agency_clients`.
 - **Inbox**: mute a whole workspace under **Profile → Notifications**, and turn on a daily email of what reached your Inbox unread.
 - **Admin**: **Agencies** in `/admin`: create, suspend, reactivate and terminate an agency, add its staff, attach a workspace to it or move one between agencies, end an attachment, record its own workspaces and take one person out of one client. **Agency client requests** is the queue of accepted requests for workspaces already paying us, approved or rejected there. The dashboard has a **Channel** column and filter, the agency a company came through or Direct, and its tiles are split between Direct and agencies.
+- **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
+
+### Changed
+- **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
+- **Pages**: chat runs on steps of every runtime, not only Claude Code.
+
+### Removed
+- **Reviews**: the `/review-complete` command. The person of an interactive session closes a review by telling the agent in their own words, on every runtime.
+
+### Fixed
+- **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
+- **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
+- **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.
 
 ## [1.27.0] - 2026-12-08
 
@@ -45,7 +58,6 @@ governance, community health — carry none.
 ### Fixed
 - **Sessions & Runs**: a Kiro session that pins no model shows the model it ran on under **Models**, `auto` (Kiro's own router, which does not say which model it picked), instead of nothing. Past sessions whose model calls named it are filled in by a migration.
 - **Templates**: exporting a project whose steps use the pull request tools, or that has a Slack button trigger, no longer fails validation.
-- **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.
 - **Profile**: clicking the sign-in URL in the Antigravity CLI auth terminal opens the whole URL, not only its first row cut off at the first wrap.
 - **Tasks**: a card an agent moves (`board_move_task`) shows as moved by the agent in the task's activity, not by a person.
 - **Integrations**: choosing **Connect → AWS**, **Google Cloud** or **Azure Cloud** no longer connects Cloud access (OIDC) and creates the project's issuer before you set anything up. The entry opens the dialog on that cloud's tab, and the first time the tab offers **Create issuer**; closing the dialog before that leaves the project's integrations as they were.

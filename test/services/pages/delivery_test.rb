@@ -138,6 +138,17 @@ module Pages
       assert_equal 1, typed.size
     end
 
+    test "feedback and chat messages reach a session on any runtime" do
+      review = create(:page_review, page: @page, session: ready_session(agent_type: "codex"))
+      create(:page_review_submission, page_review: review, verdict: "looks_good")
+      @session.update!(agent_type: "kiro_cli")
+      create(:page_message, page: @page)
+
+      assert_equal :done, Delivery.review(review)
+      assert_equal :done, Delivery.messages(@page)
+      assert_equal 2, typed.size
+    end
+
     test "feedback follows a review's session to the one that continued it after a restore" do
       original = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
                                                            state: "restored")
