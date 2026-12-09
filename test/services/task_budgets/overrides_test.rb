@@ -71,4 +71,23 @@ class TaskBudgets::OverridesTest < ActiveSupport::TestCase
 
     apply({ cost_budget: 500 })
   end
+
+  test "a body with a key that is not a field is refused" do
+    assert_raises(TaskBudgets::Invalid) { TaskBudgets::Overrides.apply_body!(task: @task, body: { time_spend: 5 }) }
+    assert_equal 0, @task.task_budgets.count
+  end
+
+  test "a body names the workflow as a whole number or null" do
+    TaskBudgets::Overrides.apply_body!(task: @task, body: { workflow_id: @workflow.id, time_budget: 600 })
+    TaskBudgets::Overrides.apply_body!(task: @task, body: { workflow_id: nil, time_budget: 60 })
+
+    assert_equal [ 600, 60 ], [ @workflow.id, nil ].map { |id| @task.task_budgets.find_by!(workflow_id: id).time_budget }
+  end
+
+  test "a workflow id that is not a whole number or null is refused, not coerced" do
+    [ @workflow.id.to_s, 1.5, [ @workflow.id ], {}, "" ].each do |value|
+      assert_raises(TaskBudgets::Invalid) { apply({ time_budget: 600 }, workflow_id: value) }
+    end
+    assert_equal 0, @task.task_budgets.count
+  end
 end

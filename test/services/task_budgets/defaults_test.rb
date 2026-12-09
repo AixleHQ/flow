@@ -56,4 +56,35 @@ class TaskBudgets::DefaultsTest < ActiveSupport::TestCase
 
     TaskBudgets::Defaults.replace!(project: @project, workflow: nil, fields: { time_budget: 600 })
   end
+
+  # The first write of a row: the writer found none, and another one inserted it before this
+  # one did. The stale row's insert hits the unique index; the write looks the row up again.
+  def race_on_first_write(workflow:, winner:)
+    proxy = @project.task_budget_defaults
+    stale = proxy.build(workflow_id: workflow&.id)
+    stale.define_singleton_method(:save!) do |*|
+      proxy.unstub(:find_or_initialize_by)
+      raise ActiveRecord::RecordNotUnique
+    end
+    winner.call
+    proxy.stubs(:find_or_initialize_by).returns(stale)
+
+    TaskBudgets::Defaults.replace!(project: @project, workflow: workflow, fields: { time_budget: 600 })
+  end
+
+  test "two first writes of the whole-task default both apply" do
+    race_on_first_write(workflow: nil, winner: -> { create(:task_budget_default, project: @project, runs_budget: 5) })
+
+    row = @project.task_budget_defaults.find_by!(workflow_id: nil)
+    assert_equal [ 600, 5 ], [ row.time_budget, row.runs_budget ]
+    assert_equal 1, @project.task_budget_defaults.count
+  end
+
+  test "two first writes of a workflow default both apply" do
+    race_on_first_write(workflow: @workflow, winner: -> { create(:task_budget_default, project: @project, workflow: @workflow, runs_budget: 5) })
+
+    row = @project.task_budget_defaults.find_by!(workflow_id: @workflow.id)
+    assert_equal [ 600, 5 ], [ row.time_budget, row.runs_budget ]
+    assert_equal 1, @project.task_budget_defaults.count
+  end
 end

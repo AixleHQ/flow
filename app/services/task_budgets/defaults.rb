@@ -10,17 +10,32 @@ module TaskBudgets
     # Invalid for anything else.
     def replace!(project:, workflow:, fields:)
       fields = Limits.strict!(fields, allowed: Limits::BUDGET_FIELDS)
-      row = project.task_budget_defaults.find_or_initialize_by(workflow_id: workflow&.id)
-      row.assign_attributes(fields)
-      if row.any_limit?
-        row.save!
-      else
-        row.destroy! if row.persisted?
-      end
+      row = write!(project: project, workflow_id: workflow&.id, fields: fields)
       BoardRefresh.request(project.board)
       row
     rescue ActiveRecord::RecordInvalid => e
       raise Invalid, e.record.errors.full_messages.to_sentence
+    end
+
+    # Finds the row and applies the fields. Two first writes of the same row both find none; the
+    # unique index lets one insert, and the other looks the row up again and applies its fields
+    # to the winner's.
+    def write!(project:, workflow_id:, fields:)
+      attempts = 0
+      begin
+        row = project.task_budget_defaults.find_or_initialize_by(workflow_id: workflow_id)
+        row.assign_attributes(fields)
+        if row.any_limit?
+          row.save!
+        elsif row.persisted?
+          row.destroy!
+        end
+        row
+      rescue ActiveRecord::RecordNotUnique
+        attempts += 1
+        retry if attempts < 2
+        raise
+      end
     end
 
     # A column's budget edits the default row of the workflow bound to the column. `fields` is
