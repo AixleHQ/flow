@@ -264,10 +264,12 @@ module ContainerStrategies
       InstructionReferences::Renderer.new(step: step, project: step_run&.workflow_run&.project).render(step.instructions)
     end
 
-    # The step's own instructions, not the session's initial prompt.
+    # The step's own instructions, not the session's initial prompt. A step with none (its
+    # work is in its sub-steps) still needs a prompt: an empty one leaves the CLI waiting, and
+    # tmux makes no paste buffer from an empty file.
     def agent_prompt(session)
       step_run = session.step_run
-      build_workflow_prompt(step_run&.step, step_run)
+      build_workflow_prompt(step_run&.step, step_run).presence || session.initial_prompt
     end
   end
 end

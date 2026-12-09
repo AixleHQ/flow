@@ -36,6 +36,7 @@ governance, community health — carry none.
 - **Reviews**: the `/review-complete` command. The person of an interactive session closes a review by telling the agent in their own words, on every runtime.
 
 ### Fixed
+- **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".
 - **Companies & projects**: the projects list no longer fails with an error when the last session waiting for a worker gets one while the page loads.
 - **Pages**: browser automation, an agent checking a page among it, can reach the comment box on a page's canvas by its role; it sat in a closed shadow root.
 - **Templates**: `templates:validate` no longer warns that a step names a tool it does not list when the step says it does not have that tool.
