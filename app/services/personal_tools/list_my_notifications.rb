@@ -29,7 +29,7 @@ module PersonalTools
       scope = notifications
       total = scope.count
       offset = [ params[:offset].to_i, 0 ].max
-      page = scope.includes(:company).limit(requested_limit).offset(offset).to_a
+      page = Notifications::Inbox.preload_quotes(scope.includes(:company).limit(requested_limit).offset(offset).to_a)
 
       success(total: total, has_more: offset + page.size < total,
               notifications: page.map { |notification| row(notification) })
@@ -54,7 +54,7 @@ module PersonalTools
       {
         id: notification.id, kind: notification.kind, category: kind.category.to_s,
         text: kind.title(notification).pluck(:text).join, details: kind.meta(notification).presence,
-        quote: kind.quote(notification), project_id: notification.project_id, company: notification.company.name,
+        quote: notification.quote, project_id: notification.project_id, company: notification.company.name,
         unread: notification.unread?, needs_action: notification.needs_action?, count: notification.count,
         at: notification.last_occurred_at.iso8601, url: path && absolute_url(path)
       }.compact

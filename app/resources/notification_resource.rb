@@ -38,9 +38,7 @@ class NotificationResource < ApplicationResource
   end
 
   typelize :string?
-  attribute :quote do |notification|
-    notification.kind_definition.quote(notification)
-  end
+  attribute :quote, &:quote
 
   typelize :string?
   attribute :action_label do |notification|

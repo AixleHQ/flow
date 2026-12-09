@@ -76,9 +76,7 @@ module Notifications
           text(strong(author), " commented on ", strong(task_label(notification)))
         end
 
-        def quote(notification)
-          TaskComment.find_by(id: param(notification, :comment_id))&.body.to_s.squish.truncate(200).presence
-        end
+        def quotes(notifications) = excerpts(notifications, TaskComment, :comment_id, :body)
 
         def meta(notification) = [ project_name(notification), "Tasks" ].compact
         def target_path(notification) = task_path(notification)
