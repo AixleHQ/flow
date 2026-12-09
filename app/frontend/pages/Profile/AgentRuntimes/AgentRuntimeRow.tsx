@@ -8,8 +8,10 @@ import {
   IconGauge,
   IconGripVertical,
   IconInfoCircle,
+  IconLogin,
   IconPlayerPlay,
   IconPlugX,
+  IconRefresh,
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 
@@ -142,6 +144,9 @@ export function AgentRuntimeRow({
             className={classes.action}
             size="xs"
             variant={status === 'signin' && primaryAction ? 'filled' : 'light'}
+            leftSection={
+              status === 'expiring' ? <IconRefresh size={13} aria-hidden /> : <IconLogin size={13} aria-hidden />
+            }
             onClick={onSignIn}
           >
             {action}

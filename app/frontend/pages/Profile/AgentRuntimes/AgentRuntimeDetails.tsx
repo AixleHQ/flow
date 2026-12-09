@@ -1,5 +1,5 @@
 import { Button } from '@mantine/core';
-import { IconCircleCheck, IconPalette, IconRefresh } from '@tabler/icons-react';
+import { IconCircleCheck, IconLogin, IconPalette } from '@tabler/icons-react';
 
 import type { AgentCredential } from '@/types/generated';
 
@@ -95,7 +95,7 @@ export function AgentRuntimeDetails({
         <Button
           variant="default"
           size="xs"
-          leftSection={<IconRefresh size={13} aria-hidden />}
+          leftSection={<IconLogin size={13} aria-hidden />}
           onClick={onSignIn}
           fullWidth
         >
