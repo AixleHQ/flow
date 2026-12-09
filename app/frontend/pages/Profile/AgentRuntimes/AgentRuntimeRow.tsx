@@ -132,7 +132,7 @@ export function AgentRuntimeRow({
           )}
           {statusLine(credential, status)}
         </div>
-        {billing}
+        {billing && <div className={classes.billing}>{billing}</div>}
       </div>
 
       <div className={classes.trail}>

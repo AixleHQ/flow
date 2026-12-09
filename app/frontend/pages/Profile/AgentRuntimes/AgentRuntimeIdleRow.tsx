@@ -22,7 +22,7 @@ export function AgentRuntimeIdleRow({ agent, billing, onConnect }: AgentRuntimeI
       <div className={classes.info}>
         <div className={classes.name}>{agent.name}</div>
         <div className={classes.meta}>{agent.description}</div>
-        {billing}
+        {billing && <div className={classes.billing}>{billing}</div>}
       </div>
       <div className={classes.trail}>
         <Button
