@@ -100,7 +100,9 @@
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 16px 22px 32px minmax(0, 1fr) auto auto 28px 28px;
+  --grip-width: 16px;
+
+  grid-template-columns: var(--grip-width) 22px 32px minmax(0, 1fr) auto auto 28px 28px;
   grid-template-areas: 'grip rank logo main chip act dc info';
   column-gap: 10px;
   align-items: center;
@@ -143,7 +145,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
+  width: var(--grip-width);
   height: 32px;
   padding: 0;
   border: none;
@@ -369,7 +371,7 @@
    the action drop to a second line under the name. */
 @container runtimes (max-width: 600px) {
   .row {
-    grid-template-columns: 16px 22px 32px minmax(0, 1fr) 28px 28px;
+    grid-template-columns: var(--grip-width) 22px 32px minmax(0, 1fr) 28px 28px;
     grid-template-areas:
       'grip rank logo main dc info'
       '. . . trail trail trail';
@@ -404,5 +406,20 @@
 
   .trail:empty {
     display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .row {
+    --grip-width: 32px;
+  }
+
+  .grip {
+    height: 44px;
+  }
+
+  .grip svg {
+    width: 22px;
+    height: 22px;
   }
 }
