@@ -15,7 +15,7 @@ describe('runtimeStatus', () => {
 
   it.each([
     { connectionStatus: 'error' as const },
-    { connectionStatus: 'expired' as const },
+    { connectionStatus: 'expired' as const, launchable: false },
     { launchable: false },
   ])('asks for a sign-in when %o', (overrides) => {
     expect(runtimeStatus(credential(overrides))).toBe('signin');
@@ -28,6 +28,10 @@ describe('runtimeStatus', () => {
     expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z', connectionStatus: 'error' }))).toBe(
       'signin',
     );
+  });
+
+  it('keeps a lapsed base token connected while a refresh token still renews it', () => {
+    expect(runtimeStatus(credential({ connectionStatus: 'expired', launchable: true }))).toBe('connected');
   });
 
   it('keeps a working login connected though the server cannot renew it by itself', () => {

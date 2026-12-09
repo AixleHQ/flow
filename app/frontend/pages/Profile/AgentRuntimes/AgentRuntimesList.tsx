@@ -24,7 +24,7 @@ import { AgentRuntimeIdleRow } from './AgentRuntimeIdleRow';
 import { AgentRuntimeRow } from './AgentRuntimeRow';
 import classes from './AgentRuntimes.module.css';
 import { CardKeyboardSensor, CardMouseSensor, CardTouchSensor } from './cardSensors';
-import { runtimeStatus, skippedAhead, skippedSubject } from './runtimeStatus';
+import { isRunnable, runtimeStatus, skippedAhead, skippedSubject } from './runtimeStatus';
 import type { RuntimeAgent } from './types';
 
 const KEYBOARD_INSTRUCTIONS =
@@ -78,6 +78,7 @@ export function AgentRuntimesList({
   const restore = skippedForSignIn
     ? 'Sign in again to restore your order.'
     : `${skipped.length > 1 ? 'They are' : 'It is'} back in your order when the limit resets.`;
+  const noneRunnable = credentials.length > 0 && !credentials.some((c) => isRunnable(runtimeStatus(c)));
   const firstToSignIn = credentials.find((credential) => runtimeStatus(credential) === 'signin');
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -152,6 +153,16 @@ export function AgentRuntimesList({
               </span>
             )}
           </div>
+
+          {noneRunnable && (
+            <div className={classes.notice}>
+              <IconAlertTriangle size={15} className={classes.noticeIcon} aria-hidden />
+              <span>
+                No runtime can run right now, so steps stop on <b>{nameOf(credentials[0].agentType)}</b>. Sign in
+                again, or wait for a usage limit to reset.
+              </span>
+            </div>
+          )}
 
           {first && skipped.length > 0 && (
             <div className={classes.notice}>

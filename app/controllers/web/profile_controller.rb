@@ -174,7 +174,9 @@ class Web::ProfileController < Web::ApplicationController
     membership_ok = update_current_membership_profile
 
     if user_ok && membership_ok
-      redirect_to profile_path, notice: "Profile updated successfully"
+      # A reorder confirms itself on the card ("Order saved"); a toast on every drop is noise.
+      flash[:notice] = "Profile updated successfully" unless runtime_order_only?
+      redirect_to profile_path
     else
       errors = current_user.errors.any? ? current_user.errors : current_membership&.errors
       redirect_to profile_path, inertia: { errors: errors }
@@ -198,10 +200,14 @@ class Web::ProfileController < Web::ApplicationController
     credential = current_company_credentials.find(params[:agent_credential_id])
     credential.destroy!
 
-    redirect_to profile_path, notice: "#{credential.agent_type.titleize} credentials removed"
+    redirect_to profile_path, notice: "#{AgentRuntime.label_for(credential.agent_type)} disconnected"
   end
 
   private
+
+  def runtime_order_only?
+    params[:profile].respond_to?(:keys) && params[:profile].keys == [ "runtime_order" ]
+  end
 
   def sign_in_methods
     current_user.user_identities.includes(:identity_provider).order(:created_at).map do |identity|
