@@ -12,7 +12,7 @@ module Pages
   class AgentSetup
     EXCLUDED_TOOLS = %w[request_review page_chat_enable].freeze
 
-    Result = Data.define(:runtime, :configured_agent, :model, :reasoning_effort, :params, :instructions)
+    Result = Data.define(:runtime, :configured_agent, :model, :reasoning_effort, :resources, :instructions)
 
     def self.for(page)
       new(page).call
@@ -41,12 +41,12 @@ module Pages
                                   session_type: "agent_session")
       config = StepSetupResolver.new(probe, @step).resolve
       Result.new(
-        runtime: config[:agent_runtime].to_s,
+        runtime: @step.required_agent_runtime.presence || owner_runtime,
         configured_agent: @step.agent,
         model: @step.preferred_model.presence,
         reasoning_effort: @step.reasoning_effort.presence,
         instructions: instructions,
-        params: {
+        resources: {
           tool_ids: config[:tool_ids] - excluded_tool_ids,
           skill_ids: config[:skill_ids],
           mcp_server_ids: config[:mcp_server_ids],
@@ -63,17 +63,16 @@ module Pages
     def bare
       Result.new(
         runtime: owner_runtime, configured_agent: nil, model: nil, reasoning_effort: nil, instructions: "",
-        params: {
+        resources: {
           tool_ids: [], skill_ids: [], mcp_server_ids: [], repository_ids: [], input_asset_ids: [],
           config_item_ids: [], integration_ids: [], tracker_ids: [], page_inputs: { @page.id => "edit" }
         }
       )
     end
 
-    # The same pick a workflow step that pins no runtime makes (SessionConfigResolver).
+    # The same pick a workflow step that pins no runtime makes (SessionService#workflow_step_runtime).
     def owner_runtime
-      membership = @page.owner && CompanyMembership.find_by(user_id: @page.owner_id, company_id: @page.project.company_id)
-      membership&.default_agent_runtime.presence || "claude_code"
+      Agents::RuntimeOrder.runtime_for(user_id: @page.owner_id, company_id: @page.project.company_id) || "claude_code"
     end
 
     def excluded_tool_ids

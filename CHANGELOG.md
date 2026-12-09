@@ -34,6 +34,8 @@ governance, community health — carry none.
 
 ### Fixed
 - **Reviews**: each feedback records the page version its reviewer had open. The review screen shows it beside the feedback and says when the page has moved on since the review was opened ("opened on version 1 · showing version 2"), and the feedback an agent reads names it per reviewer, so a verdict given on an older version is no longer taken for the latest.
+- **Pages**: a page whose setup step has a GitHub, GitLab, Bitbucket or Azure DevOps repository starts its page agent. The start was refused with "Integrations contains integrations of a provider that cannot be attached".
+- **Pages**: a page whose agent cannot start is paused, with the reason on its screen in Flow and **Turn back on**, instead of showing the chat as starting for ever. Turning it back on sends the agent the messages that waited.
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 - **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.

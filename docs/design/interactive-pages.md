@@ -1275,6 +1275,7 @@ None at the moment. Questions raised during the build go here.
 | 2026-12-04 | Pages as an input; the page agent | Sessions gain one thing: pages as an input next to repositories and assets, with read or edit access, and page tools. Workflows get no setting about answering pages. The page agent takes its agent, instructions, skills, tools, connectors, repositories (writable ones too), config items and assets from a workflow step the page refers to, by default its author step, read at every session start; Flow's page context frames the instructions. Leaving the step's instructions out was proposed and dropped the same day: the workflow is where a team prepares its agent. The page keeps only its password, chat switch, brief, access to the run's task, live app port and lifetime. A page agent never resumes the author step's conversation (§6.5). |
 | 2026-12-04 | Responsibility | The page's owner answers for their data: no admin acknowledgement, no forced read-only repositories, no refused write tools. The page states what its agent can read and write. Nothing is refused, the owner's personal connections included; they are listed in a group of their own (§6.8). |
 | 2026-12-04 | Limits | No product limits for now: no cap on a page's messages or its agent's turns, no breaker. Only technical guards stay: unlock throttling, message size, queue cap, request flood, canvas size (§6.7). Back later if pages need them. |
+| 2026-12-09 | A refused start pauses the page | A page agent that cannot start pauses its page with the reason, shown in Flow, with no email; turning the page back on delivers what waited (§15). |
 | 2026-12-09 | Chat without a step; pages from the personal MCP | A page's setup step is optional: without one the chat starts a bare page agent, with the brief and the page's own tools only. Members make and change pages through the personal MCP, which returns a page's password as its settings in Flow show it (§15). |
 | 2026-12-06 | App tab in Flow; no version without a change | Members open a page's live app on its screen in Flow, as on the page; asking questions on a page makes no new versions (§15). |
 | 2026-12-06 | Pages without a canvas | A page's canvas is optional: a page can be a chat, or the live app its agent serves, with nothing drawn (§15). |
@@ -1501,3 +1502,22 @@ the sections above:
   project. The Aixle Builder is not given them, so no password reaches an agent's
   transcript. Flow's page settings and these tools change a page through one
   module, `Pages::PageSettings`.
+- **A page agent's setup is attached as a step session's is** (§6.5; found on staging
+  2026-12-09). `Pages::Agent` handed the setup it resolved from the step to
+  `SessionService.create_and_start` as ids a person picked, which are checked
+  strictly on create. The integration a step's GitHub, GitLab, Bitbucket or Azure
+  DevOps repository brings is one a person cannot attach, so the page agent of every
+  step with such a repository was refused (`Integrations contains integrations of a
+  provider that cannot be attached`), while the step itself ran. The setup now
+  travels as `params[:resolved]`, attached after the save and scoped to the project,
+  as a step's own session gets it: what that session would drop, such as an archived
+  skill, is dropped here too, and does not refuse the start.
+- **A page agent that cannot start pauses its page** (§6.5; decided 2026-12-09). A
+  refused start was only logged: the queued message kept the chat at *Starting* for
+  ever, and only Reset followed by Start showed why. Now a start that cannot succeed
+  until someone changes a setting (no login for the runtime, a connector not
+  connected, a page with no owner, a session the app refuses) pauses the page with
+  the reason (`pages.paused_reason`). Flow's page screen shows it with **Turn back
+  on**; visitors see the chat as paused, without the reason. Nobody is emailed (the
+  pause after two failed sessions still emails the owner). Turning the page back on,
+  or its chat on, clears the reason and delivers the messages that waited.

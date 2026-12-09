@@ -267,6 +267,26 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_equal "running", session.reload.state
   end
 
+  test "turning a paused page back on clears its reason and delivers the messages that waited" do
+    @page.update!(chat_enabled: true, state: "paused", paused_reason: "Connect Codex", session_failures: 2)
+    create(:page_message, page: @page, state: "queued")
+
+    assert_enqueued_with(job: Pages::DeliveryJob, args: [ "messages", @page.id, 0 ]) do
+      patch company_project_page_path(@project, @page), params: { state: "enabled" }
+    end
+
+    @page.reload
+    assert_equal [ "enabled", nil, 0 ], [ @page.state, @page.paused_reason, @page.session_failures ]
+  end
+
+  test "the page's screen says why it is paused" do
+    @page.update!(state: "paused", paused_reason: "Connect Codex")
+
+    get company_project_page_path(@project, @page)
+
+    assert_inertia_props { |props| assert_equal "Connect Codex", props[:page][:pausedReason] }
+  end
+
   test "project pages share whether pages are on and the open reviews, for the sidebar" do
     create(:page_review, page: @page, project: @project)
 

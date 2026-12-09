@@ -116,11 +116,13 @@ module Pages
       assert_nil @page.reload.current_session
     end
 
-    test "a page whose agent cannot start stops delivery" do
+    test "a page whose agent cannot start stops delivery and is paused with the reason" do
       create(:page_message, page: @page)
-      @page.update!(current_session: nil, setup_step: nil)
+      @page.update!(current_session: nil)
 
       assert_equal :stop, Delivery.messages(@page)
+      assert_equal "paused", @page.reload.chat_status
+      assert_not_nil @page.paused_reason
     end
 
     test "new feedback on an interactive review is written beside the page and its session is prompted once" do

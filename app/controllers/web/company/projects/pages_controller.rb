@@ -197,7 +197,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   def reach
     return nil unless @page.owner
 
-    setup = Pages::AgentSetup.for(@page).params
+    setup = Pages::AgentSetup.for(@page).resources
     {
       # Every page agent can also close its page's review (`review_complete`, by injection).
       tools: (Tool.where(id: setup[:tool_ids]).pluck(:name) + %w[review_complete]).uniq.sort,

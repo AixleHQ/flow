@@ -31,12 +31,42 @@ module Pages
       @page.update!(state: "enabled", chat_enabled: false)
       assert_equal "Chat is off on this page", refusal
 
-      @page.update!(chat_enabled: true, owner: nil)
-      assert_equal "The page has no owner to run as", refusal
-
-      @page.update!(owner: @owner)
+      @page.update!(chat_enabled: true)
       @project.update!(interactive_pages_enabled: false)
       assert_match(/off for this project/, refusal)
+      assert_equal "enabled", @page.reload.state
+    end
+
+    test "a start that cannot succeed pauses the page with the reason, so the chat stops showing it starting" do
+      create(:page_message, page: @page, state: "queued")
+      @step.update!(required_agent_runtime: "codex")
+
+      reason = nil
+      assert_no_enqueued_emails { reason = refusal }
+
+      @page.reload
+      assert_equal [ "paused", "paused", reason ], [ @page.state, @page.chat_status, @page.paused_reason ]
+
+      @page.update!(state: "enabled", paused_reason: nil, owner: nil)
+      assert_match(/no owner to run its agent as/, refusal)
+      assert_equal "paused", @page.reload.state
+    end
+
+    test "a step with a repository and a skill since archived starts its page agent as the step's own session would" do
+      mock_temporal_start
+      create(:agent_credential, user: @owner, company: @company, agent_type: "claude_code")
+      github = create(:integration, :github, :active, company: @company)
+      repository = create(:repository, scope: @project, integration: github)
+      archived = create(:skill, scope: @project)
+      @step.update!(repository_ids: [ repository.id ], skill_ids: [ archived.id ])
+      archived.update!(archived_at: Time.current)
+
+      session = Agent.ensure_running(@page)
+
+      assert session.persisted?
+      assert_equal [ [ repository.id ], [ github.id ], [] ],
+                   [ session.repository_ids, session.integration_ids, session.skill_ids ]
+      assert_equal "enabled", @page.reload.state
     end
 
     test "a page with no step starts a bare agent on the owner's first runtime, with only the page's own tools" do

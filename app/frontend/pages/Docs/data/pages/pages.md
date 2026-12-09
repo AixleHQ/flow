@@ -262,6 +262,12 @@ session; suspended, it holds none.
   clean conversation.
 - A page whose agent fails twice in a row is **Paused** and its owner told by email.
   **Turn back on** in **Page settings** starts the count again.
+- A page whose agent cannot start until someone changes a setting is **Paused** at
+  once, with the reason on its screen in Flow: its owner has no login for the
+  runtime the setup step needs, a connector the step uses is not connected, or the
+  page has no owner. Nobody is emailed. Fix the cause, then **Turn back on** on the
+  page's screen or in **Page settings**; the messages that waited go to the agent.
+  Visitors see the chat as paused, without the reason.
 
 ### Messages and comments
 
