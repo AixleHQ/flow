@@ -151,11 +151,13 @@ const ReviewScreen = () => {
   const closedVerdict = review.verdict ? REVIEW_VERDICTS[review.verdict] : null;
   const meta = [
     review.mode === 'gated' ? 'Opened by an automatic step' : 'Opened by an interactive session',
-    review.requestedByName && `for ${review.requestedByName}`,
+    review.requestedByName && `asked by ${review.requestedByName}`,
+    isOpen && (review.mode === 'gated' ? 'any member decides' : 'any reviewer decides'),
     formatDateMedium(review.createdAt),
   ].filter(Boolean);
 
-  let explanation = 'The session that asked gets your feedback; its person closes the review.';
+  let explanation =
+    "The session that asked gets your feedback. The first verdict closes the review, yours or anyone's on the page; notes alone do not.";
   if (review.gated) {
     explanation = canClose ? verdictExplanation(review) : `This review held task #${review.boardTaskNumber}.`;
   } else if (review.mode === 'gated') {

@@ -67,10 +67,11 @@ module Pages
     end
 
     # A review's new feedback goes to the interactive session that opened it; a
-    # suspended one is woken first.
+    # suspended one is woken first. The feedback whose verdict closed the review goes
+    # too, and the prompt says the review is closed.
     def review(review)
       review.reload
-      return :stop unless review.open? && review.interactive?
+      return :stop unless review.interactive?
 
       pending = review.submissions.where(delivered_at: nil).to_a
       return :done if pending.empty?
@@ -81,7 +82,8 @@ module Pages
 
       path = "#{review.feedback_dir}/#{review.id}.md"
       return :wait unless write(session, path, Pages::Feedback.review(review))
-      return :wait unless type(session, "New review feedback on the page: #{path}")
+      prompt = review.open? ? "New review feedback on the page: #{path}" : "A verdict closed the review on the page: #{path}"
+      return :wait unless type(session, prompt)
 
       PageReviewSubmission.where(id: pending.map(&:id)).update_all(delivered_at: Time.current)
       :done

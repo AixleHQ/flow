@@ -41,7 +41,7 @@ module Pages
       review = page.open_review
       return nil unless review
 
-      { id: review.id, note: review.note.to_s, page_version: review.page_version }
+      { id: review.id, note: review.note.to_s, page_version: review.page_version, mode: review.mode.to_s }
     end
 
     def default_author(message)

@@ -117,6 +117,21 @@ class Templates::RepositoryValidatorTest < ActiveSupport::TestCase
     assert_empty validate, "a warning is not an error"
   end
 
+  test "a step that says it does not have a tool is not asking for it" do
+    target = checkout(@root)
+
+    assert_empty warnings_for(target, "You do not have `board_move_task`; never call board_add_comment, work without board_list_gates.")
+  end
+
+  test "a tool the step denies once and asks for later still gets a warning" do
+    target = checkout(@root)
+
+    warnings = warnings_for(target, "You do not have board_move_task yet. When done, call board_move_task.")
+
+    assert_equal [ "workflow delivery step implement names board_move_task but does not list it in tools" ],
+                 warnings["acme/dev-team-sdlc"]
+  end
+
   test "a step that names only the tools it lists gets no warning" do
     target = checkout(@root)
 

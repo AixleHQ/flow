@@ -224,6 +224,16 @@ describe('Projects/Reviews/ReviewScreen', () => {
     ).toBeInTheDocument();
   });
 
+  it('says who asked and who decides: any member on an automatic step, any reviewer on an interactive session', () => {
+    const { unmount } = renderReview();
+    expect(screen.getByText(/asked by Dana Kim · any member decides/)).toBeInTheDocument();
+    unmount();
+
+    renderReview({ review: buildPageReview({ mode: 'interactive', gated: false, boardTaskNumber: null }) });
+    expect(screen.getByText(/asked by Dana Kim · any reviewer decides/)).toBeInTheDocument();
+    expect(screen.getByText(/The first verdict closes the review, yours or anyone's on the page/)).toBeInTheDocument();
+  });
+
   it("accepts a visitor's verdict; a member's own verdict and feedback without one offer nothing to accept", async () => {
     renderReview({
       submissions: [

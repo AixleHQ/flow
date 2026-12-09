@@ -53,6 +53,15 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     assert_response :gone
   end
 
+  test "the open review tells the page whether a verdict on it closes it outright" do
+    review = create(:page_review, page: @page, note: "Check Q3")
+
+    get api_v1_internal_page_path(@page.public_id), headers: auth
+
+    assert_equal({ "id" => review.id, "note" => "Check Q3", "page_version" => 1, "mode" => "interactive" },
+                 response.parsed_body["review"])
+  end
+
   test "a page of a project with pages off is gone" do
     @project.update!(interactive_pages_enabled: false)
 
