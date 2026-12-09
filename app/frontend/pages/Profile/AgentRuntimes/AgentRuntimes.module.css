@@ -372,13 +372,21 @@
 
 /* Below this width the card cannot hold name, status and action on one line, so the status and
    the action drop to a second line under the name. */
+/* Below this width the card cannot hold name, status and action on one line. The text block and the
+   status-and-action block dissolve into the grid, so the status can sit under the name and the
+   action on a line of its own, without rendering either twice. Row gaps are margins, because an
+   empty row (no billing, no action) must take no space. The tall controls span the first two rows
+   so that their height does not open a gap between the name and its status. */
 @container runtimes (max-width: 600px) {
   .row {
     grid-template-columns: var(--grip-width) 22px 32px minmax(0, 1fr) 28px 28px;
     grid-template-areas:
-      'grip rank logo main dc info'
-      '. . . trail trail trail';
-    row-gap: 10px;
+      'grip rank logo name dc info'
+      'grip . logo chip dc info'
+      '. . . meta meta meta'
+      '. . . billing billing billing'
+      '. . . act act act';
+    row-gap: 0;
     align-items: start;
     padding-left: 4px;
   }
@@ -387,19 +395,25 @@
     margin-left: -4px;
   }
 
-  .rowSolo,
-  .rowIdle {
+  .rowSolo {
     grid-template-columns: 32px minmax(0, 1fr) 28px 28px;
     grid-template-areas:
-      'logo main dc info'
-      '. trail trail trail';
+      'logo name dc info'
+      'logo chip dc info'
+      '. meta meta meta'
+      '. billing billing billing'
+      '. act act act';
     padding-left: 12px;
   }
 
   .rowIdle {
+    grid-template-columns: 32px minmax(0, 1fr);
     grid-template-areas:
-      'logo main main main'
-      '. trail trail trail';
+      'logo name'
+      'logo meta'
+      '. billing'
+      '. act';
+    padding-left: 12px;
   }
 
   /* The handle is taller than its icon (a finger-sized target), so its icon sits at the top, level
@@ -408,17 +422,32 @@
     align-items: flex-start;
   }
 
+  .info,
   .trail {
-    grid-area: trail;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding-right: 6px;
+    display: contents;
   }
 
-  .trail:empty {
-    display: none;
+  .name {
+    grid-area: name;
+  }
+
+  .chip {
+    justify-self: start;
+    margin-top: 6px;
+  }
+
+  .meta {
+    grid-area: meta;
+    margin-top: 6px;
+  }
+
+  .billing {
+    grid-area: billing;
+  }
+
+  .action {
+    margin-top: 10px;
+    margin-right: 6px;
   }
 }
 
