@@ -10,7 +10,8 @@ module BudgetLimits
       validates :"#{measure}_budget", numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
     end
 
-    validates :workflow_id, tenant_ids: { model: Workflow }, allow_nil: true
+    validates :workflow_id, tenant_ids: { model: Workflow }, allow_nil: true,
+                            if: -> { new_record? || will_save_change_to_workflow_id? }
   end
 
   def limit(measure) = self[:"#{measure}_budget"]

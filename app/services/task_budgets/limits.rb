@@ -10,14 +10,19 @@ module TaskBudgets
 
     module_function
 
+    # A request value as a Hash with symbol keys; anything but an object is refused.
+    def object!(value)
+      value = value.to_unsafe_h if value.respond_to?(:to_unsafe_h)
+      raise Invalid, "A budget must be an object of fields" unless value.is_a?(Hash)
+
+      value.symbolize_keys
+    end
+
     # The fields of `allowed` that are present, as a Hash. A limit is nil or a whole number and
     # an unlimited flag is true or false; a value of another type, and a field that is not
     # allowed, are refused, not coerced or dropped.
     def strict!(fields, allowed:)
-      fields = fields.to_unsafe_h if fields.respond_to?(:to_unsafe_h)
-      raise Invalid, "A budget must be an object of fields" unless fields.is_a?(Hash)
-
-      fields = fields.symbolize_keys
+      fields = object!(fields)
       unknown = fields.keys - allowed
       raise Invalid, "Unknown field: #{unknown.join(', ')}" if unknown.any?
 

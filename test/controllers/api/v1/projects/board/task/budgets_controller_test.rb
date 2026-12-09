@@ -53,6 +53,22 @@ module Api
               assert_equal 0, @task.task_budgets.count
             end
 
+            test "update refuses a key that is not a field of the row" do
+              patch_row(time_spend: 5)
+
+              assert_response :unprocessable_entity
+              assert_equal 0, @task.task_budgets.count
+            end
+
+            test "update refuses a workflow id that is not a whole number or null" do
+              [ @workflow.id.to_s, 1.5, [ @workflow.id ], {} ].each do |value|
+                patch_row(workflow_id: value, time_budget: 600)
+
+                assert_response :unprocessable_entity
+              end
+              assert_equal 0, @task.task_budgets.count
+            end
+
             test "update refuses a workflow of another project" do
               other = create(:workflow, scope: create(:project, company: @company, owner: @user))
 

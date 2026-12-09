@@ -39,6 +39,16 @@ class TaskBudgetTest < ActiveSupport::TestCase
 
     assert_not build(:task_budget, board_task: @task, workflow: foreign).valid?
   end
+
+  test "a limit-only update runs no ownership query, and a foreign workflow is still refused" do
+    row = TaskBudget.find(create(:task_budget, board_task: @task, workflow: @workflow).id)
+
+    assert_no_queries_match(/FROM "workflows"/) { row.update!(time_budget: 60) }
+
+    foreign = create(:workflow, scope: create(:project, company: @project.company, owner: @user))
+    row.workflow_id = foreign.id
+    assert_not row.valid?
+  end
 end
 
 class TaskBudgetDefaultTest < ActiveSupport::TestCase
@@ -56,5 +66,15 @@ class TaskBudgetDefaultTest < ActiveSupport::TestCase
 
     assert_not build(:task_budget_default, project: @project).valid?
     assert_raises(ActiveRecord::RecordNotUnique) { TaskBudgetDefault.new(project: @project).save!(validate: false) }
+  end
+
+  test "a limit-only update runs no ownership query, and a foreign workflow is still refused" do
+    row = TaskBudgetDefault.find(create(:task_budget_default, project: @project, workflow: @workflow).id)
+
+    assert_no_queries_match(/FROM "workflows"/) { row.update!(time_budget: 60) }
+
+    foreign = create(:workflow, scope: create(:project, company: @project.company, owner: @user))
+    row.workflow_id = foreign.id
+    assert_not row.valid?
   end
 end

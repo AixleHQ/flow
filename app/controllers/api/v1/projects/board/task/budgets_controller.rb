@@ -7,9 +7,7 @@ module Api
         module Task
           class BudgetsController < Task::ApplicationController
             def update
-              row = TaskBudgets::Overrides.apply!(
-                task: current_task, workflow_id: params[:workflow_id].presence, fields: row_fields
-              )
+              row = TaskBudgets::Overrides.apply_body!(task: current_task, body: request_body)
               render json: TaskBudgetResource.new(row).to_h
             rescue TaskBudgets::Invalid => e
               render json: { errors: [ e.message ] }, status: :unprocessable_entity
@@ -17,9 +15,9 @@ module Api
 
             private
 
-            # The row's own fields as sent, so a value of the wrong shape is refused, not dropped.
-            def row_fields
-              params.to_unsafe_h.slice(*TaskBudgets::Limits::TASK_FIELDS.map(&:to_s))
+            # What the request carries besides the route's own parameters (project, task, format).
+            def request_body
+              params.to_unsafe_h.except(*request.path_parameters.keys.map(&:to_s))
             end
           end
         end
