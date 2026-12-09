@@ -88,9 +88,8 @@ class Admin::AgenciesTest < ActionDispatch::IntegrationTest
     assert agency.client?(company)
   end
 
-  test "agencies are not there while the flag is off" do
-    FeatureFlag.find_by!(key: "agencies").update!(enabled: false)
-    Current.feature_snapshot = nil
+  test "agencies are not there outside the hosted product" do
+    disable_agencies!
 
     get admin_agencies_path
 

@@ -41,12 +41,12 @@ class Web::Company::PartnersTest < ActionDispatch::IntegrationTest
     assert CompanyMembership.find_by!(user: agency_admin, company: @company).active?
   end
 
-  test "the browser hears agencies are on only where we host, whatever the flag says" do
+  test "the browser hears agencies are on only where we host" do
     sign_in_as(@client_admin)
     get company_settings_path
     assert inertia.props.dig(:settings, :agencies)
 
-    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SELF_HOSTED))
+    disable_agencies!
     get company_settings_path
     assert_not inertia.props.dig(:settings, :agencies)
     get company_settings_partner_path

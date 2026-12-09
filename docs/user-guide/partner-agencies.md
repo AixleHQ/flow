@@ -5,8 +5,7 @@ for its clients, builds their workflows and helps them run. An agency is not a w
 runs nothing and is billed for nothing; a workspace it brought is still the client's own,
 billed to the client as any other.
 
-Agencies exist where we host Flow, and only once an operator turns on the `agencies` feature
-flag. The design, with the reasons behind each rule, is
+Agencies exist only where we host Flow. The design, with the reasons behind each rule, is
 [docs/design/agency-partners.md](../design/agency-partners.md).
 
 ---

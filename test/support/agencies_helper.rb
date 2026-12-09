@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
-# Agencies exist only where we host, behind the `agencies` flag (Agencies.enabled?).
+# Agencies exist only where we host (Agencies.enabled?).
 module AgenciesHelper
   def enable_agencies!
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
-    FeatureFlag.find_or_create_by!(key: "agencies").update!(enabled: true)
-    Current.feature_snapshot = nil
+  end
+
+  def disable_agencies!
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SELF_HOSTED))
   end
 end

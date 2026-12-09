@@ -1,6 +1,6 @@
 # Agencies: partners who bring and run workspaces for their clients
 
-**Status:** Built 2026-12-08 (#1049): phases 1–3 of §10, where we host, behind the `agencies` feature flag. Phase 4 is
+**Status:** Built 2026-12-08 (#1049): phases 1–3 of §10, where we host (`Deployment.saas?`), with no feature flag (dropped 12-09). Phase 4 is
 not built. Where the build departs from this proposal is in §13; the questions for legal are in §12.
 **Audience:** Leadership deciding the partner program; engineers who will build it; operators who will run it.
 **Related:** [tenant-usage-report.md](./tenant-usage-report.md) (the admin dashboard the agency's dashboard is cut
@@ -351,7 +351,7 @@ per change. Agency staff: invitation to the agency; a client given to them; a pr
 14. **Trial farming**: an agency proposing workspaces to run free trials for its own work. The Channel filter shows it;
     a cap on an agency's workspaces on trial if it happens.
 15. **Self-hosted and AWS container installations** meter nothing for us. The program is hosted-only
-    (`Deployment.saas?`), behind a feature flag.
+    (`Deployment.saas?`). Proposed behind a feature flag; built without one (§13).
 
 ## 10. Phases
 
@@ -410,6 +410,8 @@ Listed so they are not lost; this document takes no position on them.
 Built on 2026-12-08 in #1049, phases 1 to 3 together. The user-facing description is
 [../user-guide/partner-agencies.md](../user-guide/partner-agencies.md). Where the build departs from the sections above:
 
+- **No feature flag** (§9 item 15, dropped 12-09). `Agencies.enabled?` is `Deployment.saas?` alone: the program is on
+  wherever we host, and nowhere else. The browser gets the same answer as `settings.agencies`.
 - **Agency logins are made inside a client, not in the console** (§6.6). There is no `terminal_sessions.agency_id`: a
   login session already runs in a company, and the credential's owner is taken from the person's membership there
   (`AgentCredential.owner_for`), so a login made from the person's profile inside any client is stored for the agency.

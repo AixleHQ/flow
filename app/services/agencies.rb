@@ -6,6 +6,6 @@ module Agencies
   module_function
 
   def enabled?
-    Deployment.saas? && Feature.enabled?(:agencies)
+    Deployment.saas?
   end
 end

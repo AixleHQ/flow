@@ -61,13 +61,12 @@ class Web::Agency::ConsoleTest < ActionDispatch::IntegrationTest
     assert_redirected_to agency_console_path(agency_slug: slug)
   end
 
-  test "anyone else, or anyone while agencies are off, finds nothing there" do
+  test "anyone else, or anyone outside the hosted product, finds nothing there" do
     sign_in_as(person(company: @client, membership_role: "admin"))
     get agency_clients_path(agency_slug: slug)
     assert_response :not_found
 
-    FeatureFlag.find_by!(key: "agencies").update!(enabled: false)
-    Current.feature_snapshot = nil
+    disable_agencies!
     sign_in_as(@admin)
     get agency_clients_path(agency_slug: slug)
     assert_response :not_found
