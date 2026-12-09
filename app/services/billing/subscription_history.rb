@@ -7,8 +7,6 @@ module Billing
   # stopped it, and an AWS Marketplace subscription is the licence AWS issued
   # for it, which the company keeps once it ends.
   class SubscriptionHistory
-    AWS_BILLING_URL = "https://console.aws.amazon.com/billing/home#/bills"
-
     CARD_RUNNING = %w[active cancelling payment_failed].freeze
     LICENSE_STOPPED = %w[ending ended].freeze
 
@@ -91,7 +89,7 @@ module Billing
             period_starts_at: month, period_ends_at: month.next_month, next_invoice_at: month.next_month,
             usage: license_usage(license, since: [ month, license.subscribed_at ].compact.max, until_time: now,
                                           reported_in: month...month.next_month),
-            invoices_url: AWS_BILLING_URL, aws_account_id: license.customer_aws_account_id)
+            invoices_url: MarketplaceListing.invoices_url, aws_account_id: license.customer_aws_account_id)
     end
 
     def stopped_licenses
@@ -107,7 +105,7 @@ module Billing
             period_starts_at: license.subscribed_at, period_ends_at: cancelled_at, cancelled_at: cancelled_at,
             usage: license_usage(license, since: [ month, license.subscribed_at ].compact.max, until_time: cancelled_at,
                                           reported_in: month...month.next_month),
-            invoices_url: AWS_BILLING_URL, aws_account_id: license.customer_aws_account_id)
+            invoices_url: MarketplaceListing.invoices_url, aws_account_id: license.customer_aws_account_id)
     end
 
     # Nothing records when a licence entered `ending`; the event that closed it

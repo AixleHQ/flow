@@ -121,6 +121,19 @@ class Web::TrialSharedPropTest < ActionDispatch::IntegrationTest
     assert_equal "canceled", marketplace_prop[:status]
   end
 
+  test "and is given the Express Checkout link beside the listing where the listing is sold that way" do
+    @company.update!(billing_provider: Company::BILLING_PROVIDER_AWS_MARKETPLACE,
+                     billing_state: "blocked", billing_block_reason: "canceled")
+
+    assert_nil marketplace_prop[:expressCheckoutUrl]
+
+    checkout = "https://expresscheckout.marketplace.aws.com/procurement/?productId=prod-x"
+    Settings.stubs(:aws_marketplace).returns(Hashie::Mash.new(saas: { express_checkout_url: checkout }))
+
+    assert_equal checkout, marketplace_prop[:expressCheckoutUrl]
+    assert_equal Billing::MarketplaceListing::SUBSCRIPTIONS_URL, marketplace_prop[:listingUrl]
+  end
+
   test "and told that a subscription not yet confirmed needs nothing doing" do
     @company.update!(billing_provider: Company::BILLING_PROVIDER_AWS_MARKETPLACE,
                      billing_state: "blocked", billing_block_reason: "awaiting_subscription")

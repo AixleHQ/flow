@@ -20,6 +20,9 @@ class Web::Company::BillingController < Web::Company::ApplicationController
       # The listing's page, where a workspace takes out an AWS Marketplace
       # subscription; absent where no listing is configured.
       listing_url: Billing::MarketplaceListing.listing_page_url,
+      marketplace_links: Billing::MarketplaceListing.account_links.merge(
+        express_checkout_url: Billing::MarketplaceListing.express_checkout_url
+      ),
       # Where Checkout sent the admin back from. Only these two values, so the
       # page never echoes an arbitrary query string.
       checkout_result: params[:billing].presence_in(%w[done cancelled]),

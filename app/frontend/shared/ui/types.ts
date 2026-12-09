@@ -88,7 +88,9 @@ export interface SharedTrial {
 export interface SharedMarketplace {
   status?: BillingStatus | 'awaiting_subscription';
   /** The listing's page in AWS Marketplace, where an ended subscription is taken out again. */
-  listingUrl?: string;
+  listingUrl: string;
+  /** The listing's checkout in AWS Marketplace Express Checkout. Null where the listing is not sold that way. */
+  expressCheckoutUrl: string | null;
 }
 
 export interface SharedProps {

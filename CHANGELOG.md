@@ -21,9 +21,11 @@ governance, community health — carry none.
 - **Inbox**: mute a whole workspace under **Profile → Notifications**, and turn on a daily email of what reached your Inbox unread.
 - **Admin**: **Agencies** in `/admin`: create, suspend, reactivate and terminate an agency, add its staff, attach a workspace to it or move one between agencies, end an attachment, record its own workspaces and take one person out of one client. **Agency client requests** is the queue of accepted requests for workspaces already paying us, approved or rejected there. The dashboard has a **Channel** column and filter, the agency a company came through or Direct, and its tiles are split between Direct and agencies.
 - **Sessions & Runs**: agent containers have PyYAML, so an agent's Python script that reads YAML (BMad's ticket tree script among them) runs with plain `python3`.
+- **Company settings**: where the AWS Marketplace listing is also sold through Express Checkout (an email or social login and a card, no AWS account), **Settings → Billing**, the banner of an ended subscription and the registration screens offer that way beside the AWS account's. For operators, `AWS_MARKETPLACE_SAAS_EXPRESS_CHECKOUT_URL` holds the listing's checkout link; unset, nothing changes.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
 
 ### Changed
+- **Company settings**: the banner of a workspace whose AWS Marketplace subscription has ended has shorter buttons: **Subscribe again** and **Pay by card**.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
 
