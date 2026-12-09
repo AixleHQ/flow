@@ -398,6 +398,12 @@
       '. trail trail trail';
   }
 
+  .grip,
+  .rank,
+  .logo {
+    align-self: center;
+  }
+
   .trail {
     grid-area: trail;
     display: flex;
