@@ -16,15 +16,22 @@ class SessionService
     # `company:` is required for PROJECT-LESS sessions (auth_setup): those create
     # an agent credential, and the credential is billed to a company, so it can
     # never be guessed. Project-bound sessions take the project's company.
+    #
+    # `params[:resolved]` is a setup Flow resolved from a workflow step (Pages::AgentSetup),
+    # not ids a person picked: it is attached after the save and scoped to the project, as a
+    # step's own session's is, so whatever that session would drop (the integration a
+    # repository brings, an archived skill) does not refuse the start.
     def create_and_start(user:, project: nil, company: nil, session_type:, agent_type: nil, configured_agent: nil, params: {})
+      resolved = params[:resolved]
+      mcp_server_ids = resolved ? resolved[:mcp_server_ids] : params[:mcp_server_ids]
       # Session-start preflight (oauth-unification §4.6): block the launch with a
       # "Connect …" CTA when a selected OAuth MCP server has no usable credential for
       # this user, instead of starting a session that fails silently at provisioning.
-      preflight_oauth!(user, params[:mcp_server_ids])
+      preflight_oauth!(user, mcp_server_ids)
       preflight_cloud!(user, company || project&.company)
       credential = preflight_agent_credential!(user, company || project&.company, agent_type, session_type: session_type)
       preflight_model!(credential, params[:requested_model])
-      preflight_url_safety!(params[:mcp_server_ids])
+      preflight_url_safety!(mcp_server_ids)
       preflight_company_active!(company || project&.company)
 
       # auth_kind ("design") is carried in metadata so AgentAuthStrategy can run the
@@ -48,7 +55,12 @@ class SessionService
       return session unless session.save
       return session if fail_on_runner_refusal(session)
 
+      if resolved
+        attach_resolved_resources(session, resolved)
+        session.config_items = scoped_resources(ConfigItem, resolved[:config_item_ids], session) if resolved[:config_item_ids].present?
+      end
       attach_derived_integrations(session)
+      Pages::Inputs.attach!(session, params[:page_inputs]) if params[:page_inputs].present?
       Versions::LaunchRecord.record!(session)
       # The writer lock is taken around the queue write only — never around the
       # save, which touches half a dozen join tables.
@@ -320,7 +332,7 @@ class SessionService
       return if TerminalSession.auth_setup_type?(session_type)
       return unless agent_type.present? && company.present?
 
-      credentials = AgentCredential.where(user_id: user.id, company_id: company.id)
+      credentials = AgentCredential.usable_for(user.id, company.id)
       credential = credentials.find_by(agent_type: agent_type)
       if credential.nil?
         raise AgentCredential::PreflightError.new(agent_type: (agent_type if credentials.exists?))
@@ -417,6 +429,7 @@ class SessionService
       session.input_assets = scoped_resources(Asset, config[:input_asset_ids], session) if config[:input_asset_ids].present?
       session.integrations = scoped_integrations(config[:integration_ids], session) if config[:integration_ids].present?
       session.trackers = scoped_trackers(config[:tracker_ids], session) if config[:tracker_ids].present?
+      Pages::Inputs.attach!(session, config[:page_inputs]) if config[:page_inputs].present?
     end
 
     # An interactive or API session starts with the integrations it was given. What its

@@ -79,7 +79,7 @@ module ProjectTeams
       user_ids = memberships.map(&:user_id)
       company_memberships = CompanyMembership.active.where(company_id: project.company_id, user_id: user_ids)
                                              .index_by(&:user_id)
-      credentials = AgentCredential.where(company_id: project.company_id, user_id: user_ids)
+      credentials = AgentCredential.usable_in(project.company_id).where(user_id: user_ids)
                                    .order(created_at: :desc, id: :desc).group_by(&:user_id)
       @accessible_user_ids = project.accessible_user_ids(user_ids)
 

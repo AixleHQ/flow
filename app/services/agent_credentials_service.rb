@@ -97,7 +97,7 @@ class AgentCredentialsService
   # @param workflow_config [Hash] the session's settings for the agent's
   #   config, as for write_to_container
   def load_credentials_to_container(user, company, container_id, workflow_config)
-    credential = AgentCredential.find_by(user_id: user.id, company_id: company&.id, agent_type: agent_type)
+    credential = AgentCredential.usable_for(user.id, company&.id).find_by(agent_type: agent_type)
     raise "No credentials found for #{agent_type}" unless credential
 
     write_to_container(container_id, credential.config_data, workflow_config)

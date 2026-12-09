@@ -18,9 +18,6 @@ module ProjectMove
       list = []
       list << "The project already belongs to #{target.name}." if target.id == source.id
       list << "#{target.name} is #{target.state} and cannot take projects." unless target.active?
-      if live_sessions.any?
-        list << "#{live_sessions.size} session(s) are running in this project. Stop them before moving it."
-      end
       list.concat(runner_blockers)
       list
     end
@@ -52,23 +49,21 @@ module ProjectMove
       target.ownership_candidates.order(:name)
     end
 
-    def live_sessions
-      @live_sessions ||= project.terminal_sessions.live.order(:id).to_a
-    end
-
     def runs_to_cancel
       @runs_to_cancel ||= project.workflow_runs.active.includes(:workflow).order(:id).to_a
     end
 
-    # Sessions waiting for a slot, or created and never started, that no run above
-    # accounts for: someone's interactive session still in the queue.
+    # The sessions at work that no run above accounts for: someone's interactive
+    # session, live or still in the queue.
     def sessions_to_cancel
-      @sessions_to_cancel ||= waiting_sessions.where.not(id: StepRun.where(workflow_run_id: runs_to_cancel.map(&:id))
-                                                                     .select(:terminal_session_id)).to_a
+      @sessions_to_cancel ||= sessions_at_work.includes(:user).order(:id)
+                                              .where.not(id: StepRun.where(workflow_run_id: runs_to_cancel.map(&:id))
+                                                                    .select(:terminal_session_id)).to_a
     end
 
-    def waiting_sessions
-      project.terminal_sessions.waiting.order(:id)
+    # Every session that has not ended, a live agent included: the move cancels them all.
+    def sessions_at_work
+      project.terminal_sessions.where(state: TerminalSession::LIVE_STATES + TerminalSession::WAITING_STATES)
     end
 
     def cancellations? = runs_to_cancel.any? || sessions_to_cancel.any?
@@ -89,9 +84,9 @@ module ProjectMove
                                         .includes(:runner, :scope).order(:name).to_a
     end
 
-    # The runs and sessions that name a runner. They are history (a live session
-    # blocks the move, and work that has not started is cancelled), so the move
-    # clears their runner_id rather than refuse.
+    # The runs and sessions that name a runner. They are history (the move cancels
+    # every run and session still at work first), so the move clears their
+    # runner_id rather than refuse.
     def runner_history
       {
         "runs" => project.workflow_runs.where.not(runner_id: nil).count,
@@ -171,7 +166,7 @@ module ProjectMove
     # People who will have no agent credential in the target, so cannot run an agent
     # there until they sign in again.
     def people_without_agent_credentials
-      with_credentials = AgentCredential.where(company_id: target.id, user_id: people.map(&:id)).distinct.pluck(:user_id)
+      with_credentials = AgentCredential.usable_in(target.id).where(user_id: people.map(&:id)).distinct.pluck(:user_id)
       people.reject { |user| with_credentials.include?(user.id) }
     end
 
@@ -203,7 +198,9 @@ module ProjectMove
     def cancellation_report
       {
         "cancelled_runs" => runs_to_cancel.map { |run| { "id" => run.id, "workflow" => run.workflow&.name, "state" => run.state } },
-        "cancelled_sessions" => sessions_to_cancel.map { |session| { "id" => session.id, "state" => session.state } }
+        "cancelled_sessions" => sessions_to_cancel.map do |session|
+          { "id" => session.id, "state" => session.state, "type" => session.session_type, "user" => session.user&.name }
+        end
       }
     end
 

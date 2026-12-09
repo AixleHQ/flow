@@ -51,15 +51,6 @@ class CurrentUserResource < ApplicationResource
     params[:current_membership]&.onboarding_completed_at
   end
 
-  # Read only by a Profile page loaded before runtime order shipped
-  # (docs/design/runtime-order.md, "Rollout"). Remove in the release after it.
-  typelize "number | null"
-  attribute :default_agent_credential_id do |_user|
-    membership = params[:current_membership]
-    runtime = membership&.default_agent_runtime
-    membership&.credentials&.find { |credential| credential.agent_type == runtime }&.id
-  end
-
   typelize "Company | null"
   attribute :current_company do |user|
     # current_membership is an element of user.active_memberships, and Alba
@@ -114,5 +105,16 @@ class CurrentUserResource < ApplicationResource
       a_finished: membership.product_tour_finished?("a"),
       b_finished: membership.product_tour_finished?("b"),
       hello_flow_available: ProductTour.hello_flow_available? }
+  end
+
+  # The agencies whose console this person may open (docs/design/agency-partners.md §8.1):
+  # the user menu's Agency item and the switcher's group names.
+  typelize "{ id: number; slug: string; name: string; role: 'admin' | 'member' }[]"
+  attribute :agencies do |user|
+    next [] unless Agencies.enabled?
+
+    AgencyMembership.active.joins(:agency).merge(Agency.with_state(:active, :suspended)).where(user_id: user.id)
+                    .order("agencies.name").pluck("agencies.id", "agencies.slug", "agencies.name", :role)
+                    .map { |id, slug, name, role| { id: id, slug: slug, name: name, role: role } }
   end
 end

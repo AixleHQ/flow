@@ -65,6 +65,8 @@ export interface SessionNewFormProps {
   trackers?: TrackerPicker[];
   /** Preselected: the project's primary tracker only. A session gets no trackers unless it is given some. */
   defaultTrackerIds?: number[];
+  /** The project's live pages the session can read or edit. */
+  pages?: NamedItem[];
   /** The runners the fixed project can see; only read with the externalRunners flag. */
   runners?: RunnerSummary[];
   /** Where to redirect after session creation */
@@ -122,6 +124,7 @@ export const SessionNewForm = ({
   defaultIntegrationIds = [],
   trackers = [],
   defaultTrackerIds = [],
+  pages = [],
   runners = [],
   onCreatedPath,
   fallbackPath,
@@ -165,6 +168,8 @@ export const SessionNewForm = ({
   const [selectedConfigItems, setSelectedConfigItems] = useState<string[]>([]);
   const [selectedIntegrations, setSelectedIntegrations] = useState<string[]>(defaultIntegrationIds.map(String));
   const [selectedTrackers, setSelectedTrackers] = useState<string[]>(defaultTrackerIds.map(String));
+  const [selectedPages, setSelectedPages] = useState<string[]>([]);
+  const [selectedEditPages, setSelectedEditPages] = useState<string[]>([]);
   const [runnerId, setRunnerId] = useState<number | null>(null);
 
   const resolvedProjectId = fixedProjectId ? String(fixedProjectId) : projectId;
@@ -219,7 +224,9 @@ export const SessionNewForm = ({
       selectedMcpServers.length +
       selectedRepos.length +
       selectedAssets.length +
-      selectedConfigItems.length;
+      selectedConfigItems.length +
+      selectedPages.length +
+      selectedEditPages.length;
     if (bmadEnabled) count++;
     return count;
   }, [
@@ -232,6 +239,8 @@ export const SessionNewForm = ({
     selectedRepos,
     selectedAssets,
     selectedConfigItems,
+    selectedPages,
+    selectedEditPages,
     bmadEnabled,
   ]);
 
@@ -292,6 +301,8 @@ export const SessionNewForm = ({
             configItemIds: selectedConfigItems.length > 0 ? selectedConfigItems.map(Number) : undefined,
             integrationIds: selectedIntegrations.length > 0 ? selectedIntegrations.map(Number) : undefined,
             trackerIds: selectedTrackers.length > 0 ? selectedTrackers.map(Number) : undefined,
+            pageIds: selectedPages.length > 0 ? selectedPages.map(Number) : undefined,
+            editPageIds: selectedEditPages.length > 0 ? selectedEditPages.map(Number) : undefined,
             sessionConfig: bmadEnabled ? { bmadEnabled: true } : {},
             ...(showRunner && runnerId !== null && { runnerId }),
           },
@@ -349,6 +360,8 @@ export const SessionNewForm = ({
     selectedConfigItems,
     selectedIntegrations,
     selectedTrackers,
+    selectedPages,
+    selectedEditPages,
     showRunner,
     runnerId,
     onCreatedPath,
@@ -627,6 +640,33 @@ export const SessionNewForm = ({
           searchable
           clearable
         />
+      )}
+
+      {pages.length > 0 && (
+        <>
+          <MultiSelect
+            label="Pages to read"
+            description="Each page's latest content is copied into /workspace/pages/<id>/content/."
+            placeholder="Select pages..."
+            aria-label="Pages to read"
+            data={pages.map((p) => ({ value: String(p.id), label: p.name }))}
+            value={selectedPages}
+            onChange={setSelectedPages}
+            searchable
+            clearable
+          />
+          <MultiSelect
+            label="Pages to edit"
+            description="The agent may publish new versions of these pages."
+            placeholder="Select pages..."
+            aria-label="Pages to edit"
+            data={pages.map((p) => ({ value: String(p.id), label: p.name }))}
+            value={selectedEditPages}
+            onChange={setSelectedEditPages}
+            searchable
+            clearable
+          />
+        </>
       )}
 
       {/* ── Execution ───────────────────────────────── */}

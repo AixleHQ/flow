@@ -308,4 +308,19 @@ class WorkflowRunTest < ActiveSupport::TestCase
     assert_not_includes scope.not_stop_requested.pluck(:id), stopped.id
     assert_equal [ stopped.id ], scope.cancellation_in_flight.pluck(:id)
   end
+
+  test "failing_step_run names the step with its own error over the ones failed with the run" do
+    run = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @admin)
+    first = create(:step, workflow: @workflow, position: 1, name: "Build")
+    second = create(:step, workflow: @workflow, position: 2, name: "Draft")
+    third = create(:step, workflow: @workflow, position: 3, name: "Render")
+    create(:step_run, :failed, workflow_run: run, step: first, error_message: StepRun::FAILED_IN_FLIGHT,
+                               completed_at: 3.minutes.ago)
+    cause = create(:step_run, :failed, workflow_run: run, step: second, error_message: "container exited with code 1",
+                                       completed_at: 2.minutes.ago)
+    create(:step_run, :failed, workflow_run: run, step: third, error_message: "agent stopped",
+                               completed_at: 1.minute.ago)
+
+    assert_equal cause, run.failing_step_run
+  end
 end

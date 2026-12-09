@@ -103,6 +103,11 @@ const ACTIVITY_EVENT_COLORS: Record<string, string> = {
   session_failed: 'var(--app-danger-fg)',
   gate_reconciled: 'var(--app-chart-4)',
   gate_stale: 'var(--app-danger-fg)',
+  review_requested: 'var(--app-chart-3)',
+  review_submitted: 'var(--app-chart-5)',
+  review_completed: 'var(--app-success-fg)',
+  page_chat_enabled: 'var(--app-chart-2)',
+  step_completed_by_person: 'var(--app-success-fg)',
 };
 
 // Status semantics for workflow runs (issue #522 handoff note): green = success

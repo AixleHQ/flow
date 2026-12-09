@@ -443,6 +443,36 @@ export function apiV1InternalRunnerRelayChecksPath(options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "runner_relay" + "/" + "checks" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /api/v1/internal/pages/:public_id/unlock(.:format) */
+export function unlockApiV1InternalPagePath(public_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "pages" + "/" + public_id + "/" + "unlock" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
+/** /api/v1/internal/pages/:public_id/messages(.:format) */
+export function messagesApiV1InternalPagePath(public_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "pages" + "/" + public_id + "/" + "messages" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
+/** /api/v1/internal/pages/:public_id/wake(.:format) */
+export function wakeApiV1InternalPagePath(public_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "pages" + "/" + public_id + "/" + "wake" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
+/** /api/v1/internal/pages/:public_id/reviews(.:format) */
+export function reviewsApiV1InternalPagePath(public_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "pages" + "/" + public_id + "/" + "reviews" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
+/** /api/v1/internal/pages/:public_id/app_target(.:format) */
+export function appTargetApiV1InternalPagePath(public_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "pages" + "/" + public_id + "/" + "app_target" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
+/** /api/v1/internal/pages/:public_id(.:format) */
+export function apiV1InternalPagePath(public_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "internal" + "/" + "pages" + "/" + public_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["public_id","format"]);
+}
+
 /** /api/v1/terminal_sessions/:id/finish(.:format) */
 export function finishApiV1TerminalSessionPath(id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "terminal_sessions" + "/" + id + "/" + "finish" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
@@ -1223,6 +1253,26 @@ export function adminRepositoryPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "repositories" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /admin/pages/:id/take_down(.:format) */
+export function takeDownAdminPagePath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "pages" + "/" + id + "/" + "take_down" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/pages/:id/restore(.:format) */
+export function restoreAdminPagePath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "pages" + "/" + id + "/" + "restore" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/pages(.:format) */
+export function adminPagesPath(options?: object): string {
+  return "/" + "admin" + "/" + "pages" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/pages/:id(.:format) */
+export function adminPagePath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "pages" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /admin/skills(.:format) */
 export function adminSkillsPath(options?: object): string {
   return "/" + "admin" + "/" + "skills" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1396,6 +1446,91 @@ export function adminOperatorActionsPath(options?: object): string {
 /** /admin/operator_actions/:id(.:format) */
 export function adminOperatorActionPath(id: ScalarType, options?: object): string {
   return "/" + "admin" + "/" + "operator_actions" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/suspend(.:format) */
+export function suspendAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "suspend" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/reactivate(.:format) */
+export function reactivateAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "reactivate" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/terminate(.:format) */
+export function terminateAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "terminate" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/add_staff(.:format) */
+export function addStaffAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "add_staff" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/attach(.:format) */
+export function attachAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "attach" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/end_attachment(.:format) */
+export function endAttachmentAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "end_attachment" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/add_own_workspace(.:format) */
+export function addOwnWorkspaceAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "add_own_workspace" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/remove_own_workspace(.:format) */
+export function removeOwnWorkspaceAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "remove_own_workspace" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id/revoke_row(.:format) */
+export function revokeRowAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "revoke_row" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies(.:format) */
+export function adminAgenciesPath(options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/agencies/new(.:format) */
+export function newAdminAgencyPath(options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + "new" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/agencies/:id/edit(.:format) */
+export function editAdminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + "/" + "edit" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agencies/:id(.:format) */
+export function adminAgencyPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agencies" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agency_client_requests/:id/approve(.:format) */
+export function approveAdminAgencyClientRequestPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agency_client_requests" + "/" + id + "/" + "approve" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agency_client_requests/:id/reject(.:format) */
+export function rejectAdminAgencyClientRequestPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agency_client_requests" + "/" + id + "/" + "reject" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /admin/agency_client_requests(.:format) */
+export function adminAgencyClientRequestsPath(options?: object): string {
+  return "/" + "admin" + "/" + "agency_client_requests" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /admin/agency_client_requests/:id(.:format) */
+export function adminAgencyClientRequestPath(id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "agency_client_requests" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
 /** /admin/catalog_syncs(.:format) */
@@ -1718,6 +1853,126 @@ export function profileNotificationMutePath(project_id: ScalarType, options?: ob
   return "/" + "profile" + "/" + "notification_mutes" + "/" + project_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","format"]);
 }
 
+/** /profile/notification_company_mutes(.:format) */
+export function profileNotificationCompanyMutesPath(options?: object): string {
+  return "/" + "profile" + "/" + "notification_company_mutes" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /profile/notification_company_mutes/:company_id(.:format) */
+export function profileNotificationCompanyMutePath(company_id: ScalarType, options?: object): string {
+  return "/" + "profile" + "/" + "notification_company_mutes" + "/" + company_id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_id","format"]);
+}
+
+/** /attention(.:format) */
+export function attentionPath(options?: object): string {
+  return "/" + "attention" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /agency_invitations/:token(.:format) */
+export function agencyInvitationPath(token: ScalarType, options?: object): string {
+  return "/" + "agency_invitations" + "/" + token + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["token","format"]);
+}
+
+/** /agency_proposals/:token(.:format) */
+export function agencyProposalPath(token: ScalarType, options?: object): string {
+  return "/" + "agency_proposals" + "/" + token + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["token","format"]);
+}
+
+/** /agency/:agency_slug(.:format) */
+export function agencyConsolePath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/dashboard/waits(.:format) */
+export function agencyDashboardWaitsPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "dashboard" + "/" + "waits" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/dashboard/companies/:id(.:format) */
+export function agencyDashboardCompanyPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "dashboard" + "/" + "companies" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/dashboard/companies/:id/hours(.:format) */
+export function agencyDashboardCompanyHoursPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "dashboard" + "/" + "companies" + "/" + id + "/" + "hours" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/dashboard(.:format) */
+export function agencyDashboardPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "dashboard" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/attention(.:format) */
+export function agencyAttentionPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "attention" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/clients/:id/release(.:format) */
+export function releaseAgencyClientPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "clients" + "/" + id + "/" + "release" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/clients(.:format) */
+export function agencyClientsPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "clients" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/clients/:id(.:format) */
+export function agencyClientPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "clients" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/client_requests/:id/resend(.:format) */
+export function resendAgencyClientRequestPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "client_requests" + "/" + id + "/" + "resend" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/client_requests(.:format) */
+export function agencyClientRequestsPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "client_requests" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/client_requests/:id(.:format) */
+export function agencyClientRequestPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "client_requests" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/staff/:id/resend(.:format) */
+export function resendAgencyStaffPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "staff" + "/" + id + "/" + "resend" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/staff(.:format) */
+export function agencyStaffIndexPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "staff" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/staff/:id(.:format) */
+export function agencyStaffPath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "staff" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
+/** /agency/:agency_slug/agents/connect(.:format) */
+export function connectAgencyAgentsPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "agents" + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/templates/install(.:format) */
+export function installAgencyTemplatesPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "templates" + "/" + "install" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/templates(.:format) */
+export function agencyTemplatesPath(agency_slug: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "templates" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","format"]);
+}
+
+/** /agency/:agency_slug/templates/:id(.:format) */
+export function agencyTemplatePath(agency_slug: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "agency" + "/" + agency_slug + "/" + "templates" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["agency_slug","id","format"]);
+}
+
 /** /notifications/mark_all_read(.:format) */
 export function markAllReadNotificationsPath(options?: object): string {
   return "/" + "notifications" + "/" + "mark_all_read" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1908,6 +2163,11 @@ export function oauthMCPConnectPath(mcp_server_id: ScalarType, options?: object)
   return "/" + "oauth" + "/" + "mcp" + "/" + mcp_server_id + "/" + "connect" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["mcp_server_id","format"]);
 }
 
+/** /company/memberships/:id/pin(.:format) */
+export function pinCompanyMembershipPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + "/" + "memberships" + "/" + id + "/" + "pin" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /company/memberships/:id(.:format) */
 export function companyMembershipPath(id: ScalarType, options?: object): string {
   return "/" + "company" + "/" + "memberships" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
@@ -1996,6 +2256,21 @@ export function companyBillingCheckoutPath(options?: object): string {
 /** /company/:company_slug/settings/billing(.:format) */
 export function companySettingsBillingPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "billing" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/settings/partner(.:format) */
+export function companySettingsPartnerPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "partner" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/settings/partner/requests/:id/accept(.:format) */
+export function acceptCompanyAgencyRequestPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "partner" + "/" + "requests" + "/" + id + "/" + "accept" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
+}
+
+/** /company/:company_slug/settings/partner/requests/:id/decline(.:format) */
+export function declineCompanyAgencyRequestPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "partner" + "/" + "requests" + "/" + id + "/" + "decline" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
 }
 
 /** /company/:company_slug/settings/runners/:id/disable(.:format) */
@@ -2221,6 +2496,81 @@ export function companyProjectAixleBuilderSessionPath(project_id: ScalarType, id
 /** /company/:company_slug/projects/:project_id/aixle_builder/:id/finish(.:format) */
 export function companyProjectAixleBuilderFinishPath(project_id: ScalarType, id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "aixle_builder" + "/" + id + "/" + "finish" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/password(.:format) */
+export function passwordCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "password" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/chat(.:format) */
+export function chatCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "chat" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/suspend(.:format) */
+export function suspendCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "suspend" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/wake(.:format) */
+export function wakeCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "wake" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/app(.:format) */
+export function appCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "app" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/reset(.:format) */
+export function resetCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/renew(.:format) */
+export function renewCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "renew" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id/messages(.:format) */
+export function messagesCompanyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + "/" + "messages" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages(.:format) */
+export function companyProjectPagesPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/pages/:id(.:format) */
+export function companyProjectPagePath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "pages" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/reviews/:id/submit(.:format) */
+export function submitCompanyProjectReviewPath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + "/" + id + "/" + "submit" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/reviews/:id/accept(.:format) */
+export function acceptCompanyProjectReviewPath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + "/" + id + "/" + "accept" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/reviews/:id/reopen(.:format) */
+export function reopenCompanyProjectReviewPath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + "/" + id + "/" + "reopen" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/reviews(.:format) */
+export function companyProjectReviewsPath(project_id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","format"]);
+}
+
+/** /company/:company_slug/projects/:project_id/reviews/:id(.:format) */
+export function companyProjectReviewPath(project_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "projects" + "/" + project_id + "/" + "reviews" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","project_id","id","format"]);
 }
 
 /** /company/:company_slug/projects/:project_id/assets(.:format) */

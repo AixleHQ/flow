@@ -101,7 +101,7 @@ class ContainerRuntime::RunnerRuntimeContractTest < ActiveSupport::TestCase
     assert_equal :unreachable, gone["RunnerRuntime"]
   end
 
-  # The usage of `cursor_cli`, `grok` and the Codex fallback is read from the
+  # The usage of `grok` and the Codex fallback is read from the
   # session's MITM log. The strategy gets that log through the runtime
   # (Sessions::LogCollector: an exec for the listing and the tail), so a runner
   # session records usage when the same adapters price what RunnerRuntime returns.
@@ -120,37 +120,6 @@ class ContainerRuntime::RunnerRuntimeContractTest < ActiveSupport::TestCase
     stat = @session.reload.usage_statistic
     assert_equal [ 600, 400, 200 ], [ stat.input_tokens, stat.cache_read_tokens, stat.output_tokens ]
     assert_equal "mitm", stat.source
-  end
-
-  test "the MITM log of a runner session is read through the runtime and cursor_cli prices it" do
-    start_container
-    @session.update!(agent_type: "cursor_cli")
-    create(:agent_credential, :cursor_cli, user: @session.user, config_data: { "accessToken" => "session-token" })
-    response_iso = "2026-05-21T19:32:31.000Z"
-    log = [
-      { ts: "2026-05-21T19:32:30.461Z", direction: "request", path: "/agent.v1.AgentService/Run",
-        headers: { "x-request-id" => "req-1" }, _source: "http2-logger" },
-      { ts: response_iso, direction: "response", path: "/agent.v1.AgentService/Run",
-        headers: { "x-request-id" => "req-1" }, _source: "http2-logger" }
-    ].map(&:to_json).join("\n")
-    @machine.container.files[MITM_LOG] = log
-    response_ms = Time.iso8601(response_iso).to_i * 1000
-    stub_request(:post, "https://api2.cursor.sh/aiserver.v1.DashboardService/GetFilteredUsageEvents")
-      .to_return(status: 200, headers: { "Content-Type" => "application/json" },
-                 body: { "usageEventsDisplay" => [ {
-                   "timestamp" => (response_ms + 100).to_s, "model" => "claude-4-sonnet",
-                   "tokenUsage" => { "inputTokens" => 1000, "outputTokens" => 200, "totalCents" => 3.5 }
-                 } ] }.to_json)
-
-    runtime = ContainerRuntime::RunnerRuntime.new
-    artifacts = collect_logs(runtime, Agents::CursorCliAdapter.new)
-    assert_equal log, artifacts["logs/http.log"]
-    Agents::CursorCliAdapter.new.collect_usage(@session, artifacts)
-
-    stat = @session.reload.usage_statistic
-    assert_equal 1_000, stat.input_tokens
-    assert_equal 200, stat.output_tokens
-    assert_equal "cursor_api", stat.source
   end
 
   private

@@ -51,20 +51,9 @@ module PersonalTools
 
       upload = Uploads::CacheUpload.mint(filename: filename)
       success(upload_id: self.class.issue(upload: upload, task: task, user: user, filename: filename),
-              upload_url: upload.presigned_put_url || local_upload_url(upload),
+              upload_url: CacheUploadUrl.call(upload),
               method: "PUT", expires_in_seconds: EXPIRES_IN.to_i, task_id: task.id, task_number: task.number,
               filename: filename)
-    end
-
-    private
-
-    # Locally the :cache storage cannot sign uploads, and the stand-in that
-    # takes them is the one the browser uses — it needs a signed-in session.
-    # Built by hand: url_for(host: Settings.domain) drops a port the domain
-    # carries.
-    def local_upload_url(upload)
-      path = Rails.application.routes.url_helpers.upload_api_v1_assets_path(key: upload.key)
-      "#{Settings.protocol}://#{Settings.domain}#{path}"
     end
   end
 end

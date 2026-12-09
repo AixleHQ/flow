@@ -25,6 +25,8 @@ class FullyWiredUserScenario
     build_workflow
     build_company_records
     build_cloud_access
+    build_pages
+    build_agency
     self
   end
 
@@ -32,7 +34,6 @@ class FullyWiredUserScenario
 
   def build_personal_data
     @credential = create(:agent_credential, user: @user, company: @company)
-    @user.company_memberships.find_by!(company: @company).update!(default_agent_credential: @credential)
     create(:company_membership, company: @company, invited_by: @user)
     create(:project_collaborator, project: @project, user: @user)
     create(:project_favorite, project: @project, user: @user)
@@ -45,11 +46,23 @@ class FullyWiredUserScenario
     build_notifications
   end
 
+  def build_agency
+    agency = create(:agency, created_by: @user)
+    membership = create(:agency_membership, agency: agency, user: @user)
+    create(:agency_membership, agency: agency, user: @heir, invited_by: @user)
+    AgencyClientAssignment.create!(agency_membership: membership, company: @company)
+    create(:agency_attachment, agency: agency, company: create(:company), approved_by: @user, ended_by: @user,
+                               ends_at: Time.current, ended_reason: "released_by_agency")
+    create(:agency_client_request, agency: agency, company: @company, requested_by: @user, answered_by: @user,
+                                   approved_by: @user, state: "completed")
+  end
+
   def build_notifications
     create(:notification, user: @user, company: @company, project: @project)
     create(:notification, user: @heir, company: @company, actor: @user)
     NotificationPreference.create!(user: @user, kind: "run.finished.trigger", enabled: true)
     NotificationProjectMute.create!(user: @user, project: @project)
+    NotificationCompanyMute.create!(user: @user, company: @company)
   end
 
   def build_sign_ins
@@ -160,6 +173,15 @@ class FullyWiredUserScenario
                                     role_name: role.name, tenant_id: role.tenant_id, client_id: role.client_id,
                                     resource: "https://management.azure.com", subject: role.subject,
                                     jti: SecureRandom.uuid, credential: "eyJ.wired", expires_at: 1.hour.from_now)
+  end
+
+  # A page the user owns and made in someone else's project, its chat and a review they opened, closed and
+  # gave feedback on: all outlive the user with the reference cleared.
+  def build_pages
+    page = create(:page, project: @project, owner: @user, created_by: @user)
+    create(:page_message, page: page, user: @user)
+    review = create(:page_review, page: page, requested_by: @user, closed_by: @user, state: "completed")
+    create(:page_review_submission, page_review: review, user: @user)
   end
 
   # A pull-request write made as the user: the ledger row outlives them with the actor cleared.

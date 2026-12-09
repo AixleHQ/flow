@@ -86,6 +86,16 @@ module Sessions
       end
     end
 
+    test "a page agent, suspended whenever its page goes quiet, tells its owner nothing" do
+      page = create(:page, :published, project: @project)
+      @session.update!(metadata: { "page_id" => page.id })
+
+      assert_no_enqueued_emails do
+        assert_no_enqueued_jobs(only: Notifications::FanOutJob) { Lifecycle.suspended(@session) }
+      end
+      assert_equal "suspended", @session.reload.state
+    end
+
     test "the suspended session becomes restored once the session continuing it is ready" do
       Lifecycle.suspended(@session)
       continued = create(:terminal_session, :running, :agent_session, user: @user, project: @project,

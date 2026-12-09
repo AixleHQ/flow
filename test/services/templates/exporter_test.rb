@@ -295,4 +295,34 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal %w[coder teams], result.package.definition.dig("requires", "integrations").sort
     refute_includes result.package.definition.to_json, coder.name
   end
+
+  test "page tools travel and turn pages on where they install; tools sessions get on their own and pages stay" do
+    page_create = create(:tool, :system, name: "page_create")
+    page_publish = create(:tool, :system, name: "page_publish", user_attachable: false)
+    step = @source.workflows.sole.steps.order(:position).first
+    step.update!(tool_ids: step.tool_ids + [ page_create.id, page_publish.id ], page_ids: [ create(:page, project: @source).id ])
+    Pages::Urls.stubs(:enabled?).returns(true)
+
+    result = export
+
+    assert_equal %w[board_add_comment page_create], result.package.section("tools").filter_map { |tool| tool["platform"] }.sort
+    assert_includes result.notes, "Workflow Delivery has pages attached, which are not exported: a page belongs to this " \
+                                  "project, so steps that read or edit one start without it."
+    assert install(result.package).project.interactive_pages_enabled?
+  end
+
+  test "a pull request tool and a Slack button trigger export to a package that validates" do
+    tool = create(:tool, :system, name: "pull_request_get", requires_integration: PullRequests::CAPABILITY)
+    step = @source.workflows.sole.steps.order(:position).first
+    step.update!(tool_ids: step.tool_ids + [ tool.id ])
+    create(:trigger_binding, project: @source, workflow: @source.workflows.sole, created_by: @user,
+                             event_type: Chat::ACTION_EVENT_TYPE, enabled: false, clickable_by: :anyone, lock_buttons: false,
+                             filter_predicate: { "provider" => "slack", "action.id" => "review_approve" })
+
+    result = export
+
+    assert_includes result.package.definition.dig("requires", "integrations"), PullRequests::CAPABILITY
+    entry = result.package.definition["triggers"].find { |trigger| trigger["event_type"] == Chat::ACTION_EVENT_TYPE }
+    assert_equal [ "anyone", false ], entry.values_at("clickable_by", "lock_buttons")
+  end
 end

@@ -864,4 +864,155 @@ class TaskServiceTest < ActiveSupport::TestCase
       TaskService.check_auto_trigger(task: task, column: @column, actor: @user)
     end
   end
+
+  # == gate routes (on_pass / on_fail) ==
+
+  def bind_auto(column)
+    workflow = create(:workflow, scope: @project)
+    ColumnWorkflowBinding.create!(board_column: column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
+    workflow
+  end
+
+  def routed_column(name)
+    column = create(:board_column, board: @board, name: name)
+    [ column, bind_auto(column) ]
+  end
+
+  def ci_gate(task, pr: 1, **attrs)
+    task.gates.create!(gate_type: :github_checks_completed, metadata: { repo_full_name: "org/app", pr_number: pr },
+                       creator: @user, **attrs)
+  end
+
+  test "a passed gate with on_pass moves the task, and the column it enters starts its workflow instead of this one" do
+    own = bind_auto(@column)
+    review_column, review_workflow = routed_column("Code review")
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    gate = ci_gate(task, on_pass_column: review_column)
+
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: own)).never
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow, task: task, mode: :non_interactive)).once
+
+    TaskService.resolve_gate(gate: gate, resolution_data: { conclusion: "success" })
+
+    assert_equal review_column, task.reload.board_column
+    transition = ColumnTransition.find_by!(board_task: task)
+    assert_equal [ @column, review_column, "gate" ], [ transition.from_column, transition.to_column, transition.actor_type ]
+    activity = BoardActivity.find_by!(board_task: task, event_type: "task_moved")
+    assert_equal "system", activity.actor_type
+    assert_equal({ "from_column" => @column.name, "to_column" => "Code review", "gate_id" => gate.id,
+                   "gate_type" => "github_checks_completed", "outcome" => "passed" }, activity.metadata)
+    assert_not_nil gate.reload.settled_at
+  end
+
+  test "a failed gate with on_fail moves the task there instead of running this column's workflow again" do
+    own = bind_auto(@column)
+    review_column, review_workflow = routed_column("Code review")
+    spec_column, spec_workflow = routed_column("Spec")
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    gate = ci_gate(task, on_pass_column: review_column, on_fail_column: spec_column)
+
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: own)).never
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow)).never
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: spec_workflow, task: task)).once
+
+    TaskService.resolve_gate(gate: gate, resolution_data: { conclusion: "failure" })
+
+    assert_equal spec_column, task.reload.board_column
+  end
+
+  test "a gate that names no column for its outcome leaves the task and runs this column's workflow again" do
+    own = bind_auto(@column)
+    review_column, review_workflow = routed_column("Code review")
+    unrouted = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    failing = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    here = create(:board_task, board: @board, board_column: @column, assignee: @user)
+
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow)).never
+    [ unrouted, failing, here ].each do |task|
+      WorkflowService.expects(:enqueue).with(has_entries(workflow: own, task: task)).once
+    end
+
+    TaskService.resolve_gate(gate: ci_gate(unrouted), resolution_data: { conclusion: "success" })
+    TaskService.resolve_gate(gate: ci_gate(failing, on_pass_column: review_column),
+                             resolution_data: { conclusion: "failure" })
+    TaskService.resolve_gate(gate: ci_gate(here, on_pass_column: @column), resolution_data: { conclusion: "success" })
+
+    assert_equal [ @column ], [ unrouted, failing, here ].map { |task| task.reload.board_column }.uniq
+    assert_not ColumnTransition.exists?
+  end
+
+  test "with several gates the task acts once the last one ends, and a failure outweighs a pass" do
+    own = bind_auto(@column)
+    review_column, review_workflow = routed_column("Code review")
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    checks = ci_gate(task, pr: 1, on_pass_column: review_column)
+    second = ci_gate(task, pr: 2, on_pass_column: review_column)
+
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow)).never
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: own, task: task)).once
+
+    TaskService.resolve_gate(gate: checks, resolution_data: { conclusion: "failure" })
+    assert_nil checks.reload.settled_at
+
+    TaskService.resolve_gate(gate: second, resolution_data: { conclusion: "success" })
+    assert_equal @column, task.reload.board_column
+    assert_equal 2, task.gates.where.not(settled_at: nil).count
+  end
+
+  test "a gate the task already acted on does not count against the next one" do
+    own = bind_auto(@column)
+    review_column, review_workflow = routed_column("Code review")
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: own, task: task)).once
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow, task: task)).once
+
+    TaskService.resolve_gate(gate: ci_gate(task, on_pass_column: review_column), resolution_data: { conclusion: "failure" })
+    TaskService.resolve_gate(gate: ci_gate(task, on_pass_column: review_column), resolution_data: { conclusion: "success" })
+
+    assert_equal review_column, task.reload.board_column
+  end
+
+  test "a stale gate takes its on_fail route" do
+    bind_auto(@column)
+    spec_column, spec_workflow = routed_column("Spec")
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    gate = ci_gate(task, on_fail_column: spec_column)
+
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: spec_workflow, task: task)).once
+
+    TaskService.mark_gate_stale(gate: gate, reason: "run deleted")
+
+    assert_equal spec_column, task.reload.board_column
+  end
+
+  test "removing the last pending gate acts on the gates that ended before it" do
+    own = bind_auto(@column)
+    review_column, review_workflow = routed_column("Code review")
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    passed = ci_gate(task, pr: 1, on_pass_column: review_column)
+    pending = ci_gate(task, pr: 2)
+
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: own)).never
+    WorkflowService.expects(:enqueue).with(has_entries(workflow: review_workflow, task: task)).once
+
+    TaskService.resolve_gate(gate: passed, resolution_data: { conclusion: "success" })
+    TaskService.remove_gate(gate: pending, actor: @user)
+
+    assert_equal review_column, task.reload.board_column
+  end
+
+  test "a gate set by a draft's test run moves the task but starts no workflow" do
+    bind_auto(@column)
+    review_column, = routed_column("Code review")
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user)
+    gate = task.gates.create!(gate_type: :github_checks_completed, creator: @user, on_pass_column: review_column,
+                              metadata: { repo_full_name: "org/app", pr_number: 1, draft_test: true })
+
+    WorkflowService.expects(:enqueue).never
+
+    TaskService.resolve_gate(gate: gate, resolution_data: { conclusion: "success" })
+
+    assert_equal review_column, task.reload.board_column
+  end
 end

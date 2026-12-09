@@ -17,6 +17,7 @@ module Templates
     InvalidInputs = Class.new(Error)
 
     # action: create | reuse | conflict (unresolved) | copy (resolved: install as a copy)
+    #         | replace (update mode: the existing row takes the package's content)
     Item = Struct.new(:section, :key, :name, :action, :existing_id, :install_name, keyword_init: true) do
       def ref = "#{section}.#{key}"
       def to_h = super.compact
@@ -24,7 +25,7 @@ module Templates
 
     Plan = Struct.new(:catalog_template, :package, :target_kind, :company, :project, :project_name, :inputs,
                       :items, :board_action, :column_map, :warnings, :checklist, :platform_tools,
-                      :internal_servers, keyword_init: true) do
+                      :internal_servers, :pages, keyword_init: true) do
       def conflicts = items.select { |item| item.action == "conflict" }
       def resolved? = conflicts.empty?
       def item(section, key) = items.find { |i| i.section == section && i.key == key }
@@ -36,6 +37,7 @@ module Templates
       def digest
         decisions = [ catalog_template.package_digest, target_kind, project&.id,
                       items.map(&:to_h), board_action, column_map.sort ]
+        decisions << pages if pages
         Digest::SHA256.hexdigest(decisions.to_json)
       end
     end
@@ -51,9 +53,13 @@ module Templates
     # @param provided_secrets [Array<String>] names of the secrets the user is supplying now
     # @param require_inputs [Boolean] false lets a required input stay blank: the install page
     #   shows the plan before the user has typed the inputs, which only the install itself needs
+    # @param replace [Boolean] update an earlier install in its project: a row or workflow of the
+    #   same name takes the package's content instead of being a conflict, and the workflow's
+    #   triggers are left as they are
     def initialize(catalog_template:, user:, target:, inputs: {}, resolutions: {}, expected: nil, provided_secrets: [],
-                   require_inputs: true)
+                   require_inputs: true, replace: false)
       @catalog_template = catalog_template
+      @replace = replace
       @require_inputs = require_inputs
       @user = user
       @target = target.to_h.symbolize_keys
@@ -79,11 +85,14 @@ module Templates
       plan = Plan.new(
         catalog_template: @catalog_template, package: package, target_kind: target_kind,
         company: company, project: project, project_name: new_project_name(company),
-        inputs: resolve_inputs!(package), items: [], warnings: [], checklist: [], column_map: {},
+        inputs: resolve_inputs!(package), items: [], warnings: [], checklist: [], column_map: {}, pages: nil,
         platform_tools: resolve_platform_tools!(package), internal_servers: resolve_internal_servers!(package)
       )
       plan_resources(plan)
       plan_board(plan)
+      plan_routes(plan)
+      plan_tools(plan)
+      plan_pages(plan)
       plan_checklist(plan)
       plan
     rescue Validator::InvalidPackage => e
@@ -106,7 +115,9 @@ module Templates
 
     def resolve_target!(package)
       if (project = @target[:project])
-        raise NotAllowed, "A whole-project template always installs as a new project" if package.kind == "project"
+        if package.kind == "project" && !@replace
+          raise NotAllowed, "A whole-project template always installs as a new project"
+        end
         raise NotAllowed, "You cannot add resources to this project" unless policy(project: project).install_into_project?
 
         [ project, project.company, "existing_project" ]
@@ -182,10 +193,7 @@ module Templates
           plan.items << plan_item(plan, section, entry)
         end
       end
-      plan.package.section("workflows").each do |workflow|
-        plan.items << Item.new(section: "workflows", key: workflow["key"], name: workflow["name"], action: "create",
-                               install_name: unique_workflow_name(plan, workflow["name"]))
-      end
+      plan.package.section("workflows").each { |workflow| plan.items << workflow_item(plan, workflow) }
       plan.package.config_item_names.each do |name|
         existing = plan.project && ConfigItem.for_project(plan.project).find_by(name: name)
         plan.items << Item.new(section: "config_items", key: name, name: name,
@@ -193,11 +201,28 @@ module Templates
       end
     end
 
+    def workflow_item(plan, workflow)
+      existing = @replace && plan.project&.workflows&.active&.find_by(name: workflow["name"], draft_of_id: nil)
+      if existing
+        return Item.new(section: "workflows", key: workflow["key"], name: workflow["name"], action: "replace",
+                        existing_id: existing.id, install_name: existing.name)
+      end
+
+      Item.new(section: "workflows", key: workflow["key"], name: workflow["name"], action: "create",
+               install_name: unique_workflow_name(plan, workflow["name"]))
+    end
+
     def plan_item(plan, section, entry)
       name = resource_name(plan.package, section, entry)
       existing = plan.project && existing_row(plan.project, section, name, entry)
       return Item.new(section: section, key: entry["key"], name: name, action: "create", install_name: name) unless existing
       return Item.new(section: section, key: entry["key"], name: name, action: "reuse", existing_id: existing.id) if same_content?(plan, section, entry, existing)
+      # A connector keeps the version and the sign-in it has: updating one is the connector's own upgrade.
+      if @replace
+        action = section == "mcp_servers" && entry["connector"] ? "reuse" : "replace"
+        return Item.new(section: section, key: entry["key"], name: name, action: action, existing_id: existing.id,
+                        install_name: name)
+      end
 
       case @resolutions["#{section}.#{entry['key']}"]
       when "use_existing" then Item.new(section: section, key: entry["key"], name: name, action: "reuse", existing_id: existing.id)
@@ -292,6 +317,42 @@ module Templates
       end
     end
 
+    # A step routes a gate by the column's name (Gates::Route), which the agent's gate call
+    # refuses when the board has no such column. A template with a board is a project
+    # template: it creates every column it routes to (Validator#check_gate_routes).
+    def plan_routes(plan)
+      return if plan.package.board
+
+      on_board = plan.project&.board&.board_columns&.pluck(:name).to_a
+      (Validator.gate_routes(plan.package).map(&:column).uniq - on_board).each do |name|
+        plan.warnings << "Steps route tasks to the column #{name}, which is not on the board: add it, or edit " \
+                         "the steps' instructions to name one of the board's columns."
+      end
+    end
+
+    def plan_tools(plan)
+      plan.platform_tools.each_value do |tool|
+        next if tool.enabled?
+
+        plan.warnings << "The platform tool #{tool.name} is turned off on this installation, so the steps that list it run without it."
+      end
+    end
+
+    # Steps that list a pages tool need the project's pages switch, which a new project
+    # gets on; an existing one gets a checklist item, since turning it on is a settings
+    # change. Without a pages domain the tools stay out of the sessions.
+    def plan_pages(plan)
+      return unless plan.platform_tools.keys.any? { |name| Tools::Registry.fetch(name)&.tags&.include?(:pages) }
+
+      unless Pages::Urls.enabled?
+        plan.warnings << "This installation has no pages domain, so the steps that publish pages run without the page tools."
+        return
+      end
+      plan.pages = if plan.project.nil? then "enable"
+      elsif !plan.project.interactive_pages_enabled? then "checklist"
+      end
+    end
+
     # ---- checklist --------------------------------------------------------
 
     # What the installer will leave for the user. Items resolved later (an
@@ -308,16 +369,22 @@ module Templates
 
         plan.checklist << { kind: "integration", ref: "integration:#{provider}", detail: { "provider" => provider } }
       end
+      plan.checklist << { kind: "pages", ref: "pages", detail: {} } if plan.pages == "checklist"
       Array(plan.package.requires["repositories"]).each do |repo|
         plan.checklist << { kind: "repository", ref: "repository:#{repo['key']}", detail: repo.slice("key", "purpose") }
       end
       plan.package.section("triggers").each_with_index do |trigger, index|
+        next if plan.item("workflows", trigger["workflow"])&.action == "replace"
+
         plan.checklist << { kind: "trigger", ref: "trigger:#{index}", detail: trigger.slice("kind", "workflow", "column", "trigger_mode") }
       end
     end
 
     def company_integration_providers(company)
-      Integration.active.where(company_id: company.id, project_id: nil).distinct.pluck(:provider)
+      providers = Integration.active.where(company_id: company.id, project_id: nil).distinct.pluck(:provider)
+      providers << Chat::CAPABILITY if providers.intersect?(Chat::PROVIDERS.keys)
+      providers << PullRequests::CAPABILITY if providers.intersect?(PullRequests::PROVIDERS.keys)
+      providers
     end
 
     # ---- package helpers --------------------------------------------------

@@ -431,13 +431,13 @@ module ContainerRuntime
 
       @runtime.stubs(:agents_image_pull_secrets).returns([ "ghcr-pull-secret" ])
 
-      core_mock.expects(:get_namespace).with("aixle-project-77").raises(StandardError)
+      core_mock.expects(:get_namespace).with("aixle-project-77").raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
       core_mock.expects(:create_namespace).with do |resource|
         resource.kind == "Namespace" &&
           resource.metadata[:name] == "aixle-project-77" &&
           resource.metadata[:labels]["aixle.com/scope"] == "project"
       end.returns(true)
-      core_mock.expects(:get_secret).with("ghcr-pull-secret", "aixle-project-77").raises(StandardError)
+      core_mock.expects(:get_secret).with("ghcr-pull-secret", "aixle-project-77").raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
       core_mock.expects(:get_secret).with("ghcr-pull-secret", "aixle").returns(secret)
       core_mock.expects(:create_secret).with do |resource|
         metadata = resource.metadata.respond_to?(:to_h) ? resource.metadata.to_h : resource.metadata
@@ -455,7 +455,7 @@ module ContainerRuntime
       # admission queue's job now.
       core_mock.expects(:create_resource_quota).never
 
-      traefik_mock.expects(:get_entity).with("middlewares", "terminal-auth", "aixle-project-77").raises(StandardError)
+      traefik_mock.expects(:get_entity).with("middlewares", "terminal-auth", "aixle-project-77").raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
       traefik_mock.expects(:create_entity).with do |kind, resource_type, resource|
         kind == "Middleware" &&
           resource_type == "middlewares" &&
@@ -469,13 +469,14 @@ module ContainerRuntime
         runtime-allow-traefik-ingress
         runtime-allow-traefik-view-ingress
         runtime-allow-traefik-upload-ingress
+        runtime-allow-pages-app-ingress
         runtime-allow-dns-egress
         runtime-allow-aixle-service-egress
         runtime-allow-public-internet-egress
       ].each do |name|
-        networking_mock.expects(:get_entity).with("networkpolicies", name, "aixle-project-77").raises(StandardError)
+        networking_mock.expects(:get_entity).with("networkpolicies", name, "aixle-project-77").raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
       end
-      7.times do
+      8.times do
         networking_mock.expects(:create_entity).with do |kind, resource_type, resource|
           kind == "NetworkPolicy" &&
             resource_type == "networkpolicies" &&
@@ -497,6 +498,16 @@ module ContainerRuntime
       )
 
       assert_equal "aixle-project-77", result.namespace
+    end
+
+    test "a project namespace lets only the pages service in, and only on the live app port" do
+      policy = @runtime.send(:build_pages_app_ingress_network_policy, "aixle-project-77")
+
+      rule = policy.spec.to_h.fetch(:ingress).sole
+      source = rule.fetch(:from).sole
+      assert_equal({ "app" => "pages" }, source.dig(:podSelector, :matchLabels).stringify_keys)
+      assert_equal({ "kubernetes.io/metadata.name" => "aixle" }, source.dig(:namespaceSelector, :matchLabels).stringify_keys)
+      assert_equal [ { protocol: "TCP", port: Pages::AppTarget::PORT } ], rule.fetch(:ports)
     end
 
     # The agent node group is opt-in. With nothing configured the emitted pod
@@ -1293,11 +1304,85 @@ module ContainerRuntime
 
     test "ensure_terminal_auth_middleware creates the middleware when the namespace has none" do
       traefik_mock = mock("traefik_client")
-      traefik_mock.expects(:get_entity).raises(StandardError, "not found")
+      traefik_mock.expects(:get_entity).raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
       traefik_mock.expects(:create_entity).with("Middleware", "middlewares", anything).returns(:created)
       @runtime.stubs(:traefik_client).returns(traefik_mock)
 
       assert_equal :created, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
+    end
+
+    test "ensure_network_policy accepts a policy another session created first" do
+      policy = @runtime.send(:runtime_network_policies, "aixle-project-7").last
+      name = policy.metadata[:name]
+      networking_mock = mock("networking_client")
+      lookup = sequence("lookup")
+      networking_mock.expects(:get_entity).with("networkpolicies", name, "aixle-project-7").in_sequence(lookup)
+                     .raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
+      networking_mock.expects(:create_entity).in_sequence(lookup)
+                     .raises(Kubeclient::HttpError.new(409, %(networkpolicies.networking.k8s.io "#{name}" already exists), nil))
+      networking_mock.expects(:get_entity).with("networkpolicies", name, "aixle-project-7").in_sequence(lookup).returns(:theirs)
+      @runtime.stubs(:networking_client).returns(networking_mock)
+
+      assert_equal :theirs, @runtime.send(:ensure_network_policy, "aixle-project-7", policy)
+    end
+
+    test "ensure_namespace accepts a namespace another session created first" do
+      core_mock = mock("core_client")
+      lookup = sequence("lookup")
+      core_mock.expects(:get_namespace).with("aixle-project-7").in_sequence(lookup)
+               .raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
+      core_mock.expects(:create_namespace).in_sequence(lookup)
+               .raises(Kubeclient::HttpError.new(409, 'namespaces "aixle-project-7" already exists', nil))
+      core_mock.expects(:get_namespace).with("aixle-project-7").in_sequence(lookup).returns(:theirs)
+      @runtime.stubs(:core_client).returns(core_mock)
+
+      assert_equal :theirs, @runtime.send(:ensure_namespace, "aixle-project-7", { project_id: 7 })
+    end
+
+    test "ensure_image_pull_secret accepts a secret another session created first" do
+      source = Kubeclient::Resource.new(type: "kubernetes.io/dockerconfigjson", data: { ".dockerconfigjson" => "ZXhhbXBsZQ==" })
+      core_mock = mock("core_client")
+      core_mock.expects(:get_secret).with("ghcr-pull-secret", "aixle-project-7").twice
+               .raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil)).then.returns(:theirs)
+      core_mock.expects(:get_secret).with("ghcr-pull-secret", @runtime.send(:runtime_namespace)).returns(source)
+      core_mock.expects(:create_secret).raises(Kubeclient::HttpError.new(409, 'secrets "ghcr-pull-secret" already exists', nil))
+      @runtime.stubs(:core_client).returns(core_mock)
+
+      assert_nil @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret")
+    end
+
+    test "ensure_network_policy does not create when the lookup fails for another reason" do
+      policy = @runtime.send(:runtime_network_policies, "aixle-project-7").last
+      networking_mock = mock("networking_client")
+      networking_mock.expects(:get_entity).raises(Kubeclient::HttpError.new(500, "internal error", nil))
+      networking_mock.expects(:create_entity).never
+      @runtime.stubs(:networking_client).returns(networking_mock)
+
+      error = assert_raises(Kubeclient::HttpError) { @runtime.send(:ensure_network_policy, "aixle-project-7", policy) }
+      assert_equal 500, error.error_code
+    end
+
+    test "ensure_network_policy raises a create refusal that is not a conflict" do
+      policy = @runtime.send(:runtime_network_policies, "aixle-project-7").last
+      networking_mock = mock("networking_client")
+      networking_mock.expects(:get_entity).raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil))
+      networking_mock.expects(:create_entity).raises(Kubeclient::HttpError.new(403, "forbidden", nil))
+      @runtime.stubs(:networking_client).returns(networking_mock)
+
+      error = assert_raises(Kubeclient::HttpError) { @runtime.send(:ensure_network_policy, "aixle-project-7", policy) }
+      assert_equal 403, error.error_code
+    end
+
+    test "ensure_terminal_auth_middleware checks a middleware another session created first" do
+      current = current_terminal_auth_middleware
+      traefik_mock = mock("traefik_client")
+      traefik_mock.expects(:get_entity).twice
+                  .raises(Kubeclient::ResourceNotFoundError.new(404, "not found", nil)).then.returns(current)
+      traefik_mock.expects(:create_entity).raises(Kubeclient::HttpError.new(409, "already exists", nil))
+      traefik_mock.expects(:patch_entity).never
+      @runtime.stubs(:traefik_client).returns(traefik_mock)
+
+      assert_equal current, @runtime.send(:ensure_terminal_auth_middleware, "aixle-project-7")
     end
 
     test "ensure_terminal_auth_middleware repairs a middleware that still forwards the browser's cookies" do

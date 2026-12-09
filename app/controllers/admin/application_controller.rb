@@ -47,6 +47,9 @@ module Admin
 
     INVITATION_FAILURES_LISTED = 5
 
+    # Hidden from the navigation while the program is off (docs/design/agency-partners.md §9.15).
+    AGENCY_MODELS = [ Agency, AgencyClientRequest ].freeze
+
     def records_per_page
       params[:per_page] || 20
     end
@@ -55,6 +58,7 @@ module Admin
     # a field naming one shows their name instead of a link to a missing page.
     def authorized_action?(resource, action)
       return false if resource.is_a?(User) && resource.super_admin?
+      return false if AGENCY_MODELS.include?(resource.is_a?(Class) ? resource : resource.class) && !Agencies.enabled?
 
       super
     end

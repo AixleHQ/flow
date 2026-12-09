@@ -50,6 +50,7 @@ module Activities
         end
 
         step_run.mark_completed!
+        record_person_completion(step_run, session)
 
         {
           "step_run_id" => step_run.id,
@@ -61,6 +62,23 @@ module Activities
       end
 
       private
+
+      # A step that needs a person names who finished it on the task, the record of who
+      # approved what until the company audit trail exists (docs/design/interactive-pages.md §6.9).
+      def record_person_completion(step_run, session)
+        run = step_run.workflow_run
+        task = run.board_task
+        step = step_run.step
+        return unless task && step && !step.allow_non_interactive && session&.mode.to_s == "interactive" && session.user
+
+        BoardActivity.create!(board: task.board, board_task: task, event_type: :step_completed_by_person,
+                              actor: session.user, actor_type: :human,
+                              metadata: { "step_name" => step.name, "workflow_name" => run.workflow.name,
+                                          "workflow_run_id" => run.id })
+        task.board.touch
+      rescue StandardError => e
+        Rails.logger.warn("[CompleteStepActivity] step_completed_by_person not recorded for step run ##{step_run.id}: #{e.message}")
+      end
 
       # A real stop leaves the session's own CLI's message either in error_message (the
       # quota scan failed the session with it) or as the last thing in its terminal log

@@ -969,4 +969,42 @@ class AgentCredentialTest < ActiveSupport::TestCase
       AgentCredential.from_artifacts(@user.id, @company.id, "claude_code", claude_login("at-2", "rt-2"))
     end
   end
+
+  # --- Agency credentials ---
+
+  test "an agency's person runs on the agency's credential in every client, and a direct member on the workspace's" do
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @company)
+    consultant = create(:agency_membership, :all_clients, agency: agency).user
+    agency_login = create(:agent_credential, user: consultant, agency: agency)
+    own_login = create(:agent_credential, user: @user)
+
+    assert_equal [ agency_login ], AgentCredential.usable_for(consultant.id, @company.id).to_a
+    assert_equal [ own_login ], AgentCredential.usable_for(@user.id, @company.id).to_a
+    assert_equal [ agency_login, own_login ].sort_by(&:id), AgentCredential.usable_in(@company.id).order(:id).to_a
+    assert_equal({ agency_id: agency.id }, AgentCredential.owner_for(consultant.id, @company.id))
+  end
+
+  test "an agency's credential stops being usable in a client the agency released" do
+    agency = create(:agency)
+    attachment = create(:agency_attachment, agency: agency, company: @company)
+    consultant = create(:agency_membership, :all_clients, agency: agency).user
+    create(:agent_credential, user: consultant, agency: agency)
+
+    attachment.end!(reason: "released_by_agency")
+
+    assert_empty AgentCredential.usable_for(consultant.id, @company.id)
+    assert_empty AgentCredential.usable_in(@company.id)
+  end
+
+  test "a credential has exactly one owner, and an agency's belongs to one of its people" do
+    agency = create(:agency)
+    both = build(:agent_credential, user: @user, company: @company, agency: agency)
+    assert_not both.valid?
+    assert_includes both.errors[:base], "belongs to a company or to an agency, never both"
+
+    stranger = build(:agent_credential, user: @user, agency: agency)
+    assert_not stranger.valid?
+    assert_includes stranger.errors[:agency], "must be one the user works for"
+  end
 end

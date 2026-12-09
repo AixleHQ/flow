@@ -23,14 +23,9 @@ class CompanyMembership < ApplicationRecord
   belongs_to :user
   belongs_to :company
   belongs_to :invited_by, class_name: "User", optional: true
-  belongs_to :default_agent_credential, class_name: "AgentCredential", optional: true
-
-  # This member's credentials IN THIS COMPANY. Deliberately keyed on both ids —
-  # the same user has a different credential per company.
-  has_many :agent_credentials,
-           ->(membership) { where(company_id: membership.company_id) },
-           foreign_key: :user_id, primary_key: :user_id,
-           inverse_of: false, dependent: nil
+  # Set on the rows an agency's people hold in its clients (docs/design/agency-partners.md
+  # §6.2). Agencies::AccessSync owns those rows; the client cannot change them.
+  belongs_to :agency, optional: true
 
   # Deterministic "default company" ordering: oldest accepted membership first.
   # Explicit NULLS FIRST (Postgres defaults to NULLS LAST on ASC) so legacy
@@ -45,6 +40,8 @@ class CompanyMembership < ApplicationRecord
   # Who can be put on a project: a member, or someone whose invitation is still
   # open. Project access itself still wants an active membership.
   scope :active_or_invited, -> { where(state: %w[active invited]) }
+  scope :direct, -> { where(agency_id: nil) }
+  scope :delegated, -> { where.not(agency_id: nil) }
 
   # Per-company role lives ONLY here (platform-level super_admin is users.super_admin)
   enumerize :role, in: %i[employee admin viewer], default: :employee, predicates: true, scope: true
@@ -152,7 +149,6 @@ class CompanyMembership < ApplicationRecord
   validates :user_id, uniqueness: { scope: :company_id, message: "already has a membership in this company" }
   validates :preferred_agent_language, inclusion: { in: AGENT_LANGUAGES }, allow_nil: true
   validate :selected_agents_valid
-  validate :default_agent_credential_matches_scope
   validate :runtime_order_valid
   validate :cannot_remove_last_admin, on: :update
   before_destroy :refuse_to_remove_last_admin, unless: -> { destroyed_by_association&.active_record == Company }
@@ -210,8 +206,10 @@ class CompanyMembership < ApplicationRecord
 
   # Notifications, all _commit so nothing is mailed for a rolled-back change.
   after_update_commit :notify_invitation_accepted, if: -> { saved_change_to_state? && state == "active" && state_before_last_save == "invited" }
-  after_update_commit :notify_access_revoked, if: -> { saved_change_to_state? && state == "revoked" }
-  after_update_commit :notify_role_changed, if: :saved_change_to_role?
+  after_update_commit :notify_access_revoked, if: -> { saved_change_to_state? && state == "revoked" && !delegated? }
+  after_update_commit :notify_role_changed, if: -> { saved_change_to_role? && !delegated? }
+  # The person may still hold the agency's access here once their own row is gone.
+  after_update_commit :restore_agency_access, if: -> { saved_change_to_state? && state == "revoked" && !delegated? }
   # A domain sign-in that waits for approval (Auth::DomainAutoJoin) is a request to every
   # admin; any one admin's answer, or the request going away, closes it for all of them.
   after_create_commit :announce_join_request, if: :join_request?
@@ -236,9 +234,10 @@ class CompanyMembership < ApplicationRecord
   # in whatever order it likes, and the newest goes first among runtimes missing
   # from #runtime_order.
   def credentials_scope
-    AgentCredential.where(user_id: user_id, company_id: company_id)
-                   .order(created_at: :desc, id: :desc)
+    AgentCredential.usable_by(self).order(created_at: :desc, id: :desc)
   end
+
+  def delegated? = agency_id.present?
 
   # Loaded once per instance: the current-user props serialise the credentials,
   # list the configured agent types and evaluate needs_agent_setup? on every
@@ -263,10 +262,6 @@ class CompanyMembership < ApplicationRecord
   # order that can start a session (docs/design/runtime-order.md).
   def default_agent_runtime
     Agents::RuntimeOrder.pick(credentials, runtime_order)&.agent_type
-  end
-
-  def move_runtime_to_front(agent_type)
-    self.runtime_order = [ agent_type, *(runtime_order - [ agent_type ]) ]
   end
 
   # A viewer is read-only, so they never run an agent and onboarding must not
@@ -406,6 +401,7 @@ class CompanyMembership < ApplicationRecord
   def self.heir_for(company, excluding_user:)
     company.company_memberships
            .active
+           .direct
            .where(role: "admin")
            .where.not(user_id: excluding_user.id)
            .default_order
@@ -495,7 +491,7 @@ class CompanyMembership < ApplicationRecord
   end
 
   def reopen_onboarding_after_promotion
-    aasm(:onboarding_state).fire(:reopen) if onboarding_completed?
+    aasm(:onboarding_state).fire(:reopen) if onboarding_completed? && !delegated?
   end
 
   # Product rule (flow-dev #2025): a viewer becomes Employee first, never Admin
@@ -503,6 +499,7 @@ class CompanyMembership < ApplicationRecord
   # new role, so neither rule applies to it.
   def viewer_promotion_allowed
     return unless promoted_from_viewer?
+    return if delegated?
     return if attribute_was(:state) == "revoked"
 
     errors.add(:role, "of a viewer can only change to Employee") unless employee?
@@ -522,15 +519,6 @@ class CompanyMembership < ApplicationRecord
     unknown = runtime_order - AVAILABLE_AGENTS
     errors.add(:runtime_order, "contains unknown runtimes: #{unknown.join(', ')}") if unknown.any?
     errors.add(:runtime_order, "lists a runtime twice") if runtime_order.uniq.size != runtime_order.size
-  end
-
-  # The default must be one of THIS membership's credentials — pointing at
-  # another company's credential would run that company's billed token here.
-  def default_agent_credential_matches_scope
-    return if default_agent_credential_id.blank?
-    return if credentials_scope.exists?(id: default_agent_credential_id)
-
-    errors.add(:default_agent_credential_id, "must be a credential of this member in this company")
   end
 
   def becoming_revoked?
@@ -642,6 +630,8 @@ class CompanyMembership < ApplicationRecord
   # Guard: the company's sole active admin membership cannot be demoted or
   # moved out of the active state (revoked/suspended).
   def cannot_remove_last_admin
+    return if delegated?
+
     was_active_admin = attribute_was(:role) == "admin" && attribute_was(:state) == "active"
     return unless was_active_admin
 
@@ -655,6 +645,7 @@ class CompanyMembership < ApplicationRecord
   # Deleting the membership — the person's account going with it — is removing
   # the admin as surely as demoting them. Deleting the company is not.
   def refuse_to_remove_last_admin
+    return if delegated?
     return unless role.to_s == "admin" && state == "active"
     return if other_active_admins?
 
@@ -666,7 +657,11 @@ class CompanyMembership < ApplicationRecord
   # would otherwise each still see the other as an admin, and both commit.
   def other_active_admins?
     Company.lock.find(company_id)
-    company.company_memberships.where(role: "admin", state: "active").where.not(id: id).exists?
+    company.company_memberships.direct.where(role: "admin", state: "active").where.not(id: id).exists?
+  end
+
+  def restore_agency_access
+    Agencies::AccessSync.for_user_in(company, user_id)
   end
 
   def set_accepted_at

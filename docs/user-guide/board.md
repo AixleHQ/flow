@@ -153,9 +153,11 @@ Things to know:
 ## Common gotchas
 
 - **A card "stuck" in a bound column** usually means there's a
-  `Gate` on it (e.g. a CI check that never completed). A gate is not a
-  trigger — it holds the auto-trigger until it resolves. Open the card
-  and clear the gate, and the binding re-evaluates.
+  `Gate` on it (e.g. a CI check that never completed, or a page review
+  waiting for a verdict). A gate is not a trigger — it holds the
+  auto-trigger until it resolves. Open the card and remove the gate: the
+  task then goes on as its other gates decide, or its column's workflow
+  runs again ([Where the task goes next](triggers-and-gates.md#where-the-task-goes-next)).
 - **Auto-trigger didn't fire** — check the `cooldown_seconds` window
   and whether the binding was set to `manual` instead of `auto`.
 - **Two workflows on one column** is not supported. Build a single

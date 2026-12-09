@@ -116,6 +116,7 @@ class ActiveSupport::TestCase
   include AzureTestHelper
   include SessionTrackersTestHelper
   include FeatureFlagsHelper
+  include AgenciesHelper
   include TemporalActivityHelper
   include TemporalWorkflowHelper
   # Add more helper methods to be used by all tests here...

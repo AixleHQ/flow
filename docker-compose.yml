@@ -310,6 +310,47 @@ services:
     restart: on-failure:5
     attach: false
 
+  # The pages service (docs/design/interactive-pages.md §6.2): serves every host of the
+  # pages domain, a subdomain of localhost here, which resolves to loopback without DNS.
+  # Only with the `pages` profile. It reads the files the app's Shrine store writes under
+  # public/store (pages/<id>/v/<n>/…), read-only, and joins the agent network because
+  # the App tab proxies to the page agent's container (terminal-<route token>).
+  # PAGES_DOMAIN must match the app's (Settings.pages.domain, pages.localhost:4006 in
+  # development): a different PAGES_PORT needs PAGES_DOMAIN set for web as well.
+  pages:
+    profiles: [ pages ]
+    build:
+      context: ./pages
+    image: ${PAGES_IMAGE:-pages}
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${PAGES_PORT:-4006}:8080'
+    volumes:
+      - ./public:/data:ro
+    environment:
+      PAGES_DOMAIN: pages.localhost:${PAGES_PORT:-4006}
+      PAGES_INSECURE: '1'
+      PAGES_RAILS_URL: http://web:${PORT:-4000}
+      PAGES_APP_ORIGIN: http://localhost:${PORT:-4000}
+      # The development fallbacks of Settings.pages: the same values on both sides.
+      PAGES_INTERNAL_TOKEN: ${PAGES_INTERNAL_TOKEN:-dev-pages-internal-token}
+      PAGES_SIGNING_KEY: ${PAGES_SIGNING_KEY:-dev-pages-signing-key}
+      PAGES_REDIS_URL: redis://redis:6379/1
+      PAGES_REDIS_CHANNEL_PREFIX: aixle_development
+      PAGES_ABUSE_EMAIL: ${PAGES_ABUSE_EMAIL:-}
+      PAGES_STORAGE: dir
+      PAGES_STORAGE_DIR: /data/store
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9090/readyz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [ default, agents ]
+    restart: on-failure:5
+    attach: false
+
   otlp-ingest:
     build:
       context: ./docker/otlp-ingest

@@ -230,6 +230,11 @@ module Agents
     # Shell run from #home_dir that prints the id of the newest conversation, or nothing.
     def conversation_id_command = nil
 
+    # Shell run from #home_dir that prints the id of every conversation in the container,
+    # one per line, for a runtime whose vendor reports usage per conversation. The cleanup
+    # keeps them in the session's `conversation_ids` metadata before collecting usage.
+    def conversation_ids_command = nil
+
     # What #session_command needs added to resume conversation `id` (already escaped).
     def resume_arguments(_id) = nil
 
@@ -872,7 +877,7 @@ module Agents
       credential.with_lock do
         current = credential.config_data
         merged  = merge_refreshed_credentials(current, new_config)
-        AgentCredential.from_artifacts(credential.user_id, credential.company_id, credential.agent_type, merged) if merged != current
+        AgentCredential.from_artifacts(credential.user_id, credential.company_id, credential.agent_type, merged, owner: credential.owner_attributes) if merged != current
         merged
       end
     end

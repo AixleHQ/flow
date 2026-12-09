@@ -26,6 +26,8 @@ module Gates
         expires_at: gate.expires_at,
         expired: gate.expired?,
         diagnostic_reason: gate.diagnostic_reason,
+        on_pass: gate.on_pass_column&.name,
+        on_fail: gate.on_fail_column&.name,
         last_reconciled_at: gate.last_reconciled_at,
         reconcile_attempts: gate.reconcile_attempts,
         reconciliation_log: gate.reconciliation_log

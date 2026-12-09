@@ -102,12 +102,14 @@ What a team hands on after a step stops (`ProjectTeams::Handoff`) is unchanged.
 The page and the API ship together, but a rolling deploy can serve an older page from a
 newer pod and the other way round. For one release:
 
-- `default_agent_credential_id` stays on `company_memberships` and in the current-user
-  props, where it now names the credential of `default_agent_runtime`;
-- `PATCH /profile` still takes `default_agent_credential_id` from an older page and moves
+- `default_agent_credential_id` stayed on `company_memberships` and in the current-user
+  props, where it named the credential of `default_agent_runtime`;
+- `PATCH /profile` still took `default_agent_credential_id` from an older page and moved
   that runtime to the front of the order.
 
-Both shims and the column go in the release after this one.
+Both shims and the column were removed in the release after (2026-12-08). The column was
+dropped without an `ignored_columns` release, so a membership created on a pod of the
+previous release during that rollout fails once.
 
 ## Moving a stopped step
 

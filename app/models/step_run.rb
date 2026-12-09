@@ -33,6 +33,11 @@ class StepRun < ApplicationRecord
 
   HISTORY_ERROR_LIMIT = 2_000
 
+  # What WorkflowService#fail_active_step_runs writes on the steps a failed run leaves
+  # behind.
+  FAILED_IN_FLIGHT = "Run failed while this step was in flight"
+  NOT_REACHED = "The run failed before this step started"
+
   # A retry is a new step run of the same step. It carries the tally — which
   # attempt it is and what the earlier ones failed with — so get_step_run can
   # tell an agent or a person more than "failed".

@@ -30,7 +30,7 @@ class AdminSkinTokensTest < ActiveSupport::TestCase
   # The dashboard island on the admin home and the admin's own views draw on the
   # same declarations.
   test "the skin declares every token the admin uses, in both schemes" do
-    dashboard = Rails.root.join("app/frontend/pages/Admin/Dashboard/Dashboard.module.css").read
+    dashboard = Rails.root.join("app/frontend/shared/components/TenantDashboard/Dashboard.module.css").read
     views = Rails.root.glob("app/views/{admin,administrate,fields}/**/*.erb").map(&:read).join
     used = "#{SKIN}#{dashboard}#{views}".scan(/var\((--app-[a-z0-9-]+)\)/).flatten.uniq
 

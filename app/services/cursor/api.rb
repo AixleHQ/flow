@@ -38,6 +38,7 @@ module Cursor
 
     DASHBOARD_ORIGIN = "https://cursor.com"
     USAGE_SUMMARY_URL = "#{DASHBOARD_ORIGIN}/api/usage-summary"
+    DASHBOARD_SERVICE_URL = "https://api2.cursor.sh/aiserver.v1.DashboardService"
 
     HTTP_TIMEOUTS = { open: 5, read: 10 }.freeze
 
@@ -50,16 +51,47 @@ module Cursor
       # @raise [UnauthorizedError] when the token is rejected
       # @raise [ApiError] on any other transport, status or parse failure
       def usage_summary(access_token:)
-        json_request(USAGE_SUMMARY_URL, access_token: access_token, op: "usage_summary")
+        request = Net::HTTP::Get.new(URI(USAGE_SUMMARY_URL))
+        headers(access_token).each { |key, value| request[key] = value }
+        perform(request, op: "usage_summary")
+      end
+
+      # The account the token signs in as: `userId`, and `teamId` for a team seat.
+      #
+      # @return [Hash]
+      # @raise [UnauthorizedError] when the token is rejected
+      # @raise [ApiError] on any other transport, status or parse failure
+      def me(access_token:)
+        dashboard_rpc("GetMe", {}, access_token: access_token, op: "me")
+      end
+
+      # One page of the account's usage events, newest first: `usageEventsDisplay` and
+      # `totalUsageEventsCount`. Without team_id Cursor answers from the account's own
+      # usage, which is empty for a seat whose usage the team holds (seen 2026-12-08 for
+      # a team's owner); with it, a team owner gets every member's events.
+      #
+      # @return [Hash]
+      # @raise [UnauthorizedError] when the token is rejected, or the team is not the token's
+      # @raise [ApiError] on any other transport, status or parse failure
+      def usage_events(access_token:, start_ms:, end_ms:, page:, page_size:, team_id: nil)
+        body = { startDate: start_ms.to_s, endDate: end_ms.to_s, page: page, pageSize: page_size }
+        body[:teamId] = team_id if team_id
+        dashboard_rpc("GetFilteredUsageEvents", body, access_token: access_token, op: "usage_events")
       end
 
       private
 
-      def json_request(url, access_token:, op:)
-        uri = URI(url)
-        request = Net::HTTP::Get.new(uri)
-        headers(access_token).each { |key, value| request[key] = value }
+      def dashboard_rpc(method, body, access_token:, op:)
+        request = Net::HTTP::Post.new(URI("#{DASHBOARD_SERVICE_URL}/#{method}"))
+        request["Authorization"] = "Bearer #{access_token}"
+        request["Content-Type"] = "application/json"
+        request["Connect-Protocol-Version"] = "1"
+        request.body = body.to_json
+        perform(request, op: op)
+      end
 
+      def perform(request, op:)
+        uri = request.uri
         response = Net::HTTP.start(
           uri.hostname, uri.port,
           use_ssl: true,

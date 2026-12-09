@@ -41,7 +41,7 @@ All of them also skip the events' `after` callbacks.
 | `ContainerStrategies::AgentBaseStrategy#mark_session_ready` | `mark_ready!` | |
 | `Activities::Session::CleanupStaleActivity` | `fail!`, `start_finishing!`, `finish!`, each after `update(error_message:)` | the container workflow is already gone |
 | `AdmittedPhaseActivity#run` | `start!` | first phase |
-| `ProjectMove::Mover#cancel_waiting_work!` | `SessionService.cancel`, then `cancel!` for a session with no admission | |
+| `ProjectMove::Mover#cancel_work!` | `SessionService.cancel`, then `cancel!` for a session with no admission | |
 | `Sessions::Suspension.restored!`, `SuspensionExpiry#expire!` | `mark_restored!`, `expire_suspension!` | |
 
 Already through `SessionService` and staying there in spirit: `PersonalTools::StopSession`, `InternalTools::FinishSession`/`FailSession`, `CompanyMembership`, `Sessions::AuthPause`, `Sessions::Checks::Base`, `Runners::Revocation`, `Runners::ContactLoss`, `Runners::Registration`, `ScanDeadContainersActivity`, `CleanupStaleRunsActivity`, `WorkflowService.fail_active_step_runs`. They change a call (`SessionService.x` → `Sessions::Lifecycle.x`), not a behaviour.

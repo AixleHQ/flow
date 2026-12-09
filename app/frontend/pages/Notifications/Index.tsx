@@ -19,8 +19,10 @@ import {
   IconBan,
   IconBell,
   IconBellOff,
+  IconBuilding,
   IconCheck,
   IconChecks,
+  IconClipboardCheck,
   IconClock,
   IconDots,
   IconGauge,
@@ -94,6 +96,8 @@ const ICONS: Record<string, ReactNode> = {
   clock: <IconClock size={16} />,
   shield: <IconShield size={16} />,
   user_check: <IconUserCheck size={16} />,
+  clipboard_check: <IconClipboardCheck size={16} />,
+  building: <IconBuilding size={16} />,
 };
 
 const TONE_CLASS: Record<string, string> = {

@@ -141,6 +141,8 @@ module Templates
       note_azure_roles(workflow, steps)
       note_integrations(workflow, steps)
       note_trackers(workflow, steps)
+      note_pages(workflow, steps)
+      note_runners(workflow, steps)
       step_keys = steps.to_h { |step| [ step.id, key_for("steps:#{workflow.id}", step.id, step.name) ] }
       steps.map do |step|
         where = "workflow #{workflow.name} step #{step.name}"
@@ -211,6 +213,21 @@ module Templates
 
       @notes << "Workflow #{workflow.name} has trackers attached, which are not exported: attach the " \
                 "installing project's own trackers after installing it."
+    end
+
+    def note_pages(workflow, steps)
+      pages = workflow.base_page_ids + workflow.base_edit_page_ids + steps.flat_map { |step| step.page_ids + step.edit_page_ids }
+      return if pages.empty?
+
+      @notes << "Workflow #{workflow.name} has pages attached, which are not exported: a page belongs to this " \
+                "project, so steps that read or edit one start without it."
+    end
+
+    def note_runners(workflow, steps)
+      return if workflow.runner_id.nil? && steps.all? { |step| step.runner_id.nil? }
+
+      @notes << "Workflow #{workflow.name} runs on a runner of this project, which is not exported: the installed " \
+                "workflow runs where the installing project's sessions run."
     end
 
     # References name rows by id; a package names them by key, which the
@@ -331,6 +348,9 @@ module Templates
       tool = Tool.find_by(id: id) or return unresolved("#{where}: tool #{id} no longer exists")
       key = key_for("tools", tool.id, tool.name)
       if tool.platform_tool?
+        # page_publish, page_reply: sessions get them on their own, and a package may not list them.
+        return nil unless tool.user_attachable
+
         @tools[tool.id] ||= { "key" => key, "platform" => tool.name }
         return key
       end
@@ -415,6 +435,9 @@ module Templates
         end
       elsif column_triggers.any?
         @notes << "Column triggers are left out because the board is not exported."
+      end
+      if bindings.any?(&:run_as_team_id)
+        @notes << "Triggers that run as one of this project's teams are exported without it: installed, they run as the installer."
       end
       triggers + bindings.map { |binding| binding_entry(binding) }
     end

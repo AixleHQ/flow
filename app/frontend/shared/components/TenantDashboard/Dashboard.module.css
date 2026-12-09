@@ -1,0 +1,856 @@
+/*
+ * Our copy of the dashboard renders inside Administrate's layout, whose stylesheet
+ * styles bare elements (table, th, td, button, input, select) and attribute
+ * selectors such as [type="search"]; an agency's renders inside the Inertia app,
+ * under Mantine's global CSS. Every rule here is scoped under .root, so it
+ * outranks both on specificity instead of depending on load order.
+ */
+
+.root {
+  color: var(--app-text-primary);
+  font-family: var(--app-font-body);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.root * {
+  box-sizing: border-box;
+}
+
+.empty {
+  color: var(--app-text-secondary);
+  font-family: var(--app-font-body);
+}
+
+/* ── Toolbar ─────────────────────────────────────── */
+
+.root .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.root .segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-elevated);
+}
+
+.root .segment {
+  margin: 0;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-text-secondary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+/* Administrate colors every hovered or focused button blue with
+   `[type=button]:not(.link):hover` (0,3,0); these sit one class above it. */
+.root .toolbar .segment:hover,
+.root .toolbar .segment:focus {
+  background: var(--app-bg-hover);
+  color: var(--app-text-primary);
+}
+
+.root .toolbar .segment[aria-pressed='true'],
+.root .toolbar .segment[aria-pressed='true']:hover,
+.root .toolbar .segment[aria-pressed='true']:focus {
+  background: var(--app-bg-paper);
+  color: var(--app-primary-strong);
+  box-shadow: 0 0 0 1px var(--app-border-default);
+}
+
+.root .periodNav,
+.root .dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.root .navButton {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--app-border-default);
+  border-radius: 6px;
+  background: var(--app-bg-paper);
+  color: var(--app-text-primary);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.root .toolbar .navButton:hover,
+.root .toolbar .navButton:focus {
+  background: var(--app-bg-elevated);
+  color: var(--app-text-primary);
+}
+
+.root .toolbar .navButton:disabled {
+  background: var(--app-bg-paper);
+  color: var(--app-text-tertiary);
+  cursor: default;
+}
+
+.root .select,
+.root .search,
+.root .field input {
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 6px;
+  background: var(--app-bg-paper);
+  color: var(--app-text-primary);
+  font: inherit;
+}
+
+.root .field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--app-text-secondary);
+  font-weight: 500;
+}
+
+.root .search {
+  width: 220px;
+  margin-left: auto;
+}
+
+/* ── Filters ─────────────────────────────────────── */
+
+.root .filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.root .filterMenu {
+  position: relative;
+}
+
+.root .filterButton,
+.root .clearFilters {
+  height: 30px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 999px;
+  background: var(--app-bg-paper);
+  color: var(--app-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.root .filterBar .filterButton:hover,
+.root .filterBar .filterButton:focus,
+.root .filterBar .clearFilters:hover,
+.root .filterBar .clearFilters:focus {
+  background: var(--app-bg-elevated);
+  color: var(--app-text-primary);
+}
+
+.root .filterBar .filterButton.filterSet,
+.root .filterBar .filterButton.filterSet:hover,
+.root .filterBar .filterButton.filterSet:focus {
+  border-color: var(--app-primary);
+  color: var(--app-primary-strong);
+}
+
+.root .filterBar .clearFilters {
+  border-color: transparent;
+  background: transparent;
+}
+
+.root .chevron {
+  margin-left: 6px;
+  vertical-align: -1px;
+}
+
+.root .filterButton[aria-expanded='true'] .chevron {
+  transform: rotate(180deg);
+}
+
+.root .filterPopover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+  min-width: 220px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-paper);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.root .filterPopover .filterGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.root .filterPopover .choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--app-text-primary);
+  font-size: 13.5px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.root .filterPopover .choice input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--app-primary);
+}
+
+.root .filterPopover .field {
+  display: grid;
+  grid-template-columns: 3em auto;
+  align-items: center;
+}
+
+.root .visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.root .segment:focus-visible,
+.root .navButton:focus-visible,
+.root .filterButton:focus-visible,
+.root .clearFilters:focus-visible,
+.root .filterPopover .choice input:focus-visible,
+.root .select:focus-visible,
+.root .search:focus-visible,
+.root .field input:focus-visible,
+.root .table th button:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 1px;
+}
+
+.root .span {
+  margin: 0;
+  font-family: var(--app-font-heading);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.root .compare {
+  margin: 2px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+
+/* ── Tiles ───────────────────────────────────────── */
+
+.root .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 16px 0 4px;
+}
+
+/* Seven tiles: one row where each gets the 170px its longest label needs beside
+   the admin sidebar, otherwise 4 + 3 or pairs, never six and a stray one. An
+   agency's copy has eight, which stay 4 + 4 rather than seven and a stray one. */
+.root .summaryTiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1040px) {
+  .root .summaryTiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1600px) {
+  .root .summaryTiles {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .root .summaryTiles.eightTiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.root .tile {
+  padding: 14px 16px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 10px;
+  background: var(--app-bg-paper);
+}
+
+.root .tileLabel {
+  margin: 0 0 8px;
+  color: var(--app-text-secondary);
+  font-family: var(--app-font-mono-label);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.root .tileValue {
+  margin: 0;
+  font-family: var(--app-font-heading);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.root .tile .delta {
+  margin: 4px 0 0;
+}
+
+.root .tileNote {
+  margin: 6px 0 0;
+  color: var(--app-text-tertiary);
+  font-size: 12.5px;
+}
+
+.root .tileNote .bad {
+  color: var(--app-danger-fg);
+  font-weight: 500;
+}
+
+.root .tileChannels {
+  margin: 2px 0 0;
+  color: var(--app-text-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.root .sectionTitle {
+  margin: 24px 0 0;
+  font-family: var(--app-font-heading);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+/* ── Table ───────────────────────────────────────── */
+
+.root .tableWrap {
+  /* Both sticky axes need the table to scroll in its own box: with overflow-x alone the
+     wrapper already captures vertical stickiness, so a header could never stick to the page. */
+  max-height: max(320px, calc(100dvh - 160px));
+  margin-top: 12px;
+  overflow: auto;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-paper);
+}
+
+.root .table {
+  width: 100%;
+  margin: 0;
+  /* Collapsed borders stay behind when a sticky cell moves. */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.root .table th,
+.root .table td {
+  padding: 8px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--app-border-subtle);
+  background: transparent;
+  color: var(--app-text-primary);
+  font-size: 13.5px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.root .table thead th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  border-bottom: 1px solid var(--app-border-default);
+  background: var(--app-bg-elevated);
+  font-weight: 500;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.root .table th button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.root .table th button:hover,
+.root .table th button:focus {
+  background: none;
+  color: var(--app-text-primary);
+}
+
+.root .table th[aria-sort='ascending'] button::after {
+  content: ' ▲';
+}
+
+.root .table th[aria-sort='descending'] button::after {
+  content: ' ▼';
+}
+
+.root .table tbody tr:hover td {
+  background: var(--app-bg-hover);
+}
+
+/* The hover color is translucent, so the frozen cell lays it over its own opaque base. */
+.root .table tbody tr:hover th {
+  background: linear-gradient(var(--app-bg-hover), var(--app-bg-hover)), var(--app-bg-paper);
+}
+
+.root .table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.root .table tbody th,
+.root .table tfoot th,
+.root .table thead th:first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  min-width: 10rem;
+  max-width: 14rem;
+  box-shadow: inset -1px 0 var(--app-border-default);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.root .table tbody th {
+  background: var(--app-bg-paper);
+}
+
+.root .table thead th:first-child {
+  z-index: 3;
+}
+
+.root .table tfoot th,
+.root .table tfoot td {
+  border-bottom: 0;
+  border-top: 1px solid var(--app-border-default);
+  background: var(--app-bg-elevated);
+  font-weight: 600;
+}
+
+.root .table .tenant {
+  font-weight: 500;
+}
+
+.root .table .tenantButton {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-text-primary);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.root .table .tenantButton:hover,
+.root .table .tenantButton:focus {
+  background: none;
+  color: var(--app-primary-strong);
+  text-decoration: underline;
+}
+
+.root .table .tenantButton:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 1px;
+}
+
+.root .table .number {
+  text-align: right;
+}
+
+.root .table .emptyRow {
+  padding: 24px 12px;
+  color: var(--app-text-secondary);
+  text-align: center;
+}
+
+.root .delta {
+  display: block;
+  color: var(--app-text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.root .delta.good {
+  color: var(--app-success-fg);
+}
+
+.root .delta.bad {
+  color: var(--app-danger-fg);
+}
+
+.root .utilization {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.root .bar {
+  display: inline-block;
+  width: 56px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--app-border-default);
+}
+
+.root .fill {
+  display: block;
+  height: 100%;
+  background: var(--app-primary);
+}
+
+/* ── Billing badge ───────────────────────────────── */
+
+.root .badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.root .badge.success {
+  border-color: var(--app-success-border);
+  background: var(--app-success-bg);
+  color: var(--app-success-fg);
+}
+
+.root .badge.warning {
+  border-color: var(--app-warning-border);
+  background: var(--app-warning-bg);
+  color: var(--app-warning-fg);
+}
+
+.root .badge.danger {
+  border-color: var(--app-danger-border);
+  background: var(--app-danger-bg);
+  color: var(--app-danger-fg);
+}
+
+.root .badge.info {
+  border-color: var(--app-info-border);
+  background: var(--app-info-bg);
+  color: var(--app-info-fg);
+}
+
+.root .legend {
+  max-width: 900px;
+  margin: 16px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+
+.root .legend summary {
+  width: fit-content;
+  color: var(--app-text-primary);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.root .legend summary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--app-primary);
+  outline-offset: 2px;
+}
+
+.root .legend h3 {
+  margin: 16px 0 6px;
+  color: var(--app-text-primary);
+  font-family: var(--app-font-heading);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.root .legend dl {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.root .legend dt {
+  margin: 0;
+  color: var(--app-text-primary);
+  font-weight: 500;
+}
+
+.root .legend dd {
+  margin: 0;
+}
+
+.root .legend ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.root .legend li {
+  margin: 2px 0;
+}
+
+.root .note {
+  max-width: 900px;
+  margin: 12px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+
+/* ── Company detail dialog ───────────────────────── */
+
+.root .scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: rgb(0 0 0 / 45%);
+}
+
+.root .dialog {
+  width: min(1040px, 100%);
+  margin: auto 0;
+  border: 1px solid var(--app-border-default);
+  border-radius: 12px;
+  background: var(--app-bg-default);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 25%);
+}
+
+.root .dialogHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--app-border-default);
+  border-radius: 12px 12px 0 0;
+  background: var(--app-bg-paper);
+}
+
+.root .dialogHeading {
+  flex: 1;
+  min-width: 0;
+}
+
+.root .dialogTitle {
+  margin: 0;
+  font-family: var(--app-font-heading);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.root .dialogMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 6px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+
+.root .dialogMeta a {
+  color: var(--app-primary-strong);
+}
+
+.root .dialogHeader .close {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--app-border-default);
+  border-radius: 6px;
+  background: var(--app-bg-paper);
+  color: var(--app-text-secondary);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.root .dialogHeader .close:hover,
+.root .dialogHeader .close:focus {
+  background: var(--app-bg-hover);
+  color: var(--app-text-primary);
+}
+
+.root .dialogHeader .close:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 1px;
+}
+
+.root .dialogBody {
+  padding: 4px 20px 20px;
+}
+
+.root .detailSection {
+  margin-top: 20px;
+}
+
+.root .detailTitle {
+  margin: 0;
+  font-family: var(--app-font-heading);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.root .detailSection .tiles {
+  margin-top: 10px;
+}
+
+.root .sectionNote {
+  max-width: 820px;
+  margin: 10px 0 0;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+}
+
+.root .spread {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 10px;
+  background: var(--app-bg-paper);
+}
+
+.root .spread dt {
+  margin: 0;
+  color: var(--app-text-secondary);
+  font-family: var(--app-font-mono-label);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.root .spread dd {
+  margin: 2px 0 0;
+  font-family: var(--app-font-heading);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+/* ── Waits by day and by hour ─────────────────────── */
+
+.root .table .waitedColumn {
+  width: 60%;
+}
+
+.root .waitBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.root .waitTrack {
+  flex: 1;
+  max-width: 420px;
+  height: 10px;
+}
+
+.root .waitFill {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--app-primary);
+}
+
+.root .table .rowButton,
+.root .sectionNote .linkButton {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.root .table .rowButton {
+  color: var(--app-text-primary);
+  font-weight: inherit;
+  text-align: left;
+}
+
+.root .table .rowButton:hover,
+.root .table .rowButton:focus {
+  background: none;
+  color: var(--app-primary-strong);
+  text-decoration: underline;
+}
+
+.root .table tr.selectedRow th,
+.root .table tr.selectedRow td {
+  background: var(--app-action-selected);
+}
+
+.root .sectionNote .linkButton {
+  color: var(--app-primary-strong);
+  text-decoration: underline;
+}
+
+.root .sectionNote .linkButton:hover,
+.root .sectionNote .linkButton:focus {
+  background: none;
+  color: var(--app-primary);
+}
+
+.root .table .rowButton:focus-visible,
+.root .sectionNote .linkButton:focus-visible {
+  outline: 2px solid var(--app-primary);
+  outline-offset: 1px;
+}

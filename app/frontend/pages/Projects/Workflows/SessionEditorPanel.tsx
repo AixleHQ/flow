@@ -1,4 +1,4 @@
-import { MultiSelect, Select, Switch } from '@mantine/core';
+import { Alert, MultiSelect, Select, Switch } from '@mantine/core';
 import {
   IconArrowsExchange2,
   IconArrowUpRight,
@@ -76,6 +76,8 @@ type SessionStep = Pick<
   | 'azureRoleIds'
   | 'integrationIds'
   | 'trackerIds'
+  | 'pageIds'
+  | 'editPageIds'
   | 'inputAssetSpecs'
   | 'outputAssetSpecs'
 >;
@@ -231,6 +233,12 @@ interface SessionEditorPanelProps {
   integrations?: IntegrationPicker[];
   /** The project's trackers; the picker shows only when it has an attached one. */
   trackers?: TrackerOption[];
+  /** The project's pages; the pickers show only when it has one. */
+  pages?: NamedItem[];
+  /** The id of `page_chat_enable`, to warn when a workflow started from outside gives it to a step. */
+  pageChatEnableToolId?: number | null;
+  /** The workflow has an enabled email or webhook trigger. */
+  externalTrigger?: boolean;
   agentModels?: AgentModelsEntry[];
   /** The runners the project can see, for the step's runner. The field shows only with external runners. */
   runners?: RunnerSummary[];
@@ -265,6 +273,9 @@ export function SessionEditorPanel({
   azureRoles = [],
   integrations = [],
   trackers = [],
+  pages = [],
+  pageChatEnableToolId = null,
+  externalTrigger = false,
   agentModels = [],
   runners = [],
   readOnly,
@@ -661,6 +672,46 @@ export function SessionEditorPanel({
               }}
             />
           </div>
+        )}
+
+        {pages.length > 0 && (
+          <div className={classes.resGroup}>
+            <div className={classes.resType}>
+              Pages <span className={classes.resTypeSub}>— in /workspace/pages/&lt;id&gt;/content/</span>
+            </div>
+            <MultiSelect
+              data={toSelectData(pages)}
+              value={toStringArr(step.pageIds ?? [])}
+              onChange={(v) => onFieldChange('pageIds', toNumberArr(v))}
+              disabled={readOnly}
+              searchable
+              placeholder="None to read"
+              aria-label="Pages to read"
+              styles={{
+                input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
+              }}
+            />
+            <MultiSelect
+              mt={6}
+              data={toSelectData(pages)}
+              value={toStringArr(step.editPageIds ?? [])}
+              onChange={(v) => onFieldChange('editPageIds', toNumberArr(v))}
+              disabled={readOnly}
+              searchable
+              placeholder="None to edit"
+              aria-label="Pages to edit"
+              styles={{
+                input: { background: 'transparent', border: '1px solid var(--border)', borderRadius: 4, fontSize: 13 },
+              }}
+            />
+          </div>
+        )}
+
+        {externalTrigger && pageChatEnableToolId != null && (step.toolIds ?? []).includes(pageChatEnableToolId) && (
+          <Alert color="yellow" variant="light" role="alert" title="Chat can be turned on by text from outside">
+            This workflow starts from an email or a webhook, and this session can turn a page&apos;s chat on. The text
+            that started the run could steer it to open a chat and post the link.
+          </Alert>
         )}
 
         {trackerChoices.length > 0 && (

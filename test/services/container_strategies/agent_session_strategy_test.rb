@@ -404,7 +404,7 @@ module ContainerStrategies
       assert_nil error.details[:project_id]
       assert_nil error.details[:project_company_id]
       assert_equal @company.id, error.details[:effective_company_id]
-      assert_includes error.details[:credential_candidates], [ @credential.id, @company.id, "claude_code" ]
+      assert_includes error.details[:credential_candidates], [ @credential.id, @company.id, nil, "claude_code" ]
     end
 
     test "unresolved credential diagnostic contains no credential secrets" do
@@ -547,6 +547,7 @@ module ContainerStrategies
       mock_adapter.stubs(:respond_to?).with(:session_log_paths).returns(false)
       mock_adapter.stubs(:respond_to?).with(:collect_usage).returns(false)
       mock_adapter.stubs(:telemetry_flush_process).returns(nil)
+      mock_adapter.stubs(:conversation_ids_command).returns(nil)
 
       mock_service = mock("service")
       mock_service.stubs(:adapter).returns(mock_adapter)
@@ -760,6 +761,7 @@ module ContainerStrategies
       mock_adapter.stubs(:respond_to?).with(:collect_usage).returns(true)
       mock_adapter.expects(:collect_usage).with(@session, is_a(Hash))
       mock_adapter.stubs(:telemetry_flush_process).returns(nil)
+      mock_adapter.stubs(:conversation_ids_command).returns(nil)
 
       mock_service = mock("service")
       mock_service.stubs(:adapter).returns(mock_adapter)
@@ -997,6 +999,29 @@ module ContainerStrategies
       env_vars = build_strategy.build_env_vars
 
       assert_not env_vars.any? { |v| v.include?("Refactor the billing module") }
+    end
+
+    # == record_conversation_ids (the chats Cursor bills usage under) ==
+
+    test "record_conversation_ids keeps every chat id the container lists from the agent's home" do
+      fake = ContainerRuntime::FakeRuntime.new(agent_type: "cursor_cli")
+      fake.answer_exec(".cursor/chats", stdout: "parent\nsubagent\nbad/id\nparent\n")
+      ContainerRuntime.stubs(:build).returns(fake)
+
+      build_strategy.send(:record_conversation_ids, "abc123", @session, AgentCredentialsService.for("cursor_cli").adapter)
+
+      assert_equal %w[parent subagent], @session.reload.metadata["conversation_ids"]
+      assert_includes fake.execs.last.join(" "), "cd /home/cursor && "
+    end
+
+    test "record_conversation_ids asks nothing of a runtime whose usage is not kept per conversation" do
+      fake = ContainerRuntime::FakeRuntime.new(agent_type: "claude_code")
+      ContainerRuntime.stubs(:build).returns(fake)
+
+      build_strategy.send(:record_conversation_ids, "abc123", @session, AgentCredentialsService.for("claude_code").adapter)
+
+      assert_nil @session.reload.metadata["conversation_ids"]
+      assert_empty fake.execs
     end
 
     # == collect_terminal_output (raw pipe-pane log → single SessionLog) ==

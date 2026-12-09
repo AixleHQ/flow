@@ -1,0 +1,14 @@
+<% content_for(:header_last) do %>
+  <% if page.resource.taken_down? %>
+    <%= button_to("Restore", restore_admin_page_path(page.resource), method: :post, class: "button",
+                  data: { turbo_confirm: "Serve #{page.resource.public_id} again?" }) %>
+  <% else %>
+    <%= form_with url: take_down_admin_page_path(page.resource), method: :post, style: "display:flex; gap:.5rem" do |f| %>
+      <%= f.text_field :reason, placeholder: "Reason", required: true %>
+      <%= f.submit "Take down", class: "button button--danger",
+                   data: { turbo_confirm: "Take #{page.resource.public_id} off the pages domain?" } %>
+    <% end %>
+  <% end %>
+<% end %>
+
+<%= render template: "administrate/application/show", locals: { page: page } %>

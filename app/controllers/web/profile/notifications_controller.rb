@@ -12,7 +12,10 @@ class Web::Profile::NotificationsController < Web::ApplicationController
   end
 
   def update
-    Notifications::Preferences.update(current_user, params.require(:kinds).permit(*Notifications::Registry.keys).to_h)
+    current_user.update!(inbox_digest: params[:digest]) if params.key?(:digest)
+    if params.key?(:kinds)
+      Notifications::Preferences.update(current_user, params.require(:kinds).permit(*Notifications::Registry.keys).to_h)
+    end
     redirect_back fallback_location: profile_notifications_path
   rescue Notifications::Registry::UnknownKind => e
     redirect_back fallback_location: profile_notifications_path, alert: e.message

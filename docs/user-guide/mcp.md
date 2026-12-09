@@ -168,6 +168,10 @@ board until `setup_board` creates one from a preset (`simple_kanban`,
 `dev_team`, `full_sdlc`), and everything else on the board follows from
 there.
 
+`update_board_comment` edits a comment on the same terms as the board: only
+your own, and only within 3 hours of posting it. A comment an agent wrote in a
+session stays as it is.
+
 Files go onto a task without passing through the agent's context:
 `create_task_asset_upload` returns an upload URL valid for an hour, the
 agent PUTs the file to it (for example `curl -T screenshot.png '<url>'`),

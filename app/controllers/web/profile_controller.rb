@@ -276,18 +276,25 @@ class Web::ProfileController < Web::ApplicationController
     attrs = membership_profile_params
     # The page lists connected runtimes only; one disconnected keeps its place behind them.
     attrs[:runtime_order] |= current_membership.runtime_order if attrs.key?(:runtime_order)
+    # An agency's person answers once for every client: their agency row is
+    # rewritten from the agency membership (Agencies::AccessSync).
+    return update_agency_profile(attrs) if current_membership.delegated?
+
     current_membership.assign_attributes(attrs)
-    move_legacy_default_to_front
     return true unless current_membership.changed?
 
     current_membership.save
   end
 
-  # A Profile page loaded before runtime order shipped still sends the one default
-  # it knew (docs/design/runtime-order.md, "Rollout"). Remove in the release after it.
-  def move_legacy_default_to_front
-    id = params[:profile][:default_agent_credential_id]
-    credential = current_membership.credentials.find { |c| c.id == id.to_i } if id.present?
-    current_membership.move_runtime_to_front(credential.agent_type) if credential
+  def update_agency_profile(attrs)
+    staff = AgencyMembership.active.find_by(agency_id: current_membership.agency_id, user_id: current_user.id)
+    return true if staff.nil?
+
+    staff.assign_attributes(attrs)
+    return true unless staff.changed?
+    return true if staff.save
+
+    current_membership.errors.merge!(staff.errors)
+    false
   end
 end

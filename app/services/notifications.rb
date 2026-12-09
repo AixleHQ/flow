@@ -28,14 +28,15 @@ module Notifications
     report(e, "publish #{kind}")
   end
 
-  # Marks the open items about `subject` as handled. `by` is the person who handled it.
+  # Marks the open items about `subject` as handled. `by` is the person who handled it, or the
+  # name of someone with no account here.
   def resolve(kinds, subject:, by: nil, resolution: nil)
     scope = Notification.where(kind: Array(kinds).map(&:to_s), subject: subject, resolved_at: nil)
     user_ids = scope.distinct.pluck(:user_id)
     return if user_ids.empty?
 
     now = Time.current
-    extra = { resolved_by: by&.name, resolution: resolution }.compact
+    extra = { resolved_by: by.is_a?(String) ? by : by&.name, resolution: resolution }.compact
     scope.update_all([ "resolved_at = ?, updated_at = ?, params = params || ?::jsonb", now, now, extra.to_json ])
     broadcast(user_ids)
   rescue StandardError => e

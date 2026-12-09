@@ -143,6 +143,7 @@ class TerminalSession < ApplicationRecord
                              inverse_of: :restored_from_session, dependent: :nullify
   before_destroy :retain_unreleased_admission, prepend: true
   has_one :session_admission, dependent: :destroy
+  has_many :session_pages, dependent: :delete_all
 
   # False for a session without an admission.
   def waiting_for_runner_machine?
@@ -532,12 +533,6 @@ class TerminalSession < ApplicationRecord
     SessionCompany.agent_credentials_for(self).find_by(agent_type: agent_type)
   end
 
-  # The session's entitled tool set: explicitly attached tools, the project
-  # custom-tool fallback, plus code-defined platform tools whose injection
-  # rules match this session (Tools::InjectionRules). Availability
-  # (integration gating) is deliberately NOT applied here: serving surfaces
-  # filter with Tool#available?(ctx) so tools/call can distinguish
-  # entitled-but-disconnected from not-entitled.
   # The step this session worked on. A suspended step's earlier sessions are no longer
   # its current one (StepRun#terminal_session) once it is restored, but each was built
   # for it and says so in its metadata.
@@ -547,6 +542,15 @@ class TerminalSession < ApplicationRecord
 
   def aixle_builder?
     metadata&.dig("aixle_builder") == true
+  end
+
+  # The page whose agent this session is (docs/design/interactive-pages.md §6.5), or nil.
+  def page_agent_page_id
+    metadata&.dig("page_id")
+  end
+
+  def page_agent?
+    page_agent_page_id.present?
   end
 
   # Whether the agent sends its collector everything its telemetry offers — logs and
@@ -563,6 +567,9 @@ class TerminalSession < ApplicationRecord
   # workflow, step or the session itself) plus the plumbing tools whose
   # injection rule matches (docs/design/tool-attachment.md). A session with no
   # custom tool attached gets no custom tool: there is no project-wide fallback.
+  # Availability (integration gating) is not applied here: serving surfaces filter
+  # with Tool#available?(ctx), so tools/call can tell entitled-but-disconnected
+  # from not entitled.
   def available_tools(ctx: nil)
     ctx ||= Tools::Context.for_session(self)
 

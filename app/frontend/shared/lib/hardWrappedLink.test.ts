@@ -49,4 +49,36 @@ describe('findHardWrappedLink', () => {
     expect(findHardWrappedLink(1, ...buffer(lines))).toBeNull();
     expect(findHardWrappedLink(2, ...buffer(lines))?.url).toBe('https://example.com/a');
   });
+
+  // Antigravity CLI (agy 1.5.13) prints its OAuth URL block with a one-space
+  // left indent AND — because the URL chunk is one character short of the pane
+  // width — one trailing space on every wrapped row. Row layout captured live
+  // from `term.buffer.active.getLine(i).translateToString(true)` on an 86-col
+  // pane, reflecting exactly what xterm's link provider sees.
+  it('rejoins an indented hard-wrapped URL with trailing padding on every row', () => {
+    const antigravity = [
+      ' Your browser should open automatically. If not:',
+      '',
+      ' https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=107100606059 ',
+      ' 1-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com&code_challenge=uArmjrK ',
+      ' 03XjXdtTdhY2hhs3xbsxWDzlkibX_q1JJ9xs&code_challenge_method=S256&prompt=consent&redir ',
+      ' ect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&scope=h ',
+      ' ttps%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform+https%3A%2F%2Fwww.googleapis ',
+      ' .com%2Fauth%2Fuserinfo.email+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.prof ',
+      ' ile+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcclog+https%3A%2F%2Fwww.googleapis.com ',
+      ' %2Fauth%2Fexperimentsandconfigs+https%3A%2F%2Fwww.googleapis.com%2Fauth%2Faicode+ope ',
+      ' nid&state=G2x400gTTxEmynzycu9ipQ',
+    ];
+    const expectedUrl = antigravity
+      .slice(2)
+      .map((r) => r.trim())
+      .join('');
+
+    for (let line = 3; line <= antigravity.length; line += 1) {
+      const result = findHardWrappedLink(line, ...buffer(antigravity));
+      expect(result?.url, `line ${line}`).toBe(expectedUrl);
+      // Column 2 of row 3 is where the `h` lands after the one-space indent.
+      expect(result?.start, `line ${line} start`).toEqual({ x: 2, y: 3 });
+    }
+  });
 });

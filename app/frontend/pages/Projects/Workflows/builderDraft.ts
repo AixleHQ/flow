@@ -47,6 +47,8 @@ export function draftStep(steps: Step[], name: string): Step {
     azureRoleIds: [],
     integrationIds: [],
     trackerIds: [],
+    pageIds: [],
+    editPageIds: [],
     assetIds: [],
     subSteps: [],
   };
@@ -79,6 +81,8 @@ const CONFIG_KEYS = {
   base_azure_role_ids: 'baseAzureRoleIds',
   base_integration_ids: 'baseIntegrationIds',
   base_tracker_ids: 'baseTrackerIds',
+  base_page_ids: 'basePageIds',
+  base_edit_page_ids: 'baseEditPageIds',
 } as const satisfies Record<string, keyof Workflow>;
 
 /** How the Save payload, Run after and `@` references name a step: its id, or `new-<n>` until it is saved. */
@@ -121,6 +125,8 @@ export function aggregatePayload(workflow: Workflow, sortedSteps: Step[]) {
       azureRoleIds: step.azureRoleIds,
       integrationIds: step.integrationIds,
       trackerIds: step.trackerIds,
+      pageIds: step.pageIds ?? [],
+      editPageIds: step.editPageIds ?? [],
       dependsOnStepIds: step.dependsOnStepIds.map(stepKey),
       subSteps: [...step.subSteps].sort(bySubPosition).map((sub) => ({
         id: isDraftId(sub.id) ? null : sub.id,

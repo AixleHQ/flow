@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { notifications } from '@mantine/notifications';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { buildSharedSettings } from 'test/factories/sharedProps';
+import { buildSharedSettings, buildSharedTrial, buildSharedUser } from 'test/factories/sharedProps';
 import { renderAuthedPage, screen, waitFor, within } from 'test/renderPage';
 
 import { AuthLayout } from './AuthLayout';
@@ -60,5 +60,28 @@ describe('AuthLayout footer', () => {
 
     expect(screen.queryByRole('link', { name: 'Aixle User Terms of Use' })).not.toBeInTheDocument();
     expectDocsLinkInFooter();
+  });
+});
+
+describe('AuthLayout on the agency console', () => {
+  const agency = { slug: 'northwind', name: 'Northwind Partners', state: 'active' as const };
+
+  it("shows the agency's sidebar to a person of its staff in no workspace, and no workspace's trial", () => {
+    renderAuthedPage(<AuthLayout agency={agency}>{<div>content</div>}</AuthLayout>, {
+      props: {
+        currentUser: {
+          ...buildSharedUser(),
+          onboardingState: 'step1',
+          memberships: [],
+          agencies: [{ id: 4, slug: 'northwind', name: 'Northwind Partners', role: 'admin' as const }],
+        },
+        trial: buildSharedTrial(),
+      },
+      url: '/agency/northwind/dashboard',
+    });
+
+    expect(screen.getByRole('navigation', { name: 'Agency navigation' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });

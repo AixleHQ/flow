@@ -376,7 +376,7 @@ license-report-ruby:
 # Generate npm production dependency license report (markdown)
 license-report-js:
 	@mkdir -p $(LICENSE_REPORTS_DIR)
-	yarn license-checker-rseidelsohn --markdown --production > $(LICENSE_REPORTS_DIR)/npm-licenses.md
+	yarn dlx -q license-checker-rseidelsohn --markdown --production > $(LICENSE_REPORTS_DIR)/npm-licenses.md
 
 # Generate all dependency license reports
 license-report: license-report-ruby license-report-js

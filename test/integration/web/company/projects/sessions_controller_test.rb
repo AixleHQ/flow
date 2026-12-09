@@ -69,6 +69,18 @@ class Web::Company::Projects::SessionsControllerTest < ActionDispatch::Integrati
     assert_inertia_page "Projects/Sessions/NewPage"
   end
 
+  test "the session form offers the project's live pages once interactive pages are on" do
+    live = create(:page, project: @project, title: "Launch plan")
+    create(:page, :off, project: @project)
+
+    get new_company_project_session_path(@project)
+    assert_empty inertia.props[:pages]
+
+    @project.update!(interactive_pages_enabled: true)
+    get new_company_project_session_path(@project)
+    assert_equal [ { id: live.id, name: "Launch plan" } ], inertia.props[:pages].map(&:symbolize_keys)
+  end
+
   test "show renders session page" do
     session = create(:terminal_session, :agent_session, user: @user, project: @project)
 

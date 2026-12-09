@@ -29,6 +29,9 @@ class Web::SessionsController < Web::ApplicationController
       # survives with nothing to sign in TO — and #new sends it to onboarding
       # while Onboarding#require_membership sends it straight back here, which
       # the browser reports as ERR_TOO_MANY_REDIRECTS rather than as a refusal.
+      if (console = agency_console_only_path(current_user))
+        return redirect_to(console)
+      end
       return redirect_to(new_workspace_path) if may_sign_up_a_workspace?(current_user)
 
       if no_active_membership?(current_user)
@@ -75,6 +78,11 @@ class Web::SessionsController < Web::ApplicationController
     # so the invited membership is already active, and the inviting company is
     # already the current one.
     accept_pending_invitation(user)
+
+    if (console = agency_console_only_path(user))
+      sign_in(user, provider: Auth::LocalCredential.link!(user))
+      return redirect_to(console)
+    end
 
     # Same gate as #omniauth, and it must run BEFORE sign_in: a user with no
     # active membership would otherwise be walked all the way through
@@ -141,6 +149,11 @@ class Web::SessionsController < Web::ApplicationController
     # the page name a workspace.
     if (claimed = Auth::ClaimedDomain.for(user, tried: provider))
       return redirect_to(login_path(error: "domain_has_workspace"), flash: { claimed_domain: claimed.to_h })
+    end
+
+    if (console = agency_console_only_path(user))
+      sign_in_or_prove(user, provider: provider)
+      return redirect_to(console)
     end
 
     if may_sign_up_a_workspace?(user)

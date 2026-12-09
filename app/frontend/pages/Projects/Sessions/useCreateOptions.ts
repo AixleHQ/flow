@@ -52,6 +52,8 @@ export interface CreateOptions {
   trackers?: TrackerPicker[];
   /** What the form preselects: the project's primary tracker only. */
   defaultTrackerIds?: number[];
+  /** The project's live pages a session can read or edit. */
+  pages?: NamedItem[];
   /** Absent from a server that predates runners. */
   runners?: RunnerSummary[];
   costHint?: { avgCostCentsByRuntime: Record<string, number>; monthToDateCents: number };

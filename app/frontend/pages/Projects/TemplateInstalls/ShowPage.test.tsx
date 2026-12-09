@@ -42,6 +42,19 @@ describe('Projects/TemplateInstalls/ShowPage', () => {
     );
   });
 
+  it('turns pages on for the project', async () => {
+    renderAuthedPage(<ShowPage />, {
+      props: props([
+        item({ id: 4, kind: 'pages', ref: 'pages', label: 'Turn on interactive pages for this project', detail: {} }),
+      ]),
+    });
+
+    expect(screen.getByText('Turn on interactive pages for this project')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+
+    expect(router.patch).toHaveBeenCalledWith(itemUrl(4), { operation: 'enable_pages' }, expect.anything());
+  });
+
   it('activates a trigger and shows progress across items', async () => {
     renderAuthedPage(<ShowPage />, {
       props: props([

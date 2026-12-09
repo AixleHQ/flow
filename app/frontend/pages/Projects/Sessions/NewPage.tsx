@@ -39,6 +39,7 @@ interface Props {
   defaultIntegrationIds?: number[];
   trackers?: TrackerPicker[];
   defaultTrackerIds?: number[];
+  pages?: NamedItem[];
   costHint?: SessionCostHint;
   runners?: RunnerSummary[];
 }
@@ -59,6 +60,7 @@ const ProjectSessionNewPage = () => {
     defaultIntegrationIds = [],
     trackers = [],
     defaultTrackerIds = [],
+    pages = [],
     costHint,
     runners,
   } = usePage<{ props: Props }>().props as unknown as Props;
@@ -84,6 +86,7 @@ const ProjectSessionNewPage = () => {
           defaultIntegrationIds={defaultIntegrationIds}
           trackers={trackers}
           defaultTrackerIds={defaultTrackerIds}
+          pages={pages}
           runners={runners}
           onCreatedPath={(sessionId) => companyProjectSessionPath(project.id, sessionId)}
           fallbackPath={companyProjectSessionsPath(project.id)}

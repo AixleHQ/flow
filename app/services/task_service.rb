@@ -87,45 +87,13 @@ class TaskService
     # workflows going (docs/design/workflow-drafts.md).
     def move(task:, to_column:, position: nil, actor:, actor_type: :human, start_column_workflow: true)
       from_column = task.board_column
-      column_changed = from_column.id != to_column.id
 
       pending_event = nil
       ActiveRecord::Base.transaction do
-        # Positions are renumbered per column with no unique index behind them,
-        # so two moves into one column at once duplicated a position. Moves take
-        # the columns they touch in id order (no deadlock between opposite moves),
-        # then the task.
-        [ from_column, to_column ].uniq.sort_by(&:id).each(&:lock!)
-        task.lock!
-
-        if position
-          if column_changed
-            insert_at_position(to_column, task, position)
-          else
-            reorder_within_column(to_column, task, task.position, position)
-          end
-        end
-
-        new_pos = position || (to_column.board_tasks.maximum(:position).to_i + 1)
-        task.update!(board_column: to_column, position: new_pos)
-
-        # Record the auto-trigger event atomically with the move; it is dispatched
-        # inline below (and recovered by the relay if this process then dies).
-        if column_changed && start_column_workflow
-          pending_event = record_pending_auto_trigger(task: task, column: to_column, actor: actor)
-        end
+        pending_event = place(task, from_column, to_column, position: position, actor: actor,
+                                                            start_column_workflow: start_column_workflow)
       end
-
-      if column_changed
-        ColumnTransition.create!(
-          board_task: task, from_column: from_column, to_column: to_column,
-          actor: actor, actor_type: actor_type
-        )
-        record_activity(task.board, :task_moved, actor, task: task,
-          metadata: { from_column: from_column.name, to_column: to_column.name },
-          actor_type: actor_type)
-        TriggerEngine.dispatch_pending(pending_event) if pending_event
-      end
+      announce_move(task, from_column, to_column, pending_event, actor: actor, actor_type: actor_type)
 
       task.reload
     end
@@ -264,7 +232,7 @@ class TaskService
     # Returns true if THIS call performed the transition, false if the gate was
     # already terminal (see with_pending_gate).
     def resolve_gate(gate:, resolution_data: {})
-      pending_event = nil
+      settlement = nil
 
       transitioned = with_pending_gate(gate) do
         gate.update!(
@@ -272,11 +240,10 @@ class TaskService
           resolved_at: Time.current,
           resolution_data: resolution_data
         )
-        task = gate.board_task
-        pending_event = record_pending_auto_trigger(task: task, column: task.board_column, actor: gate.creator)
+        settlement = settle_gates(gate.board_task, actor: gate.creator)
       end
 
-      TriggerEngine.dispatch_pending(pending_event) if pending_event
+      finish_settlement(settlement)
       transitioned
     end
 
@@ -312,7 +279,7 @@ class TaskService
     # by "we do not know".
     def mark_gate_stale(gate:, reason:, detail: nil, now: Time.current)
       task = gate.board_task
-      pending_event = nil
+      settlement = nil
 
       transitioned = with_pending_gate(gate) do
         gate.update!(
@@ -326,7 +293,7 @@ class TaskService
             "stale_at" => now.utc.iso8601
           }.compact)
         )
-        pending_event = record_pending_auto_trigger(task: task, column: task.board_column, actor: gate.creator)
+        settlement = settle_gates(task, actor: gate.creator)
       end
 
       return false unless transitioned
@@ -335,7 +302,7 @@ class TaskService
         metadata: { gate_id: gate.id, gate_type: gate.gate_type.to_s,
                     reason: reason, detail: detail, source: gate.source })
 
-      TriggerEngine.dispatch_pending(pending_event) if pending_event
+      finish_settlement(settlement)
       true
     end
 
@@ -353,16 +320,15 @@ class TaskService
     # terminal between load and delete, and that writer dispatches the trigger.
     def remove_gate(gate:, actor:)
       task = gate.board_task
-      column = task.board_column
 
-      pending_event = nil
+      settlement = nil
       ActiveRecord::Base.transaction do
         was_pending = gate.lock!.pending?
         gate.destroy!
-        pending_event = record_pending_auto_trigger(task: task, column: column, actor: actor) if was_pending
+        settlement = settle_gates(task, actor: actor) if was_pending
       end
 
-      TriggerEngine.dispatch_pending(pending_event) if pending_event
+      finish_settlement(settlement)
     end
 
     # Record a pending column-trigger event and dispatch it inline. A convenience
@@ -441,7 +407,7 @@ class TaskService
       membership = candidate.company_memberships.active.find_by(company_id: company_id)
       return false if membership.nil? || membership.viewer?
 
-      AgentCredential.exists?(user_id: candidate.id, company_id: company_id)
+      AgentCredential.usable_by(membership).exists?
     end
 
     private
@@ -540,6 +506,91 @@ class TaskService
       before = [ task.assignee_id, task.assignee_team_id ]
       task.update!(assignee_id: extra_params[:assignee_id], assignee_team_id: extra_params[:assignee_team_id])
       announce_assignment(task, before: before, actor: actor)
+    end
+
+    # Positions are renumbered per column with no unique index behind them, so two
+    # moves into one column at once duplicated a position. Moves take the columns
+    # they touch in id order (no deadlock between opposite moves), then the task.
+    # Returns the auto-trigger event to dispatch once the caller's transaction commits.
+    def place(task, from_column, to_column, position:, actor:, start_column_workflow:)
+      column_changed = from_column.id != to_column.id
+      [ from_column, to_column ].uniq.sort_by(&:id).each(&:lock!)
+      task.lock!
+
+      if position
+        if column_changed
+          insert_at_position(to_column, task, position)
+        else
+          reorder_within_column(to_column, task, task.position, position)
+        end
+      end
+
+      new_pos = position || (to_column.board_tasks.maximum(:position).to_i + 1)
+      task.update!(board_column: to_column, position: new_pos)
+
+      record_pending_auto_trigger(task: task, column: to_column, actor: actor) if column_changed && start_column_workflow
+    end
+
+    def announce_move(task, from_column, to_column, pending_event, actor:, actor_type:, activity: {})
+      return if from_column.id == to_column.id
+
+      ColumnTransition.create!(
+        board_task: task, from_column: from_column, to_column: to_column,
+        actor: actor, actor_type: actor_type
+      )
+      record_activity(task.board, :task_moved, actor, task: task, actor_type: activity.fetch(:actor_type, actor_type),
+        metadata: { from_column: from_column.name, to_column: to_column.name }.merge(activity.fetch(:metadata, {})))
+      TriggerEngine.dispatch_pending(pending_event) if pending_event
+    end
+
+    # A task acts on its gates once none of them is pending. The gates that ended
+    # since it last did decide together: a failed or stale one outweighs a pass,
+    # and the latest gate on the deciding side that names a column (`on_pass` /
+    # `on_fail`) sends the task there, where that column's workflow starts. When no
+    # gate names one, or names the column the task is already in, the task stays
+    # and its column's workflow runs again.
+    #
+    # Runs inside the transaction that ended the gate. The task's column is locked
+    # before the task, the order `place` takes them in, so two gates ending at once
+    # settle one after the other and the second sees the first as ended.
+    def settle_gates(task, actor:)
+      task.board_column.lock!
+      task.lock!
+      return nil if task.gates.pending.exists?
+
+      round = task.gates.unsettled.includes(:on_pass_column, :on_fail_column).order(:updated_at, :id).to_a
+      task.gates.unsettled.update_all(settled_at: Time.current)
+
+      failed = round.reject(&:passed?)
+      deciding = (failed.presence || round).reverse.find(&:outcome_column)
+      from_column = task.board_column
+      to_column = deciding&.outcome_column
+      if to_column.nil? || to_column.id == from_column.id
+        return { event: record_pending_auto_trigger(task: task, column: from_column, actor: actor) }
+      end
+
+      # A gate a draft's test run set moves the card but starts no live workflow,
+      # as board_move_task does in one (docs/design/workflow-drafts.md).
+      event = place(task, from_column, to_column, position: nil, actor: actor,
+                                                  start_column_workflow: !deciding.metadata["draft_test"])
+      { event: event, move: { task: task, from_column: from_column, to_column: to_column, actor: actor,
+                              gate: deciding, outcome: failed.any? ? "failed" : "passed" } }
+    end
+
+    def finish_settlement(settlement)
+      return unless settlement
+
+      move = settlement[:move]
+      unless move
+        TriggerEngine.dispatch_pending(settlement[:event]) if settlement[:event]
+        return
+      end
+
+      announce_move(move[:task], move[:from_column], move[:to_column], settlement[:event],
+        actor: move[:actor], actor_type: :gate,
+        activity: { actor_type: :system,
+                    metadata: { gate_id: move[:gate].id, gate_type: move[:gate].gate_type.to_s,
+                                outcome: move[:outcome] } })
     end
 
     def record_activity(board, event_type, actor, task: nil, metadata: {}, actor_type: :human)

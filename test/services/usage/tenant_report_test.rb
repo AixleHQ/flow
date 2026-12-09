@@ -79,11 +79,13 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
     create(:user, company: @globex)
     create(:project, company: @acme, owner: owner)
     create(:project, company: @acme, owner: owner, state: :archived)
+    create(:agency_attachment, company: @acme)
+    create(:agency_attachment, company: @globex)
     @globex.suspend!
 
     snapshot = Usage::TenantReport.new(now: @day).to_h[:snapshot]
 
-    assert_equal({ companies: 1, members: 1, projects: 1 }, snapshot)
+    assert_equal({ companies: 1, members: 1, projects: 1, agency_clients: 1 }, snapshot)
   end
 
   test "history older than the report carries is left out" do
@@ -93,5 +95,55 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
 
     assert_empty report[:days]
     assert_empty report[:tenants]
+  end
+
+  test "an agency's report holds only its clients, for the days they were attached, and none of our billing" do
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @acme, starts_at: @day + 10.hours)
+    hour(@acme, @day - 1.day + 9.hours)
+    hour(@acme, @day + 11.hours)
+    hour(@globex, @day + 11.hours)
+
+    report = Usage::TenantReport.new(now: @day + 1.day, agency: agency).to_h
+
+    assert_equal [ [ @acme.id, "2026-10-14" ] ], report[:days].map { |day| [ day[:company_id], day[:day] ] }
+    tenant = report[:tenants].sole
+    assert_equal @acme.id, tenant[:id]
+    assert_nil tenant[:account_type]
+    assert_nil tenant[:billing_method]
+    assert_not tenant.key?(:channel)
+  end
+
+  test "an agency's report carries the cost of the sessions its own people ran in each client while attached" do
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @acme, starts_at: @day)
+    consultant = create(:user)
+    create(:company_membership, company: @acme, user: consultant, agency: agency)
+    direct = create(:user, company: @acme)
+    session = ->(user, at, cents) do
+      run = create(:terminal_session, user: user, company_id: @acme.id, created_at: at)
+      UsageStatistic.create!(terminal_session: run, cost_cents: cents)
+    end
+    session.call(consultant, @day + 9.hours, 120)
+    session.call(consultant, @day + 15.hours, 30)
+    session.call(consultant, @day - 1.day, 500)
+    session.call(direct, @day + 9.hours, 900)
+
+    report = Usage::TenantReport.new(now: @day + 1.day, agency: agency).to_h
+
+    assert_equal [ { company_id: @acme.id, day: "2026-10-14", cost_cents: 150 } ], report[:agency_costs]
+    assert_not Usage::TenantReport.new(now: @day + 1.day).to_h.key?(:agency_costs)
+  end
+
+  test "our report names the agency each tenant came through" do
+    agency = create(:agency, name: "Northwind Partners")
+    create(:agency_attachment, agency: agency, company: @acme)
+    hour(@acme, @day + 9.hours)
+    hour(@globex, @day + 9.hours)
+
+    tenants = Usage::TenantReport.new(now: @day + 1.day).to_h[:tenants].index_by { |tenant| tenant[:id] }
+
+    assert_equal "Northwind Partners", tenants[@acme.id][:channel]
+    assert_nil tenants[@globex.id][:channel]
   end
 end

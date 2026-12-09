@@ -110,7 +110,7 @@ Each adapter declares where its conversation lives and how to find its id. Paths
 | Claude Code | `~/.claude/projects/` | `projects/-workspace/<id>.jsonl` |
 | Codex | `~/.codex/sessions/`, `~/.codex/session_index.jsonl` | the rollout file name |
 | Copilot CLI | `~/.copilot/session-state/` | the directory name |
-| Cursor | `~/.cursor/chats/` | the directory name under the workspace hash |
+| Cursor | `~/.cursor/chats/` | the directory name under the workspace hash, of a chat with a `meta.json`: a subagent's chat has none |
 | Gemini CLI | `~/.gemini/tmp/workspace/` | `sessionId`, first line of the chat file |
 | Grok | `~/.grok/sessions/%2Fworkspace/` | the directory name. `memory-v2/` is left out |
 | Antigravity | `~/.gemini/antigravity-cli/{conversations,brain}/`, `cache/last_conversations.json` | `last_conversations.json["/workspace"]` |

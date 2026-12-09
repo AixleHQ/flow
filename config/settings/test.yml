@@ -56,3 +56,9 @@ inbound_email:
   bucket: "inbound-email-test"
   raw_token: "raw-ingress-test-token"
   trusted_authserv_id: "mx.flow.test"
+
+pages:
+  domain: pages.test
+  scheme: https
+  internal_token: test-pages-internal-token
+  signing_key: test-pages-signing-key

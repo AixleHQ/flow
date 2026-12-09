@@ -13,7 +13,17 @@ class CatalogTemplate < ApplicationRecord
   validates :version, :format_version, numericality: { only_integer: true, greater_than: 0 }
   validates :kind, inclusion: { in: Templates::Package::KINDS }
 
-  scope :listed, -> { where(revoked_at: nil) }
+  # An agency's own catalog (docs/design/agency-partners.md §6.5) is never listed
+  # publicly, and only its staff open its templates.
+  belongs_to :agency, optional: true
+
+  scope :listed, -> { where(revoked_at: nil, agency_id: nil) }
+  scope :visible_to, lambda { |user|
+    staff_of = user ? AgencyMembership.active.where(user_id: user.id).select(:agency_id) : AgencyMembership.none.select(:agency_id)
+    where(agency_id: nil).or(where(agency_id: staff_of))
+  }
+
+  def self.agency_namespace(agency) = "agency--#{agency.slug}"
 
   def revoked? = revoked_at.present?
 
@@ -23,7 +33,7 @@ class CatalogTemplate < ApplicationRecord
 
   def self.find_by_identifier(identifier)
     namespace, slug = identifier.to_s.split("/", 2)
-    find_by(namespace: namespace, slug: slug) if slug.present?
+    find_by(namespace: namespace, slug: slug, agency_id: nil) if slug.present?
   end
 
   # Copies a validated package into this row, as mirrored at `commit_sha`.

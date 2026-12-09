@@ -214,6 +214,17 @@ namespace :api, defaults: { format: :json } do
         resources :holders, only: :show, param: :route_token
         resources :checks, only: :create
       end
+      # The `pages` service's calls (docs/design/interactive-pages.md §6.2).
+      resources :pages, only: :show, param: :public_id do
+        member do
+          post :unlock
+          get :messages
+          post :messages, action: :create_message
+          post :wake
+          post :reviews, action: :create_review
+          get :app_target
+        end
+      end
     end
 
     resources :terminal_sessions, only: %i[show create destroy] do
@@ -413,6 +424,12 @@ namespace :admin do
   resources :oauth_clients, only: %i[index show]
   resources :oauth_credentials, only: %i[index show]
   resources :repositories, only: %i[index show]
+  resources :pages, only: %i[index show] do
+    member do
+      post :take_down
+      post :restore
+    end
+  end
   resources :skills, only: %i[index show]
   resources :tools, only: %i[index show]
   resources :tool_files, only: %i[index show], concerns: :file_downloads
@@ -428,6 +445,26 @@ namespace :admin do
   resources :usage_statistics, only: %i[index show]
   resources :session_concurrency_limits
   resources :operator_actions, only: %i[index show]
+  # Partner agencies (docs/design/agency-partners.md §8.3).
+  resources :agencies, except: %i[destroy] do
+    member do
+      post :suspend
+      post :reactivate
+      post :terminate
+      post :add_staff
+      post :attach
+      post :end_attachment
+      post :add_own_workspace
+      delete :remove_own_workspace
+      post :revoke_row
+    end
+  end
+  resources :agency_client_requests, only: %i[index show] do
+    member do
+      post :approve
+      post :reject
+    end
+  end
   # Not an Administrate resource: manual triggers for the mirrored catalogs, so a
   # fresh deployment does not sit on an empty catalog until the first scheduled run.
   resources :catalog_syncs, only: %i[index create]
@@ -549,6 +586,41 @@ scope module: :web, defaults: { format: :html } do
       post :reset, on: :member
     end
     resources :notification_mutes, only: %i[create destroy], param: :project_id
+    # Turning off the Inbox for a whole workspace (docs/design/agency-partners.md §6.5).
+    resources :notification_company_mutes, only: %i[create destroy], param: :company_id
+  end
+  # What needs attention across every workspace the person is in
+  # (docs/design/agency-partners.md §6.5).
+  get "attention", to: "attention#index", as: :attention
+
+  # Agencies (docs/design/agency-partners.md). The links an agency's mail carries,
+  # then the agency console.
+  get "agency_invitations/:token", to: "agency_invitations#show", as: :agency_invitation
+  post "agency_invitations/:token", to: "agency_invitations#create"
+  get "agency_proposals/:token", to: "agency_proposals#show", as: :agency_proposal
+  post "agency_proposals/:token", to: "agency_proposals#create"
+  scope "agency/:agency_slug", module: :agency, as: :agency, constraints: { agency_slug: /[a-z0-9-]+/ } do
+    get "/", to: "dashboards#show", as: :console
+    get "dashboard/waits", to: "dashboard_companies#waits", as: :dashboard_waits
+    get "dashboard/companies/:id", to: "dashboard_companies#show", as: :dashboard_company
+    get "dashboard/companies/:id/hours", to: "dashboard_companies#hours", as: :dashboard_company_hours
+    get "dashboard", to: "dashboards#show", as: :dashboard
+    get "attention", to: "attention#show", as: :attention
+    resources :clients, only: %i[index show] do
+      post :release, on: :member
+    end
+    resources :client_requests, only: %i[create destroy] do
+      post :resend, on: :member
+    end
+    resources :staff, only: %i[index create update destroy] do
+      post :resend, on: :member
+    end
+    resource :agents, only: [] do
+      get :connect
+    end
+    resources :templates, only: %i[index create destroy] do
+      post :install, on: :collection
+    end
   end
   # The person's Inbox, across every company they belong to (docs/design/notifications.md).
   resources :notifications, only: %i[index show update] do
@@ -641,7 +713,9 @@ scope module: :web, defaults: { format: :html } do
   namespace :company do
     # Self-removal ("Leave company" on the profile page) — id is the
     # MEMBERSHIP id, and it may belong to any of the user's companies.
-    resources :memberships, only: %i[destroy]
+    resources :memberships, only: %i[destroy] do
+      patch :pin, on: :member
+    end
     # GitHub App setup callback: one global endpoint, registered on the App
     # under this path; the project target is carried in `state`.
     get "integrations/github_setup", to: "integrations/github_setup#github_setup",
@@ -680,6 +754,14 @@ scope module: :web, defaults: { format: :html } do
     # The third tab of company settings: what the workspace pays, and the
     # controls that change it. Hosted product only.
     get "settings/billing", to: "billing#show", as: :settings_billing
+    # The partner agency that works in this workspace (docs/design/agency-partners.md §8.2).
+    get "settings/partner", to: "partners#show", as: :settings_partner
+    resources :agency_requests, only: [], path: "settings/partner/requests" do
+      member do
+        post :accept
+        post :decline
+      end
+    end
     # Company runners, another settings tab (docs/design/agent-runtimes/DESIGN.md
     # §3.2). `destroy` is the soft delete that revokes.
     resources :runners, path: "settings/runners", as: :settings_runners,
@@ -757,6 +839,26 @@ scope module: :web, defaults: { format: :html } do
         post "aixle_builder/start", to: "aixle_builder#start", as: :aixle_builder_start
         get "aixle_builder/:id/session", to: "aixle_builder#show_session", as: :aixle_builder_session
         post "aixle_builder/:id/finish", to: "aixle_builder#finish", as: :aixle_builder_finish
+        # Pages and reviews (docs/design/interactive-pages.md §6.6, §6.9).
+        resources :pages, only: %i[index show create update destroy] do
+          member do
+            post :password
+            post :chat
+            post :suspend
+            post :wake
+            post :app
+            post :reset
+            post :renew
+            post :messages, action: :create_message
+          end
+        end
+        resources :reviews, only: %i[index show] do
+          member do
+            post :submit
+            post :accept
+            post :reopen
+          end
+        end
         resources :assets, only: %i[index]
         resources :analytics, only: :index
         resources :repositories, only: %i[index create update destroy]

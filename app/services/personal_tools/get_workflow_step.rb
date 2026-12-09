@@ -32,6 +32,7 @@ module PersonalTools
               google_role_ids: step.google_role_ids,
               azure_role_ids: step.azure_role_ids,
               integration_ids: step.integration_ids, tracker_ids: step.tracker_ids,
+              page_ids: step.page_ids, edit_page_ids: step.edit_page_ids,
               depends_on_step_ids: step.depends_on_step_ids,
               bmad_enabled: step.bmad_enabled, allow_non_interactive: step.allow_non_interactive,
               max_retries: step.max_retries, on_failure: step.on_failure.to_s,
