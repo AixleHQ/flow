@@ -42,7 +42,10 @@ The person is in each of those clients at once, with that role: no invitation, n
 They leave every client the moment they leave the agency, and one client the moment the agency
 releases it. A person who is already a member of a client keeps their own membership there.
 
-Whatever their role, the agency's people never:
+Inside a client they work as any member with that role does. What sets them apart is their
+agent logins: one set, the agency's, serves every client (see [Agency agent logins](#agency-agent-logins)).
+The rest keeps the client in charge of its own account. Whatever their role, the agency's people
+never:
 
 - change the client's billing or its number of workers;
 - invite, change or remove the client's own people;
