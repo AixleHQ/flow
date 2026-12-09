@@ -22,6 +22,11 @@ module Tools
       },
       # page_reply — how a page's agent answers (docs/design/interactive-pages.md §6.5).
       page_agent: ->(ctx) { ctx.session&.page_agent? || false },
+      # review_complete — an interactive session that may open a review closes it on its
+      # person's word; nothing else closes it (§6.9). An automatic session never gets it.
+      review_opener: lambda { |ctx|
+        ctx.session&.mode.to_s == "interactive" && ctx.candidate_tools.any? { |tool| tool.name == "request_review" }
+      },
       # page_publish — a session with a page to edit, or one that may make one: a tool
       # list is read once at start, so page_create cannot bring page_publish later.
       page_editor: lambda { |ctx|

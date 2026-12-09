@@ -77,6 +77,16 @@ module InternalTools
 
     # == review_complete ==
 
+    test "an interactive session that can open a review is given review_complete; an automatic one is not" do
+      Tools::Reconciler.run!
+      interactive, automatic, bare = step_session("interactive"), step_session("non_interactive"), step_session("interactive")
+      [ interactive, automatic ].each { |session| session.tools << Tool.shadow_rows_for_names(%w[request_review]) }
+
+      assert_includes interactive.available_tools.map(&:name), "review_complete"
+      assert_not_includes automatic.available_tools.map(&:name), "review_complete"
+      assert_not_includes bare.available_tools.map(&:name), "review_complete"
+    end
+
     test "review_complete closes the review this interactive session opened, as its owner, with the verdict given" do
       session = step_session("interactive")
       review_id = payload(call(RequestReview, session, page_id: @page.public_id))["review_id"]
