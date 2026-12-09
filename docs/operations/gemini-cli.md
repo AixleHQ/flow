@@ -44,7 +44,9 @@ credentials.
 - Skills: `/home/gemini/.gemini/skills`.
 - Folder trust: `/home/gemini/.gemini/trustedFolders.json`.
 - MCP: `mcpServers` merged into the settings file; stdio and HTTP transports are supported.
-- Invocation: `gemini --yolo`, with an optional `--model`. Automatic sessions write
+- Invocation: `env -u NO_PROXY -u no_proxy gemini --yolo`, with an optional `--model`.
+  Gemini CLI breaks every HTTP MCP server when `NO_PROXY` is set on Node 26 (below).
+  Automatic sessions write
   the initial prompt to `/tmp/.aixle-prompt` in the container and pass it as a
   positional argument (`"$(cat /tmp/.aixle-prompt)"`), using the same CLI
   invocation without a launcher-side lifecycle callback.
@@ -59,6 +61,23 @@ The authentication container preselects `gemini-api-key`. Google-login OAuth
 credentials are intentionally unsupported by this integration. Reconnect any
 credential created by an older image so the stored value is an AI Studio API key
 rather than an OAuth access token.
+
+## MCP and `NO_PROXY` on Node 26
+
+The agent images run Node 26, whose built-in `fetch` is undici 8. Gemini CLI bundles undici 7
+(7.24.5 in 0.60.0, 7.30.1 on upstream `main` as of 2026-12-09). When `NO_PROXY` or `no_proxy` is set,
+its `createUrlTransport` (`packages/core/src/tools/mcp-client.ts`) passes an `EnvHttpProxyAgent` from
+that bundled undici as the `dispatcher` of Node's `fetch`. Node 26 returns such a response with its
+status and no headers, so the MCP SDK fails `initialize` with `Streamable HTTP error: Unexpected
+content type: null` and the server shows as Disconnected. The container always exports `NO_PROXY`
+(`docker/base/logger/start-mitm.sh`), so from the Node 26 base image (#384, 2026-10-01) until this
+was found, Gemini sessions had no Flow tools.
+
+The launcher unsets `NO_PROXY` for the CLI. Gemini then uses its global dispatcher, which Node 26
+still accepts, and its traffic, MCP included, goes through the container's proxy. The proxy logs
+only the Google hosts (`mitm_tracked_domains`) and nothing parses that log, so nothing reads MCP
+traffic on the way. Node 24 (undici 7) has no such problem. If a later Node stops accepting the
+global dispatcher too, run Gemini on Node 24 in its image.
 
 ## Verification
 
@@ -82,6 +101,13 @@ docker run --rm -e GEMINI_API_KEY --entrypoint gemini \
 The command must exit zero and return `AIXLE_GEMINI_OK`. A 401/403 indicates an
 invalid or unsupported key; an individual-account migration message indicates an
 OAuth credential was used instead of the required API-key mode.
+
+To check that Flow's tools connect, write a `~/.gemini/settings.json` whose
+`mcpServers.aixle-tools.httpUrl` points at a reachable `/mcp` with a session key, set
+`NO_PROXY=localhost,127.0.0.1,::1` as the container does, and run the session command
+(`env -u NO_PROXY -u no_proxy gemini --yolo -p hi --debug`). The output must contain no
+`MCP error`; the same run with plain `gemini` shows the failure described above. `gemini mcp
+list` is no check: it only sends a ping.
 
 ## Upgrade and rollback
 
