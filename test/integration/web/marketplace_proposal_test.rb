@@ -156,7 +156,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
 
     sign_in_as(elsewhere)
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
   end
 
   # Pressing the button a second time, or the same link opened in two tabs,

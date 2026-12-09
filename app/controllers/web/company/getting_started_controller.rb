@@ -3,8 +3,6 @@
 # The page a new member lands on after onboarding until they finish or skip
 # their product tour (AuthConcern#app_home_path, docs/design/product-tour.md).
 class Web::Company::GettingStartedController < Web::Company::ApplicationController
-  requires_feature :product_tour
-
   def show
     render inertia: "GettingStarted/GettingStartedPage", props: {
       hello_flow_available: ProductTour.hello_flow_available?,

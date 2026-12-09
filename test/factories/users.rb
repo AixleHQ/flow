@@ -22,6 +22,7 @@ FactoryBot.define do
       position { nil }
       preferred_agent_language { "en" }
       selected_agents { [] }
+      product_tour_finished_at { nil }
     end
 
     # Generate email based on the (transient) company domain if present
@@ -47,7 +48,9 @@ FactoryBot.define do
         onboarding_completed_at: evaluator.onboarding_completed_at,
         position: evaluator.position,
         preferred_agent_language: evaluator.preferred_agent_language,
-        selected_agents: evaluator.selected_agents
+        selected_agents: evaluator.selected_agents,
+        product_tour_a_finished_at: evaluator.product_tour_finished_at,
+        product_tour_b_finished_at: evaluator.product_tour_finished_at
       )
     end
 
@@ -91,6 +94,12 @@ FactoryBot.define do
       onboarding_completed_at { Time.current }
       position { "engineering" }
       preferred_agent_language { "en" }
+    end
+
+    # A member who has been in the app a while: sign-in opens Projects, not
+    # Getting started (AuthConcern#land_on_getting_started?).
+    trait :product_tour_finished do
+      product_tour_finished_at { Time.current }
     end
 
     trait :pending do

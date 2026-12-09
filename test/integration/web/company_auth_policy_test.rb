@@ -81,7 +81,7 @@ class Web::CompanyAuthPolicyTest < ActionDispatch::IntegrationTest
 
     post step_up_path, params: { step_up: { password: AuthHelper::TEST_PASSWORD } }
 
-    assert_redirected_to company_projects_path
+    assert_redirected_to company_getting_started_path
     assert_includes user_session.reload.proved_provider_ids, @password.id
   end
 

@@ -17,6 +17,7 @@ governance, community health — carry none.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
 
 ### Changed
+- **Sign-in & onboarding**: Getting started and the product tour are on for every company, no longer behind the `product_tour` flag. New members land on Getting started after onboarding, and **Start product tour** is in everyone's user menu. Members who joined while the tour was off also land on Getting started until they finish or turn down their tour. For operators, `FEATURE_PRODUCT_TOUR` no longer does anything and can be removed.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
 

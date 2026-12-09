@@ -215,7 +215,7 @@ module AuthConcern
   end
 
   def land_on_getting_started?
-    Feature.enabled?(:product_tour, company: current_company) && current_membership.getting_started_pending?
+    current_membership.getting_started_pending?
   end
 
   def current_company

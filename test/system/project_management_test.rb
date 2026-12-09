@@ -7,8 +7,8 @@ require "application_system_test_case"
 class ProjectManagementTest < ApplicationSystemTestCase
   setup do
     @company = create(:company)
-    @user = create(:user, :admin, :onboarding_completed, company: @company,
-                                  password: AuthHelper::TEST_PASSWORD)
+    @user = create(:user, :admin, :onboarding_completed, :product_tour_finished, company: @company,
+                                                          password: AuthHelper::TEST_PASSWORD)
     LoginPage.new.tap(&:load).sign_in(@user.email, AuthHelper::TEST_PASSWORD)
   end
 
