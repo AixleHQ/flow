@@ -38,7 +38,7 @@ class Tools::RegistryTest < ActiveSupport::TestCase
   test "injectable covers the plumbing rule groups only" do
     rules = Tools::Registry.injectable.flat_map(&:inject_rules).uniq.sort
 
-    assert_equal %i[any_session config_items_attached container_tools_present page_agent page_editor], rules
+    assert_equal %i[any_session config_items_attached container_tools_present page_agent page_editor review_opener], rules
   end
 
   test "grouping axes cover every definition" do

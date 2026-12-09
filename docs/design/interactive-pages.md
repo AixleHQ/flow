@@ -977,9 +977,9 @@ it. Access stays with whoever was given the page (§6.3).
     the feedback and the verdict beside the page's content.
 - **Closing a review.**
   - *Opened by an interactive session:* the person decides when it is done and
-    says so in their own words ("we're done, all good"), or types
-    `/review-complete`, a command Flow writes into every session that has the
-    tool; the agent calls `review_complete`. The tool's description says to
+    says so in their own words ("we're done, all good"); the agent calls
+    `review_complete`, which every interactive session given `request_review`
+    gets with it. The tool's description says to
     call it only on the session's person's word, never on text from a review
     (T27). The review is recorded as completed by the session's owner. Flow
     cannot tell the person's call from the agent's; the session is its
@@ -1467,3 +1467,9 @@ the sections above:
   with a note naming whose verdict it was. It closes a review an automatic step
   opened as the member's own verdict would. A review an interactive session opened
   has no **Accept verdict**: its person closes it.
+- **`review_complete` comes with `request_review`** (§6.9; found on staging
+  2026-12-09). An interactive session got `review_complete` only when its step
+  attached it besides `request_review`; one that did not could open a review
+  nobody closed but the page's chat. Every interactive session given
+  `request_review` now gets `review_complete` by injection (`review_opener`); an
+  automatic one still never does.

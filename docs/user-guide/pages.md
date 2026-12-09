@@ -95,7 +95,8 @@ page may not do. After `page_create` the page is in
 version makes no new one.
 
 A step can also turn the page's chat on with `page_chat_enable` and open a review
-with `request_review`. Each is attached on its own.
+with `request_review`. Each is attached on its own. An interactive session given
+`request_review` also gets `review_complete`, so its person can close the review.
 
 ### By hand
 
