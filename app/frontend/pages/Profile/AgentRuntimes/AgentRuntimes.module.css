@@ -233,9 +233,7 @@
 
 .action {
   grid-area: act;
-  display: flex;
-  justify-content: flex-end;
-  min-width: 104px;
+  justify-self: end;
 }
 
 .disconnect {
@@ -406,9 +404,5 @@
 
   .trail:empty {
     display: none;
-  }
-
-  .action {
-    min-width: 0;
   }
 }
