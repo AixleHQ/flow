@@ -260,6 +260,33 @@ describe('Profile/Show', () => {
     expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
 
+  it('shows the runtime details on hover and hides them when the pointer leaves', async () => {
+    const credential = buildCredential({ agentType: 'claude_code' });
+    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+    const trigger = screen.getByRole('button', { name: 'Connection details for Claude Code' });
+
+    await userEvent.hover(trigger);
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Run order');
+    await userEvent.unhover(trigger);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('keeps the runtime details open after a click, so a touch screen can reach them', async () => {
+    const credential = buildCredential({ agentType: 'claude_code' });
+    const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+    const trigger = screen.getByRole('button', { name: 'Connection details for Claude Code' });
+
+    await userEvent.click(trigger);
+    await userEvent.unhover(trigger);
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Run order');
+    await userEvent.click(trigger);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
   it('offers Reconnect, and says Claude Design is connected, once a designOauth block exists', async () => {
     const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth', 'designOauth'] });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });

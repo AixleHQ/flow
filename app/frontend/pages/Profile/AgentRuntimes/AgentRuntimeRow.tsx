@@ -1,7 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ActionIcon, Button, Popover, Tooltip } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
 import {
   IconAlertTriangle,
   IconCircleCheck,
@@ -23,6 +22,7 @@ import { AgentRuntimeDetails } from './AgentRuntimeDetails';
 import classes from './AgentRuntimes.module.css';
 import { actionLabel, isRunnable, runtimeStatus, STATUS_LABELS, statusLine, type RuntimeStatus } from './runtimeStatus';
 import type { RuntimeAgent } from './types';
+import { useHoverPopover } from './useHoverPopover';
 
 const STATUS_BADGES: Record<RuntimeStatus, { tone: StatusTone; icon: ReactNode }> = {
   connected: { tone: 'success', icon: <IconCircleCheck size={12} aria-hidden /> },
@@ -67,7 +67,7 @@ export function AgentRuntimeRow({
   const skipped = !isRunnable(status);
   const action = actionLabel(status);
   const badge = STATUS_BADGES[status];
-  const [detailsOpened, details] = useDisclosure(false);
+  const details = useHoverPopover();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: agent.type,
     disabled: solo || reorderLocked,
@@ -163,8 +163,10 @@ export function AgentRuntimeRow({
       </Tooltip>
 
       <Popover
-        opened={detailsOpened}
-        onChange={(next) => (next ? details.open() : details.close())}
+        opened={details.opened}
+        onChange={(next) => !next && details.close()}
+        trapFocus={details.pinned}
+        returnFocus
         width={300}
         position="bottom-end"
       >
@@ -174,12 +176,12 @@ export function AgentRuntimeRow({
             variant="subtle"
             color="gray"
             aria-label={`Connection details for ${agent.name}`}
-            onClick={details.toggle}
+            {...details.targetProps}
           >
             <IconInfoCircle size={15} aria-hidden />
           </ActionIcon>
         </Popover.Target>
-        <Popover.Dropdown>
+        <Popover.Dropdown {...details.dropdownProps}>
           <AgentRuntimeDetails
             agent={agent}
             credential={credential}
