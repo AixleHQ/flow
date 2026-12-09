@@ -127,7 +127,7 @@ export function AgentRuntimeRow({
                 <IconPlayerPlay size={11} aria-hidden />
                 Runs first
               </span>
-              {' · '}
+              <span className={classes.firstSeparator}> · </span>
             </>
           )}
           {statusLine(credential, status)}

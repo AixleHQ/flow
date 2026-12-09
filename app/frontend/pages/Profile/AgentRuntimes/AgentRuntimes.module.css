@@ -387,7 +387,9 @@
       '. . . billing billing billing'
       '. . . act act act';
     row-gap: 0;
+    column-gap: 8px;
     align-items: start;
+    padding-right: 6px;
     padding-left: 4px;
   }
 
@@ -416,10 +418,26 @@
     padding-left: 12px;
   }
 
-  /* The handle is taller than its icon (a finger-sized target), so its icon sits at the top, level
-     with the number, the logo and the runtime's name; the rest of the target hangs below. */
-  .grip {
-    align-items: flex-start;
+  .rank {
+    margin-top: 5px;
+  }
+
+  /* A finger-sized handle is taller than the logo, so its icon is placed on the logo's centre line
+     rather than its own; the rest of the target hangs below. */
+  @media (pointer: coarse) {
+    .grip {
+      align-items: flex-start;
+      padding-top: 5px;
+    }
+  }
+
+  .firstTag {
+    display: flex;
+    margin-bottom: 2px;
+  }
+
+  .firstSeparator {
+    display: none;
   }
 
   .info,
@@ -433,12 +451,12 @@
 
   .chip {
     justify-self: start;
-    margin-top: 6px;
+    margin-top: 4px;
   }
 
   .meta {
     grid-area: meta;
-    margin-top: 6px;
+    margin-top: 3px;
   }
 
   .billing {
