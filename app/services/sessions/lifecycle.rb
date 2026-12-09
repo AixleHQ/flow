@@ -60,6 +60,9 @@ module Sessions
     # - the relay's `session_ended` goes out when the move leaves `ready`, for a runner session;
     # - `Suspension`'s `restored` runs when a session that continues a suspended one is `ready`.
     #
+    # An ending event also recomputes the task's budget spend, in the same transaction
+    # (`TaskBudgets::SpendRecorder`), so the stored spend never lags the session's end.
+    #
     # `save: false` fires the event without saving, for a caller that writes more columns
     # and saves once, inside its own transaction (`finalize`).
     def transition!(session, event, error_message: nil, notify: true, save: true)
@@ -69,6 +72,7 @@ module Sessions
         session.public_send(save ? :"#{event}!" : event)
         start_run_execution(session) if event == :start
         schedule_effects(session, event, was_ready: was_ready, notify: notify)
+        record_budget_spend(session) if ENDING_EVENTS.include?(event)
       end
       session
     end
@@ -345,9 +349,6 @@ module Sessions
       if notify && ENDING_EVENTS.include?(event)
         ActiveRecord.after_all_transactions_commit { notify_run(session) }
       end
-      if ENDING_EVENTS.include?(event) && session.workflow_step?
-        ActiveRecord.after_all_transactions_commit { session.step_run&.workflow_run&.record_budget_spend_later }
-      end
       if was_ready && session.on_runner?
         ActiveRecord.after_all_transactions_commit { Runners::Interface.session_ended(session.id) }
       end
@@ -356,6 +357,13 @@ module Sessions
       end
     end
     private_class_method :schedule_effects
+
+    def record_budget_spend(session)
+      return unless session.workflow_step?
+
+      TaskBudgets::SpendRecorder.record_run!(session.step_run&.workflow_run)
+    end
+    private_class_method :record_budget_spend
 
     # A run starts the moment it is dispatched, while its first step may still sit in the
     # admission queue for minutes; its duration counts from here instead. Written in the

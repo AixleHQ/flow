@@ -1,68 +1,65 @@
 import { describe, expect, it } from 'vitest';
 
+import { buildBoardColumn } from 'test/factories/boardColumn';
 import { buildBoardTask } from 'test/factories/boardTask';
+import { buildTaskBudget, buildTaskBudgetDefault } from 'test/factories/taskBudget';
 import { renderPage, screen, userEvent } from 'test/renderPage';
 
 import { BudgetBar } from './BudgetBar';
-import type { Task } from './types';
 
-const entry = (over: Partial<NonNullable<Task['budget']>['nearest']> = {}) => ({
-  label: 'QA time',
-  measure: 'time' as const,
-  spent: 1500,
-  limit: 1800,
-  amounts: '25 min of 30 min',
-  ratio: 1500 / 1800,
-  source: 'inherited' as const,
-  usedUp: false,
-  ...over,
+const qa = buildBoardColumn({
+  workflowBinding: { id: 1, workflowId: 7, workflowName: 'QA', triggerMode: 'auto', cooldownSeconds: 0 },
 });
 
-const budget = (over: Partial<NonNullable<Task['budget']>> = {}): Task['budget'] => ({
-  nearest: entry(),
-  usedUp: null,
-  entries: [entry(), entry({ label: 'Total runs', amounts: '1 run of 5 runs', ratio: 0.2 })],
-  ...over,
-});
+const props = {
+  features: { taskBudgets: true },
+  columns: [qa],
+  taskBudgetDefaults: [
+    buildTaskBudgetDefault({ workflowId: 7, timeBudget: 1800 }),
+    buildTaskBudgetDefault({ id: 2, runsBudget: 5 }),
+  ],
+};
 
-const features = { features: { taskBudgets: true } };
+const task = (over = {}) =>
+  buildBoardTask({
+    taskBudgets: [buildTaskBudget({ workflowId: 7, timeSpend: 1500 }), buildTaskBudget({ id: 2, runsSpend: 1 })],
+    ...over,
+  });
 
 describe('BudgetBar', () => {
   it('shows a bar for the entry nearest its limit', () => {
-    renderPage(<BudgetBar budget={budget()} />, { props: features });
+    renderPage(<BudgetBar task={task()} />, { props });
 
-    const bar = screen.getByRole('progressbar', { name: 'QA time: 25 min of 30 min' });
-    expect(bar).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'QA time: 25m 0s of 30m 0s' })).toBeInTheDocument();
   });
 
   it('lists every entry with absolute values on hover', async () => {
-    renderPage(<BudgetBar budget={budget()} />, { props: features });
+    renderPage(<BudgetBar task={task()} />, { props });
 
     await userEvent.hover(screen.getByTestId('budget-bar'));
 
     const popup = await screen.findByRole('tooltip');
-    expect(popup).toHaveTextContent('QA time: 25 min of 30 min');
+    expect(popup).toHaveTextContent('QA time: 25m 0s of 30m 0s');
     expect(popup).toHaveTextContent('Total runs: 1 run of 5 runs');
   });
 
   it('says which entry is used up', () => {
-    const used = entry({ ratio: 1, usedUp: true, amounts: '30 min of 30 min' });
-    renderPage(<BudgetBar budget={budget({ nearest: used, usedUp: { label: 'QA time', workflowName: 'QA' } })} />, {
-      props: features,
+    renderPage(<BudgetBar task={task({ taskBudgets: [buildTaskBudget({ workflowId: 7, timeSpend: 1800 })] })} />, {
+      props,
     });
 
     expect(screen.getByText('Budget used up: QA time')).toBeInTheDocument();
   });
 
-  it('renders nothing with the flag off or without a budget', () => {
-    const { rerender } = renderPage(<BudgetBar budget={budget()} />);
+  it('renders nothing with the flag off or without a limit', () => {
+    const { rerender } = renderPage(<BudgetBar task={task()} />, { props: { ...props, features: { taskBudgets: false } } });
     expect(screen.queryByTestId('budget-bar')).not.toBeInTheDocument();
 
-    rerender(<BudgetBar budget={null} />);
+    rerender(<BudgetBar task={buildBoardTask()} />);
     expect(screen.queryByTestId('budget-bar')).not.toBeInTheDocument();
   });
 
-  it('is part of the card only through the task payload', () => {
-    expect(buildBoardTask().budget).toBeNull();
+  it('carries its rows on the task payload', () => {
+    expect(buildBoardTask().taskBudgets).toEqual([]);
   });
 });

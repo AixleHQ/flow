@@ -24,6 +24,6 @@ export const buildBoardTask = (overrides: Partial<BoardTask> = {}): BoardTask =>
   recentWorkflowRuns: [],
   pendingGates: [],
   ciGates: [],
-  budget: null,
+  taskBudgets: [],
   ...overrides,
 });

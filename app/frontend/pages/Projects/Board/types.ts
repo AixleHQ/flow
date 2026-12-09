@@ -34,7 +34,6 @@ export interface ColState {
   bindingId: number | null;
   bindingChanged: boolean;
   budget: BudgetInputs;
-  budgetShared: boolean;
 }
 
 // Categorical, so these read from the chart ramp rather than Material hexes;

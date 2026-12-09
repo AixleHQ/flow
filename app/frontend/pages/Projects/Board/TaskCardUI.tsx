@@ -257,7 +257,7 @@ export function TaskCardUI({
         </RecentRunsTooltip>
       )}
 
-      <BudgetBar budget={task.budget} />
+      <BudgetBar task={task} />
 
       {/* CI chip — the card's own answer to "what is CI doing?", kept separate from the workflow
           chip above because a green run and a red CI are entirely compatible states. */}

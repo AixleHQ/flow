@@ -82,8 +82,11 @@ class Web::Company::Projects::AixleBuilderController < Web::Company::Projects::A
       board_columns: InertiaRails.defer {
         board = current_project.board
         if board
-          columns = board.board_columns.with_tasks_count.includes(column_workflow_binding: :workflow).order(:position)
-          BoardColumn.preload_budgets(columns).map { |c| BoardColumnResource.new(c).to_h }
+          board.board_columns
+               .with_tasks_count
+               .includes(column_workflow_binding: :workflow)
+               .order(:position)
+               .map { |c| BoardColumnResource.new(c).to_h }
         else
           []
         end

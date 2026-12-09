@@ -36,7 +36,9 @@ import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useState } from 'react';
 import { z } from 'zod';
 
-import { budgetInputErrors, inputsToLimits, limitsToInputs, type BudgetLimits } from 'shared/lib/budget';
+import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
+
+import { budgetInputErrors, inputsToRow, rowToInputs } from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
@@ -144,7 +146,7 @@ interface Concurrency {
 interface Props {
   project: ProjectSettings;
   concurrency: Concurrency;
-  taskBudgets?: BudgetLimits;
+  taskBudgetDefaults?: TaskBudgetDefault[];
   ownership?: Ownership;
 }
 
@@ -161,7 +163,7 @@ const SettingsPage = () => {
   const {
     project,
     concurrency,
-    taskBudgets,
+    taskBudgetDefaults = [],
     ownership = NO_OWNERSHIP_TRANSFER,
   } = usePage<{ props: Props }>().props as unknown as Props;
   const budgetsEnabled = useFeatureFlag('taskBudgets');
@@ -173,7 +175,7 @@ const SettingsPage = () => {
       description: project.description || '',
       preferredArtifactsLanguage: project.preferredArtifactsLanguage || 'en',
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
-      taskBudgets: limitsToInputs(taskBudgets),
+      taskBudgets: rowToInputs(taskBudgetDefaults.find((row) => row.workflowId == null)),
     },
     validate: (values) => ({
       ...zodResolver(schema)(values),
@@ -206,7 +208,7 @@ const SettingsPage = () => {
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
           ...(concurrency.canManage && !concurrency.split ? { concurrency: values.concurrency.trim() } : {}),
-          ...(budgetsEnabled ? { taskBudgets: inputsToLimits(values.taskBudgets) } : {}),
+          ...(budgetsEnabled ? { taskBudgetDefault: inputsToRow(values.taskBudgets) } : {}),
         } as Record<string, FormDataConvertible>,
         {
           preserveScroll: true,

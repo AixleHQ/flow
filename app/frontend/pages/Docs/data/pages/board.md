@@ -126,9 +126,9 @@ company. With the flag off there is no budget UI and no limit stops a run.
   it caps that workflow's runs on a task, wherever they were started. Two columns
   bound to the same workflow share one budget and one spend, and the field says so.
 - **On a task.** The **Budget** block of the task lists its limits. Anyone who can
-  edit the task can change an inherited limit (**Overridden**), switch it off
-  (**No limit for this task**), go back to the default (**Inherit**) or add a
-  limit of its own.
+  edit the task can change an inherited limit (**Overridden**), tick **No limit
+  for this task**, empty the field to go back to the default, or add a limit of
+  its own.
 - **On the card.** A bar shows the share used of the limit nearest its cap. Hover
   for every limit as absolute values, such as "QA time: 25 min of 30 min". A used-up
   limit is named on the card.
@@ -141,7 +141,7 @@ Things to know:
   tasks at their next run.
 - The cap is soft. Runs that start together, and what a running run spends after
   the check, can overshoot a limit.
-- The card counts finished runs and is a few seconds behind. The launch check also
+- The card counts finished runs and updates when a session or a run ends. The launch check also
   counts runs still going, with the time and usage they have so far, so the next
   column's run is refused while the previous run is still ending.
 - Time runs from the run's start to its end and counts a pause waiting for a person.

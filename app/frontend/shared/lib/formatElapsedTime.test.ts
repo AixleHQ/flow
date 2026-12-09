@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { formatElapsedTime } from './formatElapsedTime';
+import { formatElapsedSeconds, formatElapsedTime } from './formatElapsedTime';
 
 describe('formatElapsedTime', () => {
   beforeEach(() => {
@@ -27,5 +27,11 @@ describe('formatElapsedTime', () => {
   it('measures against the given now instead of the clock', () => {
     const now = new Date('2026-06-25T12:00:45Z').getTime();
     expect(formatElapsedTime('2026-06-25T11:59:30Z', now)).toBe('1m 15s');
+  });
+
+  it('formats a span of seconds', () => {
+    expect(formatElapsedSeconds(45)).toBe('45s');
+    expect(formatElapsedSeconds(1800)).toBe('30m 0s');
+    expect(formatElapsedSeconds(9000)).toBe('2h 30m');
   });
 });

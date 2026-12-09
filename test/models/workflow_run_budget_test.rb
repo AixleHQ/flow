@@ -3,34 +3,42 @@
 require "test_helper"
 
 class WorkflowRunBudgetTest < ActiveSupport::TestCase
-  include ActiveJob::TestHelper
   include TaskBudgetsTestHelper
 
   setup { setup_budget_task }
 
-  test "a run reaching a terminal state enqueues the spend job" do
-    run = budget_run(state: "running", seconds: 5)
+  %i[complete! fail! cancel!].each do |event|
+    test "#{event} records the task's spend in the same transaction" do
+      run = budget_run(state: "running", seconds: 5, cost_cents: 9)
 
-    assert_enqueued_with(job: TaskBudgets::RecordSpendJob, args: [ @task.id, @workflow.id ]) { run.update!(state: "completed") }
+      run.public_send(event)
+
+      assert_equal [ 9, 1 ], @task.task_budgets.find_by!(workflow_id: nil).then { |row| [ row.cost_spend, row.runs_spend ] }
+    end
   end
 
-  test "a run starting, or a run with no task, enqueues nothing" do
+  test "failing a run before it started records its spend" do
     run = budget_run(state: "pending")
-    assert_no_enqueued_jobs(only: TaskBudgets::RecordSpendJob) { run.update!(state: "running") }
+
+    run.fail_before_start!
+
+    assert_equal 1, @task.task_budgets.find_by!(workflow_id: nil).runs_spend
+  end
+
+  test "a spend that cannot be written leaves the run in its state" do
+    run = budget_run(state: "running", seconds: 5)
+    TaskBudgets::SpendRecorder.stubs(:record_run!).raises(ActiveRecord::StatementInvalid)
+
+    assert_raises(ActiveRecord::StatementInvalid) { run.complete! }
+
+    assert_equal "running", run.reload.state
+  end
+
+  test "a run starting, or a run with no task, records nothing" do
+    run = budget_run(state: "pending")
+    assert_no_difference(-> { TaskBudget.count }) { run.start! }
 
     taskless = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
-    assert_no_enqueued_jobs(only: TaskBudgets::RecordSpendJob) { taskless.update!(state: "completed") }
-  end
-
-  test "the job records the spend" do
-    budget_run(seconds: 5, cost_cents: 9)
-
-    TaskBudgets::RecordSpendJob.perform_now(@task.id, @workflow.id)
-
-    assert_equal 9, @task.task_budgets.find_by!(workflow_id: nil).cost_spend
-  end
-
-  test "the job ignores a task that is gone" do
-    assert_nothing_raised { TaskBudgets::RecordSpendJob.perform_now(0, @workflow.id) }
+    assert_no_difference(-> { TaskBudget.count }) { taskless.complete! }
   end
 end

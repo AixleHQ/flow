@@ -6,28 +6,20 @@ module Api
       module Board
         module Task
           class BudgetsController < Task::ApplicationController
-            def show
-              render json: payload
-            end
-
             def update
-              TaskBudgets::Overrides.apply!(
-                task: current_task, workflow_id: budget_params[:workflow_id].presence, measure: budget_params[:measure],
-                mode: budget_params[:mode], limit_value: budget_params[:limit_value]
+              row = TaskBudgets::Overrides.apply!(
+                task: current_task, workflow_id: params[:workflow_id].presence, fields: row_fields
               )
-              render json: payload
+              render json: TaskBudgetResource.new(row).to_h
             rescue TaskBudgets::Invalid => e
               render json: { errors: [ e.message ] }, status: :unprocessable_entity
             end
 
             private
 
-            def payload
-              { entries: TaskBudgets::Status.for(current_task).map { |entry| TaskBudgetEntryResource.new(entry).to_h } }
-            end
-
-            def budget_params
-              params.permit(:workflow_id, :measure, :mode, :limit_value)
+            # The row's own fields as sent, so a value of the wrong shape is refused, not dropped.
+            def row_fields
+              params.to_unsafe_h.slice(*TaskBudgets::Limits::TASK_FIELDS.map(&:to_s))
             end
           end
         end

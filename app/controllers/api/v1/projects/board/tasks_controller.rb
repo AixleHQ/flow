@@ -18,11 +18,11 @@ module Api
 
             tasks = scope
               .with_card_counts
-              .includes(:assignee, :assignee_team, :gates)
+              .includes(:assignee, :assignee_team, :gates, :task_budgets)
               .then { |s| exact_number_search? ? s.reorder(exact_number_first, :position, :id) : s.in_board_order }
             tasks = tasks.limit(params[:limit]) if params[:limit].present?
             tasks = tasks.offset(params[:offset]) if params[:offset].present?
-            tasks = TaskBudgets::Status.preload(tasks.to_a)
+            tasks = tasks.to_a
             recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
             waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
             run_waits = SessionAdmissionForecast.waits_by_run(current_board.project.company_id, waiting.to_a)

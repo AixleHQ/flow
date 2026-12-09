@@ -4,31 +4,44 @@ module TaskBudgets
   # The launch check (docs/design/task-budgets.md §3.3): is a limit that covers a run
   # of `workflow` used up? It counts every run of the task, unfinished ones too, and
   # never reads the stored spend.
+  #
+  # The effective limit of a measure is the task's own value, else the project's default
+  # for the same workflow, unless the task has no limit for it. The frontend resolves the
+  # same rule for the card (`budgetEntries.ts`); both sides run the cases of
+  # `app/frontend/test/taskBudgetCases.json`.
   module Gate
-    Stop = Struct.new(:entry, :workflow, keyword_init: true) do
+    Stop = Struct.new(:scope_name, :measure, :spent, :limit, :workflow, keyword_init: true) do
       def message
-        "Task budget used up: #{entry.label}, #{entry.amounts}. #{workflow.name} did not start."
+        "Task budget used up: #{scope_name} #{Measure.noun(measure)}, " \
+          "#{Measure.format(measure, spent)} of #{Measure.format(measure, limit)}. #{workflow.name} did not start."
       end
     end
 
     module_function
 
-    # The first used-up entry that covers the run, whole task first, or nil.
+    # The first used-up limit that covers the run, whole task first, or nil.
     def stop_for(task:, workflow:)
       scope_ids = [ nil, workflow.id ]
-      project_id = task.board.project_id
-      task_rows = TaskBudget.where(board_task_id: task.id, workflow_id: scope_ids).to_a
-      default_rows = TaskBudgetDefault.where(project_id: project_id, workflow_id: scope_ids).to_a
-      names = { workflow.id => workflow.name }
-
-      return unless Resolver.entries(task_rows: task_rows, default_rows: default_rows, workflow_names: names,
-                                     spend: ->(*) { 0 }).any?(&:limited?)
+      task_rows = TaskBudget.where(board_task_id: task.id, workflow_id: scope_ids).index_by(&:workflow_id)
+      default_rows = TaskBudgetDefault.where(project_id: task.board.project_id, workflow_id: scope_ids).index_by(&:workflow_id)
+      limits = scope_ids.product(MEASURES).filter_map do |workflow_id, measure|
+        limit = effective_limit(task_rows[workflow_id], default_rows[workflow_id], measure)
+        [ workflow_id, measure, limit ] if limit
+      end
+      return if limits.empty?
 
       spent = live_spend(task)
-      entries = Resolver.entries(task_rows: task_rows, default_rows: default_rows, workflow_names: names,
-                                 spend: ->(workflow_id, measure) { spent.dig(workflow_id, measure) || 0 })
-      entry = entries.find(&:used_up?)
-      Stop.new(entry: entry, workflow: workflow) if entry
+      workflow_id, measure, limit = limits.find { |id, m, max| spent.dig(id, m).to_i >= max }
+      return unless measure
+
+      Stop.new(scope_name: workflow_id ? workflow.name : "Total", measure: measure, spent: spent.dig(workflow_id, measure).to_i,
+               limit: limit, workflow: workflow)
+    end
+
+    def effective_limit(task_row, default_row, measure)
+      return if task_row&.unlimited?(measure)
+
+      task_row&.limit(measure) || default_row&.limit(measure)
     end
 
     # { workflow_id => { measure => amount }, nil => the whole task }.

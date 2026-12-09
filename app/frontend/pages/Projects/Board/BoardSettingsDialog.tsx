@@ -5,8 +5,10 @@ import { Box, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
+
 import { apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
-import { budgetInputErrors, inputsToLimits, limitsToInputs } from 'shared/lib/budget';
+import { budgetInputErrors, inputsToRow, rowToInputs } from 'shared/lib/budget';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { apiV1ProjectColumnPath, apiV1ProjectColumnsPath, reorderApiV1ProjectColumnsPath } from 'shared/routes';
 
@@ -15,7 +17,12 @@ import { jsonHeaders, type ColState, type Column } from './types';
 
 // --- Board Settings Dialog (with drag-to-reorder columns) ---
 
-const toColState = (c: Column): ColState => ({
+const NO_DEFAULTS: TaskBudgetDefault[] = [];
+
+const defaultOf = (c: Column, defaults: TaskBudgetDefault[]) =>
+  defaults.find((row) => row.workflowId != null && row.workflowId === c.workflowBinding?.workflowId);
+
+const toColState = (c: Column, defaults: TaskBudgetDefault[]): ColState => ({
   id: c.id,
   name: c.name,
   purpose: c.purpose ?? '',
@@ -23,27 +30,35 @@ const toColState = (c: Column): ColState => ({
   triggerMode: c.workflowBinding?.triggerMode ?? 'auto',
   bindingId: c.workflowBinding?.id ?? null,
   bindingChanged: false,
-  budget: limitsToInputs(c.budget),
-  budgetShared: c.budgetShared,
+  budget: rowToInputs(defaultOf(c, defaults)),
 });
+
+// Another column is bound to the same workflow, so they share one budget and its spend.
+const isBudgetShared = (cols: ColState[], idx: number) =>
+  cols[idx].workflowId != null && cols.some((other, i) => i !== idx && other.workflowId === cols[idx].workflowId);
 
 export function BoardSettingsDialog({
   opened,
   onClose,
   projectId,
   columns: initialColumns,
+  budgetDefaults = NO_DEFAULTS,
 }: {
   opened: boolean;
   onClose: () => void;
   projectId: number;
   columns: Column[];
+  budgetDefaults?: TaskBudgetDefault[];
 }) {
   const [cols, setCols] = useState<ColState[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveTried, setSaveTried] = useState(false);
   const [deletedIds, setDeletedIds] = useState<number[]>([]);
 
-  const savedCols = useMemo(() => initialColumns.map(toColState), [initialColumns]);
+  const savedCols = useMemo(
+    () => initialColumns.map((column) => toColState(column, budgetDefaults)),
+    [initialColumns, budgetDefaults],
+  );
 
   useEffect(() => {
     if (opened) {
@@ -70,8 +85,7 @@ export function BoardSettingsDialog({
         triggerMode: 'auto',
         bindingId: null,
         bindingChanged: false,
-        budget: limitsToInputs(null),
-        budgetShared: false,
+        budget: rowToInputs(null),
       },
     ]);
 
@@ -130,7 +144,8 @@ export function BoardSettingsDialog({
       const col = cols[i];
       if (col.id) {
         const orig = initialColumns.find((c) => c.id === col.id);
-        const budgetChanged = !!orig && JSON.stringify(limitsToInputs(orig.budget)) !== JSON.stringify(col.budget);
+        const budgetChanged =
+          !!orig && JSON.stringify(toColState(orig, budgetDefaults).budget) !== JSON.stringify(col.budget);
         if (orig && (orig.name !== col.name || (orig.purpose ?? '') !== col.purpose || budgetChanged)) {
           await apiMutate(apiV1ProjectColumnPath(projectId, col.id), {
             method: 'PATCH',
@@ -139,7 +154,7 @@ export function BoardSettingsDialog({
               boardColumn: {
                 name: col.name,
                 purpose: col.purpose || null,
-                ...(budgetChanged ? { budget: inputsToLimits(col.budget) } : {}),
+                ...(budgetChanged ? { budget: inputsToRow(col.budget) } : {}),
               },
             }),
           });
@@ -169,7 +184,7 @@ export function BoardSettingsDialog({
 
     setSaving(false);
     onClose();
-    router.reload({ only: ['columns', 'tasks', 'workflows'] });
+    router.reload({ only: ['columns', 'tasks', 'workflows', 'task_budget_defaults'] });
   };
 
   return (
@@ -198,6 +213,7 @@ export function BoardSettingsDialog({
                   idx={idx}
                   updateCol={updateCol}
                   removeColumn={removeColumn}
+                  budgetShared={isBudgetShared(cols, idx)}
                   submitted={saveTried}
                 />
               ))}

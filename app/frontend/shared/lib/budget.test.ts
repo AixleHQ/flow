@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { budgetInputErrors, inputsToLimits, inputToLimit, limitsToInputs, parseLimit } from './budget';
+import { budgetInputErrors, inputsToRow, inputToLimit, parseLimit, rowToInputs } from './budget';
 
 describe('budget limit conversion', () => {
   it('turns minutes into seconds and dollars into cents', () => {
@@ -10,7 +10,7 @@ describe('budget limit conversion', () => {
     expect(inputToLimit('runs', '3')).toBe(3);
   });
 
-  it('reads a blank entry as no limit', () => {
+  it('reads a blank entry as null, so the default applies', () => {
     expect(parseLimit('time', '')).toEqual({ ok: true, limit: null });
     expect(parseLimit('runs', '   ')).toEqual({ ok: true, limit: null });
   });
@@ -42,9 +42,13 @@ describe('budget limit conversion', () => {
     expect(Object.keys(errors)).toEqual(['cost', 'runs']);
   });
 
-  it('round-trips the stored values', () => {
-    const limits = { time: 1800, cost: 500, tokens: null, runs: 3 };
-    expect(inputsToLimits(limitsToInputs(limits))).toEqual(limits);
-    expect(limitsToInputs(limits).time).toBe('30');
+  it('round-trips the fields of a stored row', () => {
+    const row = { timeBudget: 1800, costBudget: 500, tokensBudget: null, runsBudget: 3 };
+    expect(inputsToRow(rowToInputs(row))).toEqual(row);
+    expect(rowToInputs(row).time).toBe('30');
+  });
+
+  it('reads no row as blank inputs', () => {
+    expect(rowToInputs(null)).toEqual({ time: '', cost: '', tokens: '', runs: '' });
   });
 });

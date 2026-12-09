@@ -15,12 +15,14 @@ export function SortableColumnRow({
   idx,
   updateCol,
   removeColumn,
+  budgetShared = false,
   submitted = false,
 }: {
   col: ColState;
   idx: number;
   updateCol: (idx: number, field: keyof ColState, value: ColState[keyof ColState]) => void;
   removeColumn: (idx: number) => void;
+  budgetShared?: boolean;
   submitted?: boolean;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -73,7 +75,7 @@ export function SortableColumnRow({
           <Collapse expanded={budgetOpen || (submitted && Object.keys(budgetInputErrors(col.budget)).length > 0)}>
             <Text size="xs" c="dimmed" my={4}>
               Caps the runs of this column’s workflow on a task.
-              {col.budgetShared && ' Another column uses the same workflow, so they share this budget and its spend.'}
+              {budgetShared && ' Another column uses the same workflow, so they share this budget and its spend.'}
             </Text>
             <BudgetLimitFields
               size="xs"

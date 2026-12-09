@@ -1057,13 +1057,7 @@ export function TaskDetailSidebar({
         <LatestRunTile run={(workflowRuns ?? [])[0]} projectId={projectId} onViewRuns={() => setTab('runs')} />
       )}
 
-      <TaskBudgetEditor
-        projectId={projectId}
-        taskId={task.id}
-        columns={columns}
-        canExecute={canExecute}
-        refreshKey={task.updatedAt}
-      />
+      <TaskBudgetEditor projectId={projectId} task={task} canExecute={canExecute} />
 
       {/* Child tasks — for epics */}
       {task.taskType === 'epic' && (

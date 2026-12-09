@@ -8,7 +8,7 @@ module Api
           def index
             columns = current_board.board_columns.with_tasks_count.includes(column_workflow_binding: :workflow)
                                    .order(:position)
-            render json: BoardColumn.preload_budgets(columns).map { |c| BoardColumnResource.new(c).to_h }
+            render json: columns.map { |c| BoardColumnResource.new(c).to_h }
           end
 
           def show
@@ -54,15 +54,14 @@ module Api
 
             reordered = current_board.board_columns.reload.with_tasks_count.includes(column_workflow_binding: :workflow)
                                      .order(:position)
-            render json: BoardColumn.preload_budgets(reordered).map { |c| BoardColumnResource.new(c).to_h }
+            render json: reordered.map { |c| BoardColumnResource.new(c).to_h }
           end
 
           private
 
-          # The column's budget field edits the default budget of its workflow.
           def apply_budget(column)
             TaskBudgets::Defaults.replace_for_column!(
-              project: current_project, column: column, limits: params.require(:board_column)[:budget]
+              project: current_project, column: column, fields: params.require(:board_column)[:budget]
             )
           end
 

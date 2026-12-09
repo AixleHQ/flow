@@ -1,127 +1,119 @@
-import { ActionIcon, Badge, Box, Button, Group, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core';
+import { ActionIcon, Badge, Box, Button, Checkbox, Group, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core';
+import { router } from '@inertiajs/react';
 import { IconCheck, IconPencil, IconX } from '@tabler/icons-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
-import type TaskBudgetEntry from 'types/generated/TaskBudgetEntry';
+import type TaskBudget from 'types/generated/TaskBudget';
 
 import { apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
-import { BUDGET_INPUT_LABELS, BUDGET_MEASURES, limitToInput, parseLimit, type BudgetMeasure } from 'shared/lib/budget';
+import {
+  BUDGET_INPUT_LABELS,
+  BUDGET_MEASURES,
+  budgetField,
+  limitToInput,
+  parseLimit,
+  type BudgetFields,
+  type BudgetMeasure,
+} from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { apiV1ProjectTaskBudgetPath } from 'shared/routes';
 
-import { jsonHeaders, type Column } from './types';
+import { entryAmounts, entryLabel, type BudgetEntry } from './budgetEntries';
+import { jsonHeaders } from './types';
+import { useBudgetEntries } from './useBudgetEntries';
 
-const SOURCE_LABELS: Record<TaskBudgetEntry['source'], string> = {
+const SOURCE_LABELS: Record<BudgetEntry['source'], string> = {
   inherited: 'Inherited',
   overridden: 'Overridden',
   own: 'Own',
   unlimited: 'No limit for this task',
 };
 
-type Change = {
-  workflowId: number | null;
-  measure: BudgetMeasure;
-  mode: 'limit' | 'unlimited' | 'inherit';
-  limitValue?: number;
-};
+// A write: the task's own row for one workflow, or for the whole task, as stored.
+type RowWrite = { workflowId: number | null } & Partial<BudgetFields & Record<`${BudgetMeasure}Unlimited`, boolean>>;
 
-// The task's budget entries: the project's inherited limits, overrides, "no limit for this task",
-// and limits of the task's own (docs/design/task-budgets.md §5).
 type EditorProps = {
   projectId: number;
-  taskId: number;
-  columns: Column[];
+  task: { id: number; taskBudgets?: TaskBudget[] };
   canExecute: boolean;
-  refreshKey?: string;
 };
 
-// Keyed on the task, so the entries, the open edit and the typed values of one task never
-// carry over to the next one, nor does a load that is still on its way.
+// Keyed on the task, so the open edit and the typed values of one task never carry over to the next.
 export function TaskBudgetEditor(props: EditorProps) {
-  return <TaskBudgetEditorBody key={props.taskId} {...props} />;
+  return <TaskBudgetEditorBody key={props.task.id} {...props} />;
 }
 
-function TaskBudgetEditorBody({ projectId, taskId, columns, canExecute, refreshKey }: EditorProps) {
+const keyOf = (entry: Pick<BudgetEntry, 'workflowId' | 'measure'>) => `${entry.workflowId ?? 'whole'}:${entry.measure}`;
+
+function TaskBudgetEditorBody({ projectId, task, canExecute }: EditorProps) {
   const enabled = useFeatureFlag('taskBudgets');
-  const [entries, setEntries] = useState<TaskBudgetEntry[] | null>(null);
+  const { entries, defaults, workflowNames } = useBudgetEntries(task.taskBudgets);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [draftUnlimited, setDraftUnlimited] = useState(false);
+  const [draftTouched, setDraftTouched] = useState(false);
   const [newScope, setNewScope] = useState<string>('whole');
   const [newMeasure, setNewMeasure] = useState<BudgetMeasure>('time');
   const [newValue, setNewValue] = useState('');
-  const [draftTouched, setDraftTouched] = useState(false);
   const [newTouched, setNewTouched] = useState(false);
 
-  const workflows = useMemo(() => {
-    const seen = new Map<number, string>();
-    columns.forEach((c) => {
-      if (c.workflowBinding)
-        seen.set(
-          c.workflowBinding.workflowId,
-          c.workflowBinding.workflowName ?? `Workflow ${c.workflowBinding.workflowId}`,
-        );
-    });
-    return [...seen].map(([id, name]) => ({ value: String(id), label: name }));
-  }, [columns]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let current = true;
-    apiRequest<{ entries: TaskBudgetEntry[] }>(apiV1ProjectTaskBudgetPath(projectId, taskId))
-      .then((body) => current && setEntries(body.entries))
-      .catch((error) => notifyApiFailure(error, 'The budget could not be loaded'));
-    return () => {
-      current = false;
-    };
-  }, [enabled, projectId, taskId, refreshKey]);
-
-  const send = useCallback(
-    async (change: Change) => {
-      try {
-        const body = await apiRequest<{ entries: TaskBudgetEntry[] }>(apiV1ProjectTaskBudgetPath(projectId, taskId), {
-          method: 'PATCH',
-          headers: jsonHeaders,
-          body: JSON.stringify(change),
-        });
-        setEntries(body.entries);
-        setEditing(null);
-        return true;
-      } catch (error) {
-        notifyApiFailure(error, 'The budget was not saved');
-        return false;
-      }
-    },
-    [projectId, taskId],
+  const workflows = useMemo(
+    () => [...workflowNames].map(([id, name]) => ({ value: String(id), label: name })),
+    [workflowNames],
   );
+  const ownRows = new Map((task.taskBudgets ?? []).map((row) => [row.workflowId, row]));
+  const defaultRows = new Map(defaults.map((row) => [row.workflowId, row]));
 
-  if (!enabled || entries === null) return null;
+  if (!enabled) return null;
 
-  const keyOf = (e: TaskBudgetEntry) => `${e.workflowId ?? 'whole'}:${e.measure}`;
-
-  // A blank entry is not a limit to save: "No limit" and "Inherit" are the ways to clear one.
-  const limitError = (measure: BudgetMeasure, text: string) => {
-    const parsed = parseLimit(measure, text);
-    if (!parsed.ok) return parsed.error;
-    return parsed.limit == null ? 'Enter a limit' : undefined;
+  const send = async (write: RowWrite) => {
+    try {
+      await apiRequest(apiV1ProjectTaskBudgetPath(projectId, task.id), {
+        method: 'PATCH',
+        headers: jsonHeaders,
+        body: JSON.stringify(write),
+      });
+      router.reload({ only: ['selected_task', 'tasks'] });
+      setEditing(null);
+      return true;
+    } catch (error) {
+      notifyApiFailure(error, 'The budget was not saved');
+      return false;
+    }
   };
 
-  const saveEdit = (e: TaskBudgetEntry) => {
+  const draftError = (measure: BudgetMeasure, text: string) => {
+    const parsed = parseLimit(measure, text);
+    return parsed.ok ? undefined : parsed.error;
+  };
+
+  const startEdit = (entry: BudgetEntry) => {
+    const row = ownRows.get(entry.workflowId);
+    setEditing(keyOf(entry));
+    setDraftTouched(false);
+    setDraft(limitToInput(entry.measure, row?.[budgetField(entry.measure)]));
+    setDraftUnlimited(!!row?.[`${entry.measure}Unlimited`]);
+  };
+
+  const saveEdit = (entry: BudgetEntry) => {
     setDraftTouched(true);
-    const parsed = parseLimit(e.measure, draft);
-    if (!parsed.ok || parsed.limit == null) return;
-    void send({ workflowId: e.workflowId, measure: e.measure, mode: 'limit', limitValue: parsed.limit });
+    const parsed = parseLimit(entry.measure, draft);
+    if (!parsed.ok) return;
+    void send({
+      workflowId: entry.workflowId,
+      [budgetField(entry.measure)]: draftUnlimited ? null : parsed.limit,
+      [`${entry.measure}Unlimited`]: draftUnlimited,
+    });
   };
 
   const addEntry = async () => {
     setNewTouched(true);
     const parsed = parseLimit(newMeasure, newValue);
     if (!parsed.ok || parsed.limit == null) return;
-    const value = parsed.limit;
     const ok = await send({
       workflowId: newScope === 'whole' ? null : Number(newScope),
-      measure: newMeasure,
-      mode: 'limit',
-      limitValue: value,
+      [budgetField(newMeasure)]: parsed.limit,
+      [`${newMeasure}Unlimited`]: false,
     });
     if (ok) {
       setNewValue('');
@@ -140,85 +132,64 @@ function TaskBudgetEditorBody({ projectId, taskId, columns, canExecute, refreshK
             No limits on this task.
           </Text>
         )}
-        {entries.map((e) => (
-          <Group key={keyOf(e)} gap="xs" justify="space-between" wrap="nowrap" align="center">
-            <Box style={{ minWidth: 0 }}>
-              <Text size="sm" c={e.usedUp ? 'red' : undefined}>
-                {e.label}: {e.amounts ?? 'no limit for this task'}
-              </Text>
-              <Badge size="xs" variant="light" color={e.source === 'unlimited' ? 'gray' : 'blue'}>
-                {SOURCE_LABELS[e.source]}
-              </Badge>
-            </Box>
-            {!canExecute ? null : editing === keyOf(e) ? (
-              <Group gap={4} wrap="nowrap">
-                <TextInput
-                  size="xs"
-                  w={110}
-                  inputMode="decimal"
-                  aria-label={`New ${BUDGET_INPUT_LABELS[e.measure]} for ${e.label}`}
-                  value={draft}
-                  error={draftTouched ? limitError(e.measure, draft) : undefined}
-                  onChange={(event) => setDraft(event.currentTarget.value)}
-                  onBlur={() => setDraftTouched(true)}
-                />
-                <ActionIcon size="sm" aria-label="Save limit" onClick={() => saveEdit(e)}>
-                  <IconCheck size={14} />
-                </ActionIcon>
-                <ActionIcon size="sm" variant="subtle" aria-label="Cancel" onClick={() => setEditing(null)}>
-                  <IconX size={14} />
-                </ActionIcon>
-              </Group>
-            ) : (
-              <Group gap={4} wrap="nowrap">
-                {e.source !== 'unlimited' && (
+        {entries.map((entry) => {
+          const defaultLimit = defaultRows.get(entry.workflowId)?.[budgetField(entry.measure)];
+          return (
+            <Stack key={keyOf(entry)} gap={4}>
+              <Group gap="xs" justify="space-between" wrap="nowrap" align="center">
+                <Box style={{ minWidth: 0 }}>
+                  <Text size="sm" c={entry.usedUp ? 'red' : undefined}>
+                    {entryLabel(entry, workflowNames)}: {entryAmounts(entry) ?? 'no limit for this task'}
+                  </Text>
+                  <Badge size="xs" variant="light" color={entry.source === 'unlimited' ? 'gray' : 'blue'}>
+                    {SOURCE_LABELS[entry.source]}
+                  </Badge>
+                </Box>
+                {canExecute && editing !== keyOf(entry) && (
                   <Tooltip label="Change the limit for this task">
                     <ActionIcon
                       size="sm"
                       variant="subtle"
-                      aria-label={`Edit ${e.label}`}
-                      onClick={() => {
-                        setEditing(keyOf(e));
-                        setDraftTouched(false);
-                        setDraft(limitToInput(e.measure, e.limit));
-                      }}
+                      aria-label={`Edit ${entryLabel(entry, workflowNames)}`}
+                      onClick={() => startEdit(entry)}
                     >
                       <IconPencil size={14} />
                     </ActionIcon>
                   </Tooltip>
                 )}
-                {(e.source === 'inherited' || e.source === 'overridden') && (
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    onClick={() => send({ workflowId: e.workflowId, measure: e.measure, mode: 'unlimited' })}
-                  >
-                    No limit
-                  </Button>
-                )}
-                {(e.source === 'overridden' || e.source === 'unlimited') && (
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    onClick={() => send({ workflowId: e.workflowId, measure: e.measure, mode: 'inherit' })}
-                  >
-                    Inherit
-                  </Button>
-                )}
-                {e.source === 'own' && (
-                  <Button
-                    size="compact-xs"
-                    variant="subtle"
-                    color="red"
-                    onClick={() => send({ workflowId: e.workflowId, measure: e.measure, mode: 'inherit' })}
-                  >
-                    Remove
-                  </Button>
-                )}
               </Group>
-            )}
-          </Group>
-        ))}
+              {canExecute && editing === keyOf(entry) && (
+                <Group gap={4} wrap="nowrap" align="flex-start">
+                  <TextInput
+                    size="xs"
+                    w={130}
+                    inputMode="decimal"
+                    aria-label={`New ${BUDGET_INPUT_LABELS[entry.measure]} for ${entryLabel(entry, workflowNames)}`}
+                    placeholder={defaultLimit != null ? limitToInput(entry.measure, defaultLimit) : 'No default'}
+                    disabled={draftUnlimited}
+                    value={draft}
+                    error={draftTouched ? draftError(entry.measure, draft) : undefined}
+                    onChange={(event) => setDraft(event.currentTarget.value)}
+                    onBlur={() => setDraftTouched(true)}
+                  />
+                  <Checkbox
+                    size="xs"
+                    mt={6}
+                    label="No limit for this task"
+                    checked={draftUnlimited}
+                    onChange={(event) => setDraftUnlimited(event.currentTarget.checked)}
+                  />
+                  <ActionIcon size="sm" mt={3} aria-label="Save limit" onClick={() => saveEdit(entry)}>
+                    <IconCheck size={14} />
+                  </ActionIcon>
+                  <ActionIcon size="sm" mt={3} variant="subtle" aria-label="Cancel" onClick={() => setEditing(null)}>
+                    <IconX size={14} />
+                  </ActionIcon>
+                </Group>
+              )}
+            </Stack>
+          );
+        })}
         {canExecute && (
           <Group gap="xs" align="flex-end" wrap="wrap">
             <Select
@@ -245,11 +216,11 @@ function TaskBudgetEditorBody({ projectId, taskId, columns, canExecute, refreshK
               inputMode="decimal"
               label="Limit"
               value={newValue}
-              error={newTouched ? limitError(newMeasure, newValue) : undefined}
+              error={newTouched ? draftError(newMeasure, newValue) : undefined}
               onChange={(event) => setNewValue(event.currentTarget.value)}
               onBlur={() => newValue.trim() !== '' && setNewTouched(true)}
             />
-            <Button size="xs" variant="light" onClick={addEntry}>
+            <Button size="xs" variant="light" disabled={newValue.trim() === ''} onClick={addEntry}>
               Add limit
             </Button>
           </Group>
