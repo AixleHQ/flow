@@ -34,9 +34,6 @@ module Billing
       ::Settings.aws_marketplace&.saas&.express_checkout_url.presence
     end
 
-    # Subscriptions, the card and invoices for an Express Checkout buyer. The
-    # address is the same for every product; nil where the listing is not sold
-    # that way.
     def self.express_account_url
       EXPRESS_ACCOUNT_URL if express_checkout_url
     end

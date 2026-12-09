@@ -48,8 +48,6 @@ export const MarketplaceBanner = () => {
           <Button className={classes.cta} component="a" href={marketplace.listingUrl} target="_blank" rel="noreferrer">
             Subscribe again
           </Button>
-          {/* The listing's page needs an AWS account, which a buyer who came
-              through Express Checkout does not have. */}
           {marketplace.expressCheckoutUrl && (
             <Button
               className={classes.cta}

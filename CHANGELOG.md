@@ -15,7 +15,7 @@ governance, community health — carry none.
 
 ### Added
 
-- **Company settings**: a workspace billed through AWS Marketplace that was bought with AWS Marketplace Express Checkout, by email or social login and a card with no AWS account, is shown where to go. Where the listing is sold that way, **Settings → Billing** links to My Account for the subscription, the card and invoices, the banner of a workspace whose subscription has ended offers **Express Checkout** beside **Subscribe again**, an expired registration link names **Set up product**, and a workspace on the free trial or a card is offered **Pay via Express Checkout** beside **Pay via AWS Marketplace**. For operators, `AWS_MARKETPLACE_SAAS_EXPRESS_CHECKOUT_URL` holds the listing's checkout link; unset, nothing changes.
+- **Company settings**: where the AWS Marketplace listing is also sold through Express Checkout (an email or social login and a card, no AWS account), **Settings → Billing**, the banner of an ended subscription and the registration screens offer that way beside the AWS account's. For operators, `AWS_MARKETPLACE_SAAS_EXPRESS_CHECKOUT_URL` holds the listing's checkout link; unset, nothing changes.
 
 ### Changed
 
@@ -24,6 +24,7 @@ governance, community health — carry none.
 - Local setup: `make setup` no longer prints every SQL statement while it seeds the database, and it ends with where to sign in.
 - TRADEMARK.md no longer names the project's former codename.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
+- **Company settings**: the banner of a workspace whose AWS Marketplace subscription has ended has shorter buttons: **Subscribe again** and **Pay by card**.
 
 ### Fixed
 

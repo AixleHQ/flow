@@ -19,7 +19,6 @@ describe('MarketplaceLandingPage', () => {
     expect(screen.queryByRole('link', { name: 'Go to My Account' })).not.toBeInTheDocument();
   });
 
-  // Such a buyer has no AWS console: their way back is Set up product in My Account.
   it('also sends an Express Checkout buyer to My Account, where the listing is sold that way', () => {
     render(EXPRESS_ACCOUNT_URL);
 

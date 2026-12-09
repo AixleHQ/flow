@@ -121,8 +121,6 @@ class Web::TrialSharedPropTest < ActionDispatch::IntegrationTest
     assert_equal "canceled", marketplace_prop[:status]
   end
 
-  # The listing's page needs an AWS account, which a buyer who came through
-  # Express Checkout does not have.
   test "and is given the Express Checkout link beside the listing where the listing is sold that way" do
     @company.update!(billing_provider: Company::BILLING_PROVIDER_AWS_MARKETPLACE,
                      billing_state: "blocked", billing_block_reason: "canceled")
