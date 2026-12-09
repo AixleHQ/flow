@@ -5,6 +5,8 @@ module TaskBudgets
   module Defaults
     module_function
 
+    MAX_ATTEMPTS = 3
+
     # `fields` are the row's `<measure>_budget` values: a positive Integer, or nil for no
     # default. A field left out stays as it is. A row left with no limit is deleted. Raises
     # Invalid for anything else.
@@ -18,7 +20,7 @@ module TaskBudgets
     end
 
     # Finds the row and applies the fields. Two first writes of the same row both find none; the
-    # unique index lets one insert, and the other looks the row up again and applies its fields
+    # unique index lets one insert, and the other looks the row up again (the uniqueness validation can refuse it first) and applies its fields
     # to the winner's.
     def write!(project:, workflow_id:, fields:)
       attempts = 0
@@ -33,7 +35,12 @@ module TaskBudgets
         row
       rescue ActiveRecord::RecordNotUnique
         attempts += 1
-        retry if attempts < 2
+        retry if attempts < MAX_ATTEMPTS
+        raise
+      rescue ActiveRecord::RecordInvalid => e
+        # The uniqueness validation sees the winner's row before the index does.
+        attempts += 1
+        retry if attempts < MAX_ATTEMPTS && e.record.errors.of_kind?(:workflow_id, :taken)
         raise
       end
     end
