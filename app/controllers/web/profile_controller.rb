@@ -200,7 +200,7 @@ class Web::ProfileController < Web::ApplicationController
     credential = current_company_credentials.find(params[:agent_credential_id])
     credential.destroy!
 
-    redirect_to profile_path, notice: "#{AgentRuntime.label_for(credential.agent_type)} disconnected"
+    redirect_to profile_path, notice: "#{AgentRuntime.product_name_for(credential.agent_type)} disconnected"
   end
 
   private
