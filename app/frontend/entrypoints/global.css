@@ -66,7 +66,6 @@
   .mantine-ActionIcon-root,
   .mantine-Checkbox-input,
   .mantine-Radio-radio,
-  .mantine-Switch-track,
   button.wf-icon-btn,
   button.wf-btn {
     min-width: 44px;
@@ -78,6 +77,18 @@
     /* The box itself stays small; the padding around it is what grows. */
     background-clip: content-box;
     padding: 12px;
+  }
+
+  /* A min-size squares a switch's pill-shaped track into a circle, so an invisible ring around
+     the track takes the touch instead. */
+  .mantine-Switch-track {
+    position: relative;
+  }
+
+  .mantine-Switch-track::after {
+    content: '';
+    position: absolute;
+    inset: -12px;
   }
 
   .mantine-Button-root[data-size='compact-xs'],
