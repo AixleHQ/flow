@@ -225,7 +225,10 @@ the user who started the session:
 - **Narrower than the personal server.** Only the personal tools that act on a project
   (plus `list_sessions` and `get_session_log`) are served. Tools that would pass secret
   values through the agent's transcript or change project settings are left out: the
-  config-item and custom-tool writers, and `update_project_settings`.
+  config-item and custom-tool writers, and `update_project_settings`. So are
+  `submit_review` (a verdict is the person's own) and the page tools `create_page`,
+  `create_page_upload`, `publish_page_version`, `update_page` and `get_page`, which
+  return a page's password.
 - **No personal token in the container.** The session authenticates to its MCP endpoint
   with its own session key; the user's personal MCP token never enters the container.
 

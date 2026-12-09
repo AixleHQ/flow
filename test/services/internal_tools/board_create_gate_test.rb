@@ -49,6 +49,46 @@ class InternalTools::BoardCreateGateTest < ActiveSupport::TestCase
     assert_equal 42, data["metadata"]["pr_number"]
   end
 
+  test "puts the columns named in on_pass and on_fail on the gate" do
+    review = create(:board_column, board: @board, name: "Code review", position: 2)
+
+    result = InternalTools::BoardCreateGate.new(
+      params: { task_id: @task.id, gate_type: "github_checks_completed", repo_full_name: @repo_name, pr_number: 42,
+                on_pass: "Code review", on_fail: "In Progress" },
+      session: @session
+    ).execute
+
+    data = JSON.parse(result[:stdout])
+    assert_equal [ "Code review", "In Progress" ], data.values_at("on_pass", "on_fail")
+    gate = Gate.find(data["id"])
+    assert_equal [ review, @column ], [ gate.on_pass_column, gate.on_fail_column ]
+    assert_nil gate.metadata["draft_test"]
+  end
+
+  test "refuses a column the board does not have, naming the ones it does" do
+    assert_no_difference -> { Gate.count } do
+      result = InternalTools::BoardCreateGate.new(
+        params: { task_id: @task.id, gate_type: "github_checks_completed", repo_full_name: @repo_name, pr_number: 42,
+                  on_fail: "Backlog" },
+        session: @session
+      ).execute
+
+      assert_equal 1, result[:exit_code]
+      assert_equal "on_fail: no column 'Backlog' on this board. Columns: In Progress", result[:stderr]
+    end
+  end
+
+  test "marks a gate set by a draft's test run, whose route then starts no live workflow" do
+    @workflow_run.workflow.update!(draft_of: create(:workflow, scope: @project))
+
+    result = InternalTools::BoardCreateGate.new(
+      params: { task_id: @task.id, gate_type: "github_checks_completed", repo_full_name: @repo_name, pr_number: 42 },
+      session: @session
+    ).execute
+
+    assert Gate.find(JSON.parse(result[:stdout])["id"]).metadata["draft_test"]
+  end
+
   test "the gate's creator is the session's user, not the run's" do
     session_user = create(:user, company: @company)
     @session.stubs(:user).returns(session_user)

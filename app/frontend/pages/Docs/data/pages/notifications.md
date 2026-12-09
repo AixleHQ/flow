@@ -41,13 +41,13 @@ The **⋯** menu on an item:
 - **Stop notifying me about this**, which turns that kind of notification off;
 - **Notification settings**.
 
-Opening a run or a task anywhere in Flow also reads the Inbox items about it, so you do not read
+Opening a run, a task or a review anywhere in Flow also reads the Inbox items about it, so you do not read
 the same thing twice.
 
 ### Items that wait for you
 
-Some items ask you to do something: approve a step, sign in again, reconnect, answer a join
-request. They show a button (**Review**, **Open run**, **Reconnect**) and stay in the
+Some items ask you to do something: approve a step, review a page, sign in again, reconnect,
+answer a join request. They show a button (**Review**, **Open run**, **Reconnect**) and stay in the
 **Needs your action** tab until the thing is done. Whoever does it, it is done for everyone: when
 a teammate approves the step, or another admin answers the join request, your item turns grey and
 says who did it.
@@ -69,10 +69,12 @@ make them; **Reset to defaults** puts every switch back.
 | Notification | Who gets it | Default |
 |---|---|---|
 | A step is waiting for your decision | the person whose run it is. An interactive step waits up to 23 hours for Approve, Skip or Retry, then the run fails | on, and sent from muted projects too |
+| A page waits for your review | the assignee of the task (or the assigned team's members) and the person whose run it is, when an automatic step opens a [review](/docs/pages#reviews); its task waits on it. Done for everyone once the review closes: a member's verdict, or someone in the page's chat | on, and sent from muted projects too |
 | A run is paused because the agent can't sign in | the person whose run it is; the run waits up to 12 hours for the login | on |
 | Your agent login can't be renewed | the owner of the CLI login (Claude Code, Codex, Cursor…) | on |
 | A connection you made needs reconnecting | the owner of the OAuth connection (connectors and integrations) | on |
 | Someone asked to join a workspace you administer | every admin of the workspace; only admins see this switch | on |
+| A partner agency asked to work in your workspace | every admin of the workspace who is not a partner's; done once any of them accepts or declines it on **Settings → Partner** | on |
 
 ### Runs
 
@@ -82,6 +84,7 @@ make them; **Reset to defaults** puts every switch back.
 | A run finished | the person the run runs as | on for **Runs I started**, off for **Runs a trigger started as me** |
 | Someone else cancelled your run | the person the run runs as, when someone else cancels it | on |
 | The agent hit its usage limit | the person the run runs as | on |
+| New feedback on a review you asked for | the person whose session or run opened the review, when someone else reviews the page, a visitor included | on |
 | A run moved between team members | both people, when a quota stop or an expired login hands a team's run to the next member ([project teams](/docs/project-teams)) | on |
 
 A trigger that runs as you (a project team's trigger, or one set to run as a person) counts as
@@ -104,14 +107,30 @@ Comments and assignments made by agents count, and name the agent.
 | Your session was suspended or can soon no longer be restored | on |
 | Your role in a workspace changed | on |
 | Someone accepted your invitation | on |
+| A partner agency started or stopped working with your workspace (admins) | on |
+| A partner agency's people joined or left your workspace (admins) | on |
 
 You are never notified about something you did yourself.
 
 ### Muted projects
 
-A muted project sends you nothing, except **A step is waiting for your decision**: a run that
-waits on you fails without it. Mute a project from an item's menu or with **Mute a project…** on
+A muted project sends you nothing, except **A step is waiting for your decision** and **A page
+waits for your review**: a run that waits on you fails without the first, and a task stays on
+its review gate without the second. Mute a project from an item's menu or with **Mute a project…** on
 the settings page; **Unmute** brings it back.
+
+### Muted workspaces
+
+A muted workspace sends you nothing from any of its projects, with the same two exceptions as a
+muted project. Mute one under **Mute a workspace** on the settings page; **Unmute** brings it back.
+It helps someone in many workspaces, such as a [partner agency](/docs/partner-agencies)'s people,
+who looks in some of them only now and then.
+
+### Daily digest
+
+Turn on **Daily digest email** on the settings page to get one email a day, at 07:00 UTC, of what
+reached your Inbox unread since the last one, grouped by workspace. A day with nothing unread sends
+nothing. It is off until you turn it on.
 
 ## Who can see an item
 

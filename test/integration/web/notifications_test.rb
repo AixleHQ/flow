@@ -131,6 +131,28 @@ class Web::NotificationsTest < ActionDispatch::IntegrationTest
     assert_not NotificationProjectMute.exists?(user: @user)
   end
 
+  test "a whole workspace is muted and unmuted, and the daily digest turned on, from the settings" do
+    other = create(:company, name: "Other")
+    create(:company_membership, user: @user, company: other)
+
+    post profile_notification_company_mutes_path, params: { company_id: other.id }
+    get profile_notifications_path
+    assert_equal [ "Other" ], inertia.props[:settings][:mutedCompanies].pluck(:name)
+
+    delete profile_notification_company_mute_path(other.id)
+    assert_not NotificationCompanyMute.exists?(user: @user)
+
+    patch profile_notifications_path, params: { digest: "true" }
+    assert @user.reload.inbox_digest?
+  end
+
+  test "a workspace the person is not in cannot be muted" do
+    post profile_notification_company_mutes_path, params: { company_id: create(:company).id }
+
+    assert_response :not_found
+    assert_not NotificationCompanyMute.exists?(user: @user)
+  end
+
   test "signed out, the Inbox asks for a sign-in" do
     delete logout_path
 

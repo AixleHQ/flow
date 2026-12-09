@@ -1,0 +1,26 @@
+<% request_record = page.resource %>
+
+<% content_for(:header_last) do %>
+  <% if request_record.awaiting_approval? %>
+    <div style="display:flex; gap:.5rem">
+      <%= button_to "Approve", approve_admin_agency_client_request_path(request_record), method: :post, class: "button",
+                    data: { turbo_confirm: "Attach #{request_record.company&.name} to #{request_record.agency.name} from now?" } %>
+      <%= button_to "Reject", reject_admin_agency_client_request_path(request_record), method: :post, class: "button button--danger" %>
+    </div>
+  <% end %>
+<% end %>
+
+<% if request_record.awaiting_approval? && request_record.company %>
+  <% content_for(:after_main) do %>
+    <section class="main-content__body">
+      <p>
+        <%= request_record.company.name %> accepted the agency on
+        <%= l(request_record.answered_at, format: :short) if request_record.answered_at %>.
+        It is <%= Billing::AccountClassification.new(request_record.company).account_status.humanize(capitalize: false) %>:
+        revenue we already have, so the attachment waits for an operator.
+      </p>
+    </section>
+  <% end %>
+<% end %>
+
+<%= render template: "administrate/application/show", locals: { page: page } %>

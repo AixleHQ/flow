@@ -168,7 +168,7 @@ per-project namespaces and network policies separate them.
 | `AGENT_LOGIN_TTL_SECONDS`      | no       | `3600`            | How long an agent login (onboarding, profile) may stay unfinished before its container is removed. A login abandoned for this long is closed; the user starts a fresh one. |
 | `ANTIGRAVITY_OAUTH_CLIENT_ID`  | no       | —                 | Google OAuth client `agy` signs a consumer login in with. With the secret, Antigravity tokens are refreshed server-side; unset, only the CLI in the container renews them. |
 | `ANTIGRAVITY_OAUTH_CLIENT_SECRET` | no    | —                 | The matching secret. Never commit it: secret scanning reports it to Google, which revokes the client for every `agy` user. |
-| `KIRO_CREDIT_USD`              | no       | `0.10`            | What one Kiro credit is reported as in a session's cost, in USD: the API-equivalent price other runtimes report, not what the Kiro plan charges. |
+| `KIRO_CREDIT_USD`              | no       | `0.10`            | What one Kiro credit is reported as in a session's cost, in USD: its price at the models' API rates, not what the Kiro plan charges. |
 | `COPILOT_AI_CREDIT_USD`        | no       | `0.01`            | What one GitHub AI credit is reported as in a session's cost, in USD. GitHub prices a credit at $0.01 and charges each model call at that model's API rate, so the default is already the API-equivalent figure. |
 
 ### External runners' callback proxy
@@ -233,7 +233,7 @@ to the release they run.
 | `KUBECONFIG`                      | no       | `$HOME/.kube/config`                                   | Kubeconfig path when running outside the cluster.           |
 | `KUBERNETES_SERVICE_HOST`         | no       | `kubernetes.default.svc`                               | Kubernetes API host (the kubelet injects this in-cluster).  |
 | `KUBERNETES_SERVICE_PORT`         | no       | `443`                                                  | Kubernetes API port.                                        |
-| `K8S_NAMESPACE`                   | no       | `aixle`                                                | Namespace agent pods are created in.                        |
+| `K8S_NAMESPACE`                   | no       | `aixle`                                                | The app's namespace. Agent pods run in namespaces named from it, `<K8S_NAMESPACE>-project-<id>` (or `-user-<id>`). |
 | `K8S_SA_TOKEN_PATH`               | no       | `/var/run/secrets/kubernetes.io/serviceaccount/token`  | Service account token path.                                 |
 | `K8S_SA_CA_PATH`                  | no       | `/var/run/secrets/kubernetes.io/serviceaccount/ca.crt` | Service account CA certificate path.                        |
 | `K8S_AGENTS_IMAGE_PULL_SECRETS`   | no       | empty                                                  | Comma-separated image pull secrets for agent pods.          |
@@ -282,6 +282,46 @@ stored on the integration row, not environment variables.
 | `GATES_TTL_HOURS`                | no       | `12`    | How long a pending CI gate may wait for a webhook before it is marked stale. |
 | `GATES_RECONCILE_AFTER_MINUTES`  | no       | `10`    | Grace before the first provider probe, and the minimum gap between probes. |
 | `GATES_RECONCILE_BATCH_SIZE`     | no       | `100`   | Gates probed per reconciliation sweep.                              |
+
+## Interactive pages
+
+Pages that run JavaScript, with a chat answered by a page agent and reviews
+(docs/design/interactive-pages.md). The `pages` service serves them on a registrable
+domain of their own; the app links to it and answers its internal calls. With
+`PAGES_DOMAIN` or `PAGES_SIGNING_KEY` blank there are no interactive pages, and the projects' switches
+stay off.
+
+| Variable               | Required | Default | Purpose |
+| ---------------------- | -------- | ------- | ------- |
+| `PAGES_DOMAIN`         | no       | none (development: `pages.localhost:4006`) | The pages domain. Each page is served at `<id>.<domain>`. Never a subdomain of the app's domain. |
+| `PAGES_SCHEME`         | no       | `https` (development: `http`) | The scheme of page links. `http` only with `PAGES_INSECURE=1` on the service, which takes its scheme from that. |
+| `PAGES_INTERNAL_TOKEN` | with `PAGES_DOMAIN` | none (development: `dev-pages-internal-token`) | The bearer `pages` presents on its calls to `/api/v1/internal/pages/*`, which refuse every call while it is blank. Set the same value on both. |
+| `PAGES_SIGNING_KEY`    | with `PAGES_DOMAIN` | none (development: `dev-pages-signing-key`) | The HMAC key of signed canvas URLs, access cookies and live app entries, shared with `pages`. 16 characters or more: the service refuses a shorter one (`openssl rand -hex 32`). |
+| `PAGES_EXPIRY_DAYS`    | no       | `30`    | How long a page lives before a person renews it. |
+
+The `pages` service has variables of its own (the app's URL, Redis, where it
+reads page files from, its listen addresses and rate limit), listed in
+[`pages/README.md`](https://github.com/AixleHQ/flow/blob/develop/pages/README.md).
+Its `PAGES_DOMAIN`, `PAGES_INTERNAL_TOKEN` and `PAGES_SIGNING_KEY` must be the app's.
+In development the `pages` compose profile
+(`docker compose --profile pages up -d pages`) runs it with the app's defaults.
+
+Two more settings decide whether a page works in full inside Flow:
+
+- **`PAGES_APP_ORIGIN` on the service**: the app's origin, such as
+  `https://flow.example.com`. The service lets only a page's own address and this
+  origin frame the page's canvas and App tab. Unset, pages work at their own
+  address, but Flow's page and review screens show neither the canvas nor the App
+  tab, so members can neither comment nor review there. The development profile
+  sets it.
+- **The App tab on Kubernetes.** The service proxies a page's App tab to its page
+  agent's pod, on port 7700. The namespaces agent pods run in admit no ingress but
+  Traefik's; the runtime adds the NetworkPolicy `runtime-allow-pages-app-ingress`
+  to each, which admits pods labelled `app: pages` from the `K8S_NAMESPACE`
+  namespace on TCP 7700. Run the `pages` deployment in that namespace with that
+  label, or the App tab never reaches a page agent.
+
+How people make and use pages is in the **Pages and reviews** guide.
 
 ## Git host integration
 

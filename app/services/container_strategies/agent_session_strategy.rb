@@ -215,6 +215,7 @@ module ContainerStrategies
       # Collecting first would spend the run's last API call on an expired token.
       persist_refreshed_credentials(container, session, agent_service)
       persist_credential_metadata(container, SessionCompany.agent_credentials_for(session).find_by(agent_type: input[:agent_type]), agent_service, :session)
+      record_conversation_ids(container, session, agent_service.adapter)
       collect_usage(session, agent_service, log_contents)
       IntegrationCleanupService.release_session_locks!(session)
 
@@ -227,6 +228,9 @@ module ContainerStrategies
 
     # Seconds the cleanup waits for a stopped CLI to export what it holds and exit.
     FLUSH_TIMEOUT = 5
+
+    CONVERSATION_ID = /\A[\w-]{1,128}\z/
+    MAX_CONVERSATION_IDS = 500
 
     protected
 
@@ -277,7 +281,7 @@ module ContainerStrategies
         project_id: session.project_id,
         project_company_id: session.project&.company_id,
         effective_company_id: SessionCompany.company_id_for(session),
-        credential_candidates: AgentCredential.where(user_id: session.user_id).pluck(:id, :company_id, :agent_type)
+        credential_candidates: AgentCredential.where(user_id: session.user_id).pluck(:id, :company_id, :agency_id, :agent_type)
       }
 
       raise ProvisioningError.new("credential_not_resolved", details)
@@ -590,6 +594,21 @@ module ContainerStrategies
                                             "do pgrep -f #{quoted} >/dev/null || exit 0; sleep 0.1; done" ])
     rescue StandardError => e
       Rails.logger.warn("[AgentSession] session=#{session.id} could not stop the CLI for its telemetry: #{e.message}")
+    end
+
+    def record_conversation_ids(container, session, adapter)
+      command = adapter.conversation_ids_command
+      return if command.blank?
+
+      stdout, _stderr, status = runtime.exec(
+        container, [ "sh", "-c", "cd #{Shellwords.shellescape(adapter.home_dir)} && #{command}" ], stdout: true, stderr: true
+      )
+      return unless status.to_i.zero?
+
+      ids = stdout.join.split.grep(CONVERSATION_ID).uniq.first(MAX_CONVERSATION_IDS)
+      session.merge_jsonb!(:metadata, "conversation_ids" => ids)
+    rescue StandardError => e
+      Rails.logger.warn("[AgentSession] session=#{session.id} could not list the agent's conversations: #{e.message}")
     end
 
     def collect_usage(session, agent_service, log_contents = {})

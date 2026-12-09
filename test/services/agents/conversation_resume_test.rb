@@ -13,7 +13,7 @@ module Agents
     EXPECTED = {
       "claude_code" => [ %w[.claude/projects], "claude --resume #{ID}" ],
       "codex" => [ %w[.codex/sessions .codex/session_index.jsonl], "resume #{ID}" ],
-      "gemini_cli" => [ %w[.gemini/tmp/workspace], "gemini --yolo --resume #{ID}" ],
+      "gemini_cli" => [ %w[.gemini/tmp/workspace], "env -u NO_PROXY -u no_proxy gemini --yolo --resume #{ID}" ],
       "cursor_cli" => [ %w[.cursor/chats], "--resume=#{ID}" ],
       "kiro_cli" => [ %w[.kiro/sessions .kiro/session-index], "--resume-id #{ID}" ],
       "copilot_cli" => [ %w[.copilot/session-state], "--resume=#{ID}" ],

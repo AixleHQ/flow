@@ -271,6 +271,23 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal "Session terminated: no output for 30 minutes.", step_run.error_message
   end
 
+  test "fail cancels the steps the run never reached and fails only the one in flight" do
+    TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
+    run = WorkflowService.start(workflow: @workflow, project: @project, user: @user, source: :web)
+    run.start! if run.may_start?
+    in_flight = run.step_runs.find_by!(step: @step1)
+    in_flight.update!(state: "running", started_at: 1.minute.ago)
+    not_reached = run.step_runs.find_by!(step: @step2)
+
+    WorkflowService.fail(run: run)
+
+    assert_equal "failed", in_flight.reload.state
+    assert_equal StepRun::FAILED_IN_FLIGHT, in_flight.error_message
+    assert_equal "cancelled", not_reached.reload.state
+    assert_equal StepRun::NOT_REACHED, not_reached.error_message
+    assert_equal in_flight, run.reload.failing_step_run
+  end
+
   test "fail leaves an already-completed step run untouched" do
     TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
     run = WorkflowService.start(workflow: @workflow, project: @project, user: @user, source: :web)

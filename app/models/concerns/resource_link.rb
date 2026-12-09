@@ -11,10 +11,16 @@ module ResourceLink
     asset_ids: :asset_id, repository_ids: :repository_id, config_item_ids: :config_item_id,
     aws_oidc_role_ids: :aws_oidc_role_id, google_role_ids: :google_role_id, azure_role_ids: :azure_role_id,
     integration_ids: :integration_id,
-    tracker_ids: :project_tracker_id
+    tracker_ids: :project_tracker_id, page_ids: :page_id, edit_page_ids: :page_id
   }.freeze
 
+  # The two page lists share `page_id`; `page_access` tells a page given to read
+  # from one given to edit (docs/design/interactive-pages.md §6.5).
+  PAGE_ACCESS = { "page_ids" => "read", "edit_page_ids" => "edit" }.freeze
+
   def self.ids(list) = Array(list).compact_blank.map(&:to_i).select(&:positive?).uniq
+
+  def self.page_access_for(list) = PAGE_ACCESS[list.to_s.delete_prefix("base_")]
 
   included do
     belongs_to :tool, optional: true
@@ -28,6 +34,7 @@ module ResourceLink
     belongs_to :azure_role, optional: true
     belongs_to :integration, optional: true
     belongs_to :project_tracker, optional: true
+    belongs_to :page, optional: true
   end
 
   class_methods do
@@ -42,6 +49,23 @@ module ResourceLink
 
       transaction do
         where(owner_column => owner.id).where.not(column => nil).delete_all
+        insert_all!(rows) if rows.any?
+      end
+    end
+
+    # Both page lists at once: a page moved from one to the other would otherwise
+    # meet itself in the unique index. A page in both is given to edit.
+    def replace_pages!(owner, read:, edit:)
+      edit = ResourceLink.ids(edit)
+      read = ResourceLink.ids(read) - edit
+      present = Page.where(id: read + edit).pluck(:id).to_set
+      rows = [ [ edit, "edit" ], [ read, "read" ] ].flat_map do |ids, access|
+        ids.select { |id| present.include?(id) }.map { |id| { owner_column => owner.id, page_id: id, page_access: access } }
+      end
+      rows = rows.each_with_index.map { |row, position| row.merge(position: position) }
+
+      transaction do
+        where(owner_column => owner.id).where.not(page_id: nil).delete_all
         insert_all!(rows) if rows.any?
       end
     end

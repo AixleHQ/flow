@@ -89,6 +89,12 @@ workflows:
       - name: email_triggers_sweep_activity
         task_queue: aixle_ruby
 
+  - name: pages_sweep_workflow
+    owner: aixle_ruby
+    activities:
+      - name: pages_sweep_activity
+        task_queue: aixle_ruby
+
   - name: dismissed_asset_cleanup_workflow
     owner: aixle_ruby
     activities:
@@ -99,6 +105,18 @@ workflows:
     owner: aixle_ruby
     activities:
       - name: inbox_prune_activity
+        task_queue: aixle_ruby
+
+  - name: inbox_digest_workflow
+    owner: aixle_ruby
+    activities:
+      - name: inbox_send_digests_activity
+        task_queue: aixle_ruby
+
+  - name: agency_request_expiry_workflow
+    owner: aixle_ruby
+    activities:
+      - name: agency_requests_expire_activity
         task_queue: aixle_ruby
 
   - name: tool_result_cleanup_workflow

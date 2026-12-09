@@ -24,9 +24,11 @@ module Templates
     # @param secrets [Hash{String => String}] secret values typed on the install page
     # @param idempotency_key [String] one per install attempt: a double click or a
     #   retried MCP call returns the first install instead of creating a second
+    # @param replace [Boolean] update an earlier install in its project (Planner's `replace`)
     def initialize(catalog_template:, user:, target:, idempotency_key:, inputs: {}, secrets: {}, resolutions: {},
-                   expected: nil, confirmed_digest: nil, actor: nil)
+                   expected: nil, confirmed_digest: nil, actor: nil, replace: false)
       @catalog_template = catalog_template
+      @replace = replace
       @user = user
       @actor = actor || Versions::Actor.ui(user)
       @target = target
@@ -43,7 +45,7 @@ module Templates
     def plan(require_inputs: true)
       Planner.new(catalog_template: @catalog_template, user: @user, target: @target, inputs: @inputs,
                   resolutions: @resolutions, expected: @expected, provided_secrets: @secrets.keys,
-                  require_inputs: require_inputs).call
+                  require_inputs: require_inputs, replace: @replace).call
     end
 
     def apply
@@ -98,7 +100,8 @@ module Templates
       @plan.company.projects.create!(
         name: @plan.project_name, owner: @user,
         description: substitute(@package.definition.dig("project", "description")),
-        preferred_artifacts_language: @package.definition.dig("project", "preferred_artifacts_language").presence || "en"
+        preferred_artifacts_language: @package.definition.dig("project", "preferred_artifacts_language").presence || "en",
+        interactive_pages_enabled: @plan.pages == "enable"
       )
     end
 
@@ -114,6 +117,12 @@ module Templates
       item = planned(section, key)
       @ids[section][key] = item.existing_id if item.action == "reuse"
       item.action == "reuse"
+    end
+
+    # The row an update rewrites, or nil when the item is created.
+    def replaced(section, key, model)
+      item = planned(section, key)
+      model.find(item.existing_id) if item.action == "replace"
     end
 
     # ---- config items -----------------------------------------------------
@@ -166,6 +175,12 @@ module Templates
       @package.section("assets").each do |entry|
         next if reuse?("assets", entry["key"])
 
+        if (asset = replaced("assets", entry["key"], Asset))
+          attach_file(asset, entry["path"])
+          @ids["assets"][entry["key"]] = asset.id
+          next
+        end
+
         asset = @project.assets.create!(name: install_name("assets", entry["key"]), folder: entry["folder"].presence,
                                         tags: Array(entry["tags"]), created_by: @user)
         attach_file(asset, entry["path"])
@@ -197,7 +212,8 @@ module Templates
           "principles" => substitute(entry["principles"]),
           "communication_style" => substitute(entry["communication_style"])
         )
-        @ids["agents"][entry["key"]] = @builder.agent!(attrs).id
+        existing = replaced("agents", entry["key"], Agent)
+        @ids["agents"][entry["key"]] = (existing ? @builder.update_agent!(existing, attrs) : @builder.agent!(attrs)).id
       end
     end
 
@@ -221,7 +237,8 @@ module Templates
         else
           attrs[:origin] = "manual"
         end
-        @ids["skills"][entry["key"]] = @builder.skill!(attrs).id
+        existing = replaced("skills", entry["key"], Skill)
+        @ids["skills"][entry["key"]] = (existing ? @builder.update_skill!(existing, attrs) : @builder.skill!(attrs)).id
       end
     end
 
@@ -237,7 +254,9 @@ module Templates
                             "required_config_items", "requires_integration")
                      .merge("name" => install_name("tools", entry["key"]), "execution_mode" => "container")
         files = Array(entry["files"]).map { |f| { path: f["path"], content: @package.file(f["from"]).to_s } }
-        @ids["tools"][entry["key"]] = @builder.tool!(attrs, files: files).id
+        existing = replaced("tools", entry["key"], Tool)
+        tool = existing ? @builder.update_tool!(existing, attrs, files: files) : @builder.tool!(attrs, files: files)
+        @ids["tools"][entry["key"]] = tool.id
       end
     end
 
@@ -265,7 +284,7 @@ module Templates
 
     def install_custom_server(entry)
       custom = entry["custom"]
-      @builder.mcp_server!(
+      attributes = {
         name: install_name("mcp_servers", entry["key"]),
         description: custom["description"], transport: custom["transport"],
         url: substitute(custom["url"]), command: custom["command"],
@@ -273,23 +292,23 @@ module Templates
         headers: custom["headers"].to_h.transform_values { |v| substitute(v) },
         env: custom["env"].to_h.transform_values { |v| substitute(v) },
         auth_type: custom["auth_type"].presence || "none"
-      )
+      }
+      existing = replaced("mcp_servers", entry["key"], MCPServer)
+      existing ? @builder.update_mcp_server!(existing, attributes) : @builder.mcp_server!(attributes)
     end
 
     # ---- workflows --------------------------------------------------------
 
     def create_workflows
       @package.section("workflows").each do |entry|
-        base = entry["base"].to_h
+        if (existing = replaced("workflows", entry["key"], Workflow))
+          replace_workflow(existing, entry)
+          next
+        end
+
         workflow = @project.workflows.new(
           name: install_name("workflows", entry["key"]), description: substitute(entry["description"]),
-          config: {
-            "base_tool_ids" => ids("tools", base["tools"]), "base_skill_ids" => ids("skills", base["skills"]),
-            "base_mcp_server_ids" => ids("mcp_servers", base["mcp_servers"]),
-            "base_asset_ids" => ids("assets", base["assets"]),
-            "base_config_item_ids" => ids("config_items", base["config_items"]),
-            "base_repository_ids" => [], "inherit_all_project_resources" => false
-          }
+          config: workflow_config(entry)
         )
         Versions.save!(workflow, actor: @actor) do
           workflow.save!
@@ -297,6 +316,57 @@ module Templates
         end
         @ids["workflows"][entry["key"]] = workflow.id
       end
+    end
+
+    def workflow_config(entry)
+      base = entry["base"].to_h
+      {
+        "base_tool_ids" => ids("tools", base["tools"]), "base_skill_ids" => ids("skills", base["skills"]),
+        "base_mcp_server_ids" => ids("mcp_servers", base["mcp_servers"]),
+        "base_asset_ids" => ids("assets", base["assets"]),
+        "base_config_item_ids" => ids("config_items", base["config_items"]),
+        "base_repository_ids" => [], "inherit_all_project_resources" => false
+      }
+    end
+
+    # An update writes the package's steps onto the workflow an earlier install
+    # made, as one new version, the way the builder's Save does: a step keeps its
+    # row when its name is unchanged, the rest are retired, and a run already
+    # going keeps the rows it started on. Its repositories and triggers stay.
+    def replace_workflow(workflow, entry)
+      live = workflow.steps.not_deleted.order(:position).to_a
+      specs = entry["steps"].map do |step_entry|
+        match = live.find { |step| step.name == step_entry["name"] }
+        live.delete(match)
+        step_spec(step_entry).merge("id" => match&.id, "key" => "package-#{step_entry['key']}",
+                                    "depends_on_step_ids" => Array(step_entry["depends_on"]).map { |key| "package-#{key}" })
+      end
+      config = workflow_config(entry).merge("base_repository_ids" => workflow.config.to_h["base_repository_ids"] || [])
+      payload = { "name" => workflow.name, "description" => substitute(entry["description"]), "config" => config, "steps" => specs }
+      WorkflowAggregateSave.new(workflow, payload).validate!
+      Versions.save!(workflow, actor: @actor) do
+        key_map = WorkflowAggregateSave.new(workflow, payload).apply!
+        step_ids = entry["steps"].to_h { |step_entry| [ step_entry["key"], key_map.fetch("package-#{step_entry['key']}") ] }
+        Step.where(id: step_ids.values).find_each do |step|
+          instructions = install_references(step.instructions, step_ids)
+          step.update!(instructions: instructions) if instructions != step.instructions
+        end
+      end
+      @ids["workflows"][entry["key"]] = workflow.id
+    end
+
+    def step_spec(entry)
+      entry.slice(*STEP_SETTINGS).merge(
+        "name" => entry["name"], "instructions" => substitute(entry["instructions"]),
+        "agent_id" => entry["agent"] && @ids["agents"].fetch(entry["agent"]),
+        "tool_ids" => ids("tools", entry["tools"]), "skill_ids" => ids("skills", entry["skills"]),
+        "mcp_server_ids" => ids("mcp_servers", entry["mcp_servers"]), "asset_ids" => ids("assets", entry["assets"]),
+        "config_item_ids" => ids("config_items", entry["config_items"]),
+        "sub_steps" => Array(entry["sub_steps"]).each_with_index.map do |sub, index|
+          { "name" => sub["name"], "instructions" => substitute(sub["instructions"]),
+            "required" => sub.fetch("required", true), "position" => index + 1 }
+        end
+      )
     end
 
     def create_steps(workflow, entries)
@@ -361,7 +431,7 @@ module Templates
     # created, e.g. its column was not available).
     def create_triggers
       @package.section("triggers").each_with_index.to_h do |entry, index|
-        [ index, create_trigger(entry) ]
+        [ index, (create_trigger(entry) unless planned("workflows", entry["workflow"]).action == "replace") ]
       end
     end
 

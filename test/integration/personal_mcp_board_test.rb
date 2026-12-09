@@ -352,6 +352,44 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     assert_equal "human", comments.first["author_type"]
   end
 
+  test "update_board_comment edits the caller's own recent comment" do
+    comment = create(:task_comment, board_task: @task, author: @user, body: "draft")
+
+    body = call_tool("update_board_comment",
+                     { project_id: @project.id, task_number: @task.number, comment_id: comment.id, body: "final" })
+
+    assert_not tool_error?(body)
+    assert_equal "final", payload(body)["body"]
+    assert_equal "final", comment.reload.body
+    assert BoardActivity.exists?(board_task: @task, event_type: "comment_updated")
+  end
+
+  test "update_board_comment refuses what the UI refuses to edit" do
+    someone_elses = create(:task_comment, board_task: @task, author: create(:user), body: "theirs")
+    an_agents = create(:task_comment, board_task: @task, author: @user, author_type: :agent, body: "agent")
+    too_old = create(:task_comment, board_task: @task, author: @user, body: "old", created_at: 4.hours.ago)
+
+    [ someone_elses, an_agents, too_old ].each do |comment|
+      body = call_tool("update_board_comment",
+                       { project_id: @project.id, task_id: @task.id, comment_id: comment.id, body: "changed" })
+
+      assert tool_error?(body), "expected comment #{comment.body.inspect} to be refused"
+      assert_match(/Only your own comment/, body.dig("result", "content").map { |c| c["text"] }.join(" "))
+      assert_not_equal "changed", comment.reload.body
+    end
+  end
+
+  test "update_board_comment does not reach a comment on another task" do
+    other_task = create(:board_task, board: @board, board_column: @todo, title: "Second task")
+    comment = create(:task_comment, board_task: other_task, author: @user, body: "elsewhere")
+
+    body = call_tool("update_board_comment",
+                     { project_id: @project.id, task_id: @task.id, comment_id: comment.id, body: "changed" })
+
+    assert tool_error?(body)
+    assert_equal "elsewhere", comment.reload.body
+  end
+
   test "setup_board builds the board a fresh project does not have" do
     fresh = create(:project, company: @company, owner: @user)
     assert_nil fresh.board

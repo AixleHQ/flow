@@ -41,7 +41,7 @@ module ContainerStrategies
       "claude_code" => "claude",
       "cursor_cli" => "agent",
       "codex" => "codex --yolo",
-      "gemini_cli" => "gemini --yolo",
+      "gemini_cli" => "#{Agents::GeminiCliAdapter::LAUNCHER} --yolo",
       "antigravity_cli" => "agy --dangerously-skip-permissions",
       "grok" => "grok --yolo",
       # --v3 skips Kiro 3.0's first-launch engine choice (V3 is the default since 3.0).
@@ -233,7 +233,15 @@ module ContainerStrategies
     end
 
     def build_exposed_ports
-      { "7681/tcp" => {}, "4040/tcp" => {}, "4041/tcp" => {}, "8443/tcp" => {}, "7682/tcp" => {} }
+      ports = { "7681/tcp" => {}, "4040/tcp" => {}, "4041/tcp" => {}, "8443/tcp" => {}, "7682/tcp" => {} }
+      ports["#{Pages::AppTarget::PORT}/tcp"] = {} if page_agent_session?
+      ports
+    end
+
+    # A page agent's live app (docs/design/interactive-pages.md §6.5), reachable only
+    # through the `pages` proxy.
+    def page_agent_session?
+      TerminalSession.find_by(id: input[:session_id])&.page_agent? || false
     end
 
     protected

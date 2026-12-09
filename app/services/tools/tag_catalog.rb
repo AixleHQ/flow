@@ -38,6 +38,10 @@ module Tools
       # Chosen like any other tools: a workflow or a step attaches or removes the set.
       Entry.new(tag: :pull_requests, label: "Pull requests", ui_visible: true),
       Entry.new(tag: :assets, label: "Assets", ui_visible: true),
+      # Pages on the pages domain, their chat and their reviews
+      # (docs/design/interactive-pages.md). page_reply and page_publish are served
+      # by injection, never picked.
+      Entry.new(tag: :pages, label: "Pages", ui_visible: true),
       # Read-only supervision of the OTHER sessions in the project. Its own tag
       # rather than the personal server's :sessions, so a user-audience tool can
       # never be resolved into a picker group.

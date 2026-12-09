@@ -12,7 +12,7 @@ class ColumnTransitionDashboard < Administrate::BaseDashboard
     workflow_run: Field::BelongsTo.with_options(optional: true),
     actor_type: Field::Select.with_options(
       include_blank: false,
-      collection: %w[human agent auto_trigger]
+      collection: %w[human agent auto_trigger gate]
     ),
     created_at: Field::DateTime.with_options(format: "%b %-d, %Y %H:%M")
   }.freeze

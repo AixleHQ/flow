@@ -48,6 +48,15 @@ class TaskDetailResource < BoardTaskResource
     end
   end
 
+  # The pages agents made for this task (docs/design/interactive-pages.md §6.6), shown
+  # next to its assets. A page that is off or taken down is left out.
+  typelize "Array<{ id: number; title: string; latestVersion: number; reviewOpen: boolean }>"
+  attribute :pages do |task|
+    Page.live.where(board_task_id: task.id).order(:created_at).map do |page|
+      { id: page.id, title: page.title, latest_version: page.latest_version, review_open: page.open_review.present? }
+    end
+  end
+
   # The pull requests linked to this task: the ones agents opened through the
   # pull_request_* tools and the ones a trigger reached. A state is left out: the
   # platform does not track one.

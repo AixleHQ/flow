@@ -127,15 +127,15 @@ module Agents
     end
 
     test "session_command uses yolo mode for all sessions" do
-      assert_equal "gemini --yolo", @adapter.session_command(mode: "interactive")
-      assert_equal "gemini --yolo", @adapter.session_command(mode: "non_interactive")
-      assert_equal "gemini --model gemini-2.5-pro --yolo",
+      assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", @adapter.session_command(mode: "interactive")
+      assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", @adapter.session_command(mode: "non_interactive")
+      assert_equal "env -u NO_PROXY -u no_proxy gemini --model gemini-2.5-pro --yolo",
                    @adapter.session_command(mode: "non_interactive", model: "gemini-2.5-pro")
     end
 
     # Gemini CLI has no effort flag: the level is a thinking level in settings.json.
     test "session_command is unchanged by a reasoning effort" do
-      assert_equal "gemini --yolo", @adapter.session_command(mode: "interactive", effort: "low")
+      assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", @adapter.session_command(mode: "interactive", effort: "low")
     end
 
     test "config_files sets the thinking level of the Gemini 3 chat alias" do

@@ -32,12 +32,13 @@ module Sessions
         [ param, kept.map(&:id) ]
       end
 
-      metadata = session.metadata.to_h.slice("aixle_builder")
+      metadata = session.metadata.to_h.slice("aixle_builder", "page_id")
       metadata[METADATA_KEY] = { "notes" => notes } if notes.any?
       {
         mode: "interactive", requested_model: session.requested_model, reasoning_effort: session.reasoning_effort,
         session_config: session.session_config, runner_id: session.runner_id,
-        restored_from_session_id: session.id, metadata: metadata
+        restored_from_session_id: session.id, metadata: metadata,
+        page_inputs: session.session_pages.to_h { |input| [ input.page_id, input.access.to_s ] }
       }.merge(resources).compact
     end
 

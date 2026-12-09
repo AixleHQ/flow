@@ -5,10 +5,12 @@ module Notifications
   module Registry
     KIND_CLASSES = [
       Kinds::NeedsAction::StepAwaitingDecision,
+      Kinds::Reviews::Requested,
       Kinds::NeedsAction::RunPausedOnLogin,
       Kinds::NeedsAction::AgentLoginExpired,
       Kinds::NeedsAction::ConnectionNeedsReconnect,
       Kinds::NeedsAction::JoinRequested,
+      Kinds::Agency::RequestReceived,
       Kinds::Runs::FailedMine,
       Kinds::Runs::FailedTriggered,
       Kinds::Runs::FinishedMine,
@@ -16,12 +18,16 @@ module Notifications
       Kinds::Runs::Cancelled,
       Kinds::Runs::QuotaExceeded,
       Kinds::Runs::HandedOff,
+      Kinds::Reviews::Feedback,
       Kinds::Tasks::Assigned,
       Kinds::Tasks::Commented,
       Kinds::Personal::TeamMembershipChanged,
       Kinds::Personal::SessionSuspended,
       Kinds::Personal::RoleChanged,
-      Kinds::Personal::InvitationAccepted
+      Kinds::Personal::InvitationAccepted,
+      Kinds::Agency::AttachmentChanged,
+      Kinds::Agency::AttachmentEnded,
+      Kinds::Agency::PeopleChanged
     ].freeze
 
     class UnknownKind < ArgumentError; end

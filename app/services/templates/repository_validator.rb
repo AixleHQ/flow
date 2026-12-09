@@ -19,6 +19,7 @@ module Templates
   #   required review of namespaces.yaml (CODEOWNERS) is what approves it.
   class RepositoryValidator
     REGISTRY_KEY = NamespaceRegistry::FILE
+    NEGATED_TOOL = /(?:\b(?:do|does)\s+not|\bdon't|\bnever|\bcannot|\bcan't)\s+(?:have|get|call|use)\s+`?\z|\bwithout\s+`?\z/i
 
     def self.call(...) = new(...).call
 
@@ -102,9 +103,19 @@ module Templates
     # Names of the platform tools in the text, plain or as a {{tool:<key>}} reference.
     def named_tools(texts, platform_names, keys_to_names)
       text = texts.join("\n")
-      plain = platform_names.select { |name| text.match?(/(?<![a-z0-9_])#{Regexp.escape(name)}(?![a-z0-9_])/i) }
+      plain = platform_names.select { |name| named_for_use?(text, name) }
       referenced = text.scan(/\{\{tool:([^}\s]+)\}\}/i).flatten.filter_map { |key| keys_to_names[key.downcase] }
       (plain + referenced).uniq
+    end
+
+    # "You do not have `board_move_task`" tells the agent it lacks the tool; only a mention
+    # without such a denial right before it asks for the tool.
+    def named_for_use?(text, name)
+      pattern = /(?<![a-z0-9_])#{Regexp.escape(name)}(?![a-z0-9_])/i
+      text.enum_for(:scan, pattern).any? do
+        start = Regexp.last_match.begin(0)
+        !text[[ start - 40, 0 ].max...start].match?(NEGATED_TOOL)
+      end
     end
 
     def platform_tool_names

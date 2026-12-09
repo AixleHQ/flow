@@ -18,9 +18,6 @@ module ProjectMove
       list = []
       list << "The project already belongs to #{target.name}." if target.id == source.id
       list << "#{target.name} is #{target.state} and cannot take projects." unless target.active?
-      if live_sessions.any?
-        list << "#{live_sessions.size} session(s) are running in this project. Stop them before moving it."
-      end
       list.concat(runner_blockers)
       list
     end
@@ -48,27 +45,51 @@ module ProjectMove
               .pluck(:user_id, :state).to_h
     end
 
-    def owner_candidates
-      target.ownership_candidates.order(:name)
+    # How many of the project's tasks each person is assigned: { user_id => count }.
+    def assignment_counts
+      @assignment_counts ||= project_tasks.where.not(assignee_id: nil).group(:assignee_id).count
     end
 
-    def live_sessions
-      @live_sessions ||= project.terminal_sessions.live.order(:id).to_a
+    # The project's teams each person is in: { user_id => [team, ...] }.
+    def teams_by_member
+      @teams_by_member ||= ProjectTeamMember.where(project_team_id: ProjectTeam.where(project_id: project.id).select(:id))
+                                            .includes(:project_team).order(:project_team_id)
+                                            .group_by(&:user_id).transform_values { |rows| rows.map(&:project_team) }
+    end
+
+    # The teams that keep no member once `user_ids` are off the project: a trigger
+    # that runs as one, or a task assigned to one, finds nobody to run as.
+    def teams_emptied_by(user_ids)
+      leaving = user_ids.to_set
+      ProjectTeam.where(project_id: project.id).includes(:memberships).order(:name).select do |team|
+        team.memberships.any? && team.memberships.all? { |member| leaving.include?(member.user_id) }
+      end
+    end
+
+    def team_row(team)
+      { "id" => team.id, "name" => team.name, "triggers" => team.trigger_bindings.where(enabled: true).count,
+        "tasks" => team.assigned_tasks.count }
+    end
+
+    def owner_candidates
+      target.ownership_candidates.order(:name)
     end
 
     def runs_to_cancel
       @runs_to_cancel ||= project.workflow_runs.active.includes(:workflow).order(:id).to_a
     end
 
-    # Sessions waiting for a slot, or created and never started, that no run above
-    # accounts for: someone's interactive session still in the queue.
+    # The sessions at work that no run above accounts for: someone's interactive
+    # session, live or still in the queue.
     def sessions_to_cancel
-      @sessions_to_cancel ||= waiting_sessions.where.not(id: StepRun.where(workflow_run_id: runs_to_cancel.map(&:id))
-                                                                     .select(:terminal_session_id)).to_a
+      @sessions_to_cancel ||= sessions_at_work.includes(:user).order(:id)
+                                              .where.not(id: StepRun.where(workflow_run_id: runs_to_cancel.map(&:id))
+                                                                    .select(:terminal_session_id)).to_a
     end
 
-    def waiting_sessions
-      project.terminal_sessions.waiting.order(:id)
+    # Every session that has not ended, a live agent included: the move cancels them all.
+    def sessions_at_work
+      project.terminal_sessions.where(state: TerminalSession::LIVE_STATES + TerminalSession::WAITING_STATES)
     end
 
     def cancellations? = runs_to_cancel.any? || sessions_to_cancel.any?
@@ -89,9 +110,9 @@ module ProjectMove
                                         .includes(:runner, :scope).order(:name).to_a
     end
 
-    # The runs and sessions that name a runner. They are history (a live session
-    # blocks the move, and work that has not started is cancelled), so the move
-    # clears their runner_id rather than refuse.
+    # The runs and sessions that name a runner. They are history (the move cancels
+    # every run and session still at work first), so the move clears their
+    # runner_id rather than refuse.
     def runner_history
       {
         "runs" => project.workflow_runs.where.not(runner_id: nil).count,
@@ -123,6 +144,34 @@ module ProjectMove
     def detached_integrations
       @detached_integrations ||= Integration.where(id: integration_links.flat_map { |_, links| links.pluck(:integration_id) }.uniq)
                                             .order(:name).to_a
+    end
+
+    # The target's company-wide install of the same Slack or Teams workspace, for
+    # each detached chat integration it has one for: { integration_id => install }.
+    # The move points those attachments at it instead of dropping them.
+    def chat_successors
+      @chat_successors ||= detached_integrations.filter_map do |integration|
+        next unless (integration.slack? || integration.teams?) && integration.chat_workspace_id
+
+        successor = Integration.active.company_wide.where(company_id: target.id, provider: integration.provider,
+                                                          chat_workspace_id: integration.chat_workspace_id)
+                               .order(:id).first
+        [ integration.id, successor ] if successor
+      end.to_h
+    end
+
+    # The workflows and steps each detached integration is attached to:
+    # { integration_id => ["Workflow", "Workflow › Step", ...] }.
+    def integration_places
+      @integration_places ||= begin
+        workflow_links, step_links = integration_links.map(&:last)
+        workflows = Workflow.where(id: workflow_ids).pluck(:id, :name).to_h
+        steps = Step.unscoped.where(id: step_links.select(:step_id)).pluck(:id, :workflow_id, :name)
+                    .to_h { |id, workflow_id, name| [ id, "#{workflows[workflow_id]} › #{name}" ] }
+        places = workflow_links.pluck(:integration_id, :workflow_id).map { |id, workflow_id| [ id, workflows[workflow_id] ] } +
+                 step_links.pluck(:integration_id, :step_id).map { |id, step_id| [ id, steps[step_id] ] }
+        places.group_by(&:first).transform_values { |rows| rows.map(&:last).sort }
+      end
     end
 
     # The attachments the move deletes: [[link class, relation], ...].
@@ -171,7 +220,7 @@ module ProjectMove
     # People who will have no agent credential in the target, so cannot run an agent
     # there until they sign in again.
     def people_without_agent_credentials
-      with_credentials = AgentCredential.where(company_id: target.id, user_id: people.map(&:id)).distinct.pluck(:user_id)
+      with_credentials = AgentCredential.usable_in(target.id).where(user_id: people.map(&:id)).distinct.pluck(:user_id)
       people.reject { |user| with_credentials.include?(user.id) }
     end
 
@@ -185,7 +234,7 @@ module ProjectMove
         **cancellation_report,
         "detached_repositories" => detached_repositories.map { |repo| { "id" => repo.id, "full_name" => repo.full_name } },
         "detached_trackers" => detached_trackers.map { |tracker| { "id" => tracker.id, "name" => tracker.name } },
-        "detached_integrations" => detached_integrations.map { |integration| { "id" => integration.id, "name" => integration.name } },
+        "detached_integrations" => detached_integrations.map { |integration| detached_integration_row(integration) },
         "deactivated_integrations" => deactivated_integrations.map do |integration, reason|
           { "id" => integration.id, "name" => integration.name, "provider" => integration.provider.to_s, "reason" => reason }
         end,
@@ -203,7 +252,9 @@ module ProjectMove
     def cancellation_report
       {
         "cancelled_runs" => runs_to_cancel.map { |run| { "id" => run.id, "workflow" => run.workflow&.name, "state" => run.state } },
-        "cancelled_sessions" => sessions_to_cancel.map { |session| { "id" => session.id, "state" => session.state } }
+        "cancelled_sessions" => sessions_to_cancel.map do |session|
+          { "id" => session.id, "state" => session.state, "type" => session.session_type, "user" => session.user&.name }
+        end
       }
     end
 
@@ -222,8 +273,15 @@ module ProjectMove
 
     def runner_label(runner) = runner.deleted? ? "Runner #{runner.name} (deleted)" : "Runner #{runner.name}"
 
-    def assignee_ids
-      BoardTask.joins(:board).where(boards: { project_id: project.id }).where.not(assignee_id: nil).distinct.pluck(:assignee_id)
+    def assignee_ids = assignment_counts.keys
+
+    def project_tasks = BoardTask.joins(:board).where(boards: { project_id: project.id })
+
+    def detached_integration_row(integration)
+      row = { "id" => integration.id, "name" => integration.name, "provider" => integration.provider.to_s,
+              "attached_to" => integration_places.fetch(integration.id, []) }
+      successor = chat_successors[integration.id]
+      successor ? row.merge("switched_to" => { "id" => successor.id, "name" => successor.name }) : row
     end
 
     def deactivation_reason(integration)

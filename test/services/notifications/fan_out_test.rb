@@ -73,6 +73,16 @@ class Notifications::FanOutTest < ActiveSupport::TestCase
     assert_equal [ "step.awaiting_decision" ], inbox(@owner).pluck(:kind)
   end
 
+  test "a muted workspace sends nothing but a step waiting for a decision, in any of its projects" do
+    step_run = create(:step_run, workflow_run: @run, step: create(:step, workflow: @workflow, name: "Review"))
+    NotificationCompanyMute.create!(user: @owner, company: @company)
+
+    publish("run.failed.mine", subject: @run, project: @project)
+    publish("step.awaiting_decision", subject: step_run, project: @project)
+
+    assert_equal [ "step.awaiting_decision" ], inbox(@owner).pluck(:kind)
+  end
+
   test "repeats collapse into the open item until it is read" do
     trigger_run = ->(state) { create(:workflow_run, state, workflow: @workflow, project: @project, user: @owner, source: :trigger) }
 

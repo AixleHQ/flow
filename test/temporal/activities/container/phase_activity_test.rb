@@ -43,7 +43,7 @@ module Activities
 
         assert_equal session.id, candidate[:session_id]
         assert_equal "codex", candidate[:session_agent_type]
-        assert_includes candidate[:credential_candidates], [ decoy.id, decoy.company_id, "claude_code" ]
+        assert_includes candidate[:credential_candidates], [ decoy.id, decoy.company_id, nil, "claude_code" ]
 
         # The whole reason this diagnostic exists is to be secret-safe: ids, company ids and
         # agent types only, never the credential's own token material.

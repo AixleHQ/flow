@@ -24,7 +24,8 @@ module ProjectOwnedReferences
     google_roles: ->(project) { GoogleRole.for_project(project) },
     azure_roles: ->(project) { AzureRole.for_project(project) },
     integrations: ->(project) { TenantScope.owned(Integration, project: project) },
-    trackers: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached }
+    trackers: ->(project) { TenantScope.owned(ProjectTracker, project: project).attached },
+    pages: ->(project) { Page.where(project_id: project.id) }
   }.freeze
 
   # Lists that are access to an external account: an unknown id is refused, never dropped.

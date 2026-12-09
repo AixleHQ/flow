@@ -46,4 +46,14 @@ class TaskDetailResourceTest < ActiveSupport::TestCase
 
     assert_equal [], TaskDetailResource.new(task).to_h["childTasks"]
   end
+
+  test "pages lists the live pages made for the task, with whether a review is open" do
+    task = create(:board_task, board: @board, board_column: @column)
+    page = create(:page, :published, project: @project, board_task: task, title: "Launch plan")
+    create(:page_review, page: page)
+    create(:page, :off, project: @project, board_task: task)
+
+    assert_equal [ { "id" => page.id, "title" => "Launch plan", "latestVersion" => 1, "reviewOpen" => true } ],
+                 TaskDetailResource.new(task).to_h["pages"]
+  end
 end

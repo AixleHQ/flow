@@ -29,6 +29,8 @@ import jira from './jira.md?raw';
 import linear from './linear.md?raw';
 import mcp from './mcp.md?raw';
 import notifications from './notifications.md?raw';
+import pagesGuide from './pages.md?raw';
+import partnerAgencies from './partner-agencies.md?raw';
 import peopleAndAccess from './people-and-access.md?raw';
 import personas from './personas.md?raw';
 import plansAndLimits from './plans-and-limits.md?raw';
@@ -366,6 +368,18 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     section: 'User guide',
     content: trackers,
     toc: extractToc(trackers),
+  },
+  pages: {
+    title: 'Pages and reviews',
+    section: 'User guide',
+    content: pagesGuide,
+    toc: extractToc(pagesGuide),
+  },
+  'partner-agencies': {
+    title: 'Partner agencies',
+    section: 'User guide',
+    content: partnerAgencies,
+    toc: extractToc(partnerAgencies),
   },
   slack: {
     title: 'Slack',

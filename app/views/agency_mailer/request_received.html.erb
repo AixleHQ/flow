@@ -1,0 +1,8 @@
+<%= render "agency_mailer/card",
+      preheader: "#{@agency.name} asks to work in #{@company.name}.",
+      heading: "#{@agency.name} asks to work in #{@company.name}",
+      body: safe_join([ strong(@agency.name), " asks to become the partner of ", strong(@company.name),
+                        ". If you accept, the people the agency chooses will work in the workspace with the role it gives them, ",
+                        "running agents on the agency's own model accounts. You will see them in Members and on Settings → Partner. ",
+                        "The request expires in #{@days} days." ]),
+      url: @url, cta: "Review the request" %>

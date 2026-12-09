@@ -78,7 +78,7 @@ module Templates
         target: plan.target_kind, project_id: plan.project&.id, project_name: plan.project&.name || plan.project_name,
         company_id: plan.company.id, digest: plan.digest, resolved: plan.resolved?,
         items: plan.items.map(&:to_h), conflicts: plan.conflicts.map(&:to_h),
-        board_action: plan.board_action, warnings: plan.warnings,
+        board_action: plan.board_action, pages: plan.pages, warnings: plan.warnings,
         checklist: plan.checklist.map { |item| item.slice(:kind, :ref, :detail) }
       }
     end
@@ -105,6 +105,7 @@ module Templates
       when "probe" then "Could not reach #{detail['name']}"
       when "trigger" then "Activate the #{detail['kind']} trigger of #{detail['workflow_name'] || detail['workflow']}"
       when "board" then "Board changes were skipped"
+      when "pages" then "Turn on interactive pages for this project"
       else item.ref
       end
     end

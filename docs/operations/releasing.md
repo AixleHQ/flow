@@ -26,7 +26,7 @@ straight from `develop`, without a changelog PR.
 Pushing `vX.Y.Z` runs two workflows:
 
 - **`images.yml`** publishes every image — `flow-web`, `flow-otlp-ingest`,
-  `flow-runner-relay`, `flow-agent-base-core` and one `flow-<image>` per entry in
+  `flow-runner-relay`, `flow-pages`, `flow-agent-base-core` and one `flow-<image>` per entry in
   `config/agent_runtimes.json` — to `ghcr.io/aixlehq` as `X.Y.Z`, plus `X.Y`, `X` and
   `latest` for a stable release. Each is one image for `linux/amd64` and `linux/arm64`
   (an agent runtime whose `platforms` in the registry is amd64 only excepted). The web
@@ -57,7 +57,11 @@ Pushing `vX.Y.Z` runs two workflows:
 
    The tag has to be pushed by a person: a tag created with a workflow's `GITHUB_TOKEN`
    starts no other workflow, so nothing would be published.
-4. **Check both runs** (`Build Images`, `Release`) and the GitHub Release.
+4. **Check both runs** (`Build Images`, `Release`) and the GitHub Release. A release
+   that publishes an image for the first time (as the first with `flow-pages`) creates
+   its GHCR package, which may start private: check that it is public like the others
+   (`gh api orgs/AixleHQ/packages/container/flow-pages --jq .visibility`) and make it
+   public in the package's settings if not.
 
 `bin/changelog notes X.Y.Z` prints a section exactly as the release will show it.
 

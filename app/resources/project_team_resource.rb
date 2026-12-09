@@ -22,7 +22,7 @@ class ProjectTeamResource < ApplicationResource
     memberships = team.memberships.to_a
     user_ids = memberships.map(&:user_id)
     orders = CompanyMembership.where(company_id: team.project.company_id, user_id: user_ids).pluck(:user_id, :runtime_order).to_h
-    credentials = AgentCredential.where(company_id: team.project.company_id, user_id: user_ids).group_by(&:user_id)
+    credentials = AgentCredential.usable_in(team.project.company_id).where(user_id: user_ids).group_by(&:user_id)
                                  .to_h { |user_id, list| [ user_id, Agents::RuntimeOrder.sort(list, orders.fetch(user_id, [])) ] }
     memberships.map do |membership|
       user = membership.user

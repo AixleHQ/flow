@@ -80,6 +80,7 @@ module InternalTools
       offset = requested_offset
       page_tasks = page(scope, limit, offset).to_a
       @waiting_runs = WorkflowRun.waiting_for_slot_ids(page_tasks.flat_map { |t| t.workflow_runs.map(&:id) })
+      @column_names = BoardTaskResource.route_column_names(page_tasks)
       rows = page_tasks.map { |task| row(task) }
 
       success({ tasks: rows, total: total, limit: limit, offset: offset,
@@ -116,7 +117,8 @@ module InternalTools
     # tokens. Dropped after serialization rather than left out of the SELECT
     # because the resource reads the attribute.
     def row(task)
-      BoardTaskResource.new(task, params: { snake_keys: true, waiting_runs: waiting_runs }).to_h.except("description")
+      BoardTaskResource.new(task, params: { snake_keys: true, waiting_runs: waiting_runs, column_names: @column_names })
+                       .to_h.except("description")
     end
 
     def waiting_runs

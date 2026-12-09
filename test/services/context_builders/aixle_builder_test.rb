@@ -33,10 +33,11 @@ class ContextBuilders::AixleBuilderTest < ActiveSupport::TestCase
     assert_empty tool_like - served
   end
 
+  # Codex reads at most 32 KiB of AGENTS.md; this leaves room under that cap.
   test "the builder's whole context stays well inside a runtime's instruction-file limit" do
     rendered = SessionContextConstructor.build(@session)
 
-    assert_operator rendered.bytesize, :<, 28_000
+    assert_operator rendered.bytesize, :<, 30_000
     assert_not_includes rendered, "<output-rules"
   end
 end

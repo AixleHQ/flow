@@ -60,7 +60,7 @@ Versions are not repeated here: they live in `.ruby-version`, `Gemfile.lock`,
 
 **Orchestration:** Temporal workflows. `ContainerWorkflow` manages full container lifecycle with signal support for interactive sessions.
 
-**Agent adapters:** Per-runtime credential/config handling in `app/services/agents/`, one per runtime: `ClaudeCodeAdapter`, `CursorCliAdapter`, `CodexAdapter`, `GeminiCliAdapter`, `AntigravityCliAdapter`, `GrokAdapter`, `KiroCliAdapter`, `CopilotCliAdapter`. Each defines auth paths, config generation, and where usage comes from (OTLP telemetry, the MITM proxy log, or the CLI's own output).
+**Agent adapters:** Per-runtime credential/config handling in `app/services/agents/`, one per runtime: `ClaudeCodeAdapter`, `CursorCliAdapter`, `CodexAdapter`, `GeminiCliAdapter`, `AntigravityCliAdapter`, `GrokAdapter`, `KiroCliAdapter`, `CopilotCliAdapter`. Each defines auth paths, config generation, and where usage comes from (OTLP telemetry, the MITM proxy log, the vendor's usage API, or the CLI's own output).
 
 ---
 

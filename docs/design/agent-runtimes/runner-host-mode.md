@@ -153,7 +153,7 @@ PR #1006 writes `aixle-aws-creds`, `aixle-google-token` and `aixle-azure-token` 
 
 **Toolcache kits: moved out.** They were designed for revision 3's `native` mode. In `host` mode the template is the toolchain. `toolcache.ensure` stays removed (`DESIGN.md` §6.4).
 
-**P2 (usage parity for a CLI on the host): included, a check of row 20b,** and its result gates 20e. The path under test: `mitmdump` in the support container writing `/var/log/mitm/http.log` (`Agents::BaseAdapter::MITM_LOG_PATH`), `http2-logger.js` loaded in the host CLI through `NODE_OPTIONS`, and the redaction. Pass: for each runtime with credentials on staging, one model call produces the same fields in the MITM log as in container mode, and `cursor_cli` and `grok` report tokens. Runtimes without staging credentials are listed in §11 as unverified.
+**P2 (usage parity for a CLI on the host): included, a check of row 20b,** and its result gates 20e. The path under test: `mitmdump` in the support container writing `/var/log/mitm/http.log` (`Agents::BaseAdapter::MITM_LOG_PATH`), `http2-logger.js` loaded in the host CLI through `NODE_OPTIONS`, and the redaction. Pass: for each runtime with credentials on staging, one model call produces the same fields in the MITM log as in container mode, and `grok` reports tokens. `cursor_cli` reads no MITM log: the cleanup lists the chats in the agent's home (`Agents::CursorCliAdapter#conversation_ids_command`) and Cursor's usage API prices them, so on the host that listing must run where the CLI keeps `.cursor/chats`, not in the support container. Runtimes without staging credentials are listed in §11 as unverified.
 
 ## 4. Fitting host mode to what was built after the old text
 

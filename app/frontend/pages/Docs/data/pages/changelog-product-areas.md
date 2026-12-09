@@ -50,6 +50,8 @@ they name a flow users would recognize.
 | **Triggers & gates** | When a workflow starts (task enters column, manual run, schedule, Slack or Teams message, Slack button click, email to a trigger's address, incoming webhook, task tracker event, pull request review or comment) and what can pause a run: a gate waiting on CI (waiting / passed / failed / stale) or a step waiting on a person |
 | **Sessions & Runs** | One list for both: workflow runs (step timeline, parallel waves, approve / retry / skip, cost) and the agent sessions inside them (status, live terminal, log, tokens, artifacts, cost) |
 | **Assets** | Files the team uploads and files agents produce; versioning and review |
+| **Pages** | Pages agents publish on the pages domain: the page's screen, its password, versions, the chat answered by a page agent, live apps |
+| **Reviews** | Pages open for feedback: notes on places of a page, verdicts, the review gate on a task |
 
 ### Project — Resources
 
@@ -71,7 +73,7 @@ they name a flow users would recognize.
 | **Members** | Who is on the project and with what access (roles: Admin, Employee, Viewer) |
 | **Teams** | Named groups of project members a card can be assigned to and a trigger can run as; each run goes to one member, picked by the team's strategy |
 | **Analytics** | Spend, sessions, tokens, success — by project, agent, and source |
-| **Settings** | Project name, language, archive, delete |
+| **Settings** | Project name, language, workers, archive, delete |
 
 ### Build with AI
 
@@ -90,6 +92,12 @@ they name a flow users would recognize.
 | **Company assets** | Workspace-level files (admins) |
 | **Company members** | Who belongs to the company |
 | **Company settings** | Company name, branding and workers; sign-in access, SSO connections, domain verification and directory sync; billing (admins) |
+
+### Partners
+
+| Area | What it covers |
+| --- | --- |
+| **Partner agencies** | Partners who bring workspaces and work inside them, where we host: the agency console at `/agency/<slug>` (the dashboard of the agency's clients, its clients with proposals and requests, its staff and the clients and role each person has, the person's agency agent logins, the agency's own templates), **Settings → Partner** in a client workspace, and **Needs attention** across every workspace a person is in |
 
 ### Platform admin
 
@@ -150,6 +158,8 @@ Every area above is documented in one chapter of the
 | Triggers & gates | 7. Triggers & gates |
 | Sessions & Runs | 8. Sessions & Runs |
 | Assets | 9. Assets |
+| Pages, Reviews | 22. Pages & reviews |
+| Partner agencies | 23. Partner agencies |
 | Agents | 10. Agents |
 | Wrappers | 11. Wrappers |
 | Skills | 12. Skills |

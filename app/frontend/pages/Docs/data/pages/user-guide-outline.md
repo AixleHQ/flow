@@ -131,14 +131,17 @@ Two halves of the same question: what starts a run, and what holds one up.
   bound column, someone runs it by hand, a schedule fires, a Slack message
   matches, an email reaches the trigger's address, or an external system posts
   to an incoming webhook. **Gates** are
-  checks a card waits on — typically CI — before work moves on.
+  checks a card waits on — CI, or a review of a page — before work moves on;
+  a gate can name the column the card goes to when it passes or fails.
 - **When to use it.** Triggers: whenever a process should start without anyone
-  remembering to press a button. Gates: whenever "the tests must be green"
-  belongs in the process rather than in someone's head.
+  remembering to press a button. Gates: whenever "the tests must be green" or
+  "someone must approve the spec" belongs in the process rather than in
+  someone's head.
 - **What you do.** Add a trigger to a workflow and pick its kind; for a column
   trigger, choose Auto or Manual. Watch a gate on the card: it reads
-  **waiting** while CI runs, then **passed**, **failed**, or **stale** when CI
-  never reported at all.
+  **CI pending** while CI runs, then **CI passed**, **CI failed**, or
+  **CI stale** when CI never reported at all; a card waiting on a review reads
+  **Review**.
 - *Afterwards:* work starts on its own, and a card that is blocked says what it
   is blocked on instead of silently sitting still.
 
@@ -330,6 +333,46 @@ What reaches you without opening a project.
 
 ---
 
+## 22. Pages & reviews
+
+- **What it is.** Pages agents publish for people to look at and use: a report,
+  a plan, a small app. Each page lives at its own address behind a password, and
+  can have a chat that a page agent answers.
+- **When to use it.** Share what an agent made with the team or with someone
+  outside it; collect feedback on it; let visitors ask the page's agent to change it.
+  Typical pages: a spec or plan to approve before work moves on, mockups with
+  options side by side, a tech design with diagrams, a Q&A page with no canvas, a
+  dashboard a schedule refreshes, a live preview in the **App** tab.
+- **What you do.** Open a page from the project's **Pages** section or from its
+  task; share its link and password; turn its chat on, with a step whose setup
+  the page agent takes or with none (the agent then works from the brief);
+  review a page from **Reviews** by marking places on it and giving a verdict.
+- *Afterwards:* the page keeps every version; a review's feedback goes to the
+  session that asked, and a member's verdict moves a waiting task to the column
+  the step named, or runs its column's workflow again.
+
+## 23. Partner agencies
+
+- **What it is.** A partner agency brings workspaces to Flow and its people work
+  inside them. Its people open the **agency console**: a dashboard of its
+  clients, the clients themselves, proposals and requests, the staff and which
+  clients each person works in with which role, their agency agent logins and
+  the agency's own templates. Where we host only.
+- **When to use it.** An agency sets up and runs Flow for many clients without
+  an invitation, an onboarding and an agent login per client. A client's admins
+  see who works in their workspace on **Settings → Partner**.
+- **What you do.** As an agency admin: propose a new workspace or ask an
+  existing one to accept the agency; invite people and give them clients; publish
+  a template from a project and install it in clients. As a client's admin:
+  accept or decline a request; read who of the agency works here and what still
+  runs as them. As anyone in many workspaces: follow **Needs attention**, mute a
+  workspace in the Inbox, turn on the daily digest.
+- *Afterwards:* the agency's people are in every client they were given, signed
+  in once, running on the agency's agent logins; when a person leaves the agency
+  or a client is released, their access ends with it.
+
+---
+
 ## End-to-end stories
 
 Two closing chapters that retell the loop as narratives. Each one names every
@@ -345,7 +388,7 @@ write tests, a final step waits for a human. The lead watches the run in
 **Sessions & Runs** — the implementing step's terminal live on the page — reads
 the diff summary the agent posted to the card, approves the waiting step, and a
 pull request appears in the linked repo. The card's CI gate goes from
-**waiting** to **passed**. The cost of the whole run is on the card and in
+**CI pending** to **CI passed**. The cost of the whole run is on the card and in
 Analytics.
 
 ### Story 2 — build a workflow from one prompt
@@ -371,7 +414,7 @@ from each other. Verified against the product as of 2026-08.
 | AI Builder | Sidebar card **AI Builder** with button **Build with AI**; the feature's own pages are titled **Aixle Builder** |
 | Board templates | Offered on an empty board (not at project creation); UI says "template" (**Use this template**), preset names **Simple Kanban**, **Dev Team**, **Full SDLC** |
 | Workflow start | Trigger labels on screen: **Task enters column** (Auto or Manual mode), **On schedule**, **Slack message**, **Incoming webhook** — plus running by hand from the workflow or task |
-| Gates | On a card, a gate chip reads **waiting**, **passed**, **failed**, or **stale** (CI never reported) |
+| Gates | On a card, a CI gate chip reads **CI pending**, **CI passed**, **CI failed**, or **CI stale** (CI never reported); a task waiting on a page review shows **Review** |
 | Step failure options | **On Failure**: Fail / Retry / Skip; **Skip Policy**: Never / If outputs exist / Manual |
 | Human approval | A waiting step shows **Approve & continue** |
 | Live terminal | A running step embeds the agent's terminal; before the container is ready it reads **Session starting…**, then **Connecting to terminal…**; while the session ends it reads **Session finishing…** |

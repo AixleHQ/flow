@@ -13,13 +13,16 @@ class BoardTaskResource < ApplicationResource
               "metadata: Record<string, unknown> & { repoFullName?: string; prNumber?: number; runId?: number }; " \
               "source: Record<string, unknown>; ageSeconds: number; expiresAt: string | null; " \
               "expired: boolean; diagnosticReason: string | null; createdAt: string; " \
-              "resolvedAt: string | null }>"
+              "resolvedAt: string | null; onPass: string | null; onFail: string | null }>"
 
   # One gate as the board and the agent tools see it. `age_seconds`/`expires_at`
   # make a wait legible (how long, and how much longer), `source` names the
   # repository and run/check the gate is bound to, and `diagnostic_reason` says why
   # a stale gate gave up.
-  def self.gate_payload(gate, now: Time.current)
+  #
+  # `column_names` (board column id => name, from `route_column_names`) names the
+  # gate's route without a query per gate.
+  def self.gate_payload(gate, now: Time.current, column_names: nil)
     {
       id: gate.id,
       gate_type: gate.gate_type.to_s,
@@ -33,8 +36,23 @@ class BoardTaskResource < ApplicationResource
       expired: gate.expired?(now),
       diagnostic_reason: gate.diagnostic_reason,
       created_at: gate.created_at.iso8601,
-      resolved_at: gate.resolved_at&.iso8601
+      resolved_at: gate.resolved_at&.iso8601,
+      on_pass: route_name(gate, :on_pass_column, column_names),
+      on_fail: route_name(gate, :on_fail_column, column_names)
     }
+  end
+
+  def self.route_name(gate, association, column_names)
+    id = gate.public_send(:"#{association}_id")
+    return nil unless id
+
+    column_names ? column_names[id] : gate.public_send(association)&.name
+  end
+
+  # Expects the tasks' gates loaded. Costs no query while no gate is routed.
+  def self.route_column_names(tasks)
+    ids = tasks.flat_map(&:gates).flat_map { |gate| [ gate.on_pass_column_id, gate.on_fail_column_id ] }.compact.uniq
+    ids.empty? ? {} : BoardColumn.where(id: ids).pluck(:id, :name).to_h
   end
 
   # How many of a task's runs a card shows, newest first.
@@ -110,7 +128,7 @@ class BoardTaskResource < ApplicationResource
       task.pending_gates
     end
 
-    gates.map { |gate| BoardTaskResource.gate_payload(gate) }
+    gates.map { |gate| BoardTaskResource.gate_payload(gate, column_names: params[:column_names]) }
   end
 
   # The task's CI story, newest first: what is still pending, what passed, what
@@ -124,6 +142,6 @@ class BoardTaskResource < ApplicationResource
         .sort_by(&:created_at)
         .reverse
         .first(CI_GATE_LIMIT)
-        .map { |gate| BoardTaskResource.gate_payload(gate) }
+        .map { |gate| BoardTaskResource.gate_payload(gate, column_names: params[:column_names]) }
   end
 end

@@ -19,6 +19,22 @@ module Tools
       # its workflow/step named, not just the (empty) session association.
       config_items_attached: lambda { |ctx|
         ctx.session.present? && SessionConfigResolver.new(ctx.session).resolve_config_item_ids.any?
+      },
+      # page_reply — how a page's agent answers (docs/design/interactive-pages.md §6.5).
+      page_agent: ->(ctx) { ctx.session&.page_agent? || false },
+      # review_complete — an interactive session that may open a review closes it on its
+      # person's word; nothing else closes it (§6.9). An automatic session never gets it.
+      review_opener: lambda { |ctx|
+        ctx.session&.mode.to_s == "interactive" && ctx.candidate_tools.any? { |tool| tool.name == "request_review" }
+      },
+      # page_publish — a session with a page to edit, or one that may make one: a tool
+      # list is read once at start, so page_create cannot bring page_publish later.
+      page_editor: lambda { |ctx|
+        session = ctx.session
+        next false unless session&.persisted?
+
+        session.page_agent? || session.session_pages.exists?(access: "edit") ||
+          ctx.candidate_tools.any? { |tool| tool.name == "page_create" }
       }
     }.freeze
 

@@ -34,7 +34,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   # Where we host, anyone who may change the project's settings sets the order
   # its own sessions get its workers in.
   def project_params
-    permitted = %i[name description preferred_artifacts_language state]
+    permitted = %i[name description preferred_artifacts_language state interactive_pages_enabled]
     permitted << :queue_order if Deployment.saas?
     params.require(:project).permit(*permitted)
   end
@@ -115,7 +115,9 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       updated_at: project.updated_at.iso8601,
       owner_name: project.owner.name,
       owner_email: project.owner.email,
-      can_delete: project.admin?(current_user) || current_project_membership&.admin? || false
+      can_delete: project.admin?(current_user) || current_project_membership&.admin? || false,
+      interactive_pages_enabled: project.interactive_pages_enabled,
+      interactive_pages_available: Pages::Urls.enabled?
     }
   end
 end

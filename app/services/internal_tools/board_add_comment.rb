@@ -2,6 +2,8 @@
 
 module InternalTools
   class BoardAddComment < Base
+    include Concerns::PageTaskAccess
+
     tool do
       display_name "Board Add Comment"
       description "Add an agent comment to a task on the current board. Markdown is supported in the body field (bold, italic, code blocks, lists, links, tables, etc.)."
@@ -34,12 +36,19 @@ module InternalTools
     end
 
     def execute
-      require_workflow_context!
-      board = BoardContextResolver.resolve(session)
-      return error("No board available in current context") unless board
+      if session&.page_agent?
+        task, refusal = page_agent_task
+        return error(refusal) unless task
 
-      task = find_task(board.board_tasks)
-      return error(task_not_found) unless task
+        board = task.board
+      else
+        require_workflow_context!
+        board = BoardContextResolver.resolve(session)
+        return error("No board available in current context") unless board
+
+        task = find_task(board.board_tasks)
+        return error(task_not_found) unless task
+      end
 
       author = session_user
       return error("Cannot determine comment author") unless author

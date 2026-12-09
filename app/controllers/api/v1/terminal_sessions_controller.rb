@@ -32,7 +32,8 @@ module Api
           session_type: session_params[:session_type],
           agent_type: session_params[:agent_type],
           configured_agent: agent,
-          params: session_params.except(:project_id, :session_type, :agent_type, :configured_agent_id)
+          params: session_params.except(:project_id, :session_type, :agent_type, :configured_agent_id, :page_ids, :edit_page_ids)
+                                .merge(page_inputs: requested_page_inputs)
         )
 
         # `create_and_start` returns the unsaved record when validation rejects it —
@@ -198,8 +199,16 @@ module Api
           :initial_prompt, :requested_model, :reasoning_effort, :auth_kind, :runner_id,
           tool_ids: [], skill_ids: [], mcp_server_ids: [],
           input_asset_ids: [], repository_ids: [], config_item_ids: [], integration_ids: [], tracker_ids: [],
+          page_ids: [], edit_page_ids: [],
           session_config: [ :bmad_enabled, { bmad_modules: [] } ]
         )
+      end
+
+      # Edit wins where a page is picked for both (docs/design/interactive-pages.md §6.5).
+      def requested_page_inputs
+        inputs = Array(session_params[:page_ids]).to_h { |id| [ id.to_i.to_s, "read" ] }
+        Array(session_params[:edit_page_ids]).each { |id| inputs[id.to_i.to_s] = "edit" }
+        inputs
       end
 
       def find_session(id)

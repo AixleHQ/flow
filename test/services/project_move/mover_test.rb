@@ -118,6 +118,32 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_equal [ @s.parent_task.number ], report["cleared_assignments"].pluck("number")
   end
 
+  test "dropping everyone in a team reports the team as left with no one" do
+    crew = create(:project_team, project: @s.project, name: "Release crew")
+    create(:project_team_member, project_team: crew, user: @s.outsider)
+    @s.schedule_binding.update!(run_as_team: crew)
+
+    report = move(member_policy: "drop")
+
+    assert_equal [ { "id" => crew.id, "name" => "Release crew", "triggers" => 1, "tasks" => 0 } ], report["emptied_teams"]
+    assert_equal [ @s.outsider ], crew.reload.members, "the team keeps them, so adding them back restores it"
+  end
+
+  test "a Slack the target connected for the same workspace takes over the links; another is detached" do
+    shared = slack_install(@s.source, "T0SHARED")
+    other = slack_install(@s.source, "T0OTHER")
+    successor = slack_install(@s.target, "T0SHARED")
+    @s.workflow.merge_config!("base_integration_ids" => [ shared.id ])
+    @s.step.update!(integration_ids: [ shared.id, other.id ])
+
+    report = move(member_policy: "add")
+
+    assert_equal [ successor.id ], WorkflowResourceLink.where(workflow: @s.workflow).where.not(integration_id: nil).pluck(:integration_id)
+    assert_equal [ successor.id ], StepResourceLink.where(step: @s.step).where.not(integration_id: nil).pluck(:integration_id)
+    assert_equal({ shared.id => successor.id, other.id => nil },
+                 report["detached_integrations"].to_h { |row| [ row["id"], row.dig("switched_to", "id") ] })
+  end
+
   test "a new owner takes over and the previous one stays on as a collaborator" do
     move(member_policy: "add", owner: @s.target_admin)
 
@@ -133,12 +159,29 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
     assert_unmoved
   end
 
-  test "refuses while an agent is live in the project" do
-    create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "ready")
+  test "cancels the live agents, a run's and someone's own, then moves the project" do
+    interactive = create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "ready")
+    run = create(:workflow_run, :running, workflow: @s.workflow, project: @s.project, user: @s.owner)
+    step_session = create(:terminal_session, project: @s.project, user: @s.owner, state: "running")
+    create(:step_run, :running, workflow_run: run, step: @s.step, terminal_session: step_session)
 
-    error = assert_raises(ProjectMove::Refused) { move(member_policy: "add") }
+    report = move(member_policy: "add")
 
-    assert_match(/1 session\(s\) are running/, error.message)
+    assert_equal @s.target, @s.project.reload.company
+    assert_equal [ "cancelled", "cancelled", "cancelled" ],
+                 [ interactive.reload.state, step_session.reload.state, run.reload.state ]
+    assert_equal "The project moved to Contoso.", interactive.error_message
+    assert_equal [ @s.pending_run.id, run.id ], report["cancelled_runs"].pluck("id")
+    assert_equal [ interactive.id ], report["cancelled_sessions"].pluck("id")
+  end
+
+  test "leaves the live agents alone when the cancellations are not confirmed" do
+    live = create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "running")
+
+    error = assert_raises(ProjectMove::Refused) { move(member_policy: "add", confirm_cancellations: false) }
+
+    assert_match(/cancels 1 run\(s\) and 1 session\(s\)/, error.message)
+    assert_equal "running", live.reload.state
     assert_unmoved
   end
 
@@ -298,6 +341,11 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
   end
 
   private
+
+  def slack_install(company, team_id)
+    create(:integration, provider: :slack, status: :active, company: company, name: "#{company.name} #{team_id}",
+                         settings: { "team_id" => team_id, "team_name" => team_id })
+  end
 
   def move(member_policy:, owner: @s.owner, confirm_cancellations: true)
     ProjectMove::Mover.new(project: @s.project, target: @s.target, owner: owner, member_policy: member_policy,

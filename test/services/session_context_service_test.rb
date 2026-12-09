@@ -567,6 +567,29 @@ class SessionContextServiceTest < ActiveSupport::TestCase
     assert_equal "ok", context_service(session, "abc123", runtime: runtime_mock).inject_skills["anthropics/skills@pdf"]
   end
 
+  # A template installs a hand-written skill with its scripts; the session gets the
+  # scripts too, and the skill's current text, not the SKILL.md stored at install.
+  test "inject_skills writes a manual skill's stored files with its current text" do
+    skill = create(:skill, scope: @project, origin: :manual, name: "prd-pages", source: nil, package: nil,
+                           content: "---\nname: prd-pages\n---\n\nedited\n",
+                           files: { "SKILL.md" => "---\nname: prd-pages\n---\n\noriginal\n",
+                                    "scripts/render_docs.py" => "print(1)" })
+    session = create(:terminal_session, user: @user, project: @project, agent_type: "claude_code")
+    session.skills << skill
+
+    runtime_mock = mock("runtime")
+    runtime_mock.expects(:write_file)
+                .with("abc123", "/home/claude/.claude/skills/prd-pages/SKILL.md", skill.content, uid: 1001, gid: 1001)
+                .returns(true)
+    runtime_mock.expects(:write_file)
+                .with("abc123", "/home/claude/.claude/skills/prd-pages/scripts/render_docs.py", "print(1)",
+                      uid: 1001, gid: 1001)
+                .returns(true)
+    runtime_mock.expects(:exec).never
+
+    assert_equal "ok", context_service(session, "abc123", runtime: runtime_mock).inject_skills["prd-pages"]
+  end
+
   test "inject_skills reports a failed manual write instead of raising" do
     skill = create(:skill, scope: @project, origin: :manual, name: "house-style",
                    source: nil, package: nil, content: "---\nname: house-style\n---\n\nbody\n")
@@ -729,13 +752,13 @@ class SessionContextServiceTest < ActiveSupport::TestCase
 
   test "Gemini adapter session_command returns gemini --yolo for interactive mode" do
     adapter = Agents::GeminiCliAdapter.new
-    assert_equal "gemini --yolo", adapter.session_command(mode: "interactive")
+    assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", adapter.session_command(mode: "interactive")
   end
 
   test "Gemini adapter session_command returns yolo command for non_interactive mode" do
     adapter = Agents::GeminiCliAdapter.new
     result = adapter.session_command(mode: "non_interactive")
-    assert_equal "gemini --yolo", result
+    assert_equal "env -u NO_PROXY -u no_proxy gemini --yolo", result
   end
 
   test "Grok adapter session_command returns grok --yolo --minimal for both modes" do
