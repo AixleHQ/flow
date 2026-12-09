@@ -80,9 +80,11 @@
   }
 
   /* A min-size squares a switch's pill-shaped track into a circle, so an invisible ring around
-     the track takes the touch instead. */
+     the track takes the touch instead. The track clips its children for the on/off labels, which
+     no switch here uses; left clipped, it would clip the ring too. */
   .mantine-Switch-track {
     position: relative;
+    overflow: visible;
   }
 
   .mantine-Switch-track::after {

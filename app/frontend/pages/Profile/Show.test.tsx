@@ -847,7 +847,7 @@ describe('Profile/Show', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
 
     // Modal launches `claude` directly — the login method is chosen inside Claude's own TUI.
-    expect(await screen.findByText('Authenticate Claude Code')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in to Claude Code')).toBeInTheDocument();
     expect(screen.getByText('Starting authentication session...')).toBeInTheDocument();
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith('/api/v1/terminal_sessions', expect.objectContaining({ method: 'POST' })),
@@ -863,7 +863,7 @@ describe('Profile/Show', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect OpenAI Codex' }));
 
-    expect(await screen.findByText('Authenticate OpenAI Codex')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in to OpenAI Codex')).toBeInTheDocument();
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(
         '/api/v1/terminal_sessions',
@@ -884,7 +884,7 @@ describe('Profile/Show', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Connect Antigravity CLI' }));
 
-    expect(await screen.findByText('Authenticate Antigravity CLI')).toBeInTheDocument();
+    expect(await screen.findByText('Sign in to Antigravity CLI')).toBeInTheDocument();
     await waitFor(() =>
       expect(fetchSpy).toHaveBeenCalledWith(
         '/api/v1/terminal_sessions',

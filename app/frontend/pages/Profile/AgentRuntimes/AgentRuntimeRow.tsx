@@ -83,7 +83,8 @@ export function AgentRuntimeRow({
   ]
     .filter(Boolean)
     .join(' ');
-  const rankClass = [classes.rank, isFirst && classes.rankFirst, skipped && classes.rankSkipped]
+  const runsFirst = isFirst && !solo && !skipped;
+  const rankClass = [classes.rank, runsFirst && classes.rankFirst, skipped && classes.rankSkipped]
     .filter(Boolean)
     .join(' ');
 
@@ -122,7 +123,7 @@ export function AgentRuntimeRow({
       <div className={classes.info}>
         <div className={classes.name}>{agent.name}</div>
         <div className={`${classes.meta} ${skipped ? classes.metaSkipped : ''}`}>
-          {isFirst && !solo && (
+          {runsFirst && (
             <>
               <span className={classes.firstTag}>
                 <IconPlayerPlay size={11} aria-hidden />

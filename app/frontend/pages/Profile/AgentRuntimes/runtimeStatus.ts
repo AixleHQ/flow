@@ -6,9 +6,11 @@ import { AGENT_RUNTIMES, isAgentType } from 'shared/ui/agentRuntimes';
 export type RuntimeStatus = 'connected' | 'expiring' | 'signin' | 'limit';
 
 export function runtimeStatus(credential: AgentCredential): RuntimeStatus {
-  if (credential.connectionStatus === 'error' || credential.connectionStatus === 'expired') return 'signin';
-  // The server reports a login under a quota hold as not launchable too, so the hold is read first.
+  // `launchable` is the server's own test (AgentCredential#launchable?, which RuntimeOrder.pick runs):
+  // an `expired` base token that a refresh token can still renew is launchable, and steps run on it.
+  // A login under a quota hold is reported as not launchable too, so the hold is read first.
   // `reauthRequired` is no signal here: it is true for every runtime the server cannot renew by itself.
+  if (credential.connectionStatus === 'error') return 'signin';
   if (credential.quotaExhaustedUntil) return 'limit';
   if (credential.launchable === false) return 'signin';
   if (credential.connectionStatus === 'expiring') return 'expiring';
