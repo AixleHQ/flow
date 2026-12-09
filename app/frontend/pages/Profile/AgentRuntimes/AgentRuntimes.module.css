@@ -499,10 +499,26 @@
 
     .row .disconnect,
     .row .detailsButton {
+      position: relative;
       width: var(--icon-size);
       min-width: var(--icon-size);
       height: var(--icon-size);
       min-height: var(--icon-size);
+    }
+
+    .row .disconnect svg,
+    .row .detailsButton svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* The finger target grows past the 32px box without moving the layout: 44px tall, and 40px wide
+       so that the two neighbours' targets meet in the 8px gap between them rather than overlap. */
+    .row .disconnect::after,
+    .row .detailsButton::after {
+      position: absolute;
+      inset: -6px -4px;
+      content: '';
     }
   }
 }
