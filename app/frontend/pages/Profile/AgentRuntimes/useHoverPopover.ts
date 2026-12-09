@@ -2,6 +2,8 @@ import { type PointerEvent, useEffect, useRef, useState } from 'react';
 
 const OPEN_DELAY_MS = 120;
 const CLOSE_DELAY_MS = 200;
+// Closing returns focus to the trigger, and that focus must not open the panel straight back.
+const REFOCUS_GRACE_MS = 300;
 
 const isHoverPointer = (event: PointerEvent) => event.pointerType === 'mouse' || event.pointerType === 'pen';
 
@@ -17,6 +19,7 @@ export function useHoverPopover() {
   // Not every browser's click event reports a pointer type, so the press before it says whether the
   // click came from a mouse (hover already handled it) or from a finger or the keyboard.
   const pressedWith = useRef('');
+  const closedAt = useRef(0);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -28,6 +31,7 @@ export function useHoverPopover() {
 
   const close = () => {
     cancel();
+    closedAt.current = Date.now();
     setHovered(false);
     setPinned(false);
   };
@@ -57,7 +61,9 @@ export function useHoverPopover() {
         pressedWith.current = '';
         if (!byMouse) togglePin();
       },
-      onFocus: () => schedule(true, 0),
+      onFocus: () => {
+        if (Date.now() - closedAt.current > REFOCUS_GRACE_MS) schedule(true, 0);
+      },
       onBlur: () => schedule(false, CLOSE_DELAY_MS),
     },
     dropdownProps: {

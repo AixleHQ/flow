@@ -542,6 +542,41 @@ describe('Profile/Show', () => {
     expect(screen.getByText(/^Flow tries runtimes top to bottom\./)).toBeInTheDocument();
   });
 
+  it('shows a runtime on a usage limit as such, says when it is back, and still lets the user sign in', async () => {
+    const claude = buildCredential({
+      id: 100,
+      agentType: 'claude_code',
+      quotaExhaustedUntil: '2026-12-07T14:00:00Z',
+      launchable: false,
+    });
+    const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
+    const profile = buildProfile({
+      configuredAgents: ['claude_code', 'cursor_cli'],
+      agentCredentials: [claude, cursor],
+      defaultAgentRuntime: 'cursor_cli',
+    });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    expect(screen.getByText('Limit reached')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in required')).not.toBeInTheDocument();
+    expect(screen.getByText(/skipped, so steps start on/)).toHaveTextContent(
+      'Claude Code is skipped, so steps start on Cursor CLI. It is back in your order when the limit resets.',
+    );
+
+    const details = await openDetails('Claude Code');
+
+    expect(details.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
+  });
+
+  it('keeps a working login connected though the server cannot renew it by itself', () => {
+    const gemini = buildCredential({ id: 500, agentType: 'gemini_cli', reauthRequired: true });
+    const profile = buildProfile({ configuredAgents: ['gemini_cli'], agentCredentials: [gemini] });
+    renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+
+    expect(screen.getByText('Connected')).toBeInTheDocument();
+    expect(screen.queryByText('Sign-in required')).not.toBeInTheDocument();
+  });
+
   it('explains the fallback rules on request', async () => {
     const profile = buildProfile();
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
@@ -568,7 +603,7 @@ describe('Profile/Show', () => {
     expect(screen.getByText('Limit reached')).toBeInTheDocument();
     expect(screen.getByText('Sign-in required')).toBeInTheDocument();
     expect(screen.getByText(/^Skipped · limit resets /)).toBeInTheDocument();
-    expect(screen.getByText(/^Skipped · sign-in expired/)).toBeInTheDocument();
+    expect(screen.getByText('Skipped · sign-in no longer works')).toBeInTheDocument();
     expect(screen.getByText(/skipped, so steps start on/)).toHaveTextContent(
       'Claude Code and OpenAI Codex are skipped, so steps start on Cursor CLI.',
     );

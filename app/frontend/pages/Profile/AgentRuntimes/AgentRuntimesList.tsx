@@ -73,6 +73,10 @@ export function AgentRuntimesList({
   const first = credentials.find((credential) => credential.agentType === firstType);
   const skipped = skippedAhead(credentials, firstType);
   const skippedNames = skippedSubject(skipped.map((credential) => agentOf(credential.agentType)?.name ?? ''));
+  const skippedForSignIn = skipped.some((credential) => runtimeStatus(credential) === 'signin');
+  const restore = skippedForSignIn
+    ? 'Sign in again to restore your order.'
+    : `${skipped.length > 1 ? 'They are' : 'It is'} back in your order when the limit resets.`;
   const firstToSignIn = credentials.find((credential) => runtimeStatus(credential) === 'signin');
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -153,7 +157,7 @@ export function AgentRuntimesList({
               <IconAlertTriangle size={15} className={classes.noticeIcon} aria-hidden />
               <span>
                 <b>{skippedNames.subject}</b> {skippedNames.verb} skipped, so steps start on{' '}
-                <b>{nameOf(first.agentType)}</b>. Sign in again to restore your order.
+                <b>{nameOf(first.agentType)}</b>. {restore}
               </span>
             </div>
           )}
