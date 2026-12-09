@@ -41,7 +41,7 @@ module ContainerStrategies
       "claude_code" => "claude",
       "cursor_cli" => "agent",
       "codex" => "codex --yolo",
-      "gemini_cli" => "gemini --yolo",
+      "gemini_cli" => "#{Agents::GeminiCliAdapter::LAUNCHER} --yolo",
       "antigravity_cli" => "agy --dangerously-skip-permissions",
       "grok" => "grok --yolo",
       # --v3 skips Kiro 3.0's first-launch engine choice (V3 is the default since 3.0).

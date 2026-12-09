@@ -165,8 +165,15 @@ module Agents
     end
     def resume_arguments(id) = "--resume #{id}"
 
+    # The container exports NO_PROXY (docker/base/logger/start-mitm.sh). With it set, Gemini
+    # CLI hands an MCP request to Node's built-in fetch with an agent from its own bundled
+    # undici 7; Node 26's fetch is undici 8 and returns that response with no headers, so
+    # every HTTP MCP server, Flow's tools included, fails with "Unexpected content type:
+    # null". Unset, Gemini takes the global dispatcher, which Node 26 still accepts.
+    LAUNCHER = "env -u NO_PROXY -u no_proxy gemini"
+
     def session_command(mode:, model: nil, effort: nil)
-      model ? "gemini --model #{Shellwords.shellescape(model)} --yolo" : "gemini --yolo"
+      model ? "#{LAUNCHER} --model #{Shellwords.shellescape(model)} --yolo" : "#{LAUNCHER} --yolo"
     end
 
     # Context file: ~/.gemini/GEMINI.md (auto-read by Gemini CLI at startup)

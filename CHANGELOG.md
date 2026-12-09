@@ -20,6 +20,7 @@ governance, community health — carry none.
 - **Partner agencies**: **Needs attention** (`/attention`) lists, across every workspace you are in, the runs that failed, steps waiting for an answer, runs stopped by a provider quota, agent logins that need a new sign-in and, for admins, a trial ending or a workspace stopped for billing. The workspace switcher lists pinned and recently opened workspaces first and groups an agency's clients under the agency. The personal MCP server has `list_attention` and `list_agency_clients`.
 - **Inbox**: mute a whole workspace under **Profile → Notifications**, and turn on a daily email of what reached your Inbox unread.
 - **Admin**: **Agencies** in `/admin`: create, suspend, reactivate and terminate an agency, add its staff, attach a workspace to it or move one between agencies, end an attachment, record its own workspaces and take one person out of one client. **Agency client requests** is the queue of accepted requests for workspaces already paying us, approved or rejected there. The dashboard has a **Channel** column and filter, the agency a company came through or Direct, and its tiles are split between Direct and agencies.
+- **Sessions & Runs**: agent containers have PyYAML, so an agent's Python script that reads YAML (BMad's ticket tree script among them) runs with plain `python3`.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
 
 ### Changed
@@ -34,6 +35,8 @@ governance, community health — carry none.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 - **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.
 - **Reviews**: an interactive session given `request_review` gets `review_complete` with it, so its person can close the review it opened even when the step attached only `request_review`.
+- **Sessions & Runs**: Gemini CLI sessions get Flow's tools again, `finish_session` included. Since the agent images moved to Node 26 (October), Gemini could not connect to any HTTP MCP server, so an automatic Gemini step could not end itself.
+- **Sessions & Runs**: two sessions of one project or one person starting at the same moment no longer fail one of them with `Phase create_container failed: … already exists`. Both prepare the same Kubernetes namespace, and the session that found its network policy, pull secret, terminal middleware or the namespace itself already created by the other now uses it.
 
 ## [1.27.0] - 2026-12-08
 
