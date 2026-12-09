@@ -100,7 +100,8 @@ export function formatBudgetAmount(measure: BudgetMeasure, value: number): strin
 
 // "QA time", "Total runs".
 export function entryLabel(entry: BudgetEntry, workflowNames: Map<number, string>): string {
-  const scope = entry.workflowId == null ? 'Total' : (workflowNames.get(entry.workflowId) ?? `Workflow ${entry.workflowId}`);
+  const scope =
+    entry.workflowId == null ? 'Total' : (workflowNames.get(entry.workflowId) ?? `Workflow ${entry.workflowId}`);
   return `${scope} ${MEASURE_NOUNS[entry.measure]}`;
 }
 

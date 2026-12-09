@@ -76,7 +76,7 @@ describe('TaskBudgetEditor', () => {
     await waitFor(() => expect(calls).toEqual([{ workflowId: null, timeBudget: null, timeUnlimited: false }]));
   });
 
-  it('adds a limit of the task\'s own for a workflow', async () => {
+  it("adds a limit of the task's own for a workflow", async () => {
     const calls: unknown[] = [];
     answerPatch(calls);
     render(task([]));
@@ -132,7 +132,7 @@ describe('TaskBudgetEditor', () => {
     expect(screen.getByText(/Enter a number|finer than|greater than zero/)).toBeInTheDocument();
   });
 
-  it('does not carry one task\'s open edit into the next', async () => {
+  it("does not carry one task's open edit into the next", async () => {
     const view = render();
     await userEvent.click(screen.getByRole('button', { name: 'Edit Total time' }));
 

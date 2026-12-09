@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { buildTaskBudget, buildTaskBudgetDefault } from 'test/factories/taskBudget';
 import cases from 'test/taskBudgetCases.json';
-
 import type TaskBudget from 'types/generated/TaskBudget';
 import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 
@@ -20,7 +19,9 @@ const defaultRow = buildTaskBudgetDefault;
 
 const camel = (fields: Record<string, unknown> | null) =>
   fields &&
-  Object.fromEntries(Object.entries(fields).map(([key, value]) => [key.replace(/_(\w)/g, (_, c) => c.toUpperCase()), value]));
+  Object.fromEntries(
+    Object.entries(fields).map(([key, value]) => [key.replace(/_(\w)/g, (_, c) => c.toUpperCase()), value]),
+  );
 
 describe('effectiveLimit', () => {
   it.each(cases)('$name', (example) => {

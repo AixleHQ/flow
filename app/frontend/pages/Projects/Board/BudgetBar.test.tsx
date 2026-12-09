@@ -52,7 +52,9 @@ describe('BudgetBar', () => {
   });
 
   it('renders nothing with the flag off or without a limit', () => {
-    const { rerender } = renderPage(<BudgetBar task={task()} />, { props: { ...props, features: { taskBudgets: false } } });
+    const { rerender } = renderPage(<BudgetBar task={task()} />, {
+      props: { ...props, features: { taskBudgets: false } },
+    });
     expect(screen.queryByTestId('budget-bar')).not.toBeInTheDocument();
 
     rerender(<BudgetBar task={buildBoardTask()} />);
