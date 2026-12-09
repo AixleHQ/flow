@@ -415,7 +415,12 @@
   }
 
   .grip {
+    justify-content: flex-end;
     height: 44px;
+  }
+
+  .rank {
+    margin-left: -6px;
   }
 
   .grip svg {
