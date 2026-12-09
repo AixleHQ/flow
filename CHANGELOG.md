@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Company settings**: a workspace billed through AWS Marketplace that was bought with AWS Marketplace Express Checkout, by email or social login and a card with no AWS account, is shown where to go. Where the listing is sold that way, **Settings → Billing** links to My Account for the subscription, the card and invoices, the banner of a workspace whose subscription has ended offers **Express Checkout** beside **Subscribe again**, an expired registration link names **Set up product**, and a workspace on the free trial or a card is offered **Pay via Express Checkout** beside **Pay via AWS Marketplace**. For operators, `AWS_MARKETPLACE_SAAS_EXPRESS_CHECKOUT_URL` holds the listing's checkout link; unset, nothing changes.
+
 ### Changed
 
 - **Company settings**: a self-hosted installation has no worker limits: sessions start when they are asked for instead of four at a time per project. Company settings no longer show **Workers**, and project settings no longer show **Reserved workers**. `SESSION_PROJECT_CONCURRENCY_DEFAULT` still caps every project when an operator sets it.

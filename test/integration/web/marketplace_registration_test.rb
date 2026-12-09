@@ -71,6 +71,28 @@ class Web::MarketplaceRegistrationTest < ActionDispatch::IntegrationTest
     assert_match(/AWS Marketplace/, flash[:alert])
   end
 
+  # AWS marks no arrival as an Express Checkout one, and such a buyer has no
+  # "Set up your account" to go back to: theirs is "Set up product" in My Account.
+  test "an expired link names both ways back where the listing is in Express Checkout" do
+    Settings.stubs(:aws_marketplace).returns(
+      Hashie::Mash.new(saas: { express_checkout_url: "https://expresscheckout.marketplace.aws.com/procurement/?productId=prod-x" })
+    )
+    @client.failure = Billing::MarketplaceSellerClient::InvalidToken
+    register
+
+    assert_redirected_to login_path
+    assert_match(/Set up your account/, flash[:alert])
+    assert_match(/Set up product/, flash[:alert])
+  end
+
+  test "and names only the AWS account's way back where it is not" do
+    @client.failure = Billing::MarketplaceSellerClient::InvalidToken
+    register
+
+    assert_match(/Set up your account/, flash[:alert])
+    assert_no_match(/Set up product/, flash[:alert])
+  end
+
   test "a token that resolves to no licence is refused like an expired one, and we hear of it" do
     @client.customer = Billing::MarketplaceSellerClient::Customer.new(
       license_arn: nil,
@@ -160,6 +182,22 @@ class Web::MarketplaceRegistrationTest < ActionDispatch::IntegrationTest
     get "/marketplace/aws/register"
 
     assert_response :success
+  end
+
+  test "the page is told where a subscription is managed, and of My Account only in Express Checkout" do
+    get "/marketplace/aws/register"
+    assert_inertia_props do |props|
+      assert_equal Billing::MarketplaceListing::SUBSCRIPTIONS_URL, props[:subscriptionsUrl]
+      assert_nil props[:expressAccountUrl]
+    end
+
+    Settings.stubs(:aws_marketplace).returns(
+      Hashie::Mash.new(saas: { express_checkout_url: "https://expresscheckout.marketplace.aws.com/procurement/?productId=prod-x" })
+    )
+    get "/marketplace/aws/register"
+    assert_inertia_props do |props|
+      assert_equal Billing::MarketplaceListing::EXPRESS_ACCOUNT_URL, props[:expressAccountUrl]
+    end
   end
 
   test "it answers even when nothing is configured, because AWS checks it first" do
