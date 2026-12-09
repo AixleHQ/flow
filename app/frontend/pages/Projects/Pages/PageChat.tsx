@@ -120,7 +120,7 @@ export function PageChat({
 
   let hint: string | null = null;
   if (!page.live) hint = 'This page is not live, so its chat is closed.';
-  else if (!page.chatEnabled) hint = 'Chat is off on this page. A project admin turns it on in Settings.';
+  else if (!page.chatEnabled) hint = 'Chat is off on this page. Turn it on in Settings.';
 
   return (
     <>

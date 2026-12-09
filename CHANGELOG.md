@@ -16,9 +16,19 @@ governance, community health — carry none.
 ### Added
 - **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on a task. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
 - Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
+- **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
+
+### Changed
+- **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
+- **Pages**: chat runs on steps of every runtime, not only Claude Code.
+
+### Removed
+- **Reviews**: the `/review-complete` command. The person of an interactive session closes a review by telling the agent in their own words, on every runtime.
 
 ### Fixed
 - **Sessions & Runs**: two sessions of one project or one person starting at the same moment no longer fail one of them with `Phase create_container failed: … already exists`. Both prepare the same Kubernetes namespace, and the session that found its network policy, pull secret, terminal middleware or the namespace itself already created by the other now uses it.
+- **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
+- **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 
 ## [1.27.0] - 2026-12-08
 
