@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- **Sessions & Runs**: agent containers have PyYAML, so an agent's Python script that reads YAML (BMad's ticket tree script among them) runs with plain `python3`.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
 
 ### Changed
