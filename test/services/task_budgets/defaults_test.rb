@@ -87,4 +87,21 @@ class TaskBudgets::DefaultsTest < ActiveSupport::TestCase
     assert_equal [ 600, 5 ], [ row.time_budget, row.runs_budget ]
     assert_equal 1, @project.task_budget_defaults.count
   end
+
+  test "a first write refused by the uniqueness validation is applied to the winner's row" do
+    proxy = @project.task_budget_defaults
+    stale = proxy.build(workflow_id: @workflow.id)
+    stale.define_singleton_method(:save!) do |*|
+      proxy.unstub(:find_or_initialize_by)
+      errors.add(:workflow_id, :taken)
+      raise ActiveRecord::RecordInvalid, self
+    end
+    create(:task_budget_default, project: @project, workflow: @workflow, runs_budget: 5)
+    proxy.stubs(:find_or_initialize_by).returns(stale)
+
+    TaskBudgets::Defaults.replace!(project: @project, workflow: @workflow, fields: { time_budget: 600 })
+
+    row = @project.task_budget_defaults.find_by!(workflow_id: @workflow.id)
+    assert_equal [ 600, 5 ], [ row.time_budget, row.runs_budget ]
+  end
 end
