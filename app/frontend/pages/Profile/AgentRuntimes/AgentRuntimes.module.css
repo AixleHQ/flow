@@ -167,6 +167,7 @@
   justify-content: center;
   width: 22px;
   height: 22px;
+  border: 1px solid var(--app-border-strong);
   border-radius: 50%;
   font-size: 11px;
   font-weight: 600;
@@ -174,11 +175,13 @@
 }
 
 .rankFirst {
+  border-color: var(--app-accent-muted);
   background: var(--app-action-selected);
   color: var(--app-primary);
 }
 
 .rankSkipped {
+  border-color: var(--app-danger-border);
   color: var(--app-danger-fg);
 }
 
