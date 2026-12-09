@@ -10,6 +10,7 @@ class TemporalService
   # times in one sync, waiting 1 s and then 2 s: the SDK has already spent
   # several seconds retrying each call by itself, so a Temporal that is down
   # for longer must not hold the worker's boot for every schedule in turn.
+  # The retries are therefore one budget, shared by every call of the sync.
   TRANSIENT_RPC_CODES = [
     Temporalio::Error::RPCError::Code::UNAVAILABLE,
     Temporalio::Error::RPCError::Code::DEADLINE_EXCEEDED,
@@ -21,7 +22,11 @@ class TemporalService
   class << self
     # The test suite points this at a local test server (test/test_helper.rb)
     # instead of this class asking which environment it runs in.
-    attr_writer :connection
+    attr_writer :connection, :transient_rpc_base_delay
+
+    def transient_rpc_base_delay
+      @transient_rpc_base_delay || TRANSIENT_RPC_BASE_DELAY
+    end
 
     # Data
     def client
@@ -104,8 +109,6 @@ class TemporalService
     # on its own and the failures are reported together; the worker still
     # starts, because a missing housekeeping schedule is not worth stopping
     # every workflow for — QueueHealthCheck watches the symptoms either way.
-    # A call Temporal refuses for a moment (see TRANSIENT_RPC_CODES) is repeated
-    # before it counts as a failure.
     def sync_schedules
       failures = []
       keep = []
@@ -293,7 +296,8 @@ class TemporalService
     def prune_schedules(keep:, retries: { left: TRANSIENT_RPC_RETRIES })
       failures = []
       with_client do |cl|
-        cl.list_schedules.map(&:id).each do |id|
+        ids = with_transient_rpc_retry("listing schedules", retries) { cl.list_schedules.map(&:id) }
+        ids.each do |id|
           next if id.start_with?(ScheduleReconciler::SCHEDULE_ID_PREFIX) || keep.include?(id)
 
           with_transient_rpc_retry("#{id} (delete)", retries) { cl.schedule_handle(id).delete }
@@ -379,17 +383,12 @@ class TemporalService
       Rails.logger.info("[Temporal] Schedule #{id} already exists")
     end
 
-    # Repeats a schedule call that Temporal refused with a transient code, while
-    # the sync has retries left (`retries` is shared by all its calls), then
-    # lets the error through. The worker syncs schedules at boot, and a worker
-    # that boots while a Temporal server pod is still joining its cluster gets
-    # "Not enough hosts to serve the request" (UNAVAILABLE) for a moment.
     def with_transient_rpc_retry(subject, retries)
       yield
     rescue Temporalio::Error::RPCError => e
       raise unless TRANSIENT_RPC_CODES.include?(e.code) && retries[:left].positive?
 
-      delay = TRANSIENT_RPC_BASE_DELAY * (2**(TRANSIENT_RPC_RETRIES - retries[:left]))
+      delay = transient_rpc_base_delay * (2**(TRANSIENT_RPC_RETRIES - retries[:left]))
       retries[:left] -= 1
       Rails.logger.warn("[Temporal] schedule sync: #{subject}: #{e.message}, retrying in #{delay}s")
       sleep delay

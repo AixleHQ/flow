@@ -443,7 +443,6 @@ class TemporalServiceTest < ActiveSupport::TestCase
     client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha") ])
     schedule_env(client)
     ScheduleReconciler.stubs(:reconcile_all)
-    TemporalService.expects(:sleep).with(1.0).once
     Sentry.expects(:capture_message).never
 
     assert_empty TemporalService.sync_schedules
@@ -458,14 +457,30 @@ class TemporalServiceTest < ActiveSupport::TestCase
     client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha") ])
     schedule_env(client)
     ScheduleReconciler.stubs(:reconcile_all)
-    waits = sequence("waits")
-    TemporalService.expects(:sleep).with(1.0).in_sequence(waits)
-    TemporalService.expects(:sleep).with(2.0).in_sequence(waits)
 
     failures = TemporalService.sync_schedules
 
     assert_equal 1, failures.size
     assert_match(/alpha: Temporalio::Error::RPCError: Not enough hosts/, failures.first)
+  end
+
+  test "sync_schedules doubles the wait before its second retry" do
+    with_definitions("alpha")
+    handle = mock("handle")
+    handle.stubs(:update).raises(unavailable)
+    client = mock("client")
+    client.stubs(:schedule_handle).with("Alpha").returns(handle)
+    client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha") ])
+    schedule_env(client)
+    ScheduleReconciler.stubs(:reconcile_all)
+    TemporalService.transient_rpc_base_delay = 0.001
+    waits = sequence("waits")
+    Rails.logger.expects(:warn).with(regexp_matches(/alpha: .*retrying in 0\.001s/)).in_sequence(waits)
+    Rails.logger.expects(:warn).with(regexp_matches(/alpha: .*retrying in 0\.002s/)).in_sequence(waits)
+
+    TemporalService.sync_schedules
+  ensure
+    TemporalService.transient_rpc_base_delay = 0
   end
 
   # With Temporal down, every call fails only after the SDK's own retries; the
@@ -482,7 +497,6 @@ class TemporalServiceTest < ActiveSupport::TestCase
     client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha"), OpenStruct.new(id: "Beta") ])
     schedule_env(client)
     ScheduleReconciler.stubs(:reconcile_all)
-    TemporalService.expects(:sleep).twice
 
     assert_equal 2, TemporalService.sync_schedules.size
   end
@@ -499,7 +513,6 @@ class TemporalServiceTest < ActiveSupport::TestCase
     client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha") ])
     schedule_env(client)
     ScheduleReconciler.stubs(:reconcile_all)
-    TemporalService.expects(:sleep).never
 
     assert_equal 1, TemporalService.sync_schedules.size
   end
@@ -511,7 +524,17 @@ class TemporalServiceTest < ActiveSupport::TestCase
     client.stubs(:list_schedules).returns([ OpenStruct.new(id: "gone") ])
     client.stubs(:schedule_handle).with("gone").returns(handle)
     schedule_env(client)
-    TemporalService.expects(:sleep).with(1.0).once
+
+    assert_empty TemporalService.prune_schedules(keep: [])
+  end
+
+  test "prune_schedules repeats a listing Temporal refused for a moment" do
+    handle = mock("handle")
+    handle.expects(:delete).once
+    client = mock("client")
+    client.expects(:list_schedules).twice.raises(unavailable).then.returns([ OpenStruct.new(id: "gone") ])
+    client.stubs(:schedule_handle).with("gone").returns(handle)
+    schedule_env(client)
 
     assert_empty TemporalService.prune_schedules(keep: [])
   end
