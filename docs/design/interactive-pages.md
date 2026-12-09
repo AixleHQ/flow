@@ -1455,8 +1455,10 @@ the sections above:
   Claude Code steps (`Page::CHAT_RUNTIMES`), and the same list held back review
   feedback from interactive sessions on other runtimes, which never received it. The
   list is gone: `Sessions::PaneInput` already types every runtime's reminders, and
-  "answered" no longer reads the pane (above). `/review-complete` is still written
-  for Claude Code only; on another runtime the person says it in their own words.
+  "answered" no longer reads the pane (above).
+- **No `/review-complete`** (§6.9; decided 2026-12-09). The command was a Claude
+  Code file; with every runtime allowed, the person of an interactive session
+  closes a review in their own words on all of them, and Flow writes no command.
 - **Accepting a visitor's verdict** (§6.9; decided 2026-12-09). A visitor's verdict
   stays feedback, but reviewers outside the project could not tell that their review
   closed nothing. The page's review panel now says that the team that asked closes
