@@ -880,7 +880,7 @@
       el.reviewNote.value = "";
       if (checked) checked.checked = false;
       renderReviewNotes();
-      el.reviewDone.textContent = "Thank you, your review was sent.";
+      el.reviewDone.textContent = "Thank you, your review was sent. The team that asked for it closes the review.";
       el.reviewDone.hidden = false;
     } catch (e) {
       el.reviewError.textContent = e.message;

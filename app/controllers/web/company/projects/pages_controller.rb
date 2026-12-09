@@ -33,7 +33,6 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
       open_review: -> { review_props(@page.open_review) },
       reach: -> { reach },
       steps: -> { setup_steps },
-      chat_runtimes: Page::CHAT_RUNTIMES,
       cable_stream: inertia_cable_stream(@page)
     }
   end
@@ -93,11 +92,6 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
     if ActiveModel::Type::Boolean.new.cast(params[:enabled])
       step = project_step(params[:setup_step_id]) || @page.setup_step
       return redirect_back(fallback_location: page_path, alert: "Pick the step the page agent takes its setup from") unless step
-
-      runtime = Pages::AgentSetup.new(@page.tap { |page| page.assign_attributes(setup_step: step, owner: current_user) }).call.runtime
-      unless Page::CHAT_RUNTIMES.include?(runtime)
-        return redirect_back(fallback_location: page_path, alert: "Chat is available for Claude Code steps only; that step runs #{runtime}")
-      end
 
       @page.update!(chat_enabled: true, chat_enabled_via: "person", setup_step: step, owner: current_user, session_failures: 0)
     else

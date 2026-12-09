@@ -7,8 +7,7 @@ module Web
     module Projects
       class PagesPolicyTest < ActiveSupport::TestCase
         READS = %i[index? show?].freeze
-        WRITES = %i[create? create_message? wake? suspend?].freeze
-        MANAGES = %i[update? password? chat? reset? renew? destroy?].freeze
+        WRITES = %i[create? create_message? wake? suspend? update? password? chat? reset? renew? destroy?].freeze
 
         setup do
           @company = create(:company)
@@ -26,17 +25,13 @@ module Web
 
         def allowed(user)
           policy = policy_for(user)
-          (READS + WRITES + MANAGES).select { |query| policy.public_send(query) }
+          (READS + WRITES).select { |query| policy.public_send(query) }
         end
 
-        test "the project's owner and a company admin may do everything" do
-          [ @owner, create(:user, :admin, company: @company) ].each do |user|
-            assert_equal READS + WRITES + MANAGES, allowed(user)
+        test "the project's owner, a company admin and a collaborator may do everything, settings and password included" do
+          [ @owner, create(:user, :admin, company: @company), collaborator_with(:employee) ].each do |user|
+            assert_equal READS + WRITES, allowed(user)
           end
-        end
-
-        test "a collaborator watches, talks, wakes and creates, but does not change a page's settings or see its password" do
-          assert_equal READS + WRITES, allowed(collaborator_with(:employee))
         end
 
         test "a viewer only watches" do

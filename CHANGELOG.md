@@ -13,9 +13,20 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
+
+### Changed
+- **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
+- **Pages**: chat runs on steps of every runtime, not only Claude Code.
+
+### Removed
+- **Reviews**: the `/review-complete` command. The person of an interactive session closes a review by telling the agent in their own words, on every runtime.
+
 ### Fixed
 
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
+- **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 
 ## [1.27.0] - 2026-12-08
 

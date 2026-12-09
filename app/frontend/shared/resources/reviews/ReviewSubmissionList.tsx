@@ -1,4 +1,4 @@
-import { Badge, Group, Paper, Stack, Text } from '@mantine/core';
+import { Badge, Button, Group, Paper, Stack, Text } from '@mantine/core';
 
 import type { PageReviewSubmission } from '@/types/generated';
 
@@ -57,9 +57,11 @@ function GroupedNotes({ notes }: { notes: SubmittedNote[] }) {
 export function ReviewSubmissionList({
   submissions,
   emptyText = 'No feedback yet',
+  onAccept,
 }: {
   submissions: PageReviewSubmission[];
   emptyText?: string;
+  onAccept?: (submission: PageReviewSubmission) => void;
 }) {
   if (submissions.length === 0) {
     return (
@@ -112,6 +114,13 @@ export function ReviewSubmissionList({
                 </Text>
               )}
               {submission.notes.length > 0 && <GroupedNotes notes={submission.notes} />}
+              {onAccept && !submission.verified && submission.verdict !== 'none' && (
+                <Group justify="flex-end">
+                  <Button size="xs" variant="light" onClick={() => onAccept(submission)}>
+                    Accept verdict
+                  </Button>
+                </Group>
+              )}
             </Stack>
           </Paper>
         );

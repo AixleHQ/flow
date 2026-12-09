@@ -44,6 +44,15 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
     redirect_back fallback_location: company_project_review_path(current_project, review), alert: e.message
   end
 
+  def accept
+    review = load_review
+    submission = review.submissions.find(params[:submission_id])
+    Pages::Reviews.accept!(review: review, submission: submission, user: current_user)
+    redirect_back fallback_location: company_project_review_path(current_project, review), notice: "Verdict accepted"
+  rescue Pages::Reviews::Refused => e
+    redirect_back fallback_location: company_project_review_path(current_project, review), alert: e.message
+  end
+
   # A closed review can be opened again (§6.9): a new review of the same page.
   def reopen
     review = load_review
