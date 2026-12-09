@@ -14,7 +14,7 @@ interface FakeDriver {
   destroy: ReturnType<typeof vi.fn>;
 }
 
-const drivers = () => vi.mocked(driver).mock.results.map((result) => result.value as FakeDriver);
+const drivers = () => vi.mocked(driver).mock.results.map((result) => result.value as unknown as FakeDriver);
 const lastDriver = () => drivers().at(-1) as FakeDriver;
 
 const step = (overrides: Partial<Highlight> = {}): Highlight => ({
@@ -108,5 +108,14 @@ describe('createDriverHighlighter', () => {
     vi.runAllTimers();
 
     expect(lastDriver().refresh).not.toHaveBeenCalled();
+  });
+
+  it('places the popover on the side the step asks for', () => {
+    highlighter.show(step({ element: form, side: 'left' }));
+
+    expect(lastDriver().highlight).toHaveBeenCalledWith({
+      element: form,
+      popover: { title: 'Name it after a company', description: 'Type a company name.', side: 'left' },
+    });
   });
 });

@@ -6,6 +6,7 @@ import {
   companyProjectWorkflowsPath,
 } from 'shared/routes';
 
+import type { PopoverSide } from './highlighter';
 import { tourSelector } from './waitForTarget';
 
 export type TourVariant = 'a' | 'b';
@@ -55,6 +56,8 @@ export interface TourStep {
   openTarget?: (ctx: TourContext) => boolean;
   /** Before a run is started: without a connected agent the step points to the agent setup instead. */
   needsAgent?: boolean;
+  /** Pins the popover to one side, for a target in a drawer that the popover would otherwise cover. */
+  popoverSide?: PopoverSide;
 }
 
 export const HELLO_FLOW_CARD = 'template-card:aixle/hello-flow';
@@ -173,6 +176,7 @@ const TOUR_A: TourStep[] = [
     target: 'create-task-form',
     advance: 'appear',
     appears: CARD,
+    popoverSide: 'left',
     title: 'Name it after a company',
     body: 'Type a company name as the title, for example Stripe or stripe.com, and click Create task.',
   },
@@ -203,6 +207,7 @@ const TOUR_A: TourStep[] = [
     target: 'task-latest-run',
     targetWaitMs: RUN_APPEARS_MS,
     advance: 'next',
+    popoverSide: 'left',
     title: 'The card’s run',
     body: 'Every run a card starts is listed on it. Let’s watch this one.',
     visitOnNext: (ctx) => (ctx.projectId && ctx.runId ? companyProjectWorkflowRunPath(ctx.projectId, ctx.runId) : null),

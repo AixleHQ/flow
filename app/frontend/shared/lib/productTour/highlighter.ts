@@ -4,6 +4,8 @@ import 'driver.js/dist/driver.css';
 
 import classes from './productTour.module.css';
 
+export type PopoverSide = 'top' | 'right' | 'bottom' | 'left';
+
 export interface HighlightAction {
   label: string;
   onClick: () => void;
@@ -14,6 +16,8 @@ export interface Highlight {
   element?: Element;
   title: string;
   description: string;
+  /** Where the popover sits against the element; driver.js picks a side when absent. */
+  side?: PopoverSide;
   /** The highlighted element takes clicks; everything else under the mask does not. */
   interactive: boolean;
   /** The primary button (Next, Finish); none on a step the member advances by clicking. */
@@ -72,7 +76,7 @@ export function createDriverHighlighter(): TourHighlighter {
   };
 
   return {
-    show({ element, title, description, interactive, primary, actions, progress, onClose }) {
+    show({ element, title, description, side, interactive, primary, actions, progress, onClose }) {
       stopTracking();
       instance?.destroy();
       instance = driver({
@@ -102,7 +106,7 @@ export function createDriverHighlighter(): TourHighlighter {
           );
         },
       });
-      instance.highlight({ element, popover: { title, description } });
+      instance.highlight({ element, popover: { title, description, side } });
       if (element) followTarget(instance, element);
     },
     clear() {
