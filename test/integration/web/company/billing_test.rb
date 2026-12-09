@@ -202,6 +202,25 @@ class Web::Company::BillingTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the page names where an AWS subscription is managed, and My Account only in Express Checkout" do
+    get company_settings_billing_path
+    assert_inertia_props do |props|
+      assert_equal Billing::MarketplaceListing::SUBSCRIPTIONS_URL, props.dig(:marketplaceLinks, :subscriptionsUrl)
+      assert_nil props.dig(:marketplaceLinks, :expressAccountUrl)
+      assert_nil props.dig(:marketplaceLinks, :expressCheckoutUrl)
+    end
+
+    Settings.stubs(:aws_marketplace).returns(
+      Hashie::Mash.new(saas: { express_checkout_url: "https://expresscheckout.marketplace.aws.com/procurement/?productId=prod-x" })
+    )
+    get company_settings_billing_path
+    assert_inertia_props do |props|
+      assert_equal Billing::MarketplaceListing::EXPRESS_ACCOUNT_URL, props.dig(:marketplaceLinks, :expressAccountUrl)
+      assert_equal "https://expresscheckout.marketplace.aws.com/procurement/?productId=prod-x",
+                   props.dig(:marketplaceLinks, :expressCheckoutUrl)
+    end
+  end
+
   # AWS ends the agreement and deprovisions the licence seconds apart, and the
   # workspace is stopped at the first. Between the two the banner already said
   # the subscription had ended while this panel still said Active.

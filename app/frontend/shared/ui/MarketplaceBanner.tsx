@@ -10,14 +10,6 @@ import classes from './TrialBanner.module.css';
 import type { SharedProps } from './types';
 
 /**
- * Where a buyer with no listing page configured is sent: their subscription
- * library. The listing page is the right place -- the library shows the ended
- * subscription and offers nothing to do about it -- and the server names it
- * when it is configured.
- */
-const SUBSCRIPTIONS_URL = 'https://aws.amazon.com/marketplace/library';
-
-/**
  * What a workspace AWS Marketplace bills is told while it is stopped.
  *
  * The allowance banner beside this one withholds itself from this payer: there
@@ -47,25 +39,32 @@ export const MarketplaceBanner = () => {
         ) : (
           <>
             Your AWS Marketplace subscription has ended, so no new sessions start. Anything already running finishes.
-            Your data is kept. Subscribe again in AWS Marketplace to carry on, or pay by card.
+            Your data is kept.
           </>
         )}
       </p>
       {!waiting && (
         <>
-          <Button
-            className={classes.cta}
-            component="a"
-            href={marketplace.listingUrl ?? SUBSCRIPTIONS_URL}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Subscribe again in AWS Marketplace
+          <Button className={classes.cta} component="a" href={marketplace.listingUrl} target="_blank" rel="noreferrer">
+            Subscribe again
           </Button>
+          {/* The listing's page needs an AWS account, which a buyer who came
+              through Express Checkout does not have. */}
+          {marketplace.expressCheckoutUrl && (
+            <Button
+              className={classes.cta}
+              component="a"
+              href={marketplace.expressCheckoutUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Express Checkout
+            </Button>
+          )}
           {/* Not a checkout: the card is offered on the Billing tab, beside
               what AWS was billed this month, and only there. */}
           <Button className={classes.cta} component={Link} href={companySettingsBillingPath()}>
-            Pay by card instead
+            Pay by card
           </Button>
         </>
       )}

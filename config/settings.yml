@@ -1035,6 +1035,12 @@ aws_marketplace:
     # the buyer's subscription library, which lists the ended subscription and
     # offers no way to a new one.
     listing_url: <%= ENV['AWS_MARKETPLACE_SAAS_LISTING_URL'] %>
+    # The listing's checkout link in AWS Marketplace Express Checkout, which
+    # sells to buyers with no AWS account. Set only once AWS has taken the
+    # listing into that catalogue. AWS does not say which way a subscription
+    # was bought, so with this set every screen that sends a buyer to AWS
+    # offers both ways; empty offers the AWS account's alone.
+    express_checkout_url: <%= ENV['AWS_MARKETPLACE_SAAS_EXPRESS_CHECKOUT_URL'] %>
 
 stripe:
   secret_key: <%= ENV['STRIPE_SECRET_KEY'] %>

@@ -31,13 +31,16 @@ class Web::MarketplaceRegistrationsController < Web::ApplicationController
 
   EXPIRED = "That link from AWS Marketplace has expired. Open your subscription " \
             "in AWS Marketplace and choose Set up your account again."
+  EXPIRED_EITHER_WAY = "That link from AWS Marketplace has expired. Open your subscription where you bought it " \
+                       "and come back from there: Set up your account in AWS Marketplace, or Set up product " \
+                       "in My Account if you bought with Express Checkout."
   UNAVAILABLE = "Something went wrong setting your subscription up. We have been told; please try again shortly."
 
   # GET on the fulfilment URL, which is not how a buyer arrives: AWS posts them
   # here. It exists because AWS fetches the URL before accepting it and refuses
   # anything that is not a 200, and because a kept link lands here.
   def landing
-    render inertia: "Marketplace/LandingPage"
+    render inertia: "Marketplace/LandingPage", props: Billing::MarketplaceListing.account_links
   end
 
   # POST, from aws.amazon.com.
@@ -51,13 +54,13 @@ class Web::MarketplaceRegistrationsController < Web::ApplicationController
 
     redirect_to marketplace_registration_path(ticket: license.generate_token_for(:registration))
   rescue Billing::MarketplaceSellerClient::InvalidToken, Billing::MarketplaceSellerClient::ForeignProduct
-    refuse(EXPIRED)
+    refuse(expired)
   rescue Billing::MarketplaceSellerClient::Unlicensed => e
     # AWS posts one to probe the fulfilment URL when the listing changes and
     # expects a page back; a buyer in the same state is a question for AWS,
     # so it is reported either way.
     Sentry.capture_exception(e)
-    refuse(EXPIRED)
+    refuse(expired)
   rescue Billing::MarketplaceSellerClient::Error => e
     # Ours to fix, and nothing a buyer can act on.
     Sentry.capture_exception(e)
@@ -67,7 +70,7 @@ class Web::MarketplaceRegistrationsController < Web::ApplicationController
   # GET, same-site, carrying the licence the POST resolved.
   def show
     license = MarketplaceLicense.find_by_token_for(:registration, params[:ticket])
-    return refuse(EXPIRED) if license.nil?
+    return refuse(expired) if license.nil?
 
     # In AWS the subscribe button is usually pressed by somebody who will never
     # open the product, so whoever is signed in here is not evidence of anything.
@@ -80,6 +83,8 @@ class Web::MarketplaceRegistrationsController < Web::ApplicationController
   end
 
   private
+
+  def expired = Billing::MarketplaceListing.express_checkout? ? EXPIRED_EITHER_WAY : EXPIRED
 
   def registration = @registration ||= Billing::MarketplaceRegistration.new
 

@@ -20,6 +20,9 @@ const REASONS = [
 
 const LISTING_URL = 'https://aws.amazon.com/marketplace/pp/prodview-x';
 const AWS_BILLING_URL = 'https://console.aws.amazon.com/billing/home#/bills';
+const AWS_SUBSCRIPTIONS_URL = 'https://aws.amazon.com/marketplace/library';
+const EXPRESS_ACCOUNT_URL = 'https://expresscheckout.marketplace.aws.com/subscriptions';
+const EXPRESS_CHECKOUT_URL = 'https://expresscheckout.marketplace.aws.com/procurement/?productId=prod-x';
 
 const billing = {
   status: 'active' as string,
@@ -121,6 +124,8 @@ const render = ({
   active = card() as Subscription | null,
   previous = [] as Subscription[],
   listingUrl = null as string | null,
+  expressAccountUrl = null as string | null,
+  expressCheckoutUrl = null as string | null,
   checkoutResult = null as string | null,
   marketplaceProposal = null as Record<string, unknown> | null,
 } = {}) =>
@@ -130,6 +135,7 @@ const render = ({
       billing: { ...billing, ...overrides },
       subscriptions: { active, previous },
       listingUrl,
+      marketplaceLinks: { subscriptionsUrl: AWS_SUBSCRIPTIONS_URL, expressAccountUrl, expressCheckoutUrl },
       checkoutResult,
       marketplaceProposal,
       permissions: buildSharedPermissions({ canManageBilling: true, canViewBilling: true }),
@@ -411,6 +417,35 @@ describe('Company billing page', () => {
       expect(screen.queryByRole('link', { name: 'Pay via AWS Marketplace' })).not.toBeInTheDocument();
     });
 
+    // The listing's page needs an AWS account; Express Checkout is the same
+    // AWS bill for a buyer who has none.
+    it('offers Express Checkout beside the listing where the listing is sold that way', () => {
+      render({
+        billing: { status: 'canceled', hasSubscription: false, cancelsAt: null },
+        active: null,
+        listingUrl: LISTING_URL,
+        expressCheckoutUrl: EXPRESS_CHECKOUT_URL,
+      });
+
+      expect(screen.getByRole('link', { name: 'Pay via AWS Marketplace' })).toHaveAttribute('href', LISTING_URL);
+      expect(screen.getByRole('link', { name: 'Pay via Express Checkout' })).toHaveAttribute(
+        'href',
+        EXPRESS_CHECKOUT_URL,
+      );
+    });
+
+    it('offers it to a workspace a card pays for, beside the listing', () => {
+      render({ listingUrl: LISTING_URL, expressCheckoutUrl: EXPRESS_CHECKOUT_URL });
+
+      expect(screen.getByRole('link', { name: 'Express Checkout' })).toHaveAttribute('href', EXPRESS_CHECKOUT_URL);
+    });
+
+    it('offers no Express Checkout where the listing is not sold that way', () => {
+      render({ billing: trialing, active: null, listingUrl: LISTING_URL });
+
+      expect(screen.queryByRole('link', { name: /Express Checkout/ })).not.toBeInTheDocument();
+    });
+
     it('is not offered to a workspace AWS already bills', () => {
       render({ active: aws(), listingUrl: LISTING_URL });
 
@@ -607,7 +642,30 @@ describe('Company billing page', () => {
 
       expect(screen.queryByRole('button', { name: 'Add a card' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /Cancel/ })).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: /Manage subscription/ })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Manage subscription/ })).toHaveAttribute('href', AWS_SUBSCRIPTIONS_URL);
+    });
+
+    // AWS does not say how a subscription was bought, and an Express Checkout
+    // buyer cannot open the console the two buttons lead to.
+    it('also points at My Account where the listing is sold through Express Checkout', () => {
+      render({ active: aws(), expressAccountUrl: EXPRESS_ACCOUNT_URL });
+
+      expect(screen.getByText(/Bought with AWS Marketplace Express Checkout/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'My Account' })).toHaveAttribute('href', EXPRESS_ACCOUNT_URL);
+      expect(screen.getByRole('link', { name: /Manage subscription/ })).toHaveAttribute('href', AWS_SUBSCRIPTIONS_URL);
+    });
+
+    it('says nothing of Express Checkout where the listing is not sold that way', () => {
+      render({ active: aws() });
+
+      expect(screen.queryByText(/Express Checkout/)).not.toBeInTheDocument();
+    });
+
+    it('points an ended AWS subscription at My Account for its invoices, and never a card', () => {
+      render({ previous: [stoppedAws(), stoppedCard()], expressAccountUrl: EXPRESS_ACCOUNT_URL });
+
+      expect(screen.getAllByRole('link', { name: 'My Account' })).toHaveLength(1);
+      expect(screen.getByText(/Its invoices are in/)).toBeInTheDocument();
     });
 
     // A workspace that goes back to a card still gets an AWS bill for the

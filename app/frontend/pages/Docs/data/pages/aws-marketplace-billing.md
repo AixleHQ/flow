@@ -29,6 +29,9 @@ your work email.
   administrators to apply your subscription instead. Flow emails a link to the
   address you give; open it and choose **Confirm the request** to send it.
 
+If the link AWS sent you with has expired, open the subscription in AWS
+Marketplace and choose **Set up your account** again.
+
 A workspace on its free trial or paying by card can switch with **Pay via AWS
 Marketplace** on **Settings → Billing**, where the listing is configured. The
 subscription then reaches the workspace as such a request.
@@ -55,6 +58,38 @@ Applying takes effect at once:
   Marketplace subscriptions. When the subscription ends, no new session starts
   and your data is kept; subscribe again from the listing, or add a card on
   **Settings → Billing**.
+
+### Without an AWS account: Express Checkout
+
+Where the listing is offered in **AWS Marketplace Express Checkout**, you can
+subscribe without an AWS account: sign in to AWS's checkout with an email
+address or a social account and pay by card. AWS offers this to buyers in the
+United States and Canada. The subscription, its price and everything above are
+the same; what differs is where you go at AWS, because you have no AWS console.
+
+- **Subscribing.** After the payment is confirmed, usually within a few minutes,
+  choose **Set up product**. AWS sends you to Flow as described under
+  [Subscribing](#subscribing). If that link has expired, open the subscription
+  in **My Account** in the Express Checkout catalog and choose **Set up
+  product** again.
+- **Managing and cancelling.** In **My Account**, not in the AWS console.
+  **Settings → Billing** links to it under the subscription. Cancelling stops
+  future charges; usage up to the cancellation is still billed.
+- **Invoices and the card.** In **My Account**, under **Account settings →
+  Plan & Billing**. The AWS account number **Settings → Billing** shows is the
+  **Account ID** you find there, which AWS Support asks for.
+- **Subscribing again.** The banner of a workspace whose subscription has ended
+  offers **Express Checkout** beside **Subscribe again**, which opens the
+  listing.
+- **Switching from the free trial or a card.** **Settings → Billing** offers
+  **Pay via Express Checkout** beside **Pay via AWS Marketplace**. The
+  subscription reaches the workspace as a request, the same way.
+- **Who to ask.** AWS Marketplace answers questions about charges, the card,
+  invoices, cancelling and signing in to My Account. We answer questions about
+  Flow itself.
+
+Flow cannot tell which way a subscription was bought, so it shows both ways
+wherever it sends you to AWS.
 
 ## An installation in your own AWS account
 

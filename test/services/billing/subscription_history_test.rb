@@ -111,7 +111,7 @@ class Billing::SubscriptionHistoryTest < ActiveSupport::TestCase
     assert_in_delta 90.0, active.dig(:usage, :worker_minutes), 0.001, "two honoured hours; the disputed one is on nobody's bill"
     assert_equal 750, active.dig(:usage, :estimate, :amount_cents), "ninety minutes at the agreement's rate, no packs"
     assert_equal "usd", active.dig(:usage, :estimate, :currency)
-    assert_equal Billing::SubscriptionHistory::AWS_BILLING_URL, active[:invoices_url]
+    assert_equal Billing::MarketplaceListing::INVOICES_URL, active[:invoices_url]
     assert_empty history[:previous]
   end
 
