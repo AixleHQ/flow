@@ -904,8 +904,8 @@ while the project owns a runner, a deleted one included ("Runner *X* belongs to 
 a runner cannot move to another company."). The project's workflows that name a runner, archived
 ones included, do not block it: the move switches them to Hosted, and the preflight and the
 move report list them (`workflows_switched_to_hosted`) so the admin can pick a runner of the
-target company afterwards. The project's runs and sessions are history by then (a live session
-blocks the move, and work that has not started is cancelled), so the move clears their
+target company afterwards. The project's runs and sessions are history by then (the move first
+cancels every run and session still at work, live agents included), so the move clears their
 `runner_id` too and the report counts them (`cleared_runner_references`). The move also drops
 `runner_id` from the snapshots of the moved workflows' versions (Hosted is the absent key, as in
 `Snapshot.dump`), so no version of a moved project names a runner of its old company. This is a

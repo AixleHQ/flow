@@ -25,6 +25,7 @@ governance, community health — carry none.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
 
 ### Changed
+- **Admin**: moving a project to another company no longer waits for its agents to finish. Confirming the move cancels every run and session still at work in the project, live agents included, and then moves it; the report names each cancelled session and whose it was. A move that is blocked says why beside **Move project**.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
 - **Pages**: a page's chat turns on without a setup step. Its page agent then runs on your first runtime with only the page's brief and the page's own tools; pick a setup step to give it a workflow step's instructions, tools, skills and repositories. Clearing a page's setup step no longer turns its chat off.

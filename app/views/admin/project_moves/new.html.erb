@@ -80,13 +80,16 @@
       <% end %>
 
       <div class="move-actions">
-        <% if @preflight.cancellations? %>
+        <% if @preflight.cancellations? && @preflight.movable? %>
           <div class="move-choice">
             <%= check_box_tag :confirm_cancellations, "1" %>
             <%= label_tag :confirm_cancellations, "Cancel the runs and sessions listed above" %>
           </div>
         <% end %>
         <%= submit_tag "Move project", class: "button button--danger", name: nil, disabled: !@preflight.movable? %>
+        <% unless @preflight.movable? %>
+          <span class="move-muted"><%= @preflight.blockers.join(" ") %></span>
+        <% end %>
       </div>
     <% end %>
   <% end %>

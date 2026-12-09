@@ -35,6 +35,32 @@ class Admin::ProjectMovesTest < ActionDispatch::IntegrationTest
     assert_includes body, "reserved 2 concurrent sessions"
   end
 
+  test "a live agent is offered for cancelling, and the move can be confirmed" do
+    live = create(:terminal_session, :agent_session, project: @s.project, user: @s.owner, state: "running")
+    sign_in_as(@admin)
+
+    get new_admin_project_move_path(@s.project, target_company_id: @s.target.id)
+
+    assert_response :success
+    page = Nokogiri::HTML(response.body)
+    assert_includes page.text.squish, "Session ##{live.id} — Agent session, #{@s.owner.name} (running)"
+    assert page.at_css("input[type=checkbox][name=confirm_cancellations]"), "the cancellation can be confirmed"
+    assert_not page.at_css("input[type=submit][value='Move project']")["disabled"]
+  end
+
+  test "a blocked move says why beside the button, with nothing to confirm" do
+    create(:runner, company: @s.source, project: @s.project, name: "Lab")
+    sign_in_as(@admin)
+
+    get new_admin_project_move_path(@s.project, target_company_id: @s.target.id)
+
+    page = Nokogiri::HTML(response.body)
+    actions = page.at_css(".move-actions:has(input[value='Move project'])")
+    assert actions.at_css("input[type=submit]")["disabled"]
+    assert_includes actions.text.squish, "Runner Lab belongs to this project"
+    assert_nil actions.at_css("input[name=confirm_cancellations]"), "there is a run to cancel, but the move is blocked"
+  end
+
   test "the preflight and the report list the workflows that switch to Hosted" do
     runner = create(:runner, company: @s.source, name: "Prod VPC")
     @s.workflow.update!(runner: runner)
