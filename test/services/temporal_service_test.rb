@@ -426,6 +426,96 @@ class TemporalServiceTest < ActiveSupport::TestCase
     TemporalService.upsert_binding_schedule(schedule_id: "schedule-trigger-2", cron: "0 9 * * *", input: {})
   end
 
+  def unavailable
+    Temporalio::Error::RPCError.new(
+      "Not enough hosts to serve the request", code: Temporalio::Error::RPCError::Code::UNAVAILABLE, raw_grpc_status: nil
+    )
+  end
+
+  # A worker that boots while a Temporal server pod is still joining gets
+  # UNAVAILABLE for a moment; that must not reach Sentry as an unconverged schedule.
+  test "sync_schedules repeats an update Temporal refused for a moment" do
+    with_definitions("alpha")
+    handle = mock("handle")
+    handle.expects(:update).twice.raises(unavailable).then.returns(nil)
+    client = mock("client")
+    client.stubs(:schedule_handle).with("Alpha").returns(handle)
+    client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha") ])
+    schedule_env(client)
+    ScheduleReconciler.stubs(:reconcile_all)
+    TemporalService.expects(:sleep).with(1.0).once
+    Sentry.expects(:capture_message).never
+
+    assert_empty TemporalService.sync_schedules
+  end
+
+  test "sync_schedules reports a schedule Temporal keeps refusing after three attempts" do
+    with_definitions("alpha")
+    handle = mock("handle")
+    handle.expects(:update).times(3).raises(unavailable)
+    client = mock("client")
+    client.stubs(:schedule_handle).with("Alpha").returns(handle)
+    client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha") ])
+    schedule_env(client)
+    ScheduleReconciler.stubs(:reconcile_all)
+    waits = sequence("waits")
+    TemporalService.expects(:sleep).with(1.0).in_sequence(waits)
+    TemporalService.expects(:sleep).with(2.0).in_sequence(waits)
+
+    failures = TemporalService.sync_schedules
+
+    assert_equal 1, failures.size
+    assert_match(/alpha: Temporalio::Error::RPCError: Not enough hosts/, failures.first)
+  end
+
+  # With Temporal down, every call fails only after the SDK's own retries; the
+  # sync must not then wait again for each schedule in turn.
+  test "sync_schedules stops repeating once it has used its retries" do
+    with_definitions("alpha", "beta")
+    alpha = mock("alpha")
+    alpha.expects(:update).times(3).raises(unavailable)
+    beta = mock("beta")
+    beta.expects(:update).once.raises(unavailable)
+    client = mock("client")
+    client.stubs(:schedule_handle).with("Alpha").returns(alpha)
+    client.stubs(:schedule_handle).with("Beta").returns(beta)
+    client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha"), OpenStruct.new(id: "Beta") ])
+    schedule_env(client)
+    ScheduleReconciler.stubs(:reconcile_all)
+    TemporalService.expects(:sleep).twice
+
+    assert_equal 2, TemporalService.sync_schedules.size
+  end
+
+  test "sync_schedules does not repeat an update refused for a lasting reason" do
+    with_definitions("alpha")
+    denied = Temporalio::Error::RPCError.new(
+      "denied", code: Temporalio::Error::RPCError::Code::PERMISSION_DENIED, raw_grpc_status: nil
+    )
+    handle = mock("handle")
+    handle.expects(:update).once.raises(denied)
+    client = mock("client")
+    client.stubs(:schedule_handle).with("Alpha").returns(handle)
+    client.stubs(:list_schedules).returns([ OpenStruct.new(id: "Alpha") ])
+    schedule_env(client)
+    ScheduleReconciler.stubs(:reconcile_all)
+    TemporalService.expects(:sleep).never
+
+    assert_equal 1, TemporalService.sync_schedules.size
+  end
+
+  test "prune_schedules repeats a delete Temporal refused for a moment" do
+    handle = mock("handle")
+    handle.expects(:delete).twice.raises(unavailable).then.returns(nil)
+    client = mock("client")
+    client.stubs(:list_schedules).returns([ OpenStruct.new(id: "gone") ])
+    client.stubs(:schedule_handle).with("gone").returns(handle)
+    schedule_env(client)
+    TemporalService.expects(:sleep).with(1.0).once
+
+    assert_empty TemporalService.prune_schedules(keep: [])
+  end
+
   # One failure must not abort the loop and leave every later schedule missing.
   test "one failing schedule does not stop the others, and is reported" do
     with_definitions("alpha", "beta")

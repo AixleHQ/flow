@@ -29,6 +29,8 @@ governance, community health — carry none.
 - **Sessions & Runs**: two sessions of one project or one person starting at the same moment no longer fail one of them with `Phase create_container failed: … already exists`. Both prepare the same Kubernetes namespace, and the session that found its network policy, pull secret, terminal middleware or the namespace itself already created by the other now uses it.
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
+- **Reviews**: an interactive session given `request_review` gets `review_complete` with it, so its person can close the review it opened even when the step attached only `request_review`.
+- **Sessions & Runs**: a worker that starts while a Temporal server is restarting no longer reports `Schedule sync left 1 schedule(s) unconverged … Not enough hosts to serve the request`. The schedule sync at worker start repeats a call Temporal refuses for a moment, at most twice in one sync, and reports only what still fails.
 
 ## [1.27.0] - 2026-12-08
 
