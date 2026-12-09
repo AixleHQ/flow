@@ -206,7 +206,7 @@ bundle exec license_finder report --format=markdown
 
 # JavaScript — full npm license report
 yarn install
-yarn dlx license-checker-rseidelsohn --markdown --production
+yarn dlx -q license-checker-rseidelsohn --markdown --production
 ```
 
 Run these in CI and reconcile any new or changed licenses against
