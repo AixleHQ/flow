@@ -10,6 +10,7 @@ import type { Column } from './types';
 interface BudgetPageProps {
   taskBudgetDefaults?: TaskBudgetDefault[];
   columns?: Column[];
+  [key: string]: unknown;
 }
 
 // A task's entries from its rows and the project's default rows, both props the page already has,
