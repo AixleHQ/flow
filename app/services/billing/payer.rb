@@ -36,7 +36,9 @@ module Billing
     def subscribed_through_aws?
       return false if company.nil?
 
-      company.marketplace_license.present?
+      # A query, not the association: the current company comes from the list of
+      # the person's memberships, and loading it on one of them reads as an N+1.
+      company.marketplace_licenses.live.exists?
     end
 
     # Not `!none?`: a company that has never paid is still billable — its minutes
