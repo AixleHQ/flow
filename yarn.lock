@@ -983,9 +983,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mantine/core@npm:^9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/core@npm:9.8.3"
+"@mantine/core@npm:^9.9.0":
+  version: 9.9.0
+  resolution: "@mantine/core@npm:9.9.0"
   dependencies:
     "@floating-ui/react": "npm:^0.27.20"
     clsx: "npm:^2.1.1"
@@ -993,83 +993,83 @@ __metadata:
     react-remove-scroll: "npm:^2.7.2"
     type-fest: "npm:^5.10.0"
   peerDependencies:
-    "@mantine/hooks": 9.8.3
+    "@mantine/hooks": 9.9.0
     react: ^19.2.0
     react-dom: ^19.2.0
-  checksum: 10c0/a84348e6cb8b7c3b08bd0ff833912a963a8778c02c395e1fcce8cb5078d59244d4430473919b28e5932df2f87f42f4a7b0078e311fe55b60f0d891b8cbfd575c
+  checksum: 10c0/cdba3fb23578a1524eb13aeb3c494e89b360265a9b40c05e8c34a5b429b4a8737a6a88c62c76448ae9137bee869896f0ab1a4dfe5e2aac700653637389a0df48
   languageName: node
   linkType: hard
 
-"@mantine/dates@npm:^9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/dates@npm:9.8.3"
+"@mantine/dates@npm:^9.9.0":
+  version: 9.9.0
+  resolution: "@mantine/dates@npm:9.9.0"
   dependencies:
     clsx: "npm:^2.1.1"
   peerDependencies:
-    "@mantine/core": 9.8.3
-    "@mantine/hooks": 9.8.3
+    "@mantine/core": 9.9.0
+    "@mantine/hooks": 9.9.0
     dayjs: ">=1.0.0"
     react: ^19.2.0
     react-dom: ^19.2.0
-  checksum: 10c0/43e1069d5898f7ca3211c44524a9acd9106d0310eb20b0a094c73b43954e910060abfe3f6086751b120a820d503e825942a0dd2539c1914e6736f2c98aa19bc6
+  checksum: 10c0/1a073a3f5bb6b592843fac2140b7bb5a30089bd1efb587403cd8daaea78d36f76b636ff1ab9a32574ea5aced3afb59d15bdc7a02da764787d5266debb68e394b
   languageName: node
   linkType: hard
 
-"@mantine/form@npm:^9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/form@npm:9.8.3"
+"@mantine/form@npm:^9.9.0":
+  version: 9.9.0
+  resolution: "@mantine/form@npm:9.9.0"
   dependencies:
     "@standard-schema/spec": "npm:^1.1.0"
     fast-deep-equal: "npm:^3.1.3"
     klona: "npm:^2.0.6"
   peerDependencies:
     react: ^19.2.0
-  checksum: 10c0/50e5698e87213ea13b90dae9c1def70b3edc8f2658314976dcfe3d5790cd049204bba7f0d497a5d8e18f72e42c5e9eed657d3b59b328e22e53895371d98cbff4
+  checksum: 10c0/5acd81684a907aee2b2a70e128769c26ae437364a983eaaabca4a28530a6fe396f390d23db2845cfdc0715390fc42bf8285117eeff8810529989cc2400141a52
   languageName: node
   linkType: hard
 
-"@mantine/hooks@npm:^9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/hooks@npm:9.8.3"
+"@mantine/hooks@npm:^9.9.0":
+  version: 9.9.0
+  resolution: "@mantine/hooks@npm:9.9.0"
   peerDependencies:
     react: ^19.2.0
-  checksum: 10c0/683c6d5ddf938c6b1e676382c96dccf75a313863259f8496a78975e38b597a049136231f298a6739cdabb0b26a42916ab375b9ac74894d8afe23afcb6c66dc49
+  checksum: 10c0/f743d0a2aceac18721265784ec68873e8b2af46e1511f14fc43c7d93f804ddda41dc50353bd20dbda13e0298f13b63681a66f4bba3e3b3687df5eb1d587b39dd
   languageName: node
   linkType: hard
 
-"@mantine/modals@npm:^9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/modals@npm:9.8.3"
+"@mantine/modals@npm:^9.9.0":
+  version: 9.9.0
+  resolution: "@mantine/modals@npm:9.9.0"
   peerDependencies:
-    "@mantine/core": 9.8.3
-    "@mantine/hooks": 9.8.3
+    "@mantine/core": 9.9.0
+    "@mantine/hooks": 9.9.0
     react: ^19.2.0
     react-dom: ^19.2.0
-  checksum: 10c0/11f934e738354031c2825092d0111bcfb8cd596a8201e5cb6580afacaca270e0eeb5ace32063cc13da99a7863d77af35b51869aa9849cb310c8c3ebd85f7fb07
+  checksum: 10c0/800315f3df0a01346cca0badd4d930bb523f79cbc2a22f6ac6a4257c749cca50613e18fd1f061409e40ea5732d3ccfcec13c1e8a05eed33e7400beac4ff079b1
   languageName: node
   linkType: hard
 
-"@mantine/notifications@npm:^9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/notifications@npm:9.8.3"
+"@mantine/notifications@npm:^9.9.0":
+  version: 9.9.0
+  resolution: "@mantine/notifications@npm:9.9.0"
   dependencies:
-    "@mantine/store": "npm:9.8.3"
+    "@mantine/store": "npm:9.9.0"
     react-transition-group: "npm:4.4.5"
   peerDependencies:
-    "@mantine/core": 9.8.3
-    "@mantine/hooks": 9.8.3
+    "@mantine/core": 9.9.0
+    "@mantine/hooks": 9.9.0
     react: ^19.2.0
     react-dom: ^19.2.0
-  checksum: 10c0/1f29306e070e6138d3611d7ed0c09dc4606246e9d9a3c4c80550657122b7fbb8ac62131c0471b03f209f60e44804c9f963e2f1f4507c2b70c035d43b10b94659
+  checksum: 10c0/015167b27315c68ceb583643e98c77f871b4b566909afc97c11deac4c72406127c4367c704ea62b033532158253b1ed5c2b432433cf6a6d5615c41d2f154bf05
   languageName: node
   linkType: hard
 
-"@mantine/store@npm:9.8.3":
-  version: 9.8.3
-  resolution: "@mantine/store@npm:9.8.3"
+"@mantine/store@npm:9.9.0":
+  version: 9.9.0
+  resolution: "@mantine/store@npm:9.9.0"
   peerDependencies:
     react: ^19.2.0
-  checksum: 10c0/3925e3772b4d344b94fadaa55025c5d9078ed821b58c4ec45fe307ccf1f80a9614d790bd050dca9a46de57bcfe589ac9a154a784cfd5ece49b2c109bfd75ffd0
+  checksum: 10c0/11ce29734c6b89418285059609903c32e860686d81dd9bb6d32c85c946946514b5b0a4dc2f1139818afadcd9fbf763d22bff8b743a5d1ce6c4b1e1377c8fa2ea
   languageName: node
   linkType: hard
 
@@ -7058,12 +7058,12 @@ __metadata:
     "@eslint/js": "npm:^9.39.4"
     "@inertiajs/react": "npm:^3.11.0"
     "@inertiajs/vite": "npm:^3.11.0"
-    "@mantine/core": "npm:^9.8.3"
-    "@mantine/dates": "npm:^9.8.3"
-    "@mantine/form": "npm:^9.8.3"
-    "@mantine/hooks": "npm:^9.8.3"
-    "@mantine/modals": "npm:^9.8.3"
-    "@mantine/notifications": "npm:^9.8.3"
+    "@mantine/core": "npm:^9.9.0"
+    "@mantine/dates": "npm:^9.9.0"
+    "@mantine/form": "npm:^9.9.0"
+    "@mantine/hooks": "npm:^9.9.0"
+    "@mantine/modals": "npm:^9.9.0"
+    "@mantine/notifications": "npm:^9.9.0"
     "@rails/actioncable": "npm:^8.1.401"
     "@sentry/react": "npm:^11.20.0"
     "@tabler/icons-react": "npm:^3.54.0"
