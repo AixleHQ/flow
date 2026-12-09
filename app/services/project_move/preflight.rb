@@ -45,6 +45,32 @@ module ProjectMove
               .pluck(:user_id, :state).to_h
     end
 
+    # How many of the project's tasks each person is assigned: { user_id => count }.
+    def assignment_counts
+      @assignment_counts ||= project_tasks.where.not(assignee_id: nil).group(:assignee_id).count
+    end
+
+    # The project's teams each person is in: { user_id => [team, ...] }.
+    def teams_by_member
+      @teams_by_member ||= ProjectTeamMember.where(project_team_id: ProjectTeam.where(project_id: project.id).select(:id))
+                                            .includes(:project_team).order(:project_team_id)
+                                            .group_by(&:user_id).transform_values { |rows| rows.map(&:project_team) }
+    end
+
+    # The teams that keep no member once `user_ids` are off the project: a trigger
+    # that runs as one, or a task assigned to one, finds nobody to run as.
+    def teams_emptied_by(user_ids)
+      leaving = user_ids.to_set
+      ProjectTeam.where(project_id: project.id).includes(:memberships).order(:name).select do |team|
+        team.memberships.any? && team.memberships.all? { |member| leaving.include?(member.user_id) }
+      end
+    end
+
+    def team_row(team)
+      { "id" => team.id, "name" => team.name, "triggers" => team.trigger_bindings.where(enabled: true).count,
+        "tasks" => team.assigned_tasks.count }
+    end
+
     def owner_candidates
       target.ownership_candidates.order(:name)
     end
@@ -120,6 +146,34 @@ module ProjectMove
                                             .order(:name).to_a
     end
 
+    # The target's company-wide install of the same Slack or Teams workspace, for
+    # each detached chat integration it has one for: { integration_id => install }.
+    # The move points those attachments at it instead of dropping them.
+    def chat_successors
+      @chat_successors ||= detached_integrations.filter_map do |integration|
+        next unless (integration.slack? || integration.teams?) && integration.chat_workspace_id
+
+        successor = Integration.active.company_wide.where(company_id: target.id, provider: integration.provider,
+                                                          chat_workspace_id: integration.chat_workspace_id)
+                               .order(:id).first
+        [ integration.id, successor ] if successor
+      end.to_h
+    end
+
+    # The workflows and steps each detached integration is attached to:
+    # { integration_id => ["Workflow", "Workflow › Step", ...] }.
+    def integration_places
+      @integration_places ||= begin
+        workflow_links, step_links = integration_links.map(&:last)
+        workflows = Workflow.where(id: workflow_ids).pluck(:id, :name).to_h
+        steps = Step.unscoped.where(id: step_links.select(:step_id)).pluck(:id, :workflow_id, :name)
+                    .to_h { |id, workflow_id, name| [ id, "#{workflows[workflow_id]} › #{name}" ] }
+        places = workflow_links.pluck(:integration_id, :workflow_id).map { |id, workflow_id| [ id, workflows[workflow_id] ] } +
+                 step_links.pluck(:integration_id, :step_id).map { |id, step_id| [ id, steps[step_id] ] }
+        places.group_by(&:first).transform_values { |rows| rows.map(&:last).sort }
+      end
+    end
+
     # The attachments the move deletes: [[link class, relation], ...].
     def integration_links
       @integration_links ||= begin
@@ -180,7 +234,7 @@ module ProjectMove
         **cancellation_report,
         "detached_repositories" => detached_repositories.map { |repo| { "id" => repo.id, "full_name" => repo.full_name } },
         "detached_trackers" => detached_trackers.map { |tracker| { "id" => tracker.id, "name" => tracker.name } },
-        "detached_integrations" => detached_integrations.map { |integration| { "id" => integration.id, "name" => integration.name } },
+        "detached_integrations" => detached_integrations.map { |integration| detached_integration_row(integration) },
         "deactivated_integrations" => deactivated_integrations.map do |integration, reason|
           { "id" => integration.id, "name" => integration.name, "provider" => integration.provider.to_s, "reason" => reason }
         end,
@@ -219,8 +273,15 @@ module ProjectMove
 
     def runner_label(runner) = runner.deleted? ? "Runner #{runner.name} (deleted)" : "Runner #{runner.name}"
 
-    def assignee_ids
-      BoardTask.joins(:board).where(boards: { project_id: project.id }).where.not(assignee_id: nil).distinct.pluck(:assignee_id)
+    def assignee_ids = assignment_counts.keys
+
+    def project_tasks = BoardTask.joins(:board).where(boards: { project_id: project.id })
+
+    def detached_integration_row(integration)
+      row = { "id" => integration.id, "name" => integration.name, "provider" => integration.provider.to_s,
+              "attached_to" => integration_places.fetch(integration.id, []) }
+      successor = chat_successors[integration.id]
+      successor ? row.merge("switched_to" => { "id" => successor.id, "name" => successor.name }) : row
     end
 
     def deactivation_reason(integration)

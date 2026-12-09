@@ -73,6 +73,45 @@ class ProjectMove::PreflightTest < ActiveSupport::TestCase
     assert_not_includes preflight.people_without_agent_credentials, @s.shared_member
     assert_includes preflight.people_without_agent_credentials, @s.owner
   end
+
+  test "counts each person's assigned tasks and names their teams, and the teams their leaving empties" do
+    crew = create(:project_team, project: @s.project, name: "Release crew")
+    create(:project_team_member, project_team: crew, user: @s.outsider)
+    mixed = create(:project_team, project: @s.project, name: "Mixed")
+    create(:project_team_member, project_team: mixed, user: @s.outsider)
+    create(:project_team_member, project_team: mixed, user: @s.shared_member)
+    @s.schedule_binding.update!(run_as_team: crew)
+
+    preflight = ProjectMove::Preflight.new(project: @s.project, target: @s.target)
+
+    assert_equal({ @s.outsider.id => 1, @s.shared_member.id => 1 }, preflight.assignment_counts)
+    assert_equal [ crew, mixed ], preflight.teams_by_member[@s.outsider.id]
+    assert_equal [ crew ], preflight.teams_emptied_by([ @s.outsider.id ])
+    assert_equal({ "id" => crew.id, "name" => "Release crew", "triggers" => 1, "tasks" => 0 }, preflight.team_row(crew))
+  end
+
+  test "lists where each detached integration is attached, and which ones a Slack of the target takes over" do
+    shared = slack_install(@s.source, "T0SHARED")
+    other = slack_install(@s.source, "T0OTHER")
+    successor = slack_install(@s.target, "T0SHARED")
+    @s.workflow.merge_config!("base_integration_ids" => [ shared.id ])
+    @s.step.update!(integration_ids: [ shared.id, other.id ])
+
+    rows = ProjectMove::Preflight.new(project: @s.project, target: @s.target).to_h["detached_integrations"]
+
+    assert_equal [
+      { "id" => shared.id, "name" => shared.name, "provider" => "slack", "attached_to" => [ "Release", "Release › Draft" ],
+        "switched_to" => { "id" => successor.id, "name" => successor.name } },
+      { "id" => other.id, "name" => other.name, "provider" => "slack", "attached_to" => [ "Release › Draft" ] }
+    ], rows.sort_by { |row| row["id"] }
+  end
+
+  private
+
+  def slack_install(company, team_id)
+    create(:integration, provider: :slack, status: :active, company: company, name: "#{company.name} #{team_id}",
+                         settings: { "team_id" => team_id, "team_name" => team_id })
+  end
 end
 
 class ProjectMove::PreflightRunnersTest < ActiveSupport::TestCase

@@ -115,6 +115,7 @@ module ProjectMove
       Repository.where(id: preflight.detached_repositories.map(&:id)).update_all(integration_id: nil, updated_at: Time.current)
       ProjectTracker.where(id: preflight.detached_trackers.map(&:id))
                     .update_all(status: "detached", primary: false, updated_at: Time.current)
+      switch_chat_links!(preflight)
       preflight.integration_links.each { |_, links| links.delete_all }
       Integration.where(id: preflight.deactivated_integrations.map(&:first).map(&:id))
                  .update_all(status: "inactive", updated_at: Time.current)
@@ -124,6 +125,19 @@ module ProjectMove
       TriggerBinding.release_chat_channels!(TriggerBinding.where(project_id: @project.id))
       ChatChannelConnection.where(project_id: @project.id).delete_all
       ChatConnectCode.where(project_id: @project.id).delete_all
+    end
+
+    # A link that would duplicate one the workflow or step already has to the
+    # successor goes, since a workflow or step attaches an integration once.
+    def switch_chat_links!(preflight)
+      preflight.chat_successors.each do |integration_id, successor|
+        preflight.integration_links.each do |model, links|
+          owner = model == StepResourceLink ? :step_id : :workflow_id
+          moving = links.where(integration_id: integration_id)
+          moving.where(owner => model.where(integration_id: successor.id).select(owner)).delete_all
+          moving.update_all(integration_id: successor.id)
+        end
+      end
     end
 
     # Every runner the project's rows name is one of the source company's, and
@@ -209,7 +223,8 @@ module ProjectMove
         "member_policy" => @member_policy,
         "added_members" => added.map { |user| { "id" => user.id, "email" => user.email } },
         "dropped_members" => dropped.map { |user| { "id" => user.id, "email" => user.email } },
-        "cleared_assignments" => cleared
+        "cleared_assignments" => cleared,
+        "emptied_teams" => preflight.teams_emptied_by(dropped.map(&:id)).map { |team| preflight.team_row(team) }
       }
     end
 
