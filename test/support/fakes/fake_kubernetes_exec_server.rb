@@ -78,6 +78,11 @@ class FakeKubernetesExecServer
 
   def start
     @listener = TCPServer.new("127.0.0.1", 0)
+    # Loopback socket buffers autotune to several MB, so on a loaded CI runner
+    # a writer of 1 MB frames could still be filling them when the test gave
+    # up. A small receive window, set before accept so the TCP handshake
+    # advertises it, makes the stalled reader block the writer almost at once.
+    @listener.setsockopt(Socket::SOL_SOCKET, Socket::SO_RCVBUF, 4096) if @stall == :stdin
     @acceptor = Thread.new { accept_loop }
     self
   end
