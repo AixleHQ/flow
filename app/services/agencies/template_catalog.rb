@@ -37,7 +37,8 @@ module Agencies
       Templates::Exporter.new(project: project, namespace: "agency-#{agency.slug.squeeze('-')}", slug: slug,
                               name: name.to_s.strip, summary: summary.presence).call
     rescue Templates::Exporter::ExportError => e
-      raise Templates::Exporter::ExportError, e.errors.map { |message| in_agency_terms(message) }
+      errors = e.errors.map { |message| in_agency_terms(message) }
+      raise Templates::Exporter::ExportError, errors
     end
 
     # The exporter's wording is for export_template, whose include_assets an agency
