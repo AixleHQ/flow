@@ -838,6 +838,13 @@ runners:
     internal_token: <%= ENV['RUNNERS_RELAY_INTERNAL_TOKEN'] %>
     public_path: <%= ENV['RUNNERS_RELAY_PUBLIC_PATH'] || '/runner/v1/tunnel' %>
     tunnel_mode: <%= ENV['RUNNERS_RELAY_TUNNEL_MODE'] %>
+  # Extra proxy ranges (comma-separated CIDRs) whose X-Forwarded-For the app trusts, for
+  # the runner gateway's per-address throttle and the logged address
+  # (config/initializers/runner_trusted_proxies.rb). Rails already trusts the private
+  # ranges; list the in-cluster ranges here only when the ingress and the runner relay
+  # run on addresses outside them. Never a range the internet can reach: a client could
+  # then choose the address that is counted.
+  trusted_proxies: <%= ENV['RUNNERS_TRUSTED_PROXIES'] %>
   # The platform's runner pins (docs/design/agent-runtimes/DESIGN.md §14.2),
   # read through Runners::Infrastructure::Gateway::Release. Plain values, no ENV: they are the same for
   # every installation. Committed, not derived from a release: publishing

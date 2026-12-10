@@ -113,6 +113,9 @@ func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 		route = rawRoute
 	}
 	out := s.serveProxy(w, r, route, below)
+	if s.cutting.Load() {
+		out.result = ProxyCut
+	}
 	s.metrics.ProxyRequests.WithLabelValues(out.result).Inc()
 	// The path and the query are the agent's and may carry a token: only the route is logged.
 	s.log.Info("callback proxy request", "route", truncate(route, 64), "method", r.Method, "status", out.status,

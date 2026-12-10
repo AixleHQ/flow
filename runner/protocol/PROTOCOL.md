@@ -373,9 +373,12 @@ integer is read as that integer before it is checked.
 - **What is returned.** The machine's own ops with a `sequence` above `after` and no result yet,
   oldest first, at most 20. A full batch means more may be waiting: the runner polls again at once
   with the new `after`.
-- **Waiting.** With nothing to return, the gateway holds the request for up to `wait` seconds and
+- **Waiting.** With nothing to return, the platform holds the request for up to `wait` seconds and
   answers as soon as an op is enqueued. When the wait ends with nothing, the answer is
-  `{"ops": []}`, and the runner polls again.
+  `{"ops": []}`, and the runner polls again. The gateway or the runner relay may hold it, and a
+  runner cannot tell which: the relay makes short reads (`wait=0`) on the runner's own token, so
+  every check of §3 and every limit of §2 applies to each of them. An `X-Aixle-Runner-Wake` header
+  on an answer is the relay's and is stripped there; a runner ignores it.
 - **One waiting poll per machine.** Only one poll of a machine waits at a time. A newer poll with
   `wait` above 0 ends the machine's older waiting poll, which answers `{"ops": []}` at once, and
   the newer one waits. A poll with `wait=0` ends no other poll. Two polls that start together may

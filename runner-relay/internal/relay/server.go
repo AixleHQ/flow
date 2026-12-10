@@ -18,6 +18,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/aixlehq/aixle-runner-relay/internal/config"
 	"github.com/aixlehq/aixle-runner-relay/internal/rails"
 	"github.com/aixlehq/aixle-runner-relay/internal/ticket"
 	"github.com/aixlehq/aixle-runner/protocol/tunnel"
@@ -44,6 +45,9 @@ var semver = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)` +
 
 // Options configure a Server.
 type Options struct {
+	// Role is config.RoleFull (the default) or config.RoleStateless, which serves the ops
+	// long-poll and the callback proxy only (§10.2.6).
+	Role     string
 	Verifier *ticket.Verifier
 	Guard    ticket.Guard
 	Metrics  *Metrics
@@ -56,6 +60,12 @@ type Options struct {
 	// Gateway authorizes the callback proxy's requests (§10.3); nil leaves
 	// `/runner/v1/proxy/` unserved.
 	Gateway ProxyAuthorizer
+	// OpsReader makes the ops long-poll's short reads, and OpsHub holds its subscription;
+	// without both `/runner/v1/ops` is not served. OpsMaxWaiting caps the requests held at
+	// once; zero is DefaultOpsMaxWaiting.
+	OpsReader     OpsReader
+	OpsHub        *OpsHub
+	OpsMaxWaiting int
 	// ProxyReadIdle is how long a proxied request may go without data; zero is 900 s.
 	ProxyReadIdle time.Duration
 	// ProxyWriteTimeout is how long one write of a proxied answer to the runner may take;
@@ -98,6 +108,10 @@ type Server struct {
 	routeMu  sync.Mutex
 	routeGen uint64
 
+	ops *opsService
+	// cutting is set when the shutdown gives up waiting for proxy requests and closes them.
+	cutting atomic.Bool
+
 	// proxyTransport carries the callback proxy's forwards.
 	proxyTransport *http.Transport
 
@@ -137,8 +151,14 @@ func New(opts Options) *Server {
 	if opts.ProxyReadIdle == 0 {
 		opts.ProxyReadIdle = DefaultProxyReadIdle
 	}
-	return &Server{proxyTransport: newProxyTransport(), opts: opts, log: opts.Logger, registry: opts.Registry, metrics: opts.Metrics, reconcileNow: make(chan struct{}, 1)}
+	s := &Server{proxyTransport: newProxyTransport(), opts: opts, log: opts.Logger, registry: opts.Registry, metrics: opts.Metrics, reconcileNow: make(chan struct{}, 1)}
+	if opts.OpsReader != nil && opts.OpsHub != nil {
+		s.ops = newOpsService(s)
+	}
+	return s
 }
+
+func (s *Server) stateless() bool { return s.opts.Role == config.RoleStateless }
 
 type discard struct{}
 
@@ -147,11 +167,17 @@ func (discard) Write(p []byte) (int, error) { return len(p), nil }
 // Registry is the connected machines.
 func (s *Server) Registry() Registry { return s.registry }
 
-// Handler serves the tunnel upgrade, the browser's edge and the callback proxy.
+// Handler serves the tunnel upgrade, the browser's edge, the callback proxy and the ops
+// long-poll. The `stateless` role serves the last two only and answers `404` to the rest.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET "+Path, s.upgrade)
-	mux.HandleFunc(EdgePrefix, s.edge)
+	if !s.stateless() {
+		mux.HandleFunc("GET "+Path, s.upgrade)
+		mux.HandleFunc(EdgePrefix, s.edge)
+	}
+	if s.ops != nil {
+		mux.HandleFunc("GET "+OpsPath, s.ops.serve)
+	}
 	if s.opts.Gateway == nil {
 		return mux
 	}
@@ -166,7 +192,10 @@ func (s *Server) Handler() http.Handler {
 	})
 }
 
-// Ready says whether the service takes new connections: Redis answers (a ticket
+// Ready says whether the service takes new connections. The `stateless` role is ready
+// unless it is draining: Redis is shared by every pod, so a check of it would take all of
+// them out of the Service at once, when a Redis outage only turns the waits into short polls
+// and the proxy does not use Redis (§10.2.6). The `full` role: Redis answers (a ticket
 // cannot be accepted without it), the signal subscription is live, the last
 // reconcile pass is not older than three intervals, and no drain is under way. It does
 // not depend on Rails being up: a pass that Rails did not answer still counts, so a
@@ -174,6 +203,9 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) Ready(ctx context.Context) error {
 	if s.Draining() {
 		return errors.New("draining")
+	}
+	if s.stateless() {
+		return nil
 	}
 	if err := s.opts.Guard.Ping(ctx); err != nil {
 		return err
@@ -204,11 +236,30 @@ func (s *Server) Drain() {
 	s.mu.Lock()
 	s.draining = true
 	s.mu.Unlock()
+	if s.ops != nil {
+		s.ops.drain()
+	}
 	for _, m := range s.registry.All() {
 		if err := m.sess.GoAway(); err != nil {
 			s.log.Debug("GOAWAY not sent", "environment_id", m.EnvironmentID, "error", err.Error())
 		}
 	}
+}
+
+// ShutdownStateless ends a `stateless` process: it drains (every ops wait answers at once, new
+// ops requests get `503`, `/readyz` fails), stops accepting, and gives the requests that are
+// open, the callback proxy's long ones, up to grace to finish. What is left is closed and
+// counted as `cut` (§10.2.6).
+func (s *Server) ShutdownStateless(srv *http.Server, grace time.Duration) error {
+	s.Drain()
+	ctx, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	err := srv.Shutdown(ctx)
+	if err != nil {
+		s.cutting.Store(true)
+		srv.Close()
+	}
+	return err
 }
 
 // Wait returns when every connection has ended, or with ctx's error.

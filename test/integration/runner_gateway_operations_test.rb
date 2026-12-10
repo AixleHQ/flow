@@ -110,6 +110,54 @@ class RunnerGatewayOperationsTest < ActionDispatch::IntegrationTest
                  response.parsed_body["ops"]
   end
 
+  # == the wake header (runner-relay.md §10.2.2) ==
+
+  test "a wait=0 answer with no ops and no update names the channel the relay waits on" do
+    poll(@pair, wait: 0)
+
+    assert_response :ok
+    assert_equal({ "ops" => [] }, response.parsed_body)
+    assert_equal "runner_env_#{@environment.id}", response.headers["X-Aixle-Runner-Wake"]
+  end
+
+  test "a wait=0 answer with ops has no wake header" do
+    enqueue
+
+    poll(@pair, wait: 0)
+
+    assert_equal [ 1 ], sequences
+    assert_nil response.headers["X-Aixle-Runner-Wake"]
+  end
+
+  test "a wait=0 answer with an update has no wake header" do
+    Runners::Interface.stubs(:below_recommended?).returns(true)
+    Runners::Interface.stubs(:update_for).returns(Struct.new(:version, :sha256).new("1.5.0", "a" * 64))
+
+    poll(@pair, wait: 0)
+
+    assert_response :ok
+    assert response.parsed_body.key?("update")
+    assert_nil response.headers["X-Aixle-Runner-Wake"]
+  end
+
+  test "a refusal has no wake header" do
+    get "/runner/v1/ops", params: { after: 0, wait: 0 }, headers: headers_for("aracc_unknown")
+
+    assert_response :unauthorized
+    assert_nil response.headers["X-Aixle-Runner-Wake"]
+
+    poll(@pair, after: -1, wait: 0)
+    assert_response :bad_request
+    assert_nil response.headers["X-Aixle-Runner-Wake"]
+  end
+
+  test "a wait above 0 has no wake header" do
+    poll(@pair, wait: 1)
+
+    assert_response :ok
+    assert_nil response.headers["X-Aixle-Runner-Wake"]
+  end
+
   test "an op enqueued before the poll is returned at once and becomes delivered" do
     operation = enqueue(payload: { "cmd" => [ "true" ] })
 
