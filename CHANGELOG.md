@@ -27,6 +27,7 @@ governance, community health — carry none.
 - **Templates**: a template that limits the tools of a server not on http (`stdio`, `sse`) is refused, with the server and its transport, as the step editor and the personal MCP server refuse such a limit. It used to install, and a limited `stdio` server was then left out of the step's sessions.
 - **Workflows**: a server that had a tool limit and has since moved off http (to `sse` or `stdio`) is left out of the step's sessions, and its row in the step or the workflow's base resources says agents don't get it, with **Remove limit**. An `sse` server used to keep its limit, on a transport where the limit cannot hold.
 - **Sessions & Runs**: when a Flow tool fails in a session (a board, chat or pull request tool, a wrapper), the agent's client now gets the call marked as an error. It used to arrive as a normal result that only began with `Error (exit N):`.
+- **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
 
 ## [2.3.0] - 2026-12-19
 
