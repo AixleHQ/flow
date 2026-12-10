@@ -95,8 +95,6 @@
   gap: 10px;
 }
 
-/* One grid for every card, so name, status, action and menus sit in the same column on each:
-   the cards differ only in which of these slots they fill. */
 .row {
   position: relative;
   display: grid;
@@ -378,8 +376,6 @@
   color: var(--app-text-primary);
 }
 
-/* Below this width the card cannot hold name, status and action on one line, so the status and
-   the action drop to a second line under the name. */
 /* Below this width the card cannot hold name, status and action on one line. The text block and the
    status-and-action block dissolve into the grid, so the status can sit under the name and the
    action on a line of its own, without rendering either twice. Row gaps are margins, because an
@@ -461,7 +457,6 @@
     grid-area: name;
   }
 
-  /* The status may run on under the two icons, which are short enough to end above it. */
   .chip {
     grid-column-end: -1;
     justify-self: start;
