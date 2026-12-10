@@ -22,9 +22,7 @@ describe('runtimeStatus', () => {
   });
 
   it('reports a usage limit, which the server also reports as not launchable', () => {
-    expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z', launchable: false }))).toBe(
-      'limit',
-    );
+    expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z', launchable: false }))).toBe('limit');
     expect(runtimeStatus(credential({ quotaExhaustedUntil: '2026-12-07T14:00:00Z', connectionStatus: 'error' }))).toBe(
       'signin',
     );

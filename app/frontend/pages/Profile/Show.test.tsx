@@ -101,7 +101,7 @@ afterEach(() => {
 
 const openDetails = async (agentName: string) => {
   await userEvent.click(screen.getByRole('button', { name: `Connection details for ${agentName}` }));
-  return within(await screen.findByRole('dialog'));
+  return screen.findByRole('dialog');
 };
 
 // The page reads the AWS connection when it mounts; the auth modal starts a session and polls it.
@@ -254,7 +254,7 @@ describe('Profile/Show', () => {
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     expect(screen.queryByText('Claude Design')).not.toBeInTheDocument();
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.getByText('Claude Design')).toBeInTheDocument();
     expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
@@ -304,7 +304,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.getByRole('button', { name: 'Reconnect' })).toBeInTheDocument();
     expect(details.getByText('Connected')).toBeInTheDocument();
@@ -316,7 +316,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
@@ -326,7 +326,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.getByRole('button', { name: 'Connect' })).toBeInTheDocument();
   });
@@ -336,7 +336,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.queryByText('Claude Design')).not.toBeInTheDocument();
   });
@@ -347,7 +347,7 @@ describe('Profile/Show', () => {
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
     await userEvent.click(details.getByRole('button', { name: 'Connect' }));
 
     expect(await screen.findByText('Connect Design for Claude Code')).toBeInTheDocument();
@@ -377,7 +377,7 @@ describe('Profile/Show', () => {
     expect(screen.queryByText('Connected')).not.toBeInTheDocument();
     expect(screen.queryByText(/invalid_grant/)).not.toBeInTheDocument();
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.getByText(/^Anthropic rejected the saved sign-in\./)).toBeInTheDocument();
     expect(details.getByText('claudeAiOauth invalid_grant — reconnection required')).toBeInTheDocument();
@@ -563,7 +563,7 @@ describe('Profile/Show', () => {
       'Claude Code is skipped, so steps start on Cursor CLI. It is back in your order when the limit resets.',
     );
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.getByRole('button', { name: 'Sign in again' })).toBeInTheDocument();
   });
@@ -645,7 +645,7 @@ describe('Profile/Show', () => {
     expect(screen.getByText(/^Sign-in expires in 1[78] min$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Renew' })).toBeInTheDocument();
 
-    const details = await openDetails('Claude Code');
+    const details = within(await openDetails('Claude Code'));
 
     expect(details.getByText('Signed in')).toBeInTheDocument();
     expect(details.queryByText('Configured')).not.toBeInTheDocument();

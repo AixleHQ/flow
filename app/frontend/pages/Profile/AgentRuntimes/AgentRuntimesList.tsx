@@ -1,11 +1,4 @@
-import {
-  type Announcements,
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
+import { type Announcements, closestCenter, DndContext, type DragEndEvent, useSensor, useSensors } from '@dnd-kit/core';
 import {
   arrayMove,
   SortableContext,
