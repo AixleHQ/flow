@@ -8,7 +8,7 @@ class AddWorkersPromptTest < ActiveSupport::TestCase
   setup do
     Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
     @company = create(:company)
-    @admin = create(:user, :admin, :onboarding_completed, company: @company)
+    @admin = create(:user, :owner, :onboarding_completed, company: @company)
     @project = create(:project, company: @company, owner: @admin)
     with_company_limit(@company, 1)
     enqueue
@@ -26,7 +26,7 @@ class AddWorkersPromptTest < ActiveSupport::TestCase
                     .for_company(SessionAdmissionForecast.new(@company.id))
   end
 
-  test "UC-5.1: an admin of a company that pays by card is sent to add a worker once a session has waited 5 minutes" do
+  test "UC-5.1: an owner of a company that pays by card is sent to add a worker once a session has waited 5 minutes" do
     travel_to(6.minutes.ago) { enqueue }
 
     assert_equal({ kind: "card", listing_url: nil }, prompt)
@@ -64,25 +64,27 @@ class AddWorkersPromptTest < ActiveSupport::TestCase
     assert_nil prompt
   end
 
-  test "UC-5.4: an admin on the free trial is sent to add a card" do
+  test "UC-5.4: an owner on the free trial is sent to add a card" do
     @company.update!(billing_state: "trialing")
     travel_to(6.minutes.ago) { enqueue }
 
     assert_equal "trial", prompt[:kind]
   end
 
-  test "UC-5.5: an admin paying through AWS Marketplace is sent to the listing" do
+  test "UC-5.5: an owner paying through AWS Marketplace is sent to the listing" do
     @company.update_columns(billing_provider: Company::BILLING_PROVIDER_AWS_MARKETPLACE)
     travel_to(6.minutes.ago) { enqueue }
 
     assert_equal({ kind: "aws_marketplace", listing_url: Billing::MarketplaceListing.listing_url }, prompt)
   end
 
-  test "UC-5.6: anyone but an admin is asked to ask an admin" do
+  test "UC-5.6: anyone but an owner is asked to ask an owner" do
     employee = create(:user, :employee, :onboarding_completed, company: @company)
+    admin = create(:user, :admin, :onboarding_completed, company: @company)
     travel_to(6.minutes.ago) { enqueue }
 
-    assert_equal "ask_admin", prompt(employee)[:kind]
+    assert_equal "ask_owner", prompt(employee)[:kind]
+    assert_equal "ask_owner", prompt(admin)[:kind]
   end
 
   test "UC-5.7: a company we carry is never asked to buy workers" do

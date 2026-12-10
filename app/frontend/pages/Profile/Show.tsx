@@ -94,6 +94,7 @@ const AVAILABLE_AGENTS = AGENT_TYPES.map((type) => ({
 
 const ROLE_COLORS: Record<UserRole, string> = {
   super_admin: 'grape',
+  owner: 'indigo',
   admin: 'blue',
   employee: 'gray',
   viewer: 'teal',
@@ -101,6 +102,7 @@ const ROLE_COLORS: Record<UserRole, string> = {
 
 const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Super Admin',
+  owner: 'Owner',
   admin: 'Admin',
   employee: 'Employee',
   viewer: 'Viewer',

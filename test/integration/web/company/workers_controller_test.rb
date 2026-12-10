@@ -92,19 +92,23 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "UC-5.1, UC-5.6: once every worker has been busy 5 minutes an admin is sent to add one, anyone else to ask" do
+  test "UC-5.1, UC-5.6: once every worker has been busy 5 minutes an owner is sent to add one, anyone else to ask" do
     with_company_limit(@company, 1)
     enqueue(@sdlc)
     SessionAdmissionService.drain!
     travel_to(6.minutes.ago) { enqueue(@sdlc) }
 
-    sign_in_as(@admin)
+    sign_in_as(create(:user, :owner, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD))
     get company_workers_path
     assert_inertia_props { |props| assert_equal "card", props[:addWorkers]["kind"] }
 
+    sign_in_as(@admin)
+    get company_workers_path
+    assert_inertia_props { |props| assert_equal "ask_owner", props[:addWorkers]["kind"] }
+
     sign_in_as(@employee)
     get company_workers_path
-    assert_inertia_props { |props| assert_equal "ask_admin", props[:addWorkers]["kind"] }
+    assert_inertia_props { |props| assert_equal "ask_owner", props[:addWorkers]["kind"] }
   end
 
   # == how a project gets workers, set here (§4.1) ==

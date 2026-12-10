@@ -23,7 +23,7 @@ class Web::MarketplaceProposalsController < Web::ApplicationController
 
   EXPIRED = "That link has expired. Open the page AWS Marketplace sent you to and ask again."
   NO_SUBSCRIPTION = "We cannot find the subscription that request was for."
-  DECLINED = "The administrators of that workspace declined this request."
+  DECLINED = "The owners of that workspace declined this request."
 
   def create
     return refuse(NO_SUBSCRIPTION) unless license&.proposable?
@@ -94,7 +94,7 @@ class Web::MarketplaceProposalsController < Web::ApplicationController
   def raise_proposal(proposed, email)
     Billing::MarketplaceLicenseProposal.raise!(license: proposed, email: email)
     proposed.reload
-    notify_admins(proposed)
+    notify_owners(proposed)
     administrator = administrator_at(proposed.proposed_company, email)
     return send_to_sign_in(administrator, proposed.proposed_company) if administrator
 
@@ -104,7 +104,7 @@ class Web::MarketplaceProposalsController < Web::ApplicationController
     redirect_to new_workspace_path(email: email)
   end
 
-  # The proved address is an administrator's of the very workspace being asked
+  # The proved address is an owner's of the very workspace being asked
   # -- one that cancelled and subscribed again, as a rule. They are who decides,
   # so the request is put in front of them: not by signing them in, which the
   # link must not do -- it is reusable for two hours, and anyone with a
@@ -112,7 +112,7 @@ class Web::MarketplaceProposalsController < Web::ApplicationController
   # sending them through the sign-in the workspace's own policy allows, with
   # the Billing page as where it lands.
   def administrator_at(company, email)
-    administrator = company.billing_admins.find_by(email: email.to_s.downcase)
+    administrator = company.owners.find_by(email: email.to_s.downcase)
     administrator unless administrator&.deleted?
   end
 
@@ -121,12 +121,11 @@ class Web::MarketplaceProposalsController < Web::ApplicationController
     redirect_to login_path(email: administrator.email)
   end
 
-  # Every administrator, because there is no billing contact and the decision
-  # moves who pays for their workspace. The one who asked included: the mail is
+  # Every owner, because the decision moves who pays for their workspace. The one who asked included: the mail is
   # the way to the request should they not sign in now.
-  def notify_admins(proposed)
-    proposed.proposed_company.billing_admins.find_each do |admin|
-      MarketplaceProposalMailer.raised(proposed, admin).deliver_later
+  def notify_owners(proposed)
+    proposed.proposed_company.owners.find_each do |owner|
+      MarketplaceProposalMailer.raised(proposed, owner).deliver_later
     end
   end
 

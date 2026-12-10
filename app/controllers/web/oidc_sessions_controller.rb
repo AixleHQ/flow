@@ -202,7 +202,7 @@ class Web::OidcSessionsController < Web::ApplicationController
   def verifying_own_connection?(provider)
     return false unless signed_in?
 
-    current_user.company_memberships.active.exists?(company_id: provider.company_id, role: "admin")
+    current_user.company_memberships.active.administering.exists?(company_id: provider.company_id)
   end
 
   def enter(user, provider, return_to)

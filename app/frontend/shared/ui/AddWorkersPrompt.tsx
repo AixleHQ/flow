@@ -15,7 +15,7 @@ import type { SharedProps } from './types';
  * company is busy, where we host.
  */
 export interface AddWorkers {
-  kind: 'card' | 'trial' | 'aws_marketplace' | 'ask_admin';
+  kind: 'card' | 'trial' | 'aws_marketplace' | 'ask_owner';
   listingUrl?: string | null;
 }
 
@@ -25,7 +25,7 @@ const TEXT: Record<AddWorkers['kind'], string> = {
   card: 'Need more hands? Add a worker and the next session starts now.',
   trial: 'The trial runs one worker. Add a card to run more at once.',
   aws_marketplace: 'Add workers in your AWS Marketplace subscription.',
-  ask_admin: 'Ask an admin to add workers.',
+  ask_owner: 'Ask an owner to add workers.',
 };
 
 function Action({ prompt }: { prompt: AddWorkers }) {

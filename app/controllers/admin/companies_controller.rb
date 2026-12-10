@@ -66,15 +66,15 @@ module Admin
         "the reservations are paused, and every project shares the #{row[:limit]} until they are lowered to fit."
     end
 
-    # The first admin, and everyone on the invite list, gets the invitation a
-    # company admin sends from Members. The admin goes first: listed again below,
-    # they are only sent the link again.
+    # The owner, and everyone on the invite list, gets the invitation a company
+    # admin sends from Members. The owner goes first: listed again below, they
+    # are only sent the link again.
     def invite_members(company)
       if company.initial_admin_email.present?
-        admin = CompanyInvitation.call(company: company, email: company.initial_admin_email, role: "admin")
+        owner = CompanyInvitation.call(company: company, email: company.initial_admin_email, role: "owner")
       end
       members = CompanyInvitation.invite_all(company: company, addresses: company.invite_emails, role: company.invite_role)
-      [ admin, *members ].compact
+      [ owner, *members ].compact
     end
 
     # Where we host, a company made here pays the way a self-serve signup does —

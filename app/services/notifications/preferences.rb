@@ -7,7 +7,7 @@ module Notifications
     module_function
 
     def payload(user)
-      admin = user.company_memberships.active.where(role: "admin").exists?
+      admin = user.company_memberships.active.administering.exists?
       overrides = user_overrides(user)
       kinds = Registry.all.reject { |kind| kind.admins_only? && !admin }
       {

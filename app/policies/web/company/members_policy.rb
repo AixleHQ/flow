@@ -9,20 +9,22 @@ module Web
 
       # Inviting, changing and removing the client's people is the client's own
       # admins' job; an agency's rows are kept by the agency (Agencies::AccessSync).
+      # Owners are the owners' own: an admin who could demote or remove one could
+      # take the company's billing and its way in for themselves.
       def create?
-        client_admin?
+        client_admin? && (owner? || !granting_owner?)
       end
 
       def resend?
-        client_admin? && same_company? && !target_membership.delegated?
+        client_admin? && same_company? && !target_membership.delegated? && owner_untouched?
       end
 
       def update?
-        client_admin? && same_company? && !target_membership.delegated? && not_changing_own_role?
+        client_admin? && same_company? && !target_membership.delegated? && not_changing_own_role? && owner_untouched?
       end
 
       def destroy?
-        client_admin? && same_company? && !target_membership.delegated? && not_self?
+        client_admin? && same_company? && !target_membership.delegated? && not_self? && owner_untouched?
       end
 
       private
@@ -44,6 +46,15 @@ module Web
 
       def not_self?
         context.params[:id].to_s != current_user.id.to_s
+      end
+
+      def owner_untouched?
+        owner? || (!target_membership.owner? && !granting_owner?)
+      end
+
+      def granting_owner?
+        requested = context.params[:user]
+        requested.respond_to?(:key?) && requested[:role].to_s == "owner"
       end
 
       def not_changing_own_role?

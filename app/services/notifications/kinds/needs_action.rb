@@ -143,7 +143,7 @@ module Notifications
                                           tone: :action, icon: :user_question
 
         def recipient_ids(event)
-          CompanyMembership.active.where(company_id: event.company.id, role: "admin").pluck(:user_id)
+          CompanyMembership.active.administering.where(company_id: event.company.id).pluck(:user_id)
         end
 
         def relevant?(event)

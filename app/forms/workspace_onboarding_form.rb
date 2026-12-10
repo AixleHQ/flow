@@ -69,7 +69,7 @@ class WorkspaceOnboardingForm
       # for the seeds and every other path that does not choose.
       @company = Company.create!(name: name.strip, email_domain: email_domain, state: "active", **billing_terms)
       owner.save! if owner.new_record?
-      owner.company_memberships.create!(company: @company, role: "admin", state: "active", accepted_at: Time.current)
+      owner.company_memberships.create!(company: @company, role: "owner", state: "active", accepted_at: Time.current)
       # The trial's one worker, and a number to bill once it pays: no limit is
       # unbounded and unbilled, which is ours to grant from the admin. The
       # company raises it from settings after adding a card -- or at once, for

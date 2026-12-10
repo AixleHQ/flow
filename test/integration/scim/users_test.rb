@@ -89,6 +89,21 @@ class Scim::UsersTest < ActionDispatch::IntegrationTest
     assert_equal "revoked", membership.reload.state
   end
 
+  # The owners are who can turn the sync off; with none left, nobody could.
+  test "a directory cannot deactivate the last owner, even with admins left" do
+    owner = create(:user, company: @company, membership_role: "owner")
+    create(:user, company: @company, membership_role: "admin")
+    membership = owner.company_memberships.find_by(company: @company)
+
+    patch "/scim/Users/#{membership.id}", headers: scim_headers, params: {
+      schemas: [ "urn:ietf:params:scim:api:messages:2.0:PatchOp" ],
+      Operations: [ { op: "replace", path: "active", value: false } ]
+    }.to_json
+
+    assert_equal "active", membership.reload.state, "the last owner must survive a deprovisioning"
+    assert membership.owner?
+  end
+
   test "a rename cannot repoint a membership at somebody else's account" do
     # The critical one: without this guard a directory could PATCH userName to an
     # unrelated address and hand that stranger whatever role the row held —
