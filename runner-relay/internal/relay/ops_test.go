@@ -703,7 +703,10 @@ func TestABrokenRedisConnectionWakesEveryWaitAndThePollsAfterItWork(t *testing.T
 	ch := first(h.poll(opsToken, "wait=25"))
 	h.waiting(1)
 
-	h.redis.CloseClientConnections()
+	h.redis.Close()
+	if err := h.redis.Restart(); err != nil {
+		t.Fatal(err)
+	}
 	r := h.await(ch)
 
 	if r.status != 200 || h.result(OpsWoken) != 1 {
