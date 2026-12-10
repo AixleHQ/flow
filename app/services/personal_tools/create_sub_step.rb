@@ -7,6 +7,7 @@ module PersonalTools
       description "Add a sub-step (checklist item) to a workflow step. Sub-steps track progress within a step."
       audience :user
       tags :workflows
+      returns id: :integer, step_id: :integer, name: :string, position: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :step_id, type: :integer, description: "Step id.", required: true

@@ -7,6 +7,7 @@ module PersonalTools
       description "Skip the current step of a workflow run."
       audience :user
       tags :workflows
+      returns run_id: :integer, skipped_step_run_id: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :run_id, type: :integer, description: "Workflow run id.", required: true
       param :reason, type: :string, description: "Why the step is being skipped."

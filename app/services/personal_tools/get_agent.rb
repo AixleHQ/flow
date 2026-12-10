@@ -13,6 +13,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns "ToolOutputs::AgentResource"
       param :project_id, type: :integer, description: "Project id.", required: true
       param :agent_id, type: :integer, description: "Agent id (see list_agents).", required: true
     end
@@ -24,11 +25,7 @@ module PersonalTools
       agent = Agent.visible_for_project(project).find_by(id: params[:agent_id])
       return error("Agent not found in this project") unless agent
 
-      success(id: agent.id, name: agent.name, title: agent.title, icon: agent.icon,
-              persona: agent.persona, principles: agent.principles,
-              communication_style: agent.communication_style,
-              source: agent.source.to_s, scope: agent.scope_type,
-              current_version_number: agent.current_version_number)
+      success(ToolOutputs::AgentResource.new(agent).to_h)
     end
   end
 end

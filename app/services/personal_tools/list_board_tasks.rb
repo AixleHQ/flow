@@ -11,6 +11,8 @@ module PersonalTools
       audience :user
       tags :board
       read_only
+      returns project_id: :integer, total: :integer, limit: :integer, offset: :integer, has_more: :boolean,
+              tasks: [ "ToolOutputs::BoardTaskRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :query, type: :string,
             description: "Words from the task title, or a task number (`12` or `#12`) — the board's search box."
@@ -42,13 +44,9 @@ module PersonalTools
       total = tasks.count
       limit = requested_limit
       offset = requested_offset
-      rows = tasks.in_flat_board_order.limit(limit).offset(offset).map do |t|
-        { id: t.id, number: t.number, title: t.title, task_type: t.task_type, priority: t.priority,
-          column: t.board_column&.name, column_id: t.board_column_id,
-          assignee: t.assignee&.name, assignee_id: t.assignee_id, tags: t.tags, archived: t.archived? }
-      end
+      rows = tasks.in_flat_board_order.limit(limit).offset(offset).to_a
       success(project_id: project.id, total: total, limit: limit, offset: offset,
-              has_more: offset + rows.size < total, tasks: rows)
+              has_more: offset + rows.size < total, tasks: ToolOutputs::BoardTaskRowResource.new(rows).to_h)
     end
 
     private

@@ -11,6 +11,7 @@ module PersonalTools
                   "Read the step with get_workflow_step first — every id list here replaces the current one."
       audience :user
       tags :workflows
+      returns id: :integer, name: :string, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :step_id, type: :integer, description: "Step id.", required: true

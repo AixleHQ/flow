@@ -8,6 +8,7 @@ module PersonalTools
                   "comment can be edited, and only within 3 hours of posting it."
       audience :user
       tags :board
+      returns id: :integer, task_id: :integer, task_number: :integer, body: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

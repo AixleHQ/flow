@@ -3,6 +3,21 @@
 module PersonalTools
   # The template catalog, as its public page browses it.
   class SearchTemplateCatalog < Base
+    # A catalog entry as Templates::Presenter.summary gives it; get_template's detail adds to it.
+    TEMPLATE = {
+      identifier: :string, namespace: :string, slug: :string,
+      publisher: { name: :string, display_name: :string, url: :string?, verified: :boolean },
+      name: :string, summary: :string?, kind: :string, version: :integer, commit_sha: :string,
+      categories: [ :string ], install_count: :integer,
+      requires: {
+        integrations: [ :string ],
+        repositories: [ { key: :string, purpose: Tools::OutputSchemas::Optional.new(:string) } ],
+        secrets: [ { name: :string, description: Tools::OutputSchemas::Optional.new(:string),
+                     prompt_at_install: Tools::OutputSchemas::Optional.new(:boolean) } ]
+      },
+      includes: :object
+    }.freeze
+
     tool do
       display_name "Search Template Catalog"
       description "Search the template catalog: ready-made connectors, boards, workflows and whole projects " \
@@ -11,6 +26,7 @@ module PersonalTools
       audience :user
       tags :templates
       read_only
+      returns results: [ TEMPLATE ]
       param :query, type: :string, description: "Words to match in the name or summary."
       param :kind, type: :string, enum: Templates::Package::KINDS, description: "Only templates of this kind."
       param :namespace, type: :string, description: "Only templates of this publisher (namespace)."

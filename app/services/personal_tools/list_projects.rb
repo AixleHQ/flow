@@ -9,15 +9,12 @@ module PersonalTools
       audience :user
       tags :account
       read_only
+      returns projects: [ "ToolOutputs::ProjectRowResource" ]
       input_schema(type: "object", properties: {}, required: [])
     end
 
     def execute
-      projects = accessible_projects.map do |project|
-        { id: project.id, company_id: project.company_id, name: project.name, slug: project.slug,
-          description: project.description, state: project.state }
-      end
-      success(projects: projects)
+      success(projects: ToolOutputs::ProjectRowResource.new(accessible_projects.to_a).to_h)
     end
   end
 end

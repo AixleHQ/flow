@@ -118,6 +118,18 @@ module Tools
         prop
       end
 
+      # What the tool returns, compiled into its MCP outputSchema by `bin/rails tools:output_schemas`
+      # (spec forms: Tools::OutputSchemas):
+      #   returns "ToolOutputs::StepRunResource"
+      #   returns project_id: :integer, has_more: :boolean, next_offset: optional(:integer?),
+      #           runs: [ "ToolOutputs::WorkflowRunRowResource" ]
+      def returns(spec) = @h[:output_spec] = spec
+
+      def optional(spec) = OutputSchemas::Optional.new(spec)
+      def nullable(spec) = OutputSchemas::Nullable.new(spec)
+      def all_of(*specs) = OutputSchemas::AllOf.new(specs)
+      def enum(*values) = OutputSchemas::Enum.new(values)
+
       def to_h = @h
     end
   end

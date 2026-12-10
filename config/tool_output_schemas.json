@@ -1,0 +1,9001 @@
+{
+  "add_board_comment": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "task_id": {
+        "type": "integer"
+      },
+      "task_number": {
+        "type": "integer"
+      },
+      "author": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "task_id",
+      "task_number",
+      "author"
+    ]
+  },
+  "apply_workflow_draft": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "integer"
+      },
+      "current_version_number": {
+        "type": "integer"
+      },
+      "version_created": {
+        "type": "boolean"
+      },
+      "closed_draft_workflow_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "workflow_id",
+      "current_version_number",
+      "version_created",
+      "closed_draft_workflow_id"
+    ]
+  },
+  "approve_step_run": {
+    "type": "object",
+    "properties": {
+      "run_id": {
+        "type": "integer"
+      },
+      "approved_step_run_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "run_id",
+      "approved_step_run_id"
+    ]
+  },
+  "archive_board_task": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "number": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      },
+      "archived": {
+        "type": "boolean"
+      },
+      "archived_at": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "number",
+      "title",
+      "archived",
+      "archived_at"
+    ]
+  },
+  "attach_task_asset": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "task_id": {
+        "type": "integer"
+      },
+      "task_number": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "content_type": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "size": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "task_id",
+      "task_number",
+      "name",
+      "content_type",
+      "size"
+    ]
+  },
+  "cancel_workflow_run": {
+    "type": "object",
+    "properties": {
+      "run_id": {
+        "type": "integer"
+      },
+      "state": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "run_id",
+      "state"
+    ]
+  },
+  "create_agent": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "title"
+    ]
+  },
+  "create_board_column": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "position": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "position"
+    ]
+  },
+  "create_board_task": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "number": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      },
+      "column": {
+        "type": "string"
+      },
+      "column_id": {
+        "type": "integer"
+      },
+      "assignee_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "assignee_team_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "position": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "number",
+      "title",
+      "column",
+      "column_id",
+      "assignee_id",
+      "assignee_team_id",
+      "position"
+    ]
+  },
+  "create_chat_connect_code": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "provider": {
+        "enum": [
+          "slack",
+          "teams"
+        ]
+      },
+      "state": {
+        "enum": [
+          "pending",
+          "redeemed",
+          "expired"
+        ]
+      },
+      "expires_at": {
+        "type": "string"
+      },
+      "channel_name": {
+        "type": "string"
+      },
+      "workspace": {
+        "type": "string"
+      },
+      "trigger_id": {
+        "type": "integer"
+      },
+      "failure_reason": {
+        "type": "string"
+      },
+      "bot_name": {
+        "type": "string"
+      },
+      "mention": {
+        "type": "string"
+      },
+      "invite": {
+        "type": "string"
+      },
+      "command": {
+        "type": "string"
+      },
+      "code": {
+        "type": "string"
+      },
+      "channel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "channel",
+              "group",
+              "direct"
+            ]
+          },
+          "team_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "enum": [
+              "slack",
+              "teams"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "label",
+          "kind",
+          "team_name",
+          "workspace",
+          "provider"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "provider",
+      "state",
+      "expires_at",
+      "invite"
+    ]
+  },
+  "create_config_item": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "item_type": {
+        "enum": [
+          "secret",
+          "variable"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "item_type"
+    ]
+  },
+  "create_custom_tool": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "source": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "display_name",
+      "source"
+    ]
+  },
+  "create_mcp_server": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "internal",
+          "custom"
+        ]
+      },
+      "transport": {
+        "enum": [
+          "http",
+          "sse",
+          "stdio"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "transport"
+    ]
+  },
+  "create_page": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "$ref": "#/$defs/ToolOutputsPage"
+      }
+    },
+    "required": [
+      "page"
+    ],
+    "$defs": {
+      "ToolOutputsPage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "public_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "brief": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "flow_url": {
+            "type": "string"
+          },
+          "latest_version": {
+            "type": "integer"
+          },
+          "chat_enabled": {
+            "type": "boolean"
+          },
+          "chat_status": {
+            "type": "string"
+          },
+          "setup_step_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "setup_step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_open": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "link_with_password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "public_id",
+          "title",
+          "brief",
+          "state",
+          "live",
+          "url",
+          "flow_url",
+          "latest_version",
+          "chat_enabled",
+          "chat_status",
+          "setup_step_id",
+          "setup_step",
+          "owner",
+          "review_open",
+          "expires_at",
+          "password",
+          "link_with_password"
+        ]
+      }
+    }
+  },
+  "create_page_upload": {
+    "type": "object",
+    "properties": {
+      "upload_id": {
+        "type": "string"
+      },
+      "upload_url": {
+        "type": "string"
+      },
+      "method": {
+        "enum": [
+          "PUT"
+        ]
+      },
+      "expires_in_seconds": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "upload_id",
+      "upload_url",
+      "method",
+      "expires_in_seconds"
+    ]
+  },
+  "create_project": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "slug": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "slug"
+    ]
+  },
+  "create_project_team": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": "integer"
+      },
+      "strategy": {
+        "type": "string",
+        "enum": [
+          "priority",
+          "round_robin",
+          "most_remaining"
+        ]
+      },
+      "members": {},
+      "next_member_id": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "next_runtime": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "claude_code",
+          "cursor_cli",
+          "codex",
+          "gemini_cli",
+          "antigravity_cli",
+          "grok",
+          "kiro_cli",
+          "copilot_cli",
+          null
+        ]
+      },
+      "triggers": {},
+      "trigger_count": {
+        "type": "number"
+      },
+      "task_count": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "project_id",
+      "strategy",
+      "members",
+      "next_member_id",
+      "next_runtime",
+      "triggers",
+      "trigger_count",
+      "task_count"
+    ]
+  },
+  "create_repository": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "full_name": {
+        "type": "string"
+      },
+      "source_branch": {
+        "type": "string"
+      },
+      "public_source": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "full_name",
+      "source_branch",
+      "public_source"
+    ]
+  },
+  "create_skill": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "origin": {
+        "enum": [
+          "registry",
+          "manual"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "title",
+      "origin"
+    ]
+  },
+  "create_sub_step": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "step_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "position": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "step_id",
+      "name",
+      "position"
+    ]
+  },
+  "create_task_asset_upload": {
+    "type": "object",
+    "properties": {
+      "upload_id": {
+        "type": "string"
+      },
+      "upload_url": {
+        "type": "string"
+      },
+      "method": {
+        "enum": [
+          "PUT"
+        ]
+      },
+      "expires_in_seconds": {
+        "type": "integer"
+      },
+      "task_id": {
+        "type": "integer"
+      },
+      "task_number": {
+        "type": "integer"
+      },
+      "filename": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "upload_id",
+      "upload_url",
+      "method",
+      "expires_in_seconds",
+      "task_id",
+      "task_number",
+      "filename"
+    ]
+  },
+  "create_workflow": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "description"
+    ]
+  },
+  "create_workflow_draft": {
+    "type": "object",
+    "properties": {
+      "draft_workflow_id": {
+        "type": "integer"
+      },
+      "workflow_id": {
+        "type": "integer"
+      },
+      "created": {
+        "type": "boolean"
+      },
+      "based_on_version_number": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "draft_steps": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "live_step_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "live_step_id"
+          ]
+        }
+      }
+    },
+    "required": [
+      "draft_workflow_id",
+      "workflow_id",
+      "created",
+      "based_on_version_number",
+      "draft_steps"
+    ]
+  },
+  "create_workflow_step": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "workflow_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "position": {
+        "type": "integer"
+      },
+      "tool_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "skill_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "mcp_server_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "repository_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "asset_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "input_asset_specs": {
+        "type": "array",
+        "items": {}
+      },
+      "output_asset_specs": {
+        "type": "array",
+        "items": {}
+      },
+      "on_failure": {
+        "type": "string",
+        "enum": [
+          "retry",
+          "skip",
+          "fail"
+        ]
+      },
+      "max_retries": {
+        "type": "integer"
+      },
+      "skip_policy": {
+        "type": "string",
+        "enum": [
+          "never",
+          "if_outputs_exist",
+          "manual"
+        ]
+      },
+      "config_item_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "aws_oidc_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "google_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "azure_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "integration_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "tracker_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "edit_page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "depends_on_step_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "bmad_enabled": {
+        "type": "boolean"
+      },
+      "allow_non_interactive": {
+        "type": "boolean"
+      },
+      "required_agent_runtime": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "preferred_model": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "reasoning_effort": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "runner_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "workflow_id",
+      "name",
+      "position",
+      "tool_ids",
+      "skill_ids",
+      "mcp_server_ids",
+      "repository_ids",
+      "asset_ids",
+      "input_asset_specs",
+      "output_asset_specs",
+      "on_failure",
+      "max_retries",
+      "skip_policy",
+      "config_item_ids",
+      "aws_oidc_role_ids",
+      "google_role_ids",
+      "azure_role_ids",
+      "integration_ids",
+      "tracker_ids",
+      "page_ids",
+      "edit_page_ids",
+      "depends_on_step_ids",
+      "bmad_enabled",
+      "allow_non_interactive",
+      "required_agent_runtime",
+      "preferred_model",
+      "reasoning_effort",
+      "runner_id"
+    ]
+  },
+  "create_workflow_trigger": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "kind": {
+        "enum": [
+          "column",
+          "chat",
+          "schedule",
+          "webhook",
+          "event",
+          "tracker",
+          "pull_request",
+          "email"
+        ]
+      },
+      "source": {
+        "enum": [
+          "chat",
+          "schedule",
+          "webhook",
+          "event",
+          "tracker",
+          "pull_request",
+          "email",
+          "board"
+        ]
+      },
+      "event_type": {
+        "type": "string"
+      },
+      "trigger_mode": {
+        "enum": [
+          "auto",
+          "manual"
+        ]
+      },
+      "cooldown_seconds": {
+        "type": "integer"
+      },
+      "created_by": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "workflow_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "workflow_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "board_column_id": {
+        "type": "integer"
+      },
+      "column_name": {
+        "type": "string"
+      },
+      "chat_provider": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "chat_channel": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "team_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workspace": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "provider": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "label",
+              "kind",
+              "team_name",
+              "workspace",
+              "provider"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "filter_predicate": {
+        "type": "object"
+      },
+      "subject_policy": {
+        "enum": [
+          "none",
+          "existing_task",
+          "create_task",
+          "find_or_create_task"
+        ]
+      },
+      "subject_column_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "subject_title_template": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "schedule_config": {
+        "type": "object"
+      },
+      "status_reporting": {
+        "enum": [
+          "none",
+          "failures",
+          "lifecycle"
+        ]
+      },
+      "clickable_by": {
+        "enum": [
+          "project_members",
+          "anyone"
+        ]
+      },
+      "lock_buttons": {
+        "type": "boolean"
+      },
+      "project_tracker_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "repository_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "aixle_changes": {
+        "enum": [
+          "ignore",
+          "other_workflows",
+          "always"
+        ]
+      },
+      "copy_attachments": {
+        "type": "boolean"
+      },
+      "verification_strategy": {
+        "anyOf": [
+          {
+            "enum": [
+              "none",
+              "slack_v0",
+              "hmac_sha256",
+              "shared_token"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "webhook_url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "email_inbox": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "address": {
+                "type": "string"
+              },
+              "sender_policy": {
+                "enum": [
+                  "anyone",
+                  "members",
+                  "list"
+                ]
+              },
+              "allowed_senders": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sender_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replies_paused": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "address",
+              "sender_policy",
+              "allowed_senders",
+              "sender_name",
+              "replies_paused"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "run_as_team": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "webhook_secret": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "source",
+      "event_type",
+      "trigger_mode",
+      "cooldown_seconds",
+      "created_by",
+      "enabled",
+      "workflow_id",
+      "workflow_name"
+    ]
+  },
+  "delete_agent": {
+    "type": "object",
+    "properties": {
+      "archived_agent_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "archived_agent_id",
+      "name"
+    ]
+  },
+  "delete_board_column": {
+    "type": "object",
+    "properties": {
+      "deleted_column_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "deleted_column_id",
+      "name"
+    ]
+  },
+  "delete_board_task": {
+    "type": "object",
+    "properties": {
+      "deleted_task_id": {
+        "type": "integer"
+      },
+      "deleted_task_number": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "deleted_task_id",
+      "deleted_task_number",
+      "title"
+    ]
+  },
+  "delete_config_item": {
+    "type": "object",
+    "properties": {
+      "deleted_config_item_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "deleted_config_item_id",
+      "name"
+    ]
+  },
+  "delete_custom_tool": {
+    "type": "object",
+    "properties": {
+      "archived_tool_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "archived_tool_id",
+      "name"
+    ]
+  },
+  "delete_gate": {
+    "type": "object",
+    "properties": {
+      "deleted_gate_id": {
+        "type": "integer"
+      },
+      "board_task_id": {
+        "type": "integer"
+      },
+      "gate_type": {
+        "enum": [
+          "github_checks_completed",
+          "github_workflow_completed",
+          "gitlab_pipeline_completed",
+          "azure_devops_build_completed",
+          "azure_devops_pr_policies_satisfied",
+          "bitbucket_pr_statuses_completed",
+          "review"
+        ]
+      }
+    },
+    "required": [
+      "deleted_gate_id",
+      "board_task_id",
+      "gate_type"
+    ]
+  },
+  "delete_mcp_server": {
+    "type": "object",
+    "properties": {
+      "archived_mcp_server_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "archived_mcp_server_id",
+      "name"
+    ]
+  },
+  "delete_project_team": {
+    "type": "object",
+    "properties": {
+      "deleted": {
+        "type": "boolean"
+      },
+      "team_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "deleted",
+      "team_id"
+    ]
+  },
+  "delete_repository": {
+    "type": "object",
+    "properties": {
+      "deleted_repository_id": {
+        "type": "integer"
+      },
+      "full_name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "deleted_repository_id",
+      "full_name"
+    ]
+  },
+  "delete_sub_step": {
+    "type": "object",
+    "properties": {
+      "deleted_sub_step_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "step_id": {
+        "type": "integer"
+      },
+      "soft_deleted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "deleted_sub_step_id",
+      "name",
+      "step_id",
+      "soft_deleted"
+    ]
+  },
+  "delete_workflow": {
+    "type": "object",
+    "properties": {
+      "archived_workflow_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "archived_workflow_id",
+      "name"
+    ]
+  },
+  "delete_workflow_step": {
+    "type": "object",
+    "properties": {
+      "deleted_step_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "workflow_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "deleted_step_id",
+      "name",
+      "workflow_id"
+    ]
+  },
+  "delete_workflow_trigger": {
+    "type": "object",
+    "properties": {
+      "deleted_trigger_id": {
+        "type": "integer"
+      },
+      "kind": {
+        "enum": [
+          "column",
+          "chat",
+          "schedule",
+          "webhook",
+          "event",
+          "tracker",
+          "pull_request",
+          "email"
+        ]
+      },
+      "workflow_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "deleted_trigger_id",
+      "kind",
+      "workflow_id"
+    ]
+  },
+  "discard_workflow_draft": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "integer"
+      },
+      "discarded_draft_workflow_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "workflow_id",
+      "discarded_draft_workflow_id"
+    ]
+  },
+  "duplicate_workflow": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": "integer"
+      },
+      "source_workflow_id": {
+        "type": "integer"
+      },
+      "steps_count": {
+        "type": "integer"
+      },
+      "needs_setup": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "project_id",
+      "source_workflow_id",
+      "steps_count",
+      "needs_setup"
+    ]
+  },
+  "export_template": {
+    "type": "object",
+    "properties": {
+      "directory": {
+        "type": "string"
+      },
+      "template_yaml": {
+        "type": "string"
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "base64": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      },
+      "notes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "publish": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "repository",
+          "branch",
+          "directory",
+          "steps"
+        ]
+      }
+    },
+    "required": [
+      "directory",
+      "template_yaml",
+      "files",
+      "notes",
+      "publish"
+    ]
+  },
+  "get_agent": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      },
+      "icon": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "persona": {
+        "type": "string"
+      },
+      "principles": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "communication_style": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source": {
+        "type": "string",
+        "enum": [
+          "custom",
+          "bmad_import"
+        ]
+      },
+      "scope": {
+        "type": "string"
+      },
+      "current_version_number": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "title",
+      "icon",
+      "persona",
+      "principles",
+      "communication_style",
+      "source",
+      "scope",
+      "current_version_number"
+    ]
+  },
+  "get_board_task": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "number": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "task_type": {
+        "type": "string",
+        "enum": [
+          "epic",
+          "story",
+          "bug",
+          "not_specified"
+        ]
+      },
+      "priority": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "critical",
+          null
+        ]
+      },
+      "assignee_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "assignee_team_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "board_column_id": {
+        "type": "integer"
+      },
+      "position": {
+        "type": "integer"
+      },
+      "parent_task_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "tags": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "string"
+        }
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "assignee_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "assignee_team_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "archived": {
+        "type": "boolean"
+      },
+      "comments_count": {
+        "type": "number"
+      },
+      "children_count": {
+        "type": "number"
+      },
+      "assets_count": {
+        "type": "number"
+      },
+      "recent_workflow_runs": {},
+      "task_budgets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TaskBudget"
+        }
+      },
+      "pending_gates": {},
+      "ci_gates": {},
+      "assets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TaskAssetRow"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "number",
+      "title",
+      "description",
+      "task_type",
+      "priority",
+      "assignee_id",
+      "assignee_team_id",
+      "board_column_id",
+      "position",
+      "parent_task_id",
+      "tags",
+      "created_at",
+      "updated_at",
+      "assignee_name",
+      "assignee_team_name",
+      "archived",
+      "comments_count",
+      "children_count",
+      "assets_count",
+      "recent_workflow_runs",
+      "task_budgets",
+      "pending_gates",
+      "ci_gates",
+      "assets"
+    ],
+    "$defs": {
+      "TaskAssetRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "content_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "author_type": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent",
+              "system"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "content_type",
+          "tags",
+          "author_type",
+          "created_at"
+        ]
+      },
+      "TaskBudget": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "board_task_id": {
+            "type": "integer"
+          },
+          "workflow_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time_budget": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cost_budget": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tokens_budget": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "runs_budget": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "time_unlimited": {
+            "type": "boolean"
+          },
+          "cost_unlimited": {
+            "type": "boolean"
+          },
+          "tokens_unlimited": {
+            "type": "boolean"
+          },
+          "runs_unlimited": {
+            "type": "boolean"
+          },
+          "time_spend": {
+            "type": "integer"
+          },
+          "cost_spend": {
+            "type": "integer"
+          },
+          "tokens_spend": {
+            "type": "integer"
+          },
+          "runs_spend": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "board_task_id",
+          "workflow_id",
+          "time_budget",
+          "cost_budget",
+          "tokens_budget",
+          "runs_budget",
+          "time_unlimited",
+          "cost_unlimited",
+          "tokens_unlimited",
+          "runs_unlimited",
+          "time_spend",
+          "cost_spend",
+          "tokens_spend",
+          "runs_spend"
+        ]
+      }
+    }
+  },
+  "get_chat_connect_code": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "provider": {
+        "enum": [
+          "slack",
+          "teams"
+        ]
+      },
+      "state": {
+        "enum": [
+          "pending",
+          "redeemed",
+          "expired"
+        ]
+      },
+      "expires_at": {
+        "type": "string"
+      },
+      "channel_name": {
+        "type": "string"
+      },
+      "workspace": {
+        "type": "string"
+      },
+      "trigger_id": {
+        "type": "integer"
+      },
+      "failure_reason": {
+        "type": "string"
+      },
+      "bot_name": {
+        "type": "string"
+      },
+      "mention": {
+        "type": "string"
+      },
+      "invite": {
+        "type": "string"
+      },
+      "command": {
+        "type": "string"
+      },
+      "code": {
+        "type": "string"
+      },
+      "channel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "channel",
+              "group",
+              "direct"
+            ]
+          },
+          "team_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "enum": [
+              "slack",
+              "teams"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "label",
+          "kind",
+          "team_name",
+          "workspace",
+          "provider"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "provider",
+      "state",
+      "expires_at",
+      "invite"
+    ]
+  },
+  "get_connector": {
+    "type": "object",
+    "allOf": [
+      {
+        "$ref": "#/$defs/Connector"
+      },
+      {
+        "type": "object",
+        "properties": {
+          "already_installed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "already_installed"
+        ]
+      }
+    ],
+    "$defs": {
+      "Connector": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "repository_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registry_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "deprecated",
+              "deleted"
+            ]
+          },
+          "installable": {
+            "type": "boolean"
+          },
+          "picker_name": {
+            "type": "string"
+          },
+          "icon_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vendor_published": {
+            "type": "boolean"
+          },
+          "targets": {}
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "description",
+          "version",
+          "repository_url",
+          "registry_updated_at",
+          "created_at",
+          "updated_at",
+          "status",
+          "installable",
+          "picker_name",
+          "icon_url",
+          "vendor_published",
+          "targets"
+        ]
+      }
+    }
+  },
+  "get_integration_setup_url": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "provider": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "setup_url": {
+        "type": "string"
+      },
+      "instructions": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "project_id",
+      "provider",
+      "setup_url",
+      "instructions"
+    ]
+  },
+  "get_mcp_server": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "internal",
+          "custom"
+        ]
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "transport": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "http",
+          "sse",
+          "stdio",
+          null
+        ]
+      },
+      "url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "command": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "current_version_number": {
+        "type": "integer"
+      },
+      "auth_type": {
+        "type": "string",
+        "enum": [
+          "none",
+          "static",
+          "oauth"
+        ]
+      },
+      "credential_scope": {
+        "type": "string",
+        "enum": [
+          "shared",
+          "per_user"
+        ]
+      },
+      "header_names": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "env_names": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "from_connector": {
+        "type": "boolean"
+      },
+      "connector_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "connector_version": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "connector_version_pinned": {
+        "type": "boolean"
+      },
+      "catalog_status": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "catalog_version": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "update_available": {
+        "type": "boolean"
+      },
+      "tool_baseline_recorded": {
+        "type": "boolean"
+      },
+      "tool_drift": {}
+    },
+    "required": [
+      "id",
+      "name",
+      "kind",
+      "enabled",
+      "transport",
+      "url",
+      "command",
+      "description",
+      "current_version_number",
+      "auth_type",
+      "credential_scope",
+      "header_names",
+      "env_names",
+      "from_connector",
+      "tool_baseline_recorded",
+      "tool_drift"
+    ]
+  },
+  "get_page": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "$ref": "#/$defs/ToolOutputsPage"
+      }
+    },
+    "required": [
+      "page"
+    ],
+    "$defs": {
+      "ToolOutputsPage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "public_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "brief": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "flow_url": {
+            "type": "string"
+          },
+          "latest_version": {
+            "type": "integer"
+          },
+          "chat_enabled": {
+            "type": "boolean"
+          },
+          "chat_status": {
+            "type": "string"
+          },
+          "setup_step_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "setup_step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_open": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "link_with_password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "public_id",
+          "title",
+          "brief",
+          "state",
+          "live",
+          "url",
+          "flow_url",
+          "latest_version",
+          "chat_enabled",
+          "chat_status",
+          "setup_step_id",
+          "setup_step",
+          "owner",
+          "review_open",
+          "expires_at",
+          "password",
+          "link_with_password"
+        ]
+      }
+    }
+  },
+  "get_registry_skill": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "source": {
+        "type": "string"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "content": {
+        "type": "string"
+      },
+      "catalog_entry": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source_url": {
+        "type": "string"
+      },
+      "audited": {
+        "type": "boolean"
+      },
+      "audit_warning": {
+        "type": "boolean"
+      },
+      "audit_providers": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string"
+            },
+            "risk": {},
+            "score": {},
+            "alerts": {},
+            "analyzed_at": {}
+          },
+          "required": [
+            "provider",
+            "risk",
+            "score",
+            "alerts",
+            "analyzed_at"
+          ]
+        }
+      }
+    },
+    "required": [
+      "id",
+      "source",
+      "slug",
+      "name",
+      "content",
+      "catalog_entry"
+    ]
+  },
+  "get_session_log": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "integer"
+      },
+      "state": {
+        "type": "string"
+      },
+      "session_type": {
+        "type": "string"
+      },
+      "agent_type": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "mode": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "project_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "started_at": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "finished_at": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "error_message": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source": {
+        "enum": [
+          "live",
+          "stored",
+          "unreachable",
+          "none"
+        ]
+      },
+      "log": {
+        "type": "string"
+      },
+      "truncated": {
+        "type": "boolean"
+      },
+      "last_output_at": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "idle_seconds": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "note": {
+        "type": "string"
+      },
+      "quota_error": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "message"
+        ]
+      }
+    },
+    "required": [
+      "session_id",
+      "state",
+      "session_type",
+      "agent_type",
+      "mode",
+      "project_id",
+      "started_at",
+      "finished_at",
+      "error_message",
+      "source",
+      "log",
+      "truncated",
+      "last_output_at",
+      "idle_seconds"
+    ]
+  },
+  "get_session_log_full": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "integer"
+      },
+      "state": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "bytes": {
+        "type": "integer"
+      },
+      "lines": {
+        "type": "integer"
+      },
+      "download_url": {
+        "type": "string"
+      },
+      "download_expires_in_seconds": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "session_id",
+      "state",
+      "project_id",
+      "bytes",
+      "lines",
+      "download_url",
+      "download_expires_in_seconds"
+    ]
+  },
+  "get_skill": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "content": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "package": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "source_url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "origin": {
+        "type": "string",
+        "enum": [
+          "registry",
+          "manual"
+        ]
+      },
+      "current_version_number": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "title",
+      "description",
+      "content",
+      "package",
+      "source",
+      "source_url",
+      "origin",
+      "current_version_number"
+    ]
+  },
+  "get_step_run": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "workflow_run_id": {
+        "type": "integer"
+      },
+      "step_id": {
+        "type": "integer"
+      },
+      "step": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "step_position": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "waiting_input",
+          "suspended",
+          "completed",
+          "failed",
+          "skipped",
+          "cancelled"
+        ]
+      },
+      "started_at": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time"
+      },
+      "completed_at": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time"
+      },
+      "retry_count": {
+        "type": "integer"
+      },
+      "error_category": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "error_message": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "error_history": {
+        "type": "array",
+        "items": {}
+      },
+      "error_history_omitted": {
+        "type": "number"
+      },
+      "skip_reason": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "step_note": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "terminal_session": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/StepRunSession"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "workflow_run_id",
+      "step_id",
+      "step",
+      "step_position",
+      "state",
+      "started_at",
+      "completed_at",
+      "retry_count",
+      "error_category",
+      "error_message",
+      "error_history",
+      "error_history_omitted",
+      "skip_reason",
+      "step_note",
+      "terminal_session"
+    ],
+    "$defs": {
+      "StepRunSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "queued",
+              "cancelled",
+              "running",
+              "ready",
+              "finishing",
+              "finished",
+              "failed",
+              "suspended",
+              "restored"
+            ]
+          },
+          "session_type": {
+            "type": "string"
+          },
+          "agent_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "context_metadata": {}
+        },
+        "required": [
+          "id",
+          "state",
+          "session_type",
+          "agent_type",
+          "started_at",
+          "finished_at",
+          "error_message",
+          "context_metadata"
+        ]
+      }
+    }
+  },
+  "get_template": {
+    "type": "object",
+    "properties": {
+      "identifier": {
+        "type": "string"
+      },
+      "namespace": {
+        "type": "string"
+      },
+      "slug": {
+        "type": "string"
+      },
+      "publisher": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "display_name",
+          "url",
+          "verified"
+        ]
+      },
+      "name": {
+        "type": "string"
+      },
+      "summary": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "kind": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "commit_sha": {
+        "type": "string"
+      },
+      "categories": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "install_count": {
+        "type": "integer"
+      },
+      "requires": {
+        "type": "object",
+        "properties": {
+          "integrations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "purpose": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key"
+              ]
+            }
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "prompt_at_install": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          }
+        },
+        "required": [
+          "integrations",
+          "repositories",
+          "secrets"
+        ]
+      },
+      "includes": {
+        "type": "object"
+      },
+      "readme": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "setup": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "inputs": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "default": {},
+            "required": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "key",
+            "label",
+            "type"
+          ]
+        }
+      },
+      "contents": {
+        "type": "object",
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "from_registry": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "from_registry"
+              ]
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": "boolean"
+                },
+                "image": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "platform",
+                "image"
+              ]
+            }
+          },
+          "mcp_servers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "connector": {
+                  "type": "boolean"
+                },
+                "built_in": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "connector",
+                "built_in"
+              ]
+            }
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workflows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "steps"
+              ]
+            }
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "agents",
+          "skills",
+          "tools",
+          "mcp_servers",
+          "assets",
+          "workflows",
+          "triggers",
+          "variables"
+        ]
+      },
+      "board_columns": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "revoked": {
+        "type": "boolean"
+      },
+      "revocation_reason": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "runs_third_party_images": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "identifier",
+      "namespace",
+      "slug",
+      "publisher",
+      "name",
+      "summary",
+      "kind",
+      "version",
+      "commit_sha",
+      "categories",
+      "install_count",
+      "requires",
+      "includes",
+      "readme",
+      "setup",
+      "inputs",
+      "contents",
+      "board_columns",
+      "revoked",
+      "revocation_reason",
+      "runs_third_party_images"
+    ]
+  },
+  "get_workflow": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "published_at": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time"
+      },
+      "current_version_number": {
+        "type": "integer"
+      },
+      "draft_workflow_id": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "draft_of_workflow_id": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "base_tool_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_skill_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_mcp_server_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_repository_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_config_item_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_aws_oidc_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_google_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_azure_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_integration_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_tracker_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_edit_page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_asset_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "inherit_all_project_resources": {
+        "type": "boolean"
+      },
+      "steps_count": {
+        "type": "number"
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkflowStep"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "description",
+      "published_at",
+      "current_version_number",
+      "draft_workflow_id",
+      "draft_of_workflow_id",
+      "base_tool_ids",
+      "base_skill_ids",
+      "base_mcp_server_ids",
+      "base_repository_ids",
+      "base_config_item_ids",
+      "base_aws_oidc_role_ids",
+      "base_google_role_ids",
+      "base_azure_role_ids",
+      "base_integration_ids",
+      "base_tracker_ids",
+      "base_page_ids",
+      "base_edit_page_ids",
+      "base_asset_ids",
+      "inherit_all_project_resources",
+      "steps_count",
+      "steps"
+    ],
+    "$defs": {
+      "StepAgent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "ToolOutputsSubStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "required",
+          "instructions"
+        ]
+      },
+      "WorkflowStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/StepAgent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tool_ids": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "skill_ids": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "mcp_server_ids": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "repository_ids": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "depends_on_step_ids": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "sub_steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/ToolOutputsSubStep"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "instructions",
+          "agent",
+          "tool_ids",
+          "skill_ids",
+          "mcp_server_ids",
+          "repository_ids",
+          "depends_on_step_ids",
+          "sub_steps"
+        ]
+      }
+    }
+  },
+  "get_workflow_draft_diff": {
+    "type": "object",
+    "properties": {
+      "draft_workflow_id": {
+        "type": "integer"
+      },
+      "live_version_number": {
+        "type": "integer"
+      },
+      "based_on_version_number": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "live_changed_since_draft": {
+        "type": "boolean"
+      },
+      "changes": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "change": {
+              "enum": [
+                "workflow_changed",
+                "step_removed",
+                "step_added",
+                "step_changed"
+              ]
+            },
+            "field": {
+              "type": "string"
+            },
+            "before": {},
+            "after": {},
+            "step": {
+              "type": "string"
+            },
+            "step_id": {
+              "type": "integer"
+            },
+            "position": {
+              "type": "integer"
+            },
+            "fields": {
+              "type": "object"
+            },
+            "sub_steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "change": {
+                    "enum": [
+                      "removed",
+                      "added",
+                      "changed"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "change",
+                  "name"
+                ]
+              }
+            }
+          },
+          "required": [
+            "change"
+          ]
+        }
+      }
+    },
+    "required": [
+      "draft_workflow_id",
+      "live_version_number",
+      "based_on_version_number",
+      "live_changed_since_draft",
+      "changes"
+    ]
+  },
+  "get_workflow_run": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "workflow_id": {
+        "type": "integer"
+      },
+      "draft_test": {
+        "type": "boolean"
+      },
+      "draft_of_workflow_id": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "task_number": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "task_title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "state": {
+        "type": "string"
+      },
+      "source": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "retried_from_run_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "started_at": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time"
+      },
+      "completed_at": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "format": "date-time"
+      },
+      "step_runs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkflowRunStep"
+        }
+      },
+      "outputs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RunOutput"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "workflow_id",
+      "draft_test",
+      "draft_of_workflow_id",
+      "task_number",
+      "task_title",
+      "state",
+      "source",
+      "retried_from_run_id",
+      "started_at",
+      "completed_at",
+      "step_runs",
+      "outputs"
+    ],
+    "$defs": {
+      "RunOutput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "content_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "step_run_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size",
+          "content_type",
+          "step_run_id"
+        ]
+      },
+      "WorkflowRunStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "waiting_input",
+              "suspended",
+              "completed",
+              "failed",
+              "skipped",
+              "cancelled"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "step",
+          "state",
+          "started_at",
+          "completed_at"
+        ]
+      }
+    }
+  },
+  "get_workflow_step": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "workflow_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "position": {
+        "type": "integer"
+      },
+      "workflow_version_number": {
+        "type": "number"
+      },
+      "instructions": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "agent": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/StepAgent"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "tool_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "skill_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "mcp_server_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "config_item_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "aws_oidc_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "google_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "azure_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "integration_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "tracker_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "edit_page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "depends_on_step_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "bmad_enabled": {
+        "type": "boolean"
+      },
+      "allow_non_interactive": {
+        "type": "boolean"
+      },
+      "max_retries": {
+        "type": "integer"
+      },
+      "on_failure": {
+        "type": "string",
+        "enum": [
+          "retry",
+          "skip",
+          "fail"
+        ]
+      },
+      "skip_policy": {
+        "type": "string",
+        "enum": [
+          "never",
+          "if_outputs_exist",
+          "manual"
+        ]
+      },
+      "preferred_model": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "required_agent_runtime": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "reasoning_effort": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "runner_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "repository_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "input_asset_specs": {
+        "type": "array",
+        "items": {}
+      },
+      "output_asset_specs": {
+        "type": "array",
+        "items": {}
+      },
+      "asset_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "sub_steps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ToolOutputsSubStep"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "workflow_id",
+      "name",
+      "position",
+      "workflow_version_number",
+      "instructions",
+      "agent",
+      "tool_ids",
+      "skill_ids",
+      "mcp_server_ids",
+      "config_item_ids",
+      "aws_oidc_role_ids",
+      "google_role_ids",
+      "azure_role_ids",
+      "integration_ids",
+      "tracker_ids",
+      "page_ids",
+      "edit_page_ids",
+      "depends_on_step_ids",
+      "bmad_enabled",
+      "allow_non_interactive",
+      "max_retries",
+      "on_failure",
+      "skip_policy",
+      "preferred_model",
+      "required_agent_runtime",
+      "reasoning_effort",
+      "runner_id",
+      "repository_ids",
+      "input_asset_specs",
+      "output_asset_specs",
+      "asset_ids",
+      "sub_steps"
+    ],
+    "$defs": {
+      "StepAgent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "ToolOutputsSubStep": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "instructions": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "required",
+          "instructions"
+        ]
+      }
+    }
+  },
+  "install_connector": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "transport": {
+        "anyOf": [
+          {
+            "enum": [
+              "http",
+              "sse",
+              "stdio"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "connector_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "connector_version": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "installed_from_mirror": {
+        "type": "boolean"
+      },
+      "needs_auth": {
+        "type": "boolean"
+      },
+      "next_step": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "transport",
+      "connector_name",
+      "connector_version",
+      "installed_from_mirror",
+      "needs_auth",
+      "next_step"
+    ]
+  },
+  "install_skill": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "title"
+    ]
+  },
+  "install_template": {
+    "type": "object",
+    "properties": {
+      "installed": {
+        "type": "boolean"
+      },
+      "plan": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "object",
+            "properties": {
+              "identifier": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "commit_sha": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "identifier",
+              "version",
+              "commit_sha"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "project_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "company_id": {
+            "type": "integer"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "resolved": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "existing_id": {
+                  "type": "integer"
+                },
+                "install_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "section",
+                "key",
+                "name",
+                "action"
+              ]
+            }
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "section": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "existing_id": {
+                  "type": "integer"
+                },
+                "install_name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "section",
+                "key",
+                "name",
+                "action"
+              ]
+            }
+          },
+          "board_action": {
+            "type": "string"
+          },
+          "pages": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "ref": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "kind",
+                "ref",
+                "detail"
+              ]
+            }
+          }
+        },
+        "required": [
+          "template",
+          "target",
+          "project_id",
+          "project_name",
+          "company_id",
+          "digest",
+          "resolved",
+          "items",
+          "conflicts",
+          "board_action",
+          "pages",
+          "warnings",
+          "checklist"
+        ]
+      },
+      "created": {
+        "type": "boolean"
+      },
+      "project_id": {
+        "type": "integer"
+      },
+      "project_name": {
+        "type": "string"
+      },
+      "template_install_id": {
+        "type": "integer"
+      },
+      "checklist": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "object"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "ref",
+            "status",
+            "detail",
+            "label"
+          ]
+        }
+      },
+      "checklist_url": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "installed"
+    ]
+  },
+  "list_agency_clients": {
+    "type": "object",
+    "properties": {
+      "agencies": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "clients": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "since": {
+                    "type": "string"
+                  },
+                  "company_id": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "you_work_here": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "since",
+                  "company_id",
+                  "you_work_here"
+                ]
+              }
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "slug",
+            "clients"
+          ]
+        }
+      }
+    },
+    "required": [
+      "agencies"
+    ]
+  },
+  "list_agents": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "agents": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AgentRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "agents"
+    ],
+    "$defs": {
+      "AgentRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "scope"
+        ]
+      }
+    }
+  },
+  "list_assets": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "assets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AssetRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "assets"
+    ],
+    "$defs": {
+      "AssetRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "updated_at"
+        ]
+      }
+    }
+  },
+  "list_attention": {
+    "type": "object",
+    "properties": {
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string"
+            },
+            "company_id": {
+              "type": "integer"
+            },
+            "company_name": {
+              "type": "string"
+            },
+            "company_slug": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "detail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "company_id",
+            "company_name",
+            "company_slug",
+            "title",
+            "detail",
+            "at",
+            "path"
+          ]
+        }
+      }
+    },
+    "required": [
+      "items"
+    ]
+  },
+  "list_aws_oidc_roles": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "connected": {
+        "type": "boolean"
+      },
+      "issuer_url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "roles": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AwsOidcRole"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "connected",
+      "issuer_url",
+      "roles"
+    ],
+    "$defs": {
+      "AwsOidcRole": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role_arn": {
+            "type": "string"
+          },
+          "account_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "type": "string"
+          },
+          "session_duration_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role_arn",
+          "account_id",
+          "region",
+          "session_duration_seconds"
+        ]
+      }
+    }
+  },
+  "list_azure_roles": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "connected": {
+        "type": "boolean"
+      },
+      "issuer_url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "roles": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/AzureRole"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "connected",
+      "issuer_url",
+      "roles"
+    ],
+    "$defs": {
+      "AzureRole": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subscription_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "allow_drafts": {
+            "type": "boolean"
+          },
+          "token_lifetime_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "tenant_id",
+          "client_id",
+          "subscription_id",
+          "subject",
+          "allow_drafts",
+          "token_lifetime_seconds"
+        ]
+      }
+    }
+  },
+  "list_board_columns": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "columns": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BoardColumnRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "columns"
+    ],
+    "$defs": {
+      "BoardColumnRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "purpose": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "purpose"
+        ]
+      }
+    }
+  },
+  "list_board_comments": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "integer"
+      },
+      "task_number": {
+        "type": "integer"
+      },
+      "comments": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/TaskCommentRow"
+        }
+      }
+    },
+    "required": [
+      "task_id",
+      "task_number",
+      "comments"
+    ],
+    "$defs": {
+      "TaskCommentRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "author_type": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent",
+              "system"
+            ]
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "author",
+          "author_type",
+          "tags",
+          "created_at"
+        ]
+      }
+    }
+  },
+  "list_board_tasks": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "total": {
+        "type": "integer"
+      },
+      "limit": {
+        "type": "integer"
+      },
+      "offset": {
+        "type": "integer"
+      },
+      "has_more": {
+        "type": "boolean"
+      },
+      "tasks": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BoardTaskRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "total",
+      "limit",
+      "offset",
+      "has_more",
+      "tasks"
+    ],
+    "$defs": {
+      "BoardTaskRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "task_type": {
+            "type": "string",
+            "enum": [
+              "epic",
+              "story",
+              "bug",
+              "not_specified"
+            ]
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical",
+              null
+            ]
+          },
+          "column": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "column_id": {
+            "type": "number"
+          },
+          "assignee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignee_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tags": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "title",
+          "task_type",
+          "priority",
+          "column",
+          "column_id",
+          "assignee",
+          "assignee_id",
+          "tags",
+          "archived"
+        ]
+      }
+    }
+  },
+  "list_chat_channels": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "channels": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "channel",
+                "group",
+                "direct"
+              ]
+            },
+            "team_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspace": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "provider": {
+              "enum": [
+                "slack",
+                "teams"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "label",
+            "kind",
+            "team_name",
+            "workspace",
+            "provider"
+          ]
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "channels"
+    ]
+  },
+  "list_companies": {
+    "type": "object",
+    "properties": {
+      "companies": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CompanyRow"
+        }
+      }
+    },
+    "required": [
+      "companies"
+    ],
+    "$defs": {
+      "CompanyRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "employee",
+              "admin",
+              "viewer",
+              "owner"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "role"
+        ]
+      }
+    }
+  },
+  "list_config_items": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "config_items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ConfigItemRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "config_items"
+    ],
+    "$defs": {
+      "ConfigItemRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "item_type": {
+            "type": "string",
+            "enum": [
+              "secret",
+              "variable"
+            ]
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "item_type",
+          "value",
+          "description"
+        ]
+      }
+    }
+  },
+  "list_gates": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "integer"
+      },
+      "task_number": {
+        "type": "integer"
+      },
+      "gates": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "gate_type": {
+              "enum": [
+                "github_checks_completed",
+                "github_workflow_completed",
+                "gitlab_pipeline_completed",
+                "azure_devops_build_completed",
+                "azure_devops_pr_policies_satisfied",
+                "bitbucket_pr_statuses_completed",
+                "review"
+              ]
+            },
+            "status": {
+              "enum": [
+                "pending",
+                "resolved",
+                "stale"
+              ]
+            },
+            "ci_status": {
+              "enum": [
+                "pending",
+                "succeeded",
+                "failed",
+                "stale"
+              ]
+            },
+            "conclusion": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "metadata": {
+              "type": "object"
+            },
+            "source": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "repo_full_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reference_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reference": {}
+              },
+              "required": [
+                "provider",
+                "repo_full_name",
+                "reference_type",
+                "reference"
+              ]
+            },
+            "creator": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "creator_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "created_at": {
+              "type": "string"
+            },
+            "resolved_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "age_seconds": {
+              "type": "integer"
+            },
+            "expires_at": {
+              "type": "string"
+            },
+            "expired": {
+              "type": "boolean"
+            },
+            "diagnostic_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on_pass": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on_fail": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "last_reconciled_at": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reconcile_attempts": {
+              "type": "integer"
+            },
+            "reconciliation_log": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "gate_type",
+            "status",
+            "ci_status",
+            "conclusion",
+            "metadata",
+            "source",
+            "creator",
+            "creator_id",
+            "created_at",
+            "resolved_at",
+            "age_seconds",
+            "expires_at",
+            "expired",
+            "diagnostic_reason",
+            "on_pass",
+            "on_fail",
+            "last_reconciled_at",
+            "reconcile_attempts",
+            "reconciliation_log"
+          ]
+        }
+      }
+    },
+    "required": [
+      "task_id",
+      "task_number",
+      "gates"
+    ]
+  },
+  "list_google_roles": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "connected": {
+        "type": "boolean"
+      },
+      "issuer_url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "roles": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/GoogleRole"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "connected",
+      "issuer_url",
+      "roles"
+    ],
+    "$defs": {
+      "GoogleRole": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "account_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "token_lifetime_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "account_email",
+          "scopes",
+          "token_lifetime_seconds"
+        ]
+      }
+    }
+  },
+  "list_integrations": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "integrations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/IntegrationRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "integrations"
+    ],
+    "$defs": {
+      "IntegrationRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab",
+              "bitbucket",
+              "linear",
+              "coder",
+              "slack",
+              "teams",
+              "azure_devops",
+              "jira",
+              "youtrack",
+              "insights",
+              "cloud_access"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "project",
+              "company"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive",
+              "error"
+            ]
+          },
+          "host": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "provider",
+          "scope",
+          "status"
+        ]
+      }
+    }
+  },
+  "list_mcp_servers": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "mcp_servers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/MCPServerRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "mcp_servers"
+    ],
+    "$defs": {
+      "MCPServerRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "internal",
+              "custom"
+            ]
+          },
+          "transport": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "http",
+              "sse",
+              "stdio",
+              null
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "transport",
+          "enabled"
+        ]
+      }
+    }
+  },
+  "list_my_notifications": {
+    "type": "object",
+    "properties": {
+      "total": {
+        "type": "integer"
+      },
+      "has_more": {
+        "type": "boolean"
+      },
+      "notifications": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "category": {
+              "enum": [
+                "needs_action",
+                "runs",
+                "tasks",
+                "personal"
+              ]
+            },
+            "text": {
+              "type": "string"
+            },
+            "details": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "quote": {
+              "type": "string"
+            },
+            "project_id": {
+              "type": "integer"
+            },
+            "company": {
+              "type": "string"
+            },
+            "unread": {
+              "type": "boolean"
+            },
+            "needs_action": {
+              "type": "boolean"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "at": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "category",
+            "text",
+            "company",
+            "unread",
+            "needs_action",
+            "count",
+            "at"
+          ]
+        }
+      }
+    },
+    "required": [
+      "total",
+      "has_more",
+      "notifications"
+    ]
+  },
+  "list_my_reviews": {
+    "type": "object",
+    "properties": {
+      "reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ToolOutputsPageReview"
+        }
+      }
+    },
+    "required": [
+      "reviews"
+    ],
+    "$defs": {
+      "ToolOutputsPageReview": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "number"
+          },
+          "project_id": {
+            "type": "integer"
+          },
+          "page_id": {
+            "type": "string"
+          },
+          "page_title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "step": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "number"
+          },
+          "task_number": {
+            "type": "number"
+          },
+          "opened_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "project_id",
+          "page_id",
+          "page_title",
+          "url",
+          "state",
+          "mode",
+          "version",
+          "opened_at"
+        ]
+      }
+    }
+  },
+  "list_my_tasks": {
+    "type": "object",
+    "properties": {
+      "total": {
+        "type": "integer"
+      },
+      "has_more": {
+        "type": "boolean"
+      },
+      "projects": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "project_id": {
+              "type": "integer"
+            },
+            "project_name": {
+              "type": "string"
+            },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "task_type": {
+                    "enum": [
+                      "epic",
+                      "story",
+                      "bug",
+                      "not_specified"
+                    ]
+                  },
+                  "priority": {
+                    "enum": [
+                      "low",
+                      "medium",
+                      "high",
+                      "critical"
+                    ]
+                  },
+                  "column": {
+                    "type": "string"
+                  },
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "team": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "number",
+                  "title",
+                  "task_type"
+                ]
+              }
+            }
+          },
+          "required": [
+            "project_id",
+            "project_name",
+            "tasks"
+          ]
+        }
+      }
+    },
+    "required": [
+      "total",
+      "has_more",
+      "projects"
+    ]
+  },
+  "list_pages": {
+    "type": "object",
+    "properties": {
+      "pages": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PageRow"
+        }
+      }
+    },
+    "required": [
+      "pages"
+    ],
+    "$defs": {
+      "PageRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "public_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "latest_version": {
+            "type": "integer"
+          },
+          "chat_enabled": {
+            "type": "boolean"
+          },
+          "review_open": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "public_id",
+          "title",
+          "state",
+          "live",
+          "latest_version",
+          "chat_enabled",
+          "review_open",
+          "expires_at"
+        ]
+      }
+    }
+  },
+  "list_project_members": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "members": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProjectMember"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "members"
+    ],
+    "$defs": {
+      "ProjectMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "collaborator"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role"
+        ]
+      }
+    }
+  },
+  "list_project_reviews": {
+    "type": "object",
+    "properties": {
+      "reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/PageReviewWithFeedback"
+        }
+      }
+    },
+    "required": [
+      "reviews"
+    ],
+    "$defs": {
+      "PageReviewWithFeedback": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "number"
+          },
+          "project_id": {
+            "type": "integer"
+          },
+          "page_id": {
+            "type": "string"
+          },
+          "page_title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "step": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "number"
+          },
+          "task_number": {
+            "type": "number"
+          },
+          "opened_at": {
+            "type": "string"
+          },
+          "feedback": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "project_id",
+          "page_id",
+          "page_title",
+          "url",
+          "state",
+          "mode",
+          "version",
+          "opened_at",
+          "feedback"
+        ]
+      }
+    }
+  },
+  "list_project_teams": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "teams": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProjectTeam"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "teams"
+    ],
+    "$defs": {
+      "ProjectTeam": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "integer"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "priority",
+              "round_robin",
+              "most_remaining"
+            ]
+          },
+          "members": {},
+          "next_member_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "next_runtime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "claude_code",
+              "cursor_cli",
+              "codex",
+              "gemini_cli",
+              "antigravity_cli",
+              "grok",
+              "kiro_cli",
+              "copilot_cli",
+              null
+            ]
+          },
+          "triggers": {},
+          "trigger_count": {
+            "type": "number"
+          },
+          "task_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "project_id",
+          "strategy",
+          "members",
+          "next_member_id",
+          "next_runtime",
+          "triggers",
+          "trigger_count",
+          "task_count"
+        ]
+      }
+    }
+  },
+  "list_project_tools": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "tools_count": {
+        "type": "integer"
+      },
+      "tools": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProjectToolRow"
+        }
+      },
+      "truncated": {
+        "type": "boolean"
+      },
+      "note": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "project_id",
+      "tools_count",
+      "tools",
+      "truncated"
+    ],
+    "$defs": {
+      "ProjectToolRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requires_integration": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "current_version_number": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "display_name",
+          "description",
+          "source",
+          "tags",
+          "requires_integration",
+          "enabled"
+        ]
+      }
+    }
+  },
+  "list_projects": {
+    "type": "object",
+    "properties": {
+      "projects": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProjectRow"
+        }
+      }
+    },
+    "required": [
+      "projects"
+    ],
+    "$defs": {
+      "ProjectRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "company_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused",
+              "archived"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "name",
+          "slug",
+          "description",
+          "state"
+        ]
+      }
+    }
+  },
+  "list_repositories": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "repositories": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RepositoryRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "repositories"
+    ],
+    "$defs": {
+      "RepositoryRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "source_branch": {
+            "type": "string"
+          },
+          "is_private": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "integration_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "purpose": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "display_name",
+          "source_branch",
+          "is_private",
+          "integration_id",
+          "purpose"
+        ]
+      }
+    }
+  },
+  "list_sessions": {
+    "type": "object",
+    "properties": {
+      "state": {
+        "enum": [
+          "active",
+          "pending",
+          "queued",
+          "running",
+          "finished",
+          "failed",
+          "cancelled",
+          "suspended",
+          "all"
+        ]
+      },
+      "project_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "sort": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer"
+      },
+      "limit": {
+        "type": "integer"
+      },
+      "offset": {
+        "type": "integer"
+      },
+      "has_more": {
+        "type": "boolean"
+      },
+      "totals": {
+        "type": "object",
+        "properties": {
+          "total_tokens": {
+            "type": "integer"
+          },
+          "input_tokens": {
+            "type": "integer"
+          },
+          "output_tokens": {
+            "type": "integer"
+          },
+          "cache_read_tokens": {
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "type": "integer"
+          },
+          "cost_cents": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_tokens",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_cents"
+        ]
+      },
+      "sessions": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SessionRow"
+        }
+      }
+    },
+    "required": [
+      "state",
+      "project_id",
+      "sort",
+      "total",
+      "limit",
+      "offset",
+      "has_more",
+      "totals",
+      "sessions"
+    ],
+    "$defs": {
+      "SessionRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "queued",
+              "cancelled",
+              "running",
+              "ready",
+              "finishing",
+              "finished",
+              "failed",
+              "suspended",
+              "restored"
+            ]
+          },
+          "queued_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "wait_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_type": {
+            "type": "string"
+          },
+          "agent_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "owner_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workflow_run_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "step_run_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "step_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ready_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total_tokens": {
+            "type": "integer"
+          },
+          "input_tokens": {
+            "type": "integer"
+          },
+          "output_tokens": {
+            "type": "integer"
+          },
+          "cache_read_tokens": {
+            "type": "integer"
+          },
+          "cache_write_tokens": {
+            "type": "integer"
+          },
+          "cost_cents": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "queued_at",
+          "wait_reason",
+          "session_type",
+          "agent_type",
+          "models",
+          "mode",
+          "mine",
+          "owner_id",
+          "owner",
+          "project_id",
+          "workflow_run_id",
+          "step_run_id",
+          "step_name",
+          "created_at",
+          "started_at",
+          "ready_at",
+          "finished_at",
+          "error_message",
+          "total_tokens",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens",
+          "cost_cents"
+        ]
+      }
+    }
+  },
+  "list_skills": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "skills": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/SkillRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "skills"
+    ],
+    "$defs": {
+      "SkillRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "package": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "title",
+          "description",
+          "package",
+          "source"
+        ]
+      }
+    }
+  },
+  "list_trackers": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "trackers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ToolOutputsProjectTracker"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "trackers"
+    ],
+    "$defs": {
+      "ToolOutputsProjectTracker": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "external_project": {
+            "type": "string"
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "read_write",
+              "read_only"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "error",
+              "detached"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "handle",
+          "name",
+          "provider",
+          "external_project",
+          "primary",
+          "access",
+          "status"
+        ]
+      }
+    }
+  },
+  "list_workflow_runs": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "state": {
+        "type": "string"
+      },
+      "sort": {
+        "type": "string"
+      },
+      "total": {
+        "type": "integer"
+      },
+      "limit": {
+        "type": "integer"
+      },
+      "offset": {
+        "type": "integer"
+      },
+      "has_more": {
+        "type": "boolean"
+      },
+      "runs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkflowRunRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "state",
+      "sort",
+      "total",
+      "limit",
+      "offset",
+      "has_more",
+      "runs"
+    ],
+    "$defs": {
+      "WorkflowRunRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "workflow_id": {
+            "type": "integer"
+          },
+          "workflow_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "draft_test": {
+            "type": "boolean"
+          },
+          "draft_of_workflow_id": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "task_number": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "task_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "user": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "team": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steps_completed": {
+            "type": "number"
+          },
+          "steps_total": {
+            "type": "number"
+          },
+          "total_tokens": {
+            "type": "number"
+          },
+          "cost_cents": {
+            "type": "number"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "execution_started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "workflow_name",
+          "draft_test",
+          "draft_of_workflow_id",
+          "task_number",
+          "task_title",
+          "state",
+          "source",
+          "mode",
+          "user_id",
+          "user",
+          "team",
+          "agent_type",
+          "steps_completed",
+          "steps_total",
+          "total_tokens",
+          "cost_cents",
+          "started_at",
+          "execution_started_at",
+          "completed_at",
+          "created_at"
+        ]
+      }
+    }
+  },
+  "list_workflow_triggers": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "workflow_id": {
+        "type": "integer"
+      },
+      "triggers": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "kind": {
+              "enum": [
+                "column",
+                "chat",
+                "schedule",
+                "webhook",
+                "event",
+                "tracker",
+                "pull_request",
+                "email"
+              ]
+            },
+            "source": {
+              "enum": [
+                "chat",
+                "schedule",
+                "webhook",
+                "event",
+                "tracker",
+                "pull_request",
+                "email",
+                "board"
+              ]
+            },
+            "event_type": {
+              "type": "string"
+            },
+            "trigger_mode": {
+              "enum": [
+                "auto",
+                "manual"
+              ]
+            },
+            "cooldown_seconds": {
+              "type": "integer"
+            },
+            "created_by": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "workflow_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "workflow_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "board_column_id": {
+              "type": "integer"
+            },
+            "column_name": {
+              "type": "string"
+            },
+            "chat_provider": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "chat_channel": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string"
+                    },
+                    "team_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "workspace": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "provider": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "label",
+                    "kind",
+                    "team_name",
+                    "workspace",
+                    "provider"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "filter_predicate": {
+              "type": "object"
+            },
+            "subject_policy": {
+              "enum": [
+                "none",
+                "existing_task",
+                "create_task",
+                "find_or_create_task"
+              ]
+            },
+            "subject_column_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "subject_title_template": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "schedule_config": {
+              "type": "object"
+            },
+            "status_reporting": {
+              "enum": [
+                "none",
+                "failures",
+                "lifecycle"
+              ]
+            },
+            "clickable_by": {
+              "enum": [
+                "project_members",
+                "anyone"
+              ]
+            },
+            "lock_buttons": {
+              "type": "boolean"
+            },
+            "project_tracker_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "repository_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "aixle_changes": {
+              "enum": [
+                "ignore",
+                "other_workflows",
+                "always"
+              ]
+            },
+            "copy_attachments": {
+              "type": "boolean"
+            },
+            "verification_strategy": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "none",
+                    "slack_v0",
+                    "hmac_sha256",
+                    "shared_token"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "webhook_url": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "email_inbox": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "sender_policy": {
+                      "enum": [
+                        "anyone",
+                        "members",
+                        "list"
+                      ]
+                    },
+                    "allowed_senders": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sender_name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "replies_paused": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "address",
+                    "sender_policy",
+                    "allowed_senders",
+                    "sender_name",
+                    "replies_paused"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "run_as_team": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "source",
+            "event_type",
+            "trigger_mode",
+            "cooldown_seconds",
+            "created_by",
+            "enabled",
+            "workflow_id",
+            "workflow_name"
+          ]
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "workflow_id",
+      "triggers"
+    ]
+  },
+  "list_workflows": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "integer"
+      },
+      "workflows": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkflowRow"
+        }
+      }
+    },
+    "required": [
+      "project_id",
+      "workflows"
+    ],
+    "$defs": {
+      "WorkflowRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": "string"
+          },
+          "steps_count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "scope",
+          "steps_count"
+        ]
+      }
+    }
+  },
+  "move_board_task": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "number": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      },
+      "from_column": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "to_column": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "number",
+      "title",
+      "from_column",
+      "to_column"
+    ]
+  },
+  "publish_page_version": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "$ref": "#/$defs/ToolOutputsPage"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "unchanged": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "page",
+      "version"
+    ],
+    "$defs": {
+      "ToolOutputsPage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "public_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "brief": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "flow_url": {
+            "type": "string"
+          },
+          "latest_version": {
+            "type": "integer"
+          },
+          "chat_enabled": {
+            "type": "boolean"
+          },
+          "chat_status": {
+            "type": "string"
+          },
+          "setup_step_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "setup_step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_open": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "link_with_password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "public_id",
+          "title",
+          "brief",
+          "state",
+          "live",
+          "url",
+          "flow_url",
+          "latest_version",
+          "chat_enabled",
+          "chat_status",
+          "setup_step_id",
+          "setup_step",
+          "owner",
+          "review_open",
+          "expires_at",
+          "password",
+          "link_with_password"
+        ]
+      }
+    }
+  },
+  "read_asset": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "content_type": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "size": {
+        "type": "integer"
+      },
+      "download_url": {
+        "type": "string"
+      },
+      "download_expires_in_seconds": {
+        "type": "integer"
+      },
+      "binary": {
+        "type": "boolean"
+      },
+      "offset": {
+        "type": "integer"
+      },
+      "next_offset": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "content": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "content_type",
+      "size",
+      "download_url",
+      "download_expires_in_seconds",
+      "binary"
+    ]
+  },
+  "reorder_board_columns": {
+    "type": "object",
+    "properties": {
+      "board_id": {
+        "type": "integer"
+      },
+      "new_order": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "required": [
+      "board_id",
+      "new_order"
+    ]
+  },
+  "reorder_sub_steps": {
+    "type": "object",
+    "properties": {
+      "step_id": {
+        "type": "integer"
+      },
+      "new_order": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "required": [
+      "step_id",
+      "new_order"
+    ]
+  },
+  "reorder_workflow_steps": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "integer"
+      },
+      "new_order": {
+        "type": "array",
+        "items": {
+          "type": "integer"
+        }
+      }
+    },
+    "required": [
+      "workflow_id",
+      "new_order"
+    ]
+  },
+  "retry_step_run": {
+    "type": "object",
+    "properties": {
+      "run_id": {
+        "type": "integer"
+      },
+      "retried_step_run_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "run_id",
+      "retried_step_run_id"
+    ]
+  },
+  "search_connector_catalog": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "results": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ConnectorRow"
+        }
+      }
+    },
+    "required": [
+      "query",
+      "results"
+    ],
+    "$defs": {
+      "ConnectorRow": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "deprecated",
+              "deleted"
+            ]
+          },
+          "vendor_published": {
+            "type": "boolean"
+          },
+          "installable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "description",
+          "version",
+          "status",
+          "vendor_published",
+          "installable"
+        ]
+      }
+    }
+  },
+  "search_skill_registry": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "results": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/CatalogSkill"
+        }
+      }
+    },
+    "required": [
+      "query",
+      "results"
+    ],
+    "$defs": {
+      "CatalogSkill": {
+        "type": "object",
+        "properties": {
+          "registry_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installs": {
+            "type": "integer"
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "picker_name": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "icon_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registry_url": {
+            "type": "string"
+          },
+          "audit_risk": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "audit_providers": {}
+        },
+        "required": [
+          "registry_id",
+          "source",
+          "slug",
+          "title",
+          "description",
+          "installs",
+          "featured",
+          "created_at",
+          "updated_at",
+          "picker_name",
+          "package",
+          "icon_url",
+          "registry_url",
+          "audit_risk",
+          "audit_providers"
+        ]
+      }
+    }
+  },
+  "search_template_catalog": {
+    "type": "object",
+    "properties": {
+      "results": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "identifier": {
+              "type": "string"
+            },
+            "namespace": {
+              "type": "string"
+            },
+            "slug": {
+              "type": "string"
+            },
+            "publisher": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "display_name",
+                "url",
+                "verified"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "summary": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "commit_sha": {
+              "type": "string"
+            },
+            "categories": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "install_count": {
+              "type": "integer"
+            },
+            "requires": {
+              "type": "object",
+              "properties": {
+                "integrations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "repositories": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "purpose": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
+                  }
+                },
+                "secrets": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "prompt_at_install": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "integrations",
+                "repositories",
+                "secrets"
+              ]
+            },
+            "includes": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "identifier",
+            "namespace",
+            "slug",
+            "publisher",
+            "name",
+            "summary",
+            "kind",
+            "version",
+            "commit_sha",
+            "categories",
+            "install_count",
+            "requires",
+            "includes"
+          ]
+        }
+      }
+    },
+    "required": [
+      "results"
+    ]
+  },
+  "setup_board": {
+    "type": "object",
+    "properties": {
+      "board_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "preset": {
+        "type": "string"
+      },
+      "columns": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/BoardColumnRow"
+        }
+      }
+    },
+    "required": [
+      "board_id",
+      "name",
+      "preset",
+      "columns"
+    ],
+    "$defs": {
+      "BoardColumnRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "purpose": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "purpose"
+        ]
+      }
+    }
+  },
+  "skip_step_run": {
+    "type": "object",
+    "properties": {
+      "run_id": {
+        "type": "integer"
+      },
+      "skipped_step_run_id": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "run_id",
+      "skipped_step_run_id"
+    ]
+  },
+  "stop_session": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "integer"
+      },
+      "stopped_with": {
+        "enum": [
+          "cancel",
+          "finish",
+          "fail"
+        ]
+      },
+      "state": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id",
+      "stopped_with",
+      "state"
+    ]
+  },
+  "submit_review": {
+    "type": "object",
+    "properties": {
+      "review": {
+        "$ref": "#/$defs/ToolOutputsPageReview"
+      },
+      "submission_id": {
+        "type": "integer"
+      },
+      "delivery": {
+        "anyOf": [
+          {
+            "enum": [
+              "delivered",
+              "waiting",
+              "undeliverable"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "review",
+      "submission_id",
+      "delivery"
+    ],
+    "$defs": {
+      "ToolOutputsPageReview": {
+        "type": "object",
+        "properties": {
+          "review_id": {
+            "type": "number"
+          },
+          "project_id": {
+            "type": "integer"
+          },
+          "page_id": {
+            "type": "string"
+          },
+          "page_title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "step": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "number"
+          },
+          "task_number": {
+            "type": "number"
+          },
+          "opened_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "project_id",
+          "page_id",
+          "page_title",
+          "url",
+          "state",
+          "mode",
+          "version",
+          "opened_at"
+        ]
+      }
+    }
+  },
+  "trigger_task_workflow": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "integer"
+      },
+      "task_number": {
+        "type": "integer"
+      },
+      "run_id": {
+        "type": "integer"
+      },
+      "state": {
+        "type": "string"
+      },
+      "runs_as": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "cancelled_run_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      }
+    },
+    "required": [
+      "task_id",
+      "task_number",
+      "run_id",
+      "state",
+      "runs_as",
+      "cancelled_run_id"
+    ]
+  },
+  "trigger_workflow": {
+    "type": "object",
+    "properties": {
+      "run_id": {
+        "type": "integer"
+      },
+      "workflow_id": {
+        "type": "integer"
+      },
+      "state": {
+        "type": "string"
+      },
+      "replayed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "run_id",
+      "workflow_id",
+      "state"
+    ]
+  },
+  "uninstall_skill": {
+    "type": "object",
+    "properties": {
+      "archived_skill_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "archived_skill_id",
+      "name"
+    ]
+  },
+  "update_agent": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "updated_fields"
+    ]
+  },
+  "update_board_column": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "updated_fields"
+    ]
+  },
+  "update_board_comment": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "task_id": {
+        "type": "integer"
+      },
+      "task_number": {
+        "type": "integer"
+      },
+      "body": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "task_id",
+      "task_number",
+      "body"
+    ]
+  },
+  "update_board_task": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "number": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      },
+      "assignee_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "assignee_team_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "number",
+      "title",
+      "assignee_id",
+      "assignee_team_id",
+      "updated_fields"
+    ]
+  },
+  "update_config_item": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "updated_fields"
+    ]
+  },
+  "update_custom_tool": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "updated_fields"
+    ]
+  },
+  "update_mcp_server": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "secrets_cleared": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "updated_fields",
+      "secrets_cleared"
+    ]
+  },
+  "update_page": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "$ref": "#/$defs/ToolOutputsPage"
+      }
+    },
+    "required": [
+      "page"
+    ],
+    "$defs": {
+      "ToolOutputsPage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "public_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "brief": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": "string"
+          },
+          "flow_url": {
+            "type": "string"
+          },
+          "latest_version": {
+            "type": "integer"
+          },
+          "chat_enabled": {
+            "type": "boolean"
+          },
+          "chat_status": {
+            "type": "string"
+          },
+          "setup_step_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "setup_step": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_open": {
+            "type": "boolean"
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "link_with_password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "public_id",
+          "title",
+          "brief",
+          "state",
+          "live",
+          "url",
+          "flow_url",
+          "latest_version",
+          "chat_enabled",
+          "chat_status",
+          "setup_step_id",
+          "setup_step",
+          "owner",
+          "review_open",
+          "expires_at",
+          "password",
+          "link_with_password"
+        ]
+      }
+    }
+  },
+  "update_project_settings": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "updated_fields"
+    ]
+  },
+  "update_project_team": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "project_id": {
+        "type": "integer"
+      },
+      "strategy": {
+        "type": "string",
+        "enum": [
+          "priority",
+          "round_robin",
+          "most_remaining"
+        ]
+      },
+      "members": {},
+      "next_member_id": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "next_runtime": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "claude_code",
+          "cursor_cli",
+          "codex",
+          "gemini_cli",
+          "antigravity_cli",
+          "grok",
+          "kiro_cli",
+          "copilot_cli",
+          null
+        ]
+      },
+      "triggers": {},
+      "trigger_count": {
+        "type": "number"
+      },
+      "task_count": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "project_id",
+      "strategy",
+      "members",
+      "next_member_id",
+      "next_runtime",
+      "triggers",
+      "trigger_count",
+      "task_count"
+    ]
+  },
+  "update_repository": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "full_name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "full_name",
+      "updated_fields"
+    ]
+  },
+  "update_skill": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "title"
+    ]
+  },
+  "update_sub_step": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "step_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "position": {
+        "type": "integer"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "step_id",
+      "name",
+      "position",
+      "updated_fields"
+    ]
+  },
+  "update_workflow": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "base_tool_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_skill_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_mcp_server_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_repository_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_config_item_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_aws_oidc_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_google_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_azure_role_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_integration_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_tracker_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_edit_page_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "base_asset_ids": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      },
+      "inherit_all_project_resources": {
+        "type": "boolean"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "description",
+      "base_tool_ids",
+      "base_skill_ids",
+      "base_mcp_server_ids",
+      "base_repository_ids",
+      "base_config_item_ids",
+      "base_aws_oidc_role_ids",
+      "base_google_role_ids",
+      "base_azure_role_ids",
+      "base_integration_ids",
+      "base_tracker_ids",
+      "base_page_ids",
+      "base_edit_page_ids",
+      "base_asset_ids",
+      "inherit_all_project_resources",
+      "updated_fields"
+    ]
+  },
+  "update_workflow_step": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "updated_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "updated_fields"
+    ]
+  },
+  "update_workflow_trigger": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "integer"
+      },
+      "kind": {
+        "enum": [
+          "column",
+          "chat",
+          "schedule",
+          "webhook",
+          "event",
+          "tracker",
+          "pull_request",
+          "email"
+        ]
+      },
+      "source": {
+        "enum": [
+          "chat",
+          "schedule",
+          "webhook",
+          "event",
+          "tracker",
+          "pull_request",
+          "email",
+          "board"
+        ]
+      },
+      "event_type": {
+        "type": "string"
+      },
+      "trigger_mode": {
+        "enum": [
+          "auto",
+          "manual"
+        ]
+      },
+      "cooldown_seconds": {
+        "type": "integer"
+      },
+      "created_by": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "workflow_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "workflow_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "board_column_id": {
+        "type": "integer"
+      },
+      "column_name": {
+        "type": "string"
+      },
+      "chat_provider": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "chat_channel": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "team_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "workspace": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "provider": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "label",
+              "kind",
+              "team_name",
+              "workspace",
+              "provider"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "filter_predicate": {
+        "type": "object"
+      },
+      "subject_policy": {
+        "enum": [
+          "none",
+          "existing_task",
+          "create_task",
+          "find_or_create_task"
+        ]
+      },
+      "subject_column_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "subject_title_template": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "schedule_config": {
+        "type": "object"
+      },
+      "status_reporting": {
+        "enum": [
+          "none",
+          "failures",
+          "lifecycle"
+        ]
+      },
+      "clickable_by": {
+        "enum": [
+          "project_members",
+          "anyone"
+        ]
+      },
+      "lock_buttons": {
+        "type": "boolean"
+      },
+      "project_tracker_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "repository_id": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "aixle_changes": {
+        "enum": [
+          "ignore",
+          "other_workflows",
+          "always"
+        ]
+      },
+      "copy_attachments": {
+        "type": "boolean"
+      },
+      "verification_strategy": {
+        "anyOf": [
+          {
+            "enum": [
+              "none",
+              "slack_v0",
+              "hmac_sha256",
+              "shared_token"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "webhook_url": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "email_inbox": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "address": {
+                "type": "string"
+              },
+              "sender_policy": {
+                "enum": [
+                  "anyone",
+                  "members",
+                  "list"
+                ]
+              },
+              "allowed_senders": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sender_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "replies_paused": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "address",
+              "sender_policy",
+              "allowed_senders",
+              "sender_name",
+              "replies_paused"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "run_as_team": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "kind",
+      "source",
+      "event_type",
+      "trigger_mode",
+      "cooldown_seconds",
+      "created_by",
+      "enabled",
+      "workflow_id",
+      "workflow_name"
+    ]
+  },
+  "validate_workflow": {
+    "type": "object",
+    "properties": {
+      "workflow_id": {
+        "type": "integer"
+      },
+      "name": {
+        "type": "string"
+      },
+      "valid": {
+        "type": "boolean"
+      },
+      "steps_count": {
+        "type": "integer"
+      },
+      "errors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "warnings": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "workflow_id",
+      "name",
+      "valid",
+      "steps_count",
+      "errors",
+      "warnings"
+    ]
+  }
+}

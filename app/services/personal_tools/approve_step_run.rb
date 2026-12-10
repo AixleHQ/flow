@@ -7,6 +7,7 @@ module PersonalTools
       description "Approve the current pending step of a workflow run so it can proceed."
       audience :user
       tags :workflows
+      returns run_id: :integer, approved_step_run_id: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :run_id, type: :integer, description: "Workflow run id.", required: true
     end

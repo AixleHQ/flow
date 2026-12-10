@@ -13,6 +13,7 @@ module PersonalTools
       audience :user
       tags :reviews
       read_only
+      returns reviews: [ "ToolOutputs::PageReviewResource" ]
       param :project_id, type: :integer, description: "Only this project. Omit it to list every project in the company."
       param :company_id, type: :integer,
             description: "The company to list when project_id is omitted. Needed only when you belong to more than one."
@@ -29,7 +30,7 @@ module PersonalTools
       reviewed = PageReviewSubmission.where(user_id: user.id).select(:page_review_id)
       reviews = PageReview.where(project_id: projects.select(:id), state: "open").where.not(id: reviewed)
                           .includes(:page, :board_task, step_run: :step).order(:created_at).limit(100)
-      success(reviews: reviews.map { |review| PersonalTools::ReviewRow.call(review) })
+      success(reviews: ToolOutputs::PageReviewResource.new(reviews).to_h)
     end
   end
 end

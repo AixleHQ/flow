@@ -14,6 +14,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns query: :string?, results: [ "CatalogSkillResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :query, type: :string, description: "Search query. Omit to browse the default catalog view."
     end

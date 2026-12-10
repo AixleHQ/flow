@@ -11,6 +11,7 @@ module PersonalTools
                   "added or taken out are told by email. Company admins and the project owner only."
       audience :user
       tags :resources
+      returns "ProjectTeamResource"
       param :project_id, type: :integer, description: "Project id (from list_projects).", required: true
       param :team_id, type: :integer, description: "Team id (from list_project_teams).", required: true
       param :name, type: :string, description: "New team name."

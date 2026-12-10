@@ -15,6 +15,17 @@ module PersonalTools
       audience :user
       tags :board
       read_only
+      returns task_id: :integer, task_number: :integer,
+              gates: [ { id: :integer, gate_type: enum(*Gate.gate_type.values), status: enum(*Gate.status.values),
+                         ci_status: enum("pending", "succeeded", "failed", "stale"), conclusion: :string?,
+                         metadata: :object,
+                         source: { provider: :string?, repo_full_name: :string?, reference_type: :string?,
+                                   reference: :any },
+                         creator: :string?, creator_id: :integer?, created_at: :string, resolved_at: :string?,
+                         age_seconds: :integer, expires_at: :string, expired: :boolean,
+                         diagnostic_reason: :string?, on_pass: :string?, on_fail: :string?,
+                         last_reconciled_at: :string?, reconcile_attempts: :integer,
+                         reconciliation_log: [ :object ] } ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

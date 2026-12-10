@@ -105,4 +105,15 @@ Typelizer.configure do |config|
     model_name = "User" if model_name == "CurrentUser"
     model_name.safe_constantize
   }
+
+  # ToolOutputs::* describe what an MCP tool returns, in the snake_case an agent reads — not
+  # frontend types. Their own writer keeps them out of app/frontend/types/generated; its
+  # OpenAPI schemas are what `bin/rails tools:output_schemas` turns into each tool's outputSchema.
+  tool_output = ->(serializer:) { serializer.name.to_s.start_with?("ToolOutputs::") }
+  config.reject_class = tool_output
+  config.writer(:tool_outputs) do |writer|
+    writer.output_dir = Rails.root.join("tmp/typelizer/tool_outputs")
+    writer.reject_class = ->(serializer:) { !tool_output.call(serializer: serializer) }
+    writer.properties_transformer = ->(properties) { properties }
+  end
 end

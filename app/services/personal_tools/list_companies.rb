@@ -8,15 +8,13 @@ module PersonalTools
       audience :user
       tags :account
       read_only
+      returns companies: [ "ToolOutputs::CompanyRowResource" ]
       input_schema(type: "object", properties: {}, required: [])
     end
 
     def execute
-      companies = user.company_memberships.active.where(company_id: membership_company_ids).includes(:company).map do |membership|
-        company = membership.company
-        { id: company.id, name: company.name, slug: company.slug, role: membership.role.to_s }
-      end
-      success(companies: companies)
+      memberships = user.company_memberships.active.where(company_id: membership_company_ids).includes(:company).to_a
+      success(companies: ToolOutputs::CompanyRowResource.new(memberships).to_h)
     end
   end
 end

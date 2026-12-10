@@ -16,6 +16,8 @@ module PersonalTools
       audience :user
       tags :sessions
       read_only
+      returns session_id: :integer, state: :string, project_id: :integer?, bytes: :integer, lines: :integer,
+              download_url: :string, download_expires_in_seconds: :integer
       param :session_id, type: :integer, description: "Session id, from list_sessions.", required: true
     end
 

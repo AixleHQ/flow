@@ -11,6 +11,11 @@ module PersonalTools
       audience :user
       tags :account
       read_only
+      returns total: :integer, has_more: :boolean,
+              notifications: [ { id: :integer, kind: :string, category: enum(*Notifications::Kind::CATEGORIES.keys),
+                                 text: :string, details: optional([ :string ]), quote: optional(:string),
+                                 project_id: optional(:integer), company: :string, unread: :boolean,
+                                 needs_action: :boolean, count: :integer, at: :string, url: optional(:string) } ]
       param :unread_only, type: :boolean, description: "Only the notifications you have not read (default false)."
       param :needs_action, type: :boolean,
             description: "Only the ones still waiting for you: a step's decision, a login to renew, a join " \

@@ -7,6 +7,7 @@ module PersonalTools
       description "Add a step to a workflow, wiring included. Steps run in position order unless dependencies say otherwise."
       audience :user
       tags :workflows
+      returns "ToolOutputs::CreatedStepResource"
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :name, type: :string, description: "Step name.", required: true
@@ -148,20 +149,7 @@ module PersonalTools
             instructions: params[:instructions], agent_id: params[:agent_id] }.merge(wiring)
         )
       end
-      success(id: step.id, workflow_id: workflow.id, name: step.name, position: step.position,
-              tool_ids: step.tool_ids, skill_ids: step.skill_ids, mcp_server_ids: step.mcp_server_ids,
-              repository_ids: step.repository_ids, asset_ids: step.asset_ids,
-              input_asset_specs: step.input_asset_specs, output_asset_specs: step.output_asset_specs,
-              on_failure: step.on_failure.to_s, max_retries: step.max_retries, skip_policy: step.skip_policy.to_s,
-              config_item_ids: step.config_item_ids, aws_oidc_role_ids: step.aws_oidc_role_ids,
-              google_role_ids: step.google_role_ids,
-              azure_role_ids: step.azure_role_ids,
-              integration_ids: step.integration_ids, tracker_ids: step.tracker_ids,
-              page_ids: step.page_ids, edit_page_ids: step.edit_page_ids,
-              depends_on_step_ids: step.depends_on_step_ids, bmad_enabled: step.bmad_enabled,
-              allow_non_interactive: step.allow_non_interactive,
-              required_agent_runtime: step.required_agent_runtime, preferred_model: step.preferred_model,
-              reasoning_effort: step.reasoning_effort, runner_id: step.runner_id)
+      success(ToolOutputs::CreatedStepResource.new(step).to_h)
     rescue ActiveRecord::RecordInvalid => e
       error("Failed to create step: #{e.message}")
     end

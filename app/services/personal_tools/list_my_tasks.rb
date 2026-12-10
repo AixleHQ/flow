@@ -11,6 +11,11 @@ module PersonalTools
       audience :user
       tags :board
       read_only
+      returns total: :integer, has_more: :boolean,
+              projects: [ { project_id: :integer, project_name: :string,
+                            tasks: [ { number: :integer, title: :string, task_type: enum(*BoardTask.task_type.values),
+                                       priority: optional(enum(*BoardTask.priority.values)), column: optional(:string),
+                                       tags: optional([ :string ]), team: optional(:string) } ] } ]
       param :project_id, type: :integer, description: "Only this project. Omit it to list every project in the company."
       param :company_id, type: :integer,
             description: "The company to list when project_id is omitted. Needed only when you belong to " \

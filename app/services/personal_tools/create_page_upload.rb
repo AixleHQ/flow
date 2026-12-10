@@ -20,6 +20,7 @@ module PersonalTools
                   "to create_page or publish_page_version. One HTML file needs no upload: pass it as `html`."
       audience :user
       tags :reviews
+      returns upload_id: :string, upload_url: :string, method: enum("PUT"), expires_in_seconds: :integer
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
     end
 

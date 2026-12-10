@@ -8,6 +8,7 @@ module PersonalTools
       audience :user
       tags :board
       read_only
+      returns task_id: :integer, task_number: :integer, comments: [ "ToolOutputs::TaskCommentRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM
@@ -21,11 +22,9 @@ module PersonalTools
       task = find_task(project.board&.board_tasks)
       return error(task_not_found) unless task
 
-      rows = task.task_comments.includes(:author).order(created_at: :desc).limit(LIMIT).map do |c|
-        { id: c.id, body: c.body, author: c.author&.name, author_type: c.author_type, tags: c.tags,
-          created_at: c.created_at }
-      end
-      success(task_id: task.id, task_number: task.number, comments: rows)
+      comments = task.task_comments.includes(:author).order(created_at: :desc).limit(LIMIT).to_a
+      success(task_id: task.id, task_number: task.number,
+              comments: ToolOutputs::TaskCommentRowResource.new(comments).to_h)
     end
   end
 end

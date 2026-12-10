@@ -10,6 +10,7 @@ module PersonalTools
       audience :user
       tags :sessions
       destructive
+      returns session_id: :integer, stopped_with: enum("cancel", "finish", "fail"), state: :string
       param :session_id, type: :integer, description: "Session id, from list_sessions.", required: true
       param :force, type: :boolean,
                     description: "Fail the session rather than finishing it (default false)."

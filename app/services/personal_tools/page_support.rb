@@ -2,8 +2,7 @@
 
 module PersonalTools
   # Shared by the page tools (docs/design/interactive-pages.md §6.6): the page a call
-  # names, the step its agent takes its setup from, the canvas a call brings, and the
-  # page as the tools return it.
+  # names, the step its agent takes its setup from, and the canvas a call brings.
   module PageSupport
     POLICY = Web::Company::Projects::PagesPolicy
     PAGE_ID_PARAM = "The page (see list_pages)."

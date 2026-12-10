@@ -7,6 +7,7 @@ module PersonalTools
       description "Set board column order by passing column ids in the desired order."
       audience :user
       tags :board
+      returns board_id: :integer, new_order: [ :integer ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :column_ids, type: :array, description: "Column ids in new order.", required: true, items: { type: "integer" }
     end

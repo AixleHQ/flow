@@ -8,6 +8,7 @@ module PersonalTools
                   "Read the step with get_workflow_step first — it reports the current ids and order."
       audience :user
       tags :workflows
+      returns step_id: :integer, new_order: [ :integer ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :step_id, type: :integer, description: "Step id.", required: true

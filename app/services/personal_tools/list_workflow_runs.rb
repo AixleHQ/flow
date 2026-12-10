@@ -17,6 +17,8 @@ module PersonalTools
       audience :user
       tags :workflows
       read_only
+      returns project_id: :integer, state: :string, sort: :string, total: :integer, limit: :integer,
+              offset: :integer, has_more: :boolean, runs: [ "ToolOutputs::WorkflowRunRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Filter to one workflow id; its drafts' test runs are included."
       param :task_number, type: :integer, description: "Only runs started for this board task (its #N on the board)."
@@ -39,13 +41,14 @@ module PersonalTools
       return error(refusal) if refusal
 
       feed = SessionsRunsFeed.new(project: project, viewer: user, type: "run", filters: filters(state),
+                                  session_users: false,
                                   query: { s: requested_sort.to_s, created_from: params[:created_from],
                                            created_until: params[:created_until] }.compact_blank)
       total = feed.count
       runs = feed.entries(offset: requested_offset, limit: requested_limit).map(&:record)
 
       success(project_id: project.id, state: state, **page_fields(total: total, rows: runs, sort: feed.sort),
-              runs: runs.map { |run| row(run) })
+              runs: ToolOutputs::WorkflowRunRowResource.new(runs).to_h)
     end
 
     private
@@ -53,19 +56,6 @@ module PersonalTools
     def filters(state)
       { workflow_id: params[:workflow_id], task_number: params[:task_number], user_id: params[:user_id],
         agent_type: params[:agent_type], search: params[:search], status: (state unless state == "all") }.compact_blank
-    end
-
-    def row(run)
-      step_runs = RunListEntryResource.ordered_step_runs(run)
-      sessions = step_runs.filter_map(&:terminal_session)
-      { id: run.id, workflow_id: run.workflow_id, workflow_name: run.workflow&.name, **draft_fields(run), **task_fields(run),
-        state: run.displayed_state, source: run.source, mode: run.mode,
-        user_id: run.user_id, user: run.user&.email, team: run.picked_from_team&.name,
-        agent_type: sessions.first&.agent_type,
-        steps_completed: step_runs.count(&:completed?), steps_total: run.step_runs_count,
-        total_tokens: sessions.sum(&:total_tokens), cost_cents: sessions.sum(&:cost_cents),
-        started_at: run.started_at, execution_started_at: run.execution_started_at,
-        completed_at: run.completed_at, created_at: run.created_at }
     end
   end
 end

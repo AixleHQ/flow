@@ -15,6 +15,8 @@ module PersonalTools
                   "to 1 MB) as `content` with a `name`. get_board_task lists the task's files afterwards."
       audience :user
       tags :board
+      returns id: :integer, task_id: :integer, task_number: :integer, name: :string, content_type: :string?,
+              size: :integer?
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

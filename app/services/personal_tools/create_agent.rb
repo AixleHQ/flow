@@ -7,6 +7,7 @@ module PersonalTools
       description "Create a project agent (a reusable persona a workflow step can run as)."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, title: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :name, type: :string, description: "Agent name (identifier).", required: true
       param :title, type: :string, description: "Human-readable title.", required: true

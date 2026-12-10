@@ -119,7 +119,7 @@ surface has its own reader: the model, or you.
 
 | Surface | For | Name | What it carries |
 | --- | --- | --- | --- |
-| `instructions` | the model, every connection | — | Sent when a client connects, so it is in the model's context from the start: the entity model, the rules that prevent damage (read before write, id lists are replaced wholesale, confirm destructive calls), and which guide to read for which task. |
+| `instructions` | the model, every connection | — | Sent when a client connects, so it is in the model's context from the start: the entity model, the rules that prevent damage (read before write, id lists are replaced wholesale, confirm destructive calls), which guide to read for which task, and when one script beats many calls (see [code mode](#scripts-across-many-records-code-mode)). |
 | skill | the model, on demand | `skill://setup-project/SKILL.md` | A project from nothing to a running workflow: company, integrations, repositories, config items, tools/skills/MCP servers, agents, board, workflow, trigger. |
 | skill | the model, on demand | `skill://build-workflow/SKILL.md` | Workflow concepts and the order to call the workflow tools. |
 | skill | the model, on demand | `skill://author-step/SKILL.md` | How to write a step an agent can actually run. |
@@ -211,6 +211,31 @@ Teams are covered too: `list_project_teams`, `create_project_team`,
 `create_board_task` and `update_board_task` take `assignee_team_id`, and
 `create_workflow_trigger` and `update_workflow_trigger` take `run_as_team_id`,
 so a trigger built over MCP can run as a team from the start.
+
+### Scripts across many records (code mode)
+
+A question about every run in a month, or a change to every task in a column,
+takes dozens of tool calls, and each answer lands in your agent's context.
+Three tools let the agent write a short script instead, which the server runs
+and which returns only what it keeps:
+
+| Tool | What it does |
+| --- | --- |
+| `execute_read` | Runs JavaScript that calls your read-only tools as `await flow.list_workflow_runs({ project_id: 1 })`, loops, filters and counts in plain JS, and returns the answer. A client can allow it without asking each time. |
+| `execute` | The same with write tools too: one call for one change to many records. Clients ask before each call, as for any tool that can change or delete. |
+| `search_tools` | Each tool's arguments and result type, as TypeScript declarations, so the agent writes the script against the real fields. |
+
+A script calls the tools you could call directly, with your access level and
+only the ones switched on under **Tools**; every call goes through the same
+permission checks. It has no network, files or timers, and stops after
+30 seconds or 200 tool calls. A write is not undone when a later line of the
+script throws: the error names the writes already made, so the agent does
+not repeat them. The server's `instructions` tell the agent when a script
+pays off; one or two lookups are still direct calls.
+
+Every other tool declares the shape of its result (an `outputSchema`) and
+returns it as `structuredContent` as well as text, so a client can check a
+result against its schema.
 
 ### Choosing which tools it serves
 

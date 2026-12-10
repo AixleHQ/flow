@@ -376,6 +376,16 @@ class PersonalMCPTest < ActionDispatch::IntegrationTest
     assert_equal "complete", result["resultType"]
     companies = JSON.parse(result["content"].first["text"])["companies"]
     assert_equal [ @company.id ], companies.map { |c| c["id"] }
+    assert_equal({ "companies" => companies }, result["structuredContent"])
+  end
+
+  # Claude Code reads a present `"structuredContent": null` in place of the content.
+  test "a modern tools/call that fails sends no structuredContent" do
+    result = modern_rpc("tools/call", { name: "list_board_columns", arguments: { project_id: @project.id } },
+                        name: "list_board_columns")["result"]
+
+    assert result["isError"]
+    assert_not result.key?("structuredContent")
   end
 
   test "a modern request for a version the server does not serve is refused with -32022" do

@@ -2,6 +2,12 @@
 
 module PersonalTools
   class ListChatChannels < Base
+    # Chat::ChannelAccess.describe, which the connect-code tools also return under `channel`.
+    CHANNEL_OUTPUT = {
+      id: :integer, name: :string?, label: :string, kind: Tools::OutputSchemas::Enum.new(ChatConversation.kind.values),
+      team_name: :string?, workspace: :string?, provider: Tools::OutputSchemas::Enum.new(Chat::PROVIDERS.keys)
+    }.freeze
+
     tool do
       display_name "List Chat Channels"
       description "List the Slack and Microsoft Teams channels connected to a project's company: the channels its " \
@@ -10,6 +16,7 @@ module PersonalTools
       audience :user
       tags :integrations, :workflows
       read_only
+      returns project_id: :integer, channels: [ CHANNEL_OUTPUT ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :provider, type: :string, enum: Chat::PROVIDERS.keys, description: "Only this messenger's channels."
       param :integration_id, type: :integer,

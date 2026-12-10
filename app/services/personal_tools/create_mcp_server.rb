@@ -7,6 +7,8 @@ module PersonalTools
       description "Register a custom MCP server in a project."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, kind: enum(*MCPServer.kind.values),
+              transport: enum(*MCPServer.transport.values)
       param :project_id, type: :integer, description: "Project id.", required: true
       param :name, type: :string, description: "Server name (shown in the UI; normalized to a lowercase identifier for agents).", required: true
       param :url, type: :string, description: "Server URL (http/sse transports)."

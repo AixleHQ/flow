@@ -10,6 +10,7 @@ module PersonalTools
       audience :user
       tags :reviews
       read_only
+      returns reviews: [ "ToolOutputs::PageReviewWithFeedbackResource" ]
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :state, type: :string, enum: %w[open completed], description: "Only open or only completed reviews."
       param :limit, type: :integer, description: "At most this many reviews (default 20, cap 50)."
@@ -21,7 +22,7 @@ module PersonalTools
       reviews = PageReview.where(project: project).includes(:page, :submissions, :board_task, step_run: :step)
       reviews = reviews.where(state: params[:state]) if params[:state].present?
       limit = params[:limit].to_i.clamp(1, 50).then { |n| params[:limit].present? ? n : 20 }
-      success(reviews: reviews.order(created_at: :desc).limit(limit).map { |review| ReviewRow.call(review, with_feedback: true) })
+      success(reviews: ToolOutputs::PageReviewWithFeedbackResource.new(reviews.order(created_at: :desc).limit(limit)).to_h)
     end
   end
 end

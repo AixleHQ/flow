@@ -13,6 +13,8 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, connected: :boolean, issuer_url: :string?,
+              roles: [ "ToolOutputs::AwsOidcRoleResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -29,10 +31,7 @@ module PersonalTools
     def roles(integration)
       return [] if integration.nil?
 
-      integration.aws_oidc_roles.order(:name).map do |role|
-        { id: role.id, name: role.name, role_arn: role.role_arn, account_id: role.account_id, region: role.region,
-          session_duration_seconds: role.session_duration_seconds }
-      end
+      ToolOutputs::AwsOidcRoleResource.new(integration.aws_oidc_roles.order(:name)).to_h
     end
   end
 end

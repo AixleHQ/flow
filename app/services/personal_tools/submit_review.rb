@@ -16,6 +16,8 @@ module PersonalTools
                   "session (waiting) or cannot reach it because the session has ended (undeliverable)."
       audience :user
       tags :reviews
+      returns review: "ToolOutputs::PageReviewResource", submission_id: :integer,
+              delivery: nullable(enum("delivered", "waiting", "undeliverable"))
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :review_id, type: :integer, required: true, description: "The review (see list_my_reviews)."
       param :verdict, type: :string, enum: %w[looks_good needs_changes], description: "Your verdict."
@@ -39,7 +41,7 @@ module PersonalTools
       submission = Pages::Reviews.submit!(review: review, reviewer_name: user.name, user: user,
                                           verdict: params[:verdict].presence || "none", note: params[:note],
                                           notes: notes, via: "mcp", page_version: params[:page_version])
-      success(review: ReviewRow.call(review.reload), submission_id: submission.id, delivery: submission.delivery_state)
+      success(review: ToolOutputs::PageReviewResource.new(review.reload).to_h, submission_id: submission.id, delivery: submission.delivery_state)
     rescue Pages::Reviews::Refused, ActiveRecord::RecordInvalid => e
       error(e.message)
     end

@@ -10,6 +10,7 @@ module PersonalTools
       audience :user
       tags :board
       read_only
+      returns "ToolOutputs::BoardTaskDetailResource"
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM
@@ -21,16 +22,7 @@ module PersonalTools
       task = find_task(project.board&.board_tasks&.includes(:workflow_runs, :gates))
       return error(task_not_found) unless task
 
-      success(BoardTaskResource.new(task, params: { snake_keys: true }).to_h.merge(assets: attached_files(task)))
-    end
-
-    private
-
-    def attached_files(task)
-      task.task_assets.order(created_at: :desc).map do |asset|
-        { id: asset.id, name: asset.name, size: asset.file&.size, content_type: asset.file&.mime_type,
-          tags: asset.tags, author_type: asset.author_type, created_at: asset.created_at }
-      end
+      success(ToolOutputs::BoardTaskDetailResource.new(task, params: { snake_keys: true }).to_h)
     end
   end
 end

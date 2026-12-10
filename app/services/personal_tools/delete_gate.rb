@@ -8,6 +8,7 @@ module PersonalTools
                   "whose resolving webhook never arrived (see list_gates for the ids)."
       audience :user
       tags :board
+      returns deleted_gate_id: :integer, board_task_id: :integer, gate_type: enum(*Gate.gate_type.values)
       param :project_id, type: :integer, description: "Project id.", required: true
       param :gate_id, type: :integer, description: "Gate id, from list_gates.", required: true
     end

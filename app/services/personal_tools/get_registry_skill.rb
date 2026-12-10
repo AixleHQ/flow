@@ -14,6 +14,11 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns id: :string, source: :string, slug: :string, name: :string, content: :string,
+              catalog_entry: :boolean, description: optional(:string?), source_url: optional(:string),
+              audited: optional(:boolean), audit_warning: optional(:boolean),
+              audit_providers: optional([ { provider: :string, risk: :any, score: :any, alerts: :any,
+                                            analyzed_at: :any } ])
       param :project_id, type: :integer, description: "Project id.", required: true
       param :skill_id, type: :string, description: "Registry skill id (see search_skill_registry).",
             required: true

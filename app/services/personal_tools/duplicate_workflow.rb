@@ -9,6 +9,8 @@ module PersonalTools
                   "integrations are never copied and must be set up manually in the target project."
       audience :user
       tags :workflows
+      returns id: :integer, name: :string, project_id: :integer, source_workflow_id: :integer,
+              steps_count: :integer, needs_setup: [ :string ]
       param :project_id, type: :integer, description: "Project id the source workflow lives in.", required: true
       param :workflow_id, type: :integer, description: "Workflow id to copy.", required: true
       param :name, type: :string,

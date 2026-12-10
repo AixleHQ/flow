@@ -15,6 +15,7 @@ module PersonalTools
                   "every link and browser holding the old one."
       audience :user
       tags :reviews
+      returns page: "ToolOutputs::PageResource"
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :page_id, type: :integer, required: true, description: PAGE_ID_PARAM
       param :title, type: :string, description: "The page's title, shown to its visitors."
@@ -42,7 +43,7 @@ module PersonalTools
         page.regenerate_password!
         Pages::Events.state(page)
       end
-      success(page: PageRow.call(page.reload))
+      success(page: ToolOutputs::PageResource.new(page.reload).to_h)
     rescue Refused, ActiveRecord::RecordInvalid => e
       error(e.message)
     end

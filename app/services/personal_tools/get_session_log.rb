@@ -12,6 +12,11 @@ module PersonalTools
       audience :user
       tags :sessions
       read_only
+      returns session_id: :integer, state: :string, session_type: :string, agent_type: :string?, mode: :string?,
+              project_id: :integer?, started_at: :string?, finished_at: :string?, error_message: :string?,
+              source: enum("live", "stored", "unreachable", "none"), log: :string, truncated: :boolean,
+              last_output_at: :string?, idle_seconds: :integer?, note: optional(:string),
+              quota_error: optional({ provider: :string?, message: :string? })
       param :session_id, type: :integer, description: "Session id, from list_sessions.", required: true
       param :lines, type: :integer, description: "Tail size in lines (default 200, cap 2000)."
       param :raw, type: :boolean,

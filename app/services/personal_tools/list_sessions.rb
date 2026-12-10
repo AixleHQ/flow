@@ -30,6 +30,9 @@ module PersonalTools
       audience :user
       tags :sessions
       read_only
+      returns state: enum(*STATE_FILTERS.keys), project_id: :integer?, sort: :string, total: :integer, limit: :integer,
+              offset: :integer, has_more: :boolean, totals: TOKEN_COLUMNS.to_h { |column| [ column.to_sym, :integer ] },
+              sessions: [ "ToolOutputs::SessionRowResource" ]
       param :company_id, type: :integer, description: "Only sessions in this company (ids from list_companies)."
       param :project_id, type: :integer, description: "Only sessions in this project."
       param :state, type: :string,
@@ -71,7 +74,7 @@ module PersonalTools
         project_id: project&.id,
         **page_fields(total: total, rows: page, sort: sort),
         totals: TOKEN_COLUMNS.zip(sums.map(&:to_i)).to_h,
-        sessions: page.map { |session| row(session) }
+        sessions: ToolOutputs::SessionRowResource.new(page, params: { viewer_id: user.id }).to_h
       )
     end
 
@@ -97,35 +100,6 @@ module PersonalTools
         scope = scope.where("terminal_sessions.initial_prompt ILIKE ?", like)
       end
       scope
-    end
-
-    # `metadata` is deliberately not returned wholesale — it carries prompts and
-    # context blobs. Only the workflow linkage is useful for finding a run.
-    def row(session)
-      metadata = session.metadata || {}
-      {
-        id: session.id,
-        state: session.state,
-        queued_at: session.queued_at,
-        wait_reason: session.session_admission&.wait_reason,
-        session_type: session.session_type,
-        agent_type: session.agent_type,
-        models: session.models,
-        mode: session.mode,
-        mine: session.user_id == user.id,
-        owner_id: session.user_id,
-        owner: session.user&.email,
-        project_id: session.project_id,
-        workflow_run_id: metadata["workflow_run_id"],
-        step_run_id: metadata["step_run_id"],
-        step_name: metadata["step_name"],
-        created_at: session.created_at,
-        started_at: session.started_at,
-        ready_at: session.ready_at,
-        finished_at: session.finished_at,
-        error_message: session.error_message,
-        **TOKEN_COLUMNS.to_h { |column| [ column.to_sym, session[column] ] }
-      }
     end
   end
 end

@@ -12,6 +12,7 @@ module PersonalTools
                   "Temporal schedule."
       audience :user
       tags :workflows
+      returns deleted_trigger_id: :integer, kind: enum(*WorkflowTriggerSupport::KINDS), workflow_id: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :trigger_id, type: :integer, description: "Trigger id (from list_workflow_triggers).", required: true

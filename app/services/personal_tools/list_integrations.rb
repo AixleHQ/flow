@@ -15,6 +15,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, integrations: [ "ToolOutputs::IntegrationRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -22,15 +23,7 @@ module PersonalTools
       project = find_project!
       authorize!(project, :show?, policy: Web::Company::Projects::WorkflowsPolicy, project: project)
       rows = TenantScope.owned(Integration, project: project).attachable.order(:provider, :id)
-      success(project_id: project.id, integrations: rows.map { |integration| view(integration) })
-    end
-
-    private
-
-    def view(integration)
-      { id: integration.id, name: integration.name, provider: integration.provider.to_s,
-        scope: integration.project_id ? "project" : "company", status: integration.status.to_s,
-        host: integration.coder? ? integration.coder_host : nil }.compact
+      success(project_id: project.id, integrations: ToolOutputs::IntegrationRowResource.new(rows).to_h)
     end
   end
 end

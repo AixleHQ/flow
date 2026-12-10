@@ -11,6 +11,7 @@ module PersonalTools
                   "told by email. Members must be project members who can start runs (list_project_members)."
       audience :user
       tags :resources
+      returns "ProjectTeamResource"
       param :project_id, type: :integer, description: "Project id (from list_projects).", required: true
       param :name, type: :string, description: "Team name, unique in the project.", required: true
       param :strategy, type: :string, enum: ProjectTeamSupport::STRATEGIES,

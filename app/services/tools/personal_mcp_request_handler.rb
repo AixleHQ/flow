@@ -66,7 +66,7 @@ module Tools
 
       mcp = MCP::Server.new(
         name: PersonalMCP::NAME,
-        instructions: PersonalMCPGuides::INSTRUCTIONS,
+        instructions: PersonalMCPGuides.instructions(definitions),
         tools: definitions.filter_map { |defn| publishable(defn) },
         prompts: PersonalMCPPrompts.available(definitions).map { |spec| define_prompt(spec, prompts) },
         resources: [ *PersonalMCPGuides::SKILLS.map { |skill| skill_resource(skill) }, reference_resource ],
@@ -95,16 +95,18 @@ module Tools
         name: defn.name,
         description: defn.description,
         input_schema: defn.input_schema,
+        output_schema: defn.output_schema,
         annotations: mcp_annotations(defn),
         meta: defn.tags.any? ? { "ai.aixle/tags" => defn.tags.map(&:to_s) } : nil
       ) do |server_context:, **arguments|
         handler = defn.handler_class.new(params: arguments.deep_stringify_keys, user: current_user,
                                          credential: current_credential)
         result = handler.execute
-        MCP::Tool::Response.new(
-          CallExecutor.response_content(result),
-          error: (result[:exit_code] || result["exit_code"]) != 0
-        )
+        failed = (result[:exit_code] || result["exit_code"]) != 0
+        # Passing structured_content: nil still sends `"structuredContent": null` on the 2026-07-28
+        # wire, and a client that prefers it over content (Claude Code) then reads the result as null.
+        structured = { structured_content: JSON.parse(result[:stdout] || result["stdout"]) } if defn.output_schema && !failed
+        MCP::Tool::Response.new(CallExecutor.response_content(result), error: failed, **structured.to_h)
       rescue PersonalTools::Base::UnauthorizedError, PersonalTools::Base::NotFoundError,
              Versions::StaleVersion, Versions::InUse => e
         MCP::Tool::Response.new([ { type: "text", text: e.message } ], error: true)

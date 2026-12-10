@@ -130,6 +130,10 @@ gem "json_schemer"
 # (McpController + Tools::McpRequestHandler).
 gem "mcp"
 
+# Embedded V8 for the personal MCP server's code mode (`execute`): agent-written
+# JavaScript runs in a fresh isolate with only the user's tools bound in.
+gem "mini_racer"
+
 # SSE frame parser for the mcp gem's HTTP CLIENT. The gem leaves it out of its
 # gemspec so server-only users don't carry it, and `require`s it lazily the
 # first time a Streamable HTTP server answers `content-type: text/event-stream`

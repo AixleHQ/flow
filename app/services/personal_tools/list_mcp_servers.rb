@@ -8,6 +8,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, mcp_servers: [ "ToolOutputs::MCPServerRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -15,11 +16,8 @@ module PersonalTools
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::MCPServersPolicy, project: project)
 
-      rows = MCPServer.visible_for_project(project).limit(100).map do |m|
-        { id: m.id, name: m.name, kind: m.kind,
-          transport: m.transport, enabled: m.enabled }
-      end
-      success(project_id: project.id, mcp_servers: rows)
+      servers = MCPServer.visible_for_project(project).limit(100)
+      success(project_id: project.id, mcp_servers: ToolOutputs::MCPServerRowResource.new(servers).to_h)
     end
   end
 end

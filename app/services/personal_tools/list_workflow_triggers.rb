@@ -15,6 +15,7 @@ module PersonalTools
       audience :user
       tags :workflows
       read_only
+      returns project_id: :integer, workflow_id: :integer, triggers: [ WorkflowTriggerSupport::OUTPUT ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
     end

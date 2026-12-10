@@ -7,6 +7,7 @@ module PersonalTools
       description "Create a project config item. item_type 'secret' stores the value encrypted; 'variable' is plain."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, item_type: enum(*ConfigItem.item_type.values)
       param :project_id, type: :integer, description: "Project id.", required: true
       param :name, type: :string, description: "Item name (identifier).", required: true
       param :value, type: :string, description: "Value.", required: true

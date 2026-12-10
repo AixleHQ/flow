@@ -7,6 +7,7 @@ module PersonalTools
       description "Update a project agent's fields."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :agent_id, type: :integer, description: "Agent id.", required: true
       param :name, type: :string, description: "Agent name."

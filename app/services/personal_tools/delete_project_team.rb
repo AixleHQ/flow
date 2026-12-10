@@ -12,6 +12,7 @@ module PersonalTools
       audience :user
       tags :resources
       destructive
+      returns deleted: :boolean, team_id: :integer
       param :project_id, type: :integer, description: "Project id (from list_projects).", required: true
       param :team_id, type: :integer, description: "Team id (from list_project_teams).", required: true
     end

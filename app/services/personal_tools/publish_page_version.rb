@@ -14,6 +14,7 @@ module PersonalTools
                   "reads the new version when its session next starts."
       audience :user
       tags :reviews
+      returns page: "ToolOutputs::PageResource", version: :integer, unchanged: optional(:boolean)
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :page_id, type: :integer, required: true, description: PAGE_ID_PARAM
       param :html, type: :string, description: HTML_PARAM
@@ -32,7 +33,7 @@ module PersonalTools
       version = Pages::Bundle.ingest!(page: page, tarball: tarball, source: "manual", session: session)
       discard_upload
       extra = version.previously_new_record? ? {} : { unchanged: true }
-      success(page: PageRow.call(page.reload), version: version.number, **extra)
+      success(page: ToolOutputs::PageResource.new(page.reload).to_h, version: version.number, **extra)
     rescue Refused, Pages::Bundle::Invalid => e
       error(e.message)
     end

@@ -7,6 +7,7 @@ module PersonalTools
       description "Retry the current or latest failed step of a workflow run."
       audience :user
       tags :workflows
+      returns run_id: :integer, retried_step_run_id: :integer?
       param :project_id, type: :integer, description: "Project id.", required: true
       param :run_id, type: :integer, description: "Workflow run id.", required: true
     end

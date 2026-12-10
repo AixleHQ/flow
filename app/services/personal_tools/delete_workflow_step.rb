@@ -7,6 +7,7 @@ module PersonalTools
       description "Delete a workflow step. Rejected if other steps depend on it."
       audience :user
       tags :workflows
+      returns deleted_step_id: :integer, name: :string, workflow_id: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :step_id, type: :integer, description: "Step id.", required: true

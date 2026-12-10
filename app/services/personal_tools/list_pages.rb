@@ -11,22 +11,16 @@ module PersonalTools
       audience :user
       tags :reviews
       read_only
+      returns pages: [ "ToolOutputs::PageRowResource" ]
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
     end
 
     def execute
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::PagesPolicy, project: project)
-      pages = Page.where(project: project).order(updated_at: :desc).limit(200)
-      success(pages: pages.map { |page| row(page) })
-    end
-
-    private
-
-    def row(page)
-      { id: page.id, public_id: page.public_id, title: page.title, state: page.state.to_s, live: page.live?,
-        latest_version: page.latest_version, chat_enabled: page.chat_enabled?, review_open: page.open_review.present?,
-        expires_at: page.expires_at&.iso8601 }
+      pages = Page.where(project: project).order(updated_at: :desc).limit(200).to_a
+      open = PageReview.where(page_id: pages.map(&:id), state: "open").distinct.pluck(:page_id).to_set
+      success(pages: ToolOutputs::PageRowResource.new(pages, params: { open_review_page_ids: open }).to_h)
     end
   end
 end

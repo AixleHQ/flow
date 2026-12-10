@@ -9,6 +9,7 @@ module PersonalTools
                   "place right; omitting it appends."
       audience :user
       tags :board
+      returns id: :integer, name: :string, position: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :name, type: :string, description: "Column name.", required: true
       param :purpose, type: :string, description: "What the column represents."

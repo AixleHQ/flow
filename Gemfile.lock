@@ -362,6 +362,12 @@ GEM
       letter_opener (~> 1.9)
       railties (>= 6.1)
       rexml
+    libv8-node (24.12.0.1)
+    libv8-node (24.12.0.1-aarch64-linux)
+    libv8-node (24.12.0.1-aarch64-linux-musl)
+    libv8-node (24.12.0.1-arm64-darwin)
+    libv8-node (24.12.0.1-x86_64-linux)
+    libv8-node (24.12.0.1-x86_64-linux-musl)
     license_finder-rubyzip3 (7.2.1.1)
       bundler
       csv (~> 3.2)
@@ -400,6 +406,8 @@ GEM
       mime-types-data (~> 3.2025, >= 3.2025.0507)
     mime-types-data (3.2026.0203)
     mini_mime (1.1.5)
+    mini_racer (0.22.2)
+      libv8-node (~> 24.12.0.1)
     minitest (6.1.0)
       drb (~> 2.0)
       prism (>= 1.5, < 3)
@@ -891,6 +899,7 @@ DEPENDENCIES
   lograge (~> 0.16.0)
   marcel (~> 1.0)
   mcp
+  mini_racer
   minitest
   minitest-hooks
   minitest-mock

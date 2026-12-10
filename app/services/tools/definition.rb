@@ -10,7 +10,7 @@ module Tools
   class Definition
     ATTRS = %i[name display_name description input_schema tags inject_rules
                requires_integration availability unavailable_message annotations
-               user_attachable handler_class_name audience repository_binding always_load].freeze
+               user_attachable handler_class_name audience repository_binding always_load output_spec].freeze
 
     attr_reader(*ATTRS)
 
@@ -23,6 +23,7 @@ module Tools
       @user_attachable = true if @user_attachable.nil?
       @audience = (@audience || :session).to_sym
       @always_load = @always_load ? true : false
+      @output_spec = @output_spec.deep_dup.freeze if @output_spec
       freeze
     end
 
@@ -37,6 +38,12 @@ module Tools
     # repository expansion. Nothing infers this from an argument's spelling.
     def legacy_github_repository_binding?
       repository_binding == :legacy_github
+    end
+
+    # The tool's MCP outputSchema, from the committed config/tool_output_schemas.json — nil for a
+    # tool that declares no `returns`.
+    def output_schema
+      OutputSchemas.for(name) if output_spec
     end
 
     def available?(ctx)

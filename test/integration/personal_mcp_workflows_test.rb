@@ -755,8 +755,35 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_not error?(call_tool("skip_step_run", { project_id: @project.id, run_id: run.id, reason: "n/a" }))
   end
 
+  test "retry_step_run starts the failed step again on its open run" do
+    TemporalService.stubs(:workflow_open?).returns(true)
+    TemporalService.stubs(:send_signal).returns({ ok: true })
+    run = @workflow.runs.create!(project: @project, user: @user, state: "running")
+    step = @workflow.steps.create!(name: "S", position: 1)
+    failed = run.step_runs.create!(step: step, state: "failed")
+
+    retried = payload(call_tool("retry_step_run", { project_id: @project.id, run_id: run.id }))
+
+    assert_equal [ run.id, failed.id ], retried.values_at("run_id", "retried_step_run_id")
+    assert_equal %w[failed pending], run.step_runs.where(step: step).order(:id).pluck(:state)
+  end
+
   test "list_agents lists project agents" do
-    assert_not error?(call_tool("list_agents", { project_id: @project.id }))
+    agent = create(:agent, scope: @project, title: "Reviewer")
+
+    rows = payload(call_tool("list_agents", { project_id: @project.id }))["agents"]
+
+    assert_equal [ { "id" => agent.id, "name" => agent.name, "title" => "Reviewer", "scope" => "Project" } ], rows
+  end
+
+  test "validate_workflow reports what must be fixed and what is worth a look" do
+    create(:step, workflow: @workflow, name: "Draft it", instructions: nil)
+
+    report = payload(call_tool("validate_workflow", { project_id: @project.id, workflow_id: @workflow.id }))
+
+    assert_equal [ @workflow.id, false, 1 ], report.values_at("workflow_id", "valid", "steps_count")
+    assert_includes report["errors"], "Step 'Draft it' has no instructions"
+    assert_includes report["warnings"], "Step 'Draft it' has no agent — it runs with the default persona"
   end
 
   test "delete_workflow soft-deletes and cannot cross into another project" do

@@ -10,6 +10,9 @@ module PersonalTools
       audience :user
       tags :account
       read_only
+      returns agencies: [ { id: :integer, name: :string, slug: :string,
+                            clients: [ { name: :string, since: :string, company_id: :integer?,
+                                         you_work_here: :boolean } ] } ]
       param :agency_id, type: :integer, description: "Only this agency's clients."
     end
 

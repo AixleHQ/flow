@@ -8,6 +8,7 @@ module PersonalTools
                   "The resulting state is reported as `archived` by get_board_task."
       audience :user
       tags :board
+      returns id: :integer, number: :integer, title: :string, archived: :boolean, archived_at: :string?
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

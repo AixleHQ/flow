@@ -7,6 +7,7 @@ module PersonalTools
       description "Archive a project skill. New sessions stop getting it; it keeps its history and can be restored from the Skills page. Refused while a workflow uses it."
       audience :user
       tags :resources
+      returns archived_skill_id: :integer, name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :skill_id, type: :integer, description: "Skill id (project-scoped).", required: true
     end

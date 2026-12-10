@@ -24,6 +24,8 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, tools_count: :integer, tools: [ "ToolOutputs::ProjectToolRowResource" ],
+              truncated: :boolean, note: optional(:string)
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -34,30 +36,11 @@ module PersonalTools
       # One row past the cap: enough to tell "exactly full" from "clipped".
       found = Tool.visible_for_project(project).order(:source, :name).limit(LIMIT + 1).to_a
       truncated = found.size > LIMIT
-      rows = found.first(LIMIT).map { |t| serialize(t) }
+      rows = ToolOutputs::ProjectToolRowResource.new(found.first(LIMIT)).to_h
 
       payload = { project_id: project.id, tools_count: rows.size, tools: rows, truncated: truncated }
       payload[:note] = "Listing capped at #{LIMIT} tools; more are available." if truncated
       success(payload)
-    end
-
-    private
-
-    # Registry-first, like the session MCP server: for a platform tool the
-    # in-code definition is authoritative, so a shadow row that has not been
-    # reconciled since the last deploy can never serve stale metadata.
-    def serialize(tool)
-      defn = tool.definition
-      row = { id: tool.id,
-        name: tool.name,
-        display_name: defn&.display_name.presence || tool.display_name,
-        description: (defn&.description.presence || tool.description)&.truncate(200),
-        source: tool.source,
-        tags: (defn&.tags || tool.tags).map(&:to_s),
-        requires_integration: (defn&.requires_integration || tool.requires_integration)&.to_s,
-        enabled: tool.enabled }
-      row[:current_version_number] = tool.current_version_number if tool.db_source?
-      row
     end
   end
 end

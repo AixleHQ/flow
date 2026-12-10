@@ -14,6 +14,7 @@ module PersonalTools
       description "Rewrite a hand-written skill's SKILL.md (manual skills only)."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, title: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :skill_id, type: :integer, description: "Skill id to rewrite.", required: true
       param :content, type: :string,

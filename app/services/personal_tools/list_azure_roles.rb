@@ -14,6 +14,8 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, connected: :boolean, issuer_url: :string?,
+              roles: [ "ToolOutputs::AzureRoleResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -30,11 +32,7 @@ module PersonalTools
     def roles(integration)
       return [] if integration.nil?
 
-      integration.azure_roles.order(:name).map do |role|
-        { id: role.id, name: role.name, kind: role.kind, tenant_id: role.tenant_id, client_id: role.client_id,
-          subscription_id: role.subscription_id, subject: role.subject, allow_drafts: role.allow_drafts,
-          token_lifetime_seconds: role.token_lifetime_seconds }
-      end
+      ToolOutputs::AzureRoleResource.new(integration.azure_roles.order(:name)).to_h
     end
   end
 end

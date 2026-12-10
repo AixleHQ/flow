@@ -9,6 +9,7 @@ module PersonalTools
                   "connections; a person re-enters them in the MCP servers page."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, updated_fields: [ :string ], secrets_cleared: :boolean
       param :project_id, type: :integer, description: "Project id.", required: true
       param :mcp_server_id, type: :integer, description: "MCP server id.", required: true
       param :url, type: :string, description: "URL."

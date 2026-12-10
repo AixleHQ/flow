@@ -12,6 +12,7 @@ module PersonalTools
                   "(frontmatter needs name and description)."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, title: :string, origin: enum(*Skill.origin.values)
       param :project_id, type: :integer, description: "Project id.", required: true
       param :content, type: :string,
                       description: "Full SKILL.md: YAML frontmatter with name and description, then instructions.",

@@ -12,6 +12,9 @@ module PersonalTools
       audience :user
       tags :workflows
       idempotent
+      returns draft_workflow_id: :integer, workflow_id: :integer, created: :boolean,
+              based_on_version_number: :integer?,
+              draft_steps: [ { id: :integer, name: :string, live_step_id: :integer? } ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Id of the live workflow.", required: true
     end

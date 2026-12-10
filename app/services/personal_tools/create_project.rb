@@ -7,6 +7,7 @@ module PersonalTools
       description "Create a new project in one of your companies, owned by you."
       audience :user
       tags :account
+      returns id: :integer, name: :string, slug: :string
       param :name, type: :string, description: "Project name.", required: true
       param :description, type: :string, description: "Project description."
       param :company_id, type: :integer,

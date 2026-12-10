@@ -9,6 +9,7 @@ module PersonalTools
                   "grants all of the project's). Read the current values with get_workflow first."
       audience :user
       tags :workflows
+      returns "ToolOutputs::UpdatedWorkflowResource"
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :name, type: :string, description: "Updated workflow name."
@@ -111,20 +112,8 @@ module PersonalTools
         workflow.merge_config!(config) if config.any?
       end
 
-      success(id: workflow.id, name: workflow.name, description: workflow.description,
-              base_tool_ids: workflow.base_tool_ids, base_skill_ids: workflow.base_skill_ids,
-              base_mcp_server_ids: workflow.base_mcp_server_ids,
-              base_repository_ids: workflow.base_repository_ids,
-              base_config_item_ids: workflow.base_config_item_ids,
-              base_aws_oidc_role_ids: workflow.base_aws_oidc_role_ids,
-              base_google_role_ids: workflow.base_google_role_ids,
-              base_azure_role_ids: workflow.base_azure_role_ids,
-              base_integration_ids: workflow.base_integration_ids,
-              base_tracker_ids: workflow.base_tracker_ids,
-              base_page_ids: workflow.base_page_ids, base_edit_page_ids: workflow.base_edit_page_ids,
-              base_asset_ids: workflow.base_asset_ids,
-              inherit_all_project_resources: workflow.inherit_all_project_resources,
-              updated_fields: (attrs.keys + config.keys).map(&:to_s))
+      updated_fields = (attrs.keys + config.keys).map(&:to_s)
+      success(ToolOutputs::UpdatedWorkflowResource.new(workflow, params: { updated_fields: updated_fields }).to_h)
     rescue ActiveRecord::RecordInvalid => e
       error("Failed to update workflow: #{e.message}")
     end

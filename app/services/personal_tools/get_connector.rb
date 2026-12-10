@@ -14,6 +14,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns all_of("ConnectorResource", { already_installed: [ :string ] })
       param :project_id, type: :integer, description: "Project id.", required: true
       param :connector_name, type: :string,
             description: "Registry name, e.g. \"com.linear.linear\" (see search_connector_catalog).",

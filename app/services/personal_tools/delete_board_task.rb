@@ -9,6 +9,7 @@ module PersonalTools
                   "Rejected while the task has active workflow runs."
       audience :user
       tags :board
+      returns deleted_task_id: :integer, deleted_task_number: :integer, title: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

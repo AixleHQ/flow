@@ -7,6 +7,7 @@ module PersonalTools
       description "Soft-delete a workflow. Rejected for system workflows or ones with active runs."
       audience :user
       tags :workflows
+      returns archived_workflow_id: :integer, name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
     end

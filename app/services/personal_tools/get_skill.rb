@@ -13,6 +13,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns "ToolOutputs::SkillResource"
       param :project_id, type: :integer, description: "Project id.", required: true
       param :skill_id, type: :integer, description: "Skill id (see list_skills).", required: true
     end
@@ -24,10 +25,7 @@ module PersonalTools
       skill = ::Skill.visible_for_project(project).find_by(id: params[:skill_id])
       return error("Skill not found in this project") unless skill
 
-      success(id: skill.id, name: skill.name, title: skill.title,
-              description: skill.description, content: skill.content,
-              package: skill.package, source: skill.source, source_url: skill.source_url,
-              origin: skill.origin.to_s, current_version_number: skill.current_version_number)
+      success(ToolOutputs::SkillResource.new(skill).to_h)
     end
   end
 end

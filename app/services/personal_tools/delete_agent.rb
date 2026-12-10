@@ -7,6 +7,7 @@ module PersonalTools
       description "Archive a project agent. It disappears from pickers and new sessions but keeps its history, and can be restored from the Agents page. Refused while a workflow step uses it."
       audience :user
       tags :resources
+      returns archived_agent_id: :integer, name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :agent_id, type: :integer, description: "Agent id.", required: true
     end

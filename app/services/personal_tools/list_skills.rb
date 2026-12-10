@@ -8,6 +8,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, skills: [ "ToolOutputs::SkillRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -15,11 +16,8 @@ module PersonalTools
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::SkillsPolicy, project: project)
 
-      rows = Skill.visible_for_project(project).limit(100).map do |s|
-        { id: s.id, name: s.name, title: s.title, description: s.description&.truncate(200),
-          package: s.package, source: s.source }
-      end
-      success(project_id: project.id, skills: rows)
+      skills = Skill.visible_for_project(project).limit(100)
+      success(project_id: project.id, skills: ToolOutputs::SkillRowResource.new(skills).to_h)
     end
   end
 end

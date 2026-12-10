@@ -10,6 +10,22 @@ module PersonalTools
       audience :user
       tags :templates
       read_only
+      returns SearchTemplateCatalog::TEMPLATE.merge(
+        readme: :string?, setup: :string?,
+        inputs: [ { key: :string, label: :string, description: optional(:string), type: :string,
+                    options: optional([ :string ]), default: optional(:any), required: optional(:boolean) } ],
+        contents: {
+          agents: [ :string ],
+          skills: [ { name: :string, from_registry: :boolean } ],
+          tools: [ { name: :string, platform: :boolean, image: :string? } ],
+          mcp_servers: [ { name: :string, connector: :boolean, built_in: :boolean } ],
+          assets: [ :string ],
+          workflows: [ { name: :string, steps: [ :string ] } ],
+          triggers: [ :object ],
+          variables: [ :string ]
+        },
+        board_columns: [ :string ], revoked: :boolean, revocation_reason: :string?, runs_third_party_images: :boolean
+      )
       param :template, type: :string, description: "Template identifier, namespace/slug (see search_template_catalog).",
                        required: true
     end

@@ -8,6 +8,7 @@ module PersonalTools
                   "get_workflow_step first — it reports each sub-step's id."
       audience :user
       tags :workflows
+      returns id: :integer, step_id: :integer, name: :string, position: :integer, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :step_id, type: :integer, description: "Step id.", required: true

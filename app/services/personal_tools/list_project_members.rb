@@ -8,6 +8,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, members: [ "ToolOutputs::ProjectMemberResource" ]
       param :project_id, type: :integer, description: "Project id (from list_projects).", required: true
     end
 
@@ -15,10 +16,8 @@ module PersonalTools
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::MembersPolicy, project: project)
 
-      members = project.assignable_users.map do |u|
-        { id: u.id, name: u.name, email: u.email, role: u.id == project.owner_id ? "owner" : "collaborator" }
-      end
-      success(project_id: project.id, members: members)
+      members = ToolOutputs::ProjectMemberResource.new(project.assignable_users, params: { owner_id: project.owner_id })
+      success(project_id: project.id, members: members.to_h)
     end
   end
 end

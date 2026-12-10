@@ -9,6 +9,11 @@ module PersonalTools
       audience :user
       tags :integrations, :workflows
       read_only
+      returns id: :integer, provider: enum(*Chat::PROVIDERS.keys), state: enum("pending", "redeemed", "expired"),
+              expires_at: :string, channel_name: optional(:string), workspace: optional(:string),
+              trigger_id: optional(:integer), failure_reason: optional(:string), bot_name: optional(:string),
+              mention: optional(:string), invite: :string, command: optional(:string), code: optional(:string),
+              channel: optional(ListChatChannels::CHANNEL_OUTPUT)
       param :project_id, type: :integer, description: "Project id.", required: true
       param :code_id, type: :integer, description: "The `id` create_chat_connect_code returned.", required: true
     end

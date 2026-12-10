@@ -7,6 +7,7 @@ module PersonalTools
       description "Attach a git repository to a project."
       audience :user
       tags :resources
+      returns id: :integer, full_name: :string, source_branch: :string, public_source: :boolean
       param :project_id, type: :integer, description: "Project id.", required: true
       param :full_name, type: :string, description: "owner/repo. Required unless public_url is given."
       param :public_url, type: :string,

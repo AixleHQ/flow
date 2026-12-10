@@ -14,6 +14,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, trackers: [ "ToolOutputs::ProjectTrackerResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -21,15 +22,7 @@ module PersonalTools
       project = find_project!
       authorize!(project, :show?, policy: Web::Company::Projects::WorkflowsPolicy, project: project)
       rows = TenantScope.owned(ProjectTracker, project: project).order(:id)
-      success(project_id: project.id, trackers: rows.map { |tracker| view(tracker) })
-    end
-
-    private
-
-    def view(tracker)
-      { id: tracker.id, handle: tracker.handle, name: tracker.name, provider: tracker.provider.to_s,
-        external_project: tracker.external_scope_id, primary: tracker.primary, access: tracker.access.to_s,
-        status: tracker.status.to_s }
+      success(project_id: project.id, trackers: ToolOutputs::ProjectTrackerResource.new(rows).to_h)
     end
   end
 end

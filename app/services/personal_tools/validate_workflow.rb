@@ -15,6 +15,8 @@ module PersonalTools
       audience :user
       tags :workflows
       read_only
+      returns workflow_id: :integer, name: :string, valid: :boolean, steps_count: :integer,
+              errors: [ :string ], warnings: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
     end

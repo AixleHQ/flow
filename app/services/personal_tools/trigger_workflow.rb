@@ -7,6 +7,7 @@ module PersonalTools
       description "Start a run of a workflow in a project. Returns the run id and state."
       audience :user
       tags :workflows
+      returns run_id: :integer, workflow_id: :integer, state: :string, replayed: optional(:boolean)
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :mode, type: :string, description: "Run mode: interactive or non_interactive.", enum: %w[interactive non_interactive]

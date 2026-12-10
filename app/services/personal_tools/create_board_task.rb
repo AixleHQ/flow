@@ -7,6 +7,8 @@ module PersonalTools
       description "Create a task on a project's board in the given column."
       audience :user
       tags :board
+      returns id: :integer, number: :integer, title: :string, column: :string, column_id: :integer,
+              assignee_id: :integer?, assignee_team_id: :integer?, position: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :column_id, type: :integer, description: "Target column id (from list_board_columns).", required: true
       param :title, type: :string, description: "Task title.", required: true

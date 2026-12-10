@@ -109,10 +109,30 @@ module Tools
         and the container a step runs in.
     TEXT
 
+    # Appended for a user whose server serves execute_read. Offered both ways, a model kept paging
+    # through list tools one call at a time until told when a script is the better call.
+    CODE_MODE_HINT = <<~TEXT
+
+      Across many records (every run in a month, each failed step's error),
+      make one `execute_read` call: `code` is an async function body that calls
+      `await flow.list_workflow_runs({ project_id: 1 })`, loops in plain JS and
+      ends with `return <answer>`. `search_tools` declares tool arguments and
+      results.
+    TEXT
+
+    CODE_MODE_WRITE_HINT = <<~TEXT
+      `execute` adds write tools, for one change to many records: say what it
+      will change first. A script that throws keeps its writes; the error names
+      them.
+    TEXT
+
     # Tag -> how the tool catalog presents that slice of the registry. The tags
     # come from the tool definitions themselves, so a new tool joins its group
     # with no edit here.
     CATALOG_GROUPS = [
+      { tag: :code, title: "Code mode",
+        blurb: "Run a script over your other tools in one call — for questions that span many runs, " \
+               "tasks or steps. Searching the catalog is how a script finds what it can call." },
       { tag: :account, title: "Account & projects",
         blurb: "Where every flow starts — these return the ids the other tools take." },
       { tag: :integrations, title: "Integrations",
@@ -142,6 +162,14 @@ module Tools
     ].freeze
 
     class << self
+      def instructions(definitions)
+        names = definitions.map(&:name)
+        text = INSTRUCTIONS
+        text += CODE_MODE_HINT if names.include?("execute_read")
+        text += CODE_MODE_WRITE_HINT if names.include?("execute")
+        text
+      end
+
       def skill_uri(name)
         "skill://#{name}/SKILL.md"
       end

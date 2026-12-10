@@ -21,6 +21,10 @@ module PersonalTools
       audience :user
       tags :templates
       read_only
+      returns directory: :string, template_yaml: :string,
+              files: [ { path: :string, content: optional(:string), base64: optional(:string) } ],
+              notes: [ :string ],
+              publish: { repository: :string, branch: :string, directory: :string, steps: [ :string ] }
       param :project_id, type: :integer, description: "Project id.", required: true
       param :namespace, type: :string,
                         description: "Publisher namespace registered in the templates repository's namespaces.yaml " \

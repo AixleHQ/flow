@@ -9,6 +9,7 @@ module PersonalTools
       audience :user
       tags :integrations
       read_only
+      returns project_id: :integer, provider: :string?, setup_url: :string, instructions: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :provider, type: :string, description: "Integration provider to hint at.",
                        enum: Integration::CONNECTABLE_PROVIDERS

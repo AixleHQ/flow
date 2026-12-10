@@ -8,6 +8,7 @@ module PersonalTools
       audience :user
       tags :board
       read_only
+      returns project_id: :integer, columns: [ "ToolOutputs::BoardColumnRowResource" ]
       param :project_id, type: :integer, description: "Project id (from list_projects).", required: true
     end
 
@@ -17,10 +18,8 @@ module PersonalTools
       board = project.board
       return error("This project has no board — create one with setup_board") unless board
 
-      columns = board.board_columns.order(:position).map do |c|
-        { id: c.id, name: c.name, position: c.position, purpose: c.purpose }
-      end
-      success(project_id: project.id, columns: columns)
+      success(project_id: project.id,
+              columns: ToolOutputs::BoardColumnRowResource.new(board.board_columns.order(:position).to_a).to_h)
     end
 
     private

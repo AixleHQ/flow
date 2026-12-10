@@ -7,6 +7,7 @@ module PersonalTools
       description "Set the execution order of a workflow's steps by passing step ids in the desired order."
       audience :user
       tags :workflows
+      returns workflow_id: :integer, new_order: [ :integer ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :step_ids, type: :array, description: "Step ids in the new order.", required: true, items: { type: "integer" }

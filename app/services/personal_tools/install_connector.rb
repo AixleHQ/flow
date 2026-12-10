@@ -12,6 +12,9 @@ module PersonalTools
                   "and values answers the inputs that target declares."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, transport: nullable(enum(*MCPServer.transport.values)),
+              connector_name: :string?, connector_version: :string?, installed_from_mirror: :boolean,
+              needs_auth: :boolean, next_step: :string?
       param :project_id, type: :integer, description: "Project id.", required: true
       param :connector_name, type: :string, description: "Registry name (see search_connector_catalog).",
             required: true

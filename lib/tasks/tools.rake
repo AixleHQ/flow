@@ -111,3 +111,16 @@ namespace :tools do
     print_tool_result(tr)
   end
 end
+
+namespace :tools do
+  desc "Write config/tool_output_schemas.json: each tool's MCP outputSchema, compiled from its " \
+       "`returns` and the ToolOutputs::* resources. OUT=<path> writes elsewhere. Runs where Typelizer is on " \
+       "(development, or TYPELIZER=true)."
+  task output_schemas: :environment do
+    abort "Typelizer is off here: run in development or with TYPELIZER=true." unless Typelizer.enabled?
+
+    file = ENV.fetch("OUT") { Tools::OutputSchemas::FILE }
+    Tools::OutputSchemas.write!(file)
+    puts "Wrote #{file}."
+  end
+end

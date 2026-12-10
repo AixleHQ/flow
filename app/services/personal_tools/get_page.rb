@@ -13,6 +13,7 @@ module PersonalTools
       audience :user
       tags :reviews
       read_only
+      returns page: "ToolOutputs::PageResource"
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :page_id, type: :integer, required: true, description: PAGE_ID_PARAM
     end
@@ -20,7 +21,7 @@ module PersonalTools
     def execute
       project = find_project!
       authorize!(project, :password?, policy: POLICY, project: project)
-      success(page: PageRow.call(find_page!(project)))
+      success(page: ToolOutputs::PageResource.new(find_page!(project)).to_h)
     end
   end
 end

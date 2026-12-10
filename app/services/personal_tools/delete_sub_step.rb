@@ -8,6 +8,7 @@ module PersonalTools
                   "runs is soft-deleted so past run history stays readable."
       audience :user
       tags :workflows
+      returns deleted_sub_step_id: :integer, name: :string, step_id: :integer, soft_deleted: :boolean
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Workflow id.", required: true
       param :step_id, type: :integer, description: "Step id.", required: true

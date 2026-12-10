@@ -7,6 +7,7 @@ module PersonalTools
       description "Update a project repository's branch, purpose or description."
       audience :user
       tags :resources
+      returns id: :integer, full_name: :string, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :repository_id, type: :integer, description: "Repository id.", required: true
       param :source_branch, type: :string, description: "Default branch."

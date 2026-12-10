@@ -20,6 +20,8 @@ module PersonalTools
                   "For short text, attach_task_asset's `content` needs no upload."
       audience :user
       tags :board
+      returns upload_id: :string, upload_url: :string, method: enum("PUT"), expires_in_seconds: :integer,
+              task_id: :integer, task_number: :integer, filename: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

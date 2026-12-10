@@ -16,6 +16,7 @@ module PersonalTools
                   "password and the link that carries it, to hand to the page's visitors."
       audience :user
       tags :reviews
+      returns page: "ToolOutputs::PageResource"
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
       param :title, type: :string, required: true, description: "The page's title, shown to its visitors."
       param :brief, type: :string, description: "What the page is for and who its visitors are. The page agent reads it."
@@ -37,7 +38,7 @@ module PersonalTools
       return error(page.errors.full_messages.to_sentence) unless page.save
 
       publish(page, tarball) if tarball
-      success(page: PageRow.call(page.reload))
+      success(page: ToolOutputs::PageResource.new(page.reload).to_h)
     rescue Refused, Pages::Bundle::Invalid => e
       error(e.message)
     end

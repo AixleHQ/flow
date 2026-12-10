@@ -7,6 +7,7 @@ module PersonalTools
       description "Update a project config item's value or description."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :config_item_id, type: :integer, description: "Config item id.", required: true
       param :value, type: :string, description: "New value."

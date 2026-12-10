@@ -7,6 +7,7 @@ module PersonalTools
       description "Archive a custom MCP server. New sessions stop getting it; its history and OAuth connections are kept and it can be restored from the MCP servers page. Refused while a workflow uses it."
       audience :user
       tags :resources
+      returns archived_mcp_server_id: :integer, name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :mcp_server_id, type: :integer, description: "MCP server id.", required: true
     end

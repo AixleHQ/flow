@@ -10,6 +10,13 @@ module PersonalTools
       @project = create(:project, owner: @user, company: @company)
     end
 
+    def queries_during(&)
+      count = 0
+      counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &)
+      count
+    end
+
     def list(project = @project, user: @user)
       JSON.parse(ListPages.new(params: { project_id: project.id }, user: user).execute[:stdout])["pages"]
     end
@@ -28,6 +35,14 @@ module PersonalTools
                    row.values_at("public_id", "title", "state", "live", "latest_version", "chat_enabled", "review_open")
       assert_equal false, rows.find { |r| r["id"] == paused.id }["live"] # rubocop:disable Minitest/RefuteFalse
       assert_not_includes rows.to_json, page.password
+    end
+
+    test "the query count does not grow with the number of pages" do
+      create(:page_review, page: create(:page, :published, project: @project))
+      one = queries_during { list }
+      3.times { create(:page_review, page: create(:page, :published, project: @project)) }
+
+      assert_equal one, queries_during { list }
     end
 
     test "a project the user cannot reach is not found" do

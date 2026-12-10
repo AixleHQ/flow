@@ -7,6 +7,7 @@ module PersonalTools
       description "Detach a repository from a project."
       audience :user
       tags :resources
+      returns deleted_repository_id: :integer, full_name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :repository_id, type: :integer, description: "Repository id.", required: true
     end

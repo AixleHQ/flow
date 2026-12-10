@@ -24,6 +24,9 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns name: :string, content_type: :string?, size: :integer, download_url: :string,
+              download_expires_in_seconds: :integer, binary: :boolean, offset: optional(:integer),
+              next_offset: optional(:integer?), content: optional(:string)
       param :project_id, type: :integer, description: "Project id.", required: true
       param :source, type: :string, enum: SOURCES, required: true,
                      description: "Where the file lives: run, task or project."

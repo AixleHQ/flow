@@ -7,6 +7,7 @@ module PersonalTools
       description "Install a skill from the registry into a project (use search_skill_registry to find its id)."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, title: :string?
       param :project_id, type: :integer, description: "Project id.", required: true
       param :skill_id, type: :string, description: "Registry skill id.", required: true
       param :acknowledge_risk, type: :boolean,

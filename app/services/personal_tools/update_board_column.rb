@@ -7,6 +7,7 @@ module PersonalTools
       description "Update a board column's name or purpose."
       audience :user
       tags :board
+      returns id: :integer, name: :string, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :column_id, type: :integer, description: "Column id.", required: true
       param :name, type: :string, description: "New name."

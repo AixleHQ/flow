@@ -8,16 +8,15 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, assets: [ "ToolOutputs::AssetRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
     def execute
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::AssetsPolicy, project: project)
-      rows = Asset.accessible_from_project(project).order(updated_at: :desc).limit(100).map do |a|
-        { id: a.id, name: a.name, kind: a.try(:kind), updated_at: a.updated_at }
-      end
-      success(project_id: project.id, assets: rows)
+      assets = Asset.accessible_from_project(project).order(updated_at: :desc).limit(100)
+      success(project_id: project.id, assets: ToolOutputs::AssetRowResource.new(assets).to_h)
     end
   end
 end

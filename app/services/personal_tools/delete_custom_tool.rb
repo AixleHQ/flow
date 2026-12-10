@@ -7,6 +7,7 @@ module PersonalTools
       description "Archive a custom tool. Agents stop being served it; it keeps its history and can be restored from the Tools page. Refused while a workflow uses it."
       audience :user
       tags :resources
+      returns archived_tool_id: :integer, name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :tool_id, type: :integer, description: "Tool id.", required: true
     end

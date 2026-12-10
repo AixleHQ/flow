@@ -13,6 +13,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, teams: [ "ProjectTeamResource" ]
       param :project_id, type: :integer, description: "Project id (from list_projects).", required: true
     end
 

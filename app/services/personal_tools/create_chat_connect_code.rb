@@ -13,6 +13,7 @@ module PersonalTools
                   "get_chat_connect_code reports whether it was used."
       audience :user
       tags :integrations, :workflows
+      returns GetChatConnectCode.tool_definition.output_spec
       param :project_id, type: :integer, description: "Project id.", required: true
       param :provider, type: :string, enum: Chat::PROVIDERS.keys, required: true, description: "The messenger."
       param :channel, type: :string, required: true,

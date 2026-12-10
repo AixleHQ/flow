@@ -7,6 +7,7 @@ module PersonalTools
       description "Add a comment to a board task. Markdown is supported in the body."
       audience :user
       tags :board
+      returns id: :integer, task_id: :integer, task_number: :integer, author: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

@@ -7,6 +7,7 @@ module PersonalTools
       description "Update a custom tool's fields. Platform tools cannot be edited."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :tool_id, type: :integer, description: "Tool id.", required: true
       param :display_name, type: :string, description: "Name."

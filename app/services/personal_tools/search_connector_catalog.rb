@@ -15,6 +15,7 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns query: :string?, results: [ "ToolOutputs::ConnectorRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :query, type: :string, description: "Search query. Omit to browse the curated set."
     end
@@ -26,23 +27,10 @@ module PersonalTools
       authorize!(project, :index?, policy: Web::Company::Projects::MCPServersPolicy, project: project)
 
       query = params[:query].to_s.strip
-      success(query: query.presence, results: rows(query))
+      success(query: query.presence, results: ToolOutputs::ConnectorRowResource.new(entries(query)).to_h)
     end
 
     private
-
-    def rows(query)
-      entries(query).map do |connector|
-        { name: connector.name, title: connector.picker_name,
-          description: connector.description&.truncate(200),
-          version: connector.version, status: connector.status.to_s,
-          # The registry verified this publisher owns the domain, rather than
-          # merely holding a GitHub account — the one provenance signal the
-          # catalog actually has.
-          vendor_published: connector.vendor_published?,
-          installable: connector.installable? }
-      end
-    end
 
     def entries(query)
       scope = Connector.discoverable

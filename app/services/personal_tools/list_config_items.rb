@@ -8,16 +8,15 @@ module PersonalTools
       audience :user
       tags :resources
       read_only
+      returns project_id: :integer, config_items: [ "ToolOutputs::ConfigItemRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
     def execute
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::ConfigItemsPolicy, project: project)
-      rows = project.config_items.limit(100).map do |ci|
-        { id: ci.id, name: ci.name, item_type: ci.item_type, value: ci.display_value, description: ci.description }
-      end
-      success(project_id: project.id, config_items: rows)
+      items = project.config_items.limit(100)
+      success(project_id: project.id, config_items: ToolOutputs::ConfigItemRowResource.new(items).to_h)
     end
   end
 end

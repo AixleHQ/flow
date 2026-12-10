@@ -6,6 +6,11 @@ module PersonalTools
   # same-named resource with different content is a conflict the caller must
   # resolve before anything is written.
   class InstallTemplate < Base
+    PLAN_ITEM = {
+      section: :string, key: :string, name: :string, action: :string,
+      existing_id: Tools::OutputSchemas::Optional.new(:integer), install_name: Tools::OutputSchemas::Optional.new(:string)
+    }.freeze
+
     tool do
       display_name "Install Template"
       description "Install a catalog template. Give company_id (and optionally project_name) to create a new " \
@@ -17,6 +22,18 @@ module PersonalTools
                   "come with the template — confirm with the user before installing."
       audience :user
       tags :templates
+      returns installed: :boolean,
+              plan: optional(
+                template: { identifier: :string, version: :integer, commit_sha: :string },
+                target: :string, project_id: :integer?, project_name: :string?, company_id: :integer, digest: :string,
+                resolved: :boolean, items: [ PLAN_ITEM ], conflicts: [ PLAN_ITEM ], board_action: :string,
+                pages: :string?, warnings: [ :string ], checklist: [ { kind: :string, ref: :string, detail: :object } ]
+              ),
+              created: optional(:boolean), project_id: optional(:integer), project_name: optional(:string),
+              template_install_id: optional(:integer),
+              checklist: optional([ { id: :integer, kind: :string, ref: :string, status: :string, detail: :object,
+                                      label: :string } ]),
+              checklist_url: optional(:string)
       param :template, type: :string, description: "Template identifier, namespace/slug.", required: true
       param :version, type: :integer, description: "Version read with get_template; refused if it changed."
       param :commit_sha, type: :string, description: "commit_sha read with get_template; refused if it changed."

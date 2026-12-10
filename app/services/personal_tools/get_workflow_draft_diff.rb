@@ -11,6 +11,16 @@ module PersonalTools
       audience :user
       tags :workflows
       read_only
+      returns draft_workflow_id: :integer, live_version_number: :integer, based_on_version_number: :integer?,
+              live_changed_since_draft: :boolean,
+              changes: [ {
+                change: enum("workflow_changed", "step_removed", "step_added", "step_changed"),
+                field: optional(:string), before: optional(:any), after: optional(:any),
+                step: optional(:string), step_id: optional(:integer), position: optional(:integer),
+                fields: optional(:object),
+                sub_steps: optional([ { change: enum("removed", "added", "changed"), name: :string,
+                                        fields: optional(:object) } ])
+              } ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Id of the live workflow (or of its draft).", required: true
     end

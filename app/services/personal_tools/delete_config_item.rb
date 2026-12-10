@@ -7,6 +7,7 @@ module PersonalTools
       description "Delete a project config item."
       audience :user
       tags :resources
+      returns deleted_config_item_id: :integer, name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :config_item_id, type: :integer, description: "Config item id.", required: true
     end

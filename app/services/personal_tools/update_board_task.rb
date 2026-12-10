@@ -7,6 +7,8 @@ module PersonalTools
       description "Update mutable fields of a board task (title, description, priority, task type, tags, assignee)."
       audience :user
       tags :board
+      returns id: :integer, number: :integer, title: :string, assignee_id: :integer?,
+              assignee_team_id: :integer?, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM

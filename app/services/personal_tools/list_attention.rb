@@ -12,6 +12,8 @@ module PersonalTools
       audience :user
       tags :account
       read_only
+      returns items: [ { kind: :string, company_id: :integer, company_name: :string, company_slug: :string,
+                         title: :string, detail: :string?, at: :string?, path: :string } ]
       param :company_id, type: :integer, description: "Only this company's items (ids from list_companies)."
     end
 

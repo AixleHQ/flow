@@ -8,6 +8,7 @@ module PersonalTools
       audience :user
       tags :workflows
       read_only
+      returns project_id: :integer, agents: [ "ToolOutputs::AgentRowResource" ]
       param :project_id, type: :integer, description: "Project id.", required: true
     end
 
@@ -15,10 +16,8 @@ module PersonalTools
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::AgentsPolicy, project: project)
 
-      rows = Agent.visible_for_project(project).limit(100).map do |a|
-        { id: a.id, name: a.name, title: a.title, scope: a.scope_type }
-      end
-      success(project_id: project.id, agents: rows)
+      agents = Agent.visible_for_project(project).limit(100).to_a
+      success(project_id: project.id, agents: ToolOutputs::AgentRowResource.new(agents).to_h)
     end
   end
 end

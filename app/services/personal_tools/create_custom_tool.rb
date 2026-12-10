@@ -7,6 +7,7 @@ module PersonalTools
       description "Create a custom (docker-image) tool in a project."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, display_name: :string, source: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :name, type: :string, description: "Tool name (lowercase identifier).", required: true
       param :display_name, type: :string, description: "Human-readable name.", required: true

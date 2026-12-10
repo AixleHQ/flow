@@ -23,8 +23,21 @@ TYPELIZER=true TYPELIZER_OUTPUT_DIR=$scratch bin/rails typelizer:generate > "$lo
   exit 1
 }
 
+schemas=config/tool_output_schemas.json
+TYPELIZER=true bin/rails tools:output_schemas OUT="$work/tool_output_schemas.json" > "$log" 2>&1 || {
+  cat "$log" >&2
+  echo "tools:output_schemas failed; the MCP output schemas could not be checked." >&2
+  exit 1
+}
+if ! diff -u "$schemas" "$work/tool_output_schemas.json" > "$work/schemas.diff"; then
+  echo "$schemas is out of date. Run in the web container and commit the result:" >&2
+  echo "  docker compose exec -T web bin/rails tools:output_schemas" >&2
+  head -100 "$work/schemas.diff" >&2
+  exit 1
+fi
+
 if diff -ru "$committed" "$scratch" > "$diff_file"; then
-  echo "Generated TypeScript types are up to date."
+  echo "Generated TypeScript types and MCP output schemas are up to date."
   exit 0
 fi
 

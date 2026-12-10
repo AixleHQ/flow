@@ -7,6 +7,7 @@ module PersonalTools
       description "Update a project's name, description, artifacts language or state."
       audience :user
       tags :resources
+      returns id: :integer, name: :string, updated_fields: [ :string ]
       param :project_id, type: :integer, description: "Project id.", required: true
       param :name, type: :string, description: "Project name."
       param :description, type: :string, description: "Project description."

@@ -7,6 +7,7 @@ module PersonalTools
       description "Cancel an in-progress workflow run."
       audience :user
       tags :workflows
+      returns run_id: :integer, state: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :run_id, type: :integer, description: "Workflow run id.", required: true
     end

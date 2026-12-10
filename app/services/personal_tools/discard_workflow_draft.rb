@@ -9,6 +9,7 @@ module PersonalTools
       audience :user
       tags :workflows
       destructive
+      returns workflow_id: :integer, discarded_draft_workflow_id: :integer
       param :project_id, type: :integer, description: "Project id.", required: true
       param :workflow_id, type: :integer, description: "Id of the live workflow (or of its draft).", required: true
     end

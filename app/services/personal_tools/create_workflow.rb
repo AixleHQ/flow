@@ -7,6 +7,7 @@ module PersonalTools
       description "Create a new workflow in a project. See the build_workflow prompt for guidance on structuring steps."
       audience :user
       tags :workflows
+      returns id: :integer, name: :string, description: :string?
       param :project_id, type: :integer, description: "Project id.", required: true
       param :name, type: :string, description: "Workflow name.", required: true
       param :description, type: :string, description: "Workflow description."

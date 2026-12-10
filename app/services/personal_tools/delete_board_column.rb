@@ -7,6 +7,7 @@ module PersonalTools
       description "Delete a board column. Rejected if the column has tasks."
       audience :user
       tags :board
+      returns deleted_column_id: :integer, name: :string
       param :project_id, type: :integer, description: "Project id.", required: true
       param :column_id, type: :integer, description: "Column id.", required: true
     end
