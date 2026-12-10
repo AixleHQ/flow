@@ -162,6 +162,26 @@ class RunnerGatewayMachineInstallTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with --host-sessions the flag reaches configure and service install, and without it neither gets it" do
+    pin(amd64: sha(BINARY))
+    get "/runner/v1/machine-install.sh"
+
+    Dir.mktmpdir do |dir|
+      output, status, log = run_script(dir, "--token", "arreg_x", "--name", "host-vm", "--host-sessions")
+
+      assert status.success?, output
+      assert_equal [ "aixle-runner configure --url #{Runners::Interface.gateway_url} --token arreg_x --name host-vm --host-sessions",
+                     "aixle-runner service install --host-sessions", "aixle-runner service start" ], log.lines.map(&:chomp).grep(/\Aaixle-runner /)
+    end
+
+    Dir.mktmpdir do |dir|
+      output, status, log = run_script(dir, "--token", "arreg_x", "--name", "plain-vm")
+
+      assert status.success?, output
+      assert_not_includes log, "--host-sessions"
+    end
+  end
+
   test "it passes only the options it was given to configure" do
     pin(amd64: sha(BINARY))
     get "/runner/v1/machine-install.sh"

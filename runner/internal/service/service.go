@@ -20,6 +20,7 @@ import (
 	"text/template"
 
 	"github.com/aixlehq/aixle-runner/internal/fsutil"
+	"github.com/aixlehq/aixle-runner/internal/hostmode"
 )
 
 const (
@@ -110,6 +111,18 @@ type Manager struct {
 	Chown      func(path string, uid, gid int) error
 	Owner      func(info fs.FileInfo) int
 	Geteuid    func() int
+
+	// HostSessions installs the runner for the `host` execution mode
+	// (docs/design/agent-runtimes/runner-host-mode.md §3.7): the agent's user and
+	// directories, and a unit that runs as root.
+	HostSessions bool
+	// The agent's directories, replaced in tests: hostmode.Workspace, OptDir and
+	// MitmDir.
+	WorkspaceDir, OptDir, MitmDir string
+	// Accounts are the lookups the host install checks the agent's ids with.
+	Accounts hostmode.Accounts
+	// Chmod is os.Chmod.
+	Chmod func(path string, mode os.FileMode) error
 }
 
 // NewManager returns a manager of the real system.
@@ -124,6 +137,11 @@ func NewManager(stateDir string) *Manager {
 		Chown:      os.Lchown,
 		Owner:      fileOwner,
 		Geteuid:    os.Geteuid,
+
+		WorkspaceDir: hostmode.Workspace,
+		OptDir:       hostmode.OptDir,
+		MitmDir:      hostmode.MitmDir,
+		Chmod:        os.Chmod,
 	}
 }
 
@@ -133,6 +151,104 @@ func fileOwner(info fs.FileInfo) int {
 		return int(st.Uid)
 	}
 	return -1
+}
+
+// prepareServiceUser creates the `aixle-runner` user and adds it to the docker
+// group.
+func (m *Manager) prepareServiceUser(ctx context.Context) error {
+	if _, exists, err := LookupAccount(m.LookupUser); err != nil {
+		return err
+	} else if !exists {
+		if err := m.Runner.Run(ctx, "useradd", "--system", "--user-group",
+			"--home-dir", m.StateDir, "--no-create-home", "--shell", "/usr/sbin/nologin", User); err != nil {
+			return fmt.Errorf("creating the system user %s: %w", User, err)
+		}
+	}
+	if err := m.Runner.Run(ctx, "usermod", "--append", "--groups", DockerGroup, User); err != nil {
+		return fmt.Errorf("adding %s to the %s group (is Docker installed?): %w", User, DockerGroup, err)
+	}
+	return nil
+}
+
+// prepareHost makes what a host session needs on the machine (runner-host-mode.md
+// §3.3, §3.7, D-20b-9): the user `aixle-agent` (uid and gid 1001, in the docker
+// group, shell bash), `/workspace` owned by it with mode 0755 (recorded in the state directory as the runner's own), the
+// root-owned `/opt/aixle`, and `/var/log/mitm` (root, group 1001, 2775). It
+// refuses, before it changes anything, a machine where uid or gid 1001 belongs to
+// someone else or `/workspace` is not ours. Running it again changes nothing that
+// is right already.
+func (m *Manager) prepareHost(ctx context.Context) error {
+	if err := hostmode.CheckIdentity(m.Accounts); err != nil {
+		return err
+	}
+	if err := hostmode.CheckWorkspace(m.WorkspaceDir, m.StateDir); err != nil {
+		return err
+	}
+	// The record comes before the directory, so an install that stops in between
+	// finds its own directory again. CheckWorkspace has refused one that is not ours.
+	if err := os.MkdirAll(m.StateDir, 0o700); err != nil {
+		return fmt.Errorf("creating %s: %w", m.StateDir, err)
+	}
+	if err := hostmode.RecordWorkspace(m.StateDir, m.WorkspaceDir); err != nil {
+		return err
+	}
+	lookup := m.Accounts.LookupUser
+	if lookup == nil {
+		lookup = user.Lookup
+	}
+	if _, err := lookup(hostmode.AgentUser); err != nil {
+		var unknown user.UnknownUserError
+		if !errors.As(err, &unknown) {
+			return fmt.Errorf("looking up the user %s: %w", hostmode.AgentUser, err)
+		}
+		gid := strconv.Itoa(hostmode.AgentGID)
+		// An earlier, half-finished install may have left the group: CheckIdentity
+		// accepts gid 1001 named aixle-agent, so only a missing group is made.
+		lookupGroup := m.Accounts.LookupGroup
+		if lookupGroup == nil {
+			lookupGroup = user.LookupGroupId
+		}
+		if _, err := lookupGroup(gid); err != nil {
+			var noGroup user.UnknownGroupIdError
+			if !errors.As(err, &noGroup) {
+				return fmt.Errorf("looking up the group %s: %w", gid, err)
+			}
+			if err := m.Runner.Run(ctx, "groupadd", "--gid", gid, hostmode.AgentUser); err != nil {
+				return fmt.Errorf("creating the group %s: %w", hostmode.AgentUser, err)
+			}
+		}
+		if err := m.Runner.Run(ctx, "useradd", "--uid", strconv.Itoa(hostmode.AgentUID), "--gid", gid,
+			"--create-home", "--shell", "/bin/bash", hostmode.AgentUser); err != nil {
+			return fmt.Errorf("creating the user %s: %w", hostmode.AgentUser, err)
+		}
+	}
+	if err := m.Runner.Run(ctx, "usermod", "--append", "--groups", hostmode.DockerGroup, hostmode.AgentUser); err != nil {
+		return fmt.Errorf("adding %s to the %s group (is Docker installed?): %w", hostmode.AgentUser, hostmode.DockerGroup, err)
+	}
+
+	dirs := []struct {
+		path     string
+		uid, gid int
+		mode     os.FileMode
+	}{
+		{m.WorkspaceDir, hostmode.AgentUID, hostmode.AgentGID, 0o755},
+		{m.OptDir, 0, 0, 0o755},
+		{m.MitmDir, 0, hostmode.AgentGID, 0o775 | os.ModeSetgid},
+	}
+	for _, d := range dirs {
+		if err := os.MkdirAll(d.path, 0o755); err != nil {
+			return fmt.Errorf("creating %s: %w", d.path, err)
+		}
+		if err := m.Chown(d.path, d.uid, d.gid); err != nil {
+			return fmt.Errorf("handing %s to uid %d: %w", d.path, d.uid, err)
+		}
+		// os.Chmod takes the set-group-id bit of the MITM directory (2775) from
+		// os.ModeSetgid.
+		if err := m.Chmod(d.path, d.mode); err != nil {
+			return fmt.Errorf("setting the mode of %s: %w", d.path, err)
+		}
+	}
+	return nil
 }
 
 func (m *Manager) unitPath() string { return filepath.Join(m.UnitDir, UnitName) }
@@ -164,19 +280,23 @@ func (m *Manager) Install(ctx context.Context) error {
 	}
 	defer self.Close()
 
-	if _, exists, err := LookupAccount(m.LookupUser); err != nil {
-		return err
-	} else if !exists {
-		if err := m.Runner.Run(ctx, "useradd", "--system", "--user-group",
-			"--home-dir", m.StateDir, "--no-create-home", "--shell", "/usr/sbin/nologin", User); err != nil {
-			return fmt.Errorf("creating the system user %s: %w", User, err)
+	if m.HostSessions {
+		// The unit runs as root, and root owns the state: the runner needs no user
+		// of its own, and the agent must not read the credentials.
+		if err := m.prepareHost(ctx); err != nil {
+			return err
 		}
-	}
-	if err := m.Runner.Run(ctx, "usermod", "--append", "--groups", DockerGroup, User); err != nil {
-		return fmt.Errorf("adding %s to the %s group (is Docker installed?): %w", User, DockerGroup, err)
+	} else {
+		if err := m.prepareServiceUser(ctx); err != nil {
+			return err
+		}
 	}
 	acct, err := m.ownDirectories()
 	if err != nil {
+		return err
+	}
+	// The mode is what the runner reads at start to choose its backend.
+	if err := hostmode.Write(m.StateDir, m.HostSessions); err != nil {
 		return err
 	}
 	if err := m.installBinary(self, acct); err != nil {
@@ -201,12 +321,18 @@ func (m *Manager) Install(ctx context.Context) error {
 // creates the binary's directory and gives it to that user too, so a self-update
 // can put the new binary next to the old one and rename it over (§14.4).
 func (m *Manager) ownDirectories() (Account, error) {
-	acct, exists, err := LookupAccount(m.LookupUser)
-	if err != nil {
-		return Account{}, err
-	}
-	if !exists {
-		return Account{}, fmt.Errorf("the user %s does not exist after it was created", User)
+	// A host runner runs as root, which owns its state.
+	acct := Account{}
+	if !m.HostSessions {
+		var exists bool
+		var err error
+		acct, exists, err = LookupAccount(m.LookupUser)
+		if err != nil {
+			return Account{}, err
+		}
+		if !exists {
+			return Account{}, fmt.Errorf("the user %s does not exist after it was created", User)
+		}
 	}
 	if err := os.MkdirAll(m.StateDir, 0o700); err != nil {
 		return Account{}, fmt.Errorf("creating %s: %w", m.StateDir, err)
@@ -223,7 +349,7 @@ func (m *Manager) ownDirectories() (Account, error) {
 			return err
 		}
 		if err := m.Chown(path, acct.UID, acct.GID); err != nil {
-			return fmt.Errorf("handing %s to %s: %w", path, User, err)
+			return fmt.Errorf("handing %s to uid %d: %w", path, acct.UID, err)
 		}
 		return nil
 	}
@@ -334,6 +460,7 @@ func (m *Manager) Unit() ([]byte, error) {
 		"StateDir":    m.StateDir,
 		"User":        User,
 		"Group":       DockerGroup,
+		"Host":        m.HostSessions,
 		"ExitStop":    ExitStop,
 		"ExitUpdated": ExitUpdated,
 	})
@@ -348,9 +475,16 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+{{- if .Host}}
+# Host sessions: the runner is root. Starting a process as another user, killing a
+# user's processes and creating a user need it, and a sudo helper would be bypassed
+# by the docker group the runner needs anyway (runner-host-mode.md §3.7).
+User=root
+{{- else}}
 User={{.User}}
 Group={{.User}}
 SupplementaryGroups={{.Group}}
+{{- end}}
 ExecStart={{.Binary}} --mode machine --state-dir {{.StateDir}}
 # Always: a self-update replaces the binary and exits ({{.ExitUpdated}}), and the
 # restart runs the new one.
@@ -359,8 +493,13 @@ RestartSec=5
 # Exit {{.ExitStop}}: a refusal that needs an operator (re-registration, a revoked
 # runner, an update). Restarting cannot fix it.
 RestartPreventExitStatus={{.ExitStop}}
+{{- if not .Host}}
 NoNewPrivileges=true
 PrivateTmp=true
+{{- else}}
+# No NoNewPrivileges and no PrivateTmp: the agent's processes inherit them from the
+# runner, which would stop sudo and hide /tmp from the machine's own processes.
+{{- end}}
 
 [Install]
 WantedBy=multi-user.target

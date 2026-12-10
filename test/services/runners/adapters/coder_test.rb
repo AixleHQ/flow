@@ -145,6 +145,23 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
     assert_equal 1, RunnerCredential.where(runner_environment: @environment, kind: "registration").count
   end
 
+  test "the install passes --host-sessions to a runner whose machines host sessions, and to no other" do
+    ready_workspace
+    Runners::HostMode.stubs(:install?).with(@runner).returns(true)
+
+    @adapter.inject_bootstrap(@environment)
+
+    assert_includes @ssh.installs.sole[:command], " --host-sessions;"
+  end
+
+  test "the install of a container runner has no --host-sessions" do
+    ready_workspace
+
+    @adapter.inject_bootstrap(@environment)
+
+    assert_not_includes @ssh.installs.sole[:command], "--host-sessions"
+  end
+
   { 20 => /container or a pod/, 21 => /neither root nor passwordless sudo/, 22 => /no systemd/ }.each do |code, message|
     test "a workspace whose checks exit #{code} is refused with a message for people, before a token is minted" do
       ready_workspace
