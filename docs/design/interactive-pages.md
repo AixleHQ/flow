@@ -844,7 +844,7 @@ deployment rather than meter use:
 | Queue | 50 messages waiting, then 429 | an agent that stopped answering cannot pile up an unbounded backlog | API |
 | Request flood | per address, generous (as `share/ip`, 300 / min) | a broken or hostile script cannot hammer the API | Rack::Attack |
 | Wake | one restore at a time per page; a wake while one is under way does nothing | repeated wakes cannot start several sessions | API |
-| Canvas version | 20 MiB, 500 files | storage per snapshot | snapshot |
+| Canvas version | 20 MiB, 500 files; a file is refused on the size its archive entry declares, before it is read, and the archive may unpack to 56 MiB in all | storage per snapshot; an archive cannot unpack into the memory of the process that takes it | snapshot |
 
 A page agent's session counts toward the company's worker-minutes like any
 session and is reported per page in analytics, so the company and the sharer

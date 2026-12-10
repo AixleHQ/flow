@@ -13,16 +13,11 @@
 # the length it decoded. A request that carries none is passed on.
 module Middleware
   class WebhookBodyLimit
-    # Longest prefix first where one contains another. The three at 512 KiB match
-    # the MAX_PAYLOAD_BYTES their controllers already answer 413 above. GitLab's
-    # hooks handled here (pipeline, merge request, note) run to tens of kilobytes;
-    # a pipeline with hundreds of jobs stays well under its limit.
-    LIMITS = {
-      "/webhooks/gitlab" => 2 * 1024 * 1024,
-      "/webhooks/stripe" => 512 * 1024,
-      "/webhooks/azure_devops/" => 512 * 1024,
-      "/webhooks/trackers/" => 512 * 1024
-    }.freeze
+    PREFIX = "/webhooks/"
+
+    # The route's own path, then what the router also accepts after it: a
+    # trailing slash, a format (`/webhooks/gitlab.json`), further segments.
+    ENDPOINT = %r{\A/webhooks/(?<name>[a-z_]+)(?=[/.]|\z)}
 
     def initialize(app)
       @app = app
@@ -41,8 +36,20 @@ module Middleware
       return unless env["REQUEST_METHOD"] == "POST"
 
       path = env["PATH_INFO"].to_s
-      LIMITS.each { |prefix, limit| return limit if path == prefix || path.start_with?(prefix.end_with?("/") ? prefix : "#{prefix}/") }
-      nil
+      return unless path.start_with?(PREFIX)
+
+      limits[path[ENDPOINT, :name]]
+    end
+
+    # Each limit lives in its controller. Looked up per request, not at boot:
+    # the controllers are autoloaded, and reloaded in development.
+    def limits
+      {
+        "gitlab" => Webhooks::GitlabController::MAX_PAYLOAD_BYTES,
+        "stripe" => Webhooks::StripeController::MAX_PAYLOAD_BYTES,
+        "azure_devops" => Webhooks::AzureDevopsController::MAX_PAYLOAD_BYTES,
+        "trackers" => Webhooks::TrackersController::MAX_PAYLOAD_BYTES
+      }
     end
 
     def too_large
