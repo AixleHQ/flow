@@ -47,8 +47,8 @@ describe('TaskBudgetSection', () => {
     render();
 
     expect(screen.getByText('Total time')).toBeInTheDocument();
-    expect(screen.getByText('10m 0s / 1h 0m')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Total time: 10m 0s / 1h 0m' })).toBeInTheDocument();
+    expect(screen.getByText('10m / 1h')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Total time: 10m / 1h' })).toBeInTheDocument();
     expect(screen.queryByText(/Inherited|Overridden|Own\b/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit limits' })).toBeInTheDocument();
   });
@@ -70,6 +70,16 @@ describe('TaskBudgetSection', () => {
 
     expect(screen.getByTestId('task-budget-editor')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Time (minutes)' })).toHaveAttribute('placeholder', '60');
+  });
+
+  it('hides the limits button while the panel is open, and brings it back after Cancel', async () => {
+    render();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
+    expect(screen.queryByRole('button', { name: 'Edit limits' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Edit limits' })).toBeInTheDocument();
   });
 
   it('switches an inherited limit off for this task', async () => {
@@ -132,7 +142,7 @@ describe('TaskBudgetSection', () => {
   it('shows a used-up limit', () => {
     render(task([buildTaskBudget({ timeSpend: 3600 })]));
 
-    expect(screen.getByRole('progressbar', { name: 'Total time: 1h 0m / 1h 0m' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Total time: 1h / 1h' })).toBeInTheDocument();
   });
 
   it('renders nothing with the flag off', () => {
@@ -144,7 +154,7 @@ describe('TaskBudgetSection', () => {
   it('shows the limits but no button to a read-only viewer', () => {
     render(task(), false);
 
-    expect(screen.getByText('10m 0s / 1h 0m')).toBeInTheDocument();
+    expect(screen.getByText('10m / 1h')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /limits/ })).not.toBeInTheDocument();
   });
 
@@ -155,6 +165,6 @@ describe('TaskBudgetSection', () => {
     view.rerender(<TaskBudgetSection projectId={1} task={task([buildTaskBudget({ timeSpend: 60 })], 3)} canExecute />);
 
     expect(screen.queryByTestId('task-budget-editor')).not.toBeInTheDocument();
-    expect(screen.getByText('1m 0s / 1h 0m')).toBeInTheDocument();
+    expect(screen.getByText('1m / 1h')).toBeInTheDocument();
   });
 });

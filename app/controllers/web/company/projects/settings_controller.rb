@@ -38,7 +38,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   def project_params
     permitted = %i[name description preferred_artifacts_language state interactive_pages_enabled]
     permitted << :queue_order if Deployment.saas?
-    params.require(:project).permit(*permitted)
+    params.fetch(:project, {}).permit(*permitted)
   end
 
   def settings_policy
