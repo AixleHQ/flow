@@ -17,7 +17,7 @@ existed.
 
 ```
 /how-it-works  ──▶  /workspace/new  ──▶  email with a link  ──▶  workspace
-   (public)          (public form)        (proof of address)      (admin, onboarding)
+   (public)          (public form)        (proof of address)      (owner, onboarding)
 ```
 
 **`/how-it-works`** is the public page: what the product does, the list price of a
@@ -100,7 +100,7 @@ says nothing about the domain. So a fresh workspace starts with its domain
   *Accept new people automatically* and to the sign-in methods the workspace
   accepts).
 
-To prove it, the admin publishes a TXT record and presses **Check now** on
+To prove it, an owner publishes a TXT record and presses **Check now** on
 Settings → Access:
 
 ```
@@ -127,7 +127,7 @@ sessions side by side; the fifth waits. Projects inside it can be guaranteed par
 of that limit, and every project shares the rest, each up to its own maximum
 ([Session queues](../user-guide/session-queues.md)).
 
-The limit is the **company admin's** to set, on Settings → General, and they may
+The limit is the **company owner's** to set, on Settings → General, and they may
 raise or lower it whenever they like — once they pay. On the free trial it is
 read-only, and stays so once the trial has ended, until a card is added: the
 trial runs one worker. So are its projects' guarantees and maxima. A platform
@@ -136,7 +136,7 @@ administrator cannot set another number either (`Company` and
 Managed by Aixle, and going onto a trial sets the limit back to one. They may not clear it: a company with no
 limit is one nobody is invoiced for, and that is ours to grant from the admin, not
 something a company does to itself. In a company **managed by Aixle** (see
-[Billing states](#billing-states)) the limit is read-only for its admins: nobody
+[Billing states](#billing-states)) the limit is read-only for its owners: nobody
 pays for it, so raising it would cost them nothing.
 
 **Capacity is the whole price.** No seats, no per-token charge. A worker is
@@ -168,7 +168,7 @@ the last day's end (UTC) — the same end a last day set from the admin has.
 A trialing workspace runs one worker whatever limit it set, and a worker is
 counted for every hour it stands ready, so an hour of the trial is an hour on the
 clock and what is left reads as days and a last day. The limit the workspace set
-applies once a card is added, and the admin cannot change it before then.
+applies once a card is added, and the owner cannot change it before then.
 
 Each company keeps the length of the trial it started, so changing the default
 changes only the trials started after it. A platform administrator can put any
@@ -196,8 +196,8 @@ before the next run stops it.
 ### Starting again
 
 Any member who can make changes (an admin or an employee, not a viewer) adds a
-card from the banner, or pays a failed invoice there; an admin can also do it
-from **Company Settings → Billing**, which with cancelling stays theirs.
+card from the banner, or pays a failed invoice there; an admin or an owner can
+also do it from **Company Settings → Billing**. Cancelling there is the owners'.
 Stripe Checkout takes it, and the workspace runs again once Stripe confirms it.
 An installation with no Stripe credentials offers no button: there, a platform
 administrator moves the company's **Billing state** to `active` in the admin, and
@@ -205,7 +205,7 @@ the banner says "talk to us".
 
 ### Paying, cancelling, and a payment that fails
 
-The **Billing** tab, admins only, shows where the subscription stands, the current
+The **Billing** tab, for admins and owners, shows where the subscription stands, the current
 billing period, and the worker-minutes used so far in it, with an estimate of what
 they cost. The estimate is priced the way the invoice is: in packs of 60
 worker-minutes, rounded down.
@@ -216,7 +216,7 @@ worker-minutes, rounded down.
   for usage up to the moment of cancelling is issued and charged a few minutes
   later. Nothing is deleted, admins can still sign in, and a new card restores
   access once that invoice is paid. The reason they gave is kept, and every
-  admin gets an email. An older cancellation scheduled for the end of a period
+  owner gets an email. An older cancellation scheduled for the end of a period
   can still be taken back from the Billing tab (**Keep subscription**) until its
   date.
 - **A failed payment** stops the workspace at once. The banner and the Billing tab
