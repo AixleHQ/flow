@@ -5,8 +5,11 @@
 module BudgetLimits
   extend ActiveSupport::Concern
 
+  # What a task spends and a budget caps: time in seconds, cost in cents, tokens, runs.
+  MEASURES = %i[time cost tokens runs].freeze
+
   included do
-    TaskBudgets::MEASURES.each do |measure|
+    MEASURES.each do |measure|
       validates :"#{measure}_budget", numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
     end
 
@@ -17,6 +20,6 @@ module BudgetLimits
   def limit(measure) = self[:"#{measure}_budget"]
 
   def any_limit?
-    TaskBudgets::MEASURES.any? { |measure| limit(measure) }
+    MEASURES.any? { |measure| limit(measure) }
   end
 end

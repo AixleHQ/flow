@@ -44,6 +44,7 @@ import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges'
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
 import { BudgetLimitFields } from 'shared/ui/BudgetLimitFields';
+import { HelpTip } from 'shared/ui/HelpTip';
 
 import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
@@ -423,14 +424,15 @@ const SettingsPage = () => {
 
                 {budgetsEnabled && (
                   <Box>
-                    <Text size="sm" fw={500} mb={4}>
-                      Default task budget
-                    </Text>
-                    <Text size="xs" c="dimmed" mb="xs">
-                      Caps what one task may spend across all its runs. Once a limit is used up, no new run of the task
-                      starts. Every task of the project inherits it and counts its whole history, so a limit added now
-                      can stop old tasks at their next run.
-                    </Text>
+                    <Group gap={4} mb="xs">
+                      <Text size="sm" fw={500}>
+                        Default task budget
+                      </Text>
+                      <HelpTip
+                        label="Caps what one task may spend across all its runs. Once a limit is used up, no new run of the task starts. Every task of the project inherits it and counts its whole history, so a limit added now can stop old tasks at their next run. Tokens count only runtimes that report tokens. A blank field means no limit."
+                        ariaLabel="About the default task budget"
+                      />
+                    </Group>
                     <BudgetLimitFields
                       values={form.values.taskBudgets}
                       submitted={saveTried}

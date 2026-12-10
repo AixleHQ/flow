@@ -119,7 +119,7 @@ import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
 import { LatestRunTile } from './LatestRunTile';
 import { TaskActivityEntry } from './TaskActivityEntry';
-import { TaskBudgetEditor } from './TaskBudgetEditor';
+import { TaskBudgetSection } from './TaskBudgetSection';
 import { TaskDetailSkeleton } from './TaskDetailSkeleton';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
 import { TaskRunsPanel } from './TaskRunsPanel';
@@ -1057,8 +1057,6 @@ export function TaskDetailSidebar({
         <LatestRunTile run={(workflowRuns ?? [])[0]} projectId={projectId} onViewRuns={() => setTab('runs')} />
       )}
 
-      <TaskBudgetEditor projectId={projectId} task={task} canExecute={canExecute} />
-
       {/* Child tasks — for epics */}
       {task.taskType === 'epic' && (
         <Box>
@@ -1489,6 +1487,7 @@ export function TaskDetailSidebar({
             canRetry={canExecute && !!columnWorkflowBinding}
             retrying={triggeringWorkflow}
             onRetry={handleTriggerWorkflow}
+            budget={<TaskBudgetSection projectId={projectId} task={task} canExecute={canExecute} />}
           />
         )}
 

@@ -261,7 +261,7 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     end
 
     assert_not run.persisted?
-    assert_equal [ "Task budget used up: Total runs, 1 run of 1 run. #{@workflow.name} did not start." ], run.errors.full_messages
+    assert_equal [ "Task budget used up: Total runs. #{@workflow.name} did not start." ], run.errors.full_messages
     assert_equal 1, WorkflowRun.count
   end
 

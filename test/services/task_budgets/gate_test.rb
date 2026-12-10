@@ -19,7 +19,7 @@ class TaskBudgets::GateTest < ActiveSupport::TestCase
     result = stop
 
     assert_equal [ "Total", :time ], [ result.scope_name, result.measure ]
-    assert_equal "Task budget used up: Total time, 15 min of 10 min. Review agent did not start.", result.message
+    assert_equal "Task budget used up: Total time. Review agent did not start.", result.message
   end
 
   test "the same limit passes when that run is absent" do

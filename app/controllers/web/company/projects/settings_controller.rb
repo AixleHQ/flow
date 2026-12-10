@@ -69,7 +69,8 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   # The project's default total budget of a task (docs/design/task-budgets.md §5): the
   # whole-task default row's `<measure>_budget` fields.
   def apply_task_budgets
-    TaskBudgets::Defaults.replace!(project: current_project, workflow: nil, fields: params[:task_budget_default])
+    limits = params.expect(task_budget_default: TaskBudgets::Limits::BUDGET_FIELDS).to_h.symbolize_keys
+    TaskBudgets::Defaults.replace!(project: current_project, workflow: nil, limits: limits)
     {}
   rescue TaskBudgets::Invalid => e
     { task_budgets: e.message }

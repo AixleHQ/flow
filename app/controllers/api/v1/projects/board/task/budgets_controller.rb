@@ -6,18 +6,15 @@ module Api
       module Board
         module Task
           class BudgetsController < Task::ApplicationController
+            # The editor does not read an answer: it reloads its props after the write.
             def update
-              row = TaskBudgets::Overrides.apply_body!(task: current_task, body: request_body)
-              render json: TaskBudgetResource.new(row).to_h
+              permitted = params.expect(task_budget: [ :workflow_id, *TaskBudgets::Limits::TASK_FIELDS ])
+              TaskBudgets::Overrides.apply!(
+                task: current_task, workflow_id: permitted[:workflow_id], limits: permitted.to_h.symbolize_keys.except(:workflow_id)
+              )
+              head :no_content
             rescue TaskBudgets::Invalid => e
               render json: { errors: [ e.message ] }, status: :unprocessable_entity
-            end
-
-            private
-
-            # What the request carries besides the route's own parameters (project, task, format).
-            def request_body
-              params.to_unsafe_h.except(*request.path_parameters.keys.map(&:to_s))
             end
           end
         end

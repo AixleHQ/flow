@@ -9,6 +9,7 @@ import {
   budgetEntries,
   effectiveLimit,
   entryAmounts,
+  budgetScopes,
   entryLabel,
   nearestEntry,
   type BudgetEntry,
@@ -41,20 +42,19 @@ describe('budgetEntries', () => {
   it('inherits a default and counts what the task spent', () => {
     const [entry] = budgetEntries([taskRow({ timeSpend: 600 })], [defaultRow({ timeBudget: 1800 })]);
 
-    expect(entry).toMatchObject({ workflowId: null, measure: 'time', limit: 1800, spent: 600, source: 'inherited' });
+    expect(entry).toMatchObject({ workflowId: null, measure: 'time', limit: 1800, spent: 600 });
     expect(entry.usedUp).toBe(false);
   });
 
-  it('marks an overridden, an own and a switched off entry', () => {
+  it("takes the task's own value over the default, and leaves out a measure switched off", () => {
     const entries = budgetEntries(
       [taskRow({ timeBudget: 600, costBudget: 500, runsUnlimited: true })],
       [defaultRow({ timeBudget: 1800, runsBudget: 3 })],
     );
 
-    expect(entries.map((entry) => [entry.measure, entry.limit, entry.source])).toEqual([
-      ['time', 600, 'overridden'],
-      ['cost', 500, 'own'],
-      ['runs', null, 'unlimited'],
+    expect(entries.map((entry) => [entry.measure, entry.limit])).toEqual([
+      ['time', 600],
+      ['cost', 500],
     ]);
   });
 
@@ -88,13 +88,21 @@ describe('budgetEntries', () => {
   });
 });
 
+describe('budgetScopes', () => {
+  it('lists the whole task first, then each workflow with a row or a default once', () => {
+    expect(
+      budgetScopes([taskRow({ workflowId: 7 })], [defaultRow({ workflowId: 7 }), defaultRow({ id: 2, workflowId: 9 })]),
+    ).toEqual([null, 7, 9]);
+    expect(budgetScopes(undefined, undefined)).toEqual([null]);
+  });
+});
+
 describe('entry text', () => {
   const entry = (over: Partial<BudgetEntry>): BudgetEntry => ({
     workflowId: null,
     measure: 'time',
     limit: 1800,
     spent: 1500,
-    source: 'inherited',
     usedUp: false,
     ratio: 0.8,
     ...over,
@@ -110,6 +118,6 @@ describe('entry text', () => {
     expect(entryAmounts(entry({}))).toBe('25m 0s of 30m 0s');
     expect(entryAmounts(entry({ measure: 'cost', spent: 250, limit: 500 }))).toBe('$2.50 of $5.00');
     expect(entryAmounts(entry({ measure: 'runs', spent: 1, limit: 5 }))).toBe('1 run of 5 runs');
-    expect(entryAmounts(entry({ limit: null }))).toBeNull();
+    expect(entryAmounts(entry({}), ' / ')).toBe('25m 0s / 30m 0s');
   });
 });

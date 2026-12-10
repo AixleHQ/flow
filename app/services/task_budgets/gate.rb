@@ -10,11 +10,9 @@ module TaskBudgets
   # same rule for the card (`budgetEntries.ts`); both sides run the cases of
   # `app/frontend/test/taskBudgetCases.json`.
   module Gate
-    Stop = Struct.new(:scope_name, :measure, :spent, :limit, :workflow, keyword_init: true) do
-      def message
-        "Task budget used up: #{scope_name} #{Measure.noun(measure)}, " \
-          "#{Measure.format(measure, spent)} of #{Measure.format(measure, limit)}. #{workflow.name} did not start."
-      end
+    # The refusal names the entry and the workflow, without amounts: they are on the card.
+    Stop = Struct.new(:scope_name, :measure, :workflow, keyword_init: true) do
+      def message = "Task budget used up: #{scope_name} #{measure}. #{workflow.name} did not start."
     end
 
     module_function
@@ -31,11 +29,10 @@ module TaskBudgets
       return if limits.empty?
 
       spent = live_spend(task)
-      workflow_id, measure, limit = limits.find { |id, m, max| spent.dig(id, m).to_i >= max }
+      workflow_id, measure, = limits.find { |id, m, max| spent.dig(id, m).to_i >= max }
       return unless measure
 
-      Stop.new(scope_name: workflow_id ? workflow.name : "Total", measure: measure, spent: spent.dig(workflow_id, measure).to_i,
-               limit: limit, workflow: workflow)
+      Stop.new(scope_name: workflow_id ? workflow.name : "Total", measure: measure, workflow: workflow)
     end
 
     def effective_limit(task_row, default_row, measure)

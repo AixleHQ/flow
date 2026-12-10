@@ -23,8 +23,6 @@ module TaskBudgets
         upsert(task, nil, sum(per_workflow.values), :index_task_budgets_whole_task)
         upsert(task, workflow_id, per_workflow.fetch(workflow_id, ZERO), :index_task_budgets_per_workflow) if workflow_id
       end
-      # `upsert_all` skips callbacks: ask for the refresh the card needs once the spend is committed.
-      task.touch
     end
 
     def amounts(row)
