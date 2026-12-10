@@ -88,7 +88,7 @@ export const buildSharedAnalytics = (overrides: Partial<SharedAnalytics> = {}): 
   key: 'phc_test',
   host: 'https://us.i.posthog.com',
   capture: true,
-  consent: null,
+  record: false,
   distinctId: null,
   signupDate: null,
   context: {},

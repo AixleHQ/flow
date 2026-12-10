@@ -4,7 +4,7 @@ import { IconArrowRight, IconCalculator, IconCheck, IconMail } from '@tabler/ico
 import { useEffect, useState } from 'react';
 
 import { type ClaimedDomain, ClaimedDomainNotice } from 'shared/components/ClaimedDomainNotice';
-import { analytics, effectiveConsent } from 'shared/lib/analytics';
+import { analytics } from 'shared/lib/analytics';
 import { confirmLeave } from 'shared/lib/unsaved-changes/guards';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import {
@@ -371,18 +371,12 @@ const NewWorkspacePage = () => {
     // Nested under `workspace`, as every other form here posts and as the
     // controller's strong parameters expect. `wrap_parameters` is off, so a flat
     // body arrives flat and the controller reads an empty hash.
-    // The analytics choice made on this page travels with the signup, and so
-    // does this browser's anonymous id when it was allowed to report: the
+    // This browser's anonymous analytics id travels with the signup: the
     // emailed link may be opened elsewhere, and the visit is joined to the
     // account it ends in.
-    const consent = effectiveConsent();
-    const analyticsId = consent === 'granted' ? analytics.anonymousId() : null;
+    const analyticsId = analytics.anonymousId();
     form.transform((data) => ({
-      workspace: {
-        ...data,
-        ...(consent ? { analytics_consent: consent } : {}),
-        ...(analyticsId ? { analytics_id: analyticsId } : {}),
-      },
+      workspace: { ...data, ...(analyticsId ? { analytics_id: analyticsId } : {}) },
     }));
     form.post(workspacePath());
   };

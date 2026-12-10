@@ -34,6 +34,8 @@ export interface SharedSettings {
   appVersion: string | null;
   sentryFrontendDsn: string | null;
   sentryTracesSampleRate?: number;
+  /** False for a company whose session recordings were turned off; optional, as an older pod does not send it. */
+  sentryReplay?: boolean;
   /** Optional: a page served by an older pod does not send it. */
   selfServeSignup?: boolean;
   /** Whether /legal publishes anything here: where we host only. Optional: a page served by an older pod does not send it. */
@@ -93,16 +95,17 @@ export interface SharedMarketplace {
   listingUrl?: string;
 }
 
-export type AnalyticsConsent = 'granted' | 'denied';
-
-/** Present only where product analytics may run at all (the hosted product, a key set, nobody impersonating). */
+/**
+ * Present only where product analytics may run at all: the hosted product, a key
+ * set, nobody impersonating, and a company that has not had it turned off.
+ */
 export interface SharedAnalytics {
   key: string;
   host: string;
-  /** False on pages whose URL is a credential: consent is asked there, but nothing is sent. */
+  /** False on pages whose URL is a credential: nothing is sent there. */
   capture: boolean;
-  /** The signed-in person's answer; null when never asked or nobody is signed in. */
-  consent: AnalyticsConsent | null;
+  /** Whether this session may be recorded: the current Terms of Use accepted, and recordings on for the company. */
+  record: boolean;
   distinctId: string | null;
   signupDate: string | null;
   /** Company-level properties every event carries (company_id, billing_status, …). */

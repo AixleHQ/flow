@@ -776,7 +776,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
     t.boolean "auto_accept_users", default: false, null: false
     t.string "billing_state", default: "active", null: false
     t.datetime "created_at", null: false
-    t.bigint "created_by_id"
     t.string "display_name"
     t.string "domain_verification_token"
     t.datetime "domain_verified_at"
@@ -804,6 +803,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
     t.datetime "billing_provider_since"
     t.integer "trial_hours"
     t.uuid "public_id", default: -> { "gen_random_uuid()" }, null: false
+    t.bigint "created_by_id"
+    t.string "analytics_mode", default: "on", null: false
     t.index ["billing_provider"], name: "index_companies_on_billing_provider"
     t.index ["billing_state"], name: "index_companies_on_billing_state"
     t.index ["created_by_id"], name: "index_companies_on_created_by_id"
@@ -2940,8 +2941,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
   end
 
   create_table "users", force: :cascade do |t|
-    t.string "analytics_consent"
-    t.datetime "analytics_consent_at"
     t.string "avatar_url"
     t.datetime "created_at", null: false
     t.datetime "deleted_at"

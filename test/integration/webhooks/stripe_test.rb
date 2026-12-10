@@ -74,7 +74,7 @@ class Webhooks::StripeTest < ActionDispatch::IntegrationTest
 
   test "a completed checkout is reported to whoever signed the company up" do
     enable_analytics!
-    owner = create(:user, company: @company, membership_role: "admin", analytics_consent: "granted")
+    owner = create(:user, company: @company, membership_role: "admin")
     @company.update!(created_by: owner)
 
     deliver("checkout.session.completed", checkout_object)
@@ -82,6 +82,15 @@ class Webhooks::StripeTest < ActionDispatch::IntegrationTest
     event = analytics_events.find { |queued| queued["event"] == "subscription_activated" }
     assert_equal owner.id.to_s, event["distinct_id"]
     assert_equal "integration", event["properties"]["via"]
+  end
+
+  test "a completed checkout reports nothing for a company with analytics off" do
+    enable_analytics!
+    @company.update!(created_by: create(:user, company: @company, membership_role: "admin"), analytics_mode: "off")
+
+    deliver("checkout.session.completed", checkout_object)
+
+    assert_empty analytics_events
   end
 
   test "a completed checkout is what makes a company paying" do

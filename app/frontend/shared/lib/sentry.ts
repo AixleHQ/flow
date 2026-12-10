@@ -86,6 +86,14 @@ const replayUrlScrubbing = (): SentryIntegration => ({
 const isPageNotFound = (event: Sentry.ErrorEvent): boolean =>
   event.exception?.values?.some((exception) => exception.value?.startsWith('Page not found: ')) ?? false;
 
+/**
+ * Stops the replay when the person moves into a company whose recordings are
+ * off. One turned back on starts recording again at the next full page load.
+ */
+export const syncSentryReplay = (settings: SharedSettings | undefined): void => {
+  if (settings?.sentryReplay === false) void Sentry.getReplay()?.stop();
+};
+
 export const initSentry = (settings: SharedSettings): void => {
   const { env, appVersion, domain, sentryFrontendDsn, sentryTracesSampleRate } = settings;
   // A browser Sentry DSN is public by design (write-only ingest for one project),
@@ -104,8 +112,9 @@ export const initSentry = (settings: SharedSettings): void => {
       // once, config values, agent output — so text and inputs are masked, and
       // the agent's terminal and IDE frames are never recorded. The recording's
       // own first frame holds the raw page URL and no hook reaches it, so a page
-      // opened on a token link is not recorded at all.
-      ...(carriesSecret(window.location.href)
+      // opened on a token link is not recorded at all. Neither is anyone in a
+      // company whose session recordings were turned off (Company#analytics_mode).
+      ...(carriesSecret(window.location.href) || settings.sentryReplay === false
         ? []
         : [
             Sentry.replayIntegration({
@@ -120,9 +129,7 @@ export const initSentry = (settings: SharedSettings): void => {
     ],
     tracesSampleRate: sentryTracesSampleRate ?? 1.0,
     tracePropagationTargets: [/^\//, new RegExp(`^https?://${escapeRegExp(domain)}(?=[/:?#]|$)`)],
-    // Routine sessions are recorded by product analytics, with consent; Sentry
-    // keeps only the sessions that end in an error.
-    replaysSessionSampleRate: 0,
+    replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,
     // Unset, Sentry 11 collects user info, cookies, headers and bodies. This is the
     // `sendDefaultPii: false` baseline of Sentry 10, as its migration guide spells it out.

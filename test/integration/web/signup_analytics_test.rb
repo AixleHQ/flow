@@ -4,7 +4,7 @@ require "test_helper"
 
 # The company signup funnel (signup → confirmation → onboarding) as PostHog
 # sees it: one person from the first page to the finished onboarding, even when
-# the emailed link is opened in another browser, and nobody at all without consent.
+# the emailed link is opened in another browser.
 class Web::SignupAnalyticsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
@@ -30,8 +30,8 @@ class Web::SignupAnalyticsTest < ActionDispatch::IntegrationTest
 
   def owner = User.find_by(email: "dana@acme-robotics.example")
 
-  test "a consenting stranger is one person from the signup form to the workspace, across browsers" do
-    sign_up(analytics_consent: "granted", analytics_id: "anon-browser-1")
+  test "a stranger is one person from the signup form to the workspace, across browsers" do
+    sign_up(analytics_id: "anon-browser-1")
     assert_equal({ "event" => "signup_email_sent", "distinct_id" => "anon-browser-1" },
                  analytics_event("signup_email_sent").slice("event", "distinct_id"))
 
@@ -39,7 +39,6 @@ class Web::SignupAnalyticsTest < ActionDispatch::IntegrationTest
       open_emailed_link
     end
 
-    assert_equal "granted", owner.analytics_consent
     company = Company.find_by(email_domain: "acme-robotics.example")
     assert_equal owner, company.created_by
 
@@ -52,48 +51,38 @@ class Web::SignupAnalyticsTest < ActionDispatch::IntegrationTest
     assert_equal company.id, created["properties"]["company_id"]
   end
 
-  test "a stranger who declined is not reported, and the refusal is kept on the account" do
-    sign_up(analytics_consent: "denied", analytics_id: "anon-browser-1")
-    open_emailed_link
-
-    assert_equal "denied", owner.analytics_consent
-    assert_empty analytics_events
-  end
-
-  test "a stranger who never answered is not reported, and is asked inside the app" do
+  test "a signup from a page that loaded no analytics is reported from the workspace on" do
     sign_up
     open_emailed_link
 
-    assert_nil owner.analytics_consent
-    assert_empty analytics_events
+    assert_equal %w[workspace_created], analytics_event_names
   end
 
   test "the founder's onboarding is reported step by step as a signup" do
     company = create(:company)
-    founder = create(:user, company: company, membership_role: "admin", password: AuthHelper::TEST_PASSWORD,
-                            analytics_consent: "granted")
+    founder = create(:user, company: company, membership_role: "admin", password: AuthHelper::TEST_PASSWORD)
     sign_in_as(founder)
 
     patch onboarding_path, params: {
-      onboarding: { position: "dev", preferred_agent_language: "en", onboarding_state_event: "go_next" }
+      onboarding: { position: "engineering", preferred_agent_language: "en", onboarding_state_event: "go_next" }
     }
     patch onboarding_path, params: { onboarding: { onboarding_state_event: "skip_agent_setup" } }
 
     assert_equal %w[onboarding_step_completed onboarding_agent_skipped onboarding_step_completed onboarding_completed],
                  analytics_event_names
-    assert_equal({ "step" => "profile", "entry" => "signup", "position" => "dev", "language" => "en" },
+    assert_equal({ "step" => "profile", "entry" => "signup", "position" => "engineering", "language" => "en" },
                  analytics_events.first["properties"].slice("step", "entry", "position", "language"))
     assert_equal "agents", analytics_events.third["properties"]["step"]
   end
 
   test "an invited member's onboarding is reported as an invite, so the signup funnel leaves it out" do
     company = create(:company)
-    member = create(:user, company: company, password: AuthHelper::TEST_PASSWORD, analytics_consent: "granted")
+    member = create(:user, company: company, password: AuthHelper::TEST_PASSWORD)
     member.company_memberships.first.update!(invited_at: 1.day.ago)
     sign_in_as(member)
 
     patch onboarding_path, params: {
-      onboarding: { position: "dev", preferred_agent_language: "en", onboarding_state_event: "go_next" }
+      onboarding: { position: "engineering", preferred_agent_language: "en", onboarding_state_event: "go_next" }
     }
 
     assert_equal "invite", analytics_event("onboarding_step_completed")["properties"]["entry"]

@@ -85,7 +85,6 @@ class Web::InvitationsController < Web::ApplicationController
     invitee.password = signup_params[:password]
 
     if invitee.save
-      adopt_analytics_consent_for(invitee)
       return redirect_to invitation_path(params[:token]) unless safely_accept(membership)
 
       sign_in(invitee, provider: Auth::LocalCredential.link!(invitee))

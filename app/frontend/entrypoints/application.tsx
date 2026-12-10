@@ -10,11 +10,12 @@ import { registerInertiaNetworkErrorNotice } from 'shared/lib/inertiaNetworkErro
 import { registerInertiaVersionGuard } from 'shared/lib/inertiaVersionGuard';
 import { registerPreloadErrorReload } from 'shared/lib/preloadErrorReload';
 import { ProductTourProvider, type TourPage } from 'shared/lib/productTour';
-import { initSentry } from 'shared/lib/sentry';
+import { initSentry, syncSentryReplay } from 'shared/lib/sentry';
 import { holdBrowserHistory } from 'shared/lib/unsaved-changes/guards';
 import { cssVariablesResolver, mantineTheme } from 'shared/theme/mantineTheme';
-import { AnalyticsConsentBanner, InertiaRouteIndicator } from 'shared/ui';
+import { InertiaRouteIndicator } from 'shared/ui';
 import { AppCrashFallback, ProviderCrashFallback } from 'shared/ui/AppCrashFallback';
+import type { SharedSettings } from 'shared/ui/types';
 
 // Persist the chosen color scheme. Key matches the inline anti-flash script in
 // app/views/layouts/inertia.html.haml so the scheme is applied before paint.
@@ -63,6 +64,7 @@ holdBrowserHistory();
 // Product analytics follows Inertia's navigation; registered before the app
 // mounts, so the initial page's navigate event is heard as well.
 installAnalytics(router);
+router.on('navigate', (event) => syncSentryReplay(event.detail.page.props.settings as SharedSettings | undefined));
 
 createInertiaApp({
   strictMode: true,
@@ -85,7 +87,6 @@ createInertiaApp({
           <ModalsProvider>
             <Notifications position="top-right" />
             <InertiaRouteIndicator />
-            <AnalyticsConsentBanner />
             <ProductTourProvider initialPage={bootPage}>
               <Sentry.ErrorBoundary fallback={({ resetError }) => <AppCrashFallback resetError={resetError} />}>
                 {app}

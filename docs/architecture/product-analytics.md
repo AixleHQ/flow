@@ -1,32 +1,56 @@
 # Product analytics
 
-How Aixle Flow reports usage to PostHog (task #224), and the rules a change to it
-has to keep. PostHog is for behaviour; Sentry stays for errors.
+How Aixle Flow reports usage to PostHog (tasks #224 and #436), and the rules a change
+to it has to keep. PostHog is for behaviour; Sentry stays for errors.
 
 ## When anything is sent
 
-Only from the hosted product (`Deployment.saas?`) with `POSTHOG_KEY` set, only for a
-person whose `users.analytics_consent` is `granted`, and never while a super admin
-impersonates someone. `Analytics.enabled?` and `Analytics.browser_config` decide; the
-browser loads posthog-js only when the server shares an `analytics` prop. Development
-sends nothing unless `POSTHOG_ENABLE_IN_DEV=1`. The test settings are self-hosted with
-no key, so the suite sends nothing unless a test calls `enable_analytics!`.
+Only from the hosted product (`Deployment.saas?`) with `POSTHOG_KEY` set, never while a
+super admin impersonates someone, and never for a company whose analytics mode is `off`.
+There is no consent banner and no opt-in: the Privacy Policy and the Terms of Use tell
+people about analytics, and Do Not Track and Global Privacy Control do not switch it off.
+`Analytics.enabled?` and `Analytics.browser_config` decide; the browser loads posthog-js
+only when the server shares an `analytics` prop. Development sends nothing unless
+`POSTHOG_ENABLE_IN_DEV=1`. The test settings are self-hosted with no key, so the suite
+sends nothing unless a test calls `enable_analytics!`.
 
 Pages whose URL is a credential — `/login/magic/:token`, `/password/reset/:token`,
-`/invitations/:token`, `/share/:token` — get `capture: false`: the consent banner is
-shown, analytics is not loaded. `before_send` scrubs the same paths, and the `token`,
+`/invitations/:token`, `/agency_invitations/:token`, `/agency_proposals/:token`,
+`/share/:token` — get `capture: false`: analytics is not loaded. `before_send` scrubs the same paths, and the `token`,
 `code`, `state` and `email` query parameters, as a second line of defence
 (`shared/lib/urlScrub.ts`). Admin pages are Administrate, with no Inertia and no
 analytics.
 
-## Consent
+Not built yet: the region gate (no analytics for the EU, the EEA, the UK and
+Switzerland, #224 §1.1). It waits on which header our edge sets for the country, and
+`POSTHOG_KEY` is not set in production before it ships.
 
-`null` is "never asked", not a refusal; nothing is sent for it. The banner
-(`shared/ui/AnalyticsConsentBanner.tsx`) asks when the prop is present and nobody has
-answered. A signed-in answer is `PATCH /analytics_consent`; an anonymous one is the
-`analytics_consent` cookie, adopted onto the account at the next signed-in request
-(`Web::ApplicationController#adopt_analytics_consent_cookie`). Do Not Track and Global
-Privacy Control are a refusal, stored like one. Profile → Privacy changes the answer.
+## Per-company mode
+
+`companies.analytics_mode` is `on` (the default), `recordings_off` or `off`. A super
+admin sets it on the company's page in the admin console, only when the customer asks;
+each change is an `Audit` row (`analytics_mode_change`) naming who made it.
+
+| Mode | PostHog events | PostHog recordings | Sentry Replay |
+|---|---|---|---|
+| `on` | sent | after the current Terms of Use are accepted | 10% sample and on error |
+| `recordings_off` | sent | never | never |
+| `off` | not sent; posthog-js is not loaded | never | never |
+
+The browser follows the company the person has open; a server event follows the
+company it belongs to, including events charged to `Company#analytics_owner` or to a
+trigger's author. The mode is read on every request, so a change applies by the next
+page load. Sentry error tracking stays on in every mode.
+
+## Session recording gate
+
+The server shares `record: true` only when the signed-in person has accepted the
+current Terms of Use version and the open company's mode is `on`
+(`Analytics.recording_allowed?`). The client starts the recorder by hand
+(`disable_session_recording: true`) and never on the pages shown before that
+acceptance: `Auth/*`, `Workspaces/NewPage`, `Invitations/*`, the agency invitation
+and proposal pages, and `Legal/*` (`recordablePage` in `shared/lib/analytics.ts`).
+Events and pageviews are still sent there.
 
 ## Identity
 
@@ -35,8 +59,8 @@ events; "Discard client IP data" in the project). Company facts ride on every ev
 (`Analytics::Context`), because one person can belong to several companies and group
 analytics is a paid add-on.
 
-A stranger's signup crosses browsers: the form sends the anonymous `distinct_id` and
-the consent choice, both travel in the encrypted `WorkspaceSignupTicket`, and
+A stranger's signup crosses browsers: the form sends the anonymous `distinct_id`, it
+travels in the encrypted `WorkspaceSignupTicket`, and
 `#confirm` aliases the anonymous id to the new user.
 
 Events no person caused go to `Company#analytics_owner` — `companies.created_by`, or
@@ -63,7 +87,9 @@ Everything is masked (`maskTextSelector: '*'`) except elements inside
 `data-ph-unmask` — static navigation only, never anything that renders customer
 data. `data-ph-block` removes an element from recordings entirely: agent terminals
 and IDE frames, session logs and artifacts, config values, the MCP token shown once,
-code and diff viewers. Autocapture keeps no text and no attributes; a button is
+code and diff viewers. Recordings carry no console output and no network requests
+(`enable_recording_console_log: false`, `capture_performance: false`,
+`recordHeaders`/`recordBody: false`). Autocapture keeps no text and no attributes; a button is
 named with `phName()` (`data-ph-capture-attribute-ph_name`). The recorder is bundled
 (`posthog-js/dist/module.full.no-external`), so no PostHog script host is contacted.
 `advanced_disable_flags` turns off `/flags` and the remote config read from
@@ -77,9 +103,9 @@ every name and text masked.
 
 ## Event catalog
 
-Every event carries `company_id`, `billing_status`, `managed`, `user_role`,
-`onboarding_state`, `app_version`, `via`, and `project_id` inside a project; client
-events add `page_component` and `feature_area` (the spec's areas, plus
+Every event carries `company_id`, `billing_status`, `managed`, `internal_company`,
+`user_role`, `onboarding_state`, `app_version`, `via`, and `project_id` inside a
+project; client events add `page_component` and `feature_area` (the spec's areas, plus
 `projects` for the project list and a project's overview). A `$pageview` also carries `prev_page_component`: PostHog reports the time
 spent on, and the scroll depth of, the page just left on that event (`$prev_pageview_duration`,
 `$prev_pageview_max_scroll_percentage`), so page ranking groups by it.

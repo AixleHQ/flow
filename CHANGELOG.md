@@ -35,21 +35,21 @@ governance, community health — carry none.
 - **Company members**: a workspace has owners. An owner is an admin who also manages billing, the number of workers, how people sign in (sign-in methods, the workspace's own identity provider, directory sync, domain verification and joining by domain) and who else is an owner. Whoever creates a workspace is its first owner. Only an owner makes another member an owner, or an owner an admin again, and admins cannot change, suspend or remove an owner. A workspace always keeps one active owner: the last one cannot leave, be removed or deleted, and directory sync cannot switch them off.
 - **Admin**: a company's members page in `/admin` has **Make owner** and **Make admin**, and a company made in `/admin` invites its **Owner email** as its owner.
 - **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on the task's Runs tab. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
-- **Profile**: the hosted product asks once whether it may collect product
-  analytics — pages visited, clicks and masked session recordings — and
-  Profile → Privacy changes the answer on every device. Do Not Track and Global
-  Privacy Control count as a refusal. Self-hosted installations send nothing.
-- **Sign-in & onboarding**: the Privacy Policy describes product analytics and
-  session replay, who receives them and how long they are kept.
+- **Companies & projects**: the hosted product reports how it is used to PostHog —
+  pages visited, clicks, and masked session recordings, which start only once a
+  person has accepted the current Terms of Use. Self-hosted installations send
+  nothing.
+- **Admin**: a company's page has a **Product analytics** setting: *On*,
+  *Recordings off* (no PostHog or Sentry session recordings for its people) or
+  *Off* (nothing sent to PostHog). Each change is kept in the audit trail.
+- Operators: product analytics is configured with `POSTHOG_KEY`, `POSTHOG_HOST`,
+  `POSTHOG_INTERNAL_DOMAINS` and `POSTHOG_ENABLE_IN_DEV`; with no key, nothing
+  is sent.
 
 ### Changed
 - **Profile**: `list_assets` on the personal MCP server no longer returns `kind`, which was always empty.
 - **Company settings**: cancelling or resuming the subscription, applying an AWS Marketplace subscription, the number of workers and the controls on **Settings → Access** are the owners' now. Admins who are not owners still see Billing and Access, and Billing names the owners to ask. Billing emails, and the trial and billing items in **Needs attention**, go to owners only. Anyone who can make changes can still add a card or pay an open invoice.
 - **Admin**: upgrading names each company's first owners from its active admins of its own (never a partner agency's): the earliest of them, and every one whose address is at the company's email domain. A company that already has an owner is left alone, and one without such an admin has no owner until an operator names one with **Make owner** on its members page in `/admin`, which is also where an operator moves the role to someone else.
-- Operators: product analytics is configured with `POSTHOG_KEY`,
-  `POSTHOG_HOST` and `POSTHOG_ENABLE_IN_DEV`; with no key, nothing is sent.
-  Sentry no longer records a sample of ordinary sessions, only those that end
-  in an error.
 
 ### Fixed
 - **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".

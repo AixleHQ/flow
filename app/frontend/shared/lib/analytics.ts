@@ -1,19 +1,16 @@
 import type { Page } from '@inertiajs/core';
 import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.full.no-external';
 
-import { getCsrfToken } from 'shared/lib/apiFetch';
 import { isTokenPath, scrubUrl } from 'shared/lib/urlScrub';
-import { analyticsConsentPath } from 'shared/routes';
-import type { AnalyticsConsent, SharedAnalytics } from 'shared/ui/types';
+import type { SharedAnalytics } from 'shared/ui/types';
 
 // Product analytics (PostHog). The only module that talks to posthog-js: pages
 // call `analytics.track`, and every call is a no-op unless the server shared a
-// config for this page and the person consented. The server decides where it
-// may run at all (Analytics.browser_config): the hosted product only, never
-// while impersonating, and never capturing on pages whose URL is a credential.
-
-export const CONSENT_COOKIE = 'analytics_consent';
-const CONSENT_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+// config for this page. The server decides where it may run at all
+// (Analytics.browser_config): the hosted product only, never while
+// impersonating, never for a company with analytics turned off, and never
+// capturing on pages whose URL is a credential. It also decides whether this
+// person's session may be recorded (`record`).
 
 type Props = Record<string, string | number | boolean | string[] | null | undefined>;
 
@@ -83,39 +80,22 @@ export const sanitizeEvent = (event: CapturedEvent): CapturedEvent => {
   return event;
 };
 
-type NetworkRequest = Parameters<
-  NonNullable<NonNullable<PostHogConfig['session_recording']>['maskCapturedNetworkRequestFn']>
->[0];
-
-export const sanitizeRequest = (request: NetworkRequest): NetworkRequest => {
-  if (typeof request.name === 'string') request.name = scrub(request.name);
-  delete request.requestHeaders;
-  delete request.responseHeaders;
-  delete request.requestBody;
-  delete request.responseBody;
-  return request;
-};
-
 /** Everything on screen is masked unless it sits inside static navigation marked `data-ph-unmask`. */
 export const maskText = (text: string, element?: HTMLElement | null): string =>
   element?.closest('[data-ph-unmask]') ? text : text.replace(/\S/g, '*');
 
-export const privacySignalRefuses = (): boolean => {
-  const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
-  const win = window as Window & { doNotTrack?: string };
-  return nav.globalPrivacyControl === true || nav.doNotTrack === '1' || win.doNotTrack === '1';
-};
+// Pages shown before the person has accepted the current Terms of Use, which
+// are what tells them about recordings: events are sent there, never a recording.
+const UNRECORDED_PAGES = [
+  /^Auth\//,
+  /^Workspaces\/NewPage$/,
+  /^Invitations\//,
+  /^Agency\/(Invitation|Proposal)$/,
+  /^Legal\//,
+];
 
-const readCookie = (): AnalyticsConsent | null => {
-  const match = document.cookie.match(new RegExp(`(?:^|; )${CONSENT_COOKIE}=([^;]*)`));
-  const value = match?.[1];
-  return value === 'granted' || value === 'denied' ? value : null;
-};
-
-const writeCookie = (choice: AnalyticsConsent): void => {
-  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${CONSENT_COOKIE}=${choice}; Path=/; Max-Age=${CONSENT_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
-};
+export const recordablePage = (component: string): boolean =>
+  !UNRECORDED_PAGES.some((pattern) => pattern.test(component));
 
 let client: PostHog | null = null;
 let loading: Promise<PostHog> | null = null;
@@ -125,34 +105,23 @@ let recording = false;
 let lastPageview: string | null = null;
 let lastComponent: string | null = null;
 
-// Events a page sends as it mounts arrive before PostHog has loaded, and on a
-// first visit before the person has answered the banner. They wait here
-// briefly, and go once capture starts or are dropped once it is refused.
+// Events a page sends as it mounts arrive before PostHog has loaded. They wait
+// here briefly, and go once it has, or are dropped on a page that may not report.
 const PENDING_TTL_MS = 30_000;
 const PENDING_LIMIT = 20;
 let pending: { event: string; props: Props; at: number }[] = [];
 
-type Listener = () => void;
-const listeners = new Set<Listener>();
-const notify = () => listeners.forEach((listener) => listener());
-
 const config = (): SharedAnalytics | null => page?.props.analytics ?? null;
-
-/** The answer that counts: a privacy signal refuses, then the account's answer, then this browser's. */
-export const effectiveConsent = (): AnalyticsConsent | null => {
-  const shared = config();
-  if (!shared) return null;
-  if (privacySignalRefuses()) return 'denied';
-  return shared.consent ?? readCookie();
-};
 
 const mayCapture = (): boolean => {
   const shared = config();
   if (!shared || !page) return false;
   if (!shared.capture || page.component.startsWith('Admin/')) return false;
-  if (isTokenPath(new URL(page.url, window.location.origin).pathname)) return false;
-  return effectiveConsent() === 'granted';
+  return !isTokenPath(new URL(page.url, window.location.origin).pathname);
 };
+
+const mayRecord = (current: AnalyticsPage, shared: SharedAnalytics): boolean =>
+  shared.record && recordablePage(current.component);
 
 const load = (shared: SharedAnalytics): Promise<PostHog> => {
   loading ??= import('posthog-js/dist/module.full.no-external').then(({ default: posthog }) => {
@@ -169,8 +138,10 @@ const load = (shared: SharedAnalytics): Promise<PostHog> => {
       rageclick: true,
       capture_dead_clicks: true,
       person_profiles: 'identified_only',
-      opt_out_capturing_by_default: true,
-      respect_dnt: true,
+      // Started by hand, only where `record` allows it.
+      disable_session_recording: true,
+      // The Privacy Policy promises recordings carry no network requests.
+      capture_performance: false,
       disable_external_dependency_loading: true,
       // Also stops the remote config fetch from PostHog's asset host, so a
       // project setting can never loosen what this file decides.
@@ -186,7 +157,6 @@ const load = (shared: SharedAnalytics): Promise<PostHog> => {
         maskTextSelector: '*',
         maskTextFn: maskText,
         blockSelector: 'iframe, img, video, [data-ph-block]',
-        maskCapturedNetworkRequestFn: sanitizeRequest,
         recordHeaders: false,
         recordBody: false,
       },
@@ -228,10 +198,7 @@ const report = async (current: AnalyticsPage): Promise<void> => {
   const posthog = await load(shared);
   if (page !== current || suppressed) return;
 
-  // reset() inside syncIdentity puts consent back to the opted-out default, so
-  // it runs first and the opt-in after it.
   syncIdentity(posthog, shared);
-  posthog.opt_in_capturing({ captureEventName: false });
   posthog.unregister('project_id');
   posthog.register({
     ...snakeKeys(shared.context),
@@ -240,9 +207,12 @@ const report = async (current: AnalyticsPage): Promise<void> => {
     feature_area: featureArea(current.component),
     ...(projectIdOf(current.props) ? { project_id: projectIdOf(current.props) } : {}),
   });
-  if (!recording) {
-    posthog.startSessionRecording();
+  if (mayRecord(current, shared)) {
+    if (!recording) posthog.startSessionRecording();
     recording = true;
+  } else if (recording) {
+    posthog.stopSessionRecording();
+    recording = false;
   }
 
   const pageKey = `${current.component} ${new URL(current.url, window.location.origin).pathname}`;
@@ -261,57 +231,18 @@ const report = async (current: AnalyticsPage): Promise<void> => {
 };
 
 const stop = (): void => {
-  const shared = config();
-  if (!shared || !shared.capture || effectiveConsent() === 'denied') pending = [];
-  if (!client) return;
+  pending = [];
+  if (!client || !recording) return;
   client.stopSessionRecording();
   recording = false;
-  if (effectiveConsent() === 'denied') client.opt_out_capturing();
 };
 
 /** Called for every page Inertia shows, the first included. */
 export const syncAnalytics = (next: Page | AnalyticsPage): void => {
   page = next as AnalyticsPage;
-  const shared = config();
-
-  // A browser saying no answers for the person, once, so the banner never asks.
-  if (shared && privacySignalRefuses() && (shared.distinctId ? shared.consent === null : readCookie() === null)) {
-    void recordConsent('denied');
-  }
-
   suppressed = !mayCapture();
   if (suppressed) stop();
   else void report(page);
-  notify();
-};
-
-const recordConsent = async (choice: AnalyticsConsent): Promise<void> => {
-  writeCookie(choice);
-  const shared = config();
-  if (shared?.distinctId) {
-    shared.consent = choice;
-    await fetch(analyticsConsentPath(), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-Token': getCsrfToken() },
-      body: JSON.stringify({ consent: choice }),
-      credentials: 'same-origin',
-      redirect: 'manual',
-    }).catch(() => undefined);
-  }
-};
-
-/** The banner's and the Privacy toggle's answer. */
-export const setConsent = async (choice: AnalyticsConsent): Promise<void> => {
-  await recordConsent(choice);
-  if (page) syncAnalytics(page);
-};
-
-/** Whether to ask: analytics may run here, nobody has answered, and the browser sent no refusal. */
-export const consentPending = (): boolean => config() !== null && effectiveConsent() === null;
-
-export const subscribe = (listener: Listener): (() => void) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
 };
 
 export const analytics = {
@@ -320,7 +251,7 @@ export const analytics = {
       client.capture(event, props);
       return;
     }
-    if (config() && effectiveConsent() !== 'denied' && pending.length < PENDING_LIMIT) {
+    if (!suppressed && pending.length < PENDING_LIMIT) {
       pending.push({ event, props, at: Date.now() });
     }
   },

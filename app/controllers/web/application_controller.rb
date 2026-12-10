@@ -22,10 +22,9 @@ class Web::ApplicationController < ApplicationController
   before_action :enforce_legal_acceptance
   before_action :enforce_onboarding
   before_action :set_analytics_context
-  before_action :adopt_analytics_consent_cookie
 
   # For pages whose URL is a credential (a sign-in or reset link, an invitation)
-  # or names a person: the browser asks for consent there but sends nothing.
+  # or names a person: the browser loads nothing that reports there.
   def self.skip_analytics_capture(**)
     before_action(**) { @analytics_capture_off = true }
   end
@@ -47,6 +46,9 @@ class Web::ApplicationController < ApplicationController
         # is Sentry-side allowed-domains + spike protection, not hiding the DSN.
         sentry_frontend_dsn: Settings.sentry.frontend_dsn,
         sentry_traces_sample_rate: Settings.sentry.traces_sample_rate.to_f,
+        # A company whose session recordings were turned off (Company#analytics_mode)
+        # is not recorded by Sentry Replay either; its errors are still reported.
+        sentry_replay: current_company.nil? || current_company.session_recordings_allowed?,
         # Whether a stranger may sign a company up here, which is also what
         # decides that /how-it-works — the page that sells it — exists at all.
         self_serve_signup: Deployment.self_serve_signup?,
@@ -116,20 +118,6 @@ class Web::ApplicationController < ApplicationController
   def set_analytics_context
     Current.analytics_via = "ui"
     Current.analytics_actor = current_user if signed_in? && !impersonated?
-  end
-
-  # A choice made on a page nobody was signed in on (the login screen, the
-  # signup form) belongs to whoever signs in from that browser, unless they
-  # had already answered.
-  def adopt_analytics_consent_cookie
-    adopt_analytics_consent_for(current_user) if signed_in? && !impersonated?
-  end
-
-  def adopt_analytics_consent_for(user)
-    return unless user.analytics_consent.nil?
-
-    choice = cookies[Analytics::CONSENT_COOKIE]
-    user.record_analytics_consent!(choice) if User::ANALYTICS_CONSENTS.include?(choice)
   end
 
   # Nil everywhere but the hosted product, and nil there for a company somebody

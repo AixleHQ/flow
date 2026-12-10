@@ -1,6 +1,5 @@
 export { BrandLockup } from './BrandLockup';
 export { TrialBanner } from './TrialBanner';
-export { AnalyticsConsentBanner } from './AnalyticsConsentBanner';
 export { MarketplaceBanner } from './MarketplaceBanner';
 export { FullPageLoader } from './Loader';
 export { AppSidebar } from './AppSidebar';

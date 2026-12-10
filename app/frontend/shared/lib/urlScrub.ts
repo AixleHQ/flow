@@ -1,9 +1,9 @@
 // Path segments and query parameters that carry credentials or name a person:
-// a sign-in, reset, invitation or share-link token is the whole secret, an OAuth
+// a sign-in, reset, invitation, agency proposal or share-link token is the whole secret, an OAuth
 // callback carries the authorization code, and the signup confirmation link
 // carries the address it was sent to. They are replaced before anything leaves
 // the browser, for Sentry and for product analytics alike.
-const TOKEN_PATH = /\/(invitations|share|login\/magic|password\/reset)\/[^/?#]+/g;
+const TOKEN_PATH = /\/(invitations|agency_invitations|agency_proposals|share|login\/magic|password\/reset)\/[^/?#]+/g;
 const SECRET_QUERY_PARAMS = ['code', 'state', 'token', 'tkn', 'session_key', 'ticket', 'email'];
 
 export interface ScrubOptions {

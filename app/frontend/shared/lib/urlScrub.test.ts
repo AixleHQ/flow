@@ -12,6 +12,8 @@ describe('scrubUrl for product analytics', () => {
     ['/password/reset/r3set', '/password/reset/:token'],
     ['/share/s3cr3t', '/share/:token'],
     ['/share/s3cr3t/raw', '/share/:token/raw'],
+    ['/agency_invitations/abc123', '/agency_invitations/:token'],
+    ['/agency_proposals/abc123', '/agency_proposals/:token'],
   ])('replaces the token in %s', (url, expected) => {
     expect(forAnalytics(url)).toBe(expected);
   });
@@ -33,6 +35,8 @@ describe('isTokenPath', () => {
     expect(isTokenPath('/invitations/abc')).toBe(true);
     expect(isTokenPath('/password/reset/abc')).toBe(true);
     expect(isTokenPath('/share/abc')).toBe(true);
+    expect(isTokenPath('/agency_invitations/abc')).toBe(true);
+    expect(isTokenPath('/agency_proposals/abc')).toBe(true);
     expect(isTokenPath('/password/reset')).toBe(false);
     expect(isTokenPath('/company/projects')).toBe(false);
   });

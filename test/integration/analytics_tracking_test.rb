@@ -10,7 +10,7 @@ class AnalyticsTrackingTest < ActionDispatch::IntegrationTest
 
   setup do
     enable_analytics!
-    @user = create(:user, :with_company, analytics_consent: "granted")
+    @user = create(:user, :with_company)
     @company = @user.companies.first
     @project = create(:project, company: @company, owner: @user)
     @board = create(:board, project: @project)
@@ -62,6 +62,25 @@ class AnalyticsTrackingTest < ActionDispatch::IntegrationTest
 
     assert_empty analytics_events
     assert_nil run.user
+  end
+
+  test "a run a trigger started is charged to the trigger's author, and reports nothing with analytics off" do
+    workflow = create(:workflow, scope: @project)
+    binding = create(:trigger_binding, project: @project, workflow: workflow, created_by: @user)
+    finish_triggered_run = lambda do
+      run = create(:workflow_run, workflow: workflow, project: @project, user: nil, source: "trigger")
+      TriggerDispatch.create!(trigger_event: create(:trigger_event), trigger_binding: binding, workflow_run: run,
+                              dedup_key: SecureRandom.hex, status: "started")
+      run.update!(state: "completed", completed_at: Time.current)
+    end
+
+    finish_triggered_run.call
+    assert_equal @user.id.to_s, analytics_event("workflow_run_finished")["distinct_id"]
+
+    clear_enqueued_jobs
+    @company.update!(analytics_mode: "off")
+    finish_triggered_run.call
+    assert_empty analytics_events
   end
 
   test "a company event with no person in the request goes to whoever signed the company up" do

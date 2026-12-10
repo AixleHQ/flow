@@ -153,7 +153,7 @@ class Billing::TrialTest < ActiveSupport::TestCase
 
   test "a spent trial is reported to whoever signed the company up" do
     enable_analytics!
-    owner = create(:user, company: @company, membership_role: "admin", analytics_consent: "granted")
+    owner = create(:user, company: @company, membership_role: "admin")
     @company.update!(created_by: owner)
     used!(LENGTH)
 

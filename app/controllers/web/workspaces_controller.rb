@@ -86,7 +86,6 @@ class Web::WorkspacesController < Web::ApplicationController
     return refuse(**form.errors.to_hash(true)) unless form.save(current_user, acceptance: acceptance_given(form))
 
     forget_marketplace_license
-    adopt_analytics_choice(current_user, analytics_answers)
     Analytics.capture("workspace_created", user: current_user, company: form.company,
                                            props: { auth_method: signed_in_with })
     open_new_workspace(form.company)
@@ -105,28 +104,17 @@ class Web::WorkspacesController < Web::ApplicationController
     IdentityProvider.where(id: current_user_session&.proved_provider_ids).pick(:kind)
   end
 
-  # The choice the signup page asked for, made before there was an account.
-  def adopt_analytics_choice(user, analytics)
-    choice = analytics["consent"]
-    return unless user.analytics_consent.nil? && User::ANALYTICS_CONSENTS.include?(choice)
-
-    user.record_analytics_consent!(choice)
-  end
-
   def report_confirmed_signup(owner, company, answers)
     analytics = answers[:analytics].to_h.stringify_keys
-    adopt_analytics_choice(owner, analytics)
-    Analytics.alias_anonymous(user: owner, anonymous_id: analytics["anonymous_id"])
+    Analytics.alias_anonymous(user: owner, company: company, anonymous_id: analytics["anonymous_id"])
     minutes = ((Time.current - answers[:issued_at]) / 60).round if answers[:issued_at]
     Analytics.capture("workspace_created", user: owner, company: company,
                                            props: { auth_method: "magic_link", minutes_since_email: minutes })
   end
 
-  # The anonymous id rides along only when the page was allowed to report.
+  # The browser's anonymous id, present when the signup page loaded analytics.
   def analytics_answers
-    given = params.fetch(:workspace, {}).permit(:analytics_consent, :analytics_id)
-    consent = given[:analytics_consent].presence_in(User::ANALYTICS_CONSENTS)
-    { "consent" => consent, "anonymous_id" => (given[:analytics_id].presence if consent == "granted") }.compact
+    { "anonymous_id" => params.fetch(:workspace, {}).permit(:analytics_id)[:analytics_id].presence }.compact
   end
 
   # sign_in resets the session, so this runs after it rather than before.
@@ -138,9 +126,7 @@ class Web::WorkspacesController < Web::ApplicationController
     WorkspaceSignupMailer.confirm(
       email: form.email, workspace_name: form.name, token: ticket_for(form)
     ).deliver_later
-    if analytics_answers["consent"] == "granted"
-      Analytics.capture_anonymous("signup_email_sent", distinct_id: analytics_answers["anonymous_id"])
-    end
+    Analytics.capture_anonymous("signup_email_sent", distinct_id: analytics_answers["anonymous_id"])
     redirect_to new_workspace_path(sent: form.email)
   end
 

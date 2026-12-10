@@ -24,11 +24,11 @@ class WorkspaceSignupTicket
 
   class << self
     # `acceptance` is the LegalAcceptance::Evidence of a ticked box, nil for none.
-    # `analytics` is the browser's analytics consent and anonymous id, so a link
-    # opened in another browser still joins the visit that sent it.
+    # `analytics` holds the browser's anonymous analytics id, so a link opened in
+    # another browser still joins the visit that sent it.
     def issue(name:, email:, marketplace_license_id: nil, acceptance: nil, analytics: nil)
       answers = { "name" => name, "email" => email, "issued_at" => Time.current.iso8601 }
-      answers["analytics"] = analytics.slice("consent", "anonymous_id") if analytics.present?
+      answers["analytics"] = analytics.slice("anonymous_id") if analytics.present?
       if acceptance
         # The versions the box was ticked for: a link opened after they changed
         # carries no acceptance, and the form asks again.
