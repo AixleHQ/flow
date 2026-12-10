@@ -26,21 +26,21 @@ module WorkflowRunStateMachine
         transitions from: :paused, to: :running, after: :resolve_login_pause
       end
 
-      event :complete do
+      event :complete, after: :record_budget_spend do
         transitions from: %i[running paused], to: :completed, after: %i[on_completed announce_completed notify_completed]
       end
 
-      event :fail do
+      event :fail, after: :record_budget_spend do
         transitions from: %i[running paused], to: :failed, after: %i[on_completed announce_failed notify_failed]
       end
 
       # A run refused before it was dispatched: its runner cannot take it
       # (WorkflowService.fail_on_runner_refusal). It never ran, so it never starts.
-      event :fail_before_start do
+      event :fail_before_start, after: :record_budget_spend do
         transitions from: :pending, to: :failed, after: %i[on_completed announce_failed notify_failed]
       end
 
-      event :cancel do
+      event :cancel, after: :record_budget_spend do
         transitions from: %i[pending running paused], to: :cancelled, after: %i[on_cancelled announce_cancelled resolve_open_actions]
       end
     end
@@ -78,6 +78,10 @@ module WorkflowRunStateMachine
     resolve_open_actions
     Notifications.publish(kind, subject: self, project: project)
   end
+
+  # Runs after the new state is written (an event's own `after`, not a transition's), so the
+  # recompute sees this run as ended; the run's end and the stored spend commit together.
+  def record_budget_spend = TaskBudgets::SpendRecorder.record_run!(self)
 
   def resolve_login_pause
     Notifications.resolve("run.paused_on_login", subject: self, resolution: "resumed")

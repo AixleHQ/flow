@@ -36,6 +36,8 @@ import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useState } from 'react';
 import { z } from 'zod';
 
+import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
+
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
@@ -46,6 +48,7 @@ import { TransferOwnershipModal } from '../TransferOwnershipModal';
 
 import { ProjectWorkersSection } from './ProjectWorkersSection';
 import classes from './SettingsPage.module.css';
+import { TaskBudgetDefaultCard } from './TaskBudgetDefaultCard';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -141,6 +144,7 @@ interface Concurrency {
 interface Props {
   project: ProjectSettings;
   concurrency: Concurrency;
+  taskBudgetDefaults?: TaskBudgetDefault[];
   ownership?: Ownership;
 }
 
@@ -157,6 +161,7 @@ const SettingsPage = () => {
   const {
     project,
     concurrency,
+    taskBudgetDefaults = [],
     ownership = NO_OWNERSHIP_TRANSFER,
   } = usePage<{ props: Props }>().props as unknown as Props;
   const pageErrors = (usePage().props as unknown as { errors?: Record<string, string> }).errors;
@@ -170,7 +175,6 @@ const SettingsPage = () => {
     },
     validate: zodResolver(schema),
   });
-
   const [saved, setSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -418,6 +422,7 @@ const SettingsPage = () => {
               </Stack>
             </form>
           </Card>
+          <TaskBudgetDefaultCard projectId={project.id} defaults={taskBudgetDefaults} error={pageErrors?.taskBudgets} />
           {concurrency.split && <ProjectWorkersSection projectId={project.id} concurrency={concurrency} />}
         </div>
 

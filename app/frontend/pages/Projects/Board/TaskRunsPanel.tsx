@@ -1,5 +1,6 @@
 import { Box, Button, Group, Stack, Tabs, Text } from '@mantine/core';
 import { IconRefresh } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
 
 import type TaskWorkflowRun from 'types/generated/TaskWorkflowRun';
 
@@ -18,12 +19,15 @@ export function TaskRunsPanel({
   canRetry,
   retrying,
   onRetry,
+  budget,
 }: {
   runs: TaskWorkflowRun[];
   projectId: number;
   canRetry: boolean;
   retrying: boolean;
   onRetry: () => void;
+  // The task's budget section, shown above the totals.
+  budget?: ReactNode;
 }) {
   const latestRunId = runs[0]?.id;
   const succeeded = runs.filter((r) => r.state === 'completed' || r.state === 'succeeded').length;
@@ -31,6 +35,7 @@ export function TaskRunsPanel({
   return (
     <Tabs.Panel value="runs" p="md" style={{ flex: 1, overflow: 'auto' }}>
       <Stack gap="md">
+        {budget}
         {runs.length === 0 ? (
           <Text size="sm" c="dimmed" ta="center" py="xl">
             No runs yet.

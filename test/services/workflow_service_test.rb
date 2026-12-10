@@ -239,6 +239,81 @@ class WorkflowServiceTest < ActiveSupport::TestCase
     assert_equal run.id, activity.metadata["workflow_run_id"]
   end
 
+  # == task budgets ==
+
+  def budget_task
+    board = create(:board, project: @project)
+    create(:board_task, board: board, board_column: create(:board_column, board: board))
+  end
+
+  def finished_run_of(task)
+    create(:workflow_run, :completed, workflow: @workflow, project: @project, user: @user, board_task: task)
+  end
+
+  test "a used-up task budget refuses the run and creates nothing" do
+    task = budget_task
+    create(:task_budget, board_task: task, runs_budget: 1)
+    finished_run_of(task)
+    TemporalWorkflowRegistry.expects(:start_workflow_execution).never
+
+    run = with_feature(:task_budgets, true, company: @company) do
+      WorkflowService.start(workflow: @workflow, project: @project, user: @user, source: :web, task: task)
+    end
+
+    assert_not run.persisted?
+    assert_equal [ "Task budget used up: Total runs. #{@workflow.name} did not start." ], run.errors.full_messages
+    assert_equal 1, WorkflowRun.count
+  end
+
+  test "a run in progress counts against the budget when the next run is checked" do
+    task = budget_task
+    create(:task_budget, board_task: task, runs_budget: 1)
+    create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, board_task: task)
+
+    run = with_feature(:task_budgets, true, company: @company) do
+      WorkflowService.enqueue(workflow: @workflow, project: @project, user: @user, source: :web, task: task)
+    end
+
+    assert_not run.persisted?
+  end
+
+  test "the budget is not enforced with the flag off" do
+    TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
+    task = budget_task
+    create(:task_budget, board_task: task, runs_budget: 1)
+    finished_run_of(task)
+
+    run = with_feature(:task_budgets, false, company: @company) do
+      WorkflowService.start(workflow: @workflow, project: @project, user: @user, source: :web, task: task)
+    end
+
+    assert run.persisted?
+  end
+
+  test "a run with no task is not checked" do
+    TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
+
+    run = with_feature(:task_budgets, true, company: @company) do
+      WorkflowService.start(workflow: @workflow, project: @project, user: @user, source: :web)
+    end
+
+    assert run.persisted?
+  end
+
+  test "a raised limit lets the next launch start" do
+    TemporalWorkflowRegistry.stubs(:start_workflow_execution).returns(ok: true)
+    task = budget_task
+    budget = create(:task_budget, board_task: task, runs_budget: 1)
+    finished_run_of(task)
+    budget.update!(runs_budget: 2)
+
+    run = with_feature(:task_budgets, true, company: @company) do
+      WorkflowService.start(workflow: @workflow, project: @project, user: @user, source: :web, task: task)
+    end
+
+    assert run.persisted?
+  end
+
   # A run fails when its Temporal execution crashes before the in-flight step
   # could mark itself. Without the fan-out the step stays "running" behind a
   # failed run, which get_workflow_run then shows as a live step on a dead run.

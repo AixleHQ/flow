@@ -109,6 +109,54 @@ Press `/` to open search and type the id (`42` or `#42`). The exact match
 surfaces first, above any title matches. Title search continues to work as
 before — a query like `login` still finds cards by name.
 
+## Task budgets
+
+A task budget caps what a task's runs may spend: time, cost, tokens and the
+number of runs. When a limit is used up, no new run it covers starts. A run that
+has already started runs to the end, and nothing restarts by itself after you
+raise a limit: start the run again (**Run** on the task, or move the card).
+Task budgets are behind the `task_budgets` flag, which the platform turns on per
+company. With the flag off there is no budget UI and no limit stops a run.
+
+- **Project default.** **Project settings → Default task budget** caps every
+  task of the project over all its runs. A task inherits it, so a change applies
+  at once to every task that does not override it.
+- **Column budget.** In **Board Settings**, a column with a workflow has an
+  **Edit budget** button. A budget belongs to the workflow, not to the column:
+  it caps that workflow's runs on a task, wherever they were started. Two columns
+  bound to the same workflow share one budget and one spend, and the field says so.
+- **On a task.** The **Budget** section sits at the top of the task's **Runs**
+  tab. It shows one row per limit in effect: its name ("Total time", "QA runs"), a
+  slim progress bar and the spend against the limit ("25 min / 30 min"). A used-up
+  limit is red. A measure with no limit, or with **No limit for this task**, is not
+  listed. Without any limit, the section is a header with one **Set limits** button.
+  Anyone who can edit the task presses that button (**Edit limits** once there are
+  limits) to open the panel, which is closed by default. For each measure it has a
+  number field and a **No limit for this task** checkbox. A blank field takes the
+  default, and the default shows as the placeholder. The panel can also add a limit
+  for another workflow. **Save limits** writes the changes.
+- **Hints.** A **(?)** icon beside a budget heading explains it on hover.
+- **On the card.** A bar shows the share used of the limit nearest its cap. Hover
+  for every limit as absolute values, such as "QA time: 25m / 30m". A used-up
+  limit is named on the card.
+- **When a run is refused.** The launch is refused with "Task budget used up:" and
+  the limit. A column trigger posts it as a system comment on the card.
+
+Things to know:
+
+- The whole history of the task counts, so a default added later can stop old
+  tasks at their next run.
+- The cap is soft. Runs that start together, and what a running run spends after
+  the check, can overshoot a limit.
+- The card counts finished runs and updates when a session or a run ends. The launch check also
+  counts runs still going, with the time and usage they have so far, so the next
+  column's run is refused while the previous run is still ending.
+- Time runs from the run's start to its end and counts a pause waiting for a person.
+  Time waiting for a worker does not count.
+- Runtimes that report credits instead of tokens (`kiro_cli`, `copilot_cli`) add 0
+  to a tokens limit.
+- Tasks that ran before the release show their spend from their next finished run.
+
 ## Common gotchas
 
 - **A card "stuck" in a bound column** usually means there's a

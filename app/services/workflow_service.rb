@@ -77,6 +77,11 @@ class WorkflowService
       run.errors.add(:workflow, "has been deleted") if workflow.deleted?
       return run if run.errors.any?
 
+      if (stop = budget_stop(task, workflow))
+        run.errors.add(:base, stop.message)
+        return run
+      end
+
       if runner_picked && (error = Runners::Interface.selection_error(runner_id, project: project))
         run.errors.add(:base, error)
         return run
@@ -351,6 +356,15 @@ class WorkflowService
       return if user.nil? || AgentCredential.usable_for(user.id, project.company_id).exists?
 
       run.errors.add(:base, AgentCredential::PreflightError::NO_CREDENTIALS)
+    end
+
+    # The task's budget refuses a run when a limit that covers it is used up
+    # (docs/design/task-budgets.md §3.3). Checked before any other work on a run
+    # that will not start.
+    def budget_stop(task, workflow)
+      return unless task && Feature.enabled?(:task_budgets, company: task.board.project.company)
+
+      TaskBudgets::Gate.stop_for(task: task, workflow: workflow)
     end
 
     # A step's own "Auto-run available" is a ceiling: an override may hold an

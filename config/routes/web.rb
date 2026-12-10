@@ -369,6 +369,7 @@ namespace :api, defaults: { format: :json } do
               resources :transitions, only: %i[index]
               resources :activities, only: %i[index show]
               resource :statistics, only: %i[show]
+              resource :budget, only: %i[update]
             end
           end
         end

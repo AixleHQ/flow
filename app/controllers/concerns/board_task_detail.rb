@@ -18,7 +18,8 @@ module BoardTaskDetail
   # tasks are found too: a link to a task outlives its place on the board.
   def find_board_task(board, number)
     board.board_tasks
-         .includes(:assignee, :assignee_team, :parent_task, :child_tasks, :task_comments, :task_assets, :workflow_runs, :gates)
+         .includes(:assignee, :assignee_team, :parent_task, :child_tasks, :task_comments, :task_assets, :workflow_runs, :gates,
+                    :task_budgets)
          .find_by(number: number)
   end
 
@@ -69,7 +70,8 @@ module BoardTaskDetail
       task_statistics: -> {
         next nil unless task
         TaskStatisticsResource.new(TaskStatisticsService.new(task: task).call).to_h
-      }
+      },
+      task_budget_defaults: -> { current_project.task_budget_defaults.map { |row| TaskBudgetDefaultResource.new(row).to_h } }
     }
   end
 end
