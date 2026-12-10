@@ -339,6 +339,25 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
     refute_predicate QuotaErrorDetector.detect("You've hit the rate limit for this model.", agent_type: "copilot_cli"), :quota_error?
   end
 
+  # opencode 2.4.6's own limit messages (core/src/session/to-session-error.ts), plus the
+  # providers' messages it passes through.
+  test "detects opencode's limits and its providers' limits for an opencode session" do
+    [
+      "ChatGPT usage limit reached. Check ChatGPT Settings → Usage for details.",
+      "OpenCode Go usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.",
+      "Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models.",
+      "Workspace usage limit reached. Model use is paused until the limit resets.",
+      "personal-team-blocked:spending-limit"
+    ].each do |text|
+      result = QuotaErrorDetector.detect(text, agent_type: "opencode")
+
+      assert result.quota_error?, "Expected #{text.inspect} to be a quota error"
+      assert_equal :opencode, result.provider
+    end
+    assert_predicate QuotaErrorDetector.detect("You've hit your usage limit", agent_type: "opencode"), :quota_error?
+    refute_predicate QuotaErrorDetector.detect("Workspace usage limit reached. Model use is paused until the limit resets.", agent_type: "claude_code"), :quota_error?
+  end
+
   test "extracts kiro quota line from terminal capture" do
     text = <<~TEXT
       kiro@abc123:/workspace$

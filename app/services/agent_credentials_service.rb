@@ -20,7 +20,8 @@ class AgentCredentialsService
     "antigravity_cli" => Agents::AntigravityCliAdapter,
     "grok" => Agents::GrokAdapter,
     "kiro_cli" => Agents::KiroCliAdapter,
-    "copilot_cli" => Agents::CopilotCliAdapter
+    "copilot_cli" => Agents::CopilotCliAdapter,
+    "opencode" => Agents::OpencodeAdapter
   }.freeze
 
   attr_reader :adapter, :agent_type

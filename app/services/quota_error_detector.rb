@@ -109,7 +109,22 @@ class QuotaErrorDetector
       /AI[- ]credit limit reached/i,
       /Increase or remove the session limit to continue/i
     ]
-  }.freeze
+  }.then do |patterns|
+    # opencode prints a provider's error in the provider's own words, next to its own limit
+    # messages (2.4.6, core/src/session/to-session-error.ts) and xAI's team spending limit,
+    # which it passes on as the bare code.
+    patterns.merge(
+      opencode: [
+        /ChatGPT usage limit reached/i,
+        /reached the usage limit your ChatGPT workspace admin set/i,
+        /OpenCode Go (?:\S+ )?usage limit reached/i,
+        /Workspace usage limit reached\. Model use is paused/i,
+        /reached the spend limit for this model/i,
+        /Free usage limit reached\. Connect a provider/i,
+        /personal-team-blocked:spending-limit/i
+      ] + patterns.values_at(:anthropic, :openai, :gemini, :xai).flatten
+    )
+  end.freeze
 
   # The provider whose errors each agent CLI renders (AgentCredentialsService::ADAPTERS).
   # Antigravity runs on Google's models and Google's credits.
@@ -121,7 +136,8 @@ class QuotaErrorDetector
     "cursor_cli" => :cursor,
     "grok" => :xai,
     "kiro_cli" => :kiro,
-    "copilot_cli" => :github_copilot
+    "copilot_cli" => :github_copilot,
+    "opencode" => :opencode
   }.freeze
 
   Result = Struct.new(:quota_error, :provider, :message, keyword_init: true) do

@@ -161,6 +161,7 @@ per-project namespaces and network policies separate them.
 | `AGENT_IMAGE_GROK`             | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_KIRO_CLI`         | no       | derived           | Per-runtime override.                                            |
 | `AGENT_IMAGE_COPILOT_CLI`      | no       | derived           | Per-runtime override.                                            |
+| `AGENT_IMAGE_OPENCODE`         | no       | derived           | Per-runtime override.                                            |
 | `AGENT_MCP_STARTUP_TIMEOUT_MS` | no       | `90000`           | How long an agent CLI waits for its MCP servers to hand shake. A Cursor CLI session that has not listed Flow's tools by then fails before it gets its task. |
 | `AGENT_CREDENTIAL_SYNC_URL`    | no       | derived from `INTERNAL_BASE_URL` | Where the in-container watcher reports a token the CLI rotated. Internal host only: the request carries a per-session write-back key. |
 | `AGENT_CREDENTIAL_REFRESH_URL` | no       | derived from `INTERNAL_BASE_URL` | Where the in-container proxy hands a CLI's OAuth refresh, so every container of one login refreshes under one lock instead of each spending the same single-use refresh token. Internal host only: the request carries the same per-session key as the write-back. |
@@ -225,6 +226,7 @@ to the release they run.
 | `RUNNER_AGENT_IMAGE_GROK`                 | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_KIRO_CLI`             | no       | derived                | Per-runtime override for runner sessions.                               |
 | `RUNNER_AGENT_IMAGE_COPILOT_CLI`          | no       | derived                | Per-runtime override for runner sessions.                               |
+| `RUNNER_AGENT_IMAGE_OPENCODE`             | no       | derived                | Per-runtime override for runner sessions.                               |
 
 ### Kubernetes runtime (when `CONTAINER_RUNTIME=kubernetes`)
 

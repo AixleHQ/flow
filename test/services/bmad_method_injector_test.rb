@@ -24,7 +24,8 @@ class BmadMethodInjectorTest < ActiveSupport::TestCase
       "antigravity_cli" => [ "antigravity-cli", ".agents/skills" ],
       "grok" => [ "claude-code", ".claude/skills" ],
       "kiro_cli" => [ "kiro-cli", ".kiro/skills" ],
-      "copilot_cli" => [ "github-copilot", ".agents/skills" ]
+      "copilot_cli" => [ "github-copilot", ".agents/skills" ],
+      "opencode" => [ "opencode", ".agents/skills" ]
     }
 
     expected.each do |agent_type, (tool, skills_dir)|
