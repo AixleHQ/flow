@@ -45,6 +45,9 @@ module Sessions
 
     def screen_digest = ScreenDigest.of(scrollback)
 
+    # The visible screen with its SGR escapes, or nil when it could not be read.
+    def styled_screen = @parts[:styled_screen]
+
     # When the pane last sent a byte. Only from a read that also captured the pane: a
     # container whose tmux is gone still has a log, and its mtime says nothing about an
     # agent that is no longer there.

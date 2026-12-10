@@ -13,6 +13,14 @@ module Pages
                      "its programs: do what your instructions say to do when a session starts."
     STARTED_KEY = "page_session_started_told"
 
+    # Someone who pressed a key in the session's terminal this recently may be typing: a
+    # prompt typed now would join their words.
+    PERSON_QUIET = 30.seconds
+
+    # Pages::DeliveryJob reads the screen every POLL; a recorded screen older than this
+    # belongs to an earlier chain.
+    STEADY_WITHIN = 1.minute
+
     module_function
 
     # Queued messages go to the page agent once it is ready and has answered what it
@@ -29,6 +37,7 @@ module Pages
       return :done unless queued || untold?(session)
       return :wait unless deliverable?(session)
       return :wait if page.agent_working?
+      return :wait unless at_rest?(session)
 
       batch = claim_messages(page)
       paths = batch.map { |message| write_message(session, page, message) }
@@ -79,6 +88,7 @@ module Pages
       session = review_session(review)
       return :stop unless session
       return :wait unless deliverable?(session)
+      return :wait unless at_rest?(session)
 
       path = "#{review.feedback_dir}/#{review.id}.md"
       return :wait unless write(session, path, Pages::Feedback.review(review))
@@ -122,6 +132,36 @@ module Pages
 
     def deliverable?(session)
       session&.ready? && session.container_id.present? && Sessions::ToolsListed.listed?(session)
+    end
+
+    # Whether a prompt typed now starts a turn of its own: the screen has not changed since
+    # the last read (a running turn redraws it: a streaming answer, a spinner, a timer),
+    # nobody is typing in the session's terminal, and the CLI rests at an empty input prompt
+    # (PromptReadyDetector). A runtime PromptReadyDetector has not measured is judged
+    # without the last.
+    def at_rest?(session)
+      snapshot = Sessions::Snapshot.read(session, parts: %i[styled_screen clients],
+                                                  runtime: ContainerRuntime.for_session(session))
+      screen = snapshot.styled_screen
+      return false if screen.nil?
+
+      steady = steady?(session, screen)
+      clients = snapshot.clients
+      return false if !steady || clients.nil? || clients.input_within?(PERSON_QUIET)
+
+      !PromptReadyDetector.measured?(session.agent_type) || PromptReadyDetector.ready?(screen, agent_type: session.agent_type)
+    rescue ContainerRuntime::ContainerUnreachableError
+      false
+    end
+
+    # Records this read's screen and says whether the read before it, at most
+    # STEADY_WITHIN ago, saw the same one.
+    def steady?(session, screen)
+      key = "pages:delivery:screen:#{session.id}"
+      digest = Sessions::ScreenDigest.of(screen)
+      previous = Rails.cache.read(key)
+      Rails.cache.write(key, digest, expires_in: STEADY_WITHIN)
+      previous == digest
     end
 
     def claim_messages(page)
