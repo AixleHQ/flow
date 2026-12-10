@@ -8,10 +8,8 @@ import { formatCostCents, formatTokens } from 'shared/lib/formatUsage';
 export type BudgetEntry = {
   workflowId: number | null;
   measure: BudgetMeasure;
-  // null: no limit for this task.
-  limit: number | null;
+  limit: number;
   spent: number;
-  source: 'inherited' | 'overridden' | 'own' | 'unlimited';
   usedUp: boolean;
   ratio: number;
 };
@@ -28,56 +26,39 @@ export function effectiveLimit(
   return row?.[`${measure}Budget`] ?? defaultRow?.[`${measure}Budget`] ?? null;
 }
 
-function entrySource(
-  row: TaskBudget | undefined,
-  defaultRow: TaskBudgetDefault | undefined,
-  measure: BudgetMeasure,
-): BudgetEntry['source'] {
-  if (row?.[`${measure}Unlimited`]) return 'unlimited';
-  const own = row?.[`${measure}Budget`] != null;
-  const inherited = defaultRow?.[`${measure}Budget`] != null;
-  if (own && inherited) return 'overridden';
-  return own ? 'own' : 'inherited';
+// The scopes a task's budget can touch: the whole task (null) first, then each workflow that has a
+// row of the task's or a default.
+export function budgetScopes(
+  taskBudgets: TaskBudget[] | undefined,
+  defaults: TaskBudgetDefault[] | undefined,
+): (number | null)[] {
+  const ids = [...(taskBudgets ?? []), ...(defaults ?? [])].map((row) => row.workflowId);
+  return [null, ...new Set(ids.filter((id): id is number => id != null))];
 }
 
-// One entry per scope (the whole task first, then each workflow) and measure that has a limit
-// or a "no limit for this task".
+// One entry per scope (the whole task first, then each workflow) and measure with a limit in
+// effect. A measure with no limit, or with "no limit for this task", has no entry.
 export function budgetEntries(
   taskBudgets: TaskBudget[] | undefined,
   defaults: TaskBudgetDefault[] | undefined,
 ): BudgetEntry[] {
   const rows = new Map((taskBudgets ?? []).map((row) => [row.workflowId, row]));
   const defaultRows = new Map((defaults ?? []).map((row) => [row.workflowId, row]));
-  const scopes = [null, ...new Set([...rows.keys(), ...defaultRows.keys()].filter((id) => id != null))];
 
-  return scopes.flatMap((workflowId) =>
+  return budgetScopes(taskBudgets, defaults).flatMap((workflowId) =>
     BUDGET_MEASURES.flatMap((measure) => {
       const row = rows.get(workflowId);
-      const defaultRow = defaultRows.get(workflowId);
-      const limit = effectiveLimit(row, defaultRow, measure);
-      const unlimited = !!row?.[`${measure}Unlimited`];
-      if (limit == null && !unlimited) return [];
+      const limit = effectiveLimit(row, defaultRows.get(workflowId), measure);
+      if (limit == null) return [];
       const spent = row?.[`${measure}Spend`] ?? 0;
-      return [
-        {
-          workflowId,
-          measure,
-          limit,
-          spent,
-          source: entrySource(row, defaultRow, measure),
-          usedUp: limit != null && spent >= limit,
-          ratio: limit != null ? Math.min(spent / limit, 1) : 0,
-        },
-      ];
+      return [{ workflowId, measure, limit, spent, usedUp: spent >= limit, ratio: Math.min(spent / limit, 1) }];
     }),
   );
 }
 
-export const limitedEntries = (entries: BudgetEntry[]) => entries.filter((entry) => entry.limit != null);
-
-// The entry nearest its limit, among the limited ones.
+// The entry nearest its limit.
 export function nearestEntry(entries: BudgetEntry[]): BudgetEntry | null {
-  return limitedEntries(entries).reduce<BudgetEntry | null>(
+  return entries.reduce<BudgetEntry | null>(
     (nearest, entry) => (nearest == null || entry.ratio > nearest.ratio ? entry : nearest),
     null,
   );
@@ -98,15 +79,16 @@ export function formatBudgetAmount(measure: BudgetMeasure, value: number): strin
   }
 }
 
-// "QA time", "Total runs".
-export function entryLabel(entry: BudgetEntry, workflowNames: Map<number, string>): string {
-  const scope =
-    entry.workflowId == null ? 'Total' : (workflowNames.get(entry.workflowId) ?? `Workflow ${entry.workflowId}`);
-  return `${scope} ${MEASURE_NOUNS[entry.measure]}`;
+// "QA time", "Total runs"; the scope alone for a workflow or the whole task.
+export function scopeLabel(workflowId: number | null, workflowNames: Map<number, string>): string {
+  return workflowId == null ? 'Total' : (workflowNames.get(workflowId) ?? `Workflow ${workflowId}`);
 }
 
-// "25 min of 30 min"; an entry with no limit for this task has none.
-export function entryAmounts(entry: BudgetEntry): string | null {
-  if (entry.limit == null) return null;
-  return `${formatBudgetAmount(entry.measure, entry.spent)} of ${formatBudgetAmount(entry.measure, entry.limit)}`;
+export function entryLabel(entry: BudgetEntry, workflowNames: Map<number, string>): string {
+  return `${scopeLabel(entry.workflowId, workflowNames)} ${MEASURE_NOUNS[entry.measure]}`;
+}
+
+// "25 min of 30 min" in the popup, "25 min / 30 min" in the section.
+export function entryAmounts(entry: BudgetEntry, separator = ' of '): string {
+  return `${formatBudgetAmount(entry.measure, entry.spent)}${separator}${formatBudgetAmount(entry.measure, entry.limit)}`;
 }

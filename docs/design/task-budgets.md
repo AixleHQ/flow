@@ -72,7 +72,7 @@ A **limit** is `(workflow or none, measure, value)`. "None" is the whole task. D
 | false | set | the task's value (an override of the default, or an own limit) |
 | false | null, or no task row | the default row's `<measure>_budget` for the same `(project, workflow)`; none if there is no default |
 
-The spend is always the task row's `<measure>_spend`; **no row means zero**. The rule lives in two places that run the same cases (`app/frontend/test/taskBudgetCases.json`): Ruby, for the launch check only (`TaskBudgets::Gate.effective_limit`), and TypeScript, for the card and the editor (`pages/Projects/Board/budgetEntries.ts`), which turn the rows into entries with `source` (`inherited`, `overridden`, `own`, `unlimited`), `limit`, `spent`, a used-up flag (spent >= limit) and a ratio. A change to a default applies at once to every task that does not override that measure, because nothing is copied.
+The spend is always the task row's `<measure>_spend`; **no row means zero**. The rule lives in two places that run the same cases (`app/frontend/test/taskBudgetCases.json`): Ruby, for the launch check only (`TaskBudgets::Gate.effective_limit`), and TypeScript, for the card and the editor (`pages/Projects/Board/budgetEntries.ts`), which turn the rows into entries with `limit`, `spent`, a used-up flag (spent >= limit) and a ratio. A change to a default applies at once to every task that does not override that measure, because nothing is copied.
 
 **Column relation.** A column has no budget of its own. The column's budget field in the board settings reads and writes the default row of the workflow bound to the column now (`column_workflow_binding.workflow_id`); the dialog finds the row among the project's default rows (a prop of the board page) and works out whether another column shares the workflow from the columns the page already has. Consequences:
 - a workflow bound to two columns has one budget and one spend, so both columns show and edit the same numbers;
@@ -87,7 +87,7 @@ In `WorkflowService.enqueue`, right after the "workflow has been deleted" error 
 ```ruby
 if task && Feature.enabled?(:task_budgets, company: task.company) &&
    (stop = TaskBudgets::Gate.stop_for(task: task, workflow: workflow))
-  run.errors.add(:base, stop.message)   # "Task budget used up: QA time, 30 min of 30 min. QA agent did not start."
+  run.errors.add(:base, stop.message)   # "Task budget used up: QA time. QA agent did not start."
   return run
 end
 ```
@@ -114,6 +114,8 @@ Spend is recomputed in place, in the same transaction, with no job. Two explicit
 | --- | --- |
 | A session ends | `Sessions::Lifecycle.transition!`, for an ending event of a workflow step's session, after the move. Covers the cost and tokens the session reported. |
 | A run ends | The run state machine's ending events (`complete`, `fail`, `fail_before_start`, `cancel`), as the event's own `after`, so the new state is written when the recompute reads it. It sits beside `notify_*`. |
+
+The card refreshes through the run: `WorkflowRun belongs_to :board_task, touch: true` touches the task in the same transaction in which the spend is written, so `SpendRecorder` does not touch the task itself. A session that ends after its run was cancelled shows on the next refresh: the accepted lag. The touch after a person's write in the editor stays.
 
 Both call `TaskBudgets::SpendRecorder.record_run!(run)`, which calls `record!(task, workflow_id:)` for the run's task:
 1. Run `WorkflowRun.budget_spend_by_workflow(task)` (terminal runs only). **Recompute, never add**, so a repeated or reordered call gives the same result.
@@ -174,7 +176,7 @@ task_budgets
 - Two partial unique indexes per table, because a plain unique index lets several null `workflow_id` rows through.
 - `<measure>_unlimited` and a non-null `<measure>_budget` are exclusive (check constraint and model validation).
 - A task row exists for its spend, so a row may hold no limits at all. A default row with all four limits null is deleted by `Defaults.replace!`.
-- The measures are a constant list (`TaskBudgets::MEASURES = %i[time cost tokens runs]`) so code loops over the four column triples instead of repeating them.
+- The measures are a constant list (`BudgetLimits::MEASURES = %i[time cost tokens runs]`, in the models' concern; `TaskBudgets::MEASURES` refers to it) so code loops over the four column triples instead of repeating them.
 - Models `TaskBudgetDefault`, `TaskBudget`; `workflow_id` validated with `tenant_ids: { model: Workflow }` and to belong to the project. `BoardTask has_one :whole_budget`/`has_many :task_budgets, dependent: :destroy`; `Project has_many :task_budget_defaults, dependent: :destroy`. Units and labels ("QA time") are built on the frontend; the server formats only the text it writes itself (§3.3). Deleting a workflow cascades its rows; the whole-task row stays correct because it is recomputed from runs.
 
 ## 5. API and interface changes
@@ -186,24 +188,30 @@ Keys camelCase on the wire, Alba resources, generated types (`bin/rails typelize
 - **A card carries its task's rows** through the `task_budgets` association (`BoardTaskResource`, `many :task_budgets`), loaded with `includes` in the board query, the tasks API and `board_list_tasks`. `selected_task` (`TaskDetailResource`) carries them too.
 - **The project's default rows** are one prop, `task_budget_defaults`, of the board page and of the task page (`task_detail_props`), and of the project settings page. They are not repeated per card and not put into columns.
 
-**Budget of a task**, a singular nested resource (`scope module: :task` in `config/routes/web.rb`, as `statistics`): `PATCH /api/v1/projects/:project_id/board/tasks/:task_id/budget` with `{ workflowId?, <measure>Budget?, <measure>Unlimited? }`, the row's own fields for one workflow or, with no `workflowId`, for the whole task. `<measure>Budget` is a whole number, or null to take the default; `<measure>Unlimited` is the "No limit for this task" checkbox. A field left out stays as it is, and a limit with the flag for the same measure is refused. It answers with the row. `Api::V1::Projects::Board::Task::BudgetsController < Task::ApplicationController` calls `TaskBudgets::Overrides.apply!`; a refusal is a named error mapped to 422 `{ errors: [...] }`. `BudgetsPolicy` allows `update?` as `project_writable?`. Reads go through Inertia props, and writes are `apiFetch` followed by `router.reload`.
+**Budget of a task**, a singular nested resource (`scope module: :task` in `config/routes/web.rb`, as `statistics`): `PATCH /api/v1/projects/:project_id/board/tasks/:task_id/budget` with `{ workflowId?, <measure>Budget?, <measure>Unlimited? }`, the row's own fields for one workflow or, with no `workflowId`, for the whole task. `<measure>Budget` is a whole number, or null to take the default; `<measure>Unlimited` is the "No limit for this task" checkbox. A field left out stays as it is, and a limit with the flag for the same measure is refused. It always answers `204 No Content`: the editor does not read an answer, it reloads its props after the write, so no unpersisted row is ever rendered. `Api::V1::Projects::Board::Task::BudgetsController < Task::ApplicationController` permits the fields with `params.expect(task_budget: [...])` (the body is nested under `taskBudget`) and calls `TaskBudgets::Overrides.apply!(task:, workflow_id:, limits:)`; a refusal is a named error mapped to 422 `{ errors: [...] }`.
 
-**Project default total**: a card in project settings, saved with **Save changes**: `Web::Company::Projects::SettingsController#update` takes a `task_budget_default` param next to `concurrency`, the whole-task default row's `<measure>_budget` fields, applied in the same transaction by `TaskBudgets::Defaults.replace!(project:, workflow: nil, fields:)`. A blank field saves null.
+**Input is checked by Strong Parameters and the models.** A service never receives `params` or a request body. Each controller permits the row's fields and passes named arguments; a key outside the permitted fields is dropped, and a field left out stays as it is. The models check the types: `numericality: { only_integer: true }` refuses text and fractions, and `<measure>_unlimited` refuses anything but `true` or `false` as sent (Active Record would cast `"yes"` to `true`). `BudgetsPolicy` allows `update?` as `project_writable?`. Reads go through Inertia props, and writes are `apiFetch` followed by `router.reload`.
 
-**Column budget**: saved with the column. `Api::V1::Projects::Board::ColumnsController#update` accepts `budget: { <measure>Budget }` (null = none) and calls `Defaults.replace_for_column!` for the column's workflow. Shown compactly ("No budget", "Time 30 min, Runs 3"), only for a column with a workflow; the dialog says so when another column uses the same workflow.
+**Project default total**: a card in project settings, saved with **Save changes**: `Web::Company::Projects::SettingsController#update` takes a `task_budget_default` param next to `concurrency`, the whole-task default row's `<measure>_budget` fields, permitted with `params.expect(task_budget_default: [...])` and applied in the same transaction by `TaskBudgets::Defaults.replace!(project:, workflow: nil, limits:)`. A blank field saves null.
+
+**Column budget**: saved with the column. `Api::V1::Projects::Board::ColumnsController#update` permits `budget: { <measure>Budget }` (null = none) and calls `Defaults.replace_for_column!(project:, column:, limits:)` for the column's workflow. Shown compactly ("No budget", "Time 30 min, Runs 3"), only for a column with a workflow; the dialog says so when another column uses the same workflow.
 
 **Card.** `BudgetBar` and its popup build the entries on the frontend from the card's rows and the default rows (`budgetEntries.ts`): the effective limit of a measure is the task's value, else the default for the same workflow, unless `<measure>Unlimited` is set. An entry is used up when spent >= limit; the bar shows the entry nearest its limit and the popup lists every entry with absolute values ("QA time: 25 min of 30 min"). Labels, units and amounts use the shared formatters (`formatElapsedSeconds`, `formatCostCents`, `formatTokens`).
 
-Frontend: `BudgetBar` next to the card, `TaskBudgetEditor` in `TaskDetailSidebar`, behind `features.taskBudgets`. Time shows the stored value; it does not tick.
+Frontend: `BudgetBar` next to the card, and `TaskBudgetSection` at the top of the task's **Runs** tab (`TaskRunsPanel`), behind `features.taskBudgets`. Time shows the stored value; it does not tick.
+
+**The task's budget section.** One row per limit in effect: its label ("Total time", "QA runs"), a slim progress bar and "25 min / 30 min"; a used-up limit is red. A measure with no limit, or with "No limit for this task", is not shown, and nothing says whether a limit is the project's or the task's own. With no limit in effect the section is a header with one button, **Set limits** (**Edit limits** otherwise). The button opens `TaskBudgetEditor`, collapsed by default: per measure, a number field (blank takes the default, which shows as the placeholder) and the "No limit for this task" checkbox, and a select to add a limit for another workflow. **Save limits** sends one PATCH per changed scope. Explanations are behind a (?) icon (`HelpTip`) in the section, the project default form and the column budget form.
+
+**A standalone task page keeps the defaults it loaded until it is reloaded.** This is accepted, like the card's lag. The launch check always computes afresh.
 
 ## 6. Edge cases and risks
 
 - **Soft cap.** Simultaneous starts, running runs, and the stored spend of a run that has not ended can overshoot. The limit stops the *next* run; it is not a ceiling. The launch check counts running runs, so a loop is caught once what its runs have used reaches the limit; it can still overshoot by what runs spend after the check passes.
-- **Card and check can disagree.** The card shows completed runs from the stored rows; the check counts running ones too. A refusal can name an entry the card does not yet show as used up, until the running run ends. The refusal message gives the spent and limit values it used.
+- **Card and check can disagree.** The card shows completed runs from the stored rows; the check counts running ones too. A refusal can name an entry the card does not yet show as used up, until the running run ends. The refusal message names the entry and the workflow, with no amounts; the amounts are on the card. The same text goes into the system comment, the run drawer alert and the MCP tool error.
 - **Cost of the check.** One aggregate over one task's runs per launch, only when an effective limit exists and the flag is on.
 - **Whole history counts.** A default added later can make old tasks refuse their next run. Accepted. The settings text says it.
 - **Tasks from before the release.** No rows, so spend 0 until their next completed run; until then it may be wrong (accepted).
-- **A default changes under tasks.** It applies at once to tasks without an override; a refusal after a lowered default shows the entry as `inherited`.
+- **A default changes under tasks.** It applies at once to tasks without an override; a refusal after a lowered default names the entry like any other. The UI does not label where a limit comes from.
 - **Shared workflow between columns.** One budget, one spend. The dialog says so.
 - **A column's workflow changes.** The column shows the new workflow's budget; the old one's default row and spend stay with that workflow.
 - **Workflow deleted.** Its default and task rows cascade.

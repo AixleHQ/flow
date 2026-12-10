@@ -122,13 +122,20 @@ company. With the flag off there is no budget UI and no limit stops a run.
   task of the project over all its runs. A task inherits it, so a change applies
   at once to every task that does not override it.
 - **Column budget.** In **Board Settings**, a column with a workflow has an
-  **Edit budget** field. A budget belongs to the workflow, not to the column:
+  **Edit budget** button. A budget belongs to the workflow, not to the column:
   it caps that workflow's runs on a task, wherever they were started. Two columns
   bound to the same workflow share one budget and one spend, and the field says so.
-- **On a task.** The **Budget** block of the task lists its limits. Anyone who can
-  edit the task can change an inherited limit (**Overridden**), tick **No limit
-  for this task**, empty the field to go back to the default, or add a limit of
-  its own.
+- **On a task.** The **Budget** section sits at the top of the task's **Runs**
+  tab. It shows one row per limit in effect: its name ("Total time", "QA runs"), a
+  slim progress bar and the spend against the limit ("25 min / 30 min"). A used-up
+  limit is red. A measure with no limit, or with **No limit for this task**, is not
+  listed. Without any limit, the section is a header with one **Set limits** button.
+  Anyone who can edit the task presses that button (**Edit limits** once there are
+  limits) to open the panel, which is closed by default. For each measure it has a
+  number field and a **No limit for this task** checkbox. A blank field takes the
+  default, and the default shows as the placeholder. The panel can also add a limit
+  for another workflow. **Save limits** writes the changes.
+- **Hints.** A **(?)** icon beside a budget heading explains it on hover.
 - **On the card.** A bar shows the share used of the limit nearest its cap. Hover
   for every limit as absolute values, such as "QA time: 25 min of 30 min". A used-up
   limit is named on the card.

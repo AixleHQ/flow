@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { budgetInputErrors, summarizeInputs, type BudgetMeasure } from 'shared/lib/budget';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { BudgetLimitFields } from 'shared/ui/BudgetLimitFields';
+import { HelpTip } from 'shared/ui/HelpTip';
 
 import type { ColState } from './types';
 
@@ -73,10 +74,17 @@ export function SortableColumnRow({
             </Button>
           </Group>
           <Collapse expanded={budgetOpen || (submitted && Object.keys(budgetInputErrors(col.budget)).length > 0)}>
-            <Text size="xs" c="dimmed" my={4}>
-              Caps the runs of this column’s workflow on a task.
-              {budgetShared && ' Another column uses the same workflow, so they share this budget and its spend.'}
-            </Text>
+            <Group gap={4} my={4}>
+              <Text size="xs" c="dimmed">
+                Limits
+              </Text>
+              <HelpTip
+                label={`Caps the runs of this column’s workflow on a task. A blank field means no limit. Tokens count only runtimes that report tokens.${
+                  budgetShared ? ' Another column uses the same workflow, so they share this budget and its spend.' : ''
+                }`}
+                ariaLabel="About the column budget"
+              />
+            </Group>
             <BudgetLimitFields
               size="xs"
               values={col.budget}

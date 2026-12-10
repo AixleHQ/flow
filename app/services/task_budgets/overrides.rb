@@ -6,23 +6,18 @@ module TaskBudgets
   module Overrides
     module_function
 
-    # A request body: `workflow_id` (absent or null for the whole task) and the row's fields.
-    # A key that is not one of them is refused, not dropped.
-    def apply_body!(task:, body:)
-      body = Limits.object!(body)
-      apply!(task: task, workflow_id: body[:workflow_id], fields: body.except(:workflow_id))
-    end
-
-    # `fields` are the row's `<measure>_budget` and `<measure>_unlimited` values; a field left
-    # out stays as it is. `workflow_id` is nil or an Integer, as sent.
-    def apply!(task:, workflow_id:, fields:)
+    # `limits` are the row's `<measure>_budget` and `<measure>_unlimited` values, as the
+    # controller permitted them; a field left out stays as it is, and the model refuses a
+    # value of the wrong type. `workflow_id` is nil (the whole task) or an Integer: it picks
+    # the row before the model sees it, so a value of another type is refused here.
+    def apply!(task:, workflow_id:, limits:)
       raise Invalid, "workflow_id must be a whole number or empty" unless workflow_id.nil? || workflow_id.is_a?(Integer)
 
-      fields = Limits.strict!(fields, allowed: Limits::TASK_FIELDS)
       row = TaskLock.synchronize(task) do
         found = task.task_budgets.find_or_initialize_by(workflow_id: workflow_id)
-        found.assign_attributes(fields)
-        found.save! if found.persisted? || found.overriding?
+        found.assign_attributes(limits)
+        # A new row that overrides nothing is not stored, but its values are still checked.
+        found.persisted? || found.overriding? ? found.save! : found.validate!
         found
       end
       task.touch

@@ -2,7 +2,7 @@ import { Box, Progress, Stack, Text, Tooltip } from '@mantine/core';
 
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 
-import { entryAmounts, entryLabel, limitedEntries, nearestEntry, type BudgetEntry } from './budgetEntries';
+import { entryAmounts, entryLabel, nearestEntry, type BudgetEntry } from './budgetEntries';
 import type { Task } from './types';
 import { useBudgetEntries } from './useBudgetEntries';
 
@@ -24,16 +24,15 @@ function BudgetPopup({ entries, label }: { entries: BudgetEntry[]; label: (entry
 export function BudgetBar({ task }: { task: Pick<Task, 'taskBudgets'> }) {
   const enabled = useFeatureFlag('taskBudgets');
   const { entries, workflowNames } = useBudgetEntries(task.taskBudgets);
-  const limited = limitedEntries(entries);
-  const nearest = nearestEntry(limited);
+  const nearest = nearestEntry(entries);
   if (!enabled || !nearest) return null;
 
   const label = (entry: BudgetEntry) => entryLabel(entry, workflowNames);
-  const usedUp = limited.find((entry) => entry.usedUp);
+  const usedUp = entries.find((entry) => entry.usedUp);
   const color = usedUp ? 'red' : nearest.ratio >= 0.8 ? 'orange' : 'blue';
 
   return (
-    <Tooltip label={<BudgetPopup entries={limited} label={label} />} multiline maw={320} withArrow>
+    <Tooltip label={<BudgetPopup entries={entries} label={label} />} multiline maw={320} withArrow>
       <Box mt={6} data-testid="budget-bar">
         <Progress
           value={nearest.ratio * 100}

@@ -24,9 +24,10 @@ module Api
 
           def update
             column = current_board.board_columns.find(params[:id])
+            permitted = params.expect(board_column: [ :name, :purpose, { budget: TaskBudgets::Limits::BUDGET_FIELDS } ])
             ActiveRecord::Base.transaction do
-              column.update!(column_params)
-              apply_budget(column) if params[:board_column].key?(:budget)
+              column.update!(permitted.slice(:name, :purpose))
+              apply_budget(column, permitted[:budget]) if permitted.key?(:budget)
             end
             render json: BoardColumnResource.new(column).to_h
           rescue TaskBudgets::Invalid => e
@@ -59,9 +60,9 @@ module Api
 
           private
 
-          def apply_budget(column)
+          def apply_budget(column, budget)
             TaskBudgets::Defaults.replace_for_column!(
-              project: current_project, column: column, fields: params.require(:board_column)[:budget]
+              project: current_project, column: column, limits: budget.to_h.symbolize_keys
             )
           end
 
