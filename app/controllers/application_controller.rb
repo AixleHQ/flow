@@ -13,7 +13,10 @@ class ApplicationController < ActionController::Base
   def append_info_to_payload(payload)
     super
     payload[:host] = request.host
-    payload[:ip] = request.env["HTTP_X_REAL_IP"]
+    # The address Rails resolves through its trusted proxies, never the X-Real-IP
+    # header: the load balancer passes that one on as the client wrote it. `ff`
+    # stays the raw chain, whose left end is the client's to write as well.
+    payload[:ip] = request.remote_ip
     payload[:ff] = request.env["HTTP_X_FORWARDED_FOR"]
     # Only a user this request already resolved: resolving one here would touch or
     # forget the session of a request that never asked who was signed in.
