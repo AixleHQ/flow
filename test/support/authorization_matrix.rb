@@ -17,6 +17,10 @@
 #   stranger      — an employee in the company with no access to the project
 #   foreign_admin — an admin of a DIFFERENT company
 #
+# Opt-in, for what only a company's owners do (add_company_owner_personas):
+#   company_owner — an owner of the company
+#   foreign_owner — an owner of a DIFFERENT company
+#
 # Response contract (pinned by the pilot):
 #   web denial       -> 302 redirect + flash[:alert] "You are not authorized..."
 #   api denial       -> 403 {error:"Not authorized"}
@@ -75,6 +79,14 @@ module AuthorizationMatrix
 
     build_authz_users
     Bullet.enable = false
+  end
+
+  # After setup_company_authz_personas or setup_project_authz_personas.
+  def add_company_owner_personas
+    @company_owner = create_member(:owner)
+    @foreign_owner = create(:user, :owner, :onboarding_completed,
+                            company: @foreign_company, password: AuthHelper::TEST_PASSWORD)
+    @authz_users.merge!(company_owner: @company_owner, foreign_owner: @foreign_owner)
   end
 
   def teardown_authz

@@ -35,7 +35,8 @@ the client, where you are a member.
 An agency **admin** decides, for each person on the staff:
 
 - **which clients**: a list, or **all clients**, which includes every client attached later;
-- **the role in them**: Viewer, Employee or Admin, the same in all of them.
+- **the role in them**: Viewer, Employee or Admin, the same in all of them. Never Owner: a
+  client's owners are always its own people.
 
 The person is in each of those clients at once, with that role: no invitation, no onboarding.
 They leave every client the moment they leave the agency, and one client the moment the agency
@@ -119,7 +120,7 @@ These help anyone in many workspaces, an agency's people first.
 
 - **Needs attention** (`/attention`): across every workspace you are in, the runs that failed in
   the last 7 days, steps waiting for an answer, runs stopped by a provider quota, agent logins
-  that need a new sign-in and, for a workspace's admins, a trial ending or a workspace stopped
+  that need a new sign-in and, for a workspace's owners, a trial ending or a workspace stopped
   for billing. Each item opens where it happened.
 - **The workspace switcher** lists the workspaces you pinned, then the ones you opened last,
   groups the workspaces you reach through an agency under the agency's name, and finds one as

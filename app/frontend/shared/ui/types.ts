@@ -2,7 +2,7 @@ import type { CurrentUser, Features, Project } from '@/types/generated';
 
 export type AgentType =
   'codex' | 'cursor_cli' | 'gemini_cli' | 'antigravity_cli' | 'claude_code' | 'grok' | 'kiro_cli' | 'copilot_cli';
-export type UserRole = 'employee' | 'admin' | 'super_admin' | 'viewer';
+export type UserRole = 'employee' | 'admin' | 'super_admin' | 'viewer' | 'owner';
 
 // Both lists are kept here by hand (agentRuntimes.ts and the role labels are keyed by them), while
 // the server's own lists — CompanyMembership::AVAILABLE_AGENTS and the membership roles — reach the
@@ -49,10 +49,12 @@ export interface SharedPermissions {
   isAdmin: boolean;
   canManageMembers: boolean;
   isClientAdmin?: boolean;
+  /** An admin who also holds billing, workers, sign-in and the other owners. Optional: a page served by an older pod does not send it. */
+  isOwner?: boolean;
   canManageProjects: boolean;
   /** False for a viewer. Optional: a page served by an older pod does not send it. */
   canWrite?: boolean;
-  /** An admin, where we host. Optional: a page served by an older pod does not send it. */
+  /** An owner, where we host. Optional: a page served by an older pod does not send it. */
   canManageBilling?: boolean;
   /** Whether the Billing tab is offered at all. Wider than managing it: a workspace AWS bills reads that page but changes nothing there. */
   canViewBilling?: boolean;

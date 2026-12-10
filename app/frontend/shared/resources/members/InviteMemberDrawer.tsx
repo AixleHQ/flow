@@ -28,6 +28,8 @@ interface Props {
   onClose: () => void;
   basePath: string;
   projects?: InviteProject[];
+  /** Only an owner may invite another owner (MembersPolicy). */
+  canInviteOwners?: boolean;
 }
 
 const ROLE_OPTIONS = [
@@ -36,7 +38,17 @@ const ROLE_OPTIONS = [
   { value: 'viewer', label: 'Viewer' },
 ];
 
-export const InviteMemberDrawer: FC<Props> = ({ opened, onClose, basePath, projects = [] }) => {
+const OWNER_OPTION = { value: 'owner', label: 'Owner' };
+
+const seesEveryProject = (role: string) => role === 'admin' || role === 'owner';
+
+export const InviteMemberDrawer: FC<Props> = ({
+  opened,
+  onClose,
+  basePath,
+  projects = [],
+  canInviteOwners = false,
+}) => {
   const [loading, setLoading] = useState(false);
 
   const form = useForm<FormData>({
@@ -68,7 +80,7 @@ export const InviteMemberDrawer: FC<Props> = ({ opened, onClose, basePath, proje
     const { projectIds, ...user } = values;
     router.post(
       basePath,
-      { user: { ...user, projectIds: user.role === 'admin' ? [] : projectIds.map(Number) } },
+      { user: { ...user, projectIds: seesEveryProject(user.role) ? [] : projectIds.map(Number) } },
       {
         preserveScroll: true,
         onFinish: () => setLoading(false),
@@ -106,15 +118,19 @@ export const InviteMemberDrawer: FC<Props> = ({ opened, onClose, basePath, proje
           <TextInput label="Full Name" placeholder="Jane Doe" withAsterisk {...form.getInputProps('name')} />
           <Select
             label="Role"
-            description="Admins can manage members and company settings"
-            data={ROLE_OPTIONS}
+            description={
+              canInviteOwners
+                ? 'Admins manage members and company settings; owners also manage billing, workers and sign-in'
+                : 'Admins can manage members and company settings'
+            }
+            data={canInviteOwners ? [...ROLE_OPTIONS, OWNER_OPTION] : ROLE_OPTIONS}
             {...form.getInputProps('role')}
           />
           {projects.length > 0 &&
-            (form.values.role === 'admin' ? (
+            (seesEveryProject(form.values.role) ? (
               <MultiSelect
                 label="Projects"
-                description="Admins see every project in the company, so there's nothing to pick."
+                description="Admins and owners see every project in the company, so there's nothing to pick."
                 placeholder="All projects"
                 data={[]}
                 disabled

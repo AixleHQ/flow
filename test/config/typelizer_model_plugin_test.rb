@@ -30,7 +30,7 @@ class TypelizerModelPluginTest < ActiveSupport::TestCase
 
     assert_equal %w[invited active suspended revoked], plugin.enum_for(prop(:state))
     assert_equal %w[step1 step2 completed], plugin.enum_for(prop(:onboarding_state))
-    assert_equal %w[employee admin viewer], plugin.enum_for(prop(:role))
+    assert_equal %w[employee admin viewer owner], plugin.enum_for(prop(:role))
   end
 
   test "a plain column has no union" do

@@ -35,9 +35,13 @@ const joining = (over = {}) => ({
   ...over,
 });
 
+const OWNER = { isAdmin: true, isOwner: true };
+const ADMIN = { isAdmin: true, isOwner: false };
+const MEMBER = { isAdmin: false, isOwner: false };
+
 const renderPage = (
   providers: unknown[],
-  isAdmin = true,
+  permissions = OWNER,
   joiningState: unknown = joining(),
   form?: ReturnType<typeof makeFormStub>,
 ) =>
@@ -47,7 +51,7 @@ const renderPage = (
       providers,
       joining: joiningState,
       company: { name: 'Acme' },
-      permissions: { isAdmin },
+      permissions,
       scim: { enabled: false, endpoint: '/scim' },
     },
   });
@@ -68,7 +72,7 @@ describe('Company settings — Access', () => {
   });
 
   it('asks for a verified domain before offering a connection or its Verify', () => {
-    renderPage([deployment(), connection()], true, joining({ domainVerifiedAt: null }));
+    renderPage([deployment(), connection()], OWNER, joining({ domainVerifiedAt: null }));
 
     expect(screen.queryByRole('button', { name: 'Add connection' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
@@ -78,7 +82,7 @@ describe('Company settings — Access', () => {
   it('shows a name the server refused next to the Display name field', () => {
     const form = makeFormStub({ name: 'Acme Okta', issuer: '', clientId: '', client_secret: '', tenantId: '' });
     form.errors = { name: 'has already been taken' };
-    renderPage([deployment(), connection()], true, joining(), form);
+    renderPage([deployment(), connection()], OWNER, joining(), form);
 
     const name = screen.getByLabelText('Display name');
     expect(name).toHaveAttribute('aria-invalid', 'true');
@@ -103,11 +107,21 @@ describe('Company settings — Access', () => {
     // Read-only on purpose: knowing which methods are accepted is how a member
     // understands a step-up prompt, and the page is reachable to them now that
     // it lives under Settings.
-    renderPage([deployment(), connection()], false);
+    renderPage([deployment(), connection()], MEMBER);
 
     expect(screen.getByRole('switch', { name: 'Password enabled' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Connect your own identity provider')).not.toBeInTheDocument();
+  });
+
+  it('shows an admin who is not an owner the methods, says who changes them, and offers nothing', () => {
+    renderPage([deployment(), connection()], ADMIN);
+
+    expect(screen.getByText('Only an owner of this workspace changes how people get in.')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Password enabled' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Accept new people automatically' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Verify' })).not.toBeInTheDocument();
     expect(screen.queryByText('Connect your own identity provider')).not.toBeInTheDocument();
   });
 
@@ -120,7 +134,7 @@ describe('Company settings — Access', () => {
   });
 
   it('cannot auto-join without a domain to match against', () => {
-    renderPage([deployment()], true, joining({ emailDomain: null }));
+    renderPage([deployment()], OWNER, joining({ emailDomain: null }));
 
     expect(screen.getByRole('switch', { name: 'Accept new people automatically' })).toBeDisabled();
     expect(screen.getByText('Not set')).toBeInTheDocument();

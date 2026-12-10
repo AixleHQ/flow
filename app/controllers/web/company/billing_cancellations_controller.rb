@@ -21,7 +21,7 @@ class Web::Company::BillingCancellationsController < Web::Company::ApplicationCo
     cancellation = current_company.with_lock { cancel! if cancellable? }
     if cancellation
       Billing::SettleCancellationJob.perform_later(cancellation.id)
-      notify_admins(cancellation)
+      notify_owners(cancellation)
     end
 
     redirect_to company_settings_billing_path,
@@ -80,12 +80,11 @@ class Web::Company::BillingCancellationsController < Web::Company::ApplicationCo
     )
   end
 
-  # Every admin, the one who cancelled included: there is no billing contact,
-  # and a workspace that stops without the others hearing of it is a support
-  # ticket the day it does.
-  def notify_admins(cancellation)
-    current_company.billing_admins.find_each do |admin|
-      BillingMailer.subscription_cancelled(cancellation, admin).deliver_later
+  # Every owner, the one who cancelled included: a workspace that stops without
+  # the others hearing of it is a support ticket the day it does.
+  def notify_owners(cancellation)
+    current_company.owners.find_each do |owner|
+      BillingMailer.subscription_cancelled(cancellation, owner).deliver_later
     end
   end
 

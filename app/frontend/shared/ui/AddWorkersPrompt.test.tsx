@@ -50,10 +50,10 @@ describe('AddWorkersPrompt', () => {
     );
   });
 
-  it('UC-5.6: asks anyone else to ask an admin, with nothing to press', () => {
-    show({ kind: 'ask_admin' });
+  it('UC-5.6: asks anyone but an owner to ask an owner, with nothing to press', () => {
+    show({ kind: 'ask_owner' });
 
-    expect(screen.getByText('Ask an admin to add workers.')).toBeInTheDocument();
+    expect(screen.getByText('Ask an owner to add workers.')).toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 

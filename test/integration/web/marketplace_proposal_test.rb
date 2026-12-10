@@ -3,11 +3,11 @@
 require "test_helper"
 
 # A buyer whose domain already has a workspace asking for their subscription to
-# be applied to it, and an administrator there answering.
+# be applied to it, and an owner there answering.
 #
 # The asking takes two steps on purpose. A typed address proves nothing, and a
 # proposal raised on one would be a way to put a request in front of the
-# administrators of any domain, from any AWS account.
+# owners of any domain, from any AWS account.
 class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
   include ActionMailer::TestHelper
 
@@ -17,7 +17,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     @client = FakeMarketplaceSellerClient.new
     Billing::MarketplaceSellerClient.stubs(:new).returns(@client)
     @company = create(:company, name: "Northwind", email_domain: "northwind.example")
-    @admin = create(:user, :admin, :onboarding_completed, company: @company,
+    @owner = create(:user, :owner, :onboarding_completed, company: @company,
                                                           password: AuthHelper::TEST_PASSWORD)
   end
 
@@ -98,8 +98,9 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     assert license.proposal_pending?
   end
 
-  test "every administrator of that workspace is told" do
-    other = create(:user, :admin, :onboarding_completed, company: @company)
+  test "every owner of that workspace is told, and its other admins are not" do
+    other = create(:user, :owner, :onboarding_completed, company: @company)
+    create(:user, :admin, :onboarding_completed, company: @company)
     arrive_from_marketplace
     ask
     perform_enqueued_jobs
@@ -109,20 +110,20 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     confirm(token)
     perform_enqueued_jobs
 
-    assert_equal [ @admin.email, other.email ].sort, ActionMailer::Base.deliveries.map { |m| m.to.first }.sort
+    assert_equal [ @owner.email, other.email ].sort, ActionMailer::Base.deliveries.map { |m| m.to.first }.sort
   end
 
-  # The address the link proved is an administrator's of the very workspace
+  # The address the link proved is an owner's of the very workspace
   # being asked: a workspace that cancelled its subscription and took out a
   # new one. They are who decides, so the request is put in front of them --
   # through the sign-in, not by the link. The link is reusable for two hours
-  # and anyone holding a subscription can have it sent to any administrator's
+  # and anyone holding a subscription can have it sent to any owner's
   # address, so it must sign nobody in; the sign-in the workspace allows does,
   # and lands on the request.
-  test "an administrator proving their own address signs in and lands on the request" do
-    other = create(:user, :admin, :onboarding_completed, company: @company)
+  test "an owner proving their own address signs in and lands on the request" do
+    other = create(:user, :owner, :onboarding_completed, company: @company)
     arrive_from_marketplace
-    ask(email: @admin.email)
+    ask(email: @owner.email)
     perform_enqueued_jobs
     token = link_from_mail
     ActionMailer::Base.deliveries.clear
@@ -130,18 +131,18 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     confirm(token)
     perform_enqueued_jobs
 
-    assert_redirected_to login_path(email: @admin.email)
+    assert_redirected_to login_path(email: @owner.email)
     assert_nil session[:user_id], "the link signs nobody in"
     assert MarketplaceLicense.last.proposal_pending?
-    assert_equal [ @admin.email, other.email ].sort, ActionMailer::Base.deliveries.map { |m| m.to.first }.sort,
-                 "every administrator is told, the one asking included"
+    assert_equal [ @owner.email, other.email ].sort, ActionMailer::Base.deliveries.map { |m| m.to.first }.sort,
+                 "every owner is told, the one asking included"
 
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     assert_redirected_to company_settings_billing_path
     follow_redirect!
     assert_inertia_props do |props|
-      assert_equal @admin.email, props.dig(:marketplaceProposal, :askedBy)
+      assert_equal @owner.email, props.dig(:marketplaceProposal, :askedBy)
       assert props.dig(:marketplaceProposal, :canDecide)
     end
   end
@@ -149,7 +150,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
   # The browser that pressed the button is not necessarily the administrator's.
   test "the way to the request is taken only by a member of that workspace" do
     arrive_from_marketplace
-    ask(email: @admin.email)
+    ask(email: @owner.email)
     perform_enqueued_jobs
     confirm(link_from_mail)
     elsewhere = create(:user, :admin, :onboarding_completed, password: AuthHelper::TEST_PASSWORD)
@@ -164,23 +165,23 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
   # administrator to sign in, and a second press is a reload of the request.
   test "a link already confirmed still signs nobody in" do
     arrive_from_marketplace
-    ask(email: @admin.email)
+    ask(email: @owner.email)
     perform_enqueued_jobs
     token = link_from_mail
     confirm(token)
 
     confirm(token)
 
-    assert_redirected_to new_workspace_path(email: @admin.email)
+    assert_redirected_to new_workspace_path(email: @owner.email)
     assert_nil session[:user_id]
   end
 
   # The link lives two hours and the buyer has it in front of them, so opening
   # it twice is a double click or a returned-to tab. Raising again would mail
-  # every administrator a second time -- the one route the rate limit on asking
+  # every owner a second time -- the one route the rate limit on asking
   # does not cover.
   test "opening the link again is a reload, not a second ask" do
-    other = create(:user, :admin, :onboarding_completed, company: @company)
+    other = create(:user, :owner, :onboarding_completed, company: @company)
     arrive_from_marketplace
     ask
     perform_enqueued_jobs
@@ -194,7 +195,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     perform_enqueued_jobs
 
     assert_redirected_to new_workspace_path(email: "dana@northwind.example")
-    assert_empty ActionMailer::Base.deliveries, "the administrators were asked once"
+    assert_empty ActionMailer::Base.deliveries, "the owners were asked once"
     assert_not_nil other
     assert MarketplaceLicense.last.proposal_pending?, "and the request still stands"
   end
@@ -211,7 +212,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     license = MarketplaceLicense.last
     # The administrator answers from their own browser; the buyer keeps theirs.
     admin = open_session
-    admin.post login_path, params: { user: { email: @admin.email, password: AuthHelper::TEST_PASSWORD } }
+    admin.post login_path, params: { user: { email: @owner.email, password: AuthHelper::TEST_PASSWORD } }
     admin.delete company_marketplace_license_proposal_path(company_slug: @company.slug)
     assert_equal "declined", license.reload.proposal_state
     perform_enqueued_jobs
@@ -236,7 +237,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     confirm(link_from_mail)
     license = MarketplaceLicense.last
     admin = open_session
-    admin.post login_path, params: { user: { email: @admin.email, password: AuthHelper::TEST_PASSWORD } }
+    admin.post login_path, params: { user: { email: @owner.email, password: AuthHelper::TEST_PASSWORD } }
     travel 1.minute
     admin.delete company_marketplace_license_proposal_path(company_slug: @company.slug)
     assert_equal "declined", license.reload.proposal_state
@@ -250,7 +251,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     perform_enqueued_jobs
 
     assert license.reload.proposal_pending?, "a fresh ask, not a reload of the declined one"
-    assert_includes ActionMailer::Base.deliveries.map { |m| m.to.first }, @admin.email
+    assert_includes ActionMailer::Base.deliveries.map { |m| m.to.first }, @owner.email
   end
 
   # The address is the whole of the proof, so a link that was tampered with,
@@ -349,9 +350,9 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
     MarketplaceLicense.last
   end
 
-  test "an administrator sees the request, with what accepting would do" do
+  test "an owner sees the request, with what accepting would do" do
     raised
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     get company_settings_billing_path
 
@@ -366,7 +367,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
 
   test "accepting binds the subscription and moves who bills the workspace" do
     license = raised
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     post company_marketplace_license_proposal_path
 
@@ -377,7 +378,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
 
   test "declining leaves the subscription attached to nothing" do
     license = raised
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     delete company_marketplace_license_proposal_path
 
@@ -387,20 +388,23 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
   end
 
   # Who may move who bills the workspace is who may manage its billing.
-  test "somebody who is not an administrator cannot answer" do
+  test "somebody who is not an owner cannot answer, an admin included" do
     license = raised
-    member = create(:user, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
-    sign_in_as(member)
 
-    post company_marketplace_license_proposal_path
+    %i[employee admin].each do |role|
+      member = create(:user, role, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+      sign_in_as(member)
 
-    assert_nil license.reload.company
-    assert license.proposal_pending?
+      post company_marketplace_license_proposal_path
+
+      assert_nil license.reload.company, role
+      assert license.proposal_pending?, role
+    end
   end
 
   test "the buyer is told either way" do
     raised
-    sign_in_as(@admin)
+    sign_in_as(@owner)
     ActionMailer::Base.deliveries.clear
 
     perform_enqueued_jobs { delete company_marketplace_license_proposal_path }
@@ -412,7 +416,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
   # somewhere else. It stays, and says where the bill comes from.
   test "a workspace AWS bills keeps its Billing tab, with no controls on it" do
     raised
-    sign_in_as(@admin)
+    sign_in_as(@owner)
     post company_marketplace_license_proposal_path
 
     get company_settings_billing_path
@@ -431,7 +435,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
   end
 
   test "a workspace nobody AWS-bills lists no AWS subscription" do
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     get company_settings_billing_path
 
@@ -443,7 +447,7 @@ class Web::MarketplaceProposalTest < ActionDispatch::IntegrationTest
 
   test "an answered request cannot be answered twice" do
     license = raised
-    sign_in_as(@admin)
+    sign_in_as(@owner)
     delete company_marketplace_license_proposal_path
 
     post company_marketplace_license_proposal_path

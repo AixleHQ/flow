@@ -76,7 +76,7 @@ module Auth
       end
       return if actor&.super_admin?
 
-      admin_user_ids = company.company_memberships.active.where(role: "admin").select(:user_id)
+      admin_user_ids = company.company_memberships.active.administering.select(:user_id)
       proved = UserIdentity.where(identity_provider: provider, user_id: admin_user_ids).exists?
       return if proved
 

@@ -6,7 +6,7 @@
 # company has is busy. A project at its maximum, or workers guaranteed to other
 # projects, cost nothing to fix, and a worker bought for them would not help.
 class AddWorkersPrompt
-  KINDS = %w[card trial aws_marketplace ask_admin].freeze
+  KINDS = %w[card trial aws_marketplace ask_owner].freeze
 
   def initialize(company:, membership:, now: Time.current)
     @company = company
@@ -42,7 +42,7 @@ class AddWorkersPrompt
   end
 
   def kind
-    @kind ||= if !membership&.admin? then "ask_admin"
+    @kind ||= if !membership&.owner? then "ask_owner"
     elsif Billing::Trial.workers_fixed?(company) then "trial"
     elsif company.billing_payer.aws_marketplace? then "aws_marketplace"
     else "card"

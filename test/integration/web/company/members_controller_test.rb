@@ -66,6 +66,62 @@ class Web::Company::MembersControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
+  # An admin who could make or unmake owners could take the billing and the way
+  # in for themselves; the owners are the owners' to change.
+  test "an admin cannot make anyone an owner, by invitation or by a role change" do
+    member = create(:user, company: @company)
+
+    post company_members_path, params: { user: { email: "boss@example.com", name: "Boss", role: "owner" } }
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+    assert_not User.exists?(email: "boss@example.com")
+
+    patch company_member_path(member), params: { user: { role: "owner" } }
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+    assert_equal "employee", @company.company_memberships.find_by!(user: member).role
+  end
+
+  test "an admin cannot change, suspend or remove an owner" do
+    owner = create(:user, :owner, company: @company)
+    membership = @company.company_memberships.find_by!(user: owner)
+
+    patch company_member_path(owner), params: { user: { role: "admin" } }
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+
+    patch company_member_path(owner), params: { user: { state_event: "suspend" } }
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+
+    delete company_member_path(owner)
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+
+    assert membership.reload.active?
+    assert membership.owner?
+  end
+
+  test "an owner makes an admin an owner, and an owner an admin again" do
+    owner = create(:user, :owner, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(owner)
+    membership = @company.company_memberships.find_by!(user: @user)
+
+    patch company_member_path(@user), params: { user: { role: "owner" } }
+    assert_redirected_to company_members_path
+    assert_equal "owner", membership.reload.role
+
+    patch company_member_path(@user), params: { user: { role: "admin" } }
+    assert_equal "admin", membership.reload.role
+  end
+
+  test "an owner invites another owner" do
+    owner = create(:user, :owner, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(owner)
+
+    post company_members_path, params: { user: { email: "boss@#{@company.email_domain}", name: "Boss", role: "owner" } }
+
+    invited = User.find_by!(email: "boss@#{@company.email_domain}")
+    membership = @company.company_memberships.find_by!(user: invited)
+    assert membership.invited?
+    assert membership.owner?
+  end
+
   test "destroy redirects" do
     member = create(:user, company: @company)
 

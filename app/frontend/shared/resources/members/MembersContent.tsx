@@ -15,6 +15,7 @@ import {
 } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import {
+  IconCrown,
   IconDotsVertical,
   IconEye,
   IconMailForward,
@@ -49,6 +50,8 @@ import { ProjectHandoverModal } from './ProjectHandoverModal';
  */
 const isAgencyRow = (user: Member) => user.agencyId != null;
 
+const isAdministering = (user: Member) => user.role === 'admin' || user.role === 'owner';
+
 interface MembersContentProps {
   users: Member[];
   basePath: string;
@@ -60,9 +63,14 @@ interface MembersContentProps {
 }
 
 // Revoked members are never rendered (the index excludes them).
-// Admin is the only role with a colored tag — an amber fill + shield icon —
-// so role scans instantly without every role competing for attention.
+// Owner and admin are the only roles with a colored tag, so role scans
+// instantly without every role competing for attention.
 const ROLE_TAG_STYLES: Record<UserRole, { color: string; background: string; borderColor: string }> = {
+  owner: {
+    color: 'var(--app-primary)',
+    background: 'var(--app-action-selected)',
+    borderColor: 'var(--app-primary)',
+  },
   admin: {
     color: 'var(--app-warning-fg)',
     background: 'var(--app-warning-bg)',
@@ -82,6 +90,7 @@ const ROLE_TAG_STYLES: Record<UserRole, { color: string; background: string; bor
 };
 
 const ROLE_LABELS: Record<UserRole, string> = {
+  owner: 'Owner',
   super_admin: 'Super Admin',
   admin: 'Admin',
   employee: 'Employee',
@@ -89,6 +98,7 @@ const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 const ROLE_ICONS: Partial<Record<UserRole, typeof IconShieldCheck>> = {
+  owner: IconCrown,
   admin: IconShieldCheck,
   super_admin: IconShieldCheck,
   viewer: IconEye,
@@ -110,6 +120,7 @@ export function RoleTag({ role }: { role: UserRole }) {
 
 const ROLE_FILTER_OPTIONS = [
   { value: 'all', label: 'All Roles' },
+  { value: 'owner', label: 'Owners' },
   { value: 'admin', label: 'Admins' },
   { value: 'employee', label: 'Employees' },
   { value: 'viewer', label: 'Viewers' },
@@ -165,6 +176,8 @@ export const MembersContent = ({
   // permission. `permissions` is optional on SharedProps — absent means "not permitted", matching
   // what the server would answer. Read access to the page itself stays open by design.
   const canManageMembers = permissions?.canManageMembers ?? false;
+  // Owners are the owners' own to change (MembersPolicy), so an admin gets no actions on their rows.
+  const isOwner = permissions?.isOwner ?? false;
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('current');
@@ -173,11 +186,19 @@ export const MembersContent = ({
   const [removing, setRemoving] = useState(false);
 
   const activeAdminCount = useMemo(
-    () => users.filter((u) => u.role === 'admin' && u.state === 'active' && !isAgencyRow(u)).length,
+    () => users.filter((u) => isAdministering(u) && u.state === 'active' && !isAgencyRow(u)).length,
+    [users],
+  );
+  const activeOwnerCount = useMemo(
+    () => users.filter((u) => u.role === 'owner' && u.state === 'active').length,
     [users],
   );
 
-  const isLastAdmin = (user: Member) => user.role === 'admin' && user.state === 'active' && activeAdminCount <= 1;
+  const isLastOwner = (user: Member) => user.role === 'owner' && user.state === 'active' && activeOwnerCount <= 1;
+  const isLastAdmin = (user: Member) =>
+    isLastOwner(user) || (isAdministering(user) && user.state === 'active' && activeAdminCount <= 1);
+  const lastLabel = (user: Member) =>
+    isLastOwner(user) ? 'Cannot modify the last owner' : 'Cannot modify the last admin';
 
   const filtered = useMemo(() => {
     let result = users;
@@ -209,6 +230,20 @@ export const MembersContent = ({
       ),
       labels: { confirm: 'Make Employee', cancel: 'Cancel' },
       onConfirm: () => handleRoleChange(userId, 'employee'),
+    });
+  };
+
+  const handleMakeOwner = (userId: number, name: string) => {
+    modals.openConfirmModal({
+      title: 'Make owner',
+      children: (
+        <Text size="sm">
+          <b>{name}</b> will manage this workspace&apos;s billing, its workers and how people sign in, and can make or
+          remove other owners.
+        </Text>
+      ),
+      labels: { confirm: 'Make Owner', cancel: 'Cancel' },
+      onConfirm: () => handleRoleChange(userId, 'owner'),
     });
   };
 
@@ -408,7 +443,7 @@ export const MembersContent = ({
                         permission there is nothing left for it to offer — the column goes with it. */}
                     {canManageMembers && (
                       <Table.Td>
-                        {isSelf || isAgencyRow(user) ? null : (
+                        {isSelf || isAgencyRow(user) || (user.role === 'owner' && !isOwner) ? null : (
                           <Group gap={4} justify="flex-end" wrap="nowrap">
                             {user.state === 'invited' && (
                               <Button
@@ -444,6 +479,25 @@ export const MembersContent = ({
                                     Make Employee
                                   </Menu.Item>
                                 )}
+                                {showRoleActions && isOwner && (user.role === 'admin' || user.role === 'employee') && (
+                                  <Menu.Item
+                                    leftSection={<IconCrown size={14} />}
+                                    onClick={() => handleMakeOwner(user.id, user.name)}
+                                  >
+                                    Make Owner
+                                  </Menu.Item>
+                                )}
+                                {showRoleActions && user.role === 'owner' && (
+                                  <Tooltip label={lastLabel(user)} disabled={!isLastOwner(user)}>
+                                    <Menu.Item
+                                      leftSection={<IconUserOff size={14} />}
+                                      disabled={isLastOwner(user)}
+                                      onClick={() => handleRoleChange(user.id, 'admin')}
+                                    >
+                                      Make Admin
+                                    </Menu.Item>
+                                  </Tooltip>
+                                )}
                                 {showRoleActions && user.role === 'admin' && (
                                   <Tooltip label="Cannot modify the last admin" disabled={!isLastAdmin(user)}>
                                     <Menu.Item
@@ -457,7 +511,7 @@ export const MembersContent = ({
                                 )}
                                 {hasRoleItem && hasStateItem && <Menu.Divider />}
                                 {user.state === 'active' && (
-                                  <Tooltip label="Cannot modify the last admin" disabled={!isLastAdmin(user)}>
+                                  <Tooltip label={lastLabel(user)} disabled={!isLastAdmin(user)}>
                                     <Menu.Item
                                       disabled={isLastAdmin(user)}
                                       onClick={() => handleStateEvent(user.id, 'suspend')}
@@ -470,7 +524,7 @@ export const MembersContent = ({
                                   <Menu.Item onClick={() => handleStateEvent(user.id, 'activate')}>Activate</Menu.Item>
                                 )}
                                 {(hasRoleItem || hasStateItem) && <Menu.Divider />}
-                                <Tooltip label="Cannot modify the last admin" disabled={!isLastAdmin(user)}>
+                                <Tooltip label={lastLabel(user)} disabled={!isLastAdmin(user)}>
                                   <Menu.Item
                                     color="red"
                                     leftSection={<IconTrash size={14} />}
@@ -527,6 +581,7 @@ export const MembersContent = ({
           onClose={() => setInviteOpen(false)}
           basePath={basePath}
           projects={inviteProjects}
+          canInviteOwners={isOwner}
         />
       )}
     </Box>

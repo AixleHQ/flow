@@ -26,7 +26,7 @@ takes no worker.
 
 | | set by | what it means |
 |---|---|---|
-| **Workers** | an administrator, on **Settings → General** | how many sessions all of the company's projects may run at once |
+| **Workers** | an owner, on **Settings → General** | how many sessions all of the company's projects may run at once |
 | **Priority** | an administrator, on the company's **Workers** page | which project gets a shared worker first: High, Normal or Low |
 | **Guaranteed workers** | an administrator, on the company's **Workers** page | how many of those workers are kept for this one project |
 | **Max at once** | an administrator, on the company's **Workers** page | the most this project runs at once |
@@ -178,7 +178,7 @@ guaranteed. Outside the hosted product the same rule applies to reservations.
 ### When the guarantees no longer fit
 
 The company's workers can drop below what its projects are guaranteed: an
-administrator lowers the number, or the company falls back to the free trial's
+owner lowers the number, or the company falls back to the free trial's
 one worker. Flow then keeps **no** guarantee until they fit again. Every project
 shares the company's workers, by priority as above, each up to its own
 maximum. The company's settings and each project's settings say so.
@@ -190,7 +190,7 @@ reserved number only caps it until they fit.
 
 ## Who can change what
 
-- **The number of workers:** an administrator, on **Settings → General**. The
+- **The number of workers:** an owner, on **Settings → General**. The
   free trial runs one worker, and the number can be changed once a card is
   added.
 - **A project's priority, guaranteed workers and maximum:** an administrator,
@@ -254,10 +254,10 @@ page suggest adding workers:
 
 | Who reads it | Where it leads |
 |---|---|
-| An administrator paying by card | **Settings → General**, to the **Workers** field |
-| An administrator on the free trial | **Billing**, to add a card |
-| An administrator paying through AWS Marketplace | the listing, where the subscription is changed |
-| Anyone else | nowhere: it asks them to ask an administrator |
+| An owner paying by card | **Settings → General**, to the **Workers** field |
+| An owner on the free trial | **Billing**, to add a card |
+| An owner paying through AWS Marketplace | the listing, where the subscription is changed |
+| Anyone else, admins included | nowhere: it asks them to ask an owner |
 
 It never appears while a project waits at its own maximum, or while the free
 workers are guaranteed to other projects: raising the maximum or reviewing the
@@ -279,13 +279,13 @@ browser for 7 days.
 
 ## For operators
 
-A company's workers are its limit, held in the database. Its administrators set
+A company's workers are its limit, held in the database. Its owners set
 it on **Settings → General**, and a platform admin on the company's page in the
 admin. A company with no limit of its own is unbounded: each project still runs
 at most the default, a project's guarantee holds nothing back, and nothing is
 metered. Where we host, a paying company cannot be left without a
 limit; an internal organisation is left unbilled by ticking **Managed by
-Aixle**, which also takes the limit out of its own admins' hands.
+Aixle**, which also takes the limit out of its own owners' hands.
 
 There is no deployment-wide ceiling. `SESSION_CONCURRENCY_LIMIT` used to be one
 and nothing reads it any more: a single number for the whole installation could

@@ -5,7 +5,7 @@ require "test_helper"
 class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @company = create(:company)
-    @user = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    @user = create(:user, :owner, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     @project = create(:project, company: @company, owner: @user)
     sign_in_as(@user)
   end
@@ -297,6 +297,33 @@ class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
     self_hosted!
     get company_settings_path
     assert_inertia_props { |props| assert_not props[:capacity][:billed] }
+  end
+
+  # The worker count is what the company is billed for, so it is the owners' to set.
+  test "an admin who is not an owner may not change the worker count, and is told why" do
+    saas!
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+    admin = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(admin)
+
+    get company_settings_path
+    assert_inertia_props { |props| assert_not props[:capacity][:canManage] }
+
+    patch company_settings_path, params: { capacity: "8" }
+
+    assert_equal 4, limit_for(@company)&.max_sessions
+    assert_match(/Only an owner of #{@company.name} can change the number of workers/,
+                 Array(session["inertia_errors"][:capacity]).to_sentence)
+  end
+
+  test "an admin who is not an owner may not turn on joining by domain" do
+    admin = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(admin)
+
+    patch company_settings_path, params: { company: { display_name: "Renamed", auto_accept_users: "1" } }
+
+    assert_equal "Renamed", @company.reload.display_name
+    assert_not @company.auto_accept_users?
   end
 
   test "saving the worker count alone records who changed it, from and to" do

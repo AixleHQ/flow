@@ -160,7 +160,7 @@ describe('MembersContent', () => {
       await userEvent.click(await screen.findByRole('option', { name: 'Admin' }));
 
       expect(within(dialog).getByRole('combobox', { name: 'Projects' })).toBeDisabled();
-      expect(within(dialog).getByText(/admins see every project/i)).toBeInTheDocument();
+      expect(within(dialog).getByText(/admins and owners see every project/i)).toBeInTheDocument();
 
       await userEvent.click(within(dialog).getByRole('button', { name: /send invite/i }));
       expect(router.post).toHaveBeenCalledWith(
@@ -407,6 +407,80 @@ describe('MembersContent', () => {
     const otherRow = screen.getByText('Grace Hopper').closest('tr') as HTMLElement;
     expect(within(otherRow).queryByText('You')).not.toBeInTheDocument();
     expect(within(otherRow).getByRole('button')).toBeInTheDocument();
+  });
+
+  describe('owners', () => {
+    const asOwner = { permissions: buildSharedPermissions({ isOwner: true }) };
+    const asAdmin = { permissions: buildSharedPermissions({ isOwner: false }) };
+
+    it('are tagged Owner, and an admin who is not one gets no action on their row', () => {
+      renderAuthedPage(
+        <MembersContent
+          {...baseProps([
+            makeUser({ id: 2, name: 'Olive Owner', role: 'owner' }),
+            makeUser({ id: 3, name: 'Grace Hopper', role: 'admin' }),
+          ])}
+        />,
+        { props: asAdmin },
+      );
+
+      expect(within(screen.getByRole('row', { name: /Olive Owner/ })).getByText('Owner')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Actions for Olive Owner' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Actions for Grace Hopper' })).toBeInTheDocument();
+    });
+
+    it('offer Make Owner to an owner only, and ask before granting it', async () => {
+      const { unmount } = renderAuthedPage(
+        <MembersContent {...baseProps([makeUser({ id: 3, name: 'Grace Hopper', role: 'admin' })])} />,
+        { props: asAdmin },
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Actions for Grace Hopper' }));
+      expect(screen.queryByRole('menuitem', { name: 'Make Owner' })).not.toBeInTheDocument();
+      unmount();
+
+      renderAuthedPage(<MembersContent {...baseProps([makeUser({ id: 3, name: 'Grace Hopper', role: 'admin' })])} />, {
+        props: asOwner,
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Actions for Grace Hopper' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Make Owner' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Make Owner' }));
+
+      expect(router.patch).toHaveBeenCalledWith(
+        '/company/members/3',
+        { user: { role: 'owner' } },
+        expect.objectContaining({ preserveScroll: true }),
+      );
+    });
+
+    it('cannot make the last owner an admin', async () => {
+      renderAuthedPage(
+        <MembersContent
+          {...baseProps([
+            makeUser({ id: 2, name: 'Olive Owner', role: 'owner' }),
+            makeUser({ id: 3, name: 'Grace Hopper', role: 'admin' }),
+          ])}
+        />,
+        { props: asOwner },
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Actions for Olive Owner' }));
+
+      expect(await screen.findByRole('menuitem', { name: 'Make Admin' })).toBeDisabled();
+    });
+
+    it.each([
+      ['an owner', asOwner, true],
+      ['an admin', asAdmin, false],
+    ])('can be invited as owner by %s: %s', async (_who, props, offered) => {
+      renderAuthedPage(<MembersContent {...baseProps([])} />, { props });
+      await userEvent.click(screen.getByRole('button', { name: /invite member/i }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('combobox', { name: 'Role' }));
+      await screen.findByRole('option', { name: 'Admin' });
+
+      expect(screen.queryByRole('option', { name: 'Owner' }) !== null).toBe(offered);
+    });
   });
 
   describe("a partner agency's people", () => {

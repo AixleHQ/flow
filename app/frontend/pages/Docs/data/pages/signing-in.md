@@ -12,7 +12,7 @@ time without being thrown out of either.
 | **Password** | the person | Set, changed or reset by the person — see [Your password](#your-password) |
 | **Google** | the operator, once per installation | One OAuth client for everyone |
 | **Microsoft** | the operator, once per installation | Entra ID work/school accounts |
-| **Your own OpenID Connect** | a workspace admin | Okta, Entra, Ping, OneLogin, JumpCloud, Google Workspace — anything that speaks OIDC |
+| **Your own OpenID Connect** | a workspace owner | Okta, Entra, Ping, OneLogin, JumpCloud, Google Workspace — anything that speaks OIDC |
 | **Passkey** | the person | Lives on their device, works everywhere they belong |
 | **Authentication codes** | the person | Six-digit codes from an authenticator app. Confirms an identity, never starts a session |
 | **Email sign-in link** | the person | Single-use, short-lived |
@@ -62,7 +62,8 @@ on the far left moves you between them.
 
 ## How a workspace decides what it accepts
 
-**Settings → Access** lists every method this workspace takes. Turning
+**Settings → Access** lists every method this workspace takes. Its owners
+change them; admins see the list. Turning
 one off never deletes anyone's credential — a passkey belongs to the person, not
 to you — it only stops that method letting someone **into this workspace**.
 
@@ -70,14 +71,14 @@ Two guards make the screen safe to use:
 
 - **Nobody can be stranded.** A change that would leave any active member with no
   usable method is refused, and it names how many people it would have stripped.
-  The check covers every member, not just you, so one admin cannot quietly lock
+  The check covers every member, not just you, so one owner cannot quietly lock
   the rest out.
 - **You cannot lock yourself out either.** An edit that would leave your own
   session unable to re-enter is refused as well.
 
 ## Connecting your own identity provider
 
-Admins can point a workspace at their own OIDC provider. **Settings → Access →
+Owners can point a workspace at their own OIDC provider. **Settings → Access →
 Connect your own identity provider** wants four things:
 
 | Field | Where it comes from |
@@ -146,7 +147,7 @@ Proofs **accumulate**. Proving a second method never discards the first, which i
 what lets one session satisfy two workspaces with completely different rules at
 the same time instead of bouncing you between them.
 
-An administrator who turns a method off ends its proofs immediately: the next
+An owner who turns a method off ends its proofs immediately: the next
 request re-reads the live rules, so revocation does not wait for anything to
 expire.
 
@@ -170,13 +171,15 @@ follow links before you do.
 
 ## Directory sync (SCIM)
 
-A workspace can let an identity provider add and remove its members. **Settings
-→ Access → Directory sync** generates a token, shown once, and names the endpoint
-to point your directory at.
+A workspace can let an identity provider add and remove its members. An owner's
+**Settings → Access → Directory sync** generates a token, shown once, and names
+the endpoint to point your directory at.
 
 What it does and does not do:
 
-- Removing someone in your directory removes their access here.
+- Removing someone in your directory removes their access here, except the
+  workspace's last owner or last admin: that removal is refused, so the
+  directory can never leave the workspace with nobody to run it.
 - The token alone decides which workspace a request touches. There is no
   workspace in the URL, so a leaked link reveals nothing and grants nothing.
 - Provisioning someone does **not** create a credential. They get an account with

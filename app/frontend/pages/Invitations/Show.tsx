@@ -31,6 +31,7 @@ const ROLE_LABELS: Record<string, string> = {
   employee: 'Employee',
   admin: 'Admin',
   viewer: 'Viewer',
+  owner: 'Owner',
 };
 
 const signupSchema = z

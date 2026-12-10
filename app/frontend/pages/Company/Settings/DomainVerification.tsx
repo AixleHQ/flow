@@ -12,7 +12,7 @@ interface Props {
     verificationHost: string;
     verificationRecord: string;
   };
-  isAdmin: boolean;
+  isOwner: boolean;
 }
 
 /**
@@ -22,7 +22,7 @@ interface Props {
  * Letting every later arrival from it into the workspace is a claim on the
  * domain itself, and only its owner can publish a DNS record.
  */
-export function DomainVerification({ joining, isAdmin }: Props) {
+export function DomainVerification({ joining, isOwner }: Props) {
   const [checking, setChecking] = useState(false);
   if (!joining.emailDomain) return null;
 
@@ -58,7 +58,7 @@ export function DomainVerification({ joining, isAdmin }: Props) {
           </Text>
           <Code block>{joining.verificationRecord}</Code>
         </Box>
-        {isAdmin && (
+        {isOwner && (
           <Button size="xs" variant="default" loading={checking} onClick={check} style={{ alignSelf: 'flex-start' }}>
             Check now
           </Button>

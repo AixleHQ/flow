@@ -1,6 +1,6 @@
 # Configuring sign-in methods
 
-For whoever runs the installation. What a workspace admin does from the UI is in
+For whoever runs the installation. What a workspace owner does from the UI is in
 [Signing in & SSO](/docs/signing-in).
 
 ## Availability is derived, not declared
@@ -98,7 +98,7 @@ Google is treated differently because Google Workspace does assert
 ## Per-company OIDC needs nothing here
 
 A workspace's own connection carries its issuer and client credentials on its own
-row, encrypted. No environment variable, no restart, no deployment — an admin
+row, encrypted. No environment variable, no restart, no deployment — an owner
 adds it from the UI. The one thing the installation provides is the callback:
 
 ```

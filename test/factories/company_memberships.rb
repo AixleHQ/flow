@@ -13,6 +13,10 @@ FactoryBot.define do
       role { "admin" }
     end
 
+    trait :owner do
+      role { "owner" }
+    end
+
     trait :viewer do
       role { "viewer" }
     end

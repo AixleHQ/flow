@@ -136,7 +136,7 @@ class Webhooks::StripeController < ActionController::API
   # The final invoice of a subscription that has ended. The company stays
   # cancelled — there is no subscription for paying to restore — but the
   # billing tab offers the invoice, and a new subscription waits until it is
-  # paid. Stripe retries the card and sends this again each time; the admins
+  # paid. Stripe retries the card and sends this again each time; the owners
   # hear of it once.
   def final_invoice_unpaid(company, invoice)
     url = invoice.try(:hosted_invoice_url)
@@ -147,7 +147,7 @@ class Webhooks::StripeController < ActionController::API
     Rails.logger.info("[Webhooks::Stripe] company #{company.id}: final invoice #{invoice.id} unpaid")
     return unless first
 
-    company.billing_admins.find_each { |admin| BillingMailer.final_invoice_unpaid(company, admin).deliver_later }
+    company.owners.find_each { |owner| BillingMailer.final_invoice_unpaid(company, owner).deliver_later }
   end
 
   def paid(company, invoice)
