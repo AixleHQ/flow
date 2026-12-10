@@ -23,7 +23,9 @@ module Notifications
 
       params = kind.params(event).compact.deep_stringify_keys
       group_key = kind.group_key(event)
-      delivered = user_ids.filter_map { |user_id| deliver(kind, event, user_id, params, group_key) }
+      bumped = group_key ? bump(user_ids, event, params, group_key) : []
+      created = (user_ids - bumped.map(&:user_id)).filter_map { |user_id| deliver(kind, event, user_id, params, group_key) }
+      delivered = bumped + created
       Notifications.broadcast(delivered.map(&:user_id))
       delivered
     end
@@ -54,23 +56,25 @@ module Notifications
       muted | NotificationProjectMute.where(project_id: event.project.id, user_id: ids).pluck(:user_id)
     end
 
+    # Another job may open the group between `bump` and the insert: the unique index refuses
+    # the second open item, and this one is bumped into it instead.
     def deliver(kind, event, user_id, params, group_key)
-      attempts = 0
-      begin
-        attempts += 1
-        (group_key && bump(user_id, event, params, group_key)) || create(kind, event, user_id, params, group_key)
-      rescue ActiveRecord::RecordNotUnique
-        retry if attempts < 2
-        nil
-      end
+      create(kind, event, user_id, params, group_key)
+    rescue ActiveRecord::RecordNotUnique
+      group_key && bump([ user_id ], event, params, group_key).first
     end
 
-    def bump(user_id, event, params, group_key)
-      open = Notification.active.unread.find_by(user_id: user_id, group_key: group_key)
-      return nil unless open
+    def bump(user_ids, event, params, group_key)
+      open = Notification.active.unread.where(user_id: user_ids, group_key: group_key).to_a
+      return [] if open.empty?
 
-      open.update!(count: open.count + 1, last_occurred_at: Time.current, params: open.params.merge(params),
-                   subject: event.subject, actor: event.actor, resolved_at: nil)
+      now = Time.current
+      latest = Notification.new(subject: event.subject, actor: event.actor)
+      Notification.where(id: open.map(&:id)).update_all(
+        [ "count = count + 1, params = params || ?::jsonb, last_occurred_at = ?, updated_at = ?, " \
+          "subject_type = ?, subject_id = ?, actor_id = ?, resolved_at = NULL",
+          params.to_json, now, now, latest.subject_type, latest.subject_id, latest.actor_id ]
+      )
       open
     end
 

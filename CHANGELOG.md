@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+- **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".
+
 ## [1.28.0] - 2026-12-09
 
 ### Added

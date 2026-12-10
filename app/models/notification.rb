@@ -21,6 +21,14 @@ class Notification < ApplicationRecord
     Notifications::Registry.fetch(kind)
   end
 
+  attr_writer :quote
+
+  def quote
+    return @quote if defined?(@quote)
+
+    @quote = kind_definition.quote(self)
+  end
+
   def unread? = read_at.nil?
   def resolved? = resolved_at.present?
   def needs_action? = kind_definition.actionable? && !resolved?
