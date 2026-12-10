@@ -214,7 +214,7 @@ Codex/Cursor tokens are JWTs — `token_expires_at` decodes their `exp` (`BaseAd
 selects them; their `refresh!` persists under `BaseAdapter#persist_refreshed!` (lock + rotation guard).
 
 ### `/design-login` (design auth)
-The **"Connect Design"** button on the Claude profile card (shown when the credential has a base
+The **Claude Design** add-on in the Claude Code runtime's details panel on the profile (its **Connect** or **Reconnect** button, shown when the credential has a base
 login — `claudeAiOauth`, `platformOauth` or `primaryApiKey`; Bedrock users can't design-login) opens the auth modal in `authKind: "design"`
 mode. Backend (`AgentAuthStrategy`, keyed on `session.metadata["auth_kind"] == "design"`):
 1. `before_exec` **injects the user's existing base credential** (minus `designOauth`) so the CLI starts

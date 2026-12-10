@@ -80,6 +80,7 @@ class Web::ProfileControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :redirect
     assert_equal %w[cursor_cli claude_code kiro_cli], membership.reload.runtime_order
+    assert_nil flash[:notice], "the card says the order was saved; a toast on every drop is noise"
   end
 
   test "update refuses an order that names an unknown runtime" do
@@ -130,6 +131,14 @@ class Web::ProfileControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_response :redirect
+  end
+
+  test "destroy_credential names the runtime as its card does" do
+    credential = create(:agent_credential, user: @user, company: @company, agent_type: "codex")
+
+    delete destroy_credential_profile_path, params: { agent_credential_id: credential.id }
+
+    assert_equal "OpenAI Codex disconnected", flash[:notice]
   end
 
   # The page only renders the CURRENT company's credentials, and these two actions take

@@ -69,8 +69,9 @@ quota is used up, is passed over for the next, and the card says which agent sta
 your next step and why another is passed over. When a step stops in the middle
 because its agent's quota ran out or its login failed, it runs again on the next
 agent in your order that can run, on that agent's default model, without using up
-one of its retries; the run does not go back to an agent it stopped on. Move an agent
-with its arrows. An agent you connect for the first time joins the end; one you
+one of its retries; the run does not go back to an agent it stopped on. Drag an agent
+to move it (on a phone, press and hold it first), or focus its handle and use the
+keyboard. An agent you connect for the first time joins the end; one you
 disconnect and connect again keeps its place. Steps that pin a runtime, and runs you
 start with a runtime picked, are not affected: they run on that runtime only.
 

@@ -30,8 +30,15 @@ next one used when the first cannot start.
    company, so the order lives on `company_memberships`, beside the credentials it
    orders. A project-level list was considered and rejected.
 2. **The Agent Runtimes card is the order.** On Profile → Account, connected agents come
-   first, numbered, with up and down arrows; agents not connected follow under their own
+   first, numbered, each with a drag handle; agents not connected follow under their own
    heading. The Default Runtime select is gone; the side card keeps Default Models.
+   Redesigned 2026-12-09 (#445): the card states the rule in one line above the list
+   ("Flow tries runtimes top to bottom"), every card has one layout with a status chip
+   (Connected, Expiring soon, Sign-in required, Limit reached) and the vendor's raw error
+   behind the ⓘ details, and the up and down arrows gave way to dragging: a card is picked
+   up from anywhere but its buttons (on a touch screen after a press and hold, so a swipe
+   still scrolls), and its handle also moves it with the keyboard (space to pick up, arrow
+   keys, space to drop).
 3. **No switch to keep a connected runtime out of the order.** Every connected runtime
    takes part; moving it last, or disconnecting it, is how a member keeps it out of the
    way.

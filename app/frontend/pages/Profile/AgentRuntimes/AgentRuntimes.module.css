@@ -1,0 +1,539 @@
+.root {
+  container-type: inline-size;
+  container-name: runtimes;
+}
+
+.howto {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-default);
+}
+
+.howtoIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--app-text-secondary);
+}
+
+.howtoBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.howtoText {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--app-text-primary);
+}
+
+.howtoMore {
+  margin: 8px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--app-text-secondary);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 22px 0 12px;
+}
+
+.sectionTitle {
+  font-family: var(--app-font-mono-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-text-secondary);
+}
+
+.sectionCount {
+  font-size: 11px;
+  color: var(--app-text-tertiary);
+}
+
+.saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--app-text-secondary);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-default);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--app-text-primary);
+}
+
+.noticeIcon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--app-danger-fg);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  --grip-width: 16px;
+
+  grid-template-columns: var(--grip-width) 22px 32px minmax(0, 1fr) auto auto 28px 28px;
+  grid-template-areas: 'grip rank logo main chip act dc info';
+  column-gap: 10px;
+  align-items: center;
+  min-height: 64px;
+  padding: 12px 8px 12px 10px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-default);
+  transition: border-color 0.15s;
+}
+
+.row:hover {
+  border-color: var(--app-border-strong);
+}
+
+.rowSolo,
+.rowIdle {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto 28px 28px;
+  grid-template-areas: 'logo main chip act dc info';
+  padding-left: 14px;
+}
+
+/* A long press picks the card up, so it must not select text or open the iOS callout first. */
+.rowSortable {
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.rowSkipped {
+  border-color: var(--app-danger-border);
+}
+
+.rowSkipped:hover {
+  border-color: var(--app-danger-fg);
+}
+
+.rowLifted {
+  z-index: 5;
+  border-color: var(--app-primary);
+  background: var(--app-bg-elevated);
+  cursor: grabbing;
+}
+
+.grip {
+  grid-area: grip;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--grip-width);
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--app-text-tertiary);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:hover {
+  color: var(--app-text-primary);
+}
+
+.rank {
+  grid-area: rank;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--app-border-strong);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--app-text-secondary);
+}
+
+.rankFirst {
+  border-color: var(--app-accent-muted);
+  background: var(--app-action-selected);
+  color: var(--app-primary);
+}
+
+.rankSkipped {
+  border-color: var(--app-danger-border);
+  color: var(--app-danger-fg);
+}
+
+.logo {
+  grid-area: logo;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 7px;
+  background: var(--app-bg-elevated);
+}
+
+.info {
+  grid-area: main;
+  min-width: 0;
+}
+
+.name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--app-text-primary);
+}
+
+.meta {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--app-text-tertiary);
+}
+
+.metaSkipped {
+  color: var(--app-danger-fg);
+}
+
+.firstTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--app-primary);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.trail {
+  display: contents;
+}
+
+.chip {
+  grid-area: chip;
+}
+
+.action {
+  grid-area: act;
+  justify-self: end;
+}
+
+.disconnect {
+  grid-area: dc;
+}
+
+.detailsButton {
+  grid-area: info;
+}
+
+.disconnect:hover {
+  color: var(--app-danger-fg);
+  background: var(--app-danger-bg);
+}
+
+.empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px dashed var(--app-border-strong);
+  border-radius: 8px;
+}
+
+.emptyIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 8px;
+  background: var(--app-bg-elevated);
+  color: var(--app-text-secondary);
+}
+
+.emptyTitle {
+  font-family: var(--app-font-heading);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.emptyBody {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--app-text-secondary);
+}
+
+.singleHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--app-text-tertiary);
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.detailsText {
+  line-height: 1.45;
+  color: var(--app-text-secondary);
+}
+
+.detailsError {
+  line-height: 1.45;
+  color: var(--app-danger-fg);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 5px 10px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--app-text-tertiary);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--app-text-primary);
+}
+
+.techLabel {
+  padding-top: 10px;
+  border-top: 1px solid var(--app-border-default);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-text-tertiary);
+}
+
+.techError {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 5px;
+  background: var(--app-bg-default);
+  font-family: var(--app-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--app-text-secondary);
+}
+
+.addon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.addonName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--app-text-primary);
+}
+
+/* Below this width the card cannot hold name, status and action on one line. The text block and the
+   status-and-action block dissolve into the grid, so the status can sit under the name and the
+   action on a line of its own, without rendering either twice. Row gaps are margins, because an
+   empty row (no billing, no action) must take no space. The tall controls span the first two rows
+   so that their height does not open a gap between the name and its status. */
+@container runtimes (max-width: 600px) {
+  .row {
+    --icon-size: 28px;
+
+    grid-template-columns: var(--grip-width) 22px 32px minmax(0, 1fr) var(--icon-size) var(--icon-size);
+    grid-template-areas:
+      'grip rank logo name dc info'
+      'grip . logo chip dc info'
+      '. . . meta meta meta'
+      '. . . billing billing billing'
+      '. . . act act act';
+    row-gap: 0;
+    column-gap: 8px;
+    align-items: start;
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+
+  .rank + .logo {
+    margin-left: -4px;
+  }
+
+  .rowSolo {
+    grid-template-columns: 32px minmax(0, 1fr) var(--icon-size) var(--icon-size);
+    grid-template-areas:
+      'logo name dc info'
+      'logo chip dc info'
+      '. meta meta meta'
+      '. billing billing billing'
+      '. act act act';
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .rowIdle {
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-areas:
+      'logo name'
+      'logo meta'
+      '. billing'
+      '. act';
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .rank {
+    margin-top: 5px;
+  }
+
+  /* A finger-sized handle is taller than the logo, so its icon is placed on the logo's centre line
+     rather than its own; the rest of the target hangs below. */
+  @media (pointer: coarse) {
+    .grip {
+      align-items: flex-start;
+      padding-top: 5px;
+    }
+  }
+
+  .firstTag {
+    display: flex;
+    margin-bottom: 2px;
+  }
+
+  .firstSeparator {
+    display: none;
+  }
+
+  .info,
+  .trail {
+    display: contents;
+  }
+
+  .name {
+    grid-area: name;
+  }
+
+  .chip {
+    grid-column-end: -1;
+    justify-self: start;
+    max-width: 100%;
+    margin-top: 4px;
+  }
+
+  .meta {
+    grid-area: meta;
+    margin-top: 3px;
+  }
+
+  .billing {
+    grid-area: billing;
+  }
+
+  .action {
+    margin-top: 10px;
+  }
+
+  /* The touch-screen rule in global.css makes small buttons and icons 44px tall and wide. Here that
+     makes the action button bulky, and the icons spill out of their columns to the card's edge and
+     down over the status that runs under them. */
+  @media (pointer: coarse) {
+    .row {
+      --icon-size: 32px;
+    }
+
+    .row .action {
+      --button-height: 28px;
+      --button-padding-x: 10px;
+
+      min-height: 0;
+    }
+
+    .row .disconnect,
+    .row .detailsButton {
+      position: relative;
+      width: var(--icon-size);
+      min-width: var(--icon-size);
+      height: var(--icon-size);
+      min-height: var(--icon-size);
+    }
+
+    .row .disconnect svg,
+    .row .detailsButton svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    /* The finger target grows past the 32px box without moving the layout: 44px tall, and 40px wide
+       so that the two neighbours' targets meet in the 8px gap between them rather than overlap. */
+    .row .disconnect::after,
+    .row .detailsButton::after {
+      position: absolute;
+      inset: -6px -4px;
+      content: '';
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .row {
+    --grip-width: 26px;
+  }
+
+  .grip {
+    justify-content: flex-end;
+    height: 44px;
+  }
+
+  .rank {
+    margin-left: -6px;
+  }
+
+  .grip svg {
+    width: 22px;
+    height: 22px;
+  }
+}
