@@ -22,13 +22,7 @@ module MCP
     # The gem negotiates before listing, so every stub answers both methods.
     def stub_mcp(tools:, status: 200)
       stub_request(:post, MCP_URL).to_return do |request|
-        method = JSON.parse(request.body)["method"]
-        body =
-          case method
-          when "tools/list" then { jsonrpc: "2.0", id: 1, result: { tools: tools } }
-          else { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-06-18", capabilities: { tools: {} },
-                                                  serverInfo: { name: "example", version: "1.0.0" } } }
-          end
+        body = mcp_answer(JSON.parse(request.body), tools)
         { status: status, body: body.to_json, headers: { "Content-Type" => "application/json" } }
       end
     end
@@ -38,16 +32,21 @@ module MCP
     # the same contract is exercised over both encodings.
     def stub_mcp_sse(tools:)
       stub_request(:post, MCP_URL).to_return do |request|
-        method = JSON.parse(request.body)["method"]
-        body =
-          case method
-          when "tools/list" then { jsonrpc: "2.0", id: 1, result: { tools: tools } }
-          else { jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-06-18", capabilities: { tools: {} },
-                                                  serverInfo: { name: "example", version: "1.0.0" } } }
-          end
+        body = mcp_answer(JSON.parse(request.body), tools)
         { status: 200, body: "event: message\ndata: #{body.to_json}\n\n",
           headers: { "Content-Type" => "text/event-stream" } }
       end
+    end
+
+    # mcp 1.13 drops an SSE message whose id is not the request's, as a real
+    # server never sends one, so the stub answers with the id it was asked under.
+    def mcp_answer(request, tools)
+      result =
+        case request["method"]
+        when "tools/list" then { tools: tools }
+        else { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "example", version: "1.0.0" } }
+        end
+      { jsonrpc: "2.0", id: request["id"], result: result }
     end
 
     def tool(name: "search", description: "Search things", schema: { "type" => "object" })
