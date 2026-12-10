@@ -59,6 +59,7 @@ Measured in containers; the per-provider results are in [auth-variants.md](./aut
 | Reasoning effort | Not offered in Phase 1; each model runs at its default variant |
 | Usage | Streamed from the step spans over OTLP; at cleanup, what opencode's per-session totals in SQLite hold beyond them, copied out by the same sidecar |
 | Free models | Off in every session |
+| Suspend and restore | The newest conversation's `opencode session export` is saved, never the database; the restored session imports it and continues it with `--session` |
 
 ## 3. Scope and phases
 
@@ -110,13 +111,17 @@ finish in a container.
   per release (the registry test already demands a pair for the pin);
 - `/etc/aixle-cli-version` from `opencode --version` (which prints `opencode v2.4.6`);
 - `OPENCODE_DISABLE_AUTOUPDATE=1` and `OPENCODE_DISABLE_FREE_MODELS=1` in the image environment;
-- four scripts in `/opt/aixle/`: `opencode-login` (§4.2), `opencode-session` (§4.5),
-  `opencode-import`, which hands opencode the credential file (§4.4), and `opencode-sync`, the
-  sidecar that copies the credential and the usage totals out of SQLite (§4.4, §4.9);
+- scripts in `/opt/aixle/`: `opencode-login` (§4.2), `opencode-session` (§4.5),
+  `opencode-import`, which hands opencode the credential file (§4.4), `opencode-sync`, the
+  sidecar that copies the credential and the usage totals out of SQLite (§4.4, §4.9),
+  `opencode-conversation`, which saves and loads a suspended conversation (§4.12), and
+  `opencode-env`, the proxy variables the exec'd ones source (§4.4);
 - an integration-boundary check at build time: import a fake key and a fake OAuth credential,
   compare what the sidecar reads from SQLite with `opencode auth export`, and require the
   `session_v2` columns the usage copy reads. A release that renames either table or its columns
-  fails the build instead of every session's write-back or usage.
+  fails the build instead of every session's write-back or usage. The same check imports a fake
+  conversation and requires its id, its exported totals and its `session_v2` totals to come back
+  as §4.12 reads them.
 
 ### 4.2 Sign-in
 
@@ -170,7 +175,8 @@ request uses it.
 
 The import starts opencode, and opencode renews every due credential when it starts. A command
 exec'd into the container does not inherit the proxy variables the entrypoint exports, so the
-script sets them itself when the proxy's CA is in the home: without them, the import exec'd to
+script sets them itself when the proxy's CA is in the home (`/opt/aixle/opencode-env`, which the
+conversation save in §4.12 sources too): without them, the import exec'd to
 replace a due token would renew that token at the vendor with a refresh token Flow has already
 rotated, past the broker, and for the single-use OpenCode Console and Snowflake tokens that
 revokes the sign-in. The import's own output is dropped, because a schema error quotes the file.
@@ -362,18 +368,41 @@ detector yet: those sessions end on the no-output check.
 - Whether a provider's terms allow its subscription to be used through opencode on a hosted
   service is for legal to assess.
 
+### 4.12 Suspend and restore
+
+opencode keeps its conversations in the SQLite database that also holds the credentials, so a
+suspend never saves the database. It saves an export of the conversation instead:
+
+- **Save.** `conversation_id_command` runs `/opt/aixle/opencode-conversation save` as the
+  `opencode` user. It takes the newest conversation in `/workspace` (`opencode session list`),
+  writes its `opencode session export` to `~/.aixle/opencode-conversation/<id>.json` and prints
+  the id. `conversation_paths` is that directory, which `Sessions::Checkpoint` archives next.
+  The save works while the TUI runs (measured on 2.4.6). The export holds the transcript and the
+  totals, no credential.
+- **Load.** `Sessions::Restore` puts the directory back. The launch script runs
+  `opencode-conversation load` before opencode starts: `opencode session import` keeps the id,
+  and the file is deleted. The launch command ends with `--session <id>`, which continues that
+  conversation; measured on 2.4.6, the restored TUI shows the earlier turns and the next turn
+  adds to them.
+- **Usage.** An imported conversation brings the totals of the sessions before it into
+  `session_v2`, and opencode adds the new calls to them. The load writes the exported totals to
+  `~/.aixle/opencode-usage-baseline.json`, which cleanup collects with the usage file, and
+  `collect_usage` subtracts them before comparing with the streamed calls (§4.9), so a
+  conversation's earlier calls are recorded once, by the session that made them.
+
+Only the newest conversation is carried, as for the other runtimes. A subagent's sessions are
+not in the export.
+
 ## 5. Measured while building, and what is left
 
 Measured: the TUI's idle and running screens (§4.10), `instructions` and both skills
 directories (§4.6), the OTLP content, its routing by `OTEL_RESOURCE_ATTRIBUTES` and its path
-through the proxy (§4.9), and that `opencode models` lists no variants (§4.8).
+through the proxy (§4.9), that `opencode models` lists no variants (§4.8), and a conversation
+saved, loaded into a fresh container and continued (§4.12).
 
 Left open:
 
-1. Suspend and restore. The adapter declares no conversation paths, so a restored opencode
-   session starts fresh; resuming would mean carrying the SQLite database, which also holds the
-   credential.
-2. A login and a session end to end on a local stack, with the broker answering a live renewal.
+1. A login and a session end to end on a local stack, with the broker answering a live renewal.
 
 ## 6. Alternatives considered
 

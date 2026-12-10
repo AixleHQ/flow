@@ -45,18 +45,24 @@ RUN su opencode -c "opencode --version" | sed 's/^opencode v//' > /etc/aixle-cli
 # Copies the credential row and the usage totals out of opencode's SQLite database
 # (Agents::OpencodeAdapter#writeback_file_paths, #collect_usage).
 COPY opencode/aixle-opencode-sync.py /opt/aixle/opencode-sync
-# The login terminal's command, the session launcher and the credential import both use
-# (Agents::OpencodeAdapter).
+# The login terminal's command, the session launcher, the credential import both use, and the
+# conversation save and load behind suspend and restore (Agents::OpencodeAdapter).
 COPY opencode/aixle-opencode-login.sh /opt/aixle/opencode-login
 COPY opencode/aixle-opencode-session.sh /opt/aixle/opencode-session
+COPY opencode/aixle-opencode-env.sh /opt/aixle/opencode-env
 COPY opencode/aixle-opencode-import.sh /opt/aixle/opencode-import
-RUN chmod 0755 /opt/aixle/opencode-sync /opt/aixle/opencode-login /opt/aixle/opencode-session /opt/aixle/opencode-import
+COPY opencode/aixle-opencode-conversation.sh /opt/aixle/opencode-conversation
+RUN chmod 0755 /opt/aixle/opencode-sync /opt/aixle/opencode-login /opt/aixle/opencode-session \
+      /opt/aixle/opencode-import /opt/aixle/opencode-conversation \
+    && chmod 0644 /opt/aixle/opencode-env
 
 # Integration boundary: the sync script reads opencode's internal `credential` and
 # `session_v2` tables, and Flow stores what `opencode auth export` prints. Import a fake key
 # and a fake OAuth credential, require the script to read back exactly what the export
 # prints, and require the usage columns it reads, so a release that changes either table
-# fails the BUILD rather than every session's write-back or usage.
+# fails the BUILD rather than every session's write-back or usage. Then import a fake
+# conversation as /opt/aixle/opencode-conversation does on restore: it must keep its id, its
+# export must carry the totals the usage baseline reads, and session_v2 must hold them.
 # Runs offline: import and export touch only the local database.
 RUN set -eux; \
     su opencode -c 'set -eux; \
@@ -67,6 +73,11 @@ RUN set -eux; \
         /opt/aixle/opencode-sync --once > synced.json; \
         python3 -c "import json,sys; key=lambda e: e[\"id\"]; a=sorted(json.load(open(\"exported.json\")), key=key); b=sorted(json.load(open(\"synced.json\")), key=key); assert len(a) == 2 and a == b, (a, b)"; \
         python3 -c "import sqlite3; db = sqlite3.connect(\"/home/opencode/.local/share/opencode/opencode.db\"); cols = {r[1] for r in db.execute(\"pragma table_info(session_v2)\")}; need = {\"id\", \"parent_id\", \"model\", \"cost\", \"tokens_input\", \"tokens_output\", \"tokens_reasoning\", \"tokens_cache_read\", \"tokens_cache_write\", \"time_created\", \"time_updated\"}; assert need <= cols, need - cols"; \
+        printf "%s" "{\"info\":{\"id\":\"ses_probe\",\"projectID\":\"probe\",\"model\":{\"id\":\"m\",\"providerID\":\"anthropic\",\"variant\":\"default\"},\"cost\":0.5,\"tokens\":{\"input\":7,\"output\":3,\"reasoning\":1,\"cache\":{\"read\":2,\"write\":1}},\"outcome\":\"succeeded\",\"time\":{\"created\":1,\"updated\":2},\"title\":\"probe\",\"location\":{\"directory\":\"/tmp/probe\"}},\"messages\":[]}" > session.json; \
+        opencode session import --standalone --directory /tmp/probe session.json </dev/null >/dev/null; \
+        test "$(opencode session list --standalone --format json -n 1 </dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[0][\"id\"])")" = ses_probe; \
+        opencode session export --standalone ses_probe </dev/null | python3 -c "import json,sys; i = json.load(sys.stdin)[\"info\"]; assert (i[\"tokens\"][\"input\"], i[\"tokens\"][\"cache\"][\"read\"], i[\"cost\"]) == (7, 2, 0.5), i"; \
+        python3 -c "import sqlite3; rows = list(sqlite3.connect(\"/home/opencode/.local/share/opencode/opencode.db\").execute(\"select id, tokens_input, tokens_cache_read, cost from session_v2\")); assert rows == [(\"ses_probe\", 7, 2, 0.5)], rows"; \
         cd / && rm -rf /tmp/probe /home/opencode/.local/share/opencode /home/opencode/.local/state/opencode /home/opencode/.cache/opencode /home/opencode/.config/opencode'
 
 # =============================================================================

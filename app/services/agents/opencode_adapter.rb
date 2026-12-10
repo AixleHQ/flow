@@ -18,6 +18,9 @@ module Agents
   #   ~/.aixle/opencode-import.json — the credential handed to a session, imported then deleted
   #   ~/.aixle/opencode-credential.json, opencode-usage.json — what /opt/aixle/opencode-sync
   #     copies out of the database for the write-back and for usage
+  #   ~/.aixle/opencode-conversation/<id>.json — a suspended conversation's export, which
+  #     /opt/aixle/opencode-conversation saves and loads
+  #   ~/.aixle/opencode-usage-baseline.json — the totals a loaded conversation came with
   #
   # The stored credential is one entry of `opencode auth export`:
   #   { "id", "integrationID", "label", "active", "value" }
@@ -32,6 +35,8 @@ module Agents
     IMPORT_PATH = "#{AIXLE_DIR}/opencode-import.json".freeze
     WRITEBACK_PATH = "#{AIXLE_DIR}/opencode-credential.json".freeze
     USAGE_PATH = "#{AIXLE_DIR}/opencode-usage.json".freeze
+    BASELINE_PATH = "#{AIXLE_DIR}/opencode-usage-baseline.json".freeze
+    CONVERSATION_COMMAND = "/opt/aixle/opencode-conversation"
     LOGIN_COMMAND = "/opt/aixle/opencode-login"
     SESSION_LAUNCHER = "/opt/aixle/opencode-session"
     IMPORT_COMMAND = "/opt/aixle/opencode-import"
@@ -223,6 +228,12 @@ module Agents
       :merge_json
     end
 
+    # The database holds the credentials next to the conversations, so a suspend saves the
+    # conversation's `opencode session export`, written by the command that prints its id.
+    def conversation_paths = [ ".aixle/opencode-conversation" ]
+    def conversation_id_command = "su opencode -c '#{CONVERSATION_COMMAND} save'"
+    def resume_arguments(id) = "--session #{id}"
+
     # A credential's provider decides which environment variables opencode reads; a stored
     # credential outranks them all (measured on 2.4.6), so none is cleared here.
     #
@@ -398,7 +409,7 @@ module Agents
     def telemetry_flush_process = "^((/usr/local/bin/)?opencode|python3 /opt/aixle/opencode-sync)( |$)"
 
     def session_log_paths
-      super + [ USAGE_PATH ]
+      super + [ USAGE_PATH, BASELINE_PATH ]
     end
 
     # One event per model call, streamed: each `SessionStep.attempt` span carries the call's
@@ -417,17 +428,21 @@ module Agents
     # title opencode generates) and the calls whose spans never left the container, so
     # cleanup records, per opencode session, what the totals hold beyond the streamed
     # events. The session is marked first, so a span that arrives from then on is dropped
-    # instead of counted twice.
+    # instead of counted twice. A restored session's conversation came with the totals of the
+    # sessions before it, which they recorded; those are not counted again.
     def collect_usage(terminal_session, artifacts = {})
       return if terminal_session.metadata.to_h[RECONCILED_KEY].present?
 
-      content = artifacts.find { |name, _| File.basename(name.to_s) == File.basename(USAGE_PATH) }&.last
-      totals = Array(parse_json_array(content)).filter_map { |row| usage_event(row)&.merge("conversationId" => row["id"]) }
+      totals = usage_totals(artifacts, USAGE_PATH)
       return if totals.empty?
 
       terminal_session.merge_jsonb!(:metadata, RECONCILED_KEY => Time.current.utc.iso8601)
       streamed = streamed_usage(terminal_session.reload)
-      events = totals.filter_map { |total| unstreamed_usage(total, streamed[total["conversationId"]]) }
+      baseline = usage_totals(artifacts, BASELINE_PATH).group_by { |total| total["conversationId"] }
+      events = totals.filter_map do |total|
+        id = total["conversationId"]
+        unstreamed_usage(total, recorded_usage([ streamed[id], *Array(baseline[id]).map { |row| row["tokenUsage"] } ]))
+      end
       return if events.empty?
 
       UsageStatistics::Accumulator.record(terminal_session: terminal_session, events: events, source: USAGE_SOURCE)
@@ -611,6 +626,18 @@ module Agents
     end
 
     # What the streamed events recorded, per opencode session.
+    def usage_totals(artifacts, path)
+      content = artifacts.find { |name, _| File.basename(name.to_s) == File.basename(path) }&.last
+      Array(parse_json_array(content)).filter_map { |row| usage_event(row)&.merge("conversationId" => row["id"]) }
+    end
+
+    def recorded_usage(usages)
+      usages = usages.compact
+      return nil if usages.empty?
+
+      USAGE_FIELDS.index_with { |field| usages.sum { |usage| usage[field].to_f } }
+    end
+
     def streamed_usage(terminal_session)
       events = Array(terminal_session.usage_statistic&.events_data).select { |event| event["source"] == OTEL_SOURCE }
       events.group_by { |event| event["conversationId"] }.transform_values do |group|

@@ -18,9 +18,9 @@ governance, community health — carry none.
   sign in to in its own login screen: an API key, or a ChatGPT, xAI, GitLab (gitlab.com or a
   self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in.
   Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
-  records each model call's tokens and cost as opencode reports them, while the session runs.
-  Operators can override the image with `AGENT_IMAGE_OPENCODE` and
-  `RUNNER_AGENT_IMAGE_OPENCODE`.
+  records each model call's tokens and cost as opencode reports them, while the session runs. A
+  suspended opencode session continues its conversation when restored. Operators can override
+  the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
 ### Fixed
 - **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".
