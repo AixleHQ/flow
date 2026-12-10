@@ -7,11 +7,6 @@ const REFOCUS_GRACE_MS = 300;
 
 const isHoverPointer = (event: PointerEvent) => event.pointerType === 'mouse' || event.pointerType === 'pen';
 
-/**
- * A details panel that follows a mouse: it opens on hover and closes shortly after the pointer
- * leaves, so the pointer can cross the gap into the panel. A touch screen has no hover, so a tap
- * opens it and pins it until the next tap. Focus from the keyboard opens it too, and Enter pins it.
- */
 export function useHoverPopover() {
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);

@@ -652,7 +652,6 @@ describe('Profile/Show', () => {
   });
 
   it('offers Connect, and no sign-in button, for a runtime that has no credential', () => {
-    // Only claude_code is connected; every other runtime shows Connect.
     const credential = buildCredential({ id: 300, agentType: 'claude_code' });
     const profile = buildProfile({ configuredAgents: ['claude_code'], agentCredentials: [credential] });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });

@@ -25,7 +25,6 @@ const KEYBOARD_INSTRUCTIONS =
 
 interface AgentRuntimesListProps {
   agents: RuntimeAgent[];
-  // The connected logins, in the order steps try them.
   credentials: AgentCredential[];
   firstType: string | null | undefined;
   saved: boolean;

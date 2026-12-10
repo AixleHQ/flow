@@ -39,8 +39,6 @@ interface AgentRuntimeRowProps {
   position: number;
   total: number;
   isFirst: boolean;
-  // Only the first runtime that needs a sign-in gets the solid button, so a list of several
-  // broken ones does not shout equally.
   primaryAction: boolean;
   reorderLocked: boolean;
   disconnecting: boolean;

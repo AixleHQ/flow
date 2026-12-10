@@ -1086,9 +1086,8 @@ function AgentRuntimesSection({ profile }: { profile: CurrentUser }) {
     });
   };
 
-  // The billing target is a sentence about whether Claude Code can run, so it sits in the card
-  // body beside the status rather than among the buttons. There is no "Connect AWS" entry point:
-  // the user declares that intent by picking Amazon Bedrock inside Claude Code's own login wizard.
+  // There is no "Connect AWS" entry point: the user declares that intent by picking Amazon
+  // Bedrock inside Claude Code's own login wizard.
   const billing = (type: AgentType) =>
     type === 'claude_code' && hasAwsConnection ? (
       <Group gap={6} mt={6} wrap="wrap">
