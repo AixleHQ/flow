@@ -5,6 +5,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     render inertia: "Projects/Settings/SettingsPage", props: {
       project: settings_project_props,
       concurrency: concurrency_props,
+      task_budget_defaults: -> { current_project.task_budget_defaults.map { |row| TaskBudgetDefaultResource.new(row).to_h } },
       ownership: ownership_props
     }
   end
@@ -18,6 +19,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     ActiveRecord::Base.transaction do
       errors.merge!(current_project.errors.to_hash) unless current_project.update(project_params)
       errors.merge!(apply_concurrency_limit) if params.key?(:concurrency)
+      errors.merge!(apply_task_budgets) if params.key?(:task_budget_default)
       raise ActiveRecord::Rollback if errors.any?
     end
 
@@ -36,7 +38,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   def project_params
     permitted = %i[name description preferred_artifacts_language state interactive_pages_enabled]
     permitted << :queue_order if Deployment.saas?
-    params.require(:project).permit(*permitted)
+    params.fetch(:project, {}).permit(*permitted)
   end
 
   def settings_policy
@@ -62,6 +64,16 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     requested = params[:concurrency].to_s.strip.presence
     errors = ProjectWorkerSettings.new(current_project).save_limits(guaranteed: requested, max: requested)
     errors.empty? ? {} : { concurrency: errors.values.join(", ") }
+  end
+
+  # The project's default total budget of a task (docs/design/task-budgets.md §5): the
+  # whole-task default row's `<measure>_budget` fields.
+  def apply_task_budgets
+    limits = params.expect(task_budget_default: TaskBudgets::Limits::BUDGET_FIELDS).to_h.symbolize_keys
+    TaskBudgets::Defaults.replace!(project: current_project, workflow: nil, limits: limits)
+    {}
+  rescue TaskBudgets::Invalid => e
+    { task_budgets: e.message }
   end
 
   def limit_refusal

@@ -131,6 +131,58 @@ module Api
             assert_equal [ @col2.id, @col1.id ], ordered.map(&:id)
             assert_equal [ 1, 2 ], ordered.map(&:position)
           end
+
+          # == task budgets ==
+
+          def bind(column, workflow)
+            ColumnWorkflowBinding.create!(board_column: column, workflow: workflow, trigger_mode: :manual, cooldown_seconds: 0)
+          end
+
+          test "update saves the column's budget as the default of its workflow" do
+            workflow = create(:workflow, scope: @project)
+            bind(@col1, workflow)
+
+            patch :update, as: :json, params: { project_id: @project.id, id: @col1.id,
+                                                board_column: { budget: { time_budget: 1800, cost_budget: nil, runs_budget: 3 } } }
+
+            assert_response :success
+            default = @project.task_budget_defaults.find_by!(workflow_id: workflow.id)
+            assert_equal [ 1800, nil, 3 ], [ default.time_budget, default.cost_budget, default.runs_budget ]
+          end
+
+          test "a budget value the model refuses is refused and keeps the default" do
+            workflow = create(:workflow, scope: @project)
+            bind(@col1, workflow)
+            create(:task_budget_default, project: @project, workflow: workflow, time_budget: 600)
+
+            [ "soon", 1.5, -5 ].each do |value|
+              patch :update, as: :json, params: { project_id: @project.id, id: @col1.id, board_column: { budget: { time_budget: value } } }
+
+              assert_response :unprocessable_entity
+              assert_equal 600, @project.task_budget_defaults.find_by!(workflow_id: workflow.id).time_budget
+            end
+          end
+
+          test "a key outside the budget fields and a nested value are dropped" do
+            workflow = create(:workflow, scope: @project)
+            bind(@col1, workflow)
+            create(:task_budget_default, project: @project, workflow: workflow, time_budget: 600)
+
+            patch :update, as: :json, params: { project_id: @project.id, id: @col1.id,
+                                                board_column: { budget: { runs_budget: 4, time_spend: 9, cost_budget: { a: 1 } } } }
+
+            assert_response :success
+            default = @project.task_budget_defaults.find_by!(workflow_id: workflow.id)
+            assert_equal [ 600, 4, nil ], [ default.time_budget, default.runs_budget, default.cost_budget ]
+          end
+
+          test "a column without a workflow has no budget and refuses one" do
+            patch :update, as: :json, params: { project_id: @project.id, id: @col1.id,
+                                                board_column: { budget: { time_budget: 60 } } }
+
+            assert_response :unprocessable_entity
+            assert_equal 0, @project.task_budget_defaults.count
+          end
         end
       end
     end

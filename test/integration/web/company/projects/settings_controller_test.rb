@@ -233,4 +233,46 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
 
     assert_inertia_props { |props| assert_not props[:concurrency][:split] }
   end
+
+  # == task budgets ==
+
+  test "show carries the project's default task budget" do
+    create(:task_budget_default, project: @project, time_budget: 1800, runs_budget: 3)
+
+    get company_project_settings_path(@project)
+
+    assert_inertia_props do |props|
+      row = props[:taskBudgetDefaults].sole
+      assert_equal [ nil, 1800, 3 ], [ row[:workflowId], row[:timeBudget], row[:runsBudget] ]
+    end
+  end
+
+  test "update saves the default task budget with the rest of the settings" do
+    patch company_project_settings_path(@project), as: :json,
+                                                    params: { project: { name: "Budgeted" },
+                                                              task_budget_default: { time_budget: 600, cost_budget: nil, tokens_budget: nil, runs_budget: 2 } }
+
+    assert_response :redirect
+    assert_equal "Budgeted", @project.reload.name
+    default = @project.task_budget_defaults.find_by!(workflow_id: nil)
+    assert_equal [ 600, 2 ], [ default.time_budget, default.runs_budget ]
+  end
+
+  test "update saves the default task budget alone" do
+    patch company_project_settings_path(@project), as: :json,
+                                                    params: { task_budget_default: { time_budget: 90, cost_budget: nil, tokens_budget: nil, runs_budget: nil } }
+
+    assert_response :redirect
+    assert_equal 90, @project.task_budget_defaults.find_by!(workflow_id: nil).time_budget
+  end
+
+  test "a budget that is refused leaves the other settings unsaved" do
+    patch company_project_settings_path(@project), as: :json,
+                                                    params: { project: { name: "Budgeted" },
+                                                              task_budget_default: { time_budget: "soon", cost_budget: nil, tokens_budget: nil, runs_budget: nil } }
+
+    assert_not_equal "Budgeted", @project.reload.name
+    assert_equal 0, @project.task_budget_defaults.count
+    assert_predicate session["inertia_errors"][:task_budgets], :present?
+  end
 end

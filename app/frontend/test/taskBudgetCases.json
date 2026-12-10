@@ -1,0 +1,8 @@
+[
+  { "name": "no rows has no limit", "task": null, "default": null, "limit": null },
+  { "name": "the default applies to a task with no row", "task": null, "default": { "time_budget": 1800 }, "limit": 1800 },
+  { "name": "the task's value replaces the default", "task": { "time_budget": 600 }, "default": { "time_budget": 1800 }, "limit": 600 },
+  { "name": "a task row with no value takes the default", "task": { "time_budget": null }, "default": { "time_budget": 1800 }, "limit": 1800 },
+  { "name": "no limit for this task switches the default off", "task": { "time_unlimited": true }, "default": { "time_budget": 1800 }, "limit": null },
+  { "name": "the task's own limit without a default", "task": { "time_budget": 600 }, "default": null, "limit": 600 }
+]

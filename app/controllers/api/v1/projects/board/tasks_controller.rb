@@ -18,7 +18,7 @@ module Api
 
             tasks = scope
               .with_card_counts
-              .includes(:assignee, :assignee_team, :gates)
+              .includes(:assignee, :assignee_team, :gates, :task_budgets)
               .then { |s| exact_number_search? ? s.reorder(exact_number_first, :position, :id) : s.in_board_order }
             tasks = tasks.limit(params[:limit]) if params[:limit].present?
             tasks = tasks.offset(params[:offset]) if params[:offset].present?

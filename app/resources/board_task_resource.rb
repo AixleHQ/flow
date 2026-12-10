@@ -120,6 +120,8 @@ class BoardTaskResource < ApplicationResource
     end
   end
 
+  many :task_budgets, resource: TaskBudgetResource
+
   typelize GATE_TYPE
   attribute :pending_gates do |task|
     gates = if task.association(:gates).loaded?

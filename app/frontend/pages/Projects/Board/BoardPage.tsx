@@ -59,6 +59,7 @@ import type BoardViewPreset from 'types/generated/BoardViewPreset';
 import type BoardWorkflow from 'types/generated/BoardWorkflow';
 import type Project from 'types/generated/Project';
 import type TaskAsset from 'types/generated/TaskAsset';
+import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 import type TaskComment from 'types/generated/TaskComment';
 import type TaskDetail from 'types/generated/TaskDetail';
 import type TaskStatistics from 'types/generated/TaskStatistics';
@@ -137,6 +138,7 @@ interface Props {
   taskActivities?: BoardActivity[];
   taskWorkflowRuns?: TaskWorkflowRun[];
   taskStatistics?: TaskStatistics | null;
+  taskBudgetDefaults?: TaskBudgetDefault[];
   [key: string]: unknown;
 }
 
@@ -206,6 +208,7 @@ const BoardPage = () => {
     taskActivities,
     taskWorkflowRuns,
     taskStatistics,
+    taskBudgetDefaults,
   } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
 
@@ -261,7 +264,7 @@ const BoardPage = () => {
   // Agents change cards in quick bursts, one request per change, and every open board reloads on
   // each: a burst is folded into one reload, and a steady stream still reloads every few seconds.
   useInertiaCableStream(cableStream, {
-    only: ['tasks', 'columns', 'recent_activities'],
+    only: ['tasks', 'columns', 'recent_activities', 'task_budget_defaults'],
     enabled: !!board,
     debounceMs: 1000,
     maxWaitMs: 3000,
@@ -1103,6 +1106,7 @@ const BoardPage = () => {
         onClose={() => setSettingsOpen(false)}
         projectId={project.id}
         columns={columns}
+        budgetDefaults={taskBudgetDefaults}
       />
 
       {/* Create Task Drawer (AC-15) */}

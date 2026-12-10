@@ -119,6 +119,7 @@ import { InlineEditActions } from './InlineEditActions';
 import { InlineTagsEditor } from './InlineTagsEditor';
 import { LatestRunTile } from './LatestRunTile';
 import { TaskActivityEntry } from './TaskActivityEntry';
+import { TaskBudgetSection } from './TaskBudgetSection';
 import { TaskDetailSkeleton } from './TaskDetailSkeleton';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
 import { TaskRunsPanel } from './TaskRunsPanel';
@@ -1486,6 +1487,7 @@ export function TaskDetailSidebar({
             canRetry={canExecute && !!columnWorkflowBinding}
             retrying={triggeringWorkflow}
             onRetry={handleTriggerWorkflow}
+            budget={<TaskBudgetSection projectId={projectId} task={task} canExecute={canExecute} />}
           />
         )}
 

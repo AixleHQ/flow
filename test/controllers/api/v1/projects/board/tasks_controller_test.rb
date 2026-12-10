@@ -25,6 +25,29 @@ module Api
           assert_response :success
         end
 
+        test "index carries each card's budget rows without a query per card" do
+          create(:task_budget, board_task: @task, runs_budget: 4, runs_spend: 3)
+
+          get :index, params: { project_id: @project.id }
+
+          row = response.parsed_body.first["taskBudgets"].sole
+          assert_equal [ 4, 3 ], row.values_at("runsBudget", "runsSpend")
+
+          create_list(:board_task, 3, board: @board, board_column: @col1)
+          queries = []
+          counter = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("task_budget") }
+          ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+            get :index, params: { project_id: @project.id }
+          end
+          assert_operator queries.size, :<=, 1
+        end
+
+        test "a task with no budget row has no budget rows" do
+          get :index, params: { project_id: @project.id }
+
+          assert_empty response.parsed_body.first["taskBudgets"]
+        end
+
         test "index pages one column and reports its unpaginated total" do
           create_list(:board_task, 3, board: @board, board_column: @col1)
           create(:board_task, board: @board, board_column: @col2)
