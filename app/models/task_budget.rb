@@ -34,7 +34,7 @@ class TaskBudget < ApplicationRecord
   def unlimited_flags_are_boolean
     BudgetLimits::MEASURES.each do |measure|
       field = :"#{measure}_unlimited"
-      next unless attribute_came_from_user?(field)
+      next unless attribute_came_from_user?(field.to_s)
 
       errors.add(field, "must be true or false") unless [ true, false ].include?(read_attribute_before_type_cast(field.to_s))
     end
