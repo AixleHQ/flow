@@ -6,13 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"math"
+	"math/big"
 	"net/http"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/aixlehq/aixle-runner-relay/internal/rails"
@@ -27,9 +27,6 @@ const (
 	// OpsPath is the runner's entry point for the long-poll.
 	OpsPath = rails.OpsPath
 
-	// DefaultOpsMaxWaiting is the cap of ops requests held at once in one process.
-	DefaultOpsMaxWaiting = 20000
-
 	opsMaxWait = 25
 	// opsSubscribeFailurePause is how long a poll waits before it answers by a plain short
 	// read when no subscription could be had: a runner would otherwise poll in a tight loop.
@@ -41,7 +38,14 @@ type OpsReader interface {
 	ReadOps(ctx context.Context, in rails.OpsRequest) (rails.OpsAnswer, error)
 }
 
-var digits = regexp.MustCompile(`^[0-9]+$`)
+// rubyInteger is what Ruby's `Integer(value, 10)` accepts, which is what the platform makes of
+// a query value before it checks it (`decimal` in OperationsController): optional
+// surrounding white space, an optional sign, and digits that may be joined by single
+// underscores.
+var rubyInteger = regexp.MustCompile(`^[ \t\n\v\f\r]*([+-]?)([0-9]+(?:_[0-9]+)*)[ \t\n\v\f\r]*$`)
+
+// maxAfter is the largest `after` the platform accepts (ops.query.json).
+var maxAfter = new(big.Int).SetInt64(math.MaxInt64)
 
 // opsQuery is a request's query as the relay reads it.
 type opsQuery struct {
@@ -53,40 +57,67 @@ type opsQuery struct {
 	forward string
 }
 
-// parseOpsQuery reads `after` and `wait` as ops.query.json does: a base-10 integer, `wait`
-// over 25 is 25, and 25 is the default. A request that is anything else (a bad value, a
-// repeated or another key) is forwarded unchanged and answered as the platform answers, never
-// held: replacing a bad `wait` by `wait=0` would turn its `400 invalid_request` into a `200`.
+// nonNegativeInteger reads v as the platform does and says whether it is an integer of 0 or more.
+func nonNegativeInteger(v string) (*big.Int, bool) {
+	m := rubyInteger.FindStringSubmatch(v)
+	if m == nil {
+		return nil, false
+	}
+	n, ok := new(big.Int).SetString(strings.ReplaceAll(m[2], "_", ""), 10)
+	if !ok || (m[1] == "-" && n.Sign() != 0) {
+		return nil, false
+	}
+	return n, true
+}
+
+// parseOpsQuery reads the query as the platform does (OperationsController, ops.query.json):
+// only `after` and `wait` count, any other key is ignored, and a repeated key takes its last
+// value. A request the platform would hold, a valid `wait` above 0 (`wait` over 25 is 25, and
+// 25 is the default), is held by the relay and forwarded as `after` and `wait=0`. Anything the
+// platform would refuse (a bad value, a key written as a list or a map) is forwarded
+// unchanged and never held: replacing a bad `wait` by `wait=0` would turn its
+// `400 invalid_request` into a `200`.
 func parseOpsQuery(raw string) opsQuery {
 	unchanged := opsQuery{forward: raw}
 	values, err := url.ParseQuery(raw)
 	if err != nil {
 		return unchanged
 	}
-	for key, v := range values {
-		if (key != "after" && key != "wait") || len(v) != 1 || !digits.MatchString(v[0]) {
+	for key := range values {
+		if strings.HasPrefix(key, "after[") || strings.HasPrefix(key, "wait[") {
+			return unchanged
+		}
+	}
+	// Values.Get is the first value; the platform reads the last.
+	last := func(key string) (string, bool) {
+		v := values[key]
+		if len(v) == 0 {
+			return "", false
+		}
+		return v[len(v)-1], true
+	}
+	after, hasAfter := last("after")
+	if hasAfter {
+		if n, ok := nonNegativeInteger(after); !ok || n.Cmp(maxAfter) > 0 {
 			return unchanged
 		}
 	}
 	wait := opsMaxWait
-	if v := values.Get("wait"); values.Has("wait") {
-		trimmed := strings.TrimLeft(v, "0")
-		switch {
-		case trimmed == "":
-			wait = 0
-		case len(trimmed) > 2:
-			wait = opsMaxWait
-		default:
-			n, _ := strconv.Atoi(trimmed)
-			wait = min(n, opsMaxWait)
+	if v, ok := last("wait"); ok {
+		n, valid := nonNegativeInteger(v)
+		if !valid {
+			return unchanged
+		}
+		if n.Cmp(big.NewInt(opsMaxWait)) < 0 {
+			wait = int(n.Int64())
 		}
 	}
 	if wait == 0 {
 		return unchanged
 	}
 	forward := url.Values{"wait": {"0"}}
-	if values.Has("after") {
-		forward.Set("after", values.Get("after"))
+	if hasAfter {
+		forward.Set("after", after)
 	}
 	return opsQuery{hold: true, wait: time.Duration(wait) * time.Second, forward: forward.Encode()}
 }
@@ -96,8 +127,6 @@ type opsService struct {
 	s        *Server
 	reader   OpsReader
 	hub      *OpsHub
-	max      int64
-	inflight atomic.Int64
 
 	mu sync.Mutex
 	// table holds the waiting poll of each bearer, by the SHA-256 of the token.
@@ -105,11 +134,7 @@ type opsService struct {
 }
 
 func newOpsService(s *Server) *opsService {
-	limit := int64(s.opts.OpsMaxWaiting)
-	if limit <= 0 {
-		limit = DefaultOpsMaxWaiting
-	}
-	return &opsService{s: s, reader: s.opts.OpsReader, hub: s.opts.OpsHub, max: limit, table: map[string]*opsPoll{}}
+	return &opsService{s: s, reader: s.opts.OpsReader, hub: s.opts.OpsHub, table: map[string]*opsPoll{}}
 }
 
 // drain ends every wait, each with its final read.
@@ -173,12 +198,6 @@ func (o *opsService) handle(w http.ResponseWriter, r *http.Request) opsOutcome {
 	if o.s.Draining() {
 		return opsRefuse(w, OpsDrained, "The relay is restarting. Try again.")
 	}
-	if o.inflight.Add(1) > o.max {
-		o.inflight.Add(-1)
-		return opsRefuse(w, OpsCapped, "The relay holds as many waiting polls as it takes. Try again.")
-	}
-	defer o.inflight.Add(-1)
-
 	ctx := r.Context()
 	started := o.hub.Now()
 	q := parseOpsQuery(r.URL.RawQuery)
@@ -341,7 +360,7 @@ func unavailableOps(w http.ResponseWriter, env string) opsOutcome {
 }
 
 // opsRefuse is `503 unavailable`, with the refusal header and a Retry-After: the relay is
-// draining, or holds as many polls as its cap allows.
+// draining.
 func opsRefuse(w http.ResponseWriter, result, message string) opsOutcome {
 	body, _ := json.Marshal(map[string]string{"error": "unavailable", "message": message})
 	w.Header().Set("Content-Type", "application/json")

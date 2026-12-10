@@ -61,11 +61,9 @@ type Options struct {
 	// `/runner/v1/proxy/` unserved.
 	Gateway ProxyAuthorizer
 	// OpsReader makes the ops long-poll's short reads, and OpsHub holds its subscription;
-	// without both `/runner/v1/ops` is not served. OpsMaxWaiting caps the requests held at
-	// once; zero is DefaultOpsMaxWaiting.
-	OpsReader     OpsReader
-	OpsHub        *OpsHub
-	OpsMaxWaiting int
+	// without both `/runner/v1/ops` is not served.
+	OpsReader OpsReader
+	OpsHub    *OpsHub
 	// ProxyReadIdle is how long a proxied request may go without data; zero is 900 s.
 	ProxyReadIdle time.Duration
 	// ProxyWriteTimeout is how long one write of a proxied answer to the runner may take;

@@ -11,6 +11,7 @@ func env(m map[string]string) func(string) string { return func(k string) string
 func TestFromEnvDefaults(t *testing.T) {
 	c, err := FromEnv(env(map[string]string{
 		"RUNNER_RELAY_REDIS_URL":      "redis://redis:6379/1",
+		"RUNNER_RELAY_REDIS_CHANNEL_PREFIX": "aixle_test",
 		"RUNNER_RELAY_TICKET_KEY":     "0123456789abcdef0123",
 		"RUNNER_RELAY_RAILS_URL":      "http://web:4000",
 		"RUNNER_RELAY_GATEWAY_URL":    "http://runner-gateway:4003",
@@ -63,7 +64,7 @@ func TestFromEnvReportsEveryProblemWithoutEchoingSecrets(t *testing.T) {
 	}
 	msg := err.Error()
 	for _, want := range []string{"RUNNER_RELAY_REDIS_URL", "RUNNER_RELAY_TICKET_KEY", "RUNNER_RELAY_MAX_STREAMS",
-		"RUNNER_RELAY_CHECK_INTERVAL", "RUNNER_RELAY_RAILS_URL", "RUNNER_RELAY_GATEWAY_URL"} {
+		"RUNNER_RELAY_CHECK_INTERVAL", "RUNNER_RELAY_RAILS_URL", "RUNNER_RELAY_GATEWAY_URL", "RUNNER_RELAY_REDIS_CHANNEL_PREFIX"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("the error does not mention %s: %v", want, msg)
 		}
@@ -79,6 +80,7 @@ func TestFromEnvRequiresRedisAndKey(t *testing.T) {
 		!strings.Contains(err.Error(), "RUNNER_RELAY_TICKET_KEY") ||
 		!strings.Contains(err.Error(), "RUNNER_RELAY_RAILS_URL is required") ||
 		!strings.Contains(err.Error(), "RUNNER_RELAY_GATEWAY_URL is required") ||
+		!strings.Contains(err.Error(), "RUNNER_RELAY_REDIS_CHANNEL_PREFIX is required") ||
 		!strings.Contains(err.Error(), "RUNNER_RELAY_INTERNAL_TOKEN is required") {
 		t.Fatalf("got %v", err)
 	}
@@ -122,7 +124,8 @@ func TestRoleTable(t *testing.T) {
 		{"stateless lacks the gateway", with(without(append(tunnelOnly, "RUNNER_RELAY_GATEWAY_URL")...), "RUNNER_RELAY_ROLE", "stateless"), "",
 			[]string{"RUNNER_RELAY_GATEWAY_URL is required"}},
 		{"stateless lacks the prefix", with(without(append(tunnelOnly, "RUNNER_RELAY_REDIS_CHANNEL_PREFIX")...), "RUNNER_RELAY_ROLE", "stateless"), "",
-			[]string{"RUNNER_RELAY_REDIS_CHANNEL_PREFIX"}},
+			[]string{"RUNNER_RELAY_REDIS_CHANNEL_PREFIX is required"}},
+		{"full lacks the prefix", without("RUNNER_RELAY_REDIS_CHANNEL_PREFIX"), "", []string{"RUNNER_RELAY_REDIS_CHANNEL_PREFIX is required"}},
 		{"stateless lacks Redis", with(without(append(tunnelOnly, "RUNNER_RELAY_REDIS_URL")...), "RUNNER_RELAY_ROLE", "stateless"), "",
 			[]string{"RUNNER_RELAY_REDIS_URL is required"}},
 		{"an unknown role", with(without(), "RUNNER_RELAY_ROLE", "tunnel"), "", []string{"RUNNER_RELAY_ROLE"}},
@@ -148,24 +151,5 @@ func TestRoleTable(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestOpsMaxWaiting(t *testing.T) {
-	base := map[string]string{
-		"RUNNER_RELAY_ROLE": "stateless", "RUNNER_RELAY_REDIS_URL": "redis://r:6379", "RUNNER_RELAY_REDIS_CHANNEL_PREFIX": "p",
-		"RUNNER_RELAY_GATEWAY_URL": "http://g:1",
-	}
-	c, err := FromEnv(env(base))
-	if err != nil || c.OpsMaxWaiting != DefaultOpsMaxWaiting {
-		t.Fatalf("default: %v %+v", err, c)
-	}
-	base["RUNNER_RELAY_OPS_MAX_WAITING"] = "50"
-	if c, err = FromEnv(env(base)); err != nil || c.OpsMaxWaiting != 50 {
-		t.Fatalf("set: %v %+v", err, c)
-	}
-	base["RUNNER_RELAY_OPS_MAX_WAITING"] = "many"
-	if _, err = FromEnv(env(base)); err == nil || !strings.Contains(err.Error(), "RUNNER_RELAY_OPS_MAX_WAITING") {
-		t.Fatalf("bad: %v", err)
 	}
 }

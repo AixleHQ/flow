@@ -31,7 +31,6 @@ const (
 	OpsGone        = "gone"        // the runner left
 	OpsShortPoll   = "short_poll"  // no subscription could be had: a plain short read answered
 	OpsUnavailable = "unavailable" // the gateway did not answer: 502
-	OpsCapped      = "capped"      // over the cap of waiting polls: 503
 )
 
 // Metrics are the service's Prometheus metrics (§2.4). The frame and byte counters and
@@ -161,7 +160,7 @@ func NewMetrics() *Metrics {
 	for _, r := range []string{ProxyForwarded, ProxyRefused, ProxyTooLarge, ProxyUnavailable, ProxyCut} {
 		m.ProxyRequests.WithLabelValues(r)
 	}
-	for _, r := range []string{OpsPassed, OpsWoken, OpsTimedOut, OpsReplaced, OpsDrained, OpsGone, OpsShortPoll, OpsUnavailable, OpsCapped} {
+	for _, r := range []string{OpsPassed, OpsWoken, OpsTimedOut, OpsReplaced, OpsDrained, OpsGone, OpsShortPoll, OpsUnavailable} {
 		m.OpsRequests.WithLabelValues(r)
 	}
 	return m

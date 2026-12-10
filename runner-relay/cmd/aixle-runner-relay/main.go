@@ -70,7 +70,6 @@ func run(logger *slog.Logger) error {
 		Gateway:       gateway,
 		OpsReader:     gateway,
 		OpsHub:        hub,
-		OpsMaxWaiting: cfg.OpsMaxWaiting,
 		CheckInterval: cfg.CheckInterval,
 	}
 	if !stateless {
