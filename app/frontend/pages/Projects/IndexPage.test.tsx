@@ -84,12 +84,12 @@ describe('Projects/IndexPage', () => {
           count: 1,
           oldestSince: new Date(Date.now() - 6 * 60_000).toISOString(),
           projects: [{ projectId: 1, count: 1 }],
-          addWorkers: { kind: 'ask_admin' },
+          addWorkers: { kind: 'ask_owner' },
         },
       },
     });
 
-    expect(screen.getByText('Ask an admin to add workers.')).toBeInTheDocument();
+    expect(screen.getByText('Ask an owner to add workers.')).toBeInTheDocument();
   });
 
   it('shows the "no projects found" state when the search matches nothing', async () => {

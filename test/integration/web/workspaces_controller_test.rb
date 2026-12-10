@@ -113,7 +113,7 @@ class Web::WorkspacesControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to onboarding_path
     owner = User.find_by(email: "dana@acme-robotics.example")
-    assert_equal "admin", owner.company_memberships.find_by(company: acme).role
+    assert_equal "owner", owner.company_memberships.find_by(company: acme).role
     assert_equal 1, SessionConcurrencyLimit.for_company(acme.id)
 
     follow_redirect!
@@ -167,7 +167,7 @@ class Web::WorkspacesControllerTest < ActionDispatch::IntegrationTest
 
     get confirm_workspace_path(token: ticket)
 
-    assert_equal "admin", user.company_memberships.find_by!(company: acme).role
+    assert_equal "owner", user.company_memberships.find_by!(company: acme).role
     follow_redirect!
     assert_equal acme.id, user.reload.last_company_id
   end
@@ -328,7 +328,7 @@ class Web::WorkspacesControllerTest < ActionDispatch::IntegrationTest
 
     post workspace_path, params: { workspace: { name: "Acme Robotics" } }
 
-    assert_equal "admin", user.company_memberships.find_by!(company: acme).role
+    assert_equal "owner", user.company_memberships.find_by!(company: acme).role
     follow_redirect!
     assert_equal acme.id, user.reload.last_company_id
   end

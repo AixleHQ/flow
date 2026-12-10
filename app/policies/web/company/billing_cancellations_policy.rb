@@ -3,8 +3,8 @@
 module Web
   module Company
     class BillingCancellationsPolicy < ApplicationPolicy
-      def create? = client_admin?
-      def destroy? = client_admin?
+      def create? = owner?
+      def destroy? = owner?
     end
   end
 end

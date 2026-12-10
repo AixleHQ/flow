@@ -803,6 +803,7 @@ function SidebarInbox({ collapsed, onNavigate }: { collapsed: boolean; onNavigat
 // ─── SidebarWorkspaceSwitcher ─────────────────────────────────────────────────
 
 const MEMBERSHIP_ROLE_LABELS: Record<Membership['role'], string> = {
+  owner: 'Owner',
   admin: 'Admin',
   employee: 'Employee',
   viewer: 'Viewer',

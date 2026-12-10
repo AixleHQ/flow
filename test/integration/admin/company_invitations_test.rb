@@ -87,7 +87,7 @@ class Admin::CompanyInvitationsTest < ActionDispatch::IntegrationTest
     assert_equal "Enter at least one email address.", flash[:alert]
   end
 
-  test "a new company invites its admin and its team, then shows who was invited" do
+  test "a new company invites its owner and its team, then shows who was invited" do
     sign_in_as(@admin)
 
     assert_enqueued_emails 3 do
@@ -104,7 +104,7 @@ class Admin::CompanyInvitationsTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_admin_company_invitation_path(company)
     assert_match(/Invitations sent to 3 addresses\.\z/, flash[:notice])
     memberships = company.company_memberships.includes(:user).index_by { |m| m.user.email }
-    assert_equal %w[admin employee employee], memberships.values_at("boss@contoso.test", "ann@contoso.test", "bob@contoso.test").map { |m| m.role.to_s }
+    assert_equal %w[owner employee employee], memberships.values_at("boss@contoso.test", "ann@contoso.test", "bob@contoso.test").map { |m| m.role.to_s }
     assert memberships.values.all?(&:invited?)
     boss = User.find_by!(email: "boss@contoso.test")
     assert_empty boss.user_identities

@@ -7,9 +7,9 @@ require "test_helper"
 class Web::Company::DomainVerificationsTest < ActionDispatch::IntegrationTest
   setup do
     @company = create(:company, :domain_unverified, email_domain: "acme-robotics.example")
-    @admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin",
+    @owner = create(:user, :onboarding_completed, company: @company, membership_role: "owner",
                     password: AuthHelper::TEST_PASSWORD)
-    sign_in_as(@admin)
+    sign_in_as(@owner)
   end
 
   def host = "_aixle-challenge.acme-robotics.example"
@@ -48,15 +48,18 @@ class Web::Company::DomainVerificationsTest < ActionDispatch::IntegrationTest
     assert_inertia_props { |props| assert_match(/could not find that record at #{host}/, props[:errors][:base]) }
   end
 
-  test "only an administrator may verify it" do
-    member = create(:user, :onboarding_completed, company: @company, membership_role: "employee",
-                    password: AuthHelper::TEST_PASSWORD)
-    sign_in_as(member)
+  test "only an owner may verify it" do
     published_txt_records(host => [ record ])
 
-    post company_domain_verification_path
+    %w[employee admin].each do |role|
+      member = create(:user, :onboarding_completed, company: @company, membership_role: role,
+                      password: AuthHelper::TEST_PASSWORD)
+      sign_in_as(member)
 
-    assert_not @company.reload.domain_verified?
+      post company_domain_verification_path
+
+      assert_not @company.reload.domain_verified?, role
+    end
   end
 
   # The point of the whole thing: until it is proved, people get in by

@@ -42,7 +42,7 @@ module Agencies
       targets.each do |company|
         request = agency.client_requests.create!(kind: "request", email: address, company: company, requested_by: by)
         Notifications.publish("agency.request_received", subject: request, company: company, actor: by)
-        company.company_memberships.active.direct.where(role: "admin").includes(:user).find_each do |admin|
+        company.company_memberships.active.direct.administering.includes(:user).find_each do |admin|
           AgencyMailer.request_received(request, admin.user).deliver_later
         end
       end
@@ -52,7 +52,7 @@ module Agencies
     def companies(user, agency)
       return [] if user.nil?
 
-      Company.active.where(id: user.company_memberships.active.direct.where(role: "admin").select(:company_id))
+      Company.active.where(id: user.company_memberships.active.direct.administering.select(:company_id))
              .where.not(id: AgencyAttachment.live.select(:company_id))
              .where.not(id: AgencyOwnWorkspace.select(:company_id))
              .where.not(id: agency.client_requests.open.where.not(company_id: nil).select(:company_id))

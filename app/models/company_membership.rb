@@ -43,8 +43,19 @@ class CompanyMembership < ApplicationRecord
   scope :direct, -> { where(agency_id: nil) }
   scope :delegated, -> { where.not(agency_id: nil) }
 
+  # An owner is an admin who also holds the company's billing, its workers and the
+  # way in (sign-in methods, identity providers, SCIM, the domain), and decides who
+  # else is an owner. Every admin right is an owner's too.
+  ADMINISTERING_ROLES = %w[admin owner].freeze
+  LAST_OWNER = "Cannot demote or remove the last owner. Make someone else an owner first."
+
   # Per-company role lives ONLY here (platform-level super_admin is users.super_admin)
-  enumerize :role, in: %i[employee admin viewer], default: :employee, predicates: true, scope: true
+  enumerize :role, in: %i[employee admin viewer owner], default: :employee, predicates: true, scope: true
+
+  scope :administering, -> { where(role: ADMINISTERING_ROLES) }
+  scope :owners, -> { where(role: "owner") }
+
+  def admin? = ADMINISTERING_ROLES.include?(role.to_s)
   enumerize :position, in: POSITIONS, predicates: true
 
   def position=(value)
@@ -151,6 +162,8 @@ class CompanyMembership < ApplicationRecord
   validate :selected_agents_valid
   validate :runtime_order_valid
   validate :cannot_remove_last_admin, on: :update
+  validate :cannot_remove_last_owner, on: :update
+  validate :owner_is_direct
   before_destroy :refuse_to_remove_last_admin, unless: -> { destroyed_by_association&.active_record == Company }
   validate :owned_projects_have_an_heir, on: :update
   validate :viewer_promotion_allowed, on: :update
@@ -402,7 +415,7 @@ class CompanyMembership < ApplicationRecord
     company.company_memberships
            .active
            .direct
-           .where(role: "admin")
+           .administering
            .where.not(user_id: excluding_user.id)
            .default_order
            .first
@@ -632,32 +645,47 @@ class CompanyMembership < ApplicationRecord
   def cannot_remove_last_admin
     return if delegated?
 
-    was_active_admin = attribute_was(:role) == "admin" && attribute_was(:state) == "active"
+    was_active_admin = ADMINISTERING_ROLES.include?(attribute_was(:role).to_s) && attribute_was(:state) == "active"
     return unless was_active_admin
-
-    still_active_admin = role.to_s == "admin" && state == "active"
-    return if still_active_admin
-    return if other_active_admins?
+    return if admin? && state == "active"
+    return if others_active_as?(ADMINISTERING_ROLES)
 
     errors.add(:base, "Cannot demote or remove the last admin")
+  end
+
+  def cannot_remove_last_owner
+    return unless attribute_was(:role).to_s == "owner" && attribute_was(:state) == "active"
+    return if owner? && state == "active"
+    return if others_active_as?("owner")
+
+    errors.add(:base, LAST_OWNER)
+  end
+
+  def owner_is_direct
+    errors.add(:role, "cannot be Owner for a partner agency's person") if owner? && delegated?
   end
 
   # Deleting the membership — the person's account going with it — is removing
   # the admin as surely as demoting them. Deleting the company is not.
   def refuse_to_remove_last_admin
     return if delegated?
-    return unless role.to_s == "admin" && state == "active"
-    return if other_active_admins?
+    return unless admin? && state == "active"
 
-    errors.add(:base, "Cannot remove the last admin of #{company.name}")
+    if owner? && !others_active_as?("owner")
+      errors.add(:base, "Cannot remove the last owner of #{company.name}")
+    elsif !others_active_as?(ADMINISTERING_ROLES)
+      errors.add(:base, "Cannot remove the last admin of #{company.name}")
+    else
+      return
+    end
     throw :abort
   end
 
   # Takes the company row lock first: two admins demoting each other at once
   # would otherwise each still see the other as an admin, and both commit.
-  def other_active_admins?
+  def others_active_as?(roles)
     Company.lock.find(company_id)
-    company.company_memberships.direct.where(role: "admin", state: "active").where.not(id: id).exists?
+    company.company_memberships.direct.where(role: roles, state: "active").where.not(id: id).exists?
   end
 
   def restore_agency_access

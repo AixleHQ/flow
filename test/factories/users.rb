@@ -77,6 +77,10 @@ FactoryBot.define do
       membership_role { "admin" }
     end
 
+    trait :owner do
+      membership_role { "owner" }
+    end
+
     trait :viewer do
       membership_role { "viewer" }
     end

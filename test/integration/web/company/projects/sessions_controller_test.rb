@@ -5,7 +5,7 @@ require "test_helper"
 class Web::Company::Projects::SessionsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @company = create(:company)
-    @user = create(:user, :admin, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    @user = create(:user, :owner, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
     @project = create(:project, company: @company, owner: @user)
     sign_in_as(@user)
   end

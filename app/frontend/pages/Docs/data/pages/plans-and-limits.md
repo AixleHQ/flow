@@ -41,7 +41,7 @@ for it.
 
 **The trial runs one worker**: one session at a time, the rest wait their turn.
 Anyone in the workspace who can make changes can add a card from the banner.
-Once one is added, an administrator chooses how many workers to keep on
+Once one is added, an owner of the workspace chooses how many workers to keep on
 **Settings → General → Workers**.
 
 A banner at the top of every page shows how many days are left and the trial's
@@ -55,18 +55,18 @@ last day.
 - You are not charged for the time you are stopped.
 
 To carry on, anyone in the workspace who can make changes adds a card from the
-banner; an administrator can also do it from **Settings → Billing**. The workspace runs again as soon as the card is confirmed.
+banner; an owner can also do it from **Settings → Billing**. The workspace runs again as soon as the card is confirmed.
 
 ## Your bill so far
 
-**Settings → Billing** shows administrators where the subscription stands, the
+**Settings → Billing** shows owners and admins where the subscription stands, the
 current billing period, and the worker-minutes used in it so far, with an estimate
 of what they cost. The estimate is counted the way the invoice is, but it is an
 estimate: each hour is added once it closes, and the invoice has the final amount.
 
 ## Cancelling
 
-An administrator cancels from **Settings → Billing**, in two steps: the button,
+An owner cancels from **Settings → Billing**, in two steps: the button,
 then a confirmation that says what will happen.
 
 - The subscription ends **at once**. Workers are billed for every hour they are
@@ -76,10 +76,10 @@ then a confirmation that says what will happen.
 - Usage up to the minute of cancelling is billed on a **final invoice**, issued
   and charged a few minutes later. Settings → Billing links to it once it is
   ready.
-- Your projects, workflows and history are **kept**, and administrators can still
+- Your projects, workflows and history are **kept**, and owners and admins can still
   sign in. Adding a card restores access.
 
-Every administrator gets an email when the subscription is cancelled.
+Every owner gets an email when the subscription is cancelled.
 
 ## If a payment fails
 
@@ -89,18 +89,21 @@ the unpaid invoice. Once it is paid, the workspace runs again, and the card you
 paid with is the one charged from then on.
 
 If the card is declined for the **final invoice** of a cancelled subscription,
-every administrator gets an email, and Settings → Billing offers **Pay final
+every owner gets an email, and Settings → Billing offers **Pay final
 invoice**. A new card can be added once it is paid.
 
 ## Who can change what
 
 | | |
 | --- | --- |
-| The number of workers | Any **administrator** of the workspace, on Settings → General |
-| Guaranteeing some of them to one project, or capping one | Any administrator, on that project's settings |
+| The number of workers | Any **owner** of the workspace, on Settings → General |
+| Guaranteeing some of them to one project, or capping one | Any owner or admin, on that project's settings |
 | Removing the limit entirely | Nobody — a workspace without a limit is one nobody is invoiced for. Ask us |
-| Adding a card, paying an unpaid invoice | Anyone in the workspace who can make changes (not a viewer), from the banner; administrators also on Settings → Billing |
-| Cancelling | Any administrator, on Settings → Billing |
+| Adding a card, paying an unpaid invoice | Anyone in the workspace who can make changes (not a viewer), from the banner; owners also on Settings → Billing |
+| Cancelling | Any owner, on Settings → Billing |
+
+Admins who are not owners see Settings → Billing, with the owners to ask; see
+[Team & access](/docs/people-and-access).
 
 Raising your limit costs more per hour from the moment you raise it. Lowering it
 costs less from the moment you lower it. Nothing is prorated at the end of a

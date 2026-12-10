@@ -398,6 +398,7 @@ namespace :admin do
     resources :invitations, only: %i[new create], controller: "company_invitations" do
       post :resend, on: :member
     end
+    resources :owners, only: %i[update destroy], controller: "company_owners"
   end
   resources :projects do
     resource :move, only: %i[new create show], controller: "project_moves"

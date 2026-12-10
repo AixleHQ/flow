@@ -123,6 +123,8 @@ const render = ({
   listingUrl = null as string | null,
   checkoutResult = null as string | null,
   marketplaceProposal = null as Record<string, unknown> | null,
+  permissions = buildSharedPermissions({ canManageBilling: true, canViewBilling: true, isOwner: true }),
+  owners = [] as { name: string; email: string }[],
 } = {}) =>
   renderAuthedPage(<BillingPage />, {
     props: {
@@ -132,13 +134,32 @@ const render = ({
       listingUrl,
       checkoutResult,
       marketplaceProposal,
-      permissions: buildSharedPermissions({ canManageBilling: true, canViewBilling: true }),
+      permissions,
+      owners,
     },
   });
 
 const trialing = { status: 'trialing', trial: { days: 30, daysLeft: 12, lastDay: '2026-11-11' } };
 
 describe('Company billing page', () => {
+  it('shows an admin who is not an owner the subscription, who to ask, and nothing to cancel', () => {
+    render({
+      permissions: buildSharedPermissions({ canManageBilling: false, canViewBilling: true, isOwner: false }),
+      owners: [{ name: 'Dana Owner', email: 'dana@acme.test' }],
+    });
+
+    expect(screen.getByText('Billing is managed by the owners of Acme Robotics')).toBeInTheDocument();
+    expect(screen.getByText(/Ask Dana Owner \(dana@acme\.test\) to cancel/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Card payment' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel subscription' })).not.toBeInTheDocument();
+  });
+
+  it('tells the owners nothing about owners', () => {
+    render();
+
+    expect(screen.queryByText(/managed by the owners/)).not.toBeInTheDocument();
+  });
+
   it('quotes the price, and shows what this period has come to so far', () => {
     render();
 
@@ -523,13 +544,13 @@ describe('Company billing page', () => {
       expect(screen.getByRole('button', { name: 'Decline' })).toBeDisabled();
     });
 
-    // Moving who bills the workspace is an administrator's decision; everyone
+    // Moving who bills the workspace is an owner's decision; everyone
     // else sees the request and no buttons.
     it('offers no decision to somebody who cannot make it', () => {
       render({ marketplaceProposal: proposal({ canDecide: false }) });
 
       expect(screen.queryByRole('button', { name: 'Apply the subscription' })).not.toBeInTheDocument();
-      expect(screen.getByText(/An administrator of Acme Robotics decides this/)).toBeInTheDocument();
+      expect(screen.getByText(/An owner of Acme Robotics decides this/)).toBeInTheDocument();
     });
 
     it('is absent when nobody has asked', () => {

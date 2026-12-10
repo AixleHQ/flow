@@ -216,8 +216,9 @@ class Company < ApplicationRecord
     end
   end
 
-  def billing_admins
-    users.where(company_memberships: { role: "admin" })
+  # Who hears about the bill and decides on it.
+  def owners
+    users.where(company_memberships: { role: "owner", state: "active" })
   end
 
   scope :domain_verified, -> { where.not(domain_verified_at: nil) }
@@ -292,7 +293,7 @@ class Company < ApplicationRecord
   # A viewer is read-only and must never own a project, so only employees and
   # admins qualify.
   def ownership_candidates
-    users.where(company_memberships: { role: %w[employee admin] })
+    users.where(company_memberships: { role: %w[employee admin owner] })
   end
 
   private

@@ -32,6 +32,7 @@ en:
     attributes:
       company:
         managed_by_aixle: "Managed by Aixle"
+        initial_admin_email: "Owner email"
         invite_emails: "Invite members"
         invite_role: "Invited as"
       operator_action:
@@ -83,7 +84,7 @@ en:
       stop_impersonate: "Stop Impersonate"
     field_hints:
       company:
-        initial_admin_email: "Gets an invitation to join as the company's admin and sets their own password."
+        initial_admin_email: "Gets an invitation to join as the company's owner and sets their own password. The owner manages billing, workers, sign-in and the other owners."
         invite_emails: "Email addresses, one per line or separated by commas. Each gets an invitation to join."
         managed_by_aixle: "We carry it: never billed, and it runs the workers set here. Untick it to put the company on a fresh trial — of the default length, or to the Trial last day set in the same save."
         session_concurrency_limit: "On the free trial, and once it has ended without a card, this is one and cannot be changed. Tick Managed by Aixle to set another."

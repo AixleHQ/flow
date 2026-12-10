@@ -32,7 +32,7 @@ module WorkflowTriggers
       starters = CompanyMembership.active.where(company_id: project.company_id).where.not(role: :viewer)
       in_project = starters.where(user_id: project.owner_id)
                            .or(starters.where(user_id: project.project_collaborators.select(:user_id)))
-      User.where(id: in_project.or(starters.where(role: :admin)).select(:user_id))
+      User.where(id: in_project.or(starters.administering).select(:user_id))
     end
 
     # Why `user` can't own this project's trigger runs, or nil when they can.

@@ -28,9 +28,10 @@ class Web::Company::ApplicationController < Web::ApplicationController
           # so the tab would open on a refusal.
           can_manage_billing: ::Billing::Payer.for(current_company).bills? &&
             !::Billing::Payer.for(current_company).subscribed_through_aws? &&
-            (current_membership&.admin? || false) && !current_membership.delegated?,
+            (current_membership&.owner? || false),
           # The client's own admin, not an agency's (docs/design/agency-partners.md §6.4).
           is_client_admin: (current_membership&.admin? && !current_membership.delegated?) || false,
+          is_owner: current_membership&.owner? || false,
           # Seeing it is the wider question. A workspace AWS bills has nothing to
           # manage here, but hiding the tab made its billing look missing rather
           # than elsewhere -- so the tab stays and says where it is.

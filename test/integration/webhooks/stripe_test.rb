@@ -371,6 +371,7 @@ class Webhooks::StripeTest < ActionDispatch::IntegrationTest
   # invoice is kept to pay, and Stripe's retries do not mail anyone again.
   test "a declined final invoice is kept to pay, and paying it restores nothing" do
     @company.update!(billing_state: "blocked", billing_block_reason: "canceled", stripe_subscription_id: "sub_1")
+    create(:user, :onboarding_completed, company: @company, membership_role: "owner")
     create(:user, :onboarding_completed, company: @company, membership_role: "admin")
 
     assert_enqueued_emails 1 do

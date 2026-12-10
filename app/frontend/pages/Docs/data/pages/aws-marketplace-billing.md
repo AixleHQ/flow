@@ -21,12 +21,12 @@ AWS sends you to Flow, which signs out whoever was signed in there and asks for
 your work email.
 
 - **No workspace has your email's domain yet**: you set one up. AWS bills it
-  from the first minute. It starts on one worker, and an administrator can raise
+  from the first minute. It starts on one worker, and an owner can raise
   that on **Settings → General → Workers** straight away. If AWS has not
   confirmed the agreement yet, the workspace waits until it does, usually a few
   minutes.
 - **Your domain already has a workspace**: a second one cannot be made. Ask its
-  administrators to apply your subscription instead. Flow emails a link to the
+  owners to apply your subscription instead. Flow emails a link to the
   address you give; open it and choose **Confirm the request** to send it.
 
 A workspace on its free trial or paying by card can switch with **Pay via AWS
@@ -35,7 +35,7 @@ subscription then reaches the workspace as such a request.
 
 ### Applying a subscription to an existing workspace
 
-The request appears on **Settings → Billing**, where an administrator applies or
+The request appears on **Settings → Billing**, where an owner applies or
 declines it. It cannot be applied until AWS has confirmed the subscription.
 Applying takes effect at once:
 
@@ -100,7 +100,7 @@ The limit is **three workers or more**. A new company starts at three, and a
 number below three is refused. A company that was given fewer before this
 minimum existed keeps its number until someone changes it.
 
-Your administrator sets each company's limit on **Settings → General → Workers**,
+An owner of each company sets its limit on **Settings → General → Workers**,
 and may raise or lower it at any time, down to three. The change takes effect
 immediately, and the hour it happens in is billed for what was actually offered
 during each part of it.

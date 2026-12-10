@@ -50,7 +50,7 @@ interface PageProps {
   joining?: JoiningState;
   company?: { name: string };
   scimToken?: string | null;
-  permissions?: { isAdmin?: boolean };
+  permissions?: { isOwner?: boolean };
   errors?: { base?: string };
   [key: string]: unknown;
 }
@@ -122,7 +122,7 @@ function ConnectionForm({ onDone }: { onDone: () => void }) {
 
 export default function AccessPage({ providers }: PageProps) {
   const page = usePage<PageProps>();
-  const isAdmin = page.props.permissions?.isAdmin ?? false;
+  const isOwner = page.props.permissions?.isOwner ?? false;
   const refusal = page.props.errors?.base;
   const joining = page.props.joining;
   // A company's own connection only attaches to accounts inside a verified
@@ -151,6 +151,12 @@ export default function AccessPage({ providers }: PageProps) {
             method letting someone into this workspace.
           </Text>
 
+          {!isOwner && (
+            <Alert color="gray" variant="light">
+              Only an owner of this workspace changes how people get in.
+            </Alert>
+          )}
+
           {refusal && <Alert color="red">{refusal}</Alert>}
 
           <Paper p="md" radius="md" withBorder>
@@ -174,16 +180,16 @@ export default function AccessPage({ providers }: PageProps) {
                         </Badge>
                       </Tooltip>
                     )}
-                    {provider.scope === 'company' && !provider.proved && isAdmin && domainVerified && (
+                    {provider.scope === 'company' && !provider.proved && isOwner && domainVerified && (
                       <VerifyConnectionButton providerId={provider.id} />
                     )}
                     <Switch
                       checked={provider.enabled}
-                      disabled={!isAdmin || (provider.scope === 'company' && !provider.proved)}
+                      disabled={!isOwner || (provider.scope === 'company' && !provider.proved)}
                       onChange={(event) => toggle(provider, event.currentTarget.checked)}
                       aria-label={`${provider.name} enabled`}
                     />
-                    {provider.scope === 'company' && isAdmin && (
+                    {provider.scope === 'company' && isOwner && (
                       <Button
                         variant="subtle"
                         color="red"
@@ -199,7 +205,7 @@ export default function AccessPage({ providers }: PageProps) {
             </Stack>
           </Paper>
 
-          {isAdmin && (
+          {isOwner && (
             <Paper p="md" radius="md" withBorder>
               <Stack gap="sm">
                 <Group justify="space-between">
@@ -248,7 +254,7 @@ export default function AccessPage({ providers }: PageProps) {
             </Paper>
           )}
 
-          {isAdmin && (
+          {isOwner && (
             <Paper p="md" radius="md" withBorder>
               <Stack gap="sm">
                 <Title order={4}>Connect your own identity provider</Title>
@@ -277,7 +283,7 @@ export default function AccessPage({ providers }: PageProps) {
                     {joining.emailDomain ?? 'Not set'}
                   </Text>
                 </Box>
-                <DomainVerification joining={joining} isAdmin={isAdmin} />
+                <DomainVerification joining={joining} isOwner={isOwner} />
                 <Switch
                   label="Accept new people automatically"
                   description={
@@ -287,7 +293,7 @@ export default function AccessPage({ providers }: PageProps) {
                         ? `Anyone signing in with an @${joining.emailDomain} address joins without an invitation.`
                         : `Takes effect once ${joining.emailDomain} is verified. Until then everyone joins by invitation.`
                   }
-                  disabled={!isAdmin || !joining.emailDomain}
+                  disabled={!isOwner || !joining.emailDomain}
                   checked={joining.autoAcceptUsers}
                   onChange={(event) => setAutoAccept(event.currentTarget.checked)}
                   aria-label="Accept new people automatically"
