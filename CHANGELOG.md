@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- Runners: the runner relay can hold a runner's ops long-poll and serve it, with the callback proxy, as a second Deployment of the same image (`RUNNER_RELAY_ROLE=stateless`, `RUNNER_RELAY_OPS_MAX_WAITING`). The web app marks an idle `wait=0` answer with `X-Aixle-Runner-Wake`, and `RUNNERS_TRUSTED_PROXIES` names extra in-cluster proxy ranges whose `X-Forwarded-For` the runner gateway's per-address throttle trusts. Nothing changes until the ingress routes `/runner/v1/ops` to the relay.
+
 ### Fixed
 - **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".
 - **Sessions & Runs**: in Sentry, each workflow activity's errors and logs carry a trace of their own. Activities that ran one after another on a worker thread shared one trace id, so Sentry linked unrelated sessions' issues as the same trace.

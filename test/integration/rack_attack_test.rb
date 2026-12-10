@@ -158,6 +158,20 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The relay forwards a runner's read from its own address and puts the runner's in
+  # X-Forwarded-For (runner-relay.md §10.2.2): the throttle must count the runner.
+  test "the runner gateway's address throttle counts the address the relay forwarded, from a trusted peer only" do
+    address = Rack::Attack.throttles.fetch("runner-gateway/ip")
+    counted = lambda do |remote_addr, forwarded|
+      env = Rack::MockRequest.env_for("/runner/v1/ops", "REMOTE_ADDR" => remote_addr, "HTTP_X_FORWARDED_FOR" => forwarded)
+      address.block.call(Rack::Attack::Request.new(env))
+    end
+
+    assert_equal "203.0.113.9", counted.call("10.42.1.7", "203.0.113.9")
+    assert_equal "203.0.113.9", counted.call("10.42.1.7", "203.0.113.9, 10.42.0.3")
+    assert_equal "198.51.100.20", counted.call("198.51.100.20", "203.0.113.9"), "an untrusted peer chooses nothing"
+  end
+
   # The two runner-gateway caps are exercised at a lower limit: 600 and 3000 requests through the
   # whole stack took 76 s and 12 s. The numbers themselves are pinned by the next test.
   test "the runner gateway's caps are 600 a minute per credential and 3000 per address" do

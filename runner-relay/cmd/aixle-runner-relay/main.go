@@ -51,24 +51,38 @@ func run(logger *slog.Logger) error {
 	defer rdb.Close()
 
 	metrics := relay.NewMetrics()
-	platform := rails.New(cfg.RailsURL, cfg.InternalToken)
-	platform.Observe = func(endpoint, status string, d time.Duration) {
+	observe := func(endpoint, status string, d time.Duration) {
 		metrics.RailsRequestSeconds.WithLabelValues(endpoint, status).Observe(d.Seconds())
 	}
 	gateway := rails.NewGateway(cfg.GatewayURL)
-	gateway.Observe = platform.Observe
-	server := relay.New(relay.Options{
-		Verifier:      ticket.NewVerifier(cfg.TicketKey),
-		Guard:         ticket.RedisGuard{Client: rdb},
+	gateway.Observe = observe
+	stateless := cfg.Role == config.RoleStateless
+	hub := relay.NewOpsHub(relay.OpsHubOptions{
+		Redis: rdb, ChannelPrefix: cfg.RedisChannelPrefix, Logger: logger, Metrics: metrics,
+	})
+	opts := relay.Options{
+		Role:          cfg.Role,
 		Metrics:       metrics,
 		Logger:        logger,
 		MaxFrame:      cfg.MaxFrame,
 		MaxStreams:    cfg.MaxStreams,
 		Window:        cfg.StreamWindow,
-		Rails:         platform,
 		Gateway:       gateway,
+		OpsReader:     gateway,
+		OpsHub:        hub,
+		OpsMaxWaiting: cfg.OpsMaxWaiting,
 		CheckInterval: cfg.CheckInterval,
-	})
+	}
+	if !stateless {
+		// The tunnel's parts: the ticket key and its single-use record, and the platform's
+		// internal calls. The stateless role has none of them and is not given them.
+		platform := rails.New(cfg.RailsURL, cfg.InternalToken)
+		platform.Observe = observe
+		opts.Verifier = ticket.NewVerifier(cfg.TicketKey)
+		opts.Guard = ticket.RedisGuard{Client: rdb}
+		opts.Rails = platform
+	}
+	server := relay.New(opts)
 
 	public := &http.Server{Handler: server.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	adminServer := &http.Server{Handler: admin.Handler(server, metrics.Registry), ReadHeaderTimeout: 10 * time.Second}
@@ -80,7 +94,7 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	logger.Info("aixle-runner-relay starting", "listen", cfg.Listen, "admin_listen", cfg.AdminListen,
+	logger.Info("aixle-runner-relay starting", "role", cfg.Role, "listen", cfg.Listen, "admin_listen", cfg.AdminListen,
 		"max_streams", cfg.MaxStreams, "max_frame", cfg.MaxFrame, "stream_window", cfg.StreamWindow)
 
 	failed := make(chan error, 2)
@@ -93,12 +107,28 @@ func run(logger *slog.Logger) error {
 	// The platform's signals and the reconcile pass that makes up for a lost one (§8).
 	background, stopBackground := context.WithCancel(context.Background())
 	defer stopBackground()
-	go server.RunSignals(background, rdb, relay.Channel(cfg.RedisChannelPrefix))
-	go server.RunReconciler(background)
+	go hub.Run(background)
+	if !stateless {
+		go server.RunSignals(background, rdb, relay.Channel(cfg.RedisChannelPrefix))
+		go server.RunReconciler(background)
+	}
 	select {
 	case err := <-failed:
 		return err
 	case <-stop.Done():
+	}
+
+	if stateless {
+		// Nothing to send GOAWAY to: the ops waits answer at once, and the callback proxy's
+		// requests get the grace period to finish before what is left is cut.
+		logger.Info("shutting down: draining the ops waits and the proxy requests")
+		if err := server.ShutdownStateless(public, drainTime); err != nil {
+			logger.Warn("proxy requests were left after the grace period; closed them")
+		}
+		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer shutdownCancel()
+		adminServer.Shutdown(shutdownCtx)
+		return nil
 	}
 
 	// GOAWAY on every connection, and /readyz fails so no new one is sent here; the
