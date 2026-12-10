@@ -2,17 +2,28 @@
 
 require "test_helper"
 
-class WebhookBodyLimitTest < ActionDispatch::IntegrationTest
+class Middleware::WebhookBodyLimitTest < ActionDispatch::IntegrationTest
   JSON_HEADERS = { "Content-Type" => "application/json", "X-Gitlab-Event" => "Pipeline Hook",
                    "X-Gitlab-Token" => "a" * 64 }.freeze
 
   def gitlab_body(pad) = { project: { path_with_namespace: "unknown/repo" }, pad: "x" * pad }.to_json
 
   test "an oversized GitLab delivery is refused" do
-    post "/webhooks/gitlab", params: gitlab_body(Middleware::WebhookBodyLimit::LIMITS.fetch("/webhooks/gitlab")),
+    post "/webhooks/gitlab", params: gitlab_body(Webhooks::GitlabController::MAX_PAYLOAD_BYTES),
                              headers: JSON_HEADERS
 
     assert_response :content_too_large
+  end
+
+  # The router serves the endpoint under these paths as well.
+  test "an oversized delivery is refused under a format or a trailing slash too" do
+    body = gitlab_body(Webhooks::GitlabController::MAX_PAYLOAD_BYTES)
+
+    %w[/webhooks/gitlab.json /webhooks/gitlab/ /webhooks/stripe.json /webhooks/trackers/app/jira.json].each do |path|
+      post path, params: body, headers: JSON_HEADERS
+
+      assert_response :content_too_large, path
+    end
   end
 
   test "a GitLab delivery under the limit reaches the controller" do
