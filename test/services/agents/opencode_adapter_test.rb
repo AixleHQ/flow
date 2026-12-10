@@ -430,6 +430,21 @@ module Agents
       assert_in_delta 0.35, stat.total_cents_precise.to_f, 0.0001
     end
 
+    # Measured on 2.4.6: `opencode session import` keeps the exported totals in `session_v2`,
+    # and opencode adds the new calls to them.
+    test "a restored conversation's totals from the sessions before are not counted again" do
+      @adapter.ingest_usage(step_payload, @session)
+      totals = usage_file([ "ses_1", "claude-sonnet-4-6", { "input" => 400, "output" => 21, "cacheRead" => 90, "cacheWrite" => 15 }, 0.0011 ])
+      baseline = [ { "id" => "ses_1", "cost" => 0.0005,
+                     "tokens" => { "input" => 240, "output" => 14, "reasoning" => 0, "cacheRead" => 60, "cacheWrite" => 10 } } ].to_json
+
+      @adapter.collect_usage(@session.reload, { "logs/opencode-usage.json" => totals, "logs/opencode-usage-baseline.json" => baseline })
+
+      stat = @session.reload.usage_statistic
+      assert_equal [ 160, 7, 30, 5 ], [ stat.input_tokens, stat.output_tokens, stat.cache_read_tokens, stat.cache_write_tokens ]
+      assert_in_delta 0.06, stat.total_cents_precise.to_f, 0.0001
+    end
+
     test "cleanup stops opencode and the sidecar, so both report once more, but not tmux or the shell that stops them" do
       pattern = Regexp.new(@adapter.telemetry_flush_process)
 

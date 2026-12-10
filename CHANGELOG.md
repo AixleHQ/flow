@@ -22,9 +22,9 @@ governance, community health — carry none.
   sign in to in its own login screen: an API key, or a ChatGPT, xAI, GitLab (gitlab.com or a
   self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in.
   Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
-  records each model call's tokens and cost as opencode reports them, while the session runs.
-  Operators can override the image with `AGENT_IMAGE_OPENCODE` and
-  `RUNNER_AGENT_IMAGE_OPENCODE`.
+  records each model call's tokens and cost as opencode reports them, while the session runs. A
+  suspended opencode session continues its conversation when restored. Operators can override
+  the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
 ### Changed
 - **Tasks**: a task's Edit limits panel shows only the limits in effect; other workflows and measures are added on demand, and "No limit for this task" is a button under the field.
