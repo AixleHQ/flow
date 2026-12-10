@@ -130,7 +130,7 @@ module Runners
         check_workspace!(workspaces, environment)
         script = install_script
         token = Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
-        run_install!(workspaces, environment, token, script)
+        run_install!(workspaces, environment, token, script, host_sessions: HostMode.install?(environment.runner))
       end
 
       # What follows a session (runner-coder.md §18.2, §18.3). The policy is read now, so a
@@ -288,9 +288,10 @@ module Runners
                                                       digests: digests)
       end
 
-      def run_install!(workspaces, environment, token, script)
+      def run_install!(workspaces, environment, token, script, host_sessions: false)
         name = environment.external_id
         arguments = "--token #{Shellwords.escape(token)} --name #{Shellwords.escape(name)}"
+        arguments += " --host-sessions" if host_sessions
         command = "if [ \"$(id -u)\" -eq 0 ]; then sh -s -- #{arguments}; else sudo -n sh -s -- #{arguments}; fi"
         timeout = Settings.runners.install_timeout.to_i
         result = run!(workspaces, environment, "the install", timeout: timeout, command: command, stdin_data: script, secret: token,

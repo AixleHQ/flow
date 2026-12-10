@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/aixlehq/aixle-runner/internal/credentials"
+	"github.com/aixlehq/aixle-runner/internal/hostmode"
 	"github.com/aixlehq/aixle-runner/internal/journal"
 	"github.com/aixlehq/aixle-runner/internal/preflight"
 	"github.com/aixlehq/aixle-runner/internal/protocol"
@@ -37,6 +38,10 @@ type ConfigureOptions struct {
 	// published image sets it. It counts as NoAutoUpdate, so the platform records
 	// the machine as one that does not update itself (DESIGN.md §14.4).
 	NoSelfUpdate bool
+	// HostSessions is `--host-sessions`: the machine is installed for the `host`
+	// execution mode. The preflight adds the host checks, and the mode is persisted
+	// in the state directory once the machine is registered.
+	HostSessions bool
 	// Preflight is the machine the preflight inspects.
 	Preflight  preflight.Env
 	HTTPClient *http.Client
@@ -99,6 +104,9 @@ func Configure(ctx context.Context, opts ConfigureOptions) error {
 	fmt.Fprintln(opts.Out, "Checking this machine...")
 	// The free space is measured where the runner keeps its state, for information.
 	opts.Preflight.StateDir = opts.StateDir
+	if opts.HostSessions && opts.Preflight.Host == nil {
+		opts.Preflight.Host = &preflight.HostEnv{}
+	}
 	report, err := preflight.Run(ctx, opts.Preflight)
 	if err != nil {
 		return fmt.Errorf("the machine did not pass the preflight, so it was not registered:\n  - %s",
@@ -135,6 +143,11 @@ func Configure(ctx context.Context, opts ConfigureOptions) error {
 	creds := credentials.Credentials{URL: opts.URL, Environment: reg.Environment, TokenPair: reg.TokenPair, AutoUpdate: autoUpdate}
 	if err := store.Save(creds); err != nil {
 		return fmt.Errorf("the machine was registered, but its credentials could not be stored, so this machine cannot use them: unregister it on the runner page and run configure again with a new token: %w", err)
+	}
+	if opts.HostSessions {
+		if err := hostmode.Write(opts.StateDir, true); err != nil {
+			return fmt.Errorf("the machine was registered, but its mode could not be stored: %w", err)
+		}
 	}
 	if err := handTo(owner, opts.StateDir); err != nil {
 		return err

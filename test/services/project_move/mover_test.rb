@@ -294,7 +294,7 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
 
   test "a step's runner, a step run's frozen runner and the steps' versions lose the source runner" do
     runner = create(:runner, company: @s.source, name: "Prod VPC")
-    step = create(:step, workflow: @s.workflow, position: 9, runner: runner)
+    step = create(:step, workflow: @s.workflow, position: Step.unscoped.where(workflow_id: @s.workflow.id).maximum(:position).to_i + 1, runner: runner)
     step_run = create(:step_run, workflow_run: @s.completed_run, step: step, runner_id: runner.id)
     @s.workflow.update_column(:current_version_number, @s.entity_version.number)
     on_runner = Versions.save!(@s.workflow, actor: Versions::Actor.system) { |workflow| workflow.update!(description: "x") }
