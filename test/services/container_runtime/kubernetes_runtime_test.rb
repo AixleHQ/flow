@@ -1411,6 +1411,21 @@ module ContainerRuntime
       assert_requested :get, secret, times: 2
     end
 
+    test "API discovery that cannot connect is repeated" do
+      discovery = "http://kube.test/apis/traefik.io/v1alpha1"
+
+      with_kube_api do
+        stub_request(:get, discovery).to_raise(Net::OpenTimeout).then.to_return(json_response({
+          kind: "APIResourceList", groupVersion: "traefik.io/v1alpha1",
+          resources: [ { name: "middlewares", singularName: "middleware", namespaced: true, kind: "Middleware", verbs: %w[create get] } ]
+        }))
+
+        assert @runtime.send(:traefik_client).discovered
+      end
+
+      assert_requested :get, discovery, times: 2
+    end
+
     test "a bootstrap read gives up once the API stays unreachable, and creates nothing" do
       secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
 

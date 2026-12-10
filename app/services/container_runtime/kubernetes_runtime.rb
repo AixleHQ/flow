@@ -71,9 +71,10 @@ module ContainerRuntime
     # request. A connection that will be made at all is made in milliseconds, so
     # one lost in the network must cost a call seconds, not the whole minute.
     API_TIMEOUTS = { open: 5 }.freeze
-    # A read on the way to a running session is repeated on a transient error:
-    # one connection lost in the network says nothing about the object read, and
-    # the next attempt gets through (Sentry PALAD-AI-TEMPORAL-2J).
+    # A read that starting a session or waiting for a container depends on is
+    # repeated on a transient error: one connection lost in the network says
+    # nothing about the object read, and the next attempt gets through
+    # (Sentry PALAD-AI-TEMPORAL-2J).
     READ_ATTEMPTS = 3
 
     # -- Lifecycle ------------------------------------------------------------
@@ -1430,9 +1431,7 @@ module ContainerRuntime
         timeouts: API_TIMEOUTS
       )
 
-      begin
-        client.discover unless client.discovered
-      end
+      read_with_retry { client.discover } unless client.discovered
 
       @traefik_client = client
     end
@@ -1448,9 +1447,7 @@ module ContainerRuntime
         timeouts: API_TIMEOUTS
       )
 
-      begin
-        client.discover unless client.discovered
-      end
+      read_with_retry { client.discover } unless client.discovered
 
       @networking_client = client
     end
