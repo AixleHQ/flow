@@ -1,6 +1,6 @@
 # The Go runner relay service: the interactive tunnel, and the home of the runner's long-held connections
 
-**Status:** accepted (task #253, "Runners 16a"), revised after Alex's review of PR #796 (2026-11-19). Rows 16b–16f of §13 are built (#815, #818, #821, #828, #276) and 16g (#277) lifted the interactive refusal in `Runners::Selection` (its staging validation is the QA of #277); the takeover rows 24–27 are pending, and the `runner-gateway` process still runs (`config/puma_runner_gateway.rb`, `Procfile.dev`) beside `runner_relay`. **Round 2 (task #267, "Runners 16b", 2026-11-19):** §5.7 compares our own multiplexer with smux, yamux and SSH channels and recommends keeping §5 (own protocol); §5.8, §12, §13 and §13.1 are written for it. The build took our own protocol: `runner/protocol/tunnel` imports no third-party multiplexer.
+**Status:** accepted (task #253, "Runners 16a"), revised after Alex's review of PR #796 (2026-11-19). Rows 16b–16f of §13 are built (#815, #818, #821, #828, #276) and 16g (#277) lifted the interactive refusal in `Runners::Selection` (its staging validation is the QA of #277); of the takeover, row 25 is built and rows 24, 26 and 27 are pending (row 24 is designed and cut in §10.2.1 to §10.2.5 and §13, task #331), and the `runner-gateway` process still runs (`config/puma_runner_gateway.rb`, `Procfile.dev`) beside `runner_relay`. **Round 2 (task #267, "Runners 16b", 2026-11-19):** §5.7 compares our own multiplexer with smux, yamux and SSH channels and recommends keeping §5 (own protocol); §5.8, §12, §13 and §13.1 are written for it. The build took our own protocol: `runner/protocol/tunnel` imports no third-party multiplexer.
 **Naming (Alex, 2026-11-19):** the service is **`runner-relay`** everywhere: the directory `runner-relay/`, the binary `aixle-runner-relay`, the image and the Helm workload `runner-relay`, the variables `RUNNER_RELAY_*`, the metric prefix `runner_relay_`, the Redis channel `runner_relay` and the internal endpoints `/api/v1/internal/runner_relay/…`. It is not `runner-gateway`: that name belongs to the Rails deployment until row 26, and the Go service never becomes the whole gateway (the token checks, `Rack::Attack` and every short endpoint stay in Rails). In the text, "the relay" means this service.
 **Parent:** [`DESIGN.md`](DESIGN.md) §6.9.5 (the tunnel) and §15 row 16. It refines §6.9.5 and
 replaces row 16 with the rows 16b to 16g of §13 below, and adds the rows 24 to 26 for the
@@ -751,14 +751,16 @@ connection and is the only deployment with a long-lived-connection budget:
 
 ### 10.2 The ops long-poll
 
+*Decided in row 24's design (task #331): this is the way built first, and §10.2.1 explains why the wake frame is not. §10.2.2 to §10.2.5 are what changes in each part, liveness, the rollout and the sizing.*
+
 The wire does not change: the runner still sends `GET /runner/v1/ops?after=&wait=` and still gets the same
 answers (`PROTOCOL.md` §5.4), so no runner release is needed and protocol 1 stands. The ingress sends that
 one path to the relay. For each request the relay:
 
 1. forwards it to Rails **with `wait=0`**, the client's headers and its address in `X-Forwarded-For`;
 2. if Rails answers anything but `200 {"ops": []}` (ops, an `update`, a refusal, a `429`), answers the same;
-3. otherwise reads the channel from the answer's `X-Aixle-Runner-Wake: runner_env_<id>` header (added to the
-   empty `wait=0` answer by the gateway code; the relay strips it) and makes sure it is subscribed to that
+3. otherwise reads the channel from the answer's `X-Aixle-Runner-Wake: runner_env_<id>` header (added by the platform to the
+   `wait=0` answer that has no ops and no `update`, §10.2.2; the relay strips it) and makes sure it is subscribed to that
    channel (with the Action Cable prefix). **The subscription is kept per connected machine between polls**
    (dropped 60 s after the machine's last poll), so in steady state it is already live before the first read
    and no second read is needed to close the gap. Only a machine's first poll after it was away (no live
@@ -794,44 +796,90 @@ short request to the web app,** so the token and the check order of §3 are the 
   waiting poll at all times, so a per-IP cap would refuse a customer with many machines as a matter of course.
   A request with a bad token never reaches a wait, since the first short read to Rails answers `401`.
 
-#### 10.2.1 Option for row 24: commands over the runner's persistent WebSocket
+#### 10.2.1 The way for row 24: the long-poll in the relay first, the wake frame later (task #331, decided here)
 
-Requested by Alex (2026-11-19) as a direction to consider **before row 24 is cut**. It is **not decided
-now**: row 24 decides it when it is cut. The idea: once the relay is in Go, one WebSocket per machine held
-at all times costs little, and the relay, which already listens to `runner_env_<id>`, tells the runner over
-that connection when there is work, so the long-poll goes away.
+Alex asked (2026-11-19) that row 24 decide, before it is cut, whether commands go over the runner's persistent WebSocket instead, and said variant (a), a wake frame and one short read, was his preference to start with. This section records the comparison and the decision. The two ways are not alternatives in the way the question first suggests, and that decides it.
 
-| | **(a) Wake frame, then one short read (Alex's preference to start with)** | (b) The relay fetches the ops and pushes them |
-| --- | --- | --- |
-| How | The relay sends a `WAKE` frame (stream 0, relay to runner). The runner then makes one `GET /runner/v1/ops?wait=0` to Rails, as the runner does at the end of a poll today | On a wake, the relay reads the ops from Rails and sends them as frames; the runner answers results as now |
-| Token check, check order, `Rack::Attack` | Stay in Rails: the read is an ordinary gateway request with the machine's token | The relay would need the machine's token (it never sees it, §3.1) or an internal endpoint that repeats the check order and the throttle, and the two would drift |
-| Delivery | The ops wire (`after=`, results, replay) is the one that exists | A second delivery path with its own acknowledgement and replay rules |
-| Cost | One short request per op, plus a fallback read (below) | Less latency, a new endpoint and a new contract |
+| | **Long-poll in the relay (§10.2)** | **(a) Wake frame, then one short read** | (b) The relay fetches the ops and pushes them |
+| --- | --- | --- | --- |
+| How | The runner's request stays as it is; the relay holds the wait and makes two `wait=0` reads | The relay sends a `WAKE` frame (stream 0, relay to runner); the runner reads once with `wait=0` | On a wake the relay reads the ops from Rails and sends them as frames |
+| Runner change | **None.** Protocol `1` and every released runner work | A `HELLO` field, a fallback read on a timer, a poll-or-wake switch, `tunnel: always`: **a runner release**, then a long tail of old runners | The same, plus a second delivery path |
+| Requests to the web app per idle machine | 2 per 25 s cycle (0.08 a second); 80 a second per 1,000 machines | 1 per 25 s (the fallback read, which is also the liveness read); 40 a second per 1,000 machines, plus 1 per op | One per op, plus the fallback |
+| Connections the relay holds per idle machine | 1 HTTP request, about 20 to 30 KiB (estimate, §10.2.5) | 1 WebSocket, with its goroutines and buffers (similar or slightly more); plus the same long-poll connection for every runner that has not updated | 1 WebSocket |
+| Token check, check order, `Rack::Attack` | In Rails, on every read | In Rails, on the read | A copy in Go, or the machine's token in the relay (§3.1 says it never sees it) |
+| Idle machines | Nothing new | The tunnel is open at all times (`mode: always`): the relay's memory, its reconnect storms after a restart (one ticket request per machine) and its `holders`/reconcile logic (§8), all designed for a connection that exists while a session does, now cover every machine | As (a) |
 
-What it means for the rest of the design, for either variant:
+**Decision: the long-poll held in the relay (§10.2) is built now; (a) is not built in row 24 and is recorded as the next step, with the trigger below; (b) stays recorded and not recommended.** The reasons:
 
-- **The tunnel's `mode: always` (§3.2).** The option needs the connection open for an idle machine, so the
-  platform sets `tunnel: {"mode": "always"}` for runners that use it. The relay's memory then follows connected
-  machines, not running sessions: an idle connection holds only its goroutines and small buffers (windows are
-  per open stream), but 1,000 machines are 1,000 held connections and the pod is sized for it in 16f/row 24.
-  The ticket is minted per connect, not per session, and `HELLO`'s `session_id` is already nullable (§5).
-- **Protocol version.** HTTP protocol `1` does not change. `WAKE` is a new relay frame type, and an unknown frame
-  type closes the connection with 1002 (§5), so it is **negotiated**: the runner's `HELLO` reply declares
-  `"wake": true`, and the relay sends `WAKE` only to a runner that did. This is an additive field and needs no
-  new relay protocol version.
-- **Runners that still poll.** Every runner without the feature, and any runner whose network breaks
-  WebSockets, keeps the long-poll through the relay as §10.2 describes; both paths stay until the last old
-  runner is gone. A runner with a live tunnel and `wake` stops long-polling and reads on `WAKE`.
-- **Liveness.** The tunnel is not a liveness signal (§3.2) and the platform's offline detection is fed by polls.
-  So a runner on this path still makes a `wait=0` read on a fixed fallback interval (for example every 25 s),
-  which doubles as the lost-wake safety net. That is one request a machine per interval, against two in the
-  long-poll's steady state, and the tunnel's loss is covered by falling back to the long-poll at once.
-- **Row 24's decision.** Cut it with the measured request load of §10.2, the number of idle connections the
-  relay holds, and whether (a) is enough. (b) is recorded as an option and not recommended.
+1. **The long-poll in the relay has to exist whatever else is chosen.** The rule of the earlier text of this section holds: every runner without the feature, and every runner whose network breaks WebSockets, keeps the long-poll, and both paths stay until the last old runner is gone. So (a) can only be added to the long-poll, never replace it. Choosing (a) first would still build the long-poll after it, and delay the one goal of row 24: that no web app thread waits on an idle machine.
+2. **The long-poll in the relay needs no runner release.** The machines move by the ingress alone (§10.2.4). (a) cannot start to pay off until a runner release has gone out and customers have updated their machines, which is weeks of a mixed fleet, and every one of those weeks still has the long-poll in use by the rest.
+3. **(a) saves requests, not connections.** An idle machine holds one connection in either way, so the relay's sizing is the same (§10.2.5). The difference is the web app's load: about 40 short requests a second per 1,000 machines, and that is the whole of (a)'s gain. It is a load the web app has to carry only if the staging measurement of 24e says it is not small.
+4. **(a)'s costs fall on the parts the platform wants to keep small:** a runner release lane, a second state machine in the runner (poll or wake), `tunnel: always` for idle machines, and a relay that has to be up and connected for a command to be delivered promptly.
+5. **Nothing the long-poll in the relay builds is thrown away by (a).** The `X-Aixle-Runner-Wake` header, the Redis subscription per machine and the replace rule are what a later `WAKE` frame sends from: the relay already knows the channel of a machine from its connection's ticket, and the runner's wake is the same "read now" as the end of a wait. The task that adds (a) writes the runner side and the `HELLO` field and leaves the Rails side as it is.
 
-The alternative, authenticating and counting in Go (a cached check, a second copy of `Rack::Attack`'s windows
-in Redis), is rejected for the takeover: it would duplicate the check order and the throttle, and the two would
-drift. It remains open if the request load above is ever a problem (§16).
+**The trigger for (a).** Row 24e measures, on staging with a real fleet of test machines and then on the first production days, the web app's short ops requests per second per 1,000 machines and the share of the web tier's capacity they take. (a) is cut as a task of its own only if Alex, reading that number, decides it is too much. Until then it is deferred (§16). The shape (a) would take is the one the table gives, with these rules kept from the earlier text:
+
+- `WAKE` is a new relay frame type. An unknown type closes the connection with 1002 (§5), so it is **negotiated**: the runner's `HELLO` reply lists `"wake"` in `features` (§5.8's mechanism, no new field and no new relay protocol version), and the relay sends `WAKE` only to a runner that did.
+- The runner on that path keeps a `wait=0` read on a fixed interval of 25 s, which is the liveness signal (§10.2.3) and the lost-wake safety net; it falls back to the long-poll at once when the tunnel is lost.
+- The platform sets `tunnel: {"mode": "always"}` for the runners that use it, and the relay's memory then follows connected machines, not running sessions.
+
+The alternative, authenticating and counting in Go (a cached check, a second copy of `Rack::Attack`'s windows in Redis), is rejected for the takeover: it would duplicate the check order and the throttle, and the two would drift. It remains open if the request load is ever a problem (§16).
+
+#### 10.2.2 What changes in each part
+
+**The relay** (`runner-relay/`). One handler for `GET /runner/v1/ops` (the mux entry beside the tunnel's and the proxy's), a subscriber for the machines' channels, and metrics. New files in `internal/relay/`: `ops.go` (the handler), `opswait.go` (the subscriber and the table of waiting polls), with their tests; a method on `internal/rails.Gateway` for the short read, following `AuthorizeProxy` (`gateway.go`: the call's headers, the `Observe` hook, a 10 s client timeout). The handler is §10.2's four steps, with these decisions:
+
+- **The query.** The relay reads `after` and `wait` as `ops.query.json` does (a base-10 integer, `wait` over 25 is 25, default 25). A request whose `wait` or `after` is not a valid integer, or any other query key, is forwarded to Rails **unchanged** and answered as Rails answers: a `wait=0` substituted for a bad `wait` would turn the platform's `400 invalid_request` into a `200`. Only a valid `wait` above 0 is replaced by `wait=0` on the forward.
+- **What is forwarded.** The runner's headers as they are (`Authorization`, `X-Aixle-Runner-Protocol`, `X-Aixle-Runner-Version`, the rest of a small allow-list as `authorizationHeaders` in `gateway.go`), and `X-Forwarded-For` as §10.3 builds it: the request's own with the address it came from added.
+- **The first answer decides.** The relay waits only when Rails answered `200` and the answer carries `X-Aixle-Runner-Wake`. Every other answer, `200` with ops, `200` with an `update`, `401`, `403`, `400`, `429`, is passed on at once, status, body and the headers of §10.3's list. The platform sets the wake header on **exactly** the answer that has no ops and no `update`, so the relay never has to read a body to decide. A body the relay cannot read is never needed; it passes the answer on unread.
+- **An answer from Rails that is not a clean one** (the gateway does not answer, a timeout, a `5xx`) is `502 upstream_unavailable` with `X-Aixle-Runner-Refusal`, as §10.3 does. The runner's loop backs off on it (`runner/internal/machine/loop.go` retries every error that `protocol.Classify` does not call a bug), and 24c's test proves a `502` and a `503` are not classed as a bug.
+- **One waiting poll per bearer.** The table of waiting polls is keyed by the SHA-256 of the bearer (never logged, never the token). A new waiting poll **replaces** an older one of the same digest, which answers `{"ops": []}` at once with the headers of a normal answer and does a final read (below). It does not refuse the new one: a runner that retried after a lost connection must get its wait back. `Queue.poll`'s rule that a newer poll of the *environment* ends the older one is kept as it is by the Redis announcement, which the relay publishes after subscribing (as `Queue.announce` does) and which also ends a poll that is held by the gateway, so that both paths agree during the rollout.
+- **The subscription per machine.** `opswait.go` owns one `redis.PubSub`, and subscribes and unsubscribes channels on it by name. The channel is `Channel`'s prefix rule applied to the wake header's value (`<prefix>:runner_env_<id>`). A machine's subscription is created by its first wait and dropped 60 s after its last poll ended (a timer per entry, reset by each poll). Messages are dispatched by channel to the machine's waiter. `op_enqueued` ends the wait. `poll_waiting` ends it unless its `poll_id` is the relay's own; anything else that is not a JSON object is ignored, since the final read makes a mistake cost one read, as `Queue.decode` says. A machine whose subscription was not live at its first read subscribes, waits for the confirmation (at most 2 s, as `SUBSCRIBE_TIMEOUT`), and **reads once more** before it waits, which is the one gap-closing read of §10.2 step 3.
+- **A broken Redis.** When the subscriber reconnects or fails to receive, the relay ends every wait at once, so each machine makes its final read (an op that was enqueued while the subscription was down is delivered within a read, not at the end of a wait), and waits again on the next poll. Subscribing that fails answers the poll after a 1 s pause by a final read, which is a short poll against Rails, and `/readyz` already fails when the signal subscription is down (§2.4).
+- **The end of a wait.** On a message, at the end of `wait`, on a replacement and on drain, the relay makes the final `wait=0` read and answers what Rails answers. If the runner's connection is gone (the request's context is cancelled) the relay makes **no** final read: that read would be recorded as the machine's sign of life (§10.2.3) for a machine that is not there.
+- **A cap on waiting polls.** `RUNNER_RELAY_OPS_MAX_WAITING` (default 20,000; the number is the pod's sizing, §10.2.5). Past it the relay answers `503 unavailable` with `Retry-After` and `X-Aixle-Runner-Refusal: unavailable`, without a read. The runner backs off. There is no per-IP cap (§10.2, Alex, 2026-11-19).
+- **Drain.** On `Drain` (§5.4) the relay ends every wait with its final read, answers new ops requests `503`, and `/readyz` fails; the 30 s of the drain are enough, since a wait ends at once.
+- **No `WriteTimeout`.** `http.Server` in `cmd/aixle-runner-relay/main.go` has only `ReadHeaderTimeout`; the handler keeps it so, and the proxy's per-write deadline model (§10.3) is not used here: an answer is a few hundred bytes.
+- **Metrics** (names proposed): `runner_relay_ops_requests_total{result}` with `passed` (answered at the first read), `woken`, `timed_out`, `replaced`, `drained`, `gone` (the client left), `unavailable`, `capped`; `runner_relay_ops_waiting` (gauge); `runner_relay_ops_subscriptions` (gauge); `runner_relay_ops_wait_seconds` (histogram); `runner_relay_ops_wake_lag_seconds`, the time from the message's arrival to the answer; and the existing `runner_relay_rails_request_seconds` with a new endpoint label `ops`. A request is logged with the machine's environment id, the result and the duration, never the query or a token.
+
+**The web app** (`app/controllers/runner_gateway/v1/operations_controller.rb`, `Runners::Infrastructure::Operations::Queue`):
+
+- **`X-Aixle-Runner-Wake: runner_env_<id>`** is set on the `200` answer of a request whose `wait` is `0`, when `ops` is empty and no `update` is offered. `Queue.channel_for` gives the name, so there is one copy of it. It is not part of the protocol a runner needs: a runner ignores it, and `PROTOCOL.md` §5.4 says so in one line. The wait branch of `OperationsController#index` is untouched in row 24 (the gateway still answers `wait>0` until the ingress has moved), and `Queue.poll`'s `wait=0` branch (`deliver!`, neither waiting nor announcing) is what the relay's reads use.
+- **`X-Forwarded-For`.** The relay's forward carries the runner's address in `X-Forwarded-For`, and `Rack::Attack` must count it (`req.ip` in `config/initializers/rack_attack.rb`: `runner-gateway/ip`, 3,000 a minute; the per-credential 600 a minute is by bearer and needs nothing). `req.ip` is `ActionDispatch::RemoteIp`'s answer, which skips the proxies it trusts, by default the private ranges (loopback, `10/8`, `172.16/12`, `192.168/16`, the IPv6 equivalents). Row 25 relies on this for proxy authorizations already. 24a **verifies** it with a request test (a forwarded address from a trusted peer is the counted IP, from an untrusted peer it is not) and, if the cluster's pod range is not in the default list, adds `config.action_dispatch.trusted_proxies` from a setting (`RUNNERS_TRUSTED_PROXIES`, a comma-separated list of CIDRs, default the Rails defaults) in `config/settings.yml`. Trusting a range that the internet can reach would let any client choose the IP the throttle counts, so the setting names the in-cluster ranges only, and the same list is what the ingress needs (§10.2).
+- **PROTOCOL.md §5.4** says who holds the wait: "the platform", with the gateway's held request and the relay's two reads as the same behaviour for a runner. Its fixtures do not change: the runner's wire does not.
+
+**The runner.** **No change, and no runner release,** for the chosen way. A runner at any released version works on either path. (The staging check uses the current release.) Row 24's pieces do not touch `runner/`.
+
+**`aixle-infra`.** The ingress route for `/runner/v1/ops`: `Host(<the gateway's hosts>) && Path('/runner/v1/ops')` to the `runner-relay` service, on `TRAEFIK_ENTRYPOINT`, with no `terminal-auth` middleware (the runner's bearer is checked in Rails), at an **explicit priority above the gateway's `/runner/v1` route** (above 100 on staging, as the tunnel's route is, §2.3), and the same hosts as the gateway's route. The chart also needs: the relay's `RUNNER_RELAY_GATEWAY_URL` to point at what serves the short reads (the gateway Service until row 26, then the web Service), requests and limits and `GOMEMLIMIT` from §10.2.5, `RUNNER_RELAY_OPS_MAX_WAITING`, a NetworkPolicy rule for the relay's calls to the gateway (row 25's already holds it), and entrypoint timeouts that do not cut a 25 s request (the default `idleTimeout` is longer; 24d checks). The route is added and removed without a deploy of Rails or of a runner. A weighted split (Traefik's weighted service, a share of requests to the relay and the rest to the gateway) is allowed for the first production days: a machine's polls then alternate between the two, and the Redis announcement of the replace rule above is what makes that safe.
+
+#### 10.2.3 Liveness and offline detection
+
+A runner's liveness is the sign of life the gateway records on every authenticated request (`RunnerGateway::V1::ApplicationController#record_heartbeat`, written at most once per `Liveness::RECORD_EVERY`), and a machine is online while that is within `RunnerEnvironment::ONLINE_WINDOW` (90 s). Nothing about this changes, because every read the relay makes is a real request to Rails with the runner's own bearer:
+
+- An idle machine's polls make a read at the start and at the end of each cycle of up to 25 s, so a sign of life reaches Rails at least every 25 s plus the relay's reads' latency, well inside 90 s. On the held path it is the same (the request's start, then its end).
+- **A machine that goes away while its poll waits** makes no read: the relay sees the connection close and ends the wait with no final read (§10.2.2). It goes offline 90 s after its last read, as it does today. A held connection is **not** a liveness signal, and no code in the relay writes one.
+- **The relay is down or unreachable:** no machine's reads reach Rails, and every machine goes offline after 90 s, which is true for the machine's own view: it cannot reach the platform. A runner retries with backoff (1 s growing to 30 s). The recovery is a first poll per machine, spread by the runner's backoff jitter.
+- **Rails is down:** the relay answers `502 upstream_unavailable` without a wait. The runner backs off.
+- **Redis is down:** waits end at once and become short polls (§10.2.2), so delivery continues at about the runner's backoff speed and liveness is unaffected. The reconcile pass already needs Rails, not Redis (§14).
+- The tunnel is still not a liveness signal (§3.2) and no change is made to it.
+
+#### 10.2.4 The rollout
+
+1. **Both paths exist until the last old process is gone.** The gateway keeps `OperationsController`, its wait and its announcement through rows 24 and 25. The relay and the gateway speak the same Redis channel and the same messages, so a runner can be answered by either, and the replace rule holds across them.
+2. **Machines move by the ingress alone.** The route of §10.2.2 is added on staging first, and removing it is the way back. No runner is touched and no machine is registered again. A wake message sent while a machine is held by the gateway is heard by the gateway's poll, and while held by the relay by the relay's: both subscribe.
+3. **Production** takes the route after staging has run for a period Alex chooses (row 24e) and 24e's measurements are recorded. The weighted split is optional for the first days.
+4. **A runner release is not needed**, and so no runner lane is involved. (Variant (a) later would need a `runner-v*` release, a minor version, and the platform's pin and `recommended_version` as for any runner change: the lane of `DESIGN.md` §14.2.)
+5. **The end of the gateway's wait** is row 26: once the route has been on the relay for the stable period, row 26 removes the wait from the web app (`Queue.poll`'s waiting branch, the subscription and the announcement it makes, the `reauthenticate` after a wait in `OperationsController`) and has the controller treat any `wait` above 0 as `0`, so that no web app thread can ever wait on an idle machine whatever the route. The publisher side (`Queue.wake`) stays: the relay listens to it. `PROTOCOL.md` §5.4 keeps its words for a runner, and its "Waiting" bullet says the platform holds the request.
+
+#### 10.2.5 Sizing
+
+Production figures are not used here; the sizing is a method and an estimate that 24e checks.
+
+- **What one waiting poll holds in the relay:** a connection (one file descriptor), the `net/http` server's read and write buffers (4 KiB each), a goroutine, a timer, an entry in the waiting table and in the subscription table (a few hundred bytes), and a share of one Redis connection. The estimate is 20 to 30 KiB, so 1,000 machines are about 30 MiB and 10,000 about 300 MiB. 24e measures the real number as the pod's memory over `runner_relay_ops_waiting`.
+- **Limits:** the pod's memory limit is what the tunnel and the proxy need (§14; "16 MiB per machine at full windows" is the tunnel's worst case, not the poll's) plus the estimate above times `RUNNER_RELAY_OPS_MAX_WAITING`; `GOMEMLIMIT` at 90% of it; the file descriptor limit at least twice the cap. The cap's default of 20,000 is a safety bound, not a target, and is revised from the measurement.
+- **Redis:** one connection for the machines' subscriptions, with a channel for each connected machine, and one `PUBLISH` per waiting poll for the announcement: 0.04 a second per machine.
+- **The web app:** two short reads per machine per cycle (§10.2); §10.4's thread-budget item for row 26 takes the measurement.
+- **A single replica is now on the path of every command.** A relay outage stops command delivery and puts every machine offline after 90 s, where the gateway was the same single point before. The ops path has no machine-to-pod state (a poll can be served by any pod: its subscription is the pod's own, and the announcement crosses pods through Redis), so a second replica would be safe for ops alone; the tunnel is what needs row 27 (§11). Row 24 does not add one. §14 has the risk.
 
 ### 10.3 The callback proxy
 
@@ -986,12 +1034,17 @@ design) and 16b to 16g. The takeover rows 24 to 26 follow in the same table.
 | **16e** | **The browser path.** The relay's edge handler (routing by token and surface, the stream `Transport`, path rules, header cross-check), signal subscription, the reconcile pass, revocation; the runner's `Dialer`s (the sidecar's `dial.sock` and the `network: host` dial) and the port check at start (`ports_in_use`); the readiness measurement of §9. End to end on the `local` adapter in Compose. `external_runners` stays on the test company only | 16d |
 | **16f** | **`aixle-infra`.** The Deployment, Service, Secret and ConfigMap, the two ingress routes of §2.3 (on `TRAEFIK_ENTRYPOINT`; `/t/` on `route_domain_host`, the tunnel on the gateway's hosts; explicit priorities), the NetworkPolicy ingress rules, the scrape and the alerts. A separate repository's task, which can start once 16c's image exists. Requirements from 16e: the relay's edge listener trusts `X-Session-Id` as proof that `ws_auth` ran, so it must be reachable only through the ingress and `terminal-auth` (for example by a NetworkPolicy), and the admin port is never published; `RUNNER_RELAY_RAILS_URL` and `RUNNER_RELAY_INTERNAL_TOKEN` are required; `RUNNER_RELAY_TICKET_KEY` has the same value as the platform's `RUNNERS_RELAY_TICKET_KEY` | 16c |
 | **16g** | **Parity and the first customers.** Lift `interactive_terminal` (`Runners::Selection`, the capability table, the form's disabled runners and the builder); the session page; the user guide text; the staging validation of the interactive path on a real machine (QA); then `external_runners` can go to the first named companies (`DESIGN.md` §12.2, phase 4). `PROTOCOL.md` is checked against what was built | 16e, 16f |
-| **24** | **The ops long-poll moves into the relay** (§10.2): `X-Aixle-Runner-Wake` on the empty `wait=0` answer, the relay's `/runner/v1/ops` handler with the subscription, the per-machine subscription kept between polls, the replace rule, the trusted `X-Forwarded-For`, the ingress route; the gateway keeps answering the path until the ingress moves. **Decides first whether commands go over the runner's persistent WebSocket instead (§10.2.1); variant (a), a wake frame and one short `wait=0` read, is preferred (Alex, 2026-11-19), and the decision is made when this row is cut** | 16g |
+| **24a** | **The web app's half** (§10.2.2). `X-Aixle-Runner-Wake` on the `200` answer of a `wait=0` request with no ops and no `update` (`OperationsController`, `Queue.channel_for`); the check that `Rack::Attack` counts the forwarded address and, if needed, `RUNNERS_TRUSTED_PROXIES`; the `PROTOCOL.md` §5.4 line. Changes no behaviour a runner sees. Tests: request tests of the header (present, and absent with ops, with an `update`, with a refusal, with `wait>0`) and of the counted IP. Staging check: `curl` an idle machine's token with `wait=0` and read the header | 16g |
+| **24b** | **The relay's subscriber** (§10.2.2, `opswait.go`): the channel table over one `redis.PubSub`, the 60 s keep, the confirmation, the wake of every waiter on a reconnect, the announcement and own-announcement filter. No handler, nothing routed. Tests: against a Redis test instance (as `subscriber_test.go`): subscribe, message, keep and drop with a fake clock, a reconnect, a `poll_waiting` of another poll and of its own. Staging check: the image runs and `runner_relay_ops_subscriptions` is 0 | 16g |
+| **24c** | **The relay's ops handler** (§10.2.2, `ops.go`; the `rails.Gateway` read): the query rules, the first read, the wait, the replace rule, the final read, the cap, the drain, the metrics. Served at `/runner/v1/ops` by the relay, which the ingress does not route to yet. `PROTOCOL.md` §5.4's wording. Tests: a fake Rails and Redis for each step of §10.2 (an answer passed on, a wake, a timeout, a replace, a bad `wait` forwarded unchanged, a client that leaves makes no final read, `502`/`503` and the cap, a drain), a `go test -race` leak check as in §12, and a runner-side test that `502` and `503` are retried and not classed as a bug. Staging check: a port-forward to the relay with a real machine's token: a 25 s empty wait, an op enqueued ending it at once, a second poll replacing the first | 24a, 24b |
+| **24d** | **`aixle-infra`** (§10.2.2): the ingress route for `/runner/v1/ops` on staging, the relay's sizing and `OPS_MAX_WAITING`, the gateway URL, the timeouts check, the alerts on the new metrics. A separate repository's task. Staging check: a real machine's ops arrive through the relay and its `/runner/v1/ops` is no longer seen in the gateway's logs; removing the route puts it back | 24c |
+| **24e** | **Staging validation and measurement** (QA, in the style of 16g): a real machine and a test fleet; the checks of §10.2.3 (a machine that stops goes offline in 90 s, a relay restart, Redis down, Rails down), the measured request rate per 1,000 machines, the relay's memory per waiting poll, and the number Alex reads to decide on (a) (§10.2.1). Then the production route, with the optional weighted split | 24d |
+| 24f (deferred) | **The wake frame** (§10.2.1 (a)): the `wake` feature, the runner's poll-or-wake switch with the fallback read, `tunnel: always`, a runner release. Cut only if 24e's number says so | 24e |
 | **25** | **Built.** **The callback proxy moves into the relay** (§10.3): `POST /runner/v1/proxy-authorizations`, the relay's streaming forward, `RUNNER_RELAY_GATEWAY_URL`; `ProxiesController` keeps its forward for the rollout and loses it in 26. The ingress route is `aixle-infra`'s | 24 |
 | **26** | **Remove the `runner-gateway` deployment** (§10.4), with the `aixle-infra` part: the web app serves `/runner/v1/*`, the body cap in Traefik, the Puma file, the Procfile, the Compose port, the process-mode code, `ActionController::Live`, the chart and its doc | 25 |
 | 27 (deferred) | **More than one relay replica** (§11): the Redis registry and forwarding. Cut when a deployment needs it | 16g |
 
-16f runs in parallel with 16d and 16e. 24 to 26 are not part of the phase 4 release.
+16f runs in parallel with 16d and 16e. 24 to 26 are not part of the phase 4 release. 24a and 24b are independent and can merge in either order. Row 26 gains the item of §10.2.4 (5): the web app stops waiting.
 
 ### 13.1 Task 16b in detail
 
@@ -1083,7 +1136,12 @@ Harm levels are those of `DESIGN.md` §6.9.7 (H1 security or data loss, H2 a ses
 | Two runner versions in the field speak different versions of the wire | H3 | `v`, the subprotocol and `features` (§5.8); the relay serves `[N-1, N]` |
 | The time skew between Rails and the relay, over 60 s | H2, rare | The ticket's `exp` is checked with 5 s tolerance; `runner_relay_tunnel_connects_total{result="bad_ticket"}` shows it |
 | Hosted routes for a session not yet created fall to the relay | H4 | `404` for an unknown token (§7.1), which a hosted pod's route replaces as soon as it exists |
-| The takeover's two short requests per poll cycle (three after a gap) | H3 | Within the limits (§10.2); revisit with real load |
+| The takeover's two short requests per poll cycle (three after a gap) | H3 | Within the limits (§10.2); revisit with real load (24e), and the wake frame of §10.2.1 is the way to halve them |
+| The relay is on the path of every command, with one replica | H2 | A relay outage stops delivery and puts machines offline after 90 s, as the single gateway did. The ops path holds no pod state, so a second replica is safe for ops alone (§10.2.5); a rolling update drains waits at once (§10.2.2). The tunnel still needs row 27 |
+| A wake is lost, or Redis reconnects | H3 | A wait ends within 25 s with a final read at the latest; a reconnect ends every wait at once (§10.2.2) |
+| A forwarded `X-Forwarded-For` is trusted from a range the internet can reach, so a client picks its throttled IP | H1 | 24a's test, and the setting names in-cluster ranges only (§10.2.2) |
+| A final read for a machine that has gone records a sign of life | H3 | No final read after the connection closed (§10.2.2, §10.2.3) |
+| A bad `wait` replaced by `wait=0` hides a `400` | H4 | Invalid queries are forwarded unchanged (§10.2.2) |
 
 ## 15. Decisions and assumptions
 
@@ -1114,6 +1172,12 @@ Harm levels are those of `DESIGN.md` §6.9.7 (H1 security or data loss, H2 a ses
 | 25 | `PROTOCOL.md` stays unedited by this design (accepted); each building task writes its section | Alex, 2026-11-19 (round instructions); §1 |
 | 26 | **Recommended, for Alex's choice:** the multiplexer is our own protocol (option A); smux v2 is the runner-up. The public API of the package hides the choice from 16c to 16e | Task #267, comment of 2026-11-19; §5.7 |
 | 27 | The wire's evolution rules (`features`, the minimum of each limit, floors for the limits, ids that only rise) and the `*.frames` fixture format are the design's, written to remove choices from 16b | §5.8, §13.1; the HTTP harnesses glob `*.json` |
+| 28 | **The ops long-poll is held in the relay first; the wake frame (a) is not built in row 24 and is deferred behind a measured trigger; (b) stays recorded and not recommended.** The long-poll must exist as the fallback in any case, needs no runner release, and (a) saves about 40 short requests a second per 1,000 machines at the price of a runner release, `tunnel: always` and a longer mixed-fleet period. This departs from Alex's preference to start with (a) (2026-11-19, which left the decision to row 24): **Alex to confirm in review** | This design (task #331); §10.2.1 |
+| 29 | Rails marks the one answer the relay waits on, `200` with no ops and no `update`, with `X-Aixle-Runner-Wake` on a `wait=0` request; the relay decides from the header, never from a body | §10.2.2 |
+| 30 | One waiting poll per bearer digest **replaces** the older one; the Redis announcement stays so the gateway's and the relay's polls agree during the rollout | §10.2.2; `Queue.poll` |
+| 31 | No final read for a connection that has gone; a held connection is not a sign of life | §10.2.3; `record_heartbeat` |
+| 32 | Machines move by the ingress alone; no runner release; the web app stops waiting in row 26 (`wait` treated as `0`) | §10.2.4 |
+| 33 | Row 24 is cut into 24a to 24e, with 24f deferred | §13 |
 
 ## 16. Deferred, and what to check
 
@@ -1122,7 +1186,8 @@ Harm levels are those of `DESIGN.md` §6.9.7 (H1 security or data loss, H2 a ses
 - **Measuring** the terminal's latency next to a busy IDE stream on a real machine: 16e's end-to-end check, not 16b's tests (16b proves the frame order, not the milliseconds).
 - **Sentry in the relay**, a per-viewer stream cap, per-viewer re-authorization of open terminals (a separate task for hosted and runners together), WebSocket compression on the stream: not needed for phase 4.
 - **`kubernetes` and `coder` specifics** beyond the `Dialer` seam (§3.3): rows 17 and 19.
-- **Commands over the persistent WebSocket** (§10.2.1): decided when row 24 is cut; (a) is preferred.
-- **Whether the ops long-poll's two short requests per cycle are acceptable** at the fleet size customers reach.
-  If not, the cached-check variant of §10.2 is the next option, and it needs the `Rack::Attack` windows in Go.
+- **Commands over the persistent WebSocket** (§10.2.1): decided in row 24's design: the long-poll first, (a) as row 24f if 24e's measurement asks for it, (b) not recommended.
+- **Whether the ops long-poll's two short requests per cycle are acceptable** at the fleet size customers reach: 24e measures it.
+  If not, the wake frame (24f) is the next option; the cached-check variant of §10.2 is after it, and it needs the `Rack::Attack` windows in Go.
+- **A second relay replica for ops alone** (§10.2.5): possible with no registry; not done in row 24.
 - **Readiness of the ports before `ready`** (§9): measured in 16e.
