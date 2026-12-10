@@ -422,11 +422,7 @@ const SettingsPage = () => {
               </Stack>
             </form>
           </Card>
-          <TaskBudgetDefaultCard
-            projectId={project.id}
-            defaults={taskBudgetDefaults}
-            error={pageErrors?.taskBudgets}
-          />
+          <TaskBudgetDefaultCard projectId={project.id} defaults={taskBudgetDefaults} error={pageErrors?.taskBudgets} />
           {concurrency.split && <ProjectWorkersSection projectId={project.id} concurrency={concurrency} />}
         </div>
 

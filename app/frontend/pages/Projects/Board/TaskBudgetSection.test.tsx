@@ -142,7 +142,7 @@ describe('TaskBudgetSection', () => {
   it('shows a used-up limit', () => {
     render(task([buildTaskBudget({ timeSpend: 3600 })]));
 
-    expect(screen.getByRole('progressbar', { name: 'Total time: 1h 0m / 1h 0m' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Total time: 1h / 1h' })).toBeInTheDocument();
   });
 
   it('renders nothing with the flag off', () => {
