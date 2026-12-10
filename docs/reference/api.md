@@ -37,7 +37,7 @@ session authenticate their caller themselves:
 | Endpoint | Caller | Authenticated by |
 | -------- | ------ | ---------------- |
 | `POST /webhooks/github` | GitHub App | HMAC SHA-256 signature using `GITHUB_WEBHOOK_SECRET`. |
-| `POST /webhooks/gitlab` | GitLab project hook | The repository's secret in the `X-Gitlab-Token` header. |
+| `POST /webhooks/gitlab` | GitLab project hook | The repository's secret in the `X-Gitlab-Token` header. A delivery over 2 MiB is answered 413. |
 | `POST /webhooks/azure_devops/:endpoint_id` | Azure DevOps Service Hooks | HTTP Basic, with the credentials of that subscription. |
 | `POST /webhooks/slack/events`, `/interactions`, `/commands` | Slack | The Slack app's signing secret. |
 | `POST /webhooks/teams/activities` | Microsoft Teams, through the Bot Framework | A Bot Framework token in `Authorization: Bearer`, checked against Microsoft's signing keys. |
