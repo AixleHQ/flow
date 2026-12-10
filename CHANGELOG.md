@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- Runners: the runner of a host-mode machine runs the session ops (`exec`, files, `status`, `logs`) on the machine as the agent user, ends the session with `host.stop`, and scrubs or resets by uid and label: the agent's processes, its home, its compose stacks and its checkouts for a reset. A bare `docker run` container is not touched. Nothing selects host mode yet: the setting that turns it on comes in a later change.
+
 ### Fixed
 - **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".
 - **Sessions & Runs**: in Sentry, each workflow activity's errors and logs carry a trace of their own. Activities that ran one after another on a worker thread shared one trace id, so Sentry linked unrelated sessions' issues as the same trace.

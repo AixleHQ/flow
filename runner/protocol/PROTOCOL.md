@@ -784,7 +784,7 @@ An op, as `GET ops` returns it:
 The result shape is the body of §5.5.
 
 **The session ops** are `exec`, `write_file`, `read_file`, `batch`, `status`, `logs`,
-`container.start`, `container.stop`, `session.start` and `session.stop`. Every one of them acts
+`container.start`, `container.stop`, `host.stop`, `session.start` and `session.stop`. Every one of them acts
 for the session its envelope names, and for no other (§6.2, §6.3):
 
 - A session op whose envelope has no `session_id` is not run: it answers an `error` result with
@@ -808,8 +808,10 @@ marked `expired` by the platform's sweep: `delivered` does not prove the runner 
 are kept 7 days. `sequence` comes from a per-machine counter, so it keeps growing after a prune.
 
 The op names of protocol 1 (DESIGN.md §6.4): `exec`, `write_file`, `read_file`, `batch`, `status`,
-`logs`, `session.start`, `session.stop`, `container.start`, `container.stop`, `env.scrub` and
-`env.reset`. There is no op that only pulls an image: `container.start` pulls it (§6.1).
+`logs`, `session.start`, `session.stop`, `container.start`, `container.stop`, `host.stop`,
+`env.scrub` and `env.reset`. `host.stop` is the op of a host-mode machine (§6.6), a minor addition
+that a platform of protocol 1 may send to a runner that has it, and that an older runner answers
+`unsupported_op`. There is no op that only pulls an image: `container.start` pulls it (§6.1).
 
 **Payload and result schemas.** The gateway carries the payload as an opaque object. Each op's
 payload and result, with its fixtures, are specified below: the agent image (§6.1), the agent
@@ -817,10 +819,11 @@ container (§6.2), the session ops (§6.3) and scrub and reset (§6.4). The plat
 them from `ContainerRuntime::RunnerRuntime`, one op per runtime call of the session's strategy. `session.start` and `session.stop` are reserved and have no schema:
 a runner answers them `unsupported_op` (below).
 
-**Who runs them.** On `manual` the host runner runs every op of this section itself. It runs the
+**Who runs them.** On a machine that is not in host mode (§6.6), the runner runs every op of this section itself. It runs the
 session ops through the Docker Engine API against the environment's session container (exec,
 the archive API for files, inspect for the status), as the platform's development runtime
-does. Nothing of the runner runs inside the agent container.
+does. Nothing of the runner runs inside the agent container. A machine installed for the `host`
+execution mode runs the session ops on the machine itself, as the agent user (§6.6).
 
 **Rules every op follows.**
 
@@ -1297,6 +1300,79 @@ when the op ends, and no longer than the op runs. A file of the session containe
 through the archive API into one before it is sent.
 
 Fixtures: `ops/exec_upload.json`, `ops/exec_upload_failed.json`, `ops/read_file_upload.json`.
+
+### 6.6 A host-mode machine
+
+A machine installed for the `host` execution mode (`aixle-runner service install --host-sessions`;
+runner-host-mode.md §3.7) has no session container for the agent's shell: the agent is a process of
+the machine, as the user `aixle-agent` (uid 1001). The runner chooses its backend at start, from the
+mode its install persisted, and the platform sees the same ops with the same payloads, results and
+error classes as §6.3 and §6.4, except where this section says otherwise. `batch`, the caps of §6.3,
+the uploads of §6.5, `session_required`, `session_mismatch`, `no_session_container`, `interrupted`
+and `result_too_large` hold for both backends, and one set of cases runs against both.
+
+**The session's container.** What §6.3 calls the session container is, on a host-mode machine, the
+**support container**: the container labelled `aixle.com/environment=<key>`,
+`aixle.com/session=<session_id>` and `aixle.com/role=host-support` (`host.start`, row 20e of
+DESIGN.md §15, creates it). The runner finds it by label, as it finds a session container, and an op
+whose `session_id` is not its label's is refused with `session_mismatch`. `exec` needs it running;
+the file ops and `logs` need it to exist.
+
+**The session ops on the machine.**
+
+| Op | On the machine |
+| --- | --- |
+| `exec` | The command runs as `aixle-agent`, with its groups (`docker` among them), no TTY, in its own process group. Its environment is the defaults of the user (`PATH`, `HOME`, `USER`, `LOGNAME`), then the session's environment file (`/var/lib/aixle-runner/host/<key>/env`, root-only), then the payload's `env`. Nothing of the runner's own environment reaches it. `cwd` defaults to `/workspace`. `timeout`, the op's `deadline_at`, `stdin` and the output cap work as in §6.3: the command runs under coreutils `timeout`, and an exit by a signal is reported as `128 + signal` |
+| `write_file` | The file is written beside its target and renamed into place, so a symlink at the target is replaced and never written through. Missing parents are created, owned by root with mode `0755`, as in §6.3 |
+| `read_file` | One regular file of the machine; a symlink is followed once |
+| `status` | `missing` without a support container; `starting` for a container that is created or restarting, or whose tmux has no `agent` session yet; `terminated` for a container that has exited, or whose pane is dead (`remain-on-exit` keeps the pane of a CLI that ended), with the `exit_code` of the container or the pane's `pane_dead_status`; otherwise `running`. `data` carries `container_id` and `name` |
+| `logs` | The tail of `/tmp/terminal_output.log` on the machine, which the support container writes through its mount of the machine |
+
+**The uid map.** An op names an owner in the numbering of a session container, where the agent is
+uid and gid `1001` and root is `0`. The machine maps exactly those two: `exec`'s `user` (a name or
+uid with an optional `:group`) is `""`, `aixle-agent` or `1001` for the agent and `root` or `0` for
+root; `write_file`'s `uid` and `gid` are `0` or `1001`. Anything else is refused before it runs,
+with `error.class` `forbidden_owner`: the machine has users the platform knows nothing about.
+
+#### `host.stop`
+
+Stops the support container of the envelope's session, SIGTERM and SIGKILL 10 seconds later, and
+removes it with its anonymous volumes. The agent's files stay: the platform reads the session's
+outputs with `read_file` before the scrub. The session's environment file (its secrets) is removed
+first, once the support container is found to be the session's. Payload: `{}`.
+
+| Outcome | `status` | `data` | `error.class` |
+| --- | --- | --- | --- |
+| The container is gone | `ok` | `{"removed": <boolean>}`: `false` only when it went away while it was being stopped | |
+| The environment's support container is another session's | `error` | | `session_mismatch`; the container is not touched |
+| The environment has no support container | `error` | | `no_session_container` |
+| The daemon refused, or the environment file could not be removed (the op can be retried) | `error` | | `docker_error` |
+| The payload is not an object | `error` | | `invalid_payload` |
+
+#### `env.scrub` and `env.reset`
+
+The same ops as §6.4, by ownership and never by enumeration, with the payload's `image` accepted and
+not used. The runner acts on its own uid, its labels and the paths below:
+
+| | `env.scrub` | `env.reset` |
+| --- | --- | --- |
+| The environment's containers (the support container) | Stopped and removed with `docker rm -f -v` | the same |
+| The agent's processes | Every process of uid 1001 ended with SIGKILL, until none is left | the same |
+| The Docker objects of the session | Containers, networks and volumes that carry `aixle.com/environment=<key>`, an `aixle.com/session` label, or the compose project `aixle-s<digits>` that a host session's `docker compose` uses. Containers go with `docker rm -f -v`, so the anonymous volumes of an image's `VOLUME` go too. Images stay. **An object made by a bare `docker run`, or under another project name, carries none of these labels and survives** | the same |
+| The agent's homes (each `HOME` the runner has seen) | Emptied, the skeleton (`/etc/skel`) restored, owned by the agent | the same |
+| `/tmp`, `/dev/shm/tmux` | The files and empty directories owned by uid 1001, on the same filesystem, removed | the same |
+| `/tmp/terminal_output.log`, `/var/log/mitm` | Removed, emptied | the same |
+| `/workspace/outputs`, `/workspace/.aixle` | Emptied (a link there is removed, not followed) | Everything under `/workspace` removed; the directory stays |
+| `/workspace` checkouts | **Kept** | **Wiped** |
+| The session directory (the environment file, the CA) | Removed | Removed |
+
+The result's `data` carries `removed_containers`, `removed_networks`, `removed_volumes` (each sorted),
+`killed_processes` (how many it ended), and for a scrub `outputs_emptied`. A step that fails, or
+a process or the support container that is left, is `scrub_failed` (`reset_failed` for a reset).
+**Changes made through `sudo`, and anything outside the rows above, are not cleaned**: only a fresh
+machine guarantees that.
+
+Fixtures: `ops/host_stop.json`, `ops/host_scrub_and_reset.json`.
 
 ## 7. Versioning
 

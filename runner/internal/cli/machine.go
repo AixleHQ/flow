@@ -16,6 +16,7 @@ import (
 	"github.com/aixlehq/aixle-runner/internal/backoff"
 	"github.com/aixlehq/aixle-runner/internal/credentials"
 	"github.com/aixlehq/aixle-runner/internal/docker"
+	"github.com/aixlehq/aixle-runner/internal/host"
 	"github.com/aixlehq/aixle-runner/internal/hostmode"
 	"github.com/aixlehq/aixle-runner/internal/journal"
 	"github.com/aixlehq/aixle-runner/internal/machine"
@@ -253,16 +254,34 @@ func RunMachine(ctx context.Context, opts MachineOptions) error {
 			stopMachine(ctx, env, opts)
 		}
 	}()
+	// A host-mode machine runs the session ops on the machine itself, as the agent
+	// user (runner-host-mode.md §5.2); every other machine runs them in the
+	// session container. The two share the payload rules, `batch` and the caps.
+	// A mode the runner cannot read gets no ops, so that none of them guesses
+	// the backend: the check-in reports why.
 	handlers := map[string]machine.Handler{}
-	for name, handler := range env.Handlers() {
-		handlers[name] = handler
+	holdsSession := env.HoldsSession
+	hostRunner, modeErr := hostmode.Read(opts.StateDir)
+	switch {
+	case modeErr != nil:
+		opts.Logger.Error("the execution mode cannot be read; the runner runs no ops", "error", modeErr)
+	case hostRunner:
+		backend := &host.Backend{API: api, Key: creds.Environment.Key, StateDir: opts.StateDir, Logger: opts.Logger}
+		for name, handler := range backend.Handlers() {
+			handlers[name] = handler
+		}
+		holdsSession = backend.HoldsSession
+	default:
+		for name, handler := range env.Handlers() {
+			handlers[name] = handler
+		}
 	}
 	updater := &update.Updater{
 		Releases: client,
 		Current:  version.Version,
 		Binary:   binary,
 		Disabled: !selfUpdate,
-		Busy:     env.HoldsSession,
+		Busy:     holdsSession,
 		Logger:   opts.Logger,
 	}
 
