@@ -13,6 +13,34 @@ module Pages
 
     Entry = Data.define(:path, :content)
 
+    # What the archive may unpack to in all: the files, plus the headers and
+    # padding tar puts around each, plus room for directory entries. Files are
+    # bounded one by one as they are read; this bounds what is skipped unread
+    # (a directory entry that declares a size, trailing data).
+    MAX_UNPACKED_BYTES = (2 * PageVersion::MAX_BYTES) + 16.megabytes
+
+    # Stops the tar reader once it has pulled the limit out of the gzip stream.
+    # No single read is allowed past it either, so a declared size cannot make
+    # one allocate more. It has no `seek`, so the tar reader only reads forward.
+    class BoundedReader
+      def initialize(io, limit)
+        @io = io
+        @limit = limit
+      end
+
+      def read(length = nil, *)
+        room = @limit - @io.pos + 1
+        chunk = @io.read(length ? [ length, room ].min : room)
+        raise Invalid, "The folder is larger than #{PageVersion::MAX_BYTES / 1.megabyte} MiB" if @io.pos > @limit
+
+        chunk
+      end
+
+      def pos = @io.pos
+      def eof? = @io.eof?
+      def getc = @io.getc
+    end
+
     def self.ingest!(page:, tarball:, source:, session: nil)
       new(page, tarball).ingest!(source: source, session: session)
     end
@@ -81,15 +109,18 @@ module Pages
       entries = []
       total = 0
       Zlib::GzipReader.wrap(StringIO.new(@tarball)) do |gz|
-        Gem::Package::TarReader.new(gz) do |tar|
+        Gem::Package::TarReader.new(BoundedReader.new(gz, MAX_UNPACKED_BYTES)) do |tar|
           tar.each do |entry|
             next if entry.directory?
             raise Invalid, "Only regular files can be published (#{entry.full_name})" unless entry.file?
 
             path = normalize(entry.full_name)
-            content = entry.read.to_s.b
-            total += content.bytesize
+            # The size the header declares, before a byte of the file is read: a
+            # small archive can unpack to gigabytes, and `read` takes it whole.
+            total += entry.header.size
             raise Invalid, "The folder is larger than #{PageVersion::MAX_BYTES / 1.megabyte} MiB" if total > PageVersion::MAX_BYTES
+
+            content = entry.read.to_s.b
 
             entries << Entry.new(path: path, content: content)
             raise Invalid, "The folder has more than #{PageVersion::MAX_FILES} files" if entries.size > PageVersion::MAX_FILES

@@ -20,6 +20,7 @@ require "rails/test_unit/railtie"
 Bundler.require(*Rails.groups)
 
 require_relative "../lib/middleware/null_byte_guard"
+require_relative "../lib/middleware/webhook_body_limit"
 
 module Aixle
   class Application < Rails::Application
@@ -33,6 +34,7 @@ module Aixle
     config.exceptions_app = ->(env) { ErrorsController.call(env) }
 
     config.middleware.insert_before 0, Middleware::NullByteGuard
+    config.middleware.insert_after Middleware::NullByteGuard, Middleware::WebhookBodyLimit
     config.middleware.use Rack::Attack
 
     # The runner gateway routes /runner/v1/* and /up only (config/routes.rb), so

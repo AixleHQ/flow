@@ -156,6 +156,19 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert Project.exists?(project.id)
   end
 
+  # Two layers keep this out: the policy looks the id up inside the current
+  # company, and so does the action itself, which must not lean on the policy.
+  test "destroy does not reach a project of another company the person administers" do
+    other_company = create(:company)
+    create(:company_membership, user: @user, company: other_company, role: "admin")
+    foreign = create(:project, company: other_company, owner: @user)
+
+    delete company_project_path(foreign, company_slug: @company.slug)
+
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+    assert Project.exists?(foreign.id)
+  end
+
   # == waiting for a worker (docs/design/worker-priorities.md §7.2) ==
 
   def saas! = Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
