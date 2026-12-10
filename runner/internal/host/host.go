@@ -12,7 +12,9 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -267,6 +269,11 @@ func (b *Backend) Stop(ctx context.Context, sessionID int64, raw json.RawMessage
 	c, r := b.requireSession(ctx, sessionID, false)
 	if r != nil {
 		return *r
+	}
+	// The session's secrets go with its container (runner-host-mode.md §9, H1).
+	// The agent's files stay. A failed removal is an error, so the op can be retried.
+	if err := os.Remove(EnvFile(b.StateDir, b.Key)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return protocol.ErrorResult(docker.ClassDockerError, "removing the session's environment file failed: "+err.Error())
 	}
 	timeout := StopTimeout
 	if _, err := b.API.ContainerStop(ctx, c.ID, client.ContainerStopOptions{Timeout: &timeout}); err != nil && !isNotFound(err) && !isNotModified(err) {

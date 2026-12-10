@@ -124,9 +124,12 @@ func (b *Backend) RunExec(ctx context.Context, sessionID int64, p docker.ExecPay
 	case <-runCtx.Done():
 		if ctx.Err() != nil {
 			// The runner is stopping. The command is a process of the machine and
-			// keeps running, as an exec of the session container does.
+			// keeps running, as an exec of the session container does. The copy
+			// goroutines end first: the deferred capture.Close removes the spool
+			// they write to.
 			outR.Close()
 			errR.Close()
+			copied.Wait()
 			return protocol.ErrorResult(docker.ClassExecFailed, "the runner stopped while the command ran: "+ctx.Err().Error())
 		}
 		guardFired = true
