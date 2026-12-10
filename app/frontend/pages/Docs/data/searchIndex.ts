@@ -172,7 +172,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'runtimes',
     title: 'Runtimes',
     section: 'User guide',
-    desc: 'The eight LLM CLI runtimes: claude_code, cursor_cli, codex, gemini_cli, antigravity_cli, grok, kiro_cli, and copilot_cli.',
+    desc: 'The nine LLM CLI runtimes: claude_code, cursor_cli, codex, gemini_cli, antigravity_cli, grok, kiro_cli, copilot_cli, and opencode.',
   },
   {
     slug: 'runners',

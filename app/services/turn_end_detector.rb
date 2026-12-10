@@ -93,6 +93,24 @@ class TurnEndDetector
       prompt: /\A\s*→ Add a follow-up(?!.*ctrl\+c to stop)/,
       # The status line, which a narrow pane may wrap, and the working directory.
       lines_below_prompt: 3
+    },
+    # opencode 2.4.6 (TUI, `--prompt`). The pane ends on a footer that starts with the
+    # working directory and its branch (`/workspace:master … ctrl+p commands`) at rest; while
+    # a turn runs the footer is a spinner and `esc interrupt` instead. A finished turn leaves
+    # its summary above the input box, `Build · Big Pickle · 14.7s · 101.3 tok/s`, which on a
+    # narrow pane wraps with the duration at the start of the next line; a turn that ended on
+    # a provider error shows the error line above the same summary. Before the first turn
+    # there is no summary. The empty box is three bare `┃` lines over the agent and model
+    # line and a `▀` rule; a draft fills the first of them, four lines up.
+    #
+    # Measured at 80x24 and 40x24, after a turn, after an error turn and with a draft.
+    "opencode" => {
+      prompt: %r{\A\s*/workspace\b},
+      lines_below_prompt: 0,
+      above: [
+        { match: /(?:\A\s*|\s·\s)\d+(?:\.\d+)?(?:ms|s|m|h)(?:\s?\d+(?:\.\d+)?(?:ms|s|m))*(?:\s·|\s*\z)/, within: 10 },
+        { match: /\A\s*┃\z/, at: 4 }
+      ]
     }
   }.freeze
 
@@ -106,14 +124,15 @@ class TurnEndDetector
     screen = current_screen(text)
     prompt_at = screen.rindex { |line| line.match?(signature[:prompt]) }
     return false if prompt_at.nil? || prompt_at < screen.length - 1 - signature[:lines_below_prompt]
-    return true if signature[:above].nil?
 
-    lines_above(screen, prompt_at, signature[:above]).any? { |line| line.match?(signature[:above][:match]) }
+    Array.wrap(signature[:above]).all? do |above|
+      lines_above(screen, prompt_at, above).any? { |line| line.match?(above[:match]) }
+    end
   end
 
   # What has to show above the prompt for the screen to be a finished turn: a line
   # `within` that many lines of it (a turn summary), or the line exactly `at` that many
-  # lines up (an input box that is empty).
+  # lines up (an input box that is empty). A signature may list several, all of which must show.
   def self.lines_above(screen, prompt_at, above)
     return screen[[ prompt_at - above[:within], 0 ].max...prompt_at] if above[:within]
 

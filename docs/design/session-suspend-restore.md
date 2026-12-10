@@ -115,6 +115,7 @@ Each adapter declares where its conversation lives and how to find its id. Paths
 | Grok | `~/.grok/sessions/%2Fworkspace/` | the directory name. `memory-v2/` is left out |
 | Antigravity | `~/.gemini/antigravity-cli/{conversations,brain}/`, `cache/last_conversations.json` | `last_conversations.json["/workspace"]` |
 | Kiro | `~/.kiro/sessions/`, `~/.kiro/session-index/` | the `sess_<id>` directory name |
+| opencode | `~/.aixle/opencode-conversation/`: the conversation's `opencode session export`, written by the id command. opencode's database also holds the login, so it is never saved | `opencode session list` in `/workspace`, newest first |
 
 If there are several conversations, the most recently written one is taken. Login files, settings and indexes are not saved, because the new session writes its own.
 
@@ -198,6 +199,7 @@ A new adapter method, `resume_command(conversation_id, mode:)`, is the adapter's
 | Grok | `--resume <id>` |
 | Antigravity | `--conversation=<id>` |
 | Kiro | `--resume-id <id>` |
+| opencode | `--session <id>`, after the launch script has imported the export |
 
 **Fallback.** The CLI starts fresh and the conversation files are left in `/workspace/.aixle-restore/conversation/`. This happens when:
 - the adapter has no resume command;
@@ -291,6 +293,8 @@ Checked live on staging (S3) on 2026-11-20 with Claude Code and a GitHub reposit
   - a restored session's archive was deleted and its state kept.
 
 Every CLI through the product on staging (2026-11-20): start a session, give the agent a code word, Suspend, Restore, then ask for the word without tools. The restored session launched with the CLI's resume flag in every case. The agent named the word for Claude Code, Codex, Cursor, Gemini, Grok, Antigravity and Copilot. Kiro resumed (`--resume-id`) with its history, but the account was out of quota and could not answer.
+
+opencode came later and was checked in its image rather than through the product: a conversation saved while the TUI ran, loaded into a fresh container and resumed with `--session`, showed its earlier turns.
 
 Not checked live: the 23-hour limit itself. It is covered by tests of `Sessions::Suspension.time_limit_reached?` and the cleanup activity.
 

@@ -398,7 +398,8 @@ module Activities
         "cursor_cli" => phrase("Error: You've reached your normal usa", "ge limit."),
         "grok" => phrase("You're out of cre", "dits."),
         "kiro_cli" => phrase("You have reached your mon", "thly usage lim", "it."),
-        "copilot_cli" => phrase("You've reached your wee", "kly rate lim", "it.")
+        "copilot_cli" => phrase("You've reached your wee", "kly rate lim", "it."),
+        "opencode" => phrase("ChatGPT usa", "ge limit reached. Check ChatGPT Settings → Usage for details.")
       }.freeze
 
       OWN_QUOTA_STOPS.each do |agent_type, message|

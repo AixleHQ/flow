@@ -806,6 +806,13 @@ module ContainerRuntime
             "lastLoggedInUser": { "host": "https://github.com", "login": "octocat" }
           }
         JSONC
+      },
+      # What /opt/aixle/opencode-login leaves once opencode stored a credential: its
+      # `opencode auth export`, here of an Anthropic API key.
+      "opencode" => {
+        path: "/home/opencode/.aixle/opencode-auth.json",
+        content: [ { "id" => "cred_01testanthropickey", "integrationID" => "anthropic", "label" => "Anthropic",
+                     "active" => true, "value" => { "type" => "key", "key" => "sk-ant-api03-test-key-placeholder" } } ].to_json
       }
     }.freeze
 

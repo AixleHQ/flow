@@ -67,6 +67,7 @@ use, each in an isolated container:
 - Grok
 - Kiro CLI
 - GitHub Copilot CLI
+- opencode
 
 An agent runs under a credential *a person connected*, which is why
 [getting started](/docs/getting-started) begins with connecting one. A persona

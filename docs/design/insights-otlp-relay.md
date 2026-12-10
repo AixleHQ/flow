@@ -159,6 +159,10 @@ every runtime in `config/agent_runtimes.json`.
   seconds: the CLI closes the turn and exports it (1.0.114, measured in the TUI). A session
   cleaned up while still ready, or being suspended, is left alone, since
   `Sessions::Checks::AgentExited` fails a step whose CLI exits.
+- **opencode** exports traces and logs, no metrics, and no content. Its usage is on the
+  `SessionStep.attempt` spans (`gen_ai.usage.*`, `opencode.usage.cost_usd`, `session.id`);
+  most of its spans and all its logs are its own internals. Cleanup stops it the same way as
+  Copilot CLI so its last spans leave.
 - **otlp-ingest** answers an agent 503 when the batch did not reach Flow (Flow down, slow or
   overloaded), which OTLP exporters retry, and 400 when Flow refused it (an unknown session, a
   wrong key), which no retry would change.
@@ -205,8 +209,8 @@ refused. Metrics and traces are answered 200 and not stored.
 
 Still to come:
 
-- Storing and parsing metrics and traces. Copilot CLI reports only those two: until traces
-  are parsed, Insights has none of its usage.
+- Storing and parsing metrics and traces. Copilot CLI reports only those two, and opencode's
+  usage is on its traces: until traces are parsed, Insights has none of their usage.
 - Parsing Copilot CLI, Grok and Antigravity, and the session log records (§6): usage and cost
   from Grok's replies, which are the same calls as `grok_code.api_request`, so counted from
   one of the two; credits per call from Kiro's; tokens per call from Antigravity's

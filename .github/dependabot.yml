@@ -82,6 +82,7 @@ updates:
       - "/docker/grok"
       - "/docker/kiro-cli"
       - "/docker/copilot-cli"
+      - "/docker/opencode"
       - "/docker/otlp-ingest"
       - "/docker/remote"
     schedule:

@@ -19,7 +19,8 @@ module Agents
       "copilot_cli" => [ %w[.copilot/session-state], "--resume=#{ID}" ],
       "grok" => [ %w[.grok/sessions/%2Fworkspace], "--resume #{ID}" ],
       "antigravity_cli" => [ %w[.gemini/antigravity-cli/conversations .gemini/antigravity-cli/brain
-                                .gemini/antigravity-cli/cache/last_conversations.json], "--conversation=#{ID}" ]
+                                .gemini/antigravity-cli/cache/last_conversations.json], "--conversation=#{ID}" ],
+      "opencode" => [ %w[.aixle/opencode-conversation], "--session #{ID}" ]
     }.freeze
 
     EXPECTED.each do |agent_type, (paths, flag)|

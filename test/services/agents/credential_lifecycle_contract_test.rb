@@ -116,7 +116,7 @@ module Agents
     # it is, and §Layer 1 for what closes the gaps.
     # gemini_cli is the one runtime left out, and deliberately: its credential is an API key.
     test "every runtime whose login can expire is refreshed server-side" do
-      assert_equal %w[antigravity_cli claude_code codex cursor_cli grok kiro_cli].sort,
+      assert_equal %w[antigravity_cli claude_code codex cursor_cli grok kiro_cli opencode].sort,
                    AgentCredential.refreshable_agent_types.sort
     end
   end
