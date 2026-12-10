@@ -27,6 +27,7 @@ const MANTINE_COLORS: Record<AgentType, string> = {
   grok: 'gray',
   kiro_cli: 'grape',
   copilot_cli: 'dark',
+  opencode: 'lime',
 };
 
 /**

@@ -1,0 +1,103 @@
+# =============================================================================
+# opencode Interactive Session Image
+#
+# Build context: docker/ (parent dir, for access to base/ scripts)
+# Build command: docker build -f opencode/Dockerfile -t aixle/opencode:latest .
+# =============================================================================
+ARG BASE_IMAGE=aixle/agent-base-core:latest
+FROM ${BASE_IMAGE}
+
+# -G AGENT_BROWSERS_GROUP: write access to the shared browser tree (Playwright creates
+# a server dir inside it on first launch) without a 1 GB-duplicating recursive chown.
+RUN useradd -m -d /home/opencode -s /bin/bash -G ${AGENT_BROWSERS_GROUP} opencode
+
+# The image pins the release in config/agent_runtimes.json, so updates stay off for every
+# process, the login terminal and execs included. With no credential the `opencode` provider
+# runs its free models; a session whose credential broke must fail, not send the project's
+# code to a model the person never chose (docs/design/opencode-runtime/design.md).
+ENV OPENCODE_DISABLE_AUTOUPDATE=1 \
+    OPENCODE_DISABLE_FREE_MODELS=1
+
+# One binary per platform from the GitHub release. The checksums are per release, from the
+# release's SHA256SUMS: raising the pin in config/agent_runtimes.json without adding its pair
+# here fails the build.
+ARG TARGETARCH
+ARG CLI_VERSION
+RUN set -eux; \
+    : "${CLI_VERSION:?pinned in config/agent_runtimes.json; build with make build-agents}"; \
+    arch="${TARGETARCH:-amd64}"; [ "$arch" = "amd64" ] && arch=x64; \
+    case "${CLI_VERSION}/$arch" in \
+      2.4.6/x64) sha256="fea03236fe825c9fcdebe879dc227d88031580656769fb38742ccdd7cce90fa9" ;; \
+      2.4.6/arm64) sha256="80cc40d5e38bdd55b70582cb640b94a2f66d336868d3683d1265304119df65b1" ;; \
+      *) echo "No checksum for opencode ${CLI_VERSION} on $arch: add it to docker/opencode/Dockerfile" >&2; exit 1 ;; \
+    esac; \
+    archive="opencode-linux-${arch}.tar.gz"; \
+    curl -fsSL -o "/tmp/$archive" "https://github.com/anomalyco/opencode/releases/download/v${CLI_VERSION}/$archive"; \
+    echo "$sha256  /tmp/$archive" | sha256sum -c -; \
+    mkdir -p /tmp/opencode; tar -xzf "/tmp/$archive" -C /tmp/opencode; \
+    install -m 0755 /tmp/opencode/opencode /usr/local/bin/opencode; \
+    rm -rf "/tmp/$archive" /tmp/opencode; \
+    test "$(su opencode -c 'opencode --version')" = "opencode v${CLI_VERSION}"
+
+# The CLI version this image actually shipped with: `docker run <image> cat /etc/aixle-cli-version`.
+RUN su opencode -c "opencode --version" | sed 's/^opencode v//' > /etc/aixle-cli-version
+
+# Copies the credential row and the usage totals out of opencode's SQLite database
+# (Agents::OpencodeAdapter#writeback_file_paths, #collect_usage).
+COPY opencode/aixle-opencode-sync.py /opt/aixle/opencode-sync
+# The login terminal's command, the session launcher and the credential import both use
+# (Agents::OpencodeAdapter).
+COPY opencode/aixle-opencode-login.sh /opt/aixle/opencode-login
+COPY opencode/aixle-opencode-session.sh /opt/aixle/opencode-session
+COPY opencode/aixle-opencode-import.sh /opt/aixle/opencode-import
+RUN chmod 0755 /opt/aixle/opencode-sync /opt/aixle/opencode-login /opt/aixle/opencode-session /opt/aixle/opencode-import
+
+# Integration boundary: the sync script reads opencode's internal `credential` and
+# `session_v2` tables, and Flow stores what `opencode auth export` prints. Import a fake key
+# and a fake OAuth credential, require the script to read back exactly what the export
+# prints, and require the usage columns it reads, so a release that changes either table
+# fails the BUILD rather than every session's write-back or usage.
+# Runs offline: import and export touch only the local database.
+RUN set -eux; \
+    su opencode -c 'set -eux; \
+        mkdir -p /tmp/probe && cd /tmp/probe; \
+        printf "%s" "[{\"id\":\"cred_probe_key\",\"integrationID\":\"anthropic\",\"label\":\"probe\",\"active\":true,\"value\":{\"type\":\"key\",\"key\":\"sk-probe\"}},{\"id\":\"cred_probe_oauth\",\"integrationID\":\"xai\",\"label\":\"probe\",\"active\":true,\"value\":{\"type\":\"oauth\",\"methodID\":\"device\",\"access\":\"a\",\"refresh\":\"r\",\"expires\":1}}]" > creds.json; \
+        opencode auth import creds.json --standalone </dev/null >/dev/null; \
+        opencode auth export --standalone </dev/null > exported.json; \
+        /opt/aixle/opencode-sync --once > synced.json; \
+        python3 -c "import json,sys; key=lambda e: e[\"id\"]; a=sorted(json.load(open(\"exported.json\")), key=key); b=sorted(json.load(open(\"synced.json\")), key=key); assert len(a) == 2 and a == b, (a, b)"; \
+        python3 -c "import sqlite3; db = sqlite3.connect(\"/home/opencode/.local/share/opencode/opencode.db\"); cols = {r[1] for r in db.execute(\"pragma table_info(session_v2)\")}; need = {\"id\", \"parent_id\", \"model\", \"cost\", \"tokens_input\", \"tokens_output\", \"tokens_reasoning\", \"tokens_cache_read\", \"tokens_cache_write\", \"time_created\", \"time_updated\"}; assert need <= cols, need - cols"; \
+        cd / && rm -rf /tmp/probe /home/opencode/.local/share/opencode /home/opencode/.local/state/opencode /home/opencode/.cache/opencode /home/opencode/.config/opencode'
+
+# =============================================================================
+# Shared scripts — ordered by stability (most stable first, entrypoint last)
+# =============================================================================
+COPY base/tmux.conf /etc/tmux.conf
+COPY base/inputrc /etc/inputrc
+COPY base/vscode-settings.json /opt/openvscode-server/default-settings.json
+
+WORKDIR /opt/watcher
+COPY base/watcher/package.json ./
+RUN npm install --production && npm cache clean --force
+COPY base/watcher/index.js ./
+
+COPY base/auth-check/index.js /opt/auth-check/index.js
+COPY base/logger/ /opt/mitm/
+RUN chmod +x /opt/mitm/*.sh
+
+COPY base/entrypoint.sh /app/
+RUN chmod +x /app/entrypoint.sh
+
+# =============================================================================
+# Final setup
+# =============================================================================
+RUN mkdir -p /home/opencode/.aixle /home/opencode/.config/opencode \
+    && chmod 0700 /home/opencode/.aixle \
+    && chown -R opencode:opencode /workspace /home/opencode
+
+WORKDIR /workspace
+ENV HOME=/home/opencode \
+    AGENT_NAME="opencode" \
+    LANG=C.UTF-8
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/app/entrypoint.sh"]

@@ -1,0 +1,24 @@
+   Secret word and hello.txt     • New session                   +
+
+  ┃
+  ┃  say hi
+  ┃
+
+     Error: invalid x-api-key
+
+     Build · Claude Haiku 4.5 (latest) · 391ms
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build auto · Claude Haiku 4.5 (latest) Anthropic
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /workspace:master                          shift+tab agents  ctrl+p commands
+

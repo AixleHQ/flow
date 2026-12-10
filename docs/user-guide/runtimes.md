@@ -3,7 +3,7 @@
 A **runtime** is the actual LLM CLI that runs inside an agent's
 container. The persona decides *who* the agent is; the runtime decides
 *what model and tool it drives*. The same persona can run on any of the
-eight supported runtimes — pick the one whose model and credentials you
+nine supported runtimes — pick the one whose model and credentials you
 have.
 
 ## Supported runtimes
@@ -18,6 +18,7 @@ have.
 | `grok`            | xAI          | `aixle/grok`            | xAI Grok CLI.                                                           |
 | `kiro_cli`        | AWS          | `aixle/kiro-cli`        | AWS Kiro CLI, run on its V3 engine. Metered in credits, not tokens.     |
 | `copilot_cli`     | GitHub       | `aixle/copilot-cli`     | GitHub Copilot CLI; one Copilot plan, models from several vendors.     |
+| `opencode`        | Anomaly      | `aixle/opencode`        | The open-source opencode agent, on the model provider you sign in to.   |
 
 Locally the platform starts a step's container from these images:
 `make setup` and `make pull-agents` pull the ones a release published and
@@ -46,6 +47,20 @@ injected only at container start — it never lives in the image.
 | `grok`            | An xAI account, signed in with the device-code flow (or an xAI API key).               |
 | `kiro_cli`        | A Kiro account, signed in with the device-code flow.                                   |
 | `copilot_cli`     | A GitHub account with a Copilot plan, signed in with the device-code flow.             |
+| `opencode`        | One model provider, signed in through opencode's own `opencode auth login`: an API key, or a ChatGPT, xAI, GitLab, OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in. |
+
+An opencode connection is one sign-in to one model provider, made in
+the login terminal in opencode's own provider picker. GitLab takes
+gitlab.com or a self-managed instance over https. The terminal refuses,
+with a message, a sign-in that uses a cloud profile on the machine
+(Amazon Bedrock with an AWS profile, Google Vertex with application
+default credentials, Azure through `az`), DigitalOcean's sign-in, and a
+login to more than one provider at once. Flow keeps the ChatGPT, xAI,
+GitLab, OpenCode Console and Snowflake sign-ins renewed; an API key, a
+GitHub Copilot sign-in and a Poe sign-in have nothing to renew. The
+model picker lists the signed-in provider's models as opencode reports
+them when the login finishes; until then it offers only opencode's
+default model.
 
 A step fails immediately with a "no credentials" error if the runtime's
 credentials aren't configured for the user who triggered the run.
@@ -65,6 +80,7 @@ the numbers come from depends on the runtime:
 | `grok`            | The session's MITM log, priced from the xAI model catalogue.                              |
 | `kiro_cli`        | Credits: the CLI's own credit telemetry, else the running total in its session transcript, else the credits on its model responses in the MITM log, else the change in the account's credit counter. |
 | `copilot_cli`     | GitHub AI credits per model call, from the CLI's OpenTelemetry traces, streamed (`COPILOT_AI_CREDIT_USD` per credit). |
+| `opencode`        | OpenTelemetry traces, streamed: each model call's tokens and opencode's cost for it; at cleanup, what opencode's own session totals hold beyond them. The cost is the provider's where it reports one, else opencode's catalogue price; a ChatGPT or Copilot sign-in reports 0. |
 
 A Kiro session that pins no model shows `auto` under **Models**: Kiro routes
 each call to a model itself and does not say which.
@@ -89,11 +105,12 @@ The source depends on the runtime:
 | `antigravity_cli` | A snapshot of `agy`'s own `/usage` view, captured at the end of each session.          |
 | `gemini_cli`      | — (API-key only; no subscription quota to read).                                       |
 | `copilot_cli`     | — (one Copilot plan, no per-window quota reading).                                     |
+| `opencode`        | — (no quota reading for the signed-in provider).                                       |
 
 ## MCP support
 
 Every runtime's adapter writes the CLI's own MCP configuration, so all
-eight reach the same MCP servers. The internal `aixle-tools` server
+nine reach the same MCP servers. The internal `aixle-tools` server
 (board tools, progress, session lifecycle) is always connected
 regardless of runtime — see [MCP servers](mcp.md).
 

@@ -25,7 +25,7 @@ class AuthErrorDetector
     /Invalid API key · Please run \/login/i,
     # Any CLI telling the user to log in again. The CLI name is bounded so a prompt that
     # merely mentions a login (an agent reading auth code, say) does not match.
-    /run ['"`]?(?:claude|codex|cursor-agent|cursor|gemini|grok|kiro|kiro-cli|agy) (?:auth )?login/i,
+    /run ['"`]?(?:claude|codex|cursor-agent|cursor|gemini|grok|kiro|kiro-cli|agy|opencode) (?:auth )?login/i,
     # OAuth-level rejections, printed by the CLI when a refresh or an API call is refused.
     /invalid_grant/i,
     /OAuth token (?:has )?expired/i,
@@ -48,7 +48,15 @@ class AuthErrorDetector
     /Incorrect API key provided/,
     # Copilot CLI 1.0.108 with a revoked or invalid token, in the TUI and with -p.
     /Authentication token found but could not be validated/,
-    /Classic Personal Access Tokens \(ghp_\) are not supported by Copilot/
+    /Classic Personal Access Tokens \(ghp_\) are not supported by Copilot/,
+    # opencode 2.4.6, read from its provider plugins: a renewal the vendor refused, and the
+    # vendors' own refusals of a dead key or token that it prints as they come.
+    /This ChatGPT sign-in has expired or was revoked/,
+    /This ChatGPT connection is no longer valid/,
+    /Reconnect OpenCode Console to continue/,
+    /GitLab API key is missing/,
+    /Invalid OAuth access token/,
+    /invalid x-api-key/
   ].freeze
 
   Result = Struct.new(:auth_error, :message, keyword_init: true) do

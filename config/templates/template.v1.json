@@ -959,7 +959,8 @@
                     "antigravity_cli",
                     "grok",
                     "kiro_cli",
-                    "copilot_cli"
+                    "copilot_cli",
+                    "opencode"
                   ]
                 },
                 "allow_non_interactive": {

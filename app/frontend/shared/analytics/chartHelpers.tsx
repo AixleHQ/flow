@@ -50,6 +50,7 @@ const AGENT_COLOR: Record<string, string> = {
   grok: CHART_NEUTRAL,
   kiro_cli: CHART_NEUTRAL,
   copilot_cli: CHART_NEUTRAL,
+  opencode: CHART_NEUTRAL,
 };
 
 export const getAgentColor = (agentType: string): string => AGENT_COLOR[agentType] ?? CHART_NEUTRAL;

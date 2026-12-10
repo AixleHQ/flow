@@ -881,13 +881,15 @@ Automatic sessions run each CLI's TUI. When a turn ends, the TUI waits at its
 prompt for a person, whether the model forgot `finish_session` or a provider
 error ended the turn. Two sweeps cover that state:
 
-- **The reminder (Kiro, Copilot CLI, Antigravity CLI, Cursor CLI).** `Sessions::Monitor` reads each session's
+- **The reminder (Kiro, Copilot CLI, Antigravity CLI, Cursor CLI, opencode).** `Sessions::Monitor` reads each session's
   pane once a minute. When `TurnEndDetector` sees the runtime's idle prompt on two
   reads of the same screen — Kiro's under a `▸ Credits: turn …` summary, Copilot's
   `← open sidebar · Interactive` hint four lines under its `Session: … AIC used`
   line, Antigravity's `? for shortcuts` footer with an empty input box two lines
   above it, Cursor's `→ Add a follow-up` prompt box without `ctrl+c to stop` on its
-  line (before its first turn the box reads `→ Plan, search, build anything`) —
+  line (before its first turn the box reads `→ Plan, search, build anything`),
+  opencode's `/workspace:<branch>` footer with a turn summary (`… · 14.7s · …`)
+  above an empty input box —
   `Sessions::Checks::TurnEnd` types a reminder into the pane: call
   `finish_session` if the work is done, otherwise continue. The agent takes it
   as its next message. `Sessions::PaneInput` sends the text and `Enter` in one

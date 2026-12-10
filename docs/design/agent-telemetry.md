@@ -47,6 +47,7 @@ runner session's is its callback proxy).
 | Kiro CLI 3.8.1 | metrics; logs from its hooks (§3) | none exist | credit metrics, MITM fallback |
 | Cursor CLI 2026.12.02 | logs from its hooks (§3) | — | Cursor usage API |
 | Antigravity CLI 1.5.22 | logs from its hooks (§3) | — | conversation transcript |
+| opencode 2.4.6 | traces, logs (its own diagnostics) | none exist: no signal carries prompts, replies or tool output | `SessionStep.attempt` spans; its session totals at cleanup |
 
 Notes:
 
@@ -70,6 +71,10 @@ Notes:
   (`Agents::BaseAdapter#telemetry_flush_process`).
 - **Claude Code** reads these variables from the process environment only; since 2.1.282 a
   project's settings cannot set them.
+- **opencode** exports every 5 seconds and on exit, through `HTTP_PROXY`, and has no switch
+  for either signal: every session sends its traces and logs, about 400 KB of spans for a
+  one-line answer, most of them its own internals. Cleanup stops it with a SIGTERM so the last
+  spans leave (`Agents::BaseAdapter#telemetry_flush_process`).
 
 ## 2. Content
 
@@ -173,4 +178,5 @@ running one.
 Without full telemetry each runtime sends what Flow's usage reads and no content: Claude
 Code its metrics; Codex its logs; Gemini CLI logs and metrics, with `logPrompts` off and
 `traces` not set; Copilot CLI its spans and metrics without message content; Kiro its credit
-metrics. Grok exports nothing, and Kiro, Cursor and Antigravity get no hooks.
+metrics; opencode its traces and logs, which carry no content either way. Grok exports
+nothing, and Kiro, Cursor and Antigravity get no hooks.

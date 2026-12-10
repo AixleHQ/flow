@@ -1,7 +1,7 @@
 # Agent Runtime Registry
 
 `config/agent_runtimes.json` lists every built-in agent runtime — Claude Code, Cursor
-CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI — with the CLI version its image
+CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI, opencode — with the CLI version its image
 installs. It is the one place a runtime is enumerated for the build and for the app's
 runtime list: CI builds an image per entry, and the app validates, launches and
 describes runtimes from the same file. Before it existed, the runtime set was written out
@@ -78,6 +78,7 @@ catalogue does not say (task #324):
 | Kiro CLI | the API's `ListAvailableModels`, the `effort` enum in `additionalModelRequestFieldsSchema` (none without a schema); the CLI's own list carries none |
 | Gemini CLI | the models API says only `thinking`: a model that does not think takes none, the rule decides the rest |
 | Cursor CLI, Antigravity CLI | none: the model id carries the effort |
+| opencode | none: each model runs at its default reasoning variant |
 
 `ReasoningEffortValidator` checks both rules, with one message per failure, so the REST API and
 the MCP tools answer 422. A step is checked on every save; a session, workflow step
@@ -110,10 +111,11 @@ docs:
 | Grok | 1.0.98 | `grok --reasoning-effort <level>` (alias `--effort`), honoured in the TUI as well as headless | low, medium, high, xhigh | Yes: the model catalogue says which models support it (`reasoning_efforts` on the CLI proxy's list), and a model without reasoning effort ignores the flag. A model the account lacks runs the default model, so the session checks it against the catalogue when it is created. |
 | Kiro CLI | 3.8.1 | `kiro-cli chat --effort <level>` | low, medium, high, xhigh, max; the rules (`auto` and the Haiku models none, claude-sonnet-4.6 no xhigh) only stand in when the API does not answer | Yes, from the API's request schema per model (above). An unsupported level is lowered to high, or dropped on a model with none (3.5.0, 2026-11-21; 2.34.0 printed `failed to set effort`). |
 | Copilot CLI | 1.0.119 | `copilot --reasoning-effort <level>` | low, medium, high, xhigh, max; GPT-5.3-Codex, the Grok models and Gemini 4 Hydrogen stop at xhigh; the other Gemini and the MAI models take low, medium and high; `auto` and Claude Haiku 4.5 have none (some GPT models also take `none`, which is not offered) | Yes: read for every model of the account's catalogue from the CLI's ACP `reasoning_effort` option (`docker/copilot-cli/aixle-copilot-models.mjs`), 2026-11-10. The catalogue is per plan, so a model missing here falls under the default levels. |
+| opencode | 2.4.6 | Not set: opencode picks a model's reasoning variant itself, and Flow passes none | none | — |
 
-Every runtime but Cursor CLI and Antigravity CLI takes a level; those two take the effort
-through the model id. The UI disables the select, with the reason, where the chosen
-runtime and model offer none: every Cursor and Antigravity model (with the registry's
+Every runtime but Cursor CLI, Antigravity CLI and opencode takes a level; the first two take
+the effort through the model id, and opencode runs each model at its default variant. The UI disables the select, with the reason, where the chosen
+runtime and model offer none: every Cursor, Antigravity and opencode model (with the registry's
 `note`), Gemini 2.5 models, and Kiro's `auto` and Haiku models.
 
 The registry does not keep a per-model matrix: the catalogues above are the per-model
@@ -143,7 +145,7 @@ accepts a version without a pair while it is the channel's latest, checked again
 manifest; that is how the canary builds Kiro's newest. Cursor publishes no checksums, so
 its pin is the versioned package URL alone.
 
-For the runtimes whose usage arrives over OTLP (Claude Code, Codex, Gemini CLI, Copilot CLI), re-capture
+For the runtimes whose usage arrives over OTLP (Claude Code, Codex, Gemini CLI, Copilot CLI, opencode), re-capture
 what the new CLI exports: `make build-agents`, then `bin/capture-agent-otlp <id>` writes
 `test/fixtures/files/otlp/<id>-<version>.json` (the CLI answers one prompt against a mock
 model API, its telemetry relayed through `docker/otlp-ingest`).

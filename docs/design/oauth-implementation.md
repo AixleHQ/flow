@@ -12,7 +12,7 @@ for *why*; read this for *what runs*.
 | Store | For | Model | Where tokens live | Refresh |
 |---|---|---|---|---|
 | **OAuth broker** | third-party providers (Sentry, Railway; a person's own GitHub, GitLab and Bitbucket account) + user-added MCP servers | `OauthCredential` (+ `OauthClient`) | encrypted columns, DB | on-demand at use + Temporal sweep |
-| **Agent-CLI login** | every agent CLI's own auth (Claude / Codex / Cursor / Gemini / Antigravity / Grok / Kiro / Copilot) | `AgentCredential` | encrypted `config_data` blob, DB | Temporal sweep + reactive-on-401 |
+| **Agent-CLI login** | every agent CLI's own auth (Claude / Codex / Cursor / Gemini / Antigravity / Grok / Kiro / Copilot / opencode) | `AgentCredential` | encrypted `config_data` blob, DB | Temporal sweep + reactive-on-401 |
 
 They are deliberately separate: the broker is *the app acting as an OAuth client against someone else's
 authorization server*; the agent-CLI store is *the coding agent's own login captured from its container*.

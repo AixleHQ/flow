@@ -34,7 +34,10 @@ module ContainerStrategies
       "kiro_cli" => "kiro-cli login --use-device-flow",
       # Device-code, like Grok: the CLI's own default in a container, forced so a desktop
       # check inside it can never pick the browser flow, whose callback cannot arrive here.
-      "copilot_cli" => "copilot login --device-code"
+      "copilot_cli" => "copilot login --device-code",
+      # opencode's own provider picker, wrapped so only a credential sessions can run on is
+      # kept (docker/opencode/aixle-opencode-login.sh).
+      "opencode" => "/opt/aixle/opencode-login"
     }.freeze
 
     SESSION_COMMANDS = {
@@ -50,7 +53,9 @@ module ContainerStrategies
       "kiro_cli" => "kiro-cli --v3 chat --trust-all-tools --trust-workspace",
       # Overridden by Agents::CopilotCliAdapter#session_command, which also hands the CLI
       # its token.
-      "copilot_cli" => "copilot --allow-all"
+      "copilot_cli" => "copilot --allow-all",
+      # Overridden by Agents::OpencodeAdapter#session_command, which also sets the model.
+      "opencode" => "/opt/aixle/opencode-session --standalone --auto"
     }.freeze
 
     # == before_create_container ==
@@ -186,7 +191,8 @@ module ContainerStrategies
         "CREDENTIAL_SYNC_KEY" => Agents::SessionKey.generate(session),
         "CREDENTIAL_SYNC_PATHS" => paths.join(",")
       }
-      endpoints = agent_service.adapter.refresh_broker_endpoints
+      credential = SessionCompany.agent_credentials_for(session).find_by(agent_type: input[:agent_type])
+      endpoints = agent_service.adapter.refresh_broker_endpoints_for(credential&.config_data || {})
       return env if endpoints.empty?
 
       env.merge("CREDENTIAL_REFRESH_URL" => callbacks[:agent_credential_refresh],

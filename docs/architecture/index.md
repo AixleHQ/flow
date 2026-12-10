@@ -55,6 +55,7 @@ One adapter per runtime in `app/services/agents/`, registered in `AgentCredentia
 | `GrokAdapter` | `grok` | The MITM log, at cleanup |
 | `KiroCliAdapter` | `kiro_cli` | OTLP credit telemetry, streamed; MITM-captured usage summaries, then the account's credit counter, as fallbacks |
 | `CopilotCliAdapter` | `copilot_cli` | OTLP traces, streamed: the AI credits on each model call's `chat` span |
+| `OpencodeAdapter` | `opencode` | OTLP traces, streamed: tokens and opencode's cost on each model call's `SessionStep.attempt` span; at cleanup, what opencode's own session totals hold beyond them |
 
 ### Container Lifecycle Phases
 

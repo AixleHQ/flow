@@ -136,7 +136,7 @@ Temporal Workflow → PhaseActivity → ContainerService → Strategy → Runtim
 - `BaseStrategy` → `AgentBaseStrategy` → `AgentAuthStrategy` / `AgentSessionStrategy`
 - `BaseStrategy` → `ToolStrategy` → `CustomToolStrategy` / `InternalToolStrategy`
 - `BaseRuntime` → `DockerRuntime` / `KubernetesRuntime` / `RunnerRuntime`
-- `BaseAdapter` → `ClaudeCodeAdapter` / `CursorCliAdapter` / `CodexAdapter` / `GeminiCliAdapter` / `AntigravityCliAdapter` / `GrokAdapter` / `KiroCliAdapter` / `CopilotCliAdapter`
+- `BaseAdapter` → `ClaudeCodeAdapter` / `CursorCliAdapter` / `CodexAdapter` / `GeminiCliAdapter` / `AntigravityCliAdapter` / `GrokAdapter` / `KiroCliAdapter` / `CopilotCliAdapter` / `OpencodeAdapter`
 
 **Phases:** `pull_image → create_container → start_container → exec → cleanup`
 
@@ -453,7 +453,7 @@ docs/                                   # Architecture & design docs (see docs/i
 
 | Term | Meaning | DB column | Examples |
 |------|---------|-----------|----------|
-| **Agent Runtime** | Which AI agent CLI to use | `workflow_runs.agent_runtime`, `terminal_sessions.agent_type` | `claude_code`, `cursor_cli`, `codex`, `gemini_cli`, `antigravity_cli`, `grok`, `kiro_cli`, `copilot_cli` |
+| **Agent Runtime** | Which AI agent CLI to use | `workflow_runs.agent_runtime`, `terminal_sessions.agent_type` | `claude_code`, `cursor_cli`, `codex`, `gemini_cli`, `antigravity_cli`, `grok`, `kiro_cli`, `copilot_cli`, `opencode` |
 | **Container Runtime** | Infrastructure that runs containers | `ContainerRuntime.for_session` (code-level) | Docker (local development), Kubernetes (production), an external runner (`RunnerRuntime`) |
 | **Internal Tool** | Platform tool defined in code (`Tools::Registry`), runs in-process | `tools.source = 'code'`, `execution_mode = 'app'` | `list_sub_steps`, `chat_post_message`, `board_*`, `coder_*` |
 | **Plumbing Tool** | Internal tool a session needs to work, served without an attachment through a code-only `inject_when` rule. Six exist; every other tool must be attached ([design](../design/tool-attachment.md)) | `Tools::Registry` `inject_when` (no DB column) | `list_sub_steps`, `mark_sub_step`, `finish_session`, `fail_session`, `read_tool_result`, `get_config_item` |
