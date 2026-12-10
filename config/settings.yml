@@ -603,6 +603,7 @@ agents:
     grok: <%= ENV['AGENT_IMAGE_GROK'] %>
     kiro_cli: <%= ENV['AGENT_IMAGE_KIRO_CLI'] %>
     copilot_cli: <%= ENV['AGENT_IMAGE_COPILOT_CLI'] %>
+    opencode: <%= ENV['AGENT_IMAGE_OPENCODE'] %>
   mcp:
     startup_timeout_ms: <%= ENV['AGENT_MCP_STARTUP_TIMEOUT_MS'] || 90000 %>
   # The Google OAuth client `agy` logs a consumer ("Google OAuth") account in with,
@@ -748,6 +749,7 @@ runners:
     grok: <%= ENV['RUNNER_AGENT_IMAGE_GROK'] %>
     kiro_cli: <%= ENV['RUNNER_AGENT_IMAGE_KIRO_CLI'] %>
     copilot_cli: <%= ENV['RUNNER_AGENT_IMAGE_COPILOT_CLI'] %>
+    opencode: <%= ENV['RUNNER_AGENT_IMAGE_OPENCODE'] %>
   # How long ContainerRuntime::RunnerRuntime first waits between two looks at
   # an op's result, in seconds. It doubles up to one second.
   op_poll_interval: 0.25

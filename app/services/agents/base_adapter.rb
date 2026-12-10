@@ -687,9 +687,17 @@ module Agents
       []
     end
 
-    def refresh_broker_endpoint?(url)
+    # The endpoints one stored credential refreshes against. The runtime's own list, unless
+    # its token host depends on the credential (opencode's GitLab instance or Snowflake
+    # account).
+    def refresh_broker_endpoints_for(_credentials)
+      refresh_broker_endpoints
+    end
+
+    def refresh_broker_endpoint?(url, credentials = nil)
       uri = URI.parse(url.to_s)
-      refresh_broker_endpoints.include?("#{uri.host}#{uri.path}".downcase)
+      endpoints = credentials.nil? ? refresh_broker_endpoints : refresh_broker_endpoints_for(credentials)
+      endpoints.include?("#{uri.host}#{uri.path}".downcase)
     rescue URI::InvalidURIError
       false
     end
@@ -714,6 +722,12 @@ module Agents
     # vendor's behalf. nil when the block has nothing to serve.
     def token_response(_block)
       nil
+    end
+
+    # Expiry (epoch ms) of a stored block's access token, which decides whether the broker
+    # can serve it as it is. 0 when the block carries none.
+    def refresh_block_expires_at(block)
+      block.is_a?(Hash) ? block["expiresAt"].to_i : 0
     end
 
     # The blocks of the login the CLI cannot run without, for a refresh that must renew that

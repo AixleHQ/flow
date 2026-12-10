@@ -7,13 +7,13 @@
 # the JSON the app would receive is written to
 # test/fixtures/files/otlp/<runtime_id>-<cli_version from config/agent_runtimes.json>.json.
 #
-# Runtimes: claude_code, codex, gemini_cli, copilot_cli. The image defaults to the local
+# Runtimes: claude_code, codex, gemini_cli, copilot_cli, opencode. The image defaults to the local
 # `make build-agents` build (aixle/<image>:${AGENT_IMAGE_TAG:-latest}); set PLATFORM=linux/amd64
 # to run a GHCR image on an arm64 host. Runs on the host: needs docker and jq.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-runtime="${1:?usage: bin/capture-agent-otlp <claude_code|codex|gemini_cli|copilot_cli> [image]}"
+runtime="${1:?usage: bin/capture-agent-otlp <claude_code|codex|gemini_cli|copilot_cli|opencode> [image]}"
 entry="$(jq -c --arg id "$runtime" '.runtimes[] | select(.id == $id)' config/agent_runtimes.json)"
 [ -n "$entry" ] || { echo "unknown runtime: $runtime" >&2; exit 1; }
 version="$(jq -r .cli_version <<<"$entry")"
@@ -86,6 +86,13 @@ gemini -m gemini-2.5-pro -p "say hi"; sleep 8' ;;
       -e COPILOT_PROVIDER_BASE_URL="$mock" -e COPILOT_PROVIDER_API_KEY=capture -e COPILOT_MODEL=claude-sonnet-4-5 \
       -e COPILOT_OTEL_ENABLED=true -e OTEL_EXPORTER_OTLP_ENDPOINT="$mock" -e OTEL_EXPORTER_OTLP_PROTOCOL=http/json \
       "$image" sh -c 'copilot -p "say hi" --allow-all --no-ask-user --disable-builtin-mcps; sleep 4' ;;
+  opencode)
+    # An Anthropic key from the environment, with the provider pointed at the mock in the
+    # config. opencode exports on exit as well as every 5 seconds.
+    "${run[@]}" -u opencode -e HOME=/home/opencode -e ANTHROPIC_API_KEY=capture -e MOCK="$mock" \
+      -e OTEL_EXPORTER_OTLP_ENDPOINT="$mock" \
+      "$image" sh -c 'cd /workspace && OPENCODE_CONFIG_CONTENT="{\"providers\": {\"anthropic\": {\"settings\": {\"baseURL\": \"$MOCK/v1\"}}}}" \
+        opencode run --standalone --auto --model anthropic/claude-sonnet-4-6 "say hi"; sleep 4' ;;
   *) echo "no capture recipe for $runtime" >&2; exit 1 ;;
 esac
 

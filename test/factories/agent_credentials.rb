@@ -70,6 +70,16 @@ FactoryBot.define do
       config_data { { "token" => "gho_copilotplaceholdertoken0000000000", "host" => "https://github.com", "login" => "octocat", "kind" => "githubDotCom", "source" => "device_flow" } }
     end
 
+    # One entry of `opencode auth export`: an xAI sign-in, which Flow renews.
+    trait :opencode do
+      agent_type { "opencode" }
+      config_data do
+        { "id" => "cred_01testxai", "integrationID" => "xai", "label" => "xAI", "active" => true,
+          "value" => { "type" => "oauth", "methodID" => "device", "access" => "xai-access-placeholder",
+                       "refresh" => "xai-refresh-placeholder", "expires" => 1.hour.from_now.to_i * 1000 } }
+      end
+    end
+
     # == State Traits ==
 
     trait :expired do

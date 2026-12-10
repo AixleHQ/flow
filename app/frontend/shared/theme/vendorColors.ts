@@ -31,6 +31,9 @@ export const AGENT_BRAND_COLORS: Record<AgentType, string> = {
   // GitHub's marks are monochrome, like xAI's, and the slate slot is Grok's: a darker
   // neutral keeps the two apart at swatch size and stays visible on dark surfaces.
   copilot_cli: '#3f3f46',
+  // opencode's mark is monochrome as well, and both neutral slots are taken: lime is no brand
+  // value, only the hue no other runtime is near.
+  opencode: '#65a30d',
 };
 
 /** Google's four-color mark, for the "Sign in with Google" button only. */

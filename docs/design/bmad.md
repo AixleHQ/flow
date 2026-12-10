@@ -103,6 +103,7 @@ rm -f /tmp/.aixle-bmad-answers-<hex>.toml
 | `grok` | `claude-code` | `.claude/skills/<name>/SKILL.md` — Grok CLI reads Claude Code's skills; the 7.x `grok` id (`.grok/skills`) is not used |
 | `kiro_cli` | `kiro-cli` | `.kiro/skills/<name>/SKILL.md` |
 | `copilot_cli` | `github-copilot` | `.agents/skills/<name>/SKILL.md` |
+| `opencode` | `opencode` | `.agents/skills/<name>/SKILL.md` |
 
 The source is `BmadMethodInjector::AGENT_TYPES` (verified against `bmad-method@7.2.1 --list-tools`).
 

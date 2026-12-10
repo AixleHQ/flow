@@ -59,6 +59,13 @@ class AuthErrorDetectorTest < ActiveSupport::TestCase
     assert AuthErrorDetector.detect("Error: Classic Personal Access Tokens (ghp_) are not supported by Copilot.").auth_error?
   end
 
+  # opencode 2.4.6, from its provider plugins and a session run on a revoked Anthropic key.
+  test "detects an opencode sign-in the provider refused" do
+    assert AuthErrorDetector.detect("This ChatGPT sign-in has expired or was revoked. Connect again.").auth_error?
+    assert AuthErrorDetector.detect("Reconnect OpenCode Console to continue").auth_error?
+    assert AuthErrorDetector.detect("     Error: invalid x-api-key").auth_error?
+  end
+
   test "detects Cursor back at its sign-in screen and a refused API key" do
     assert AuthErrorDetector.detect("Cursor Agent v2026.12.02-5c6ebdc\n\nPress any key to log in...").auth_error?
     assert AuthErrorDetector.detect("Bad request (400): invalid-argument: Incorrect API key provided: xai-****").auth_error?
