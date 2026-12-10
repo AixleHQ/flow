@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -171,6 +172,13 @@ func TestExecCancelledWhileWritingPastTheCapWaitsForTheCopies(t *testing.T) {
 	}()
 	r := f.backend.Handlers()["exec"](ctx, &id, raw)
 	wantClass(t, r, docker.ClassExecFailed)
+	// No copy goroutine of the exec is left when it returns.
+	buf := make([]byte, 1<<20)
+	for _, stack := range strings.Split(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+		if strings.Contains(stack, "io.Copy") && strings.Contains(stack, "Backend).RunExec.func") {
+			t.Fatalf("a copy goroutine of the exec outlived it:\n%s", stack)
+		}
+	}
 }
 
 func TestExecWorksInTheWorkspaceByDefault(t *testing.T) {
