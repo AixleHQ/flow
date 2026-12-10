@@ -51,6 +51,7 @@ import {
   leaveCompanyProjectTeamPath,
   resetApiV1TerminalSessionPath,
 } from 'shared/routes';
+import { AGENT_BRAND_COLORS } from 'shared/theme/vendorColors';
 import { type AgentType, type UserRole } from 'shared/ui';
 import { AGENT_RUNTIMES, AGENT_TYPES } from 'shared/ui/agentRuntimes';
 import { LiveTerminal } from 'shared/ui/sessions';
@@ -915,7 +916,7 @@ function AgentAuthModal({
       onClose={handleClose}
       title={
         <Group gap="sm">
-          <Box style={{ width: 4, height: 24, borderRadius: 4, backgroundColor: agentInfo.color }} />
+          <Box style={{ width: 4, height: 24, borderRadius: 4, backgroundColor: AGENT_BRAND_COLORS[agentType] }} />
           <Text fw={600}>{isDesign ? `Connect Design for ${agentInfo.name}` : `Authenticate ${agentInfo.name}`}</Text>
         </Group>
       }

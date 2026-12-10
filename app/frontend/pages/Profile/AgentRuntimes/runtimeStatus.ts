@@ -65,10 +65,7 @@ export function skipReason(credential: AgentCredential, now: Date = new Date()):
   return `The saved sign-in can no longer start a session. ${until}`;
 }
 
-export function skippedAhead(
-  credentials: AgentCredential[],
-  firstType: string | null | undefined,
-): AgentCredential[] {
+export function skippedAhead(credentials: AgentCredential[], firstType: string | null | undefined): AgentCredential[] {
   const firstIndex = credentials.findIndex((c) => c.agentType === firstType);
   if (firstIndex <= 0) return [];
   return credentials.slice(0, firstIndex).filter((c) => !isRunnable(runtimeStatus(c)));
