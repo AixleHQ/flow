@@ -10,7 +10,7 @@ module Interceptors
     # inside #execute so we can assert the interceptor configured the scope
     # (tags + context) before delegating.
     class RecordingInbound < Temporalio::Worker::Interceptor::Activity::Inbound
-      attr_reader :received_input, :scope_tags, :temporal_context, :call_count
+      attr_reader :received_input, :scope_tags, :temporal_context, :trace_id, :call_count
 
       def initialize(result:)
         super(nil)
@@ -24,6 +24,7 @@ module Interceptors
         scope = Sentry.get_current_scope
         @scope_tags = scope&.tags&.dup
         @temporal_context = scope&.contexts&.[]("temporal")
+        @trace_id = scope&.propagation_context&.trace_id
         @result
       end
     end
@@ -169,6 +170,17 @@ module Interceptors
       assert_equal "test", ctx[:task_queue]
       assert_equal 1, ctx[:attempt]
       assert_equal "default", ctx[:namespace]
+    end
+
+    test "each activity runs in a trace of its own, not the one its thread had before" do
+      first = RecordingInbound.new(result: :done)
+      second = RecordingInbound.new(result: :done)
+
+      run_activity(ProbeActivity, first)
+      run_activity(ProbeActivity, second)
+
+      trace_ids = [ Sentry.get_current_scope.propagation_context.trace_id, first.trace_id, second.trace_id ]
+      assert_equal 3, trace_ids.compact.uniq.size, trace_ids.inspect
     end
   end
 end

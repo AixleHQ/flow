@@ -4,8 +4,11 @@ require "test_helper"
 
 module Pages
   class DeliveryTest < ActiveSupport::TestCase
+    AT_REST = "terminal_panes/claude_code/turn_ended_80x24.ansi"
+
     setup do
       @runtime = stub_container_runtime
+      Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
       company = create(:company)
       @owner = create(:user, company: company, name: "Dana Kim")
       @project = create(:project, company: company, owner: @owner, interactive_pages_enabled: true)
@@ -21,7 +24,15 @@ module Pages
       create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive", state: "ready",
                                                 container_id: "container-#{SecureRandom.hex(4)}", **attrs).tap do |session|
         Sessions::ToolsListed.record!(session)
+        show(session, AT_REST)
       end
+    end
+
+    # The session's pane shows this screen, and an earlier read saw it already.
+    def show(session, fixture)
+      screen = file_fixture(fixture).read
+      @runtime.set_terminal_pane(screen)
+      Delivery.steady?(session, screen)
     end
 
     def typed
@@ -153,14 +164,54 @@ module Pages
     end
 
     test "feedback and chat messages reach a session on any runtime" do
-      review = create(:page_review, page: @page, session: ready_session(agent_type: "codex"))
+      codex = ready_session(agent_type: "codex")
+      review = create(:page_review, page: @page, session: codex)
       create(:page_review_submission, page_review: review, verdict: "looks_good")
       @session.update!(agent_type: "kiro_cli")
       create(:page_message, page: @page)
 
+      show(codex, "terminal_panes/codex/turn_ended_80x24.ansi")
       assert_equal :done, Delivery.review(review)
+      show(@session, "terminal_panes/kiro_cli/turn_ended_80x24.txt")
       assert_equal :done, Delivery.messages(@page)
       assert_equal 2, typed.size
+    end
+
+    test "feedback waits while the agent works, and while a draft sits in its input box" do
+      review = create(:page_review, page: @page, session: ready_session)
+      submission = create(:page_review_submission, page_review: review)
+
+      show(review.session, "terminal_panes/claude_code/working_80x24.ansi")
+      assert_equal :wait, Delivery.review(review)
+      show(review.session, "terminal_panes/claude_code/drafted_80x24.ansi")
+      assert_equal :wait, Delivery.review(review)
+      assert_empty typed
+      assert_nil submission.reload.delivered_at
+
+      show(review.session, AT_REST)
+      assert_equal :done, Delivery.review(review)
+      assert_equal 1, typed.size
+    end
+
+    test "a prompt goes only on a screen that an earlier read saw too, since a running turn redraws it" do
+      create(:page_message, page: @page)
+      @runtime.set_terminal_pane(file_fixture("terminal_panes/claude_code/turn_ended_30x20.ansi").read)
+
+      assert_equal :wait, Delivery.messages(@page)
+      assert_empty typed
+      assert_equal :done, Delivery.messages(@page)
+      assert_equal 1, typed.size
+    end
+
+    test "nothing is typed while someone types in the session's terminal" do
+      create(:page_message, page: @page)
+      @runtime.set_terminal_clients([ [ false, 5.seconds.ago ] ])
+
+      assert_equal :wait, Delivery.messages(@page)
+      assert_empty typed
+
+      @runtime.set_terminal_clients([ [ true, 5.seconds.ago ], [ false, 2.minutes.ago ] ])
+      assert_equal :done, Delivery.messages(@page)
     end
 
     test "feedback follows a review's session to the one that continued it after a restore" do
@@ -174,6 +225,19 @@ module Pages
 
       assert_includes @runtime.execs.map { |cmd| Array(cmd).join(" ") }.grep(/send-keys/).first.to_s, review.feedback_dir
       assert continued.reload.ready?
+    end
+
+    test "feedback waits for a restore under way, while the suspended session is no longer restorable itself" do
+      origin = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
+                                                         state: "suspended")
+      continuing = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
+                                                             state: "queued", restored_from_session: origin)
+      review = create(:page_review, page: @page, session: origin)
+      create(:page_review_submission, page_review: review)
+
+      assert_equal continuing, Delivery.reachable(origin)
+      assert_equal :wait, Delivery.review(review)
+      assert_empty typed
     end
 
     test "a gated review, or one whose session ended for good, gets nothing delivered" do

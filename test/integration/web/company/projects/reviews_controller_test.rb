@@ -136,4 +136,32 @@ class Web::Company::Projects::ReviewsControllerTest < ActionDispatch::Integratio
     assert_match(/session that opened this review is gone/, flash[:alert])
     assert_nil @page.reload.open_review
   end
+
+  test "feedback on an interactive review says whether it can reach the session that asked, and each submission shows how far it got" do
+    @review.update!(state: "completed")
+    ready = create(:terminal_session, :agent_session, user: @user, project: @project, mode: "interactive", state: "ready")
+    interactive = create(:page_review, page: @page, session: ready)
+    create(:page_review_submission, page_review: interactive, delivered_at: Time.zone.parse("2026-12-09 17:51"))
+
+    post submit_company_project_review_path(@project, interactive), params: { verdict: "none", note: "Shorter intro" }
+    assert_equal "Review submitted. It goes to the session that asked.", flash[:notice]
+
+    get company_project_review_path(@project, interactive)
+    assert_inertia_props do |props|
+      assert_equal %w[delivered waiting], props[:submissions].pluck(:delivery)
+      assert_equal "2026-12-09T17:51:00Z", props[:submissions].first[:deliveredAt]
+    end
+
+    ready.update_column(:state, "finished")
+    post submit_company_project_review_path(@project, interactive), params: { verdict: "none", note: "And the outro" }
+    assert_equal "Review saved, but the session that asked has ended: no agent gets it.", flash[:notice]
+  end
+
+  test "a review closed when its session ended says so" do
+    @review.update!(state: "completed", closed_reason: "session_ended", closed_at: Time.current)
+
+    get company_project_review_path(@project, @review)
+
+    assert_inertia_props { |props| assert_equal "session_ended", props[:review][:closedReason] }
+  end
 end

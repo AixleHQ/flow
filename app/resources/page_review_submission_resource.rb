@@ -12,4 +12,12 @@ class PageReviewSubmissionResource < ApplicationResource
   attribute :created_at do |submission|
     submission.created_at.iso8601
   end
+
+  typelize "'delivered' | 'waiting' | 'undeliverable' | null"
+  attribute :delivery, &:delivery_state
+
+  typelize "string | null"
+  attribute :delivered_at do |submission|
+    submission.delivered_at&.iso8601
+  end
 end

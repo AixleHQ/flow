@@ -171,6 +171,24 @@ class Notifications::SeamsTest < ActiveSupport::TestCase
     assert_equal "2 new comments on ##{task.number} Fix login", text(item)
   end
 
+  test "a repeat for several people bumps their open items in one read and one write" do
+    creator = create(:user, company: @company)
+    @project.add_collaborator(creator)
+    task = board_task(assignee: @teammate, created_by: creator)
+    fan_out { TaskService.add_comment(task: task, params: { body: "first" }, actor: @owner) }
+
+    assert_queries_match(/"notifications"\."group_key" = /, count: 1) do
+      assert_queries_match(/UPDATE "notifications"/, count: 1) do
+        fan_out { TaskService.add_comment(task: task, params: { body: "second" }, actor: @owner) }
+      end
+    end
+
+    [ @teammate, creator ].each do |user|
+      item = inbox(user).sole
+      assert_equal [ 2, "second" ], [ item.count, item.quote ]
+    end
+  end
+
   test "deleting a task takes what the Inbox said about it out of every Inbox" do
     task = board_task(assignee: @teammate, created_by: @owner)
     kept = create(:board_task, board: task.board, board_column: task.board_column, title: "Ship it")

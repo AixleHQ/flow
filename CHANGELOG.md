@@ -13,6 +13,12 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+- **Workflows**: an automatic step with no instructions of its own, its work in its sub-steps, starts with the prompt "Execute step: <step name>". Its agent was launched with an empty prompt, and on Cursor the step failed with "Could not give the agent its prompt: no buffer aixle-prompt".
+- **Sessions & Runs**: in Sentry, each workflow activity's errors and logs carry a trace of their own. Activities that ran one after another on a worker thread shared one trace id, so Sentry linked unrelated sessions' issues as the same trace.
+- **Reviews**: feedback on a review an interactive session opened no longer gets lost on the way. A delivery that gave up, or one that met a session being restored, is tried again within five minutes, and so are page chat messages left waiting. Each feedback on the review's screen says whether it reached the session, and submitting says so too. When the session that asked ends for good, its open review closes and says why, instead of taking feedback no agent reads.
+- **Reviews**: review feedback and page chat messages no longer cut into an agent's turn or join words someone left half typed in the session's terminal. Flow types its prompt only when the agent is between turns and its input box is empty, and waits while someone is typing there. Codex and Kiro used to drop the work they were doing for the feedback.
+
 ## [1.28.0] - 2026-12-09
 
 ### Added

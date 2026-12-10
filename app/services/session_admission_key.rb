@@ -43,9 +43,11 @@ class SessionAdmissionKey
 
       task = project.queue_order == "furthest_along" ? { board_task: :board_column } : :board_task
       SessionAdmissionService.transaction do
-        waiting.includes(terminal_session: { step_run: { workflow_run: task } }).find_each do |admission|
-          admission.update_columns(placement(admission.terminal_session, project.queue_order))
+        moved = waiting.includes(terminal_session: { step_run: { workflow_run: task } }).filter_map do |admission|
+          place = placement(admission.terminal_session, project.queue_order)
+          [ admission.id, place ] if place != { order_bucket: admission.order_bucket, order_key: admission.order_key }
         end
+        write_placements(moved)
       end
     end
 
@@ -65,6 +67,17 @@ class SessionAdmissionKey
       when "task_priority" then { order_bucket: TASK_PRIORITY.fetch(task&.priority.to_s, 2), order_key: work }
       else ARRIVAL
       end
+    end
+
+    def write_placements(moved)
+      return if moved.empty?
+
+      columns = %i[order_bucket order_key].index_with do |column|
+        moved.reduce(Arel::Nodes::Case.new(SessionAdmission.arel_table[:id])) do |cases, (admission_id, place)|
+          cases.when(admission_id).then(place[column])
+        end
+      end
+      SessionAdmission.where(id: moved.map(&:first)).update_all(columns)
     end
 
     def milliseconds(time) = (time.to_f * 1000).to_i

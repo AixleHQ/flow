@@ -94,9 +94,7 @@ module Notifications
           text(strong(name), " reviewed ", page, VERDICTS[param(notification, :verdict)])
         end
 
-        def quote(notification)
-          PageReviewSubmission.find_by(id: param(notification, :submission_id))&.note.to_s.squish.truncate(200).presence
-        end
+        def quotes(notifications) = excerpts(notifications, PageReviewSubmission, :submission_id, :note)
 
         def meta(notification) = [ project_name(notification), "Reviews" ].compact
         def target_path(notification) = review_path(notification)

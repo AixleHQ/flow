@@ -1306,6 +1306,27 @@ the sections above:
   queue. `TurnEndDetector` is not read and a turn without a reply gets no
   reminder. Delivery is a job, `Pages::DeliveryJob`, that tries every 5 seconds
   while something waits, one chain per page or review.
+- **Delivery that gave up, and a review whose session ended** (§6.9). A delivery
+  chain stops after 30 minutes of trying. `Pages::Sweep`, every five minutes,
+  starts it again for feedback on an interactive review whose session can still be
+  reached and for the queued messages of a live page with chat on. It also closes
+  an open interactive review whose session has ended for good (finished, failed,
+  or suspended and no longer restorable), with `closed_reason` `session_ended`.
+  Each feedback on the review screen says whether it reached the session
+  (`delivered`, `waiting`, `undeliverable`). A restore under way keeps the review
+  reachable: the suspended origin stops being restorable as soon as its successor
+  exists, so `Pages::Delivery.reachable` follows the successor whatever the
+  origin's state.
+- **A prompt goes into a pane at rest** (§6.5, §6.9). Measured on every runtime,
+  text typed into a pane while a turn runs is taken as steering by Codex and Kiro,
+  which drop the turn's work (the other CLIs queue it), and a draft someone left in
+  the input box goes out joined to it on every CLI. `Pages::Delivery` therefore
+  reads the pane before it types (`Sessions::Snapshot`'s `styled_screen`, with
+  colours) and waits until the same screen shows on two reads, no writable client of
+  the terminal has typed for 30 seconds, and `PromptReadyDetector` sees the CLI at an
+  empty input prompt. Claude Code and Codex draw an empty box's placeholder dim, so
+  the detector reads attributes; the other signatures are plain text. A runtime it
+  has not measured is judged on the first two alone.
 - **Reviews' notes** (§6.9). Each note has a label, `like`, `change`,
   `question` or `remove` (shown as Keep, Change, Questions, Remove), a text, and
   an anchor: the element's `data-flow-id` when the agent set one (the

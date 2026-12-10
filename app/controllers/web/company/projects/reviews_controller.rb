@@ -37,10 +37,10 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
   def submit
     review = load_review
     notes = Array(params[:notes]).map { |note| PageNote.normalize(note) }
-    Pages::Reviews.submit!(review: review, reviewer_name: current_user.name, user: current_user,
-                           verdict: params[:verdict].to_s.presence_in(%w[looks_good needs_changes none]) || "none",
-                           note: params[:note], notes: notes, via: "flow", page_version: params[:page_version])
-    redirect_back fallback_location: company_project_review_path(current_project, review), notice: "Review submitted"
+    submission = Pages::Reviews.submit!(review: review, reviewer_name: current_user.name, user: current_user,
+                                        verdict: params[:verdict].to_s.presence_in(%w[looks_good needs_changes none]) || "none",
+                                        note: params[:note], notes: notes, via: "flow", page_version: params[:page_version])
+    redirect_back fallback_location: company_project_review_path(current_project, review), notice: submitted_notice(submission)
   rescue ActiveRecord::RecordInvalid, Pages::Reviews::Refused => e
     redirect_back fallback_location: company_project_review_path(current_project, review), alert: e.message
   end
@@ -74,6 +74,14 @@ class Web::Company::Projects::ReviewsController < Web::Company::Projects::Applic
   end
 
   private
+
+  def submitted_notice(submission)
+    case submission.delivery_state
+    when "waiting" then "Review submitted. It goes to the session that asked."
+    when "undeliverable" then "Review saved, but the session that asked has ended: no agent gets it."
+    else "Review submitted"
+    end
+  end
 
   def load_review
     PageReview.where(project: current_project).find(params[:id])

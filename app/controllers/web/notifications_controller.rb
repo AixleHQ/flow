@@ -15,9 +15,10 @@ class Web::NotificationsController < Web::ApplicationController
     scope = Notifications::Inbox.filtered(current_user, tab: tab, company_id: params[:company_id].presence,
                                                         project_id: params[:project_id].presence)
     items = scope.includes(:company).limit(limit + 1).to_a
+    page = Notifications::Inbox.preload_quotes(items.first(limit))
 
     render inertia: "Notifications/Index", props: {
-      notifications: items.first(limit).map { |notification| NotificationResource.new(notification).to_h },
+      notifications: page.map { |notification| NotificationResource.new(notification).to_h },
       has_more: items.size > limit,
       limit: limit,
       filters: { tab: tab, company_id: params[:company_id].presence&.to_i, project_id: params[:project_id].presence&.to_i },

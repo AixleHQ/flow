@@ -86,6 +86,18 @@ module ContainerStrategies
       assert_equal "Review the pull request", build_strategy(session: session).send(:agent_prompt, session)
     end
 
+    test "a step without instructions is launched with the session's opener, not an empty prompt" do
+      runtime = stub_container_runtime
+      session, = create_workflow_step_session(instructions: "")
+      session.update!(agent_type: "cursor_cli", mode: "non_interactive", initial_prompt: "Execute step: Review")
+      runtime.on_next_exec("respawn-pane") { Sessions::ToolsListed.record!(session.reload) }
+
+      build_strategy(session: session, agent_type: "cursor_cli")
+        .send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      assert_equal "Execute step: Review", runtime.fs.fetch("/tmp/.aixle-prompt")
+    end
+
     # == before_cleanup ==
 
     test "before_cleanup collects container outputs into WorkflowRunAssets and returns counts" do

@@ -59,7 +59,12 @@ module Notifications
 
     def title(_notification) = []
     def meta(_notification) = []
-    def quote(_notification) = nil
+    def quote(notification) = quotes([ notification ])[notification.id]
+
+    # Keyed by notification id. A page asks for every quote at once (Inbox.preload_quotes),
+    # so a kind that quotes a record reads them in one query, not one per item.
+    def quotes(_notifications) = {}
+
     def action_label(_notification) = nil
     def target_path(_notification) = nil
 
@@ -75,6 +80,11 @@ module Notifications
 
     def param(notification, name)
       notification.params[name.to_s]
+    end
+
+    def excerpts(notifications, model, id_param, column)
+      texts = model.where(id: notifications.filter_map { |n| param(n, id_param) }).pluck(:id, column).to_h
+      notifications.to_h { |n| [ n.id, texts[param(n, id_param)].to_s.squish.truncate(200).presence ] }
     end
 
     def company_slug(notification)
