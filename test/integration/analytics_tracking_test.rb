@@ -85,11 +85,11 @@ class AnalyticsTrackingTest < ActionDispatch::IntegrationTest
 
   test "a company event with no person in the request goes to whoever signed the company up" do
     @company.update!(created_by: @user)
-    other_admin = create(:user, company: @company, membership_role: "admin")
+    owner = create(:user, company: @company, membership_role: "owner")
 
     assert_equal @user, @company.analytics_owner
 
     @user.company_memberships.find_by(company: @company).revoke!
-    assert_equal other_admin, @company.reload.analytics_owner
+    assert_equal owner, @company.reload.analytics_owner
   end
 end

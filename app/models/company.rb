@@ -303,7 +303,8 @@ class Company < ApplicationRecord
   def analytics_owner
     return created_by if created_by && users.exists?(created_by.id)
 
-    users.where(company_memberships: { role: "admin" }).order("company_memberships.created_at").first
+    users.where(company_memberships: { role: CompanyMembership::ADMINISTERING_ROLES })
+         .order("company_memberships.created_at").first
   end
 
   private
