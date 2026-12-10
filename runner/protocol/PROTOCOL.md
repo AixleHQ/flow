@@ -1338,14 +1338,15 @@ with `error.class` `forbidden_owner`: the machine has users the platform knows n
 
 Stops the support container of the envelope's session, SIGTERM and SIGKILL 10 seconds later, and
 removes it with its anonymous volumes. The agent's files stay: the platform reads the session's
-outputs with `read_file` before the scrub. Payload: `{}`.
+outputs with `read_file` before the scrub. The session's environment file (its secrets) is removed
+first, once the support container is found to be the session's. Payload: `{}`.
 
 | Outcome | `status` | `data` | `error.class` |
 | --- | --- | --- | --- |
 | The container is gone | `ok` | `{"removed": <boolean>}`: `false` only when it went away while it was being stopped | |
 | The environment's support container is another session's | `error` | | `session_mismatch`; the container is not touched |
 | The environment has no support container | `error` | | `no_session_container` |
-| The daemon refused | `error` | | `docker_error` |
+| The daemon refused, or the environment file could not be removed (the op can be retried) | `error` | | `docker_error` |
 | The payload is not an object | `error` | | `invalid_payload` |
 
 #### `env.scrub` and `env.reset`

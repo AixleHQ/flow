@@ -5,15 +5,18 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/moby/moby/api/types/container"
 
@@ -141,6 +144,40 @@ func TestExecRunsWithTheSessionsEnvironmentFileOnly(t *testing.T) {
 	wantOK(t, r)
 	if got := text(r.Stdout); got != "file|payload||aixle-agent|"+f.dir+"|a\nb" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+type discardUploader struct{}
+
+func (discardUploader) Upload(context.Context, docker.UploadSlot, io.ReaderAt, int64) error {
+	return nil
+}
+
+// A runner that stops while a command writes past the output cap into an upload
+// spool returns only once the copy goroutines are done: under -race, closing the
+// spool while they write fails the test.
+func TestExecCancelledWhileWritingPastTheCapWaitsForTheCopies(t *testing.T) {
+	f := newFixture(t)
+	f.backend.Uploader = discardUploader{}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	id := int64(7)
+	raw, _ := json.Marshal(map[string]any{
+		"cmd": []string{"sh", "-c", "exec yes xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}, "cwd": f.dir, "timeout": 30,
+		"uploads": map[string]any{"stdout": map[string]any{"id": "one", "url": "https://uploads.example.test/one", "max_bytes": 64 << 20}},
+	})
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		cancel()
+	}()
+	r := f.backend.Handlers()["exec"](ctx, &id, raw)
+	wantClass(t, r, docker.ClassExecFailed)
+	// No copy goroutine of the exec is left when it returns.
+	buf := make([]byte, 1<<20)
+	for _, stack := range strings.Split(string(buf[:runtime.Stack(buf, true)]), "\n\n") {
+		if strings.Contains(stack, "io.Copy") && strings.Contains(stack, "Backend).RunExec.func") {
+			t.Fatalf("a copy goroutine of the exec outlived it:\n%s", stack)
+		}
 	}
 }
 
@@ -283,6 +320,39 @@ func TestStopRemovesTheSupportContainerAndKeepsTheFiles(t *testing.T) {
 	}
 	wantClass(t, f.op("host.stop", map[string]any{}), docker.ClassNoSessionContainer)
 	wantClass(t, f.op("host.stop", []int{1}), docker.ClassInvalidPayload)
+}
+
+func TestStopRemovesTheEnvironmentFileAndKeepsTheAgentsFiles(t *testing.T) {
+	f := newFixture(t)
+	f.write(host.EnvFile(f.state, "k"), "SECRET=value\x00")
+	f.write(f.path("workspace", "outputs", "result.txt"), "kept")
+	wantOK(t, f.op("host.stop", map[string]any{}))
+	if f.exists(host.EnvFile(f.state, "k")) {
+		t.Fatal("host.stop left the session's environment file")
+	}
+	if !f.exists(f.path("workspace", "outputs", "result.txt")) {
+		t.Fatal("host.stop removed the agent's output")
+	}
+}
+
+func TestStopWithoutASessionContainerLeavesTheEnvironmentFile(t *testing.T) {
+	f := newFixture(t)
+	f.write(host.EnvFile(f.state, "k"), "SECRET=value\x00")
+	f.daemon.relabel("c1", "8")
+	wantClass(t, f.op("host.stop", map[string]any{}), docker.ClassSessionMismatch)
+	if !f.exists(host.EnvFile(f.state, "k")) {
+		t.Fatal("a refused host.stop removed the environment file")
+	}
+}
+
+func TestStopFailsWhenTheEnvironmentFileCannotBeRemoved(t *testing.T) {
+	f := newFixture(t)
+	// A non-empty directory in the file's place: os.Remove fails with an error other than not-exist.
+	f.write(filepath.Join(host.EnvFile(f.state, "k"), "inner"), "x")
+	wantClass(t, f.op("host.stop", map[string]any{}), docker.ClassDockerError)
+	if len(f.daemon.stopped) != 0 {
+		t.Fatalf("stopped %v", f.daemon.stopped)
+	}
 }
 
 func TestStopRefusesAnotherSessionsContainer(t *testing.T) {
