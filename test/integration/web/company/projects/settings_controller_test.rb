@@ -258,6 +258,14 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     assert_equal [ 600, 2 ], [ default.time_budget, default.runs_budget ]
   end
 
+  test "update saves the default task budget alone" do
+    patch company_project_settings_path(@project), as: :json,
+                                                    params: { task_budget_default: { time_budget: 90, cost_budget: nil, tokens_budget: nil, runs_budget: nil } }
+
+    assert_response :redirect
+    assert_equal 90, @project.task_budget_defaults.find_by!(workflow_id: nil).time_budget
+  end
+
   test "a budget that is refused leaves the other settings unsaved" do
     patch company_project_settings_path(@project), as: :json,
                                                     params: { project: { name: "Budgeted" },

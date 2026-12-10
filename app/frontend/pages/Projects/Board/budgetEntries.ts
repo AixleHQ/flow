@@ -2,7 +2,6 @@ import type TaskBudget from 'types/generated/TaskBudget';
 import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 
 import { BUDGET_MEASURES, type BudgetMeasure } from 'shared/lib/budget';
-import { formatElapsedSeconds } from 'shared/lib/formatElapsedTime';
 import { formatCostCents, formatTokens } from 'shared/lib/formatUsage';
 
 export type BudgetEntry = {
@@ -66,10 +65,22 @@ export function nearestEntry(entries: BudgetEntry[]): BudgetEntry | null {
 
 const MEASURE_NOUNS: Record<BudgetMeasure, string> = { time: 'time', cost: 'cost', tokens: 'tokens', runs: 'runs' };
 
+// "1m", "1m 5s", "1h 30m", "1h": the parts that are zero are left out. Only budget amounts use this;
+// other screens keep formatElapsedSeconds.
+export function formatBudgetDuration(totalSeconds: number): string {
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const parts =
+    totalMinutes < 60
+      ? [`${totalMinutes}m`, totalSeconds % 60 ? `${totalSeconds % 60}s` : '']
+      : [`${Math.floor(totalMinutes / 60)}h`, totalMinutes % 60 ? `${totalMinutes % 60}m` : ''];
+  return parts.filter(Boolean).join(' ');
+}
+
 export function formatBudgetAmount(measure: BudgetMeasure, value: number): string {
   switch (measure) {
     case 'time':
-      return formatElapsedSeconds(value);
+      return formatBudgetDuration(value);
     case 'cost':
       return formatCostCents(value);
     case 'tokens':
@@ -88,7 +99,7 @@ export function entryLabel(entry: BudgetEntry, workflowNames: Map<number, string
   return `${scopeLabel(entry.workflowId, workflowNames)} ${MEASURE_NOUNS[entry.measure]}`;
 }
 
-// "25 min of 30 min" in the popup, "25 min / 30 min" in the section.
-export function entryAmounts(entry: BudgetEntry, separator = ' of '): string {
-  return `${formatBudgetAmount(entry.measure, entry.spent)}${separator}${formatBudgetAmount(entry.measure, entry.limit)}`;
+// "25m / 30m": the same in the task's section and in the card's popup.
+export function entryAmounts(entry: BudgetEntry): string {
+  return `${formatBudgetAmount(entry.measure, entry.spent)} / ${formatBudgetAmount(entry.measure, entry.limit)}`;
 }

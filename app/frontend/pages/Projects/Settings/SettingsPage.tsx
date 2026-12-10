@@ -38,13 +38,9 @@ import { z } from 'zod';
 
 import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 
-import { budgetInputErrors, inputsToRow, rowToInputs } from 'shared/lib/budget';
-import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
-import { BudgetLimitFields } from 'shared/ui/BudgetLimitFields';
-import { HelpTip } from 'shared/ui/HelpTip';
 
 import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
@@ -52,6 +48,7 @@ import { TransferOwnershipModal } from '../TransferOwnershipModal';
 
 import { ProjectWorkersSection } from './ProjectWorkersSection';
 import classes from './SettingsPage.module.css';
+import { TaskBudgetDefaultCard } from './TaskBudgetDefaultCard';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en', label: 'English' },
@@ -167,7 +164,6 @@ const SettingsPage = () => {
     taskBudgetDefaults = [],
     ownership = NO_OWNERSHIP_TRANSFER,
   } = usePage<{ props: Props }>().props as unknown as Props;
-  const budgetsEnabled = useFeatureFlag('taskBudgets');
   const pageErrors = (usePage().props as unknown as { errors?: Record<string, string> }).errors;
 
   const form = useForm({
@@ -176,22 +172,9 @@ const SettingsPage = () => {
       description: project.description || '',
       preferredArtifactsLanguage: project.preferredArtifactsLanguage || 'en',
       concurrency: concurrency.maxSessions != null ? String(concurrency.maxSessions) : '',
-      taskBudgets: rowToInputs(taskBudgetDefaults.find((row) => row.workflowId == null)),
     },
-    validate: (values) => ({
-      ...zodResolver(schema)(values),
-      ...(budgetsEnabled
-        ? Object.fromEntries(
-            Object.entries(budgetInputErrors(values.taskBudgets)).map(([measure, error]) => [
-              `taskBudgets.${measure}`,
-              error,
-            ]),
-          )
-        : {}),
-    }),
+    validate: zodResolver(schema),
   });
-  const [saveTried, setSaveTried] = useState(false);
-
   const [saved, setSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -209,7 +192,6 @@ const SettingsPage = () => {
           // Sent only when this person may set it: the key's presence is what tells
           // the server a limit was submitted at all, and an empty one clears it.
           ...(concurrency.canManage && !concurrency.split ? { concurrency: values.concurrency.trim() } : {}),
-          ...(budgetsEnabled ? { taskBudgetDefault: inputsToRow(values.taskBudgets) } : {}),
         } as Record<string, FormDataConvertible>,
         {
           preserveScroll: true,
@@ -308,7 +290,7 @@ const SettingsPage = () => {
               General
             </div>
 
-            <form onSubmit={form.onSubmit(handleSubmit, () => setSaveTried(true))}>
+            <form onSubmit={form.onSubmit(handleSubmit)}>
               <Stack gap="md">
                 <TextInput
                   label="Project Name"
@@ -422,30 +404,6 @@ const SettingsPage = () => {
                   </Box>
                 )}
 
-                {budgetsEnabled && (
-                  <Box>
-                    <Group gap={4} mb="xs">
-                      <Text size="sm" fw={500}>
-                        Default task budget
-                      </Text>
-                      <HelpTip
-                        label="Caps what one task may spend across all its runs. Once a limit is used up, no new run of the task starts. Every task of the project inherits it and counts its whole history, so a limit added now can stop old tasks at their next run. Tokens count only runtimes that report tokens. A blank field means no limit."
-                        ariaLabel="About the default task budget"
-                      />
-                    </Group>
-                    <BudgetLimitFields
-                      values={form.values.taskBudgets}
-                      submitted={saveTried}
-                      onChange={(measure, value) => form.setFieldValue(`taskBudgets.${measure}`, value)}
-                    />
-                    {pageErrors?.taskBudgets && (
-                      <Text size="xs" c="red" mt={4}>
-                        {pageErrors.taskBudgets}
-                      </Text>
-                    )}
-                  </Box>
-                )}
-
                 <div className={classes.saveRow}>
                   {saved && (
                     <span className={classes.savedChip}>
@@ -464,6 +422,11 @@ const SettingsPage = () => {
               </Stack>
             </form>
           </Card>
+          <TaskBudgetDefaultCard
+            projectId={project.id}
+            defaults={taskBudgetDefaults}
+            error={pageErrors?.taskBudgets}
+          />
           {concurrency.split && <ProjectWorkersSection projectId={project.id} concurrency={concurrency} />}
         </div>
 

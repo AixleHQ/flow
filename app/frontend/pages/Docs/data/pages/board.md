@@ -137,7 +137,7 @@ company. With the flag off there is no budget UI and no limit stops a run.
   for another workflow. **Save limits** writes the changes.
 - **Hints.** A **(?)** icon beside a budget heading explains it on hover.
 - **On the card.** A bar shows the share used of the limit nearest its cap. Hover
-  for every limit as absolute values, such as "QA time: 25 min of 30 min". A used-up
+  for every limit as absolute values, such as "QA time: 25m / 30m". A used-up
   limit is named on the card.
 - **When a run is refused.** The launch is refused with "Task budget used up:" and
   the limit. A column trigger posts it as a system comment on the card.

@@ -616,6 +616,36 @@ describe('Projects/Settings/SettingsPage', () => {
     });
   });
 
+  describe('default task budget', () => {
+    const budgetProps = { project, concurrency, features: { taskBudgets: true }, taskBudgetDefaults: [] };
+
+    it('is a panel of its own, outside the general settings form, and hidden with the flag off', () => {
+      const { unmount } = renderAuthedPage(<SettingsPage />, { props: budgetProps });
+
+      const panel = screen.getByRole('region', { name: 'Default task budget' });
+      expect(panel.closest('form')).toBeNull();
+      expect(within(panel).getByRole('textbox', { name: 'Time (minutes)' })).toBeInTheDocument();
+      unmount();
+
+      renderAuthedPage(<SettingsPage />, { props: { ...budgetProps, features: { taskBudgets: false } } });
+      expect(screen.queryByRole('region', { name: 'Default task budget' })).not.toBeInTheDocument();
+    });
+
+    it('saves only the default, with its own Save', async () => {
+      renderAuthedPage(<SettingsPage />, { props: budgetProps });
+
+      const panel = screen.getByRole('region', { name: 'Default task budget' });
+      await userEvent.type(within(panel).getByRole('textbox', { name: 'Time (minutes)' }), '90');
+      await userEvent.click(within(panel).getByRole('button', { name: 'Save' }));
+
+      expect(router.patch).toHaveBeenCalledWith(
+        expect.any(String),
+        { taskBudgetDefault: { timeBudget: 5400, costBudget: null, tokensBudget: null, runsBudget: null } },
+        expect.any(Object),
+      );
+    });
+  });
+
   describe('ownership transfer', () => {
     const ownership = {
       canTransfer: true,

@@ -30,7 +30,7 @@ describe('BudgetBar', () => {
   it('shows a bar for the entry nearest its limit', () => {
     renderPage(<BudgetBar task={task()} />, { props });
 
-    expect(screen.getByRole('progressbar', { name: 'QA time: 25m 0s of 30m 0s' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'QA time: 25m / 30m' })).toBeInTheDocument();
   });
 
   it('lists every entry with absolute values on hover', async () => {
@@ -39,8 +39,8 @@ describe('BudgetBar', () => {
     await userEvent.hover(screen.getByTestId('budget-bar'));
 
     const popup = await screen.findByRole('tooltip');
-    expect(popup).toHaveTextContent('QA time: 25m 0s of 30m 0s');
-    expect(popup).toHaveTextContent('Total runs: 1 run of 5 runs');
+    expect(popup).toHaveTextContent('QA time: 25m / 30m');
+    expect(popup).toHaveTextContent('Total runs: 1 run / 5 runs');
   });
 
   it('says which entry is used up', () => {

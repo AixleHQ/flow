@@ -41,8 +41,8 @@ function TaskBudgetSectionBody({ projectId, task, canExecute }: SectionProps) {
           </Text>
           <HelpTip label={HELP} ariaLabel="About the task budget" />
         </Group>
-        {canExecute && (
-          <Button size="compact-xs" variant="light" aria-expanded={editing} onClick={() => setEditing((open) => !open)}>
+        {canExecute && !editing && (
+          <Button size="compact-xs" variant="light" onClick={() => setEditing(true)}>
             {entries.length > 0 ? 'Edit limits' : 'Set limits'}
           </Button>
         )}
@@ -51,7 +51,7 @@ function TaskBudgetSectionBody({ projectId, task, canExecute }: SectionProps) {
         <Stack gap={8} mt={8}>
           {entries.map((entry) => {
             const label = entryLabel(entry, workflowNames);
-            const amounts = entryAmounts(entry, ' / ');
+            const amounts = entryAmounts(entry);
             return (
               <Box key={`${entry.workflowId ?? 'total'}:${entry.measure}`}>
                 <Group justify="space-between" gap="xs" wrap="nowrap">

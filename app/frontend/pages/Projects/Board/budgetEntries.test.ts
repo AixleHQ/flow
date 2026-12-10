@@ -11,6 +11,7 @@ import {
   entryAmounts,
   budgetScopes,
   entryLabel,
+  formatBudgetDuration,
   nearestEntry,
   type BudgetEntry,
 } from './budgetEntries';
@@ -115,9 +116,17 @@ describe('entry text', () => {
   });
 
   it('shows spend and limit as absolute values', () => {
-    expect(entryAmounts(entry({}))).toBe('25m 0s of 30m 0s');
-    expect(entryAmounts(entry({ measure: 'cost', spent: 250, limit: 500 }))).toBe('$2.50 of $5.00');
-    expect(entryAmounts(entry({ measure: 'runs', spent: 1, limit: 5 }))).toBe('1 run of 5 runs');
-    expect(entryAmounts(entry({}), ' / ')).toBe('25m 0s / 30m 0s');
+    expect(entryAmounts(entry({}))).toBe('25m / 30m');
+    expect(entryAmounts(entry({ measure: 'cost', spent: 250, limit: 500 }))).toBe('$2.50 / $5.00');
+    expect(entryAmounts(entry({ measure: 'runs', spent: 1, limit: 5 }))).toBe('1 run / 5 runs');
+  });
+
+  it('leaves the zero parts out of a duration', () => {
+    expect(formatBudgetDuration(60)).toBe('1m');
+    expect(formatBudgetDuration(65)).toBe('1m 5s');
+    expect(formatBudgetDuration(5400)).toBe('1h 30m');
+    expect(formatBudgetDuration(3600)).toBe('1h');
+    expect(formatBudgetDuration(30)).toBe('30s');
+    expect(formatBudgetDuration(0)).toBe('0s');
   });
 });
