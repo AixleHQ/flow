@@ -1,0 +1,20 @@
+[2m[38;2;88;88;88m┃ [3m[39mas part of the workflow.[0m
+◆ [1mAixle-tools [0m[33mList Sub Steps[39m
+
+  Error (exit 1):
+  This tool requires a workflo
+◆ [1;2mThought[0;2m for 3.2s[0m
+[2m[38;2;88;88;88m┃ [3m[39mNo workflow context. The[0m
+[2m[38;2;88;88;88m┃ [3m[39muser just wants me to reply[0m
+[2m[38;2;88;88;88m┃ [3m[39mexactly "PONG". I should not
+[0;2m[38;2;88;88;88m┃ [3m[39mcall finish_session unless[0m
+[2m[38;2;88;88;88m┃ [3m[39mall work is done and this is
+[0;2m[38;2;88;88;88m┃ [3m[39ma workflow session. The[0m
+[2m[38;2;88;88;88m┃ [3m[39mlist_sub_steps failed[0m
+[2m[38;2;88;88;88m┃ [3m[39mbecause there's no workflow[0m
+[2m[38;2;88;88;88m┃ [3m[39mcontext.[0m
+PONG
+[2mWorked for 8.9s[0m
+[2mminimal · /help
+[0m❯
+Grok 4.7 (high)[2m · [0malways-appr…

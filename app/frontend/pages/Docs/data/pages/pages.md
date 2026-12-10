@@ -404,7 +404,11 @@ verdict**: any verdict closes it.
 **Did it reach the session?** On a review an interactive session opened, each
 feedback on the review screen says how far it got: **Reached the session** with
 the time, **Waiting to reach the session** while the session starts, wakes or is
-being restored, or **Not delivered** once that session has ended. Flow keeps trying
+being restored, or **Not delivered** once that session has ended. Flow types its
+prompt into the session's terminal only when the agent is between turns, its input
+box is empty and nobody has typed there in the last 30 seconds, so the prompt never
+cuts into the agent's work or joins words someone left half typed. Feedback waits
+while you type in that terminal, and until you send or clear what you typed. Flow keeps trying
 feedback and chat messages that have not reached their session yet: a suspended
 session is woken for them, and a delivery that gave up is tried again within
 five minutes. When the session that asked ends for good (its person finished the
