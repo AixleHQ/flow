@@ -977,6 +977,13 @@ func TestShutdownLetsAShortProxyRequestFinishAndCutsALongOneAndCountsIt(t *testi
 	if err := server.ShutdownStateless(srv, time.Second); err == nil {
 		t.Fatal("the long request was waited for past the grace period")
 	}
+	// ShutdownStateless has waited for the cut handler: no polling here.
+	if got := testutil.ToFloat64(metrics.ProxyInFlight); got != 0 {
+		t.Fatalf("in flight = %v after the shutdown returned", got)
+	}
+	if got := testutil.ToFloat64(metrics.ProxyRequests.WithLabelValues(ProxyCut)); got != 1 {
+		t.Fatalf("cut = %v after the shutdown returned", got)
+	}
 
 	if got := <-short; got != "short done" {
 		t.Fatalf("the short request: %q", got)
@@ -984,9 +991,6 @@ func TestShutdownLetsAShortProxyRequestFinishAndCutsALongOneAndCountsIt(t *testi
 	if err := <-long; err == nil {
 		t.Fatal("the long request was not cut")
 	}
-	eventually(t, "the cut to be counted", func() bool {
-		return testutil.ToFloat64(metrics.ProxyRequests.WithLabelValues(ProxyCut)) == 1
-	})
 	if got := testutil.ToFloat64(metrics.ProxyRequests.WithLabelValues(ProxyForwarded)); got != 1 {
 		t.Fatalf("forwarded = %v: the short request is not a cut", got)
 	}

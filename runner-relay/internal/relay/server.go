@@ -111,6 +111,9 @@ type Server struct {
 	ops *opsService
 	// cutting is set when the shutdown gives up waiting for proxy requests and closes them.
 	cutting atomic.Bool
+	// proxyWG counts the proxy handlers that are running, so that the shutdown can wait for
+	// the ones it cut to record their result before the process ends.
+	proxyWG sync.WaitGroup
 
 	// proxyTransport carries the callback proxy's forwards.
 	proxyTransport *http.Transport
@@ -258,6 +261,8 @@ func (s *Server) ShutdownStateless(srv *http.Server, grace time.Duration) error 
 	if err != nil {
 		s.cutting.Store(true)
 		srv.Close()
+		// Close does not wait for the handlers: the cut ones count `cut` as they unwind.
+		s.proxyWG.Wait()
 	}
 	return err
 }

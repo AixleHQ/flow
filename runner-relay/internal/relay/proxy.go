@@ -103,6 +103,8 @@ type proxyOutcome struct {
 
 func (s *Server) proxy(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
+	s.proxyWG.Add(1)
+	defer s.proxyWG.Done() // runs last: the result is counted and the gauge is down by then
 	s.metrics.ProxyInFlight.Inc()
 	defer s.metrics.ProxyInFlight.Dec()
 
