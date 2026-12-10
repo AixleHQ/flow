@@ -9,10 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -34,6 +32,8 @@ const (
 	ClassNotAFile        = "not_a_file"
 	ClassFileTooLarge    = "file_too_large"
 	ClassBatchStepFailed = "batch_step_failed"
+	// ClassReadFailed: a host backend could not read a file it found.
+	ClassReadFailed = "read_failed"
 )
 
 // TerminalOutputPath is the file the agent image's entrypoint pipes the agent's
@@ -137,24 +137,8 @@ func (e *Environment) exec(ctx context.Context, sessionID int64, p ExecPayload) 
 		return *r
 	}
 
-	cmd := p.Cmd
-	// An exec is bounded by the op's `deadline_at`: after it, nobody waits for
-	// the result, and the serial ops loop must move on. A command without a
-	// timeout gets the time left until the deadline, and a longer timeout is cut
-	// to it.
-	timeout, byDeadline := p.Timeout, false
-	if deadline, ok := protocol.OpDeadline(ctx); ok {
-		left := max(int64(math.Ceil(time.Until(deadline).Seconds())), 1)
-		if timeout == 0 || timeout > left {
-			timeout, byDeadline = left, true
-		}
-	}
-	if timeout > 0 {
-		// The daemon cannot end an exec, so the command runs under coreutils
-		// `timeout`, which the agent images have. It signals the command's whole
-		// process group.
-		cmd = append([]string{"timeout", "-k", strconv.Itoa(timeoutKillAfter), strconv.FormatInt(timeout, 10)}, cmd...)
-	}
+	timeout, byDeadline := ExecTimeout(ctx, p)
+	cmd := TimeoutCommand(p.Cmd, timeout)
 	env := make([]string, 0, len(p.Env))
 	for name, value := range p.Env {
 		env = append(env, name+"="+value)
@@ -172,12 +156,8 @@ func (e *Environment) exec(ctx context.Context, sessionID int64, p ExecPayload) 
 		return protocol.ErrorResult(ClassExecFailed, "creating the exec failed: "+err.Error())
 	}
 
-	runCtx := ctx
-	if timeout > 0 {
-		var cancel context.CancelFunc
-		runCtx, cancel = context.WithTimeout(ctx, time.Duration(timeout)*time.Second+time.Duration(timeoutKillAfter)*time.Second+timeoutGrace)
-		defer cancel()
-	}
+	runCtx, cancel := ExecGuard(ctx, timeout)
+	defer cancel()
 	started := time.Now()
 	attached, err := e.API.ExecAttach(runCtx, created.ID, client.ExecAttachOptions{})
 	if err != nil {
@@ -198,25 +178,17 @@ func (e *Environment) exec(ctx context.Context, sessionID int64, p ExecPayload) 
 			_ = attached.CloseWrite()
 		}()
 	}
-	stdout, stderr := newOutputBuffer(p.Uploads.slot("stdout")), newOutputBuffer(p.Uploads.slot("stderr"))
-	defer stdout.close()
-	defer stderr.close()
-	_, copyErr := stdcopy.StdCopy(stdout, stderr, attached.Reader)
+	capture := NewExecCapture(p)
+	defer capture.Close()
+	_, copyErr := stdcopy.StdCopy(capture.stdout, capture.stderr, attached.Reader)
 	elapsed := time.Since(started)
 	if ctx.Err() != nil {
 		return protocol.ErrorResult(ClassExecFailed, "the runner stopped while the command ran: "+ctx.Err().Error())
 	}
 	guardFired := runCtx.Err() != nil
 
-	result := protocol.Result{
-		Status: protocol.StatusOK,
-		Data: map[string]any{
-			"stdout_truncated": stdout.truncated,
-			"stderr_truncated": stderr.truncated,
-		},
-	}
-	result.Stdout = e.streamResult(ctx, "stdout", stdout, result.Data)
-	result.Stderr = e.streamResult(ctx, "stderr", stderr, result.Data)
+	result := protocol.Result{Status: protocol.StatusOK}
+	capture.Fill(ctx, e.uploading(), &result)
 
 	code, running, err := e.execExit(ctx, created.ID)
 	switch {
@@ -229,53 +201,11 @@ func (e *Environment) exec(ctx context.Context, sessionID int64, p ExecPayload) 
 		return protocol.ErrorResult(ClassExecFailed, "reading the output failed: "+copyErr.Error())
 	}
 
-	timedOut := guardFired ||
-		(timeout > 0 && result.ExitCode != nil && (code == timeoutExitTerm || code == timeoutExitKill) &&
-			elapsed >= time.Duration(timeout)*time.Second)
-	if timedOut {
-		message := fmt.Sprintf("the command did not finish within its timeout of %d s and was ended", timeout)
-		switch {
-		case byDeadline && p.Timeout == 0:
-			message = fmt.Sprintf("the command has no timeout and was still running at the op's deadline_at, %d s after it started; it was ended", timeout)
-		case byDeadline:
-			message = fmt.Sprintf("the command's timeout of %d s runs past the op's deadline_at; it was still running at the deadline, %d s after it started, and was ended", p.Timeout, timeout)
-		}
+	if err := TimeoutError(p, timeout, byDeadline, guardFired, result.ExitCode != nil, code, elapsed); err != nil {
 		result.Status = protocol.StatusError
-		result.Error = &protocol.ResultError{Class: ClassExecTimeout, Message: message}
+		result.Error = err
 	}
 	return result
-}
-
-// streamResult is one stream of an exec's result. A stream that went over the
-// cap into its spool is uploaded to its slot and named in data.uploads, and then
-// has no inline text. When the upload fails, the result carries the first
-// OutputCap bytes, as it does without a slot, marks the stream truncated, and
-// says why in data.upload_errors.
-func (e *Environment) streamResult(ctx context.Context, name string, buf *outputBuffer, data map[string]any) *string {
-	if buf.spooled() {
-		err := e.upload(ctx, buf.slot, buf.file)
-		if err == nil {
-			addEntry(data, "uploads", name, uploaded(buf.slot, buf.file.n))
-			return nil
-		}
-		e.logger().Warn("uploading the output of an exec failed; its first bytes are returned instead", "stream", name, "error", err)
-		addEntry(data, "upload_errors", name, "uploading the "+name+" failed: "+err.Error())
-		data[name+"_truncated"] = true
-	} else if buf.err != nil {
-		e.logger().Warn("spooling the output of an exec failed; its first bytes are returned instead", "stream", name, "error", buf.err)
-		addEntry(data, "upload_errors", name, "spooling the "+name+" for its upload failed: "+buf.err.Error())
-	}
-	text := buf.inline()
-	return &text
-}
-
-func addEntry(data map[string]any, key, name string, value any) {
-	entries, _ := data[key].(map[string]any)
-	if entries == nil {
-		entries = map[string]any{}
-		data[key] = entries
-	}
-	entries[name] = value
 }
 
 // execExit reads an exec's exit code. The output stream can end a moment before
@@ -461,7 +391,7 @@ func (e *Environment) readFile(ctx context.Context, sessionID int64, p ReadFileP
 		if file.n > slot.MaxBytes {
 			return protocol.ErrorResult(ClassFileTooLarge, fmt.Sprintf("%s grew past the %d-byte limit of an upload while it was read", p.Path, slot.MaxBytes))
 		}
-		if err := e.upload(ctx, slot, file); err != nil {
+		if err := e.uploading().upload(ctx, slot, file); err != nil {
 			e.logger().Warn("uploading a file failed", "path", p.Path, "error", err)
 			return protocol.ErrorResult(ClassFileTooLarge, fmt.Sprintf("%s is %d bytes, over the %d-byte limit of read_file, and uploading it failed: %v", p.Path, file.n, OutputCap, err))
 		}
@@ -534,111 +464,6 @@ func (e *Environment) copyOut(ctx context.Context, id, path string, check func(c
 	}
 }
 
-// BatchPayload is the payload of `batch`.
-type BatchPayload struct {
-	Ops []BatchStep `json:"ops"`
-}
-
-// BatchStep is one op of a batch.
-type BatchStep struct {
-	Op      string          `json:"op"`
-	Payload json.RawMessage `json:"payload"`
-}
-
-// The ops a batch may hold.
-var batchOps = []string{"exec", "write_file", "read_file"}
-
-// Batch is `batch`: it runs its ops in order until the first that fails, which is
-// one with an `error` result or an exec with a non-zero exit code. Every step is
-// checked before the first runs, so an invalid batch runs nothing.
-func (e *Environment) Batch(ctx context.Context, sessionID int64, raw json.RawMessage) protocol.Result {
-	var p BatchPayload
-	if r := decodePayload(raw, &p, "{ops}"); r != nil {
-		return *r
-	}
-	if len(p.Ops) == 0 {
-		return *invalid("`ops` must be a non-empty array")
-	}
-	steps := make([]func(context.Context) protocol.Result, len(p.Ops))
-	for i, step := range p.Ops {
-		run, r := e.batchStep(sessionID, step)
-		if r != nil {
-			r.Error.Message = fmt.Sprintf("ops[%d]: %s", i, r.Error.Message)
-			return *r
-		}
-		steps[i] = run
-	}
-
-	results := make([]protocol.Result, 0, len(steps))
-	for i, run := range steps {
-		r := run(ctx)
-		results = append(results, r)
-		if ctx.Err() != nil {
-			return protocol.ErrorResult(ClassBatchStepFailed, "the runner stopped during the batch: "+ctx.Err().Error())
-		}
-		if failed, why := stepFailed(r); failed {
-			return protocol.Result{
-				Status: protocol.StatusError,
-				Data:   map[string]any{"results": results},
-				Error: &protocol.ResultError{Class: ClassBatchStepFailed,
-					Message: fmt.Sprintf("ops[%d] (%s) failed: %s; the %d ops after it did not run", i, p.Ops[i].Op, why, len(steps)-i-1)},
-			}
-		}
-	}
-	return protocol.Result{Status: protocol.StatusOK, Data: map[string]any{"results": results}}
-}
-
-func stepFailed(r protocol.Result) (bool, string) {
-	if r.Status != protocol.StatusOK {
-		if r.Error != nil {
-			return true, r.Error.Class + ": " + r.Error.Message
-		}
-		return true, r.Status
-	}
-	if r.ExitCode != nil && *r.ExitCode != 0 {
-		return true, fmt.Sprintf("exit code %d", *r.ExitCode)
-	}
-	return false, ""
-}
-
-func (e *Environment) batchStep(sessionID int64, step BatchStep) (func(context.Context) protocol.Result, *protocol.Result) {
-	raw := step.Payload
-	if len(raw) == 0 || string(raw) == "null" {
-		raw = json.RawMessage(`{}`)
-	}
-	switch step.Op {
-	case "exec":
-		var p ExecPayload
-		if r := decodePayload(raw, &p, "an exec payload"); r != nil {
-			return nil, r
-		}
-		if r := p.validate(); r != nil {
-			return nil, r
-		}
-		return func(ctx context.Context) protocol.Result { return e.exec(ctx, sessionID, p) }, nil
-	case "write_file":
-		var p WriteFilePayload
-		if r := decodePayload(raw, &p, "a write_file payload"); r != nil {
-			return nil, r
-		}
-		content, r := p.validate()
-		if r != nil {
-			return nil, r
-		}
-		return func(ctx context.Context) protocol.Result { return e.writeFile(ctx, sessionID, p, content) }, nil
-	case "read_file":
-		var p ReadFilePayload
-		if r := decodePayload(raw, &p, "{path}"); r != nil {
-			return nil, r
-		}
-		if r := p.validate(); r != nil {
-			return nil, r
-		}
-		return func(ctx context.Context) protocol.Result { return e.readFile(ctx, sessionID, p) }, nil
-	}
-	return nil, invalid("`op` must be one of %s, got %q", strings.Join(batchOps, ", "), step.Op)
-}
-
 // The states `status` answers.
 const (
 	StateRunning    = "running"
@@ -652,6 +477,11 @@ const (
 // running: it has not exited. A terminated one also reports its exit code. A
 // container of another session is refused with `session_mismatch`.
 func (e *Environment) Status(ctx context.Context, sessionID int64, _ json.RawMessage) protocol.Result {
+	return e.RunStatus(ctx, sessionID)
+}
+
+// RunStatus is `status`.
+func (e *Environment) RunStatus(ctx context.Context, sessionID int64) protocol.Result {
 	c, err := e.sessionContainer(ctx)
 	if err != nil {
 		return protocol.ErrorResult(ClassDockerError, "finding the session container failed: "+err.Error())
@@ -692,17 +522,31 @@ type LogsPayload struct {
 // /tmp/terminal_output.log (DESIGN.md §6.5). Before the agent has written
 // anything the file does not exist, and the tail is empty.
 func (e *Environment) Logs(ctx context.Context, sessionID int64, raw json.RawMessage) protocol.Result {
-	var p LogsPayload
-	if r := decodePayload(raw, &p, "{bytes}"); r != nil {
+	limit, r := ParseLogs(raw)
+	if r != nil {
 		return *r
 	}
+	return e.RunLogs(ctx, sessionID, limit)
+}
+
+// ParseLogs reads the payload of `logs` and returns how many bytes of the end of
+// the file to return.
+func ParseLogs(raw json.RawMessage) (int64, *protocol.Result) {
+	var p LogsPayload
+	if r := decodePayload(raw, &p, "{bytes}"); r != nil {
+		return 0, r
+	}
 	if p.Bytes < 0 || p.Bytes > OutputCap {
-		return *invalid("`bytes` must be between 1 and %d, got %d", OutputCap, p.Bytes)
+		return 0, invalid("`bytes` must be between 1 and %d, got %d", OutputCap, p.Bytes)
 	}
-	limit := p.Bytes
-	if limit == 0 {
-		limit = OutputCap
+	if p.Bytes == 0 {
+		return OutputCap, nil
 	}
+	return p.Bytes, nil
+}
+
+// RunLogs is `logs` for a validated limit.
+func (e *Environment) RunLogs(ctx context.Context, sessionID int64, limit int64) protocol.Result {
 	c, r := e.requireSession(ctx, sessionID, false)
 	if r != nil {
 		return *r
@@ -720,15 +564,7 @@ func (e *Environment) Logs(ctx context.Context, sessionID int64, raw json.RawMes
 		}
 		tail, size = nil, 0
 	}
-	cut := int64(len(tail)) < size
-	if cut {
-		tail = trimPartialRuneStart(tail)
-	}
-	return protocol.Result{Status: protocol.StatusOK, Data: map[string]any{
-		"tail":      strings.ToValidUTF8(string(tail), "\uFFFD"),
-		"size":      size,
-		"truncated": cut,
-	}}
+	return LogsResult(tail, size)
 }
 
 // readTail reads r to its end and keeps its last limit bytes.

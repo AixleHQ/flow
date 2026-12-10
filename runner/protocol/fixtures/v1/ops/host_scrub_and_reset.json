@@ -1,0 +1,185 @@
+{
+  "description": "On a host-mode machine env.scrub ends the agent's processes, removes the session's support container and the Docker objects of its labels, empties the home and the outputs and keeps the checkouts, and env.reset removes the checkouts too (PROTOCOL.md §6.6). The payload's image is accepted and not used. A scrub that leaves something behind is a scrub_failed error.",
+  "steps": [
+    {
+      "given": "registered_machine",
+      "as": "m"
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "as": "scrub",
+      "op": "env.scrub",
+      "payload": {
+        "image": "ghcr.io/aixlehq/flow-claude-code:latest"
+      }
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "as": "reset",
+      "op": "env.reset",
+      "payload": {}
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "as": "failed",
+      "op": "env.scrub",
+      "payload": {
+        "image": "ghcr.io/aixlehq/flow-claude-code:latest"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "{{m.access_token}}"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ops": [
+            {
+              "id": {
+                "$var": "scrub.id"
+              },
+              "sequence": {
+                "$var": "scrub.sequence"
+              },
+              "op": "env.scrub",
+              "deadline_at": {
+                "$var": "scrub.deadline_at"
+              },
+              "payload": {
+                "image": "ghcr.io/aixlehq/flow-claude-code:latest"
+              }
+            },
+            {
+              "id": {
+                "$var": "reset.id"
+              },
+              "sequence": {
+                "$var": "reset.sequence"
+              },
+              "op": "env.reset",
+              "deadline_at": {
+                "$var": "reset.deadline_at"
+              },
+              "payload": {}
+            },
+            {
+              "id": {
+                "$var": "failed.id"
+              },
+              "sequence": {
+                "$var": "failed.sequence"
+              },
+              "op": "env.scrub",
+              "deadline_at": {
+                "$var": "failed.deadline_at"
+              },
+              "payload": {
+                "image": "ghcr.io/aixlehq/flow-claude-code:latest"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{scrub.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "ok",
+          "data": {
+            "removed_containers": [
+              "aixle-s123-web-1",
+              "aixle-aixle-r7-1f2e3d4c-123-support"
+            ],
+            "removed_networks": [
+              "aixle-s123_default"
+            ],
+            "removed_volumes": [
+              "aixle-s123_data"
+            ],
+            "killed_processes": 4,
+            "outputs_emptied": true
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "scrub.id"
+          },
+          "state": "completed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{reset.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "ok",
+          "data": {
+            "removed_containers": [],
+            "removed_networks": [],
+            "removed_volumes": [],
+            "killed_processes": 0
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "reset.id"
+          },
+          "state": "completed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{failed.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "error",
+          "error": {
+            "class": "scrub_failed",
+            "message": "the host scrub failed: 2 processes of uid 1001 are left"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "failed.id"
+          },
+          "state": "failed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after={{failed.sequence}}&wait=0",
+        "token": "{{m.access_token}}"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ops": []
+        }
+      }
+    }
+  ]
+}
