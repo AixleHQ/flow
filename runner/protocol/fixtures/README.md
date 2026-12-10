@@ -23,7 +23,7 @@ get. Both sides run them:
   the Go CI job. `runner/internal/docker/fixtures_test.go` also
   ties the `ops/` fixtures to the runner's handlers: every payload a fixture enqueues for an op
   the runner implements passes that op's payload checks, and every error class a fixture posts
-  for such an op is one the runner reports.
+  for such an op is one the runner reports. `runner/internal/host/fixtures_test.go` does the same for the `ops/host_*.json` fixtures and the host backend's handlers.
 
 `v1/` holds the fixtures of protocol `1`. A protocol bump adds `v2/` next to it.
 

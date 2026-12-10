@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -268,20 +269,50 @@ func uploaded(slot *UploadSlot, size int64) map[string]any {
 	return map[string]any{"id": slot.ID, "size": size}
 }
 
+// Uploading puts an output that went over the cap to its signed URL. The two
+// backends share it, so the same op answers the same on either.
+type Uploading struct {
+	// Uploader nil is HTTPUploader{}.
+	Uploader Uploader
+	// Logger nil is slog.Default().
+	Logger *slog.Logger
+	// Now nil is time.Now.
+	Now func() time.Time
+}
+
+func (u Uploading) logger() *slog.Logger {
+	if u.Logger == nil {
+		return slog.Default()
+	}
+	return u.Logger
+}
+
+func (u Uploading) now() time.Time {
+	if u.Now == nil {
+		return time.Now()
+	}
+	return u.Now()
+}
+
 // upload sends a spool to its slot, within the op's deadline: after it nobody
 // waits for the result, so the upload is not tried.
-func (e *Environment) upload(ctx context.Context, slot *UploadSlot, s *spool) error {
+func (u Uploading) upload(ctx context.Context, slot *UploadSlot, s *spool) error {
 	if deadline, ok := protocol.OpDeadline(ctx); ok {
-		if !e.now().Before(deadline) {
+		if !u.now().Before(deadline) {
 			return errors.New("the op's deadline has passed")
 		}
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithDeadline(ctx, deadline)
 		defer cancel()
 	}
-	uploader := e.Uploader
+	uploader := u.Uploader
 	if uploader == nil {
 		uploader = HTTPUploader{}
 	}
 	return uploader.Upload(ctx, *slot, s.f, s.n)
+}
+
+// uploading is this environment's way of putting an output to its slot.
+func (e *Environment) uploading() Uploading {
+	return Uploading{Uploader: e.Uploader, Logger: e.logger(), Now: e.now}
 }

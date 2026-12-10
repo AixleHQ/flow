@@ -1,0 +1,186 @@
+{
+  "description": "host.stop stops and removes the session's support container on a host-mode machine and keeps the agent's files (PROTOCOL.md §6.6). Without this session's support container it answers an error and touches nothing: no_session_container when the environment has none, session_mismatch when it is another session's.",
+  "steps": [
+    {
+      "given": "registered_machine",
+      "as": "m"
+    },
+    {
+      "given": "session_on_machine",
+      "machine": "m",
+      "as": "s"
+    },
+    {
+      "given": "session_on_machine",
+      "machine": "m",
+      "as": "s2"
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "session": "s",
+      "as": "stopped",
+      "op": "host.stop",
+      "payload": {}
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "session": "s",
+      "as": "gone",
+      "op": "host.stop",
+      "payload": {}
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "session": "s2",
+      "as": "mismatch",
+      "op": "host.stop",
+      "payload": {}
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "{{m.access_token}}"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ops": [
+            {
+              "id": {
+                "$var": "stopped.id"
+              },
+              "sequence": {
+                "$var": "stopped.sequence"
+              },
+              "op": "host.stop",
+              "session_id": {
+                "$var": "s.id"
+              },
+              "deadline_at": {
+                "$var": "stopped.deadline_at"
+              },
+              "payload": {}
+            },
+            {
+              "id": {
+                "$var": "gone.id"
+              },
+              "sequence": {
+                "$var": "gone.sequence"
+              },
+              "op": "host.stop",
+              "session_id": {
+                "$var": "s.id"
+              },
+              "deadline_at": {
+                "$var": "gone.deadline_at"
+              },
+              "payload": {}
+            },
+            {
+              "id": {
+                "$var": "mismatch.id"
+              },
+              "sequence": {
+                "$var": "mismatch.sequence"
+              },
+              "op": "host.stop",
+              "session_id": {
+                "$var": "s2.id"
+              },
+              "deadline_at": {
+                "$var": "mismatch.deadline_at"
+              },
+              "payload": {}
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{stopped.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "ok",
+          "data": {
+            "removed": true
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "stopped.id"
+          },
+          "state": "completed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{gone.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "error",
+          "error": {
+            "class": "no_session_container",
+            "message": "environment aixle-r7-1f2e3d4c has no support container: run host.start first"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "gone.id"
+          },
+          "state": "failed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{mismatch.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "error",
+          "error": {
+            "class": "session_mismatch",
+            "message": "the support container aixle-aixle-r7-1f2e3d4c-125-support carries aixle.com/session=125, not the op's session 124; the op was not run"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "mismatch.id"
+          },
+          "state": "failed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after={{mismatch.sequence}}&wait=0",
+        "token": "{{m.access_token}}"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ops": []
+        }
+      }
+    }
+  ]
+}

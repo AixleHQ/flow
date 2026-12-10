@@ -277,16 +277,10 @@ func trimName(name string) string {
 // no handler, so the loop answers them `unsupported_op` (PROTOCOL.md §6). Every
 // session op needs the envelope's `session_id`; the environment ops take none.
 func (e *Environment) Handlers() map[string]Handler {
-	return map[string]Handler{
-		"container.start": sessionOp(e.ContainerStart),
-		"container.stop":  sessionOp(e.ContainerStop),
-		"exec":            sessionOp(e.Exec),
-		"write_file":      sessionOp(e.WriteFile),
-		"read_file":       sessionOp(e.ReadFile),
-		"batch":           sessionOp(e.Batch),
-		"status":          sessionOp(e.Status),
-		"logs":            sessionOp(e.Logs),
-		"env.scrub":       environmentOp(e.Scrub),
-		"env.reset":       environmentOp(e.Reset),
-	}
+	handlers := SessionOps(e)
+	handlers["container.start"] = sessionOp(e.ContainerStart)
+	handlers["container.stop"] = sessionOp(e.ContainerStop)
+	handlers["env.scrub"] = environmentOp(e.Scrub)
+	handlers["env.reset"] = environmentOp(e.Reset)
+	return handlers
 }
