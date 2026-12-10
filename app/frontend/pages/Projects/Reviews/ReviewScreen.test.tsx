@@ -288,4 +288,36 @@ describe('Projects/Reviews/ReviewScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Open again' }));
     expect(router.post).toHaveBeenCalledWith('/company/projects/7/reviews/71/reopen');
   });
+
+  it('shows how far each feedback got to the session that asked', () => {
+    renderReview({
+      review: buildPageReview({ mode: 'interactive', gated: false }),
+      submissions: [
+        buildPageReviewSubmission({
+          id: 1,
+          reviewerName: 'Olga',
+          delivery: 'delivered',
+          deliveredAt: '2026-12-09T17:51:00Z',
+        }),
+        buildPageReviewSubmission({ id: 2, reviewerName: 'Pat', delivery: 'waiting' }),
+        buildPageReviewSubmission({ id: 3, reviewerName: 'Sam', delivery: 'undeliverable' }),
+        buildPageReviewSubmission({ id: 4, reviewerName: 'Lee', delivery: null }),
+      ],
+    });
+
+    const line = (name: string) => screen.getByRole('listitem', { name: `Feedback from ${name}` });
+    expect(within(line('Olga')).getByText(/^Reached the session/)).toBeInTheDocument();
+    expect(within(line('Pat')).getByText('Waiting to reach the session')).toBeInTheDocument();
+    expect(within(line('Sam')).getByText('Not delivered: the session that asked has ended')).toBeInTheDocument();
+    expect(within(line('Lee')).queryByText(/session/)).not.toBeInTheDocument();
+  });
+
+  it('says a review was closed because the session that asked ended', () => {
+    renderReview({
+      review: buildPageReview({ mode: 'interactive', gated: false, state: 'completed', closedReason: 'session_ended' }),
+      canClose: false,
+    });
+
+    expect(screen.getByText('Closed when the session that asked ended')).toBeInTheDocument();
+  });
 });

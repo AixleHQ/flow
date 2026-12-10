@@ -86,6 +86,7 @@ module Pages
       return :wait unless type(session, prompt)
 
       PageReviewSubmission.where(id: pending.map(&:id)).update_all(delivered_at: Time.current)
+      Pages::Events.refresh_flow(review.page)
       :done
     end
 
@@ -105,10 +106,18 @@ module Pages
     # The session that continues `session` after its restores, if feedback can still reach
     # it: running, or suspended and restorable.
     def reachable(session)
-      session = session.restored_session while session&.restored? && session.restored_session
+      while session && (successor = restore_of(session))
+        session = successor
+      end
       return session if session && !session.ended?
 
       session if session&.suspended? && Sessions::Suspension.restorable?(session)
+    end
+
+    # A restore under way counts too: the origin stays suspended, and no longer restorable,
+    # until its successor is ready (Sessions::Lifecycle#restored).
+    def restore_of(session)
+      TerminalSession.where(restored_from_session_id: session.id).where.not(state: %w[failed cancelled]).order(:id).last
     end
 
     def deliverable?(session)

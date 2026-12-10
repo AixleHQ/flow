@@ -12,7 +12,8 @@ module PersonalTools
       description "Submit your review of a page: a verdict (looks_good or needs_changes; omit it to leave notes " \
                   "only), a general note, and notes on places of the page. Your verdict closes the review: on one " \
                   "an interactive session opened, the session gets it; on one an automatic step opened, the board " \
-                  "task moves on. Recorded under your name."
+                  "task moves on. Recorded under your name. `delivery` says whether it is on its way to that " \
+                  "session (waiting) or cannot reach it because the session has ended (undeliverable)."
       audience :user
       tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
@@ -38,7 +39,7 @@ module PersonalTools
       submission = Pages::Reviews.submit!(review: review, reviewer_name: user.name, user: user,
                                           verdict: params[:verdict].presence || "none", note: params[:note],
                                           notes: notes, via: "mcp", page_version: params[:page_version])
-      success(review: ReviewRow.call(review.reload), submission_id: submission.id)
+      success(review: ReviewRow.call(review.reload), submission_id: submission.id, delivery: submission.delivery_state)
     rescue Pages::Reviews::Refused, ActiveRecord::RecordInvalid => e
       error(e.message)
     end
