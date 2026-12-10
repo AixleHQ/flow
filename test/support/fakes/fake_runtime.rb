@@ -543,7 +543,7 @@ module ContainerRuntime
       end
 
       case name
-      when :scrollback then [ @terminal_pane.to_s, 0 ]
+      when :scrollback, :styled_screen then [ @terminal_pane.to_s, 0 ]
       when :log_mtime then @terminal_log_mtime ? [ "#{@terminal_log_mtime.to_i}\n", 0 ] : [ "", 1 ]
       when :clients then [ "#{terminal_clients}\n", 0 ]
       when :agent_exit

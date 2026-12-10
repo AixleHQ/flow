@@ -18,6 +18,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: in Sentry, each workflow activity's errors and logs carry a trace of their own. Activities that ran one after another on a worker thread shared one trace id, so Sentry linked unrelated sessions' issues as the same trace.
 - **Reviews**: feedback on a review an interactive session opened no longer gets lost on the way. A delivery that gave up, or one that met a session being restored, is tried again within five minutes, and so are page chat messages left waiting. Each feedback on the review's screen says whether it reached the session, and submitting says so too. When the session that asked ends for good, its open review closes and says why, instead of taking feedback no agent reads.
 - **Sign-in & onboarding**: the `flow-web` image runs oauth2 2.1.0, which Google and Microsoft sign-in use to exchange the code for a token. oauth2 2.0.25 followed a redirect from the token endpoint to another host and sent the request body, the authorization code with it, there too (GHSA-h4fh-g8xf-8255); 2.1.0 refuses such a redirect.
+- **Reviews**: review feedback and page chat messages no longer cut into an agent's turn or join words someone left half typed in the session's terminal. Flow types its prompt only when the agent is between turns and its input box is empty, and waits while someone is typing there. Codex and Kiro used to drop the work they were doing for the feedback.
 
 ## [1.28.0] - 2026-12-09
 
