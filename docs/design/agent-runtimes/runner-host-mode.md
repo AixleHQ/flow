@@ -225,6 +225,19 @@ so `Batch` and the journal, caps (1 MiB per stream, `timeout -k 5`, one symlink 
 
 New ops: `host.start`, `host.stop` (`PROTOCOL.md` §6, a minor addition that `[N-1, N]` support absorbs, `DESIGN.md` §14.4). `host.stop` stops and removes the support container and keeps the agent's files for the output collection that `before_cleanup` does by `read_file` before the scrub.
 
+#### 5.2.1 As built (row 20d, task #330)
+
+Where the build departs from, or fixes, what §5.2 and §4.1 say:
+
+- **The interface.** `docker.SessionBackend` has the methods `RunExec`, `RunWriteFile`, `RunReadFile`, `RunStatus` and `RunLogs`, on payloads that `docker.SessionOps` has decoded and validated (`write_file` also gets its decoded content, `logs` its byte limit). `docker.Environment` keeps its `Exec`, `WriteFile`, … methods that take the raw payload, so its suites run unchanged. `Batch`, the payload rules, the output buffers and uploads, the timeout rules and `session_required` are in `internal/docker/backend.go` and serve both backends. The journal and `interrupted` are in the ops loop (`internal/machine`), which both backends already share.
+- **The session on the machine** is the **support container**, found by the labels `aixle.com/environment`, `aixle.com/session` and `aixle.com/role=host-support`. `status` is `missing` without one, `starting` while it is created or its tmux has no `agent` session, `terminated` once it has exited or the pane is dead (`#{pane_dead_status}` is the exit code), `running` otherwise.
+- **The runner's state for a host session** (`host.start` of row 20e writes it; 20d reads it): `host/<key>/env`, the environment file, NAME=value entries ended by a NUL byte (a value can hold a newline); `host/<key>/` for the CA; and `host-homes`, one `HOME` per line, which `host.RecordHome` adds to and a scrub empties. A scrub removes `host/<key>/` and keeps `host-homes`.
+- **`exec`** starts the command itself, with the agent's uid, gid and groups as a `syscall.Credential`, in its own process group, under coreutils `timeout -k 5`. The environment is built from the user's defaults, the file and the payload, never from the runner's.
+- **New classes:** `forbidden_owner` (the uid map) and `read_failed` (a host file that exists and cannot be read). `host.stop` is in `RunnerOperation::OPS`, so that the platform can enqueue it; nothing sends it before row 20f.
+- **Scrub and reset** also remove `/tmp/terminal_output.log`, which the support container writes as root and the rule "files owned by uid 1001" leaves; Docker objects are selected by the environment's label, by any `aixle.com/session` label, or by a compose project `aixle-s<digits>`. An object with none of them survives, which is what §4.1 says. A link where `/workspace/outputs` or a recorded home should be is removed, never followed.
+- **Wiring:** `machine.go` chooses the backend from the persisted mode. A mode it cannot read gets no ops, and the check-in says why. `container.start`, `container.stop` and `host.start` have no handler on a host machine, so the loop answers `unsupported_op`.
+- **Tests:** `internal/host/contract_test.go` runs the session-op cases against `docker.Environment` and `host.Backend` over one fake daemon whose container is the machine itself; `realhost_test.go` (build tag `realhost`, as root, with `aixle-agent`) runs the backend against the real OS.
+
 ### 5.3 The tunnel, usage accounting, the relay
 
 - **Tunnel:** §3.6. No change to `runner/internal/docker/tunnel.go`'s dial beyond choosing the `network: host` branch for a host runner.

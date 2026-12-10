@@ -21,6 +21,7 @@ governance, community health — carry none.
   records each model call's tokens and cost as opencode reports them, while the session runs. A
   suspended opencode session continues its conversation when restored. Operators can override
   the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
+- Runners: the runner of a host-mode machine runs the session ops (`exec`, files, `status`, `logs`) on the machine as the agent user, ends the session with `host.stop`, and scrubs or resets by uid and label: the agent's processes, its home, its compose stacks and its checkouts for a reset. A bare `docker run` container is not touched. Nothing selects host mode yet: the setting that turns it on comes in a later change.
 
 ### Fixed
 - **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
