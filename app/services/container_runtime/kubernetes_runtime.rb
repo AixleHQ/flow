@@ -67,6 +67,15 @@ module ContainerRuntime
     TRANSIENT_API_STATUSES = [ 0, 429, 500, 502, 503, 504 ].freeze
     # Net::HTTP raises these unwrapped, so they never become an HttpError.
     TRANSIENT_CONNECTION_ERRORS = [ Errno::ECONNREFUSED, Errno::ECONNRESET ].freeze
+    # Kubeclient waits 60 s for a connection by default, and it opens one per
+    # request. A connection that will be made at all is made in milliseconds, so
+    # one lost in the network must cost a call seconds, not the whole minute.
+    API_TIMEOUTS = { open: 5 }.freeze
+    # A read that starting a session or waiting for a container depends on is
+    # repeated on a transient error: one connection lost in the network says
+    # nothing about the object read, and the next attempt gets through
+    # (Sentry PALAD-AI-TEMPORAL-2J).
+    READ_ATTEMPTS = 3
 
     # -- Lifecycle ------------------------------------------------------------
 
@@ -314,7 +323,7 @@ module ContainerRuntime
       deadline = Time.current + (timeout || 1800)
 
       loop do
-        pod = core_client.get_pod(handle.pod_name, handle.namespace)
+        pod = read_with_retry { core_client.get_pod(handle.pod_name, handle.namespace) }
         code = terminated_exit_code(pod, handle)
         return { "StatusCode" => code } unless code.nil?
 
@@ -537,7 +546,7 @@ module ContainerRuntime
     end
 
     def pod_service_ports(pod_name, namespace)
-      pod = core_client.get_pod(pod_name, namespace.presence || runtime_namespace)
+      pod = read_with_retry { core_client.get_pod(pod_name, namespace.presence || runtime_namespace) }
       containers = pod&.spec&.containers || []
       container = containers.find { |c| c.name == DEFAULT_CONTAINER_NAME } || containers.first
       return [] unless container.respond_to?(:ports)
@@ -620,12 +629,21 @@ module ContainerRuntime
     end
 
     def create_or_verify(client, kind, plural, resource)
+      retry_transient(CREATE_ATTEMPTS) { create_or_find_identical(client, kind, plural, resource) }
+    end
+
+    def read_with_retry(&)
+      retry_transient(READ_ATTEMPTS, &)
+    end
+
+    def retry_transient(attempts)
       attempt = 1
       begin
-        create_or_find_identical(client, kind, plural, resource)
+        yield
       rescue Kubeclient::HttpError, *TRANSIENT_CONNECTION_ERRORS => e
-        raise unless attempt < CREATE_ATTEMPTS && transient_error?(e)
+        raise unless attempt < attempts && transient_error?(e)
 
+        Rails.logger.warn("[KubernetesRuntime] Kubernetes API call failed, attempt #{attempt} of #{attempts}: #{e.message}")
         sleep ready_interval * attempt
         attempt += 1
         retry
@@ -740,7 +758,7 @@ module ContainerRuntime
       created_at = start_time
 
       loop do
-        pod = core_client.get_pod(handle.pod_name, handle.namespace)
+        pod = read_with_retry { core_client.get_pod(handle.pod_name, handle.namespace) }
         return true if pod_ready?(pod)
 
         raise_if_image_unpullable(pod, handle)
@@ -1397,7 +1415,8 @@ module ContainerRuntime
         kube_endpoint,
         "v1",
         ssl_options: kube_ssl_options,
-        auth_options: kube_auth_options
+        auth_options: kube_auth_options,
+        timeouts: API_TIMEOUTS
       )
     end
 
@@ -1408,12 +1427,11 @@ module ContainerRuntime
         traefik_api_endpoint,
         "v1alpha1",
         ssl_options: kube_ssl_options,
-        auth_options: kube_auth_options
+        auth_options: kube_auth_options,
+        timeouts: API_TIMEOUTS
       )
 
-      begin
-        client.discover unless client.discovered
-      end
+      read_with_retry { client.discover } unless client.discovered
 
       @traefik_client = client
     end
@@ -1425,12 +1443,11 @@ module ContainerRuntime
         "#{kube_endpoint}/apis/networking.k8s.io",
         "v1",
         ssl_options: kube_ssl_options,
-        auth_options: kube_auth_options
+        auth_options: kube_auth_options,
+        timeouts: API_TIMEOUTS
       )
 
-      begin
-        client.discover unless client.discovered
-      end
+      read_with_retry { client.discover } unless client.discovered
 
       @networking_client = client
     end
@@ -1514,7 +1531,7 @@ module ContainerRuntime
         "secret #{secret_name}", namespace,
         get: -> { core_client.get_secret(secret_name, namespace) },
         create: lambda {
-          source_secret = core_client.get_secret(secret_name, runtime_namespace)
+          source_secret = read_with_retry { core_client.get_secret(secret_name, runtime_namespace) }
           payload = {
             apiVersion: "v1",
             kind: "Secret",
@@ -1543,9 +1560,10 @@ module ContainerRuntime
     # Every session of a project or user shares one runtime namespace, so two
     # sessions starting together both find a bootstrap object missing and both
     # create it. The one that gets 409 has what it wanted: the object exists.
-    # Only a 404 counts as missing; any other read error is raised as it is.
+    # Only a 404 counts as missing; any other read error is raised, a transient
+    # one once its retries are used.
     def ensure_present(description, namespace, get:, create:)
-      get.call
+      read_with_retry(&get)
     rescue Kubeclient::ResourceNotFoundError
       begin
         create.call
@@ -1553,7 +1571,7 @@ module ContainerRuntime
         raise unless e.error_code.to_i == 409
 
         Rails.logger.info("[KubernetesRuntime] #{description} already exists in #{namespace}: created concurrently")
-        get.call
+        read_with_retry(&get)
       end
     end
 
@@ -1590,7 +1608,7 @@ module ContainerRuntime
     # by an older build: those forwarded the browser's Cookie header to the pod.
     def ensure_terminal_auth_middleware(namespace = traefik_namespace)
       existing = begin
-        traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace)
+        read_with_retry { traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace) }
       rescue Kubeclient::ResourceNotFoundError
         nil
       end
@@ -1602,7 +1620,7 @@ module ContainerRuntime
 
           # A concurrent session created it first: check theirs like any other.
           Rails.logger.info("[KubernetesRuntime] middleware #{traefik_auth_middleware} already exists in #{namespace}: created concurrently")
-          existing = traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace)
+          existing = read_with_retry { traefik_client.get_entity("middlewares", traefik_auth_middleware, namespace) }
         end
       end
 
@@ -1897,7 +1915,7 @@ module ContainerRuntime
       # failing the activity on the first miss.
       deadline = Time.current + ready_timeout
       begin
-        core_client.get_service(handle.service_name, handle.namespace)
+        read_with_retry { core_client.get_service(handle.service_name, handle.namespace) }
       rescue Kubeclient::ResourceNotFoundError
         if Time.current < deadline
           sleep ready_interval
@@ -1913,7 +1931,7 @@ module ContainerRuntime
       return if handle.route_token.blank?
 
       (handle.middleware_names + [ traefik_auth_middleware ]).uniq.each do |name|
-        traefik_client.get_entity("middlewares", name, handle.namespace)
+        read_with_retry { traefik_client.get_entity("middlewares", name, handle.namespace) }
       end
     rescue StandardError => e
       raise "Middleware not ready: #{e.message}"
@@ -1922,7 +1940,7 @@ module ContainerRuntime
     def ensure_ingressroute(handle)
       return if handle.route_token.blank?
 
-      traefik_client.get_entity("ingressroutes", handle.ingress_name, handle.namespace)
+      read_with_retry { traefik_client.get_entity("ingressroutes", handle.ingress_name, handle.namespace) }
     rescue StandardError => e
       raise "IngressRoute not ready: #{handle.ingress_name} (#{e.message})"
     end

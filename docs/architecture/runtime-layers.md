@@ -76,7 +76,7 @@ A session whose container or machine cannot start fails the same way on every ru
 3. `AdmittedPhaseActivity#run` raises it with `TemporalExceptions.non_retryable`, so Temporal does not retry the activity. The failed operation record is set to `retryable` for an error that proves no request left the process (`NEVER_DISPATCHED`, `ProvisioningError`, `CreateRefusedError`) and to `uncertain` otherwise (`record_failed_operation`).
 4. `ContainerWorkflow#run` catches the activity error, runs `cleanup` (`run_cleanup`) and then `on_failure`, and fails.
 
-No runtime retries a failed start. The only retry is of a single transient API call inside that call: `KubernetesRuntime#create_or_verify` repeats a create up to `CREATE_ATTEMPTS` times when `transient_error?` says the error is transient. Docker and runner runtimes retry nothing inside a phase. A transient error during cleanup defers the cleanup (`cleanup_pending`), as below; it never retries a start.
+No runtime retries a failed start. The only retry is of a single transient API call inside that call, when `transient_error?` says the error is transient: `KubernetesRuntime#create_or_verify` repeats a create up to `CREATE_ATTEMPTS` times, and `read_with_retry` repeats a read up to `READ_ATTEMPTS` times. The reads it covers are API discovery, the namespace bootstrap objects, the pod, and the Service, middleware and IngressRoute checks. Each Kubernetes client gives up on a connection after 5 s (`API_TIMEOUTS`). Docker and runner runtimes retry nothing inside a phase. A transient error during cleanup defers the cleanup (`cleanup_pending`), as below; it never retries a start.
 
 Tests: `test/integration/runner_failed_machine_test.rb`, `test/integration/hosted_runtime_unchanged_test.rb`.
 
