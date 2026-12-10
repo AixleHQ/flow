@@ -45,6 +45,14 @@ func (f *fakeOps) ReadOps(_ context.Context, in rails.OpsRequest) (rails.OpsAnsw
 	return f.answer(n, in)
 }
 
+// script replaces the answers and forgets the reads so far, so that a test can count from a point.
+func (f *fakeOps) script(answer func(int, rails.OpsRequest) (rails.OpsAnswer, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.answer = answer
+	f.reads = nil
+}
+
 func (f *fakeOps) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -453,25 +461,22 @@ func TestASubscriptionKeptBetweenPollsNeedsNoSecondRead(t *testing.T) {
 	h.waiting(1)
 	h.wake()
 	h.await(ch)
-	reads := h.fake.count()
 	if h.hub.Subscriptions() != 1 {
 		t.Fatalf("the subscription was dropped with the poll: %d", h.hub.Subscriptions())
 	}
 
 	// The next poll: the first read, the wait, the read after the wait. Two.
-	h.fake.mu.Lock()
-	h.fake.answer = scripted(idle(), withOps())
-	h.fake.mu.Unlock()
+	h.fake.script(scripted(idle(), withOps()))
 	ch = first(h.poll(opsToken, "wait=25"))
 	h.waiting(1)
-	if h.fake.count() != reads+1 {
-		t.Fatalf("a poll with a live subscription reads once before it waits: %d reads since", h.fake.count()-reads)
+	if h.fake.count() != 1 {
+		t.Fatalf("a poll with a live subscription reads once before it waits, made %d", h.fake.count())
 	}
 	h.wake()
 	h.await(ch)
 
-	if h.fake.count() != reads+2 {
-		t.Fatalf("an idle cycle is two reads, made %d", h.fake.count()-reads)
+	if h.fake.count() != 2 {
+		t.Fatalf("an idle cycle is two reads, made %d", h.fake.count())
 	}
 }
 
@@ -557,14 +562,23 @@ func TestANewerPollOfTheSameBearerReplacesTheOlderOne(t *testing.T) {
 	}
 }
 
-func TestPollsOfOtherBearersDoNotReplaceEachOther(t *testing.T) {
-	h := newOpsHarness(t, scripted(idle()), nil)
+func TestPollsOfOtherMachinesDoNotReplaceEachOther(t *testing.T) {
+	// A machine is a channel: another bearer on the same channel is the same machine.
+	h := newOpsHarness(t, func(_ int, in rails.OpsRequest) (rails.OpsAnswer, error) {
+		if in.Header.Get("Authorization") == "Bearer aracc_b" {
+			return answer(200, `{"ops":[]}`, "runner_env_8"), nil
+		}
+		return idle(), nil
+	}, nil)
 	a := first(h.poll("aracc_a", "wait=25"))
 	h.waiting(1)
 	b := first(h.poll("aracc_b", "wait=25"))
 	h.waiting(2)
 	h.noAnswer(a, 100*time.Millisecond)
 	h.noAnswer(b, 10*time.Millisecond)
+	if h.result(OpsReplaced) != 0 {
+		t.Fatalf("replaced = %v", h.result(OpsReplaced))
+	}
 }
 
 func TestAnAnnouncementOfAnotherPollEndsAPollAndItsOwnDoesNot(t *testing.T) {
@@ -629,21 +643,23 @@ func TestTwoPodsOnOneRedisEndEachOthersPoll(t *testing.T) {
 	}
 }
 
-func TestAnOpEnqueuedWakesThePollsOfEveryPodSubscribedToTheChannel(t *testing.T) {
+func TestAnOpEnqueuedReachesThePodHoldingTheMachinesPoll(t *testing.T) {
 	mr := miniredis.RunT(t)
 	a := newOpsHarnessOn(t, mr, scripted(idle(), idle(), withOps()), nil)
 	b := newOpsHarnessOn(t, mr, scripted(idle(), idle(), withOps()), nil)
-	// Two bearers on one channel, one on each pod, so that neither replaces the other.
-	ca := first(a.poll("aracc_a", "wait=25"))
+	// The machine's polls alternate between pods: the older, on pod a, ends by the
+	// announcement of the newer, on pod b, and the wake reaches the newer one.
+	older := first(a.poll(opsToken, "wait=25"))
 	a.waiting(1)
-	cb := first(b.poll("aracc_b", "wait=25"))
+	newer := first(b.poll(opsToken, "wait=25"))
+	a.await(older)
 	b.waiting(1)
-	a.noAnswer(ca, 10*time.Millisecond)
 
 	mr.Publish(opsChannel, `{"type":"op_enqueued","sequence":1}`)
 
-	a.await(ca)
-	b.await(cb)
+	if r := b.await(newer); !strings.Contains(r.body, `"op":"exec"`) {
+		t.Fatalf("answer = %q", r.body)
+	}
 }
 
 func TestAClientThatLeavesMakesNoFinalRead(t *testing.T) {

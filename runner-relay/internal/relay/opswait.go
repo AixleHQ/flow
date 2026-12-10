@@ -304,6 +304,16 @@ func (h *OpsHub) Announce(ctx context.Context, channel, pollID string) {
 // at once, so that each poll reads once more and no op enqueued meanwhile waits for the
 // end of a wait; the next poll subscribes again.
 func (h *OpsHub) Run(ctx context.Context) {
+	// A read that is under way does not see ctx end: closing the connection ends it.
+	stopped := make(chan struct{})
+	defer close(stopped)
+	go func() {
+		select {
+		case <-ctx.Done():
+			h.ps.Close()
+		case <-stopped:
+		}
+	}()
 	defer h.ps.Close()
 	defer h.setLive(false)
 	if err := h.ps.Ping(ctx); err == nil {
