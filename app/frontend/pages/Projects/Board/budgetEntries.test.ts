@@ -46,7 +46,7 @@ describe('budgetEntries', () => {
     expect(entry.usedUp).toBe(false);
   });
 
-  it('takes the task\'s own value over the default, and leaves out a measure switched off', () => {
+  it("takes the task's own value over the default, and leaves out a measure switched off", () => {
     const entries = budgetEntries(
       [taskRow({ timeBudget: 600, costBudget: 500, runsUnlimited: true })],
       [defaultRow({ timeBudget: 1800, runsBudget: 3 })],

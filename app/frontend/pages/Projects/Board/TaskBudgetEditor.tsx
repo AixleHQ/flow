@@ -32,7 +32,10 @@ const unlimitedOf = (row: TaskBudget | undefined): BudgetUnlimited => ({
   runs: !!row?.runsUnlimited,
 });
 
-const draftOf = (row: TaskBudget | undefined): ScopeDraft => ({ inputs: rowToInputs(row), unlimited: unlimitedOf(row) });
+const draftOf = (row: TaskBudget | undefined): ScopeDraft => ({
+  inputs: rowToInputs(row),
+  unlimited: unlimitedOf(row),
+});
 
 const keyOf = (workflowId: number | null) => String(workflowId ?? 'whole');
 
@@ -71,13 +74,17 @@ export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, wor
 
   const ownRows = new Map((taskBudgets ?? []).map((row) => [row.workflowId, row]));
   const defaultRows = new Map(defaults.map((row) => [row.workflowId, row]));
-  const scopes = [...budgetScopes(taskBudgets, defaults), ...added.filter((id) => !ownRows.has(id) && !defaultRows.has(id))];
+  const scopes = [
+    ...budgetScopes(taskBudgets, defaults),
+    ...added.filter((id) => !ownRows.has(id) && !defaultRows.has(id)),
+  ];
 
   const initial = (workflowId: number | null) => draftOf(ownRows.get(workflowId));
   const draft = (workflowId: number | null) => drafts[keyOf(workflowId)] ?? initial(workflowId);
   const setDraft = (workflowId: number | null, next: ScopeDraft) =>
     setDrafts((prev) => ({ ...prev, [keyOf(workflowId)]: next }));
-  const changed = (workflowId: number | null) => JSON.stringify(draft(workflowId)) !== JSON.stringify(initial(workflowId));
+  const changed = (workflowId: number | null) =>
+    JSON.stringify(draft(workflowId)) !== JSON.stringify(initial(workflowId));
 
   const addable = [...workflowNames]
     .filter(([id]) => !scopes.includes(id))
