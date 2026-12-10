@@ -41,7 +41,7 @@ describe('SessionNewForm', () => {
     expect(screen.getByText('Copilot CLI')).toBeInTheDocument();
 
     // With no configured agents, every runtime tile is marked as needing setup.
-    expect(screen.getAllByText('Setup')).toHaveLength(8);
+    expect(screen.getAllByText('Setup')).toHaveLength(9);
 
     // Start is disabled because no agent can be selected.
     expect(screen.getByRole('button', { name: /start session/i })).toBeDisabled();
