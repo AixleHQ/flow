@@ -29,7 +29,7 @@ module TaskBudgets
       return if limits.empty?
 
       spent = live_spend(task)
-      workflow_id, measure, limit = limits.find { |id, m, max| spent.dig(id, m).to_i >= max }
+      workflow_id, measure, = limits.find { |id, m, max| spent.dig(id, m).to_i >= max }
       return unless measure
 
       Stop.new(scope_name: workflow_id ? workflow.name : "Total", measure: measure, workflow: workflow)

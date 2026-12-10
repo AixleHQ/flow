@@ -104,7 +104,7 @@ describe('TaskBudgetSection', () => {
     render();
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
-    await userEvent.click(screen.getByRole('textbox', { name: 'Add a limit for another workflow' }));
+    await userEvent.click(screen.getByPlaceholderText('Choose a workflow'));
     await userEvent.click(await screen.findByRole('option', { name: 'QA' }));
     await userEvent.type(screen.getAllByRole('textbox', { name: 'Runs' })[1], '3');
     await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
