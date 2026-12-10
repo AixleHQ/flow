@@ -804,7 +804,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
     t.integer "trial_hours"
     t.uuid "public_id", default: -> { "gen_random_uuid()" }, null: false
     t.bigint "created_by_id"
-    t.string "analytics_mode", default: "on", null: false
+    t.boolean "analytics_enabled", default: true, null: false
     t.index ["billing_provider"], name: "index_companies_on_billing_provider"
     t.index ["billing_state"], name: "index_companies_on_billing_state"
     t.index ["created_by_id"], name: "index_companies_on_created_by_id"

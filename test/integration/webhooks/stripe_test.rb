@@ -86,7 +86,7 @@ class Webhooks::StripeTest < ActionDispatch::IntegrationTest
 
   test "a completed checkout reports nothing for a company with analytics off" do
     enable_analytics!
-    @company.update!(created_by: create(:user, company: @company, membership_role: "admin"), analytics_mode: "off")
+    @company.update!(created_by: create(:user, company: @company, membership_role: "admin"), analytics_enabled: false)
 
     deliver("checkout.session.completed", checkout_object)
 

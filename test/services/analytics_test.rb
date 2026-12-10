@@ -35,14 +35,14 @@ class AnalyticsTest < ActiveSupport::TestCase
     assert_equal [ "project_created" ], analytics_event_names
   end
 
-  test "sends nothing for a company with analytics off, and still sends with only recordings off" do
+  test "sends nothing for a company with analytics turned off" do
     enable_analytics!
-    @company.update!(analytics_mode: "off")
+    @company.update!(analytics_enabled: false)
     Analytics.capture("project_created", user: @user, company: @company)
     Analytics.alias_anonymous(user: @user, company: @company, anonymous_id: "anon-123")
     assert_empty analytics_events
 
-    @company.update!(analytics_mode: "recordings_off")
+    @company.update!(analytics_enabled: true)
     Analytics.capture("project_created", user: @user, company: @company)
     assert_equal [ "project_created" ], analytics_event_names
   end
@@ -110,7 +110,7 @@ class AnalyticsTest < ActiveSupport::TestCase
     assert_equal({ "distinct_id" => @user.id.to_s, "alias" => "anon-123" }, aliased["properties"])
   end
 
-  test "a session is recorded only once the current Terms of Use are accepted, and only with recordings on" do
+  test "a session is recorded only once the current Terms of Use are accepted, and only with analytics on" do
     assert_not Analytics.recording_allowed?(user: @user, company: @company)
 
     create(:legal_acceptance, user: @user)
@@ -118,10 +118,8 @@ class AnalyticsTest < ActiveSupport::TestCase
     assert_not Analytics.recording_allowed?(user: @user, company: nil)
     assert_not Analytics.recording_allowed?(user: nil, company: @company)
 
-    %w[recordings_off off].each do |mode|
-      @company.update!(analytics_mode: mode)
-      assert_not Analytics.recording_allowed?(user: @user, company: @company), mode
-    end
+    @company.update!(analytics_enabled: false)
+    assert_not Analytics.recording_allowed?(user: @user, company: @company)
   end
 
   test "an acceptance of an earlier Terms of Use version does not allow recording" do

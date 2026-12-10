@@ -3,8 +3,8 @@
 require "test_helper"
 
 # Where the browser may report to PostHog and record a session. The server
-# decides: the page only ever loads analytics when this prop is set, and only
-# records when it says `record`.
+# decides: the page only ever loads analytics when this prop says `enabled`, and
+# only records when it says `record`.
 class Web::AnalyticsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
@@ -24,14 +24,16 @@ class Web::AnalyticsTest < ActionDispatch::IntegrationTest
 
   def analytics_prop = shared_props[:analytics]
 
-  test "self-hosted, or hosted with no key, shares nothing to load" do
+  def assert_analytics_disabled(prop = analytics_prop) = assert_equal({ "enabled" => false }, prop)
+
+  test "self-hosted, or hosted with no key, shares analytics as disabled" do
     sign_in_as(@user)
     get company_projects_path
-    assert_nil analytics_prop
+    assert_analytics_disabled
 
     enable_analytics!(api_key: nil)
     get company_projects_path
-    assert_nil analytics_prop
+    assert_analytics_disabled
   end
 
   test "the hosted product shares the key and the company context, not who the person is beyond an id" do
@@ -41,6 +43,7 @@ class Web::AnalyticsTest < ActionDispatch::IntegrationTest
     get company_projects_path
 
     prop = analytics_prop
+    assert_equal true, prop[:enabled] # rubocop:disable Minitest/AssertTruthy
     assert_equal "phc_test", prop[:key]
     assert_equal true, prop[:capture] # rubocop:disable Minitest/AssertTruthy
     assert_equal @user.id.to_s, prop[:distinctId]
@@ -60,31 +63,20 @@ class Web::AnalyticsTest < ActionDispatch::IntegrationTest
     assert_equal true, analytics_prop[:record] # rubocop:disable Minitest/AssertTruthy
   end
 
-  test "recordings off keeps events and drops every recording, Sentry Replay included" do
+  test "a company has analytics on by default, and one turned off gets it disabled, Sentry Replay included" do
     enable_analytics!
     create(:legal_acceptance, user: @user)
     sign_in_as(@user)
     get company_projects_path
-    assert_equal true, shared_props[:settings][:sentryReplay] # rubocop:disable Minitest/AssertTruthy
+    props = shared_props
+    assert_equal true, props[:analytics][:enabled] # rubocop:disable Minitest/AssertTruthy
+    assert_equal true, props[:settings][:sentryReplay] # rubocop:disable Minitest/AssertTruthy
 
-    @company.update!(analytics_mode: "recordings_off")
+    @company.update!(analytics_enabled: false)
     get company_projects_path
 
     props = shared_props
-    assert_equal "phc_test", props[:analytics][:key]
-    assert_equal false, props[:analytics][:record] # rubocop:disable Minitest/RefuteFalse
-    assert_equal false, props[:settings][:sentryReplay] # rubocop:disable Minitest/RefuteFalse
-  end
-
-  test "analytics off shares nothing to load and no Sentry Replay" do
-    enable_analytics!
-    @company.update!(analytics_mode: "off")
-    sign_in_as(@user)
-
-    get company_projects_path
-
-    props = shared_props
-    assert_nil props[:analytics]
+    assert_analytics_disabled(props[:analytics])
     assert_equal false, props[:settings][:sentryReplay] # rubocop:disable Minitest/RefuteFalse
   end
 
@@ -96,7 +88,7 @@ class Web::AnalyticsTest < ActionDispatch::IntegrationTest
 
     get company_projects_path
 
-    assert_nil analytics_prop
+    assert_analytics_disabled
   end
 
   test "pages whose URL is a credential never capture" do

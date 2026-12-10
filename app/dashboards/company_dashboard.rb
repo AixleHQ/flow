@@ -45,7 +45,7 @@ class CompanyDashboard < Administrate::BaseDashboard
     # column that is not there.
     session_concurrency_limit: CompanyCapacityField.with_options(searchable: false),
     managed_by_aixle: Field::Boolean,
-    analytics_mode: CompanyAnalyticsModeField.with_options(searchable: false),
+    analytics_enabled: Field::Boolean,
     trial_started_at: Field::DateTime.with_options(format: "%B %-d, %Y at %l:%M %p"),
     trial_last_day: CompanyTrialField.with_options(searchable: false),
     initial_admin_email: Field::Email.with_options(searchable: false),
@@ -94,7 +94,7 @@ class CompanyDashboard < Administrate::BaseDashboard
     trial_started_at
     trial_last_day
     managed_by_aixle
-    analytics_mode
+    analytics_enabled
     settings
     session_concurrency_limit
     users
@@ -115,7 +115,7 @@ class CompanyDashboard < Administrate::BaseDashboard
     managed_by_aixle
     billing_state
     trial_last_day
-    analytics_mode
+    analytics_enabled
     settings
     session_concurrency_limit
     invite_emails

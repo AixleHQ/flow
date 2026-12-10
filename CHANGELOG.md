@@ -39,9 +39,9 @@ governance, community health — carry none.
   pages visited, clicks, and masked session recordings, which start only once a
   person has accepted the current Terms of Use. Self-hosted installations send
   nothing.
-- **Admin**: a company's page has a **Product analytics** setting: *On*,
-  *Recordings off* (no PostHog or Sentry session recordings for its people) or
-  *Off* (nothing sent to PostHog). Each change is kept in the audit trail.
+- **Admin**: a company's page has an **Analytics enabled** setting, on for every
+  company. Turned off, nothing about its people is sent to PostHog and Sentry
+  does not record their sessions. Each change is kept in the audit trail.
 - Operators: product analytics is configured with `POSTHOG_KEY`, `POSTHOG_HOST`,
   `POSTHOG_INTERNAL_DOMAINS` and `POSTHOG_ENABLE_IN_DEV`; with no key, nothing
   is sent.

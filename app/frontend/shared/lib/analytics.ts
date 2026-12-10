@@ -2,15 +2,14 @@ import type { Page } from '@inertiajs/core';
 import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.full.no-external';
 
 import { isTokenPath, scrubUrl } from 'shared/lib/urlScrub';
-import type { SharedAnalytics } from 'shared/ui/types';
+import type { SharedAnalytics, SharedAnalyticsConfig } from 'shared/ui/types';
 
 // Product analytics (PostHog). The only module that talks to posthog-js: pages
-// call `analytics.track`, and every call is a no-op unless the server shared a
-// config for this page. The server decides where it may run at all
-// (Analytics.browser_config): the hosted product only, never while
-// impersonating, never for a company with analytics turned off, and never
-// capturing on pages whose URL is a credential. It also decides whether this
-// person's session may be recorded (`record`).
+// call `analytics.track`, and every call is a no-op unless the server shared
+// `analytics.enabled` for this page. The server decides where it may run at all
+// (Analytics.browser_config), and never captures on pages whose URL is a
+// credential. It also decides whether this person's session may be recorded
+// (`record`).
 
 type Props = Record<string, string | number | boolean | string[] | null | undefined>;
 
@@ -111,7 +110,10 @@ const PENDING_TTL_MS = 30_000;
 const PENDING_LIMIT = 20;
 let pending: { event: string; props: Props; at: number }[] = [];
 
-const config = (): SharedAnalytics | null => page?.props.analytics ?? null;
+const config = (): SharedAnalyticsConfig | null => {
+  const shared = page?.props.analytics;
+  return shared?.enabled ? shared : null;
+};
 
 const mayCapture = (): boolean => {
   const shared = config();
@@ -120,10 +122,10 @@ const mayCapture = (): boolean => {
   return !isTokenPath(new URL(page.url, window.location.origin).pathname);
 };
 
-const mayRecord = (current: AnalyticsPage, shared: SharedAnalytics): boolean =>
+const mayRecord = (current: AnalyticsPage, shared: SharedAnalyticsConfig): boolean =>
   shared.record && recordablePage(current.component);
 
-const load = (shared: SharedAnalytics): Promise<PostHog> => {
+const load = (shared: SharedAnalyticsConfig): Promise<PostHog> => {
   loading ??= import('posthog-js/dist/module.full.no-external').then(({ default: posthog }) => {
     posthog.init(shared.key, {
       api_host: shared.host,
@@ -169,7 +171,7 @@ const load = (shared: SharedAnalytics): Promise<PostHog> => {
 
 // Read back from PostHog's own storage rather than kept here, so a sign-out or a
 // company switch is noticed after a full page load too.
-const syncIdentity = (posthog: PostHog, shared: SharedAnalytics): void => {
+const syncIdentity = (posthog: PostHog, shared: SharedAnalyticsConfig): void => {
   const identified = posthog.get_property('$user_state') === 'identified';
   if (!shared.distinctId) {
     if (identified) posthog.reset();

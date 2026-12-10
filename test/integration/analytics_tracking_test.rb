@@ -78,7 +78,7 @@ class AnalyticsTrackingTest < ActionDispatch::IntegrationTest
     assert_equal @user.id.to_s, analytics_event("workflow_run_finished")["distinct_id"]
 
     clear_enqueued_jobs
-    @company.update!(analytics_mode: "off")
+    @company.update!(analytics_enabled: false)
     finish_triggered_run.call
     assert_empty analytics_events
   end

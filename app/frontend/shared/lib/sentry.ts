@@ -87,8 +87,8 @@ const isPageNotFound = (event: Sentry.ErrorEvent): boolean =>
   event.exception?.values?.some((exception) => exception.value?.startsWith('Page not found: ')) ?? false;
 
 /**
- * Stops the replay when the person moves into a company whose recordings are
- * off. One turned back on starts recording again at the next full page load.
+ * Stops the replay when the person moves into a company with analytics off.
+ * One turned back on starts recording again at the next full page load.
  */
 export const syncSentryReplay = (settings: SharedSettings | undefined): void => {
   if (settings?.sentryReplay === false) void Sentry.getReplay()?.stop();
@@ -113,7 +113,7 @@ export const initSentry = (settings: SharedSettings): void => {
       // the agent's terminal and IDE frames are never recorded. The recording's
       // own first frame holds the raw page URL and no hook reaches it, so a page
       // opened on a token link is not recorded at all. Neither is anyone in a
-      // company whose session recordings were turned off (Company#analytics_mode).
+      // company with analytics turned off (Analytics.enabled_for?).
       ...(carriesSecret(window.location.href) || settings.sentryReplay === false
         ? []
         : [

@@ -96,15 +96,18 @@ export interface SharedMarketplace {
 }
 
 /**
- * Present only where product analytics may run at all: the hosted product, a key
- * set, nobody impersonating, and a company that has not had it turned off.
+ * Whether product analytics runs for this page. The server decides
+ * (Analytics.enabled_for?): `enabled: false` loads nothing at all.
  */
-export interface SharedAnalytics {
+export type SharedAnalytics = { enabled: false } | SharedAnalyticsConfig;
+
+export interface SharedAnalyticsConfig {
+  enabled: true;
   key: string;
   host: string;
   /** False on pages whose URL is a credential: nothing is sent there. */
   capture: boolean;
-  /** Whether this session may be recorded: the current Terms of Use accepted, and recordings on for the company. */
+  /** Whether this session may be recorded: the current Terms of Use accepted. */
   record: boolean;
   distinctId: string | null;
   signupDate: string | null;

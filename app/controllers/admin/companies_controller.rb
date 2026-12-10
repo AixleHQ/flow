@@ -14,7 +14,7 @@ module Admin
       if company.save
         Feedback::WorkersChangeAnnouncement.later(company, from: workers_before,
                                                            to: SessionConcurrencyLimit.for_company(company.id), by: true_user)
-        audit_analytics_mode(company)
+        audit_analytics_enabled(company)
         notice = update_notice(company, new_trial)
         redirect_with_invitations(company, notice, fallback: after_resource_updated_path(company),
                                                    alert: overcommitment_alert(company))
@@ -113,13 +113,13 @@ module Admin
       company.trial_hours = Billing::Trial.new_trial_hours
     end
 
-    def audit_analytics_mode(company)
-      return unless company.saved_change_to_analytics_mode?
+    def audit_analytics_enabled(company)
+      return unless company.saved_change_to_analytics_enabled?
 
-      was, now = company.saved_change_to_analytics_mode
-      Audit.create!(auditable: company, action: "analytics_mode_change", user: true_user,
-                    audited_changes: { "analytics_mode" => [ was, now ] },
-                    comment: "#{true_user.email} set product analytics to #{now} (was #{was})",
+      was, now = company.saved_change_to_analytics_enabled
+      Audit.create!(auditable: company, action: "analytics_enabled_change", user: true_user,
+                    audited_changes: { "analytics_enabled" => [ was, now ] },
+                    comment: "#{true_user.email} turned product analytics #{now ? 'on' : 'off'}",
                     remote_address: request.remote_ip, request_uuid: request.uuid)
     end
 

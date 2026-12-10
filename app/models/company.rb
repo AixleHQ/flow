@@ -86,12 +86,6 @@ class Company < ApplicationRecord
   # company that existed before this shipped is `active`.
   BILLING_STATES = %w[trialing active blocked].freeze
 
-  # Product analytics for this company's people, set by a super admin when the
-  # customer asks: the Privacy Policy promises a customer can have session
-  # recordings turned off. `recordings_off` keeps events and drops every
-  # recording (PostHog and Sentry Replay); `off` sends nothing at all.
-  ANALYTICS_MODES = %w[on recordings_off off].freeze
-
   # Each one is undone differently, which is why it is kept: a spent allowance and
   # an ended subscription both need a new card through Checkout, while a failed
   # payment needs its open invoice paid — a second subscription would bill the
@@ -162,7 +156,6 @@ class Company < ApplicationRecord
   validates :billing_state, inclusion: { in: BILLING_STATES }
   validates :billing_block_reason, inclusion: { in: BILLING_BLOCK_REASONS }, allow_nil: true
   validates :billing_provider, inclusion: { in: BILLING_PROVIDERS }
-  validates :analytics_mode, inclusion: { in: ANALYTICS_MODES }
   validates :email_domain, presence: true, uniqueness: { case_sensitive: false },
                            format: { with: /\A[a-z0-9-]+(\.[a-z0-9-]+)+\z/, message: "must be a valid domain (e.g., acme.com, aixle.com)" }
   validate :email_domain_not_reserved
@@ -208,8 +201,6 @@ class Company < ApplicationRecord
   scope :billing_billable, -> { where(billing_state: "active", managed_by_aixle: false) }
 
   def billing_trialing? = billing_state == "trialing"
-  def analytics_off? = analytics_mode == "off"
-  def session_recordings_allowed? = analytics_mode == "on"
   def billing_active? = billing_state == "active"
   def billing_blocked? = billing_state == "blocked"
 

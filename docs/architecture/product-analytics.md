@@ -6,11 +6,11 @@ to it has to keep. PostHog is for behaviour; Sentry stays for errors.
 ## When anything is sent
 
 Only from the hosted product (`Deployment.saas?`) with `POSTHOG_KEY` set, never while a
-super admin impersonates someone, and never for a company whose analytics mode is `off`.
+super admin impersonates someone, and only for a company it is on for.
 There is no consent banner and no opt-in: the Privacy Policy and the Terms of Use tell
 people about analytics, and Do Not Track and Global Privacy Control do not switch it off.
-`Analytics.enabled?` and `Analytics.browser_config` decide; the browser loads posthog-js
-only when the server shares an `analytics` prop. Development sends nothing unless
+`Analytics.enabled?` and `Analytics.browser_config` decide; every page gets an
+`analytics` prop, and the browser loads posthog-js only when it says `enabled: true`. Development sends nothing unless
 `POSTHOG_ENABLE_IN_DEV=1`. The test settings are self-hosted with no key, so the suite
 sends nothing unless a test calls `enable_analytics!`.
 
@@ -25,27 +25,30 @@ Not built yet: the region gate (no analytics for the EU, the EEA, the UK and
 Switzerland, #224 §1.1). It waits on which header our edge sets for the country, and
 `POSTHOG_KEY` is not set in production before it ships.
 
-## Per-company mode
+## Who it is on for
 
-`companies.analytics_mode` is `on` (the default), `recordings_off` or `off`. A super
-admin sets it on the company's page in the admin console, only when the customer asks;
-each change is an `Audit` row (`analytics_mode_change`) naming who made it.
+`Analytics.enabled_for?(company)` is the one place that decides, for server events,
+the browser's `analytics.enabled` and Sentry Replay alike. Today it reads
+`companies.analytics_enabled`: on by default, and a super admin turns it off on the
+company's page in the admin console. Each change is an `Audit` row
+(`analytics_enabled_change`) naming who made it. No company yet (a signup in progress)
+counts as on. Where the answer comes from may change (a feature flag, the country of
+the request); nothing outside that method reads the column.
 
-| Mode | PostHog events | PostHog recordings | Sentry Replay |
+| `analytics_enabled` | PostHog events | PostHog recordings | Sentry Replay |
 |---|---|---|---|
-| `on` | sent | after the current Terms of Use are accepted | 10% sample and on error |
-| `recordings_off` | sent | never | never |
-| `off` | not sent; posthog-js is not loaded | never | never |
+| true (default) | sent | after the current Terms of Use are accepted | 10% sample and on error |
+| false | not sent; posthog-js is not loaded | never | never |
 
 The browser follows the company the person has open; a server event follows the
 company it belongs to, including events charged to `Company#analytics_owner` or to a
-trigger's author. The mode is read on every request, so a change applies by the next
-page load. Sentry error tracking stays on in every mode.
+trigger's author. The flag is read on every request, so a change applies by the next
+page load. Sentry error tracking stays on either way.
 
 ## Session recording gate
 
 The server shares `record: true` only when the signed-in person has accepted the
-current Terms of Use version and the open company's mode is `on`
+current Terms of Use version and analytics is on for the open company
 (`Analytics.recording_allowed?`). The client starts the recorder by hand
 (`disable_session_recording: true`) and never on the pages shown before that
 acceptance: `Auth/*`, `Workspaces/NewPage`, `Invitations/*`, the agency invitation

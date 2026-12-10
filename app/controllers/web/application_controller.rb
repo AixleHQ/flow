@@ -46,9 +46,9 @@ class Web::ApplicationController < ApplicationController
         # is Sentry-side allowed-domains + spike protection, not hiding the DSN.
         sentry_frontend_dsn: Settings.sentry.frontend_dsn,
         sentry_traces_sample_rate: Settings.sentry.traces_sample_rate.to_f,
-        # A company whose session recordings were turned off (Company#analytics_mode)
-        # is not recorded by Sentry Replay either; its errors are still reported.
-        sentry_replay: current_company.nil? || current_company.session_recordings_allowed?,
+        # Where analytics is off, Sentry Replay does not record either; errors
+        # are still reported.
+        sentry_replay: Analytics.enabled_for?(current_company),
         # Whether a stranger may sign a company up here, which is also what
         # decides that /how-it-works — the page that sells it — exists at all.
         self_serve_signup: Deployment.self_serve_signup?,
@@ -110,7 +110,7 @@ class Web::ApplicationController < ApplicationController
   private
 
   def analytics_share
-    return nil if impersonated? || current_user&.super_admin?
+    return Analytics::DISABLED if impersonated? || current_user&.super_admin?
 
     Analytics.browser_config(user: current_user, company: current_company, capture: !@analytics_capture_off)
   end
