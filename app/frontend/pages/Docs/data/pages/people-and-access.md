@@ -9,6 +9,7 @@ between their agent subscriptions.
 
 | Role | Can |
 | --- | --- |
+| **Owner** | Everything an admin can, plus billing, the number of workers, how people sign in (sign-in methods, your own identity provider, directory sync, the domain and joining by domain), and who else is an owner |
 | **Admin** | Everything an employee can, plus members, integrations, settings, and the company-wide analytics, sessions, and assets |
 | **Employee** | Work inside the projects they are on: the board and its cards, workflows, runs, resources |
 | **Viewer** | Read. Boards, runs and results are visible; nothing is started or changed |
@@ -16,6 +17,18 @@ between their agent subscriptions.
 A role is per company. Being a viewer in one workspace and an employee in
 another is normal, and onboarding adapts: a viewer is never asked to connect an
 agent.
+
+### Owners
+
+Whoever creates a workspace is its first owner. Only an owner makes someone else
+an owner, or makes an owner an admin again; an admin can neither change an
+owner's role nor suspend or remove one. A workspace always keeps one active
+owner, so the last one cannot leave, step down, be suspended or removed, be
+deleted, or be switched off by directory sync — make someone else an owner
+first.
+
+This keeps the bill with the people who pay it: a consultant or partner you make
+an admin can build and run everything, but cannot add workers or change who pays.
 
 ## Getting people in
 
@@ -30,8 +43,8 @@ mails a fresh link, and the old one stops working.
 
 **By email domain.** Anyone signing in with an address at the workspace's domain
 joins without an invitation — useful once a team is more than a handful of people.
-It is switched on with **Accept new people automatically** on Settings → Access,
-and it does nothing until the domain is **verified**.
+An owner switches it on with **Accept new people automatically** on Settings →
+Access, and it does nothing until the domain is **verified**.
 
 ### Verifying your domain
 
@@ -57,7 +70,8 @@ exactly as before, and the automatic-joining switch simply has no effect.
 ## Company members
 
 **Members** under the company lists everyone in the workspace, searchable by
-name. An admin can promote an employee to admin from the row menu.
+name. An admin can promote an employee to admin from the row menu; an owner can
+also make a member an owner, or an owner an admin again.
 
 ## Project members
 

@@ -8,7 +8,7 @@ class Attention::FeedTest < ActiveSupport::TestCase
     @alpha = create(:company, name: "Alpha")
     @beta = create(:company, name: "Beta")
     create(:company_membership, user: @user, company: @alpha)
-    create(:company_membership, user: @user, company: @beta, role: "admin")
+    create(:company_membership, user: @user, company: @beta, role: "owner")
   end
 
   def failed_run_in(company, owner: @user)
@@ -28,8 +28,12 @@ class Attention::FeedTest < ActiveSupport::TestCase
     assert_equal %w[Alpha Beta], items.map { |item| item.company.name }.sort
   end
 
-  test "a workspace stopped for billing reaches its admins only" do
-    [ @alpha, @beta ].each { |company| company.update!(billing_state: "blocked", billing_block_reason: "payment_failed") }
+  test "a workspace stopped for billing reaches its owners only" do
+    gamma = create(:company, name: "Gamma")
+    create(:company_membership, user: @user, company: gamma, role: "admin")
+    [ @alpha, @beta, gamma ].each do |company|
+      company.update!(billing_state: "blocked", billing_block_reason: "payment_failed")
+    end
 
     items = Attention::Feed.new(@user).items.select { |item| item.kind == "billing_blocked" }
 

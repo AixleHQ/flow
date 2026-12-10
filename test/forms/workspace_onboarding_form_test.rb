@@ -23,14 +23,14 @@ class WorkspaceOnboardingFormTest < ActiveSupport::TestCase
 
   # The whole reason the limit is set here: a company made anywhere else may
   # have none, and one that signs itself up may not — no limit is unbilled.
-  test "creates the company on the trial, an admin membership and the trial's one worker together" do
+  test "creates the company on the trial, an owner membership and the trial's one worker together" do
     built = form
     assert built.save(@user), built.errors.full_messages.to_sentence
 
     company = built.company
     assert_equal "Acme Robotics", company.name
     assert company.billing_trialing?
-    assert_equal "admin", @user.company_memberships.find_by(company: company).role
+    assert_equal "owner", @user.company_memberships.find_by(company: company).role
     assert_equal 1, SessionConcurrencyLimit.for_company(company.id)
   end
 
@@ -150,7 +150,7 @@ class WorkspaceOnboardingFormTest < ActiveSupport::TestCase
     end
 
     owner = User.find_by(email: "dana@northwind.example")
-    assert_equal "admin", owner.company_memberships.find_by(company: built.company).role
+    assert_equal "owner", owner.company_memberships.find_by(company: built.company).role
   end
 
   # A person who already has an account but no workspace signs up as themselves,

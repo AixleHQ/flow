@@ -50,7 +50,7 @@ class Feedback::NewCompanyAnnouncementTest < ActiveSupport::TestCase
     text = @slack.posted_messages.sole[:text]
     assert_includes text, "*Source:* Admin\n"
     assert_includes text, "*Created by:* Olga Ops (olga@ops.example)"
-    assert_includes text, "*First admin invited:* bob@acme-robotics.example"
+    assert_includes text, "*Owner invited:* bob@acme-robotics.example"
   end
 
   test "a Marketplace buyer's company says so" do

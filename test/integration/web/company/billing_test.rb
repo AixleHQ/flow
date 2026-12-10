@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# The Billing tab: what it tells an admin about the subscription, and what this
+# The Billing tab: what it tells an owner about the subscription, and what this
 # period has come to so far.
 class Web::Company::BillingTest < ActionDispatch::IntegrationTest
   setup do
@@ -11,9 +11,28 @@ class Web::Company::BillingTest < ActionDispatch::IntegrationTest
     Billing::StripeClient.stubs(:new).returns(@client)
     @company = create(:company, :subscribed, billing_period_starts_at: Time.utc(2026, 10, 1),
                                              billing_period_ends_at: Time.utc(2026, 11, 1))
-    @admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin",
+    @owner = create(:user, :onboarding_completed, company: @company, membership_role: "owner",
                     password: AuthHelper::TEST_PASSWORD)
-    sign_in_as(@admin)
+    sign_in_as(@owner)
+  end
+
+  test "an admin who is not an owner reads the tab, changes nothing on it, and is told whom to ask" do
+    admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin",
+                   password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(admin)
+
+    get company_settings_billing_path
+
+    assert_response :success
+    assert_inertia_props do |props|
+      assert_not props[:permissions][:canManageBilling]
+      assert_not props[:permissions][:isOwner]
+      assert_equal [ @owner.email ], props[:owners].map { |owner| owner[:email] }
+    end
+
+    post company_billing_cancellation_path
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+    assert_not @company.reload.billing_cancellation_scheduled?
   end
 
   test "a paying company sees its period" do

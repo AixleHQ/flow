@@ -92,7 +92,7 @@ class Project < ApplicationRecord
   }
   scope :for_user, ->(user) {
     member_company_ids = user.company_memberships.active.select(:company_id)
-    admin_company_ids = user.company_memberships.active.where(role: "admin").select(:company_id)
+    admin_company_ids = user.company_memberships.active.administering.select(:company_id)
 
     # Owner/collaborator access requires an ACTIVE membership in the project's
     # company — a user revoked from a company loses its projects even if they

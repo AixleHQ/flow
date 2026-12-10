@@ -76,6 +76,20 @@ module Users
       assert User.exists?(solo_admin.id)
     end
 
+    test "refuses to delete a company's only owner, even with admins left to inherit" do
+      owner = create(:user, :owner, company: @company)
+
+      error = assert_raises(PermanentDeletionService::LastAdminError) do
+        PermanentDeletionService.call(user: owner, actor: @actor)
+      end
+      assert_match "only owner of \"#{@company.name}\"", error.message
+      assert User.exists?(owner.id)
+
+      create(:user, :owner, company: @company)
+      PermanentDeletionService.call(user: owner, actor: @actor)
+      assert_not User.exists?(owner.id)
+    end
+
     test "refuses while one of the user's sessions is still running" do
       create(:terminal_session, :agent_session, :running, user: @user, project: create(:project, company: @company, owner: @heir))
 

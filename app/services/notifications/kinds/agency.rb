@@ -8,7 +8,7 @@ module Notifications
     module Agency
       module ClientAdmins
         def recipient_ids(event)
-          CompanyMembership.active.direct.where(company_id: event.company.id, role: "admin").pluck(:user_id)
+          CompanyMembership.active.direct.administering.where(company_id: event.company.id).pluck(:user_id)
         end
 
         def target_path(notification) = company_settings_partner_path(company_slug: company_slug(notification))

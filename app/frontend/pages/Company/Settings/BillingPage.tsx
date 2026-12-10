@@ -29,7 +29,7 @@ import {
   companyBillingInvoicePaymentPath,
   companyMarketplaceLicenseProposalPath,
 } from 'shared/routes';
-import type { BillingStatus } from 'shared/ui';
+import type { BillingStatus, SharedPermissions } from 'shared/ui';
 
 import { SettingsTabs } from './SettingsTabs';
 
@@ -119,6 +119,9 @@ interface Props {
   listingUrl: string | null;
   checkoutResult: 'done' | 'cancelled' | null;
   marketplaceProposal: MarketplaceProposal | null;
+  /** Optional: a page served by an older pod does not send it. */
+  owners?: { name: string; email: string }[];
+  permissions?: SharedPermissions;
   [key: string]: unknown;
 }
 
@@ -543,6 +546,7 @@ function RunningCard({
   billing: Billing;
   listingUrl: string | null;
 }) {
+  const canManage = usePage<Props>().props.permissions?.canManageBilling ?? false;
   const [cancelOpen, setCancelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const post = (path: string) => {
@@ -554,7 +558,7 @@ function RunningCard({
   let note: React.ReactNode = null;
   switch (subscription.status) {
     case 'active':
-      action = (
+      action = canManage && (
         <Button variant="outline" color="red" onClick={() => setCancelOpen(true)}>
           Cancel subscription
         </Button>
@@ -567,7 +571,7 @@ function RunningCard({
           sessions start. Until then everything keeps working, and usage up to that date is billed on the final invoice.
         </>
       );
-      action = (
+      action = canManage && (
         <Button
           variant="default"
           loading={busy}
@@ -894,7 +898,7 @@ function MarketplaceProposalCard({ proposal, companyName }: { proposal: Marketpl
           </Group>
         ) : (
           <Text size="sm" c="var(--app-text-tertiary)">
-            An administrator of {companyName} decides this.
+            An owner of {companyName} decides this.
           </Text>
         )}
       </Stack>
@@ -949,8 +953,25 @@ function ProposalConsequences({ proposal, companyName }: { proposal: Marketplace
   );
 }
 
+/** For the admins who read this page without managing it: who does. */
+function OwnersNote({ owners, companyName }: { owners: { name: string; email: string }[]; companyName: string }) {
+  return (
+    <Alert color="gray" variant="light" title={`Billing is managed by the owners of ${companyName}`}>
+      {owners.length > 0 ? (
+        <Text size="sm">
+          Ask {owners.map((owner) => `${owner.name} (${owner.email})`).join(', ')} to cancel, resume or change how this
+          workspace pays.
+        </Text>
+      ) : (
+        <Text size="sm">This workspace has no owner yet. Contact support to name one.</Text>
+      )}
+    </Alert>
+  );
+}
+
 const BillingPage = () => {
-  const { company, billing, subscriptions, listingUrl, checkoutResult, marketplaceProposal } = usePage<Props>().props;
+  const { company, billing, subscriptions, listingUrl, checkoutResult, marketplaceProposal, owners, permissions } =
+    usePage<Props>().props;
   const active = subscriptions.active;
   const price = quotedPrice(active, billing);
   useRefreshWhileSettling(subscriptions.previous.some((entry) => settlingState(entry.finalInvoice)));
@@ -971,6 +992,7 @@ const BillingPage = () => {
             )}
           </Stack>
 
+          {permissions?.isOwner === false && <OwnersNote owners={owners ?? []} companyName={company.name} />}
           <CheckoutResult result={checkoutResult} billing={billing} />
           {marketplaceProposal && <MarketplaceProposalCard proposal={marketplaceProposal} companyName={company.name} />}
 

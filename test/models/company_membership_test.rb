@@ -55,6 +55,16 @@ class CompanyMembershipTest < ActiveSupport::TestCase
     assert create(:company_membership, :viewer, user: create(:user), company: @company).viewer?
   end
 
+  test "an owner is an admin as well, and an admin is not an owner" do
+    owner = create(:company_membership, :owner, user: @user, company: @company)
+    admin = create(:company_membership, :admin, user: create(:user), company: @company)
+
+    assert owner.owner?
+    assert owner.admin?
+    assert_not admin.owner?
+    assert_equal [ owner, admin ].sort_by(&:id), @company.company_memberships.administering.order(:id).to_a
+  end
+
   # === uniqueness ===
 
   test "user can have only one membership per company" do
@@ -132,6 +142,64 @@ class CompanyMembershipTest < ActiveSupport::TestCase
 
     admin.role = "employee"
     assert_not admin.valid?
+  end
+
+  # === last-owner guard ===
+
+  test "the sole active owner cannot be made an admin, suspended or revoked" do
+    owner = create(:company_membership, :owner, user: @user, company: @company)
+    create(:company_membership, :admin, user: create(:user), company: @company)
+
+    owner.role = "admin"
+    assert_not owner.valid?
+    assert_includes owner.errors[:base], CompanyMembership::LAST_OWNER
+
+    %i[suspend revoke].each do |event|
+      owner.reload.aasm(:state).fire(event)
+      assert_not owner.save, event
+      assert_includes owner.errors[:base], CompanyMembership::LAST_OWNER
+    end
+    assert owner.reload.active?
+    assert owner.owner?
+  end
+
+  test "the sole active owner's membership cannot be deleted, even with other admins" do
+    owner = create(:company_membership, :owner, user: @user, company: @company)
+    create(:company_membership, :admin, user: create(:user), company: @company)
+
+    assert_not owner.destroy
+    assert_includes owner.errors[:base].to_sentence, "last owner of #{@company.name}"
+  end
+
+  test "an owner steps down once another owner is active, and an invited one does not count" do
+    owner = create(:company_membership, :owner, user: @user, company: @company)
+    invited = create(:company_membership, :owner, :invited, user: create(:user), company: @company)
+
+    owner.role = "admin"
+    assert_not owner.valid?
+
+    invited.accept!
+    assert owner.save
+    assert_equal "admin", owner.reload.role
+  end
+
+  test "an owner may step down to employee while another owner remains" do
+    owner = create(:company_membership, :owner, user: @user, company: @company)
+    create(:company_membership, :owner, user: create(:user), company: @company)
+
+    owner.role = "employee"
+    assert owner.save
+  end
+
+  test "a partner agency's person is never an owner" do
+    agency = create(:agency)
+    create(:agency_attachment, agency: agency, company: @company)
+    consultant = create(:agency_membership, :all_clients, agency: agency, client_role: "admin").user
+    Agencies::AccessSync.for_agency(agency)
+    membership = CompanyMembership.find_by!(user: consultant, company: @company)
+
+    assert_not membership.update(role: "owner")
+    assert_includes membership.errors[:role], "cannot be Owner for a partner agency's person"
   end
 
   test "reinvite moves revoked back to invited" do
@@ -374,6 +442,18 @@ class CompanyMembershipTest < ActiveSupport::TestCase
 
     assert_equal oldest_admin.id, project.reload.owner_id
     assert project.valid?
+  end
+
+  test "a company's owner inherits a leaving member's projects like any admin" do
+    leaving = create(:user, :employee, company: @company)
+    company_owner = create(:user, :owner, company: @company)
+    project = create(:project, company: @company, owner: leaving)
+
+    membership = leaving.company_memberships.sole
+    membership.aasm(:state).fire(:revoke)
+    assert membership.save, membership.errors.full_messages.to_sentence
+
+    assert_equal company_owner.id, project.reload.owner_id
   end
 
   test "revoking an owner is refused when the company has no other active admin" do

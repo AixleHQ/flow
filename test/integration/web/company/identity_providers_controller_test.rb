@@ -10,7 +10,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
   setup do
     resolve_hosts_publicly!
     @company = create(:company)
-    @admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin",
+    @owner = create(:user, :onboarding_completed, company: @company, membership_role: "owner",
                            password: AuthHelper::TEST_PASSWORD, password_confirmation: AuthHelper::TEST_PASSWORD)
     @member = create(:user, :onboarding_completed, company: @company,
                             password: AuthHelper::TEST_PASSWORD, password_confirmation: AuthHelper::TEST_PASSWORD)
@@ -21,8 +21,8 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
       client_secret: "acme-secret" }
   end
 
-  test "an admin can connect an identity provider, and it arrives switched off" do
-    sign_in_as(@admin)
+  test "an owner can connect an identity provider, and it arrives switched off" do
+    sign_in_as(@owner)
 
     assert_difference "IdentityProvider.count", 1 do
       post company_identity_providers_path, params: connection_params
@@ -39,7 +39,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
 
   test "a connection needs a verified domain first" do
     @company.update!(domain_verified_at: nil)
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     assert_no_difference "IdentityProvider.count" do
       post company_identity_providers_path, params: connection_params
@@ -48,7 +48,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
   end
 
   test "the client secret is never serialized back to the browser" do
-    sign_in_as(@admin)
+    sign_in_as(@owner)
     post company_identity_providers_path, params: connection_params
 
     get company_settings_access_path
@@ -65,8 +65,19 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
     end
   end
 
+  test "an admin who is not an owner cannot connect one" do
+    admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin",
+                          password: AuthHelper::TEST_PASSWORD, password_confirmation: AuthHelper::TEST_PASSWORD)
+    sign_in_as(admin)
+
+    assert_no_difference "IdentityProvider.count" do
+      post company_identity_providers_path, params: connection_params
+    end
+    assert_equal "You are not authorized to perform this action.", flash[:alert]
+  end
+
   test "an issuer on an internal address is refused at connect and at edit" do
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     assert_no_difference "IdentityProvider.count" do
       post company_identity_providers_path, params: connection_params.merge(issuer: "http://169.254.169.254")
@@ -80,7 +91,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
   end
 
   test "an update with a blank secret leaves the stored one alone" do
-    sign_in_as(@admin)
+    sign_in_as(@owner)
     post company_identity_providers_path, params: connection_params
     provider = @company.identity_providers.order(:id).last
 
@@ -91,7 +102,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
   end
 
   test "connecting a second provider under a name already in use is a form error, not a server error" do
-    sign_in_as(@admin)
+    sign_in_as(@owner)
     post company_identity_providers_path, params: connection_params
 
     [ "Acme SSO", "Acme SSO " ].each do |name|
@@ -107,7 +118,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
   test "renaming a connection to a name already in use is refused" do
     create(:identity_provider, company: @company, kind: "oidc", name: "Acme SSO")
     other = create(:identity_provider, company: @company, kind: "oidc", name: "Other SSO")
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     patch company_identity_provider_path(other), params: { name: "Acme SSO" }
 
@@ -124,7 +135,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
     # them with nothing.
     sso_only = create(:user, :onboarding_completed, company: @company, password: nil, password_confirmation: nil)
     create(:user_identity, user: sso_only, identity_provider: connection, subject: "sso-only-sub")
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     delete company_identity_provider_path(connection)
 
@@ -135,7 +146,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
   test "removing a connection nobody depends on succeeds" do
     connection = create(:identity_provider, company: @company, kind: "oidc", name: "Unused SSO")
     create(:company_auth_policy, company: @company, identity_provider: connection, enabled: false)
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     delete company_identity_provider_path(connection)
 
@@ -145,7 +156,7 @@ class Web::Company::IdentityProvidersControllerTest < ActionDispatch::Integratio
   test "another company's connection is not reachable" do
     other = create(:company)
     foreign = create(:identity_provider, company: other, kind: "oidc")
-    sign_in_as(@admin)
+    sign_in_as(@owner)
 
     delete company_identity_provider_path(foreign)
 

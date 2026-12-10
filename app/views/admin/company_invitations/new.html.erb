@@ -25,7 +25,8 @@
   <p>
     Each address gets the email a company admin sends from Members, signed "An administrator": a link to sign up,
     or sign in, and join <strong><%= @company.name %></strong>. A pending invitation is sent again; members are left
-    as they are.
+    as they are. Owners manage the company's billing, its workers and how people sign in; an active member is made
+    one, or an owner made an admin again, from the list below.
   </p>
 
   <section class="invite-section">
@@ -76,6 +77,16 @@
               <td>
                 <% if membership.invited? %>
                   <%= button_to "Re-send", resend_admin_company_invitation_path(@company, membership), class: "button" %>
+                <% elsif membership.active? && !membership.delegated? %>
+                  <% if membership.owner? %>
+                    <%= button_to "Make admin", admin_company_owner_path(@company, membership), method: :delete,
+                                                class: "button button--alt",
+                                                data: { turbo_confirm: "Make #{membership.user.email} an admin instead of an owner?" } %>
+                  <% elsif !membership.viewer? %>
+                    <%= button_to "Make owner", admin_company_owner_path(@company, membership), method: :patch,
+                                                class: "button button--alt",
+                                                data: { turbo_confirm: "Make #{membership.user.email} an owner of #{@company.name}?" } %>
+                  <% end %>
                 <% end %>
               </td>
             </tr>

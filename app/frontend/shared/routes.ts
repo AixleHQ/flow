@@ -958,6 +958,11 @@ export function newAdminCompanyInvitationPath(company_id: ScalarType, options?: 
   return "/" + "admin" + "/" + "companies" + "/" + company_id + "/" + "invitations" + "/" + "new" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_id","format"]);
 }
 
+/** /admin/companies/:company_id/owners/:id(.:format) */
+export function adminCompanyOwnerPath(company_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "admin" + "/" + "companies" + "/" + company_id + "/" + "owners" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_id","id","format"]);
+}
+
 /** /admin/companies(.:format) */
 export function adminCompaniesPath(options?: object): string {
   return "/" + "admin" + "/" + "companies" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);

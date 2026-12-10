@@ -12,7 +12,7 @@ module Feedback
     }.freeze
 
     # `by` is whoever created it: the person signing up, or the operator in the
-    # admin. `invited` is the first admin that operator invited, if any.
+    # admin. `invited` is the owner that operator invited, if any.
     #
     # Never raises: the company exists by now, and its announcement failing must
     # not turn the signup or the admin's form into an error.
@@ -37,7 +37,7 @@ module Feedback
         "Tenant ID" => @company.id,
         "Domain" => @company.email_domain,
         "Created by" => @by && "#{@by.name} (#{@by.email})",
-        "First admin invited" => @invited,
+        "Owner invited" => @invited,
         "Created" => @company.created_at.utc.strftime("%Y-%m-%d %H:%M UTC")
       }.compact_blank
       lines = fields.map { |label, value| "*#{label}:* #{SlackChannel.escape(value)}" }

@@ -41,7 +41,9 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
   def company_params
     return {} unless settings_policy.update?
 
-    params.fetch(:company, {}).permit(:display_name, :logo, :primary_color, :secondary_color, :auto_accept_users)
+    permitted = %i[display_name logo primary_color secondary_color]
+    permitted << :auto_accept_users if settings_policy.manage_access?
+    params.fetch(:company, {}).permit(*permitted)
   end
 
   # Shrine's remove_attachment plugin is not loaded, so clearing is explicit. A
@@ -58,7 +60,7 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
   # `session_concurrency_limit` would not.
   def apply_capacity
     return { capacity: TRIAL_REFUSAL } if Billing::Trial.workers_fixed?(current_company)
-    return { capacity: "Only this installation's administrator can change the session limit" } unless settings_policy.manage_capacity?
+    return { capacity: capacity_refusal } unless settings_policy.manage_capacity?
 
     requested = params[:capacity].to_s.strip
     before = capacity_limit_record&.max_sessions
@@ -80,6 +82,12 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
 
     audit_workers_change(before, record.max_sessions)
     {}
+  end
+
+  def capacity_refusal
+    return "Only an owner of #{current_company.name} can change the number of workers" unless current_membership&.owner?
+
+    "Only this installation's administrator can change the session limit"
   end
 
   def update_notice

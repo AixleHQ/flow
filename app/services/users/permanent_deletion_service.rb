@@ -70,7 +70,12 @@ module Users
     # A company must keep an admin; deleting its last one would leave nobody who
     # can manage it (CompanyMembership refuses too — this says why, up front).
     def ensure_not_the_last_admin!
-      @user.company_memberships.active.where(role: "admin").includes(:company).find_each do |membership|
+      @user.company_memberships.active.administering.includes(:company).find_each do |membership|
+        if membership.owner? && !membership.company.company_memberships.active.direct.owners.where.not(user_id: @user.id).exists?
+          raise LastAdminError,
+                "Cannot permanently delete #{@user.email}: they are the only owner of " \
+                "\"#{membership.company.name}\". Make another member an owner first."
+        end
         next if CompanyMembership.heir_for(membership.company, excluding_user: @user)
 
         raise LastAdminError,

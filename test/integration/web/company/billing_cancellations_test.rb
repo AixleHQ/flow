@@ -16,16 +16,17 @@ class Web::Company::BillingCancellationsTest < ActionDispatch::IntegrationTest
     @company = create(:company, :subscribed)
     @period_end = 20.days.from_now.change(usec: 0)
     @client.add_subscription(id: @company.stripe_subscription_id, period_end: @period_end)
-    @admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin",
+    @owner = create(:user, :onboarding_completed, company: @company, membership_role: "owner",
                     password: AuthHelper::TEST_PASSWORD)
-    @other_admin = create(:user, :onboarding_completed, company: @company, membership_role: "admin")
+    @other_owner = create(:user, :onboarding_completed, company: @company, membership_role: "owner")
+    create(:user, :onboarding_completed, company: @company, membership_role: "admin")
     create(:user, :onboarding_completed, company: @company, membership_role: "employee")
-    sign_in_as(@admin)
+    sign_in_as(@owner)
   end
 
   # Capacity is billed for every hour it is offered, so running out the period
   # would bill workers the company no longer wants.
-  test "an admin cancels the subscription, and the company stops at once" do
+  test "an owner cancels the subscription, and the company stops at once" do
     freeze_time
     post company_billing_cancellation_path, params: { reason: "too_expensive", comment: "Budget cut" }
 
@@ -40,7 +41,7 @@ class Web::Company::BillingCancellationsTest < ActionDispatch::IntegrationTest
     assert_equal Time.current, @company.billing_cancels_at
 
     cancellation = @company.billing_cancellations.sole
-    assert_equal @admin, cancellation.user
+    assert_equal @owner, cancellation.user
     assert_equal "too_expensive", cancellation.reason
     assert_equal "Budget cut", cancellation.comment
     # What the Billing tab lists it under later: the subscription's active
@@ -70,7 +71,7 @@ class Web::Company::BillingCancellationsTest < ActionDispatch::IntegrationTest
     assert_equal 2 * 20 * 60, CompanyCapacityUsage.find_by!(company: @company, period_start: hour).quantity_seconds
   end
 
-  test "every admin hears of it, and nobody else" do
+  test "every owner hears of it, and nobody else" do
     assert_enqueued_emails 2 do
       post company_billing_cancellation_path, params: { reason: "unused" }
     end
@@ -126,7 +127,7 @@ class Web::Company::BillingCancellationsTest < ActionDispatch::IntegrationTest
     assert_empty @company.billing_cancellations
   end
 
-  test "when Stripe cannot be reached nothing changes and the admin is told" do
+  test "when Stripe cannot be reached nothing changes and the owner is told" do
     @client.failure = "APIConnectionError: could not reach Stripe"
 
     assert_enqueued_emails 0 do
@@ -142,7 +143,7 @@ class Web::Company::BillingCancellationsTest < ActionDispatch::IntegrationTest
   test "a cancellation scheduled for the period's end can still be taken back before the date" do
     @client.subscriptions[@company.stripe_subscription_id].merge!(cancel_at_period_end: true, cancel_at: @period_end.to_i)
     @company.update!(billing_cancels_at: @period_end)
-    @company.billing_cancellations.create!(user: @admin, reason: "unused", cancels_at: @period_end)
+    @company.billing_cancellations.create!(user: @owner, reason: "unused", cancels_at: @period_end)
 
     delete company_billing_cancellation_path
 

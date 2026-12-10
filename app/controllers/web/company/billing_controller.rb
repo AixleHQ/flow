@@ -24,7 +24,9 @@ class Web::Company::BillingController < Web::Company::ApplicationController
       # page never echoes an arbitrary query string.
       checkout_result: params[:billing].presence_in(%w[done cancelled]),
       # Shown to every admin: the decision moves who bills the workspace.
-      marketplace_proposal: marketplace_proposal
+      marketplace_proposal: marketplace_proposal,
+      # The admins who are not owners read this page; the owners are who they ask.
+      owners: current_company.owners.order(:name).map { |owner| { name: owner.name, email: owner.email } }
     }
   end
 
@@ -70,7 +72,7 @@ class Web::Company::BillingController < Web::Company::ApplicationController
       # Accepting is refused until AWS confirms the agreement; declining is
       # offered either way.
       confirmed: license.active?,
-      can_decide: current_membership&.admin? || false
+      can_decide: current_membership&.owner? || false
     }
   end
 end

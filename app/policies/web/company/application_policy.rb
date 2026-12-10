@@ -31,6 +31,11 @@ module Web
         admin? && !delegated?
       end
 
+      # Never an agency's person: CompanyMembership refuses that row.
+      def owner?
+        membership&.owner? || false
+      end
+
       # Fail closed: no active membership in this company reads as read-only.
       def read_only?
         membership.nil? || !!membership.viewer?

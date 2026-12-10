@@ -297,10 +297,11 @@ class Billing::MarketplaceLicenseProposalStripeTest < ActiveSupport::TestCase
     assert_equal "cus_1", @company.reload.stripe_customer_id
   end
 
-  # The same rule an ordinary cancellation follows: only the admin who pressed
+  # The same rule an ordinary cancellation follows: only the owner who pressed
   # the button had read that the card would be stopped.
-  test "every administrator hears that the card was stopped, not just the one who accepted" do
-    deciding = create(:user, :admin, :onboarding_completed, company: @company)
+  test "every owner hears that the card was stopped, not just the one who accepted" do
+    deciding = create(:user, :owner, :onboarding_completed, company: @company)
+    create(:user, :owner, :onboarding_completed, company: @company)
     create(:user, :admin, :onboarding_completed, company: @company)
     propose
 

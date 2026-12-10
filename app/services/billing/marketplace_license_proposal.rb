@@ -75,7 +75,7 @@ module Billing
       end
       if cancellation
         SettleCancellationJob.perform_later(cancellation.id)
-        notify_admins_of_the_cancellation(cancellation)
+        notify_owners_of_the_cancellation(cancellation)
       end
       license
     end
@@ -88,11 +88,11 @@ module Billing
 
     private
 
-    # Every administrator, the one who accepted included: only that one had read
+    # Every owner, the one who accepted included: only that one had read
     # that the card would be stopped.
-    def notify_admins_of_the_cancellation(cancellation)
-      company.billing_admins.find_each do |admin|
-        BillingMailer.subscription_cancelled(cancellation, admin).deliver_later
+    def notify_owners_of_the_cancellation(cancellation)
+      company.owners.find_each do |owner|
+        BillingMailer.subscription_cancelled(cancellation, owner).deliver_later
       end
     end
 
