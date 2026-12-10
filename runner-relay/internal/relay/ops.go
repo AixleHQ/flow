@@ -124,9 +124,9 @@ func parseOpsQuery(raw string) opsQuery {
 
 // opsService is the handler and the table of the polls it holds.
 type opsService struct {
-	s        *Server
-	reader   OpsReader
-	hub      *OpsHub
+	s      *Server
+	reader OpsReader
+	hub    *OpsHub
 
 	mu sync.Mutex
 	// table holds the waiting poll of each bearer, by the SHA-256 of the token.

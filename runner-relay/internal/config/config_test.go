@@ -10,12 +10,12 @@ func env(m map[string]string) func(string) string { return func(k string) string
 
 func TestFromEnvDefaults(t *testing.T) {
 	c, err := FromEnv(env(map[string]string{
-		"RUNNER_RELAY_REDIS_URL":      "redis://redis:6379/1",
+		"RUNNER_RELAY_REDIS_URL":            "redis://redis:6379/1",
 		"RUNNER_RELAY_REDIS_CHANNEL_PREFIX": "aixle_test",
-		"RUNNER_RELAY_TICKET_KEY":     "0123456789abcdef0123",
-		"RUNNER_RELAY_RAILS_URL":      "http://web:4000",
-		"RUNNER_RELAY_GATEWAY_URL":    "http://runner-gateway:4003",
-		"RUNNER_RELAY_INTERNAL_TOKEN": "tok",
+		"RUNNER_RELAY_TICKET_KEY":           "0123456789abcdef0123",
+		"RUNNER_RELAY_RAILS_URL":            "http://web:4000",
+		"RUNNER_RELAY_GATEWAY_URL":          "http://runner-gateway:4003",
+		"RUNNER_RELAY_INTERNAL_TOKEN":       "tok",
 	}))
 	if err != nil {
 		t.Fatal(err)

@@ -695,8 +695,8 @@ func TestAClientThatLeavesMakesNoFinalRead(t *testing.T) {
 
 func TestAnExtraKeyAndARepeatedWaitAreHeldAsThePlatformWouldHoldThem(t *testing.T) {
 	for query, forwarded := range map[string]string{
-		"wait=25&x=1":      "wait=0",
-		"wait=1&wait=25":   "wait=0",
+		"wait=25&x=1":        "wait=0",
+		"wait=1&wait=25":     "wait=0",
 		"after=4&wait=%2B25": "after=4&wait=0",
 	} {
 		t.Run(query, func(t *testing.T) {
