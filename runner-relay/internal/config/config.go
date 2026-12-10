@@ -20,9 +20,6 @@ const (
 	DefaultMaxFrame      = 32768
 	DefaultStreamWindow  = 262144
 	DefaultCheckInterval = 60 * time.Second
-	// DefaultOpsMaxWaiting is the cap of waiting ops polls in one process (§10.2.2); the
-	// number is the pod's sizing (§10.2.5).
-	DefaultOpsMaxWaiting = 20000
 )
 
 // The roles of RUNNER_RELAY_ROLE (§10.2.6).
@@ -66,9 +63,6 @@ type Config struct {
 	MaxFrame      int
 	StreamWindow  int
 	CheckInterval time.Duration
-
-	// OpsMaxWaiting caps the waiting ops polls the process holds (§10.2.2).
-	OpsMaxWaiting int
 }
 
 // MinTicketKeyLength is the shortest key the service accepts.
@@ -107,7 +101,6 @@ func FromEnv(getenv func(string) string) (Config, error) {
 
 	c := Config{
 		Role:               role,
-		OpsMaxWaiting:      number("RUNNER_RELAY_OPS_MAX_WAITING", DefaultOpsMaxWaiting),
 		Listen:             text("RUNNER_RELAY_LISTEN", DefaultListen),
 		AdminListen:        text("RUNNER_RELAY_ADMIN_LISTEN", DefaultAdminListen),
 		RedisURL:           get("RUNNER_RELAY_REDIS_URL"),
@@ -136,12 +129,12 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		// The value is not echoed: a Redis URL may carry a password.
 		errs = append(errs, errors.New("RUNNER_RELAY_REDIS_URL must be a redis:// or rediss:// URL"))
 	}
-	if stateless {
-		// The channel's prefix is part of every name the ops handler subscribes to.
-		if c.RedisChannelPrefix == "" {
-			errs = append(errs, errors.New("RUNNER_RELAY_REDIS_CHANNEL_PREFIX is required for the stateless role"))
-		}
-	} else {
+	// The channel's prefix is part of every name either role subscribes to: Action Cable
+	// always prefixes its channels.
+	if c.RedisChannelPrefix == "" {
+		errs = append(errs, errors.New("RUNNER_RELAY_REDIS_CHANNEL_PREFIX is required"))
+	}
+	if !stateless {
 		if len(c.TicketKey) < MinTicketKeyLength {
 			errs = append(errs, fmt.Errorf("RUNNER_RELAY_TICKET_KEY is required and must be at least %d characters", MinTicketKeyLength))
 		}

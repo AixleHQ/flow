@@ -61,11 +61,9 @@ type Options struct {
 	// `/runner/v1/proxy/` unserved.
 	Gateway ProxyAuthorizer
 	// OpsReader makes the ops long-poll's short reads, and OpsHub holds its subscription;
-	// without both `/runner/v1/ops` is not served. OpsMaxWaiting caps the requests held at
-	// once; zero is DefaultOpsMaxWaiting.
-	OpsReader     OpsReader
-	OpsHub        *OpsHub
-	OpsMaxWaiting int
+	// without both `/runner/v1/ops` is not served.
+	OpsReader OpsReader
+	OpsHub    *OpsHub
 	// ProxyReadIdle is how long a proxied request may go without data; zero is 900 s.
 	ProxyReadIdle time.Duration
 	// ProxyWriteTimeout is how long one write of a proxied answer to the runner may take;
@@ -111,6 +109,9 @@ type Server struct {
 	ops *opsService
 	// cutting is set when the shutdown gives up waiting for proxy requests and closes them.
 	cutting atomic.Bool
+	// proxyWG counts the proxy handlers that are running, so that the shutdown can wait for
+	// the ones it cut to record their result before the process ends.
+	proxyWG sync.WaitGroup
 
 	// proxyTransport carries the callback proxy's forwards.
 	proxyTransport *http.Transport
@@ -258,6 +259,8 @@ func (s *Server) ShutdownStateless(srv *http.Server, grace time.Duration) error 
 	if err != nil {
 		s.cutting.Store(true)
 		srv.Close()
+		// Close does not wait for the handlers: the cut ones count `cut` as they unwind.
+		s.proxyWG.Wait()
 	}
 	return err
 }

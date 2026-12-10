@@ -72,6 +72,9 @@ type opsEntry struct {
 	confirmed   bool
 	liveSince   time.Time
 	confirmedCh chan struct{}
+	// failed is set when the subscription could not be made: the entry is out of the table,
+	// its confirmedCh is closed so that the holders stop waiting, and nobody joins it again.
+	failed bool
 	// lastWake is the hub's message count at the last `op_enqueued` of this channel.
 	lastWake uint64
 	// active counts the requests between Acquire and Release; the keep timer runs only at 0.
@@ -194,20 +197,22 @@ func (h *OpsHub) Acquire(ctx context.Context, channel string, readStart time.Tim
 	if err == nil {
 		return e, false, nil
 	}
+	// The entry goes whoever else holds it: an entry that stayed unconfirmed would never be
+	// subscribed again, and every later poll would wait out the subscribe timeout. The other
+	// holders are released at once, and the next Acquire makes a new entry.
 	h.mu.Lock()
 	e.active--
-	forget := e.active == 0
-	if forget {
+	e.failed = true
+	close(e.confirmedCh)
+	if h.entries[channel] == e {
 		delete(h.entries, channel)
 		h.opts.Metrics.OpsSubscriptions.Set(float64(len(h.entries)))
 	}
 	h.mu.Unlock()
-	if forget {
-		// So that a reconnect does not subscribe to a channel nobody holds.
-		uctx, ucancel := context.WithTimeout(context.Background(), h.opts.SubscribeTimeout)
-		_ = h.ps.Unsubscribe(uctx, channel)
-		ucancel()
-	}
+	// So that a reconnect does not subscribe to a channel nobody holds.
+	uctx, ucancel := context.WithTimeout(context.Background(), h.opts.SubscribeTimeout)
+	_ = h.ps.Unsubscribe(uctx, channel)
+	ucancel()
 	return nil, false, err
 }
 
@@ -231,16 +236,25 @@ func (h *OpsHub) WaitConfirmed(ctx context.Context, e *opsEntry) bool {
 	if ok {
 		return true
 	}
+	if h.entryFailed(e) {
+		return false
+	}
 	t := time.NewTimer(h.opts.SubscribeTimeout)
 	defer t.Stop()
 	select {
 	case <-ch:
-		return true
+		return !h.entryFailed(e)
 	case <-t.C:
 		return false
 	case <-ctx.Done():
 		return false
 	}
+}
+
+func (h *OpsHub) entryFailed(e *opsEntry) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return e.failed
 }
 
 // Join registers p as waiting on the entry. A wake that arrived after mark ends it at once.
@@ -264,7 +278,8 @@ func (h *OpsHub) Release(e *opsEntry, p *opsPoll) {
 		delete(e.polls, p)
 	}
 	e.active--
-	if e.active > 0 {
+	if e.active > 0 || e.failed {
+		// A failed entry is already out of the table: no keep timer for it.
 		return
 	}
 	e.timerGen++

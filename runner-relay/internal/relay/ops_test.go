@@ -252,10 +252,23 @@ func TestParseOpsQuery(t *testing.T) {
 		{"after=1&wait=000", false, 0, "after=1&wait=000"},
 		{"wait=soon", false, 0, "wait=soon"},
 		{"wait=-1", false, 0, "wait=-1"},
-		{"wait=%2B5", false, 0, "wait=%2B5"},
+		{"wait=%2B5", true, 5 * time.Second, "wait=0"},
+		{"wait=2_5", true, 25 * time.Second, "wait=0"},
+		{"wait=%205%20", true, 5 * time.Second, "wait=0"},
+		{"wait=1_", false, 0, "wait=1_"},
+		{"wait=-0", false, 0, "wait=-0"},
 		{"after=x&wait=5", false, 0, "after=x&wait=5"},
-		{"wait=5&wait=6", false, 0, "wait=5&wait=6"},
-		{"wait=5&other=1", false, 0, "wait=5&other=1"},
+		{"after=9223372036854775808&wait=5", false, 0, "after=9223372036854775808&wait=5"},
+		{"after=9223372036854775807&wait=5", true, 5 * time.Second, "after=9223372036854775807&wait=0"},
+		{"wait[]=5", false, 0, "wait[]=5"},
+		// The platform ignores another key, and reads the last of a repeated one.
+		{"wait=25&x=1", true, 25 * time.Second, "wait=0"},
+		{"wait=5&other=1", true, 5 * time.Second, "wait=0"},
+		{"wait=5&wait=6", true, 6 * time.Second, "wait=0"},
+		{"wait=0&wait=6", true, 6 * time.Second, "wait=0"},
+		{"wait=6&wait=0", false, 0, "wait=6&wait=0"},
+		{"wait=6&wait=x", false, 0, "wait=6&wait=x"},
+		{"after=1&after=2&wait=5", true, 5 * time.Second, "after=2&wait=0"},
 		{"wait=5&%zz", false, 0, "wait=5&%zz"},
 	} {
 		got := parseOpsQuery(tc.raw)
@@ -307,7 +320,7 @@ func TestAnAnswerThatIsNotAnIdleOneIsPassedOnAtOnce(t *testing.T) {
 func first(ch <-chan opsResult, _ context.CancelFunc) <-chan opsResult { return ch }
 
 func TestAQueryTheRelayDoesNotReadIsForwardedUnchangedAndNeverWaited(t *testing.T) {
-	for _, query := range []string{"wait=soon", "after=1&wait=x", "wait=5&other=1", "wait=5&wait=6", "wait=-1"} {
+	for _, query := range []string{"wait=soon", "after=1&wait=x", "wait=5&wait=x", "wait=-1", "wait[]=5"} {
 		t.Run(query, func(t *testing.T) {
 			// The platform answers 400; even an answer with a wake header would not be waited on.
 			h := newOpsHarness(t, scripted(answer(400, `{"error":"invalid_request"}`, "runner_env_7")), nil)
@@ -680,21 +693,30 @@ func TestAClientThatLeavesMakesNoFinalRead(t *testing.T) {
 	}
 }
 
-func TestOverTheCapThePollIsRefusedWithoutARead(t *testing.T) {
-	h := newOpsHarness(t, scripted(idle()), func(o *Options) { o.OpsMaxWaiting = 1 })
-	held := first(h.poll("aracc_a", "wait=25"))
-	h.waiting(1)
-	reads := h.fake.count()
+func TestAnExtraKeyAndARepeatedWaitAreHeldAsThePlatformWouldHoldThem(t *testing.T) {
+	for query, forwarded := range map[string]string{
+		"wait=25&x=1":        "wait=0",
+		"wait=1&wait=25":     "wait=0",
+		"after=4&wait=%2B25": "after=4&wait=0",
+	} {
+		t.Run(query, func(t *testing.T) {
+			h := newOpsHarness(t, scripted(idle(), idle(), withOps()), nil)
+			ch := first(h.poll(opsToken, query))
+			h.waiting(1)
+			h.wake()
 
-	r := h.await(first(h.poll("aracc_b", "wait=25")))
+			r := h.await(ch)
 
-	if r.status != 503 || r.header.Get("Retry-After") == "" || r.header.Get("X-Aixle-Runner-Refusal") != "unavailable" || !strings.Contains(r.body, `"unavailable"`) {
-		t.Fatalf("answer = %d %q %v", r.status, r.body, r.header)
+			if r.status != 200 || h.result(OpsWoken) != 1 {
+				t.Fatalf("answer = %d %q, woken %v", r.status, r.body, h.result(OpsWoken))
+			}
+			for i := 0; i < h.fake.count(); i++ {
+				if h.fake.read(i).RawQuery != forwarded {
+					t.Fatalf("read %d has the query %q, want %q", i, h.fake.read(i).RawQuery, forwarded)
+				}
+			}
+		})
 	}
-	if h.fake.count() != reads || h.result(OpsCapped) != 1 {
-		t.Fatalf("reads %d (was %d), capped %v", h.fake.count(), reads, h.result(OpsCapped))
-	}
-	h.noAnswer(held, 50*time.Millisecond)
 }
 
 func TestADrainEndsEveryWaitWithAFinalReadAndRefusesNewRequests(t *testing.T) {
@@ -977,6 +999,13 @@ func TestShutdownLetsAShortProxyRequestFinishAndCutsALongOneAndCountsIt(t *testi
 	if err := server.ShutdownStateless(srv, time.Second); err == nil {
 		t.Fatal("the long request was waited for past the grace period")
 	}
+	// ShutdownStateless has waited for the cut handler: no polling here.
+	if got := testutil.ToFloat64(metrics.ProxyInFlight); got != 0 {
+		t.Fatalf("in flight = %v after the shutdown returned", got)
+	}
+	if got := testutil.ToFloat64(metrics.ProxyRequests.WithLabelValues(ProxyCut)); got != 1 {
+		t.Fatalf("cut = %v after the shutdown returned", got)
+	}
 
 	if got := <-short; got != "short done" {
 		t.Fatalf("the short request: %q", got)
@@ -984,9 +1013,6 @@ func TestShutdownLetsAShortProxyRequestFinishAndCutsALongOneAndCountsIt(t *testi
 	if err := <-long; err == nil {
 		t.Fatal("the long request was not cut")
 	}
-	eventually(t, "the cut to be counted", func() bool {
-		return testutil.ToFloat64(metrics.ProxyRequests.WithLabelValues(ProxyCut)) == 1
-	})
 	if got := testutil.ToFloat64(metrics.ProxyRequests.WithLabelValues(ProxyForwarded)); got != 1 {
 		t.Fatalf("forwarded = %v: the short request is not a cut", got)
 	}
