@@ -1018,6 +1018,41 @@ module ContainerRuntime
       assert_requested :get, KUBE_POD, times: 4
     end
 
+    test "a readiness poll that cannot connect is repeated, and the pod still turns Ready" do
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_raise(Net::OpenTimeout).then
+                                    .to_return(pod_response).then
+                                    .to_raise(Net::OpenTimeout).then
+                                    .to_raise(Errno::ECONNRESET).then
+                                    .to_return(pod_response(ready: true))
+
+        assert @runtime.wait_for_ready(pod_handle)
+      end
+
+      assert_requested :get, KUBE_POD, times: 5
+    end
+
+    test "readiness polling gives up once the API stays unreachable" do
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_raise(Net::OpenTimeout)
+
+        error = assert_raises(Kubeclient::HttpError) { @runtime.wait_for_ready(pod_handle) }
+        assert_match(/Timed out connecting to server/, error.message)
+      end
+
+      assert_requested :get, KUBE_POD, times: KubernetesRuntime::READ_ATTEMPTS
+    end
+
+    test "a readiness poll the API refuses is not repeated" do
+      with_kube_api do
+        stub_request(:get, KUBE_POD).to_return(kube_status(403, "Forbidden", "pods is forbidden"))
+
+        assert_raises(Kubeclient::HttpError) { @runtime.wait_for_ready(pod_handle) }
+      end
+
+      assert_requested :get, KUBE_POD, times: 1
+    end
+
     test "a pull that outlasts its budget fails with the kubelet's reason" do
       Settings.kubernetes.stubs(:ready_timeout).returns(60)
       Settings.kubernetes.stubs(:image_pull_timeout).returns(0)
@@ -1354,12 +1389,42 @@ module ContainerRuntime
     test "ensure_network_policy does not create when the lookup fails for another reason" do
       policy = @runtime.send(:runtime_network_policies, "aixle-project-7").last
       networking_mock = mock("networking_client")
-      networking_mock.expects(:get_entity).raises(Kubeclient::HttpError.new(500, "internal error", nil))
+      networking_mock.expects(:get_entity).raises(Kubeclient::HttpError.new(403, "forbidden", nil))
       networking_mock.expects(:create_entity).never
       @runtime.stubs(:networking_client).returns(networking_mock)
 
       error = assert_raises(Kubeclient::HttpError) { @runtime.send(:ensure_network_policy, "aixle-project-7", policy) }
-      assert_equal 500, error.error_code
+      assert_equal 403, error.error_code
+    end
+
+    test "a bootstrap read that cannot connect is repeated" do
+      secret = "#{KUBE_API}/namespaces/aixle-project-7/secrets/ghcr-pull-secret"
+
+      with_kube_api do
+        stub_request(:get, secret).to_raise(Net::OpenTimeout).then.to_return(json_response({
+          kind: "Secret", apiVersion: "v1", metadata: { name: "ghcr-pull-secret", namespace: "aixle-project-7" }
+        }))
+
+        assert_nil @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret")
+      end
+
+      assert_requested :get, secret, times: 2
+    end
+
+    test "a bootstrap read gives up once the API stays unreachable, and creates nothing" do
+      secrets = "#{KUBE_API}/namespaces/aixle-project-7/secrets"
+
+      with_kube_api do
+        stub_request(:get, "#{secrets}/ghcr-pull-secret").to_raise(Net::OpenTimeout)
+
+        error = assert_raises(Kubeclient::HttpError) do
+          @runtime.send(:ensure_image_pull_secret, "aixle-project-7", "ghcr-pull-secret")
+        end
+        assert_match(/Timed out connecting to server/, error.message)
+      end
+
+      assert_requested :get, "#{secrets}/ghcr-pull-secret", times: KubernetesRuntime::READ_ATTEMPTS
+      assert_not_requested :post, secrets
     end
 
     test "ensure_network_policy raises a create refusal that is not a conflict" do
@@ -1669,7 +1734,8 @@ module ContainerRuntime
         kind: "APIResourceList", groupVersion: "v1",
         resources: [
           { name: "pods", singularName: "", namespaced: true, kind: "Pod", verbs: %w[create get] },
-          { name: "services", singularName: "", namespaced: true, kind: "Service", verbs: %w[create get] }
+          { name: "services", singularName: "", namespaced: true, kind: "Service", verbs: %w[create get] },
+          { name: "secrets", singularName: "", namespaced: true, kind: "Secret", verbs: %w[create get] }
         ]
       }))
       with_kubeconfig("http://kube.test", &)
