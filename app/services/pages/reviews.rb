@@ -84,16 +84,18 @@ module Pages
     end
 
     # Closes the review: by the interactive session's person or by someone writing in the
-    # page's chat (both through `review_complete`), or by the first verdict on it (a
-    # member's, on a gated one). `name` is who closed it when they have no account: a
-    # visitor on the page or in the chat.
-    def close!(review:, user:, verdict: nil, name: nil)
+    # page's chat (both through `review_complete`), by the first verdict on it (a
+    # member's, on a gated one), or by Pages::Sweep once the interactive session that asked
+    # has ended for good (`reason: "session_ended"`). `name` is who closed it when they
+    # have no account: a visitor on the page or in the chat.
+    def close!(review:, user:, verdict: nil, name: nil, reason: nil)
       closed = PageReview.transaction do
         review.lock!
         next false unless review.open?
 
         review.update!(state: "completed", verdict: verdict.presence, closed_by: user,
-                       closed_by_name: (name.to_s.strip.truncate(80).presence unless user), closed_at: Time.current)
+                       closed_by_name: (name.to_s.strip.truncate(80).presence unless user), closed_at: Time.current,
+                       closed_reason: reason)
         true
       end
       return review unless closed
@@ -101,7 +103,8 @@ module Pages
       resolve_gate(review)
       Notifications.resolve("review.requested", subject: review, by: user || review.closer_name,
                                                 resolution: review.verdict&.to_s)
-      activity(review, :review_completed, user, extra: { "verdict" => review.verdict.to_s, "closed_by" => review.closer_name }.compact)
+      activity(review, :review_completed, user, extra: { "verdict" => review.verdict.to_s, "closed_by" => review.closer_name,
+                                                         "closed_reason" => review.closed_reason&.to_s }.compact)
       Pages::Events.review(review.page)
       review
     end

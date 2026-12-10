@@ -401,6 +401,18 @@ closes the review with its verdict, recorded as the accepting member's and namin
 whose verdict it was. A review an interactive session opened has no **Accept
 verdict**: any verdict closes it.
 
+**Did it reach the session?** On a review an interactive session opened, each
+feedback on the review screen says how far it got: **Reached the session** with
+the time, **Waiting to reach the session** while the session starts, wakes or is
+being restored, or **Not delivered** once that session has ended. Flow keeps trying
+feedback and chat messages that have not reached their session yet: a suspended
+session is woken for them, and a delivery that gave up is tried again within
+five minutes. When the session that asked ends for good (its person finished the
+step, it failed, its run moved on without it, or its suspension ran past the
+restore window), Flow closes its open review, and the review screen says it closed
+when the session ended. Its feedback is not lost: every later session that has the
+page as an input finds it in `reviews/`.
+
 **Closing from the chat.** Anyone writing in the page's chat can tell its page
 agent the review is done, with or without a verdict, whoever opened the review.
 The agent closes it with `review_complete`, naming their message, and the review

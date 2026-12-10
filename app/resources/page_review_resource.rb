@@ -44,6 +44,11 @@ class PageReviewResource < ApplicationResource
   typelize "string | null"
   attribute :closed_by_name, &:closer_name
 
+  typelize "'session_ended' | null"
+  attribute :closed_reason do |review|
+    review.closed_reason&.to_s
+  end
+
   typelize "string | null"
   attribute :closed_at do |review|
     review.closed_at&.iso8601

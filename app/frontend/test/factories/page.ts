@@ -78,6 +78,7 @@ export const buildPageReview = (overrides: Partial<PageReview> = {}): PageReview
   boardTaskTitle: 'New pricing',
   requestedByName: 'Dana Kim',
   closedByName: null,
+  closedReason: null,
   closedAt: null,
   gated: true,
   onPass: null,
@@ -97,5 +98,7 @@ export const buildPageReviewSubmission = (overrides: Partial<PageReviewSubmissio
   notes: [],
   createdAt: '2026-12-01T11:00:00Z',
   pageVersion: 2,
+  delivery: null,
+  deliveredAt: null,
   ...overrides,
 });

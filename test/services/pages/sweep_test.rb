@@ -4,6 +4,8 @@ require "test_helper"
 
 module Pages
   class SweepTest < ActiveSupport::TestCase
+    include ActiveJob::TestHelper
+
     setup do
       @project = create(:project, :standalone)
       TemporalService.stubs(:send_signal).returns({ ok: true })
@@ -25,6 +27,43 @@ module Pages
       assert_nil off.reload.current_session
       assert_equal "finished", dead_session.reload.state
       assert_equal "running", live.reload.current_session.state
+    end
+
+    def review_for(session, **attrs)
+      create(:page_review, page: create(:page, project: @project), session: session, **attrs)
+    end
+
+    test "an interactive review whose session ended for good is closed, saying so; one whose session runs or is being restored stays open" do
+      ended = review_for(agent_session(state: :finished))
+      running = review_for(agent_session(state: :ready))
+      origin = agent_session(state: :suspended)
+      agent_session(state: :queued, restored_from_session: origin)
+      restoring = review_for(origin)
+      gated = review_for(agent_session(state: :finished), mode: "gated")
+
+      assert_equal 1, Sweep.call[:closed_reviews]
+
+      assert_equal %w[completed session_ended], [ ended.reload.state, ended.closed_reason.to_s ]
+      assert_nil ended.closed_by
+      assert_equal %w[open open open], [ running, restoring, gated ].map { |review| review.reload.state }
+    end
+
+    test "feedback and chat messages that never reached their session are sent again; feedback with no session to reach is not" do
+      waiting = review_for(agent_session(state: :ready))
+      create(:page_review_submission, page_review: waiting)
+      create(:page_review_submission, page_review: review_for(agent_session(state: :ready)), delivered_at: 1.minute.ago)
+      create(:page_review_submission, page_review: review_for(agent_session(state: :finished)))
+      create(:page_review_submission, page_review: review_for(agent_session(state: :ready)),
+                                      created_at: (Sessions::Suspension::RESTORE_WINDOW + 1.day).ago)
+      chat = create(:page, project: @project, chat_enabled: true)
+      create(:page_message, page: chat)
+      create(:page_message, page: create(:page, :off, project: @project, chat_enabled: true))
+
+      assert_equal 2, Sweep.call[:redelivered]
+
+      assert_enqueued_jobs 2, only: DeliveryJob
+      assert_enqueued_with(job: DeliveryJob, args: [ "review", waiting.id, 0 ])
+      assert_enqueued_with(job: DeliveryJob, args: [ "messages", chat.id, 0 ])
     end
 
     test "an agent ready for longer than its page's suspend-after is suspended; a younger one is not" do

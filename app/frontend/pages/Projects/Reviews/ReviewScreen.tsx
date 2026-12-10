@@ -233,6 +233,11 @@ const ReviewScreen = () => {
                     {review.boardTaskTitle ? ` ${review.boardTaskTitle}` : ''}
                   </Anchor>
                 )}
+                {!isOpen && review.closedReason === 'session_ended' && (
+                  <Text size="xs" c="dimmed">
+                    Closed when the session that asked ended
+                  </Text>
+                )}
                 {!isOpen && review.closedByName && (
                   <Text size="xs" c="dimmed">
                     Closed by {review.closedByName}

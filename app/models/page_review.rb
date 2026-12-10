@@ -28,6 +28,7 @@ class PageReview < ApplicationRecord
   enumerize :mode, in: %i[interactive gated], predicates: true
   enumerize :state, in: %i[open completed], default: :open, predicates: true, scope: :shallow
   enumerize :verdict, in: %i[approved changes_requested]
+  enumerize :closed_reason, in: %i[session_ended]
 
   validates :note, length: { maximum: 4_000 }
   validates :page_version, presence: true
@@ -39,6 +40,14 @@ class PageReview < ApplicationRecord
   # A visitor who closed the review from the page's chat has only the name they gave.
   def closer_name
     closed_by&.name || ("#{closed_by_name} (unverified)" if closed_by_name.present?)
+  end
+
+  # Whether feedback can still reach the interactive session that asked. Memoized: every
+  # submission shown with the review asks.
+  def session_reachable?
+    return @session_reachable if defined?(@session_reachable)
+
+    @session_reachable = interactive? && Pages::Delivery.reachable(session).present?
   end
 
   def feedback_dir

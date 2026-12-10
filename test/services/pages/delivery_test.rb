@@ -176,6 +176,19 @@ module Pages
       assert continued.reload.ready?
     end
 
+    test "feedback waits for a restore under way, while the suspended session is no longer restorable itself" do
+      origin = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
+                                                         state: "suspended")
+      continuing = create(:terminal_session, :agent_session, user: @owner, project: @project, mode: "interactive",
+                                                             state: "queued", restored_from_session: origin)
+      review = create(:page_review, page: @page, session: origin)
+      create(:page_review_submission, page_review: review)
+
+      assert_equal continuing, Delivery.reachable(origin)
+      assert_equal :wait, Delivery.review(review)
+      assert_empty typed
+    end
+
     test "a gated review, or one whose session ended for good, gets nothing delivered" do
       gated = create(:page_review, :gated, page: @page)
       create(:page_review_submission, page_review: gated)

@@ -15,6 +15,31 @@ const anchorText = (anchor: SubmittedNote['anchor']) => {
   return anchor.flowId ?? anchor.selector ?? null;
 };
 
+function DeliveryLine({ submission }: { submission: PageReviewSubmission }) {
+  if (submission.delivery === 'delivered') {
+    return (
+      <Text size="xs" c="dimmed">
+        Reached the session{submission.deliveredAt && ` ${formatDateTimeShort(submission.deliveredAt)}`}
+      </Text>
+    );
+  }
+  if (submission.delivery === 'waiting') {
+    return (
+      <Text size="xs" c="dimmed">
+        Waiting to reach the session
+      </Text>
+    );
+  }
+  if (submission.delivery === 'undeliverable') {
+    return (
+      <Text size="xs" c="var(--app-warning-fg)">
+        Not delivered: the session that asked has ended
+      </Text>
+    );
+  }
+  return null;
+}
+
 function GroupedNotes({ notes }: { notes: SubmittedNote[] }) {
   return (
     <Stack gap="xs">
@@ -115,6 +140,7 @@ export function ReviewSubmissionList({
                 </Text>
               )}
               {submission.notes.length > 0 && <GroupedNotes notes={submission.notes} />}
+              <DeliveryLine submission={submission} />
               {onAccept && !submission.verified && submission.verdict !== 'none' && (
                 <Group justify="flex-end">
                   <Button size="xs" variant="light" onClick={() => onAccept(submission)}>
