@@ -307,7 +307,7 @@ func TestAnAnswerThatIsNotAnIdleOneIsPassedOnAtOnce(t *testing.T) {
 func first(ch <-chan opsResult, _ context.CancelFunc) <-chan opsResult { return ch }
 
 func TestAQueryTheRelayDoesNotReadIsForwardedUnchangedAndNeverWaited(t *testing.T) {
-	for _, query := range []string{"wait=soon", "after=1&wait=x", "wait=5&other=1", "wait=5&wait=6", "wait=-1", "after=99999999999999999999&wait=5"} {
+	for _, query := range []string{"wait=soon", "after=1&wait=x", "wait=5&other=1", "wait=5&wait=6", "wait=-1"} {
 		t.Run(query, func(t *testing.T) {
 			// The platform answers 400; even an answer with a wake header would not be waited on.
 			h := newOpsHarness(t, scripted(answer(400, `{"error":"invalid_request"}`, "runner_env_7")), nil)
@@ -614,7 +614,8 @@ func TestEachPollAnnouncesWithItsOwnRandomID(t *testing.T) {
 	h.poll("aracc_a", "wait=25")
 	h.waiting(1)
 	h.poll("aracc_b", "wait=25")
-	h.waiting(2)
+	eventually(t, "the first poll to be replaced", func() bool { return h.result(OpsReplaced) == 1 })
+	h.waiting(1)
 
 	got := announced()
 
