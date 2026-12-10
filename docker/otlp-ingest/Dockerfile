@@ -10,7 +10,7 @@ RUN go mod download
 COPY . ./
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -mod=readonly -o /bin/otlp-ingest ./
 
-FROM alpine:3.24
+FROM alpine:3.25
 RUN addgroup -S app && adduser -S app -G app
 USER app
 WORKDIR /app

@@ -120,6 +120,14 @@ class SessionAdmissionQueueOrderTest < ActiveSupport::TestCase
     assert_equal [ a, b, c ], grants(3)
   end
 
+  test "switching the order writes the waiting sessions' new places in one statement" do
+    order!(:arrival)
+    join_c_b_a
+
+    assert_queries_match(/UPDATE "session_admissions"/, count: 1) { order!(:oldest_work) }
+    assert_no_queries_match(/UPDATE "session_admissions"/) { SessionAdmissionKey.recompute!(@project) }
+  end
+
   test "UC-4.10: raising a waiting task's priority moves its session up at once" do
     order!(:task_priority)
     c, b, a = join_c_b_a

@@ -21,6 +21,10 @@ module Interceptors
         info = activity_context.info
 
         Sentry.with_scope do |scope|
+          # with_scope copies the thread's trace with its scope, and a worker thread runs one
+          # activity after another: without a fresh trace each, unrelated activities' errors
+          # and logs share one trace id, and Sentry links their issues as "same trace".
+          scope.generate_propagation_context
           scope.set_tags(
             "temporal.activity" => info.activity_type,
             "temporal.workflow_id" => info.workflow_id,

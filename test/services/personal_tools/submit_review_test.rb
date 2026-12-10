@@ -34,6 +34,17 @@ module PersonalTools
       assert_equal "completed", JSON.parse(result[:stdout]).dig("review", "state")
     end
 
+    test "feedback on an interactive review says whether it is on its way to the session that asked" do
+      @review.update!(state: "completed")
+      session = create(:terminal_session, :agent_session, user: @user, project: @project, mode: "interactive", state: "ready")
+      @review = create(:page_review, page: @page, session: session)
+
+      assert_equal "waiting", JSON.parse(submit(notes: [ { label: "question", text: "Why Q3?" } ])[:stdout])["delivery"]
+
+      session.update_column(:state, "finished")
+      assert_equal "undeliverable", JSON.parse(submit(note: "And the outro")[:stdout])["delivery"]
+    end
+
     test "notes without a verdict leave the review open" do
       submit(notes: [ { label: "question", text: "Why Q3?" } ])
 

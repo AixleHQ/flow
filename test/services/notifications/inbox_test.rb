@@ -42,6 +42,22 @@ class Notifications::InboxTest < ActiveSupport::TestCase
     assert_not_includes Notifications::Inbox.filtered(@user, project_id: @project.id).pluck(:id), newer.id
   end
 
+  test "a page's quotes are read in one query per kind that quotes" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    comments = [ "Looks done", "Ship it\n  now" ].map { |body| create(:task_comment, board_task: task, body: body) }
+    items = comments.map do |comment|
+      create(:notification, user: @user, company: @company, project: @project, kind: "task.commented",
+                            params: { "task_number" => task.number, "comment_id" => comment.id })
+    end
+    items << create(:notification, user: @user, company: @company, project: @project)
+
+    page = Notification.where(id: items).order(:id).to_a
+    assert_queries_match(/FROM "task_comments"/, count: 1) { Notifications::Inbox.preload_quotes(page) }
+
+    assert_no_queries { assert_equal [ "Looks done", "Ship it now", nil ], page.map(&:quote) }
+  end
+
   test "counts stop at the cap the sidebar shows as 99+" do
     item = attributes_for(:notification).slice(:kind, :params, :last_occurred_at)
     Notification.insert_all(Array.new(101) { item.merge(user_id: @user.id, company_id: @company.id) })

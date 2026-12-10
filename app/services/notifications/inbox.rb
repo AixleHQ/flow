@@ -41,6 +41,14 @@ module Notifications
       changed
     end
 
+    def preload_quotes(notifications)
+      notifications.group_by(&:kind_definition).each do |kind, items|
+        quotes = kind.quotes(items)
+        items.each { |item| item.quote = quotes[item.id] }
+      end
+      notifications
+    end
+
     # The companies and projects the filters offer: the ones the person can see items from.
     def filter_options(user)
       scope = visible(user).unscope(:order)

@@ -30,6 +30,14 @@ module Sessions
           script: "tmux capture-pane -t agent -p -S -#{SCROLLBACK_LINES} 2>/dev/null",
           parse: ->(text) { text }
         ),
+        # The pane's visible screen with its colours and attributes (`-e`). Claude Code draws
+        # the placeholder of an empty input box as dim text, which only its attribute tells
+        # from a draft (PromptReadyDetector).
+        styled_screen: Part.new(
+          name: :styled_screen,
+          script: "tmux capture-pane -t agent -p -e 2>/dev/null",
+          parse: ->(text) { text }
+        ),
         # When the pane last sent a byte: the mtime of the log tmux pipe-pane writes
         # (docker/base/entrypoint.sh).
         log_mtime: Part.new(
