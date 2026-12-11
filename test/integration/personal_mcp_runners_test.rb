@@ -254,7 +254,7 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
     FeatureFlagOverride.where(company: @company).delete_all
 
     (RUNNER_TOOLS - %w[list_runner_types]).each do |tool|
-      body = call_tool(tool, in_company(runner_id: @shared.id, name: "X", runner_type: "manual", environment_id: 0))
+      body = call_tool(tool, in_company(runner_id: @shared.id, name: "X", runner_type: "manual", max_concurrency: 1, environment_id: 0))
 
       assert error?(body), tool
       assert_match(/External runners are not enabled/, text(body), tool)
