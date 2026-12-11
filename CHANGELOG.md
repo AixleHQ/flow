@@ -26,12 +26,10 @@ governance, community health — carry none.
 - Runners: the runner of a host-mode machine starts a session with `host.start`: it places the runtime's CLI on the machine, starts a support container with the terminal, the IDE, the file watcher and the MITM proxy on `127.0.0.1`, installs the proxy's CA in the agent's own trust stores and starts the agent's pane on the machine. Nothing sends `host.start` yet: the setting that turns host mode on comes in a later change.
 
 ### Changed
-- **Profile**: the Agent Runtimes card says how run order works ("Flow tries runtimes top to bottom") and shows every runtime in one layout, with a status of Connected, Expiring soon, Sign-in required or Limit reached, and a note when a skipped runtime hands steps to the next. Drag a runtime to reorder it, from anywhere on its card but its buttons (on a phone, press and hold it first), or use the keyboard on its handle. **Sign in again** appears only when a login needs it, a failed login says in plain words what happened with the vendor's error under the ⓘ details, **Disconnect** asks first, Claude Design moved into the Claude Code details, and dates are in English whatever the browser's language.
 
 ### Fixed
 - **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
 - **Profile**: on a phone or tablet, switches such as **Show my active sessions** are a pill again, not a circle. The same applies to every switch in the app.
-- **Sessions & Runs**: a worker that starts while a Temporal server is restarting no longer reports `Schedule sync left 1 schedule(s) unconverged … Not enough hosts to serve the request`. The schedule sync at worker start repeats a call Temporal refuses for a moment, at most twice in one sync, and reports only what still fails.
 
 ### Fixed
 - Sessions & Runs: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2. Self-hosted installations: pull the new agent images.
@@ -97,6 +95,7 @@ governance, community health — carry none.
 - **Reviews**: an interactive session given `request_review` gets `review_complete` with it, so its person can close the review it opened even when the step attached only `request_review`.
 - **Sessions & Runs**: Gemini CLI sessions get Flow's tools again, `finish_session` included. Since the agent images moved to Node 26 (October), Gemini could not connect to any HTTP MCP server, so an automatic Gemini step could not end itself.
 - **Sessions & Runs**: two sessions of one project or one person starting at the same moment no longer fail one of them with `Phase create_container failed: … already exists`. Both prepare the same Kubernetes namespace, and the session that found its network policy, pull secret, terminal middleware or the namespace itself already created by the other now uses it.
+- **Sessions & Runs**: a worker that starts while a Temporal server is restarting no longer reports `Schedule sync left 1 schedule(s) unconverged … Not enough hosts to serve the request`. The schedule sync at worker start repeats a call Temporal refuses for a moment, at most twice in one sync, and reports only what still fails.
 
 ## [1.27.0] - 2026-12-08
 
