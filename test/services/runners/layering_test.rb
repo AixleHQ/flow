@@ -131,7 +131,7 @@ class Runners::LayeringTest < ActiveSupport::TestCase
     offenders = lines(Rails.root.join("#{ROOT}/interface.rb")).filter_map do |number, code|
       next unless code.match?(/^\s*def /)
 
-      "#{ROOT}/interface.rb:#{number}: #{code.strip}" unless code.match?(/^\s*def [\w?!]+(?:\([^)]*\))? = (?:(?:Core|Infrastructure)::[\w:]+|HostMode)(?:\.[\w?!]+)*(?:\(.*\))?\s*$/)
+      "#{ROOT}/interface.rb:#{number}: #{code.strip}" unless code.match?(/^\s*def [\w?!]+(?:\([^)]*\))? = (?:Core|Infrastructure)::[\w:]+(?:\.[\w?!]+)*(?:\(.*\))?\s*$/)
     end
 
     assert_empty offenders, layer_message("Runners::Interface holds more than a delegation", offenders)
