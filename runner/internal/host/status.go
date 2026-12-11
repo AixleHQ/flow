@@ -20,6 +20,11 @@ import (
 // entrypoint creates.
 const TmuxSession = "agent"
 
+// TmuxTmpdir is where the support container's entrypoint puts the tmux socket
+// (TMUX_TMPDIR in host-support.sh). A plain exec does not inherit it, so the
+// runner's own tmux calls set it.
+const TmuxTmpdir = "/dev/shm/tmux"
+
 // RunStatus is `status`: the support container's state and the agent's pane. The
 // container missing is `missing`; one that has not started, or whose tmux has no
 // pane yet, is `starting`; one that has exited, or whose pane is dead (tmux's
@@ -98,6 +103,7 @@ func (b *Backend) tmux(ctx context.Context, containerID string, args ...string) 
 	defer cancel()
 	created, err := b.API.ExecCreate(ctx, containerID, client.ExecCreateOptions{
 		Cmd: append([]string{"tmux"}, args...), AttachStdout: true, AttachStderr: true,
+		Env: []string{"TMUX_TMPDIR=" + TmuxTmpdir},
 	})
 	if err != nil {
 		return "", 0, err
