@@ -41,6 +41,17 @@ export function AgentRuntimeDetails({
   const skipped = status === 'signin' || status === 'limit';
   const designConnected = credential.configKeys.includes('designOauth');
 
+  const designButton = (
+    <Button
+      className={classes.addonAction}
+      variant={designConnected ? 'subtle' : 'light'}
+      size="compact-xs"
+      onClick={onConnectDesign}
+    >
+      {designConnected ? 'Reconnect' : 'Connect'}
+    </Button>
+  );
+
   return (
     <div className={classes.details}>
       <div className={classes.detailsText}>{agent.description}</div>
@@ -75,32 +86,36 @@ export function AgentRuntimeDetails({
         <>
           <div className={classes.techLabel}>Add-ons</div>
           <div className={classes.addon}>
-            <span className={classes.addonName}>
-              <IconPalette size={14} aria-hidden />
-              Claude Design
-            </span>
-            {designConnected ? (
-              <StatusBadge tone="success" leftSection={<IconCircleCheck size={12} aria-hidden />}>
-                Connected
-              </StatusBadge>
-            ) : null}
-            <Button variant={designConnected ? 'subtle' : 'light'} size="compact-xs" onClick={onConnectDesign}>
-              {designConnected ? 'Reconnect' : 'Connect'}
-            </Button>
+            <div className={classes.addonHead}>
+              <span className={classes.addonName}>
+                <IconPalette size={14} aria-hidden />
+                Claude Design
+              </span>
+              {designConnected ? (
+                <StatusBadge tone="success" leftSection={<IconCircleCheck size={12} aria-hidden />}>
+                  Connected
+                </StatusBadge>
+              ) : (
+                designButton
+              )}
+            </div>
+            {designConnected && designButton}
           </div>
         </>
       )}
 
       {status !== 'signin' && (
-        <Button
-          variant="default"
-          size="xs"
-          leftSection={<IconLogin size={13} aria-hidden />}
-          onClick={onSignIn}
-          fullWidth
-        >
-          Sign in again
-        </Button>
+        <div className={classes.detailsFooter}>
+          <Button
+            variant="default"
+            size="xs"
+            leftSection={<IconLogin size={13} aria-hidden />}
+            onClick={onSignIn}
+            fullWidth
+          >
+            Sign in again
+          </Button>
+        </div>
       )}
     </div>
   );
