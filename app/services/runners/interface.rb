@@ -44,7 +44,7 @@ module Runners
     def type_catalog = Core::Management.type_catalog
     def form_attributes(...) = Core::Management.form_attributes(...)
     def permitted_attributes(...) = Core::Management.permitted_attributes(...)
-    def transition_runner!(runner, event) = Core::Management.transition(runner, event)
+    def transition_runner(runner, event) = Core::Management.transition(runner, event)
     def check_runner!(...) = Core::Management.check_runner!(...)
     def save_runner(runner) = Core::Management.save(runner)
     def check_health!(...) = Core::Management.check_health!(...)

@@ -85,7 +85,7 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
   test "list_runner_environments returns machines of a manual runner and environments of a coder runner" do
     # The adapters preload for runs that hold a session; this one has none.
     Bullet.enable = false
-    machine = create(:runner_environment, runner: @shared, auto_update: false)
+    machine = create(:runner_environment, runner: @shared, auto_update: false, facts: { "docker" => "27.1.0" })
     coder = create(:runner, :coder, company: @company, created_by: @admin)
     environment = create(:runner_environment, :allocated, runner: coder, company: @company)
 
@@ -94,6 +94,7 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
 
     assert_equal "machines", machines["kind"]
     assert_equal [ machine.id, false ], [ machines["items"].sole["id"], machines["items"].sole["auto_update"] ]
+    assert_not machines["items"].sole.key?("facts"), "the runner page's machine list has no facts, nor has the tool"
     assert_equal "environments", environments["kind"]
     assert_equal [ environment.id, "provisioning" ], [ environments["items"].sole["id"], environments["items"].sole["state"] ]
   ensure
