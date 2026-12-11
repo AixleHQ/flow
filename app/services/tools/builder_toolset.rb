@@ -17,12 +17,17 @@ module Tools
     # builder does not author custom tools or change project settings. A review's
     # verdict is the person's own, never the builder's. The page tools hand out a
     # page's password, which belongs to the person, not to an agent's transcript.
+    # The runner tools set where a session runs and what its machine lets it reach: a
+    # builder agent would write into a runner's trust boundary.
     EXCLUDED = %w[
       create_config_item update_config_item delete_config_item
       create_custom_tool update_custom_tool delete_custom_tool
       update_project_settings
       submit_review
       create_page create_page_upload publish_page_version update_page get_page
+      list_runner_types list_runners get_runner list_runner_environments create_runner update_runner
+      disable_runner enable_runner check_runner add_runner_machine revoke_runner delete_runner
+      revoke_runner_environment
     ].freeze
 
     ACTIVITY_ENTITIES = {

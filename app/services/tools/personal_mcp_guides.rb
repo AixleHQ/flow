@@ -60,6 +60,10 @@ module Tools
         them belong to one project — only assets can also be company-wide — so
         an id from one project never works in another.
 
+        Runners are where a step's session runs, a company's or a project's
+        own: `list_runners` gives the ids, and a step takes one as `runner_id`.
+        Runner tools take one of `project_id` and `company_id`, never both.
+
       How to work here:
 
       - Start from `list_companies` / `list_projects`. Every id you pass comes
@@ -75,7 +79,8 @@ module Tools
         `depends_on_step_ids`, the workflow's `base_*` lists) REPLACES the
         current one. Read the current value first, then send the whole list.
       - Ask the user before anything destructive: every `delete_*`,
-        `uninstall_skill`, `cancel_workflow_run`, `skip_step_run`, `stop_session`.
+        `uninstall_skill`, `cancel_workflow_run`, `skip_step_run`, `stop_session`,
+        `revoke_runner`, `revoke_runner_environment`.
       - A run that has gone quiet: `list_sessions` finds the session, then
         `get_session_log` shows its terminal tail, how long it has been silent
         (`idle_seconds`) and whether it hit a provider quota. Long silence is
@@ -88,7 +93,8 @@ module Tools
         returned, and integrations are connected by the user in the browser
         (`get_integration_setup_url`). A page's password is the exception: the
         page tools return it, as the page's settings in Flow show it, for the
-        user to share.
+        user to share. A runner machine's registration token is minted in
+        the browser, never returned here.
       - Installing from a public catalog (`install_connector`, `install_skill`)
         puts third-party code or prompt text into a project. Read the entry
         first (`get_connector`, `get_registry_skill`) and confirm with the user.
@@ -127,6 +133,11 @@ module Tools
       { tag: :templates, title: "Templates",
         blurb: "Ready-made connectors, boards, workflows and projects from the reviewed public catalog, " \
                "and turning a working setup into a catalog pull request." },
+      { tag: :runners, title: "Runners",
+        blurb: "The machine pools and Coder environments a step's session runs on: what exists, its health, " \
+               "and creating, changing and retiring one, with the company's and the project's rules. " \
+               "Revoking and deleting end running sessions. A machine's registration token is never " \
+               "returned; the user gets it in the browser." },
       { tag: :workflows, title: "Workflows & runs",
         blurb: "Define workflows and their steps, attach triggers, then start runs and " \
                "diagnose them." },

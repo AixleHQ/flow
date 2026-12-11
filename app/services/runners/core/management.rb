@@ -11,30 +11,57 @@ module Runners
 
       # -- The form ---------------------------------------------------------------------
 
-      # The runner types the form offers, with each type's config schema and what it can do.
+      # The runner types the form offers, with each type's config schema and what it can do,
+      # shaped for the page.
       def runner_types
+        type_catalog.map do |entry|
+          entry.merge(
+            config_schema: DeepKeyCamelizer.verbatim(entry[:config_schema]),
+            DeepKeyCamelizer::PRESERVE_MARKER => [ "configSchema" ]
+          )
+        end
+      end
+
+      # The same catalog as plain data, for a caller that is not a page (the personal MCP
+      # tools): the type, its config schema as the schema writes it, and what it can do.
+      def type_catalog
         Adapter.available_types.map do |runner_type|
           adapter = Adapter.for_type(runner_type)
           {
             runner_type: runner_type,
-            config_schema: DeepKeyCamelizer.verbatim(adapter.config_schema),
-            capabilities: adapter.capabilities(Runner.new(runner_type: runner_type)).to_h,
-            DeepKeyCamelizer::PRESERVE_MARKER => [ "configSchema" ]
+            config_schema: adapter.config_schema,
+            capabilities: adapter.capabilities(Runner.new(runner_type: runner_type)).to_h
           }
         end
       end
 
-      # The attributes a person may set from the form (DESIGN.md §3.2): the type, and the
-      # integration, only when the runner is created (`creating`).
+      # The attributes a person may set from the form (DESIGN.md §3.2), from the request's
+      # parameters. See #permitted_attributes.
       def form_attributes(params, creating:)
         runner = params.require(:runner)
-        attributes = runner.permit(:name, :max_concurrency, :max_environments, :reuse_policy)
-        if creating
-          attributes[:runner_type] = runner[:runner_type]
-          attributes[:integration_id] = runner[:integration_id] if runner.key?(:integration_id)
-        end
-        attributes[:config] = config(runner[:config]) if runner.key?(:config)
-        attributes
+        permitted_attributes(
+          runner.permit(:name, :max_concurrency, :max_environments, :reuse_policy, :runner_type, :integration_id).to_h.symbolize_keys
+                .merge(runner.key?(:config) ? { config: config(runner[:config]) } : {}),
+          creating: creating
+        )
+      end
+
+      # The attributes a caller may set on a runner, from a plain hash with symbol keys: the
+      # name, the limits, the reuse policy and the config, and the type and the integration
+      # only when the runner is created (`creating`). They never change afterwards.
+      def permitted_attributes(attributes, creating:)
+        allowed = %i[name max_concurrency max_environments reuse_policy config]
+        allowed += %i[runner_type integration_id] if creating
+        attributes.to_h.symbolize_keys.slice(*allowed)
+      end
+
+      # Fires the runner's state event (`disable`, `enable`) when its status allows it. False,
+      # with the runner untouched, when it does not: the caller words the refusal.
+      def transition(runner, event)
+        return false unless runner.public_send(:"may_#{event}?")
+
+        runner.public_send(:"#{event}!")
+        true
       end
 
       def config(value)

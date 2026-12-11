@@ -212,6 +212,15 @@ Teams are covered too: `list_project_teams`, `create_project_team`,
 `create_workflow_trigger` and `update_workflow_trigger` take `run_as_team_id`,
 so a trigger built over MCP can run as a team from the start.
 
+Runners are covered too. `list_runner_types`, `list_runners`, `get_runner` and
+`list_runner_environments` read them; `create_runner`, `update_runner`,
+`disable_runner`, `enable_runner`, `check_runner`, `add_runner_machine`,
+`revoke_runner`, `delete_runner` and `revoke_runner_environment` manage them, under
+the same rules as the runner pages and only where the company has external runners
+on. Each takes a `project_id` or a `company_id`. A machine's registration token is
+never returned: `add_runner_machine` gives the runner's page, where you press
+**Add machine**.
+
 ### Choosing which tools it serves
 
 The **Tools** card on **Profile → MCP** lists every tool the server can
