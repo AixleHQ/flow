@@ -85,7 +85,8 @@ class Runner < ApplicationRecord
   # a release reads it at the moment it decides.
   def self.reuse_policy_of(id) = where(id: id).pick(:reuse_policy)
 
-  # Not disabled, revoked or deleted: `live` for one record, the runners whose health is checked.
+  # Not disabled, revoked or deleted: the record form of `scope :live`, the runners whose
+  # health is checked.
   def live?
     deleted_at.nil? && status.to_sym.in?(RunnerStateMachine::HEALTH_STATES)
   end

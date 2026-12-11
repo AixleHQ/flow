@@ -149,7 +149,7 @@ module Runners
       # disabled, revoked or deleted is left as it is, and `pending` (no machine has ever
       # registered) says nothing new.
       def apply_health(runner, health)
-        return false unless runner.status.to_sym.in?(RunnerStateMachine::HEALTH_STATES)
+        return false unless runner.live?
         return false if health.status == "pending"
 
         if runner.status == health.status
