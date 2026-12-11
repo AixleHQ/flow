@@ -4,6 +4,7 @@
 
 type Features = {
   externalRunners: boolean;
+  externalRunnersHost: boolean;
   productTour: boolean;
   taskBudgets: boolean;
 }

@@ -704,13 +704,10 @@ constrained in SQL:
 | `container.pid` | `private` \| `host` | `private` | `manual`, `coder` | §6.8 |
 | `container.allow_privileged_mounts` | boolean | `false` | `manual`, `coder`; the gate for `docker_socket` | §6.8 |
 | `container.docker_socket` | boolean | `false` | `manual`, `coder`; refused unless `allow_privileged_mounts` | §6.8 |
+| `execution_mode` | `container` \| `host` | `container` | `coder` only (`manual` and `kubernetes` refuse it). Set at creation, never changed (`execution_mode_locked`) | Built, row 20f (`runner-host-mode.md` §3.1) |
+| `host.agent_sudo` | boolean | `false` | `coder`; only meaningful with `execution_mode: host` | Built, row 20f |
 
-**Keys that arrive later, refused in v1:**
-
-| Key | Type | Default when it arrives | Applies to | Arrives with |
-| --- | --- | --- | --- | --- |
-| `execution_mode` | `container` \| `host` | `container` | `coder` only (`manual` and `kubernetes` refuse it). Set at creation, never changed | Row 20f, behind `external_runners_host` (`runner-host-mode.md` §3.1) |
-| `host.agent_sudo` | boolean | `false` | `coder`, with `execution_mode: host` | Row 20f. `host.cli_source` is not declared until `template` is built; `container.*` keys on a host runner are accepted and ignored |
+**Keys that arrive later, refused in v1:** `host.cli_source` (`managed` \| `template`) is not declared until `template` is built; `container.*` keys on a host runner are accepted and ignored.
 
 **Not runner configuration, listed so nobody looks for them in `config`:**
 
@@ -4278,7 +4275,7 @@ reviewable and lands behind the flags. The number in the second column is the ph
 | 20c | 7 | **The machine.** `machine-install.sh --host-sessions` and `service install --host-sessions` (`aixle-agent`, `/workspace`, `/opt/aixle`, `/var/log/mitm`, a root unit, the mode persisted), the `facts.host` preflight, the Coder adapter's refusal of an old runner. Staging check: install by hand; a taken uid fails with its reason; container mode unaffected. |
 | 20d | 7 | **Built 2026-12-10 (task #330).** **The host backend in the runner.** `runner/internal/host` and the `SessionBackend` refactor of `internal/docker`; `host.stop`; the session ops as `aixle-agent`; the uid map; scrub and reset by uid and session label; `PROTOCOL.md` and fixtures. Essential because `exec`, files and the scrub have no `docker exec` on the machine. Staging check: ops enqueued by script; a scrub empties the home and keeps a checkout, a reset wipes it, a labelled compose stack is removed. |
 | 20e | 7 | **The support container and MITM.** `host-support.sh` split out of `entrypoint.sh` and `mitm-env.sh` out of `start-mitm.sh` (hosted and container paths re-checked), loopback binds, `host.start`, the CLI placement, the trust files, the log paths through `/host`, `Runners::HostMode.ports`. Essential because it changes an image hosted pods share and holds the one handoff between the container and the machine. Staging check: the runtimes start, the terminal and IDE open through the tunnel, usage is read, a planted secret is redacted, a hosted and a container-mode session still work. |
-| 20f | 7 | **The platform path and the keys.** `execution_mode` and `host.agent_sudo` in `ConfigSchema` (`coder` only), the immutability refusal in `Management.update`, the flag `external_runners_host`, the `RunnerRuntime` branch, `callback_url`, the `fresh` credential test. Staging check: the first end-to-end host session from the console, including `docker compose up`, `reuse`, `reset`, `fresh`, a refused mode change, `manual` refusing the key, and a #289 step in host mode inside a container-mode run. |
+| 20f | 7 | **Built 2026-12-11 (task #338).** **The platform path and the keys.** `execution_mode` and `host.agent_sudo` in `ConfigSchema` (`coder` only), the immutability refusal in `Management.save`, the shared save path, the flag `external_runners_host`, the `RunnerRuntime` branch, `callback_url`, the `fresh` credential test. Staging check: the first end-to-end host session from the console, including `docker compose up`, `reuse`, `reset`, `fresh`, a refused mode change, `manual` refusing the key, and a #289 step in host mode inside a container-mode run. |
 | 20g | 7 | **Form, page and docs.** The form and runner page, the user guide and its mirror (the isolation risks stated plainly), `docs/architecture/runtime-layers.md`, built-state notes. Staging check: a person follows the guide on staging. |
 | 20h | 7 | **QA run (a new §12.6 of this document, written by the task),** like row 18, on the v3 staging workspace; the first named company gets `external_runners_host` after it passes. |
 | 20i | later, not cut | **Host-mode hardening.** Mechanisms that harden the host mode, so that an administrator can rely on stronger isolation of the agent even when it runs in host mode. This is the goal; which mechanisms serve it is for the design of this row (`runner-host-mode.md` §12). Not cut: no row before it depends on it. |

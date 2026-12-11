@@ -83,7 +83,8 @@ module Runners
         key("container.pid", types: MACHINE, default: "private", schema: { "enum" => %w[private host] }),
         key("container.allow_privileged_mounts", types: MACHINE, default: false, schema: { "type" => "boolean" }),
         key("container.docker_socket", types: MACHINE, default: false, schema: { "type" => "boolean" }),
-        key("execution_mode", types: MACHINE, later: true, default: "container", schema: { "enum" => %w[container host] }),
+        key("execution_mode", types: %w[coder], default: "container", schema: { "enum" => %w[container host] }),
+        key("host.agent_sudo", types: %w[coder], default: false, schema: { "type" => "boolean" }),
         key("host.cli_source", types: MACHINE, later: true, default: "managed", schema: { "enum" => %w[managed template] })
       ].index_by(&:path).freeze
 

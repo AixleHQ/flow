@@ -50,8 +50,26 @@ class Runners::Infrastructure::ConfigSchemaTest < ActiveSupport::TestCase
                  errors({ "namespace" => "aixle", "container" => { "docker_socket" => true } }, "kubernetes")
   end
 
+  test "execution_mode and host.agent_sudo are keys of a coder runner, with a value check" do
+    assert_empty errors({ "execution_mode" => "host", "host" => { "agent_sudo" => true } }, "coder")
+    assert_equal [ "execution_mode must be one of container, host" ], errors({ "execution_mode" => "vm" }, "coder")
+    assert_equal [ "host.agent_sudo must be true or false" ], errors({ "host" => { "agent_sudo" => "yes" } }, "coder")
+  end
+
+  test "manual and kubernetes refuse the host-mode keys" do
+    %w[manual kubernetes].each do |type|
+      config = type == "kubernetes" ? { "namespace" => "aixle" } : {}
+      assert_equal [ "execution_mode applies only to coder runners" ], errors(config.merge("execution_mode" => "container"), type)
+      assert_equal [ "host.agent_sudo applies only to coder runners" ], errors(config.merge("host" => { "agent_sudo" => true }), type)
+    end
+  end
+
+  test "the host-mode keys default to a container runner without sudo" do
+    assert_equal "container", Runners::Infrastructure::ConfigSchema.value({}, "execution_mode")
+    assert_equal false, Runners::Infrastructure::ConfigSchema.value({}, "host.agent_sudo")
+  end
+
   test "a key that arrives later is refused as not supported yet" do
-    assert_equal [ "execution_mode is not supported yet" ], errors("execution_mode" => "container")
     assert_equal [ "host.cli_source is not supported yet" ], errors("host" => { "cli_source" => "managed" })
   end
 

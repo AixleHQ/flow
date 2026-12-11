@@ -196,8 +196,13 @@ module Runners
             "but it includes #{taken.sort.join(', ')}"
         end
 
+        # A host-mode session has no network of its own: its services and the proxy
+        # are on the machine's 127.0.0.1 (runner-host-mode.md §3.6).
         def host_network?(session)
-          Runners::Infrastructure::ConfigSchema.value(session.runner&.config || {}, "container.network") == "host"
+          runner = session.runner
+          return true if runner&.host_mode?
+
+          Runners::Infrastructure::ConfigSchema.value(runner&.config || {}, "container.network") == "host"
         end
 
         # The session that holds the environment, when the forwarded request

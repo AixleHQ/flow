@@ -27,6 +27,7 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
   end
 
   teardown do
+    @host_fake&.stop
     @host_runner.stop
     restore_cache_storage
   end
@@ -79,6 +80,36 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
                    "WATCHER_PORT" => ports["fs"].to_s, "UPLOAD_PORT" => ports["upload"].to_s,
                    "VSCODE_PORT" => ports["ide"].to_s }, payload["env"])
     assert_not_equal 7681, ports["tty"]
+  end
+
+  # == host execution mode (runner-host-mode.md §5.1) ==
+
+  test "a host runner's session starts with host.start, carrying the host payload, and ends with host.stop" do
+    host = start_host_session
+    payload = host_runner.operations.sole[:payload]
+
+    assert_equal "host.start", host_runner.ops.sole
+    assert_equal ports = Runners::HostMode.ports(host), { "tunnel" => payload.dig("tunnel", "ports"), "proxy_port" => payload["proxy_port"],
+                                                            "mitm_port" => payload["mitm_port"] }
+    assert_equal 1001, payload["uid"]
+    assert_equal ports["proxy_port"], payload["proxy_port"]
+    assert_not payload.key?("mounts"), "what is container-only is not sent"
+
+    @runtime.cleanup_session(@host_handle)
+
+    assert_equal %w[host.start host.stop], host_runner.ops
+  end
+
+  test "a host runner's callback proxy is on the machine's loopback, in the session's own port" do
+    host = start_host_session
+
+    assert_equal "http://127.0.0.1:#{Runners::Infrastructure::Gateway::Proxy.host_port(host)}/mcp", @runtime.callback_url(:mcp, host)
+  end
+
+  test "a runner that is not in host mode still starts with container.start" do
+    @runtime.create_container(spec)
+
+    assert_equal "container.start", @host_runner.ops.sole
   end
 
   test "the runner's image override is the image started" do
@@ -843,6 +874,19 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
   end
 
   private
+
+  def host_runner = @host_fake
+
+  # A session on a host-mode `coder` runner, holding an idle workspace.
+  def start_host_session
+    runner = create(:runner, :coder, config: { "execution_mode" => "host" })
+    environment = create(:runner_environment, runner: runner, state: :idle)
+    session = create(:runner_session, :holding, environment: environment, agent_type: "claude_code")
+    @host_fake = ContainerRuntime::FakeHostRunner.new(environment)
+    @host_handle = @runtime.create_container(spec(session: session))
+    ContainerRuntime::FakeHostRunner.identify!(session, @host_handle)
+    session
+  end
 
   def spec(session: @session, image: IMAGE, env_vars: [], host_config: {})
     { image: image, env_vars: env_vars, host_config: host_config, privilege_escalation: false,

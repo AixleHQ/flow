@@ -556,7 +556,7 @@ The source column names the decision by its content: "Alex" is a review decision
 
 | Part | Decision |
 | --- | --- |
-| Policies | `reuse`, `reset` and `fresh` are all valid on `coder`, in container mode. `reset` is not offered in `host` mode when that mode exists (DESIGN.md §7.1) |
+| Policies | `reuse`, `reset` and `fresh` are all valid on `coder`, in either execution mode. `reset` is offered in `host` mode too (`runner-host-mode.md` §4.1) |
 | Default | A **new** `coder` runner gets `reset`, and so does a new `manual` runner (DESIGN.md §7.1). Existing runners keep their stored policy (§18.8). A runner that chooses `reuse` exposes earlier sessions' checkouts and caches to later ones (§18.5) |
 | The warm environment | After a session an environment is cleaned and becomes `idle` with no hold. Its workspace, its runner service and its **Coder hold stay**. The runner's next session takes it (§18.2) |
 | Clean between sessions | The same two runner ops as `manual`, `env.scrub` and `env.reset`, from one shared piece of code (§18.3) |

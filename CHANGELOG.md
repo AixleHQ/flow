@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- Runners: a `coder` runner takes `execution_mode` (`container` or `host`, default `container`) and `host.agent_sudo` in its config. A host runner's sessions start with `host.start` and end with `host.stop`, and its workspaces are installed with `--host-sessions`. `execution_mode` is set when the runner is created and refused with `execution_mode_locked` on a later change; `manual` and `kubernetes` runners refuse both keys. The `external_runners_host` flag, off by default, will hide the form's host option; the form itself comes in a later change.
 - Runners: the runner relay can hold a runner's ops long-poll and serve it, with the callback proxy, as a second Deployment of the same image (`RUNNER_RELAY_ROLE=stateless`; `RUNNER_RELAY_REDIS_CHANNEL_PREFIX` is required in both roles). The web app marks an idle `wait=0` answer with `X-Aixle-Runner-Wake`, and `RUNNERS_TRUSTED_PROXIES` names extra in-cluster proxy ranges whose `X-Forwarded-For` the runner gateway's per-address throttle trusts. Nothing changes until the ingress routes `/runner/v1/ops` to the relay.
 
 ## [1.29.0] - 2026-12-11
