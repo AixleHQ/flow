@@ -428,7 +428,7 @@ function AcknowledgementField({ path, onChange, error, config }: FieldProps & { 
   };
 
   return (
-    <Input.Wrapper label={fieldLabel(key)} description={FIELD_COPY[key]?.description} error={error}>
+    <Input.Wrapper label={<FieldLabel hint={FIELD_COPY[key]?.description}>{fieldLabel(key)}</FieldLabel>} error={error}>
       {/* Visible: it says what the agent is granted. */}
       <Stack gap={6} mt={6}>
         {writable.length === 0 ? (

@@ -36,6 +36,7 @@ import {
   type RunnerTypeOption,
 } from './runnerConfig';
 import {
+  CODER_POLICY_CHANGE_NOTE,
   CODER_POLICY_NOTES,
   CODER_COST_NOTE,
   CODER_INTEGRATION_NOTES,
@@ -107,6 +108,7 @@ const draftFor = (runner?: Runner | null): Draft => ({
 
 const USES_INTEGRATION = 'coder';
 /** The integration notes without the cost one, which stays on the form (CODER_COST_NOTE). */
+const CODER_POLICY_HINT = CODER_POLICY_NOTES.filter((note) => note !== CODER_POLICY_CHANGE_NOTE).join(' ');
 const CODER_INTEGRATION_HINT = CODER_INTEGRATION_NOTES.filter((note) => note !== CODER_COST_NOTE).join(' ');
 /**
  * The choice of integration is permanent after create, so two integrations never read alike: the
@@ -357,9 +359,7 @@ export function RunnerFormModal({
               errors={errors.fields}
             />
             <Radio.Group
-              label={
-                <FieldLabel hint={usesIntegration ? CODER_POLICY_NOTES.join(' ') : undefined}>Reuse policy</FieldLabel>
-              }
+              label={<FieldLabel hint={usesIntegration ? CODER_POLICY_HINT : undefined}>Reuse policy</FieldLabel>}
               value={draft.reusePolicy ?? defaultReuse ?? null}
               error={fieldError('reuse_policy')}
               onChange={(value) => update({ reusePolicy: value as Runner['reusePolicy'] })}
@@ -378,6 +378,11 @@ export function RunnerFormModal({
                 ))}
               </Stack>
             </Radio.Group>
+            {usesIntegration && (
+              <Text fz="xs" c="dimmed">
+                {CODER_POLICY_CHANGE_NOTE}
+              </Text>
+            )}
             {draft.runnerType === 'manual' && (
               <Alert variant="light" color="blue" title="What a scrub keeps">
                 <Stack gap={4}>

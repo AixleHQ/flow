@@ -142,6 +142,19 @@ describe('Company/Settings/RunnerPage', () => {
     expect(screen.queryByRole('heading', { name: 'gpu-box' })).not.toBeInTheDocument();
   });
 
+  it('keeps the reuse policy’s explanation behind a hint and the scrub warnings in view', () => {
+    render({ runner: { ...runner, reusePolicy: 'reset' } });
+
+    expect(screen.queryByText(/A reset after every session/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /A reset after every session\. The workspace and cache volumes are wiped/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /A scrub removes the session container/ })).toBeInTheDocument();
+    expect(screen.getByText(/the next session on a machine may belong to another project/)).toBeInTheDocument();
+    expect(screen.getByText(/A writable host mount .* is outside every policy/)).toBeInTheDocument();
+    expect(screen.queryByText(/A scrub removes the session container/)).not.toBeInTheDocument();
+  });
+
   it('offers Add machine on a live manual runner to someone who may manage it, and not otherwise', () => {
     const view = render();
     expect(screen.getByRole('button', { name: 'Add machine' })).toBeInTheDocument();
