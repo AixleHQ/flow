@@ -60,7 +60,7 @@ function formatAmount(value: number): string {
 
 // `ownerName` is null when the card is on the viewer's own Profile. On someone
 // else's profile the copy has to stay in the third person AND stop offering an
-// action the viewer cannot take — only the owner can re-authenticate, and the
+// action the viewer cannot take — only the owner can sign in again, and the
 // tokens, OAuth URLs and vendor account email that would make it actionable are
 // exactly what must never appear here.
 function statusMessage(entry: UsageLimitsEntry, ownerName: string | null): string {
@@ -71,7 +71,7 @@ function statusMessage(entry: UsageLimitsEntry, ownerName: string | null): strin
   if (entry.status === 'unauthorized') {
     return ownerName
       ? `${ownerName}'s ${agent} sign-in no longer works — only they can reconnect it, from their own profile.`
-      : `Your ${agent} sign-in no longer works — re-authenticate above to see your limits.`;
+      : `Your ${agent} sign-in no longer works — use Sign in again on its card above to see your limits.`;
   }
   if (entry.status === 'rate_limited') return `${vendor} is throttling usage checks right now. Try again in a minute.`;
   return `Couldn't reach ${vendor} for usage limits.`;

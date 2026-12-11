@@ -22,6 +22,26 @@ import (
 // arm64 daemon runs under emulation: built into OrbStack and Docker Desktop,
 // binfmt on ARM Linux (DESIGN.md §6.9.3).
 
+// ImageAPI is the part of the SDK client a pull calls. API includes it.
+type ImageAPI interface {
+	Info(ctx context.Context, options client.InfoOptions) (client.SystemInfoResult, error)
+	ImagePull(ctx context.Context, refStr string, options client.ImagePullOptions) (client.ImagePullResponse, error)
+	ImageInspect(ctx context.Context, imageID string, inspectOpts ...client.ImageInspectOption) (client.ImageInspectResult, error)
+}
+
+// Pull is the pull of `container.start` for the host backend's `host.start`: the
+// reference as ImageReference made it, the daemon's platform or linux/amd64, with
+// the registry's credentials.
+func Pull(ctx context.Context, api ImageAPI, ref string) error { return pull(ctx, api, ref) }
+
+// ImageReference validates an op's `image` as `container.start` does.
+func ImageReference(image string) (string, error) { return imageReference(image) }
+
+// ImagePlatform is the platform of the image the daemon holds under ref.
+func ImagePlatform(ctx context.Context, api ImageAPI, ref string) *ocispec.Platform {
+	return imagePlatform(ctx, api, ref)
+}
+
 // fallbackPlatform is the platform every agent image has.
 func fallbackPlatform() ocispec.Platform {
 	return ocispec.Platform{OS: "linux", Architecture: "amd64"}
@@ -30,7 +50,7 @@ func fallbackPlatform() ocispec.Platform {
 // nativePlatform is the platform of the machine's Docker daemon, as the image
 // index names it: arm64 for an arm64 daemon, and linux/amd64 for anything else,
 // or when the daemon does not say.
-func nativePlatform(ctx context.Context, api API) ocispec.Platform {
+func nativePlatform(ctx context.Context, api ImageAPI) ocispec.Platform {
 	info, err := api.Info(ctx, client.InfoOptions{})
 	if err != nil {
 		return fallbackPlatform()
@@ -45,7 +65,7 @@ func nativePlatform(ctx context.Context, api API) ocispec.Platform {
 // imagePlatform is the platform of the image the daemon holds under ref, which is
 // the one the last pull left there: every container made from the image is
 // created for it. Nil, the daemon's own choice, when the daemon does not say.
-func imagePlatform(ctx context.Context, api API, ref string) *ocispec.Platform {
+func imagePlatform(ctx context.Context, api ImageAPI, ref string) *ocispec.Platform {
 	inspected, err := api.ImageInspect(ctx, ref)
 	if err != nil || inspected.Architecture == "" {
 		return nil
@@ -105,7 +125,7 @@ func imageReference(image string) (string, error) {
 // and the daemon downloads only the layers it lacks. A pull that fails returns the
 // registry's or the daemon's own words (DESIGN.md §8, "Agent image cannot be
 // pulled"), even when the daemon has an older copy.
-func pull(ctx context.Context, api API, ref string) error {
+func pull(ctx context.Context, api ImageAPI, ref string) error {
 	auth, err := registryAuth(ref)
 	if err != nil {
 		return err
@@ -118,7 +138,7 @@ func pull(ctx context.Context, api API, ref string) error {
 	return err
 }
 
-func pullFor(ctx context.Context, api API, ref, auth string, platform ocispec.Platform) error {
+func pullFor(ctx context.Context, api ImageAPI, ref, auth string, platform ocispec.Platform) error {
 	resp, err := api.ImagePull(ctx, ref, client.ImagePullOptions{RegistryAuth: auth, Platforms: []ocispec.Platform{platform}})
 	if err != nil {
 		return err

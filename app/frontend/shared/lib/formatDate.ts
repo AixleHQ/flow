@@ -80,3 +80,60 @@ export function formatExpiry(value: string | null | undefined, now: Date = new D
   if (diffMin < 24 * 60) return `in ${Math.round(diffMin / 60)} h (${time})`;
   return formatDateTimeShort(value);
 }
+
+// The Agent Runtimes card reads in the UI language, not the browser's: a Russian browser
+// otherwise renders "21 окт. 2026 г." inside English copy. The UI is English-only today, so
+// these pin 'en-US' rather than passing `undefined`.
+const UI_LOCALE = 'en-US';
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+// Current ICU puts a narrow no-break space (U+202F) before "PM"; it breaks matching and copying.
+const plainSpaces = (text: string) => text.replace(/\u202f/g, ' ');
+
+export function formatUiDay(value: string | null | undefined, now: Date = new Date()): string {
+  const d = parseDate(value);
+  if (!d) return '—';
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return d.toLocaleDateString(UI_LOCALE, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+export function formatUiDateTime(value: string | null | undefined): string {
+  const d = parseDate(value);
+  if (!d) return '—';
+  const full = d.toLocaleString(UI_LOCALE, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return plainSpaces(full);
+}
+
+export function formatUiDayTime(value: string | null | undefined, now: Date = new Date()): string {
+  const d = parseDate(value);
+  if (!d) return '—';
+  const time = plainSpaces(d.toLocaleTimeString(UI_LOCALE, { hour: 'numeric', minute: '2-digit' }));
+  return `${formatUiDay(value, now)}, ${time}`;
+}
+
+export function formatRelativeDay(value: string | null | undefined, now: Date = new Date()): string {
+  const d = parseDate(value);
+  if (!d) return '—';
+  const days = Math.round((startOfDay(now).getTime() - startOfDay(d).getTime()) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 7) return `${days} days ago`;
+  return formatUiDay(value, now);
+}
+
+export function formatExpiresIn(value: string | null | undefined, now: Date = new Date()): string {
+  const d = parseDate(value);
+  if (!d) return '—';
+  const minutes = Math.round((d.getTime() - now.getTime()) / 60_000);
+  if (minutes <= 0) return 'now';
+  if (minutes < 60) return `in ${minutes} min`;
+  if (minutes < 24 * 60) return `in ${Math.round(minutes / 60)} h`;
+  return `on ${formatUiDay(value, now)}`;
+}

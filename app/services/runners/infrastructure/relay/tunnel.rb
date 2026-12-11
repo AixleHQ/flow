@@ -40,11 +40,24 @@ module Runners
 
         def ports(session)
           if host_network?(session)
-            first = host_base + ((session.id % SLOTS) * BLOCK)
-            SURFACES.each_with_index.to_h { |surface, offset| [ surface.name, first + offset ] }
+            host_ports(session)
           else
             SURFACES.to_h { |surface| [ surface.name, surface.image_port ] }
           end
+        end
+
+        # The session's block on the machine's network: its five ports, whatever the
+        # runner's `container.network`. A host-mode session (Runners::HostMode) always
+        # shares the machine's network.
+        def host_ports(session)
+          first = block_start(session)
+          SURFACES.each_with_index.to_h { |surface, offset| [ surface.name, first + offset ] }
+        end
+
+        # The first port of the session's block of BLOCK. The five surfaces take the
+        # first five; the rest of the block is the session's too.
+        def block_start(session)
+          host_base + ((session.id % SLOTS) * BLOCK)
         end
 
         # The variables the image reads its ports from, for `container.start`'s `env`.

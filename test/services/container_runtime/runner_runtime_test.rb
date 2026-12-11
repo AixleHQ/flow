@@ -89,10 +89,11 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     payload = host_runner.operations.sole[:payload]
 
     assert_equal "host.start", host_runner.ops.sole
-    assert_equal ports = Runners::HostMode.ports(host), { "tunnel" => payload.dig("tunnel", "ports"), "proxy_port" => payload["proxy_port"],
-                                                            "mitm_port" => payload["mitm_port"] }
-    assert_equal 1001, payload["uid"]
-    assert_equal ports["proxy_port"], payload["proxy_port"]
+    ports = Runners::HostMode.ports(host)
+    assert_equal ports["tunnel"], payload.dig("tunnel", "ports")
+    assert_equal ports["proxy"], payload["proxy_port"]
+    assert_equal ports["mitm"], payload["mitm_port"]
+    assert_not payload.key?("uid")
     assert_not payload.key?("mounts"), "what is container-only is not sent"
 
     @runtime.cleanup_session(@host_handle)

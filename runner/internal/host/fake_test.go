@@ -437,3 +437,19 @@ func (d *fakeDaemon) relabel(id, session string) {
 		}
 	}
 }
+
+// setLabel puts one label on a container, as a restart would find it.
+func (d *fakeDaemon) setLabel(id, key, value string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for i, c := range d.containers {
+		if c.ID == id {
+			labels := map[string]string{}
+			for k, v := range c.Labels {
+				labels[k] = v
+			}
+			labels[key] = value
+			d.containers[i].Labels = labels
+		}
+	}
+}

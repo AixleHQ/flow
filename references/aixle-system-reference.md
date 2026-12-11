@@ -21,8 +21,11 @@ Company
     │   ├── ColumnWorkflowBinding (column trigger) / TriggerBinding (other triggers)
     │   └── WorkflowRuns ─ StepRuns ─ TerminalSession (the container)
     ├── Agents, Tools, Skills, MCP servers, Repositories, Config items
+    ├── Runners (the project's own)
     └── Assets
 ```
+
+Runners also exist at company level and are shared by its projects; see §5.
 
 **Scoping.** Workflows, agents, custom tools, skills, MCP servers, repositories
 and config items all belong to exactly one **project**. Nothing is shared between
@@ -102,7 +105,7 @@ Unknown config keys are rejected.
 | `tool_ids`, `skill_ids`, `mcp_server_ids` | capabilities for this step |
 | `asset_ids` | files for this step |
 | `repository_ids` | repositories cloned for this step |
-| `runner_id` | the runner this step runs on; empty means the run's runner: the launch pick, else the workflow's, else hosted |
+| `runner_id` | the runner this step runs on (an id from `list_runners`, see §5); empty means the run's runner: the launch pick, else the workflow's, else hosted |
 | `config_item_ids` | secrets/variables this step may read |
 | `aws_oidc_role_ids` | AWS roles this step may assume (the project's Cloud access integration) |
 | `google_role_ids` | Google roles this step may get tokens for (the project's Cloud access integration) |
@@ -211,6 +214,22 @@ agent's system prompt.
 `codex`, `gemini_cli`, `antigravity_cli`, `grok`, `kiro_cli`, `copilot_cli`. Each user connects
 their own credentials per runtime; a step can pin any of them with
 `required_agent_runtime`.
+
+**Runners**: where a step's session runs instead of the hosted runtime. A runner is
+a company's own (`scope: company`, visible to every project of the company,
+managed by a company admin) or a project's own (managed by a company admin or the
+project owner; any project member can read it). `runner_type` is `manual` (machines
+an operator registers) or `coder` (environments the platform makes through a Coder
+integration); `status` is `pending`, `connected`, `degraded`, `unreachable`,
+`disabled` or `revoked`. A runner's `config` holds container options, validated per
+type (`list_runner_types` gives the keys and their schema); its type and integration
+cannot change after creation. `list_runners` (a project's usable runners with
+`project_id`, a company's with `company_id`) gives the ids; `get_runner` reads one in
+full and `list_runner_environments` its machines or environments. A step takes a
+runner as `runner_id` (`create_workflow_step`, `update_workflow_step`), a run as
+`runner_id` (`trigger_workflow`). Runner tools need the `external_runners` feature of
+the company. Revoking or deleting a runner ends its running sessions; a machine's
+registration token is minted in the browser, never over MCP.
 
 ---
 

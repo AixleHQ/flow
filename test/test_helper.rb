@@ -57,6 +57,7 @@ TemporalService.connection = lambda do |&block|
     dev_server_download_dest_dir: ENV["TEMPORAL_TEST_SERVER_DIR"].presence
   ) { |env| block.call(env.client) }
 end
+TemporalService.transient_rpc_base_delay = 0
 
 # Configure gitlab-ruby gem so the default client has a valid endpoint.
 # Without this, any code path that invokes Gitlab.client() without explicit

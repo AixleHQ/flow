@@ -371,7 +371,7 @@ func TestHandlersAreTheSessionOpsAndTheHostOps(t *testing.T) {
 		got = append(got, name)
 	}
 	slices.Sort(got)
-	want := []string{"batch", "env.reset", "env.scrub", "exec", "host.stop", "logs", "read_file", "status", "write_file"}
+	want := []string{"batch", "env.reset", "env.scrub", "exec", "host.start", "host.stop", "logs", "read_file", "status", "write_file"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}
@@ -619,3 +619,25 @@ func TestExecLeavesNoSecretInTheRunnersLog(t *testing.T) {
 }
 
 func ptr(n int) *int { return &n }
+
+// The runner's own tmux calls are plain execs, so they must carry the socket
+// directory that the support container's entrypoint chose.
+func TestTmuxExecSetsTmuxTmpdir(t *testing.T) {
+	f := newFixture(t)
+	f.backend.Tmux = nil
+	f.op("status", map[string]any{})
+	f.daemon.mu.Lock()
+	defer f.daemon.mu.Unlock()
+	found := false
+	for _, x := range f.daemon.execs {
+		if len(x.opts.Cmd) > 0 && x.opts.Cmd[0] == "tmux" {
+			found = true
+			if !slices.Contains(x.opts.Env, "TMUX_TMPDIR=/dev/shm/tmux") {
+				t.Errorf("tmux exec env = %v, want TMUX_TMPDIR=/dev/shm/tmux", x.opts.Env)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("status ran no tmux exec")
+	}
+}

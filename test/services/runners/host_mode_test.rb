@@ -15,29 +15,58 @@ class Runners::HostModeTest < ActiveSupport::TestCase
     assert_not Runners::HostMode.install?(build(:runner, :coder))
   end
 
-  test "the ports are the tunnel's five, the callback proxy's, and mitmdump's, all in the session's block" do
-    ports = Runners::HostMode.ports(@session)
-    tunnel = ports.fetch("tunnel")
-
-    assert_equal Runners::Infrastructure::Relay::Tunnel.ports(@session), tunnel
-    assert_equal Runners::Infrastructure::Gateway::Proxy.host_port(@session), ports["proxy_port"]
-    assert_equal tunnel["tty"] + 5, ports["mitm_port"]
-    assert_equal 7, [ *tunnel.values, ports["proxy_port"], ports["mitm_port"] ].uniq.size
-  end
-
-  test "the start payload carries the image, the CLI version, the home, the uid and the sudo setting" do
+  test "the start payload is the host.start table of the protocol" do
     payload = Runners::HostMode.start_payload(@session, image: "ghcr.io/aixlehq/flow-claude-code:1", env: { "A" => "b" })
+    ports = Runners::HostMode.ports(@session)
 
+    assert_equal %w[agent_sudo cli_version env home image mitm_port proxy_port tunnel], payload.keys.sort
     assert_equal "ghcr.io/aixlehq/flow-claude-code:1", payload["image"]
     assert_equal AgentRuntime.fetch("claude_code").cli_version, payload["cli_version"]
     assert_equal({ "A" => "b" }, payload["env"])
     assert_equal Agents::ClaudeCodeAdapter.new.home_dir, payload["home"]
-    assert_equal 1001, payload["uid"]
-    assert_not payload["agent_sudo"]
-    assert_equal Runners::HostMode.ports(@session).fetch("tunnel"), payload.dig("tunnel", "ports")
+    assert_equal ports["mitm"], payload["mitm_port"]
+    assert_equal ports["proxy"], payload["proxy_port"]
+    assert_equal({ "ports" => ports["tunnel"] }, payload["tunnel"])
+    assert_equal false, payload["agent_sudo"]
 
     @runner.update!(config: @runner.config.merge("host" => { "agent_sudo" => true }))
     sudo = Runners::HostMode.start_payload(@session.reload, image: "i", env: {})
-    assert sudo["agent_sudo"]
+    assert_equal true, sudo["agent_sudo"]
+  end
+
+  test "an absent CLI version is left out of the payload, not sent as null" do
+    AgentRuntime.stubs(:fetch).returns(stub(cli_version: nil))
+
+    assert_not Runners::HostMode.start_payload(@session, image: "i", env: {}).key?("cli_version")
+  end
+
+  test "a host session's ports are its block on the machine, the mitm port after the five, and the proxy's host port" do
+    Settings.runners.stubs(:tunnel).returns(Hashie::Mash.new(host_port_base: 30_000))
+    Settings.runners.stubs(:proxy).returns(Hashie::Mash.new(port: 7690, host_port_base: 20_000, host_port_span: 10_000))
+    session = build_stubbed(:terminal_session, id: 1002)
+
+    ports = Runners::HostMode.ports(session)
+
+    assert_equal({ "tty" => 30_016, "view" => 30_017, "fs" => 30_018, "upload" => 30_019, "ide" => 30_020 }, ports["tunnel"])
+    assert_equal 30_021, ports["mitm"]
+    assert_equal 21_002, ports["proxy"]
+  end
+
+  test "the ports are the machine's whatever the runner's container.network" do
+    Settings.runners.stubs(:tunnel).returns(Hashie::Mash.new(host_port_base: 30_000))
+    runner = build_stubbed(:runner, config: { "container" => { "network" => "bridge" } })
+    session = build_stubbed(:terminal_session, id: 3, runner: runner)
+
+    assert_equal 30_024, Runners::HostMode.ports(session)["tunnel"]["tty"]
+    assert_equal 7681, Runners::Infrastructure::Relay::Tunnel.ports(session)["tty"]
+  end
+
+  test "two sessions' ports never meet" do
+    Settings.runners.stubs(:tunnel).returns(Hashie::Mash.new(host_port_base: 30_000))
+    first = Runners::HostMode.ports(build_stubbed(:terminal_session, id: 1))
+    second = Runners::HostMode.ports(build_stubbed(:terminal_session, id: 2))
+    used = ->(ports) { ports["tunnel"].values + [ ports["mitm"] ] }
+
+    assert_empty used.call(first) & used.call(second)
   end
 end

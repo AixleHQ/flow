@@ -2,35 +2,42 @@
 
 module Runners
   # What the platform knows of the `host` execution mode on Coder
-  # (docs/design/agent-runtimes/runner-host-mode.md): the agent CLI runs on the workspace's
-  # machine, and the services run in one support container beside it. The mode is a key of
-  # the runner's config, set when the runner is created and never changed
-  # (Core::Management.save), so a runner and its machines cannot disagree.
+  # (docs/design/agent-runtimes/runner-host-mode.md): whether a runner's workspaces are
+  # installed to host sessions themselves, and the ports of a host session.
+  #
+  # A runner's `execution_mode` key (Core::Management.save keeps it from changing) decides
+  # whether its workspaces are installed with `--host-sessions` and its sessions start with
+  # `host.start`.
   module HostMode
-    # The services' ports are the five of the tunnel's block; the support container's
-    # mitmdump takes the next one (Infrastructure::Relay::Tunnel::BLOCK reserves eight).
-    MITM_PORT_OFFSET = 5
-    UID = 1001
+    # Where the support container's mitmdump listens in the session's block of tunnel
+    # ports: the sixth port, after the five surfaces (Relay::Tunnel::BLOCK reserves eight).
+    MITM_OFFSET = Infrastructure::Relay::Tunnel::SURFACES.size
 
     module_function
 
     # Whether the runner's workspaces are installed with `--host-sessions`.
     def install?(runner) = runner.host_mode?
 
-    # The ports of a host session, which `host.start` checks are free: the tunnel's five, the
-    # callback proxy's and mitmdump's, all on the machine's 127.0.0.1.
+    # The ports `host.start` carries (runner-host-mode.md §3.4): the tunnel's five, the
+    # mitm port beside them in the session's block, and the callback proxy's port on
+    # the machine. The support container shares the machine's network, so they are
+    # the machine's ports whatever the runner's `container.network`.
+    #
+    #   Runners::HostMode.ports(session)
+    #   # => {"tunnel" => {"tty" => 30008, "view" => 30009, "fs" => 30010, "upload" => 30011, "ide" => 30012},
+    #   #     "mitm" => 30013, "proxy" => 20001}
     def ports(session)
-      tunnel = Infrastructure::Relay::Tunnel.ports(session)
       {
-        "tunnel" => tunnel,
-        "proxy_port" => Infrastructure::Gateway::Proxy.port(session),
-        "mitm_port" => tunnel.fetch("tty") + MITM_PORT_OFFSET
+        "tunnel" => Infrastructure::Relay::Tunnel.host_ports(session),
+        "mitm" => Infrastructure::Relay::Tunnel.block_start(session) + MITM_OFFSET,
+        "proxy" => Infrastructure::Gateway::Proxy.host_port(session)
       }
     end
 
-    # The payload of `host.start` (runner-host-mode.md §5.1). `image` is the one the runner
-    # pulls for the session, which also names the CLI's source; `env` carries the session's
-    # secrets and exists only in this op.
+    # The payload of `host.start` (PROTOCOL.md §6.6). `image` is the one the runner pulls for
+    # the session, which also names the CLI's source; `env` carries the session's secrets and
+    # exists only in this op. A value the runner refuses as an explicit null (`cli_version`)
+    # is left out when absent.
     def start_payload(session, image:, env:)
       ports = ports(session)
       adapter = AgentCredentialsService.for(session.agent_type).adapter
@@ -39,13 +46,11 @@ module Runners
         "cli_version" => AgentRuntime.fetch(session.agent_type).cli_version,
         "env" => env,
         "home" => adapter.home_dir,
-        "uid" => UID,
-        "ports" => ports["tunnel"].merge("mitm" => ports["mitm_port"], "proxy" => ports["proxy_port"]),
-        "mitm_port" => ports["mitm_port"],
-        "proxy_port" => ports["proxy_port"],
-        "tunnel" => { "ports" => ports["tunnel"] },
+        "mitm_port" => ports.fetch("mitm"),
+        "proxy_port" => ports.fetch("proxy"),
+        "tunnel" => { "ports" => ports.fetch("tunnel") },
         "agent_sudo" => Infrastructure::ConfigSchema.value(session.runner.config, "host.agent_sudo") == true
-      }
+      }.compact
     end
   end
 end
