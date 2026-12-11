@@ -1,0 +1,10 @@
+#!/bin/bash
+# `tmux` for the agent's processes on the machine (runner-host-mode.md §3.5, D-20b-8).
+# The tmux server is in the support container, so the machine needs no tmux: this
+# forwards the command to the server there. AIXLE_SUPPORT_CONTAINER is in the
+# session's environment file.
+set -eu
+: "${AIXLE_SUPPORT_CONTAINER:?not set}"
+flags=(-i)
+if [ -t 0 ]; then flags+=(-t); fi
+exec docker exec "${flags[@]}" -e TMUX_TMPDIR=/dev/shm/tmux "$AIXLE_SUPPORT_CONTAINER" tmux "$@"

@@ -1,0 +1,217 @@
+{
+  "description": "host.start starts the session's support container and the agent's pane on a host-mode machine (PROTOCOL.md §6.6). It answers the container, its name and the kit. Over the environment's own support container it answers container_exists and starts nothing.",
+  "steps": [
+    {
+      "given": "registered_machine",
+      "as": "m"
+    },
+    {
+      "given": "session_on_machine",
+      "machine": "m",
+      "as": "s"
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "session": "s",
+      "as": "started",
+      "op": "host.start",
+      "payload": {
+        "image": "ghcr.io/aixlehq/flow-claude-code:2.1.310",
+        "cli_version": "2.1.310",
+        "env": {
+          "SESSION_ID": "124",
+          "TTYD_CMD": "claude"
+        },
+        "home": "/home/claude",
+        "mitm_port": 30005,
+        "proxy_port": 20124,
+        "tunnel": {
+          "ports": {
+            "tty": 30000,
+            "view": 30001,
+            "fs": 30002,
+            "upload": 30003,
+            "ide": 30004
+          }
+        },
+        "agent_sudo": false
+      }
+    },
+    {
+      "given": "op_enqueued",
+      "machine": "m",
+      "session": "s",
+      "as": "again",
+      "op": "host.start",
+      "payload": {
+        "image": "ghcr.io/aixlehq/flow-claude-code:2.1.310",
+        "cli_version": "2.1.310",
+        "env": {
+          "SESSION_ID": "124",
+          "TTYD_CMD": "claude"
+        },
+        "home": "/home/claude",
+        "mitm_port": 30005,
+        "proxy_port": 20124,
+        "tunnel": {
+          "ports": {
+            "tty": 30000,
+            "view": 30001,
+            "fs": 30002,
+            "upload": 30003,
+            "ide": 30004
+          }
+        },
+        "agent_sudo": false
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after=0&wait=0",
+        "token": "{{m.access_token}}"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ops": [
+            {
+              "id": {
+                "$var": "started.id"
+              },
+              "sequence": {
+                "$var": "started.sequence"
+              },
+              "op": "host.start",
+              "session_id": {
+                "$var": "s.id"
+              },
+              "deadline_at": {
+                "$var": "started.deadline_at"
+              },
+              "payload": {
+                "image": "ghcr.io/aixlehq/flow-claude-code:2.1.310",
+                "cli_version": "2.1.310",
+                "env": {
+                  "SESSION_ID": "124",
+                  "TTYD_CMD": "claude"
+                },
+                "home": "/home/claude",
+                "mitm_port": 30005,
+                "proxy_port": 20124,
+                "tunnel": {
+                  "ports": {
+                    "tty": 30000,
+                    "view": 30001,
+                    "fs": 30002,
+                    "upload": 30003,
+                    "ide": 30004
+                  }
+                },
+                "agent_sudo": false
+              }
+            },
+            {
+              "id": {
+                "$var": "again.id"
+              },
+              "sequence": {
+                "$var": "again.sequence"
+              },
+              "op": "host.start",
+              "session_id": {
+                "$var": "s.id"
+              },
+              "deadline_at": {
+                "$var": "again.deadline_at"
+              },
+              "payload": {
+                "image": "ghcr.io/aixlehq/flow-claude-code:2.1.310",
+                "cli_version": "2.1.310",
+                "env": {
+                  "SESSION_ID": "124",
+                  "TTYD_CMD": "claude"
+                },
+                "home": "/home/claude",
+                "mitm_port": 30005,
+                "proxy_port": 20124,
+                "tunnel": {
+                  "ports": {
+                    "tty": 30000,
+                    "view": 30001,
+                    "fs": 30002,
+                    "upload": 30003,
+                    "ide": 30004
+                  }
+                },
+                "agent_sudo": false
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{started.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "ok",
+          "data": {
+            "container_id": "3f9a1c2b7d4e",
+            "name": "aixle-aixle-r7-1f2e3d4c-124-support",
+            "kit": "/opt/aixle/kits/0123456789ab",
+            "image_cli_version": "2.1.310 (Claude Code)"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "started.id"
+          },
+          "state": "completed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "POST",
+        "path": "/runner/v1/ops/{{again.id}}/result",
+        "token": "{{m.access_token}}",
+        "body": {
+          "status": "error",
+          "error": {
+            "class": "container_exists",
+            "message": "environment aixle-r7-1f2e3d4c already has the support container aixle-aixle-r7-1f2e3d4c-124-support: run host.stop or env.scrub first"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "id": {
+            "$var": "again.id"
+          },
+          "state": "failed"
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/runner/v1/ops?after={{again.sequence}}&wait=0",
+        "token": "{{m.access_token}}"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "ops": []
+        }
+      }
+    }
+  ]
+}

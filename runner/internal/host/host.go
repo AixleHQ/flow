@@ -29,6 +29,7 @@ import (
 	"github.com/aixlehq/aixle-runner/internal/docker"
 	"github.com/aixlehq/aixle-runner/internal/hostmode"
 	"github.com/aixlehq/aixle-runner/internal/protocol"
+	"github.com/aixlehq/aixle-runner/internal/tunnel"
 )
 
 // RoleSupport is the `aixle.com/role` of the support container of a host session:
@@ -107,6 +108,43 @@ type Backend struct {
 	// KillTimeout bounds how long a scrub waits for the agent's processes to
 	// end. Zero is 30 seconds.
 	KillTimeout time.Duration
+
+	// Proxy is the runner's callback-proxy relay: `host.start` opens the session's
+	// listener on 127.0.0.1 through it, as `container.start` does with `network:
+	// host`. Nil opens none.
+	Proxy docker.ProxyHost
+	// Tunnel is what the runner serves through the interactive tunnel. Nil when the
+	// platform has not turned the tunnel on for this machine.
+	Tunnel *tunnel.Serving
+
+	// The fields below are what `host.start` touches on the machine; the zero value
+	// of each is the machine's own.
+
+	// KitRoot is where the kits are, one directory per image digest. Empty is
+	// /opt/aixle/kits.
+	KitRoot string
+	// SudoersFile is the agent's sudoers drop-in. Empty is
+	// /etc/sudoers.d/90-aixle-agent.
+	SudoersFile string
+	// MitmLog is the MITM log. Empty is MitmLogPath.
+	MitmLog string
+	// SystemBundles are the machine's CA bundles, the first that exists is used.
+	// Nil is SystemBundles.
+	SystemBundles []string
+	// Run runs a command of the machine as root. Nil is os/exec.
+	Run func(ctx context.Context, name string, args ...string) ([]byte, error)
+	// LookPath finds a command of the machine. Nil is exec.LookPath.
+	LookPath func(name string) (string, error)
+	// ExecIn runs a command in the support container and answers its exit code and
+	// output. Nil goes through the daemon's exec API.
+	ExecIn func(ctx context.Context, containerID string, cmd ...string) (int, string, error)
+	// Dialer reaches the session's ports. Nil is the machine's loopback.
+	Dialer tunnel.Dialer
+	// ReadyTimeout bounds how long `host.start` waits for the support container,
+	// the CA and the ports. Zero is two minutes.
+	ReadyTimeout time.Duration
+	// PollInterval is the pause between two looks while it waits. Zero is 250 ms.
+	PollInterval time.Duration
 }
 
 func (b *Backend) logger() *slog.Logger {
@@ -151,11 +189,12 @@ func (b *Backend) chown(path string, uid, gid int) error {
 var _ docker.SessionBackend = (*Backend)(nil)
 
 // Handlers are the ops the runner of a host-mode machine runs: the session ops of
-// both backends, `host.stop`, `env.scrub` and `env.reset`. `container.start`,
-// `container.stop` and `host.start` have no handler here, so the loop answers
+// both backends, `host.start`, `host.stop`, `env.scrub` and `env.reset`.
+// `container.start` and `container.stop` have no handler here, so the loop answers
 // them `unsupported_op`.
 func (b *Backend) Handlers() map[string]docker.Handler {
 	handlers := docker.SessionOps(b)
+	handlers["host.start"] = docker.SessionOp(b.Start)
 	handlers["host.stop"] = docker.SessionOp(b.Stop)
 	handlers["env.scrub"] = docker.EnvironmentOp(b.Scrub)
 	handlers["env.reset"] = docker.EnvironmentOp(b.Reset)
@@ -270,6 +309,10 @@ func (b *Backend) Stop(ctx context.Context, sessionID int64, raw json.RawMessage
 	if r != nil {
 		return *r
 	}
+	// The streams of the session end before its container goes (PROTOCOL.md §8.7).
+	if b.Tunnel != nil {
+		b.Tunnel.Clear(sessionID)
+	}
 	// The session's secrets go with its container (runner-host-mode.md §9, H1).
 	// The agent's files stay. A failed removal is an error, so the op can be retried.
 	if err := os.Remove(EnvFile(b.StateDir, b.Key)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -289,6 +332,9 @@ func (b *Backend) Stop(ctx context.Context, sessionID int64, raw json.RawMessage
 	} else if err != nil {
 		return protocol.ErrorResult(docker.ClassDockerError, fmt.Sprintf("removing %s failed: %v", trimName(c.Name), err))
 	}
+	// The listener goes after the container: the agent's last call has been
+	// answered by then.
+	b.closeProxy(sessionID)
 	return protocol.Result{Status: protocol.StatusOK, Data: map[string]any{"removed": removed}}
 }
 

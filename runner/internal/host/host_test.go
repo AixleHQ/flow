@@ -371,7 +371,7 @@ func TestHandlersAreTheSessionOpsAndTheHostOps(t *testing.T) {
 		got = append(got, name)
 	}
 	slices.Sort(got)
-	want := []string{"batch", "env.reset", "env.scrub", "exec", "host.stop", "logs", "read_file", "status", "write_file"}
+	want := []string{"batch", "env.reset", "env.scrub", "exec", "host.start", "host.stop", "logs", "read_file", "status", "write_file"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
 	}

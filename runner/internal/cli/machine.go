@@ -249,9 +249,12 @@ func RunMachine(ctx context.Context, opts MachineOptions) error {
 	// it off, the machine stays registered and its sessions keep running, as they
 	// do across an update or a failure the service manager restarts: the next
 	// start serves their proxies again (Environment.Resume).
+	// What the stop removes is the backend's: the session containers, or on a
+	// host-mode machine the support container and the agent's processes.
+	var teardown shutdowner = env
 	defer func() {
 		if ctx.Err() != nil {
-			stopMachine(ctx, env, opts)
+			stopMachine(ctx, teardown, env.API, opts)
 		}
 	}()
 	// A host-mode machine runs the session ops on the machine itself, as the agent
@@ -261,16 +264,20 @@ func RunMachine(ctx context.Context, opts MachineOptions) error {
 	// the backend: the check-in reports why.
 	handlers := map[string]machine.Handler{}
 	holdsSession := env.HoldsSession
+	resume := env.Resume
+	var backend *host.Backend
 	hostRunner, modeErr := hostmode.Read(opts.StateDir)
 	switch {
 	case modeErr != nil:
 		opts.Logger.Error("the execution mode cannot be read; the runner runs no ops", "error", modeErr)
 	case hostRunner:
-		backend := &host.Backend{API: api, Key: creds.Environment.Key, StateDir: opts.StateDir, Logger: opts.Logger}
+		backend = &host.Backend{API: api, Key: creds.Environment.Key, StateDir: opts.StateDir, Logger: opts.Logger, Proxy: proxies}
 		for name, handler := range backend.Handlers() {
 			handlers[name] = handler
 		}
 		holdsSession = backend.HoldsSession
+		resume = backend.Resume
+		teardown = backend
 	default:
 		for name, handler := range env.Handlers() {
 			handlers[name] = handler
@@ -310,9 +317,12 @@ func RunMachine(ctx context.Context, opts MachineOptions) error {
 	// gets the table before any session's container is started or resumed.
 	var manager tunnelRunner
 	serving := &tunnel.Serving{}
-	if m := tunnelManager(answer, client, source, env, serving, opts.TunnelURL, opts.Logger); m != nil {
+	if m := tunnelManager(answer, client, source, holdsSession, serving, opts.TunnelURL, opts.Logger); m != nil {
 		manager = m
 		env.Tunnel = serving
+		if backend != nil {
+			backend.Tunnel = serving
+		}
 	}
 
 	// A Resume that cannot list the environment's containers has served no
@@ -322,7 +332,7 @@ func RunMachine(ctx context.Context, opts MachineOptions) error {
 	// every few seconds (Restart=always, RestartSec=5), a loop that tells the
 	// operator nothing. Once Docker answers it reports the machine again, so
 	// that the platform has the facts of a machine that works.
-	waited, err := resumeWhenDockerAnswers(ctx, env, opts.Logger, opts.Sleep)
+	waited, err := resumeWhenDockerAnswers(ctx, resume, opts.Logger, opts.Sleep)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil
@@ -362,14 +372,14 @@ const resumeBackoffMax = 30 * time.Second
 // (docker.Environment.Resume), trying again with a backoff for as long as the
 // Docker daemon cannot be reached. The boolean says whether it had to wait.
 // It returns only when Resume succeeded, or with ctx's error.
-func resumeWhenDockerAnswers(ctx context.Context, env *docker.Environment, logger *slog.Logger, sleep func(context.Context, time.Duration) error) (bool, error) {
+func resumeWhenDockerAnswers(ctx context.Context, resume func(context.Context) error, logger *slog.Logger, sleep func(context.Context, time.Duration) error) (bool, error) {
 	if sleep == nil {
 		sleep = backoff.Sleep
 	}
 	retry := backoff.New(time.Second, resumeBackoffMax)
 	waited := false
 	for {
-		err := env.Resume(ctx)
+		err := resume(ctx)
 		if err == nil {
 			return waited, nil
 		}
@@ -475,7 +485,14 @@ func registerOnFirstStart(ctx context.Context, api docker.API, opts MachineOptio
 // removes the sidecars and the session containers first, then unregisters. Each
 // step has its own deadline, so that all of it fits in `docker stop`'s 10 s. A
 // step that fails is logged and the next one runs.
-func stopMachine(ctx context.Context, env *docker.Environment, opts MachineOptions) {
+// shutdowner is what a stop that unregisters removes first: docker.Environment's
+// session containers and sidecars, or host.Backend's support container and the
+// agent's processes (runner-host-mode.md §5.2.1).
+type shutdowner interface {
+	Shutdown(ctx context.Context) error
+}
+
+func stopMachine(ctx context.Context, env shutdowner, api docker.API, opts MachineOptions) {
 	if !opts.UnregisterOnStop {
 		opts.Logger.Info("runner stopped, leaving the session containers running; the next start serves them again")
 		return
@@ -485,14 +502,14 @@ func stopMachine(ctx context.Context, env *docker.Environment, opts MachineOptio
 	defer budget()
 	teardown, cancel := context.WithTimeout(base, teardownTimeout)
 	if err := env.Shutdown(teardown); err != nil {
-		opts.Logger.Warn("removing the sidecars and the session containers failed", "error", err)
+		opts.Logger.Warn("removing the session's containers and processes failed", "error", err)
 	}
 	cancel()
 	out := opts.Out
 	if out == nil {
 		out = io.Discard
 	}
-	if err := unregisterLocked(base, UnregisterOptions{StateDir: opts.StateDir, HTTPClient: opts.HTTPClient, Out: out, Docker: env.API, Logger: opts.Logger}); err != nil {
+	if err := unregisterLocked(base, UnregisterOptions{StateDir: opts.StateDir, HTTPClient: opts.HTTPClient, Out: out, Docker: api, Logger: opts.Logger}); err != nil {
 		// The credentials may be gone with the container (`--rm`), so there may be
 		// nothing left to try again with.
 		opts.Logger.Warn("unregistering this machine on stop failed. If the machine still shows on the platform, remove it there", "error", err)

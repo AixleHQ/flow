@@ -40,10 +40,17 @@ const chokidar = { watch: (...args) => require('chokidar').watch(...args) };
 
 // Configuration
 const PORT = parseInt(process.env.WATCHER_PORT || '4040', 10);
+// Where the watcher and the upload server listen. A host-mode session's support
+// container shares the machine's network, so it sets 127.0.0.1 there; the image's
+// own default stays every interface.
+const HOST = process.env.WATCHER_HOST || '0.0.0.0';
 const WATCH_DIR = process.env.WATCH_DIR || '/workspace';
 const UPLOAD_PORT = parseInt(process.env.UPLOAD_PORT || '4041', 10);
 const VSCODE_SETTINGS_PATH = process.env.VSCODE_SETTINGS_PATH || '/opt/openvscode-server/default-settings.json';
 const UPLOAD_DIR = process.env.UPLOAD_DIR || '/tmp/aixle-uploads';
+// The directory the agent sees, when the watcher's own view of it differs: a host-mode
+// session's watcher writes through the support container's /host mount.
+const UPLOAD_REPORT_DIR = process.env.UPLOAD_REPORT_DIR || UPLOAD_DIR;
 const UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 const UPLOAD_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' };
 
@@ -856,7 +863,7 @@ function handleUpload(req, res) {
       // 0644: the watcher runs as root, the agent CLI that reads the file does not.
       fs.writeFileSync(target, Buffer.concat(chunks), { mode: 0o644 });
       log.info(`Stored pasted image ${target} (${formatFileSize(size)})`);
-      reply(201, { path: target });
+      reply(201, { path: path.join(UPLOAD_REPORT_DIR, name) });
     } catch (err) {
       reply(500, { error: err.message });
     }
@@ -868,7 +875,7 @@ function handleUpload(req, res) {
  */
 function startServer() {
   startMcpForwarder();
-  http.createServer(handleUpload).listen(UPLOAD_PORT, () => log.info(`Upload server on port ${UPLOAD_PORT}`));
+  http.createServer(handleUpload).listen(UPLOAD_PORT, HOST, () => log.info(`Upload server on ${HOST}:${UPLOAD_PORT}`));
   const server = http.createServer(handleRequest);
   const { WebSocketServer } = require('ws');
   const wss = new WebSocketServer({ server });
@@ -985,10 +992,10 @@ function startServer() {
   });
 
   // Start listening
-  server.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, HOST, () => {
     log.info(`File watcher server started on port ${PORT}`);
-    log.info(`  HTTP: http://0.0.0.0:${PORT}/tree`);
-    log.info(`  WS:   ws://0.0.0.0:${PORT}`);
+    log.info(`  HTTP: http://${HOST}:${PORT}/tree`);
+    log.info(`  WS:   ws://${HOST}:${PORT}`);
   });
 
   // Graceful shutdown
