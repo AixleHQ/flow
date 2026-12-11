@@ -130,7 +130,7 @@ module Runners
         check_workspace!(workspaces, environment)
         script = install_script
         token = Infrastructure::Credentials::Tokens.mint_bound_registration!(environment)
-        run_install!(workspaces, environment, token, script, host_sessions: HostMode.install?(environment.runner))
+        run_install!(workspaces, environment, token, script, host_sessions: Infrastructure::Gateway::HostMode.install?(environment.runner))
       end
 
       # What follows a session (runner-coder.md §18.2, §18.3). The policy is read now, so a

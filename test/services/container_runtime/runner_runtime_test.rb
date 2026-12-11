@@ -89,7 +89,7 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     payload = host_runner.operations.sole[:payload]
 
     assert_equal "host.start", host_runner.ops.sole
-    ports = Runners::HostMode.ports(host)
+    ports = Runners::Infrastructure::Gateway::HostMode.ports(host)
     assert_equal ports["tunnel"], payload.dig("tunnel", "ports")
     assert_equal ports["proxy"], payload["proxy_port"]
     assert_equal ports["mitm"], payload["mitm_port"]
