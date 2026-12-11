@@ -88,12 +88,11 @@ class Web::Company::Projects::RunnersController < Web::Company::Projects::Applic
   def transition(event, done)
     runner = own_runners.find(params[:id])
 
-    unless runner.public_send(:"may_#{event}?")
+    unless Runners::Interface.transition_runner!(runner, event)
       return redirect_to company_project_runner_path(current_project, runner),
                          alert: "A #{runner.status} runner cannot be #{done}"
     end
 
-    runner.public_send(:"#{event}!")
     redirect_to company_project_runner_path(current_project, runner), notice: "Runner #{done}"
   end
 

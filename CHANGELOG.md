@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- **Profile**: the personal MCP server manages runners. `list_runner_types`, `list_runners`, `get_runner` and `list_runner_environments` read them, and `create_runner`, `update_runner`, `disable_runner`, `enable_runner`, `check_runner`, `add_runner_machine`, `revoke_runner`, `delete_runner` and `revoke_runner_environment` change them, for company and project runners, with the rules of the runner pages and behind the `external_runners` flag. A machine's registration token is never returned over MCP; `add_runner_machine` gives the runner's page.
 - Runners: the runner relay can hold a runner's ops long-poll and serve it, with the callback proxy, as a second Deployment of the same image (`RUNNER_RELAY_ROLE=stateless`; `RUNNER_RELAY_REDIS_CHANNEL_PREFIX` is required in both roles). The web app marks an idle `wait=0` answer with `X-Aixle-Runner-Wake`, and `RUNNERS_TRUSTED_PROXIES` names extra in-cluster proxy ranges whose `X-Forwarded-For` the runner gateway's per-address throttle trusts. Nothing changes until the ingress routes `/runner/v1/ops` to the relay.
 
 ## [1.29.0] - 2026-12-11
