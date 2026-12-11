@@ -39,6 +39,7 @@ module PersonalTools
       return error(refusal) if refusal
 
       feed = SessionsRunsFeed.new(project: project, viewer: user, type: "run", filters: filters(state),
+                                  session_users: false,
                                   query: { s: requested_sort.to_s, created_from: params[:created_from],
                                            created_until: params[:created_until] }.compact_blank)
       total = feed.count

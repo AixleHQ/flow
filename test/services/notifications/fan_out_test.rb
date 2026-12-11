@@ -136,4 +136,10 @@ class Notifications::FanOutTest < ActiveSupport::TestCase
     assert_not item.needs_action?
     assert_equal "Step Review in Deploy was approved by Dana", item.kind_definition.title(item).pluck(:text).join
   end
+
+  test "a waiting step's meta leaves out a project name it does not have" do
+    item = Notification.new(kind: "step.awaiting_decision", params: { "run_id" => 7 }, created_at: 30.hours.ago)
+
+    assert_equal [ "Run #7" ], item.kind_definition.meta(item)
+  end
 end

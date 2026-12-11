@@ -15,7 +15,7 @@ module PersonalTools
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::AssetsPolicy, project: project)
       rows = Asset.accessible_from_project(project).order(updated_at: :desc).limit(100).map do |a|
-        { id: a.id, name: a.name, kind: a.try(:kind), updated_at: a.updated_at }
+        { id: a.id, name: a.name, updated_at: a.updated_at }
       end
       success(project_id: project.id, assets: rows)
     end

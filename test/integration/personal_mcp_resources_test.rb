@@ -132,8 +132,16 @@ class PersonalMCPResourcesTest < ActionDispatch::IntegrationTest
   end
 
   test "list_skills and list_mcp_servers answer for the project" do
-    assert_not error?(call_tool("list_skills", { project_id: @project.id }))
-    assert_not error?(call_tool("list_mcp_servers", { project_id: @project.id }))
+    skill = create(:skill, scope: @project, description: "d" * 400)
+    server = create(:mcp_server, scope: @project, name: "ctx7", url: "https://x/mcp", transport: :http)
+
+    skills = payload(call_tool("list_skills", { project_id: @project.id }))["skills"]
+    assert_equal [ skill.id ], skills.pluck("id")
+    assert_equal 200, skills.sole["description"].length
+
+    servers = payload(call_tool("list_mcp_servers", { project_id: @project.id }))["mcp_servers"]
+    assert_equal [ { "id" => server.id, "name" => "ctx7", "kind" => "custom", "transport" => "http", "enabled" => true } ],
+                 servers
   end
 
   test "another company's project is not found" do

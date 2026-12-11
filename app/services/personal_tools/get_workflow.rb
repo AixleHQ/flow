@@ -22,7 +22,8 @@ module PersonalTools
       workflow = Workflow.editable_for_project(project).find_by(id: params[:workflow_id])
       return error("Workflow not found in this project") unless workflow
 
-      steps = workflow.steps.not_deleted.includes(:agent, :resource_links).order(:position).map { |step| step_view(step) }
+      steps = workflow.steps.not_deleted.includes(:agent, :resource_links, :sub_steps).order(:position)
+                      .map { |step| step_view(step) }
       success(id: workflow.id, name: workflow.name, description: workflow.description,
               published_at: workflow.published_at, current_version_number: workflow.current_version_number,
               draft_workflow_id: workflow.open_draft&.id, draft_of_workflow_id: workflow.draft_of_id,
@@ -55,7 +56,7 @@ module PersonalTools
         tool_ids: step.tool_ids, skill_ids: step.skill_ids, mcp_server_ids: step.mcp_server_ids,
         repository_ids: step.repository_ids,
         depends_on_step_ids: step.depends_on_step_ids,
-        sub_steps: step.sub_steps.active.order(:position).map { |ss|
+        sub_steps: step.sub_steps.reject(&:deleted_at).map { |ss|
           { id: ss.id, name: ss.name, position: ss.position, required: ss.required,
             instructions: ss.instructions }
         } }
