@@ -21,7 +21,7 @@ module PersonalTools
       refusing do
         scope = runner_scope!
         runner = find_readable_runner!(scope)
-        rows = Runners::Interface.list_environments(runner).includes(:created_by, :current_session).order(:id)
+        rows = Runners::Interface.list_environments(runner).includes(:created_by).order(:id)
 
         if runner.provisioned?
           success(runner_id: runner.id, kind: "environments", items: rows.map { |row| serialize_environment(row) })
@@ -45,7 +45,7 @@ module PersonalTools
     def serialize_environment(environment)
       { id: environment.id, key: environment.key, state: environment.state.to_s,
         state_reason: environment.state_reason, busy: environment.busy?,
-        session_id: environment.current_session_id, session_project_id: environment.current_session&.project_id,
+        session_id: environment.current_session_id,
         runner_version: environment.runner_version, last_heartbeat_at: environment.last_heartbeat_at,
         workspace_url: environment.workspace_url, created_at: environment.created_at }
     end

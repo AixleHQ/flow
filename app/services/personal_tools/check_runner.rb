@@ -11,7 +11,6 @@ module PersonalTools
                   "#{RunnerSupport::SCOPE_NOTE}"
       audience :user
       tags :runners
-      idempotent
       param :project_id, type: :integer, description: RunnerSupport::PROJECT_ID_DESCRIPTION
       param :company_id, type: :integer, description: RunnerSupport::COMPANY_ID_DESCRIPTION
       param :runner_id, type: :integer, description: RunnerSupport::RUNNER_ID_DESCRIPTION, required: true

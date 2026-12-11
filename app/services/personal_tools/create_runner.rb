@@ -18,7 +18,7 @@ module PersonalTools
       param :name, type: :string, description: "Runner name, unique within its project or company.", required: true
       param :runner_type, type: :string, description: "Runner type, from list_runner_types.", required: true
       param :integration_id, type: :integer, description: "Coder integration id, for a coder runner."
-      param :max_concurrency, type: :integer, description: "Sessions that may run at once. Defaults to 1."
+      param :max_concurrency, type: :integer, description: "Sessions that may run at once (the form starts at 1).", required: true
       param :max_environments, type: :integer, description: "Environments that may exist at once (types that make their own)."
       param :reuse_policy, type: :string, enum: Runner.reuse_policy.values.map(&:to_s),
                            description: "What happens to the workspace after a session. Each type takes some of them; its default applies when omitted."

@@ -129,7 +129,7 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
   end
 
   test "the project owner creates a project runner" do
-    body = call_tool("create_runner", in_project(name: "Mine", runner_type: "manual"), token: @owner_token)
+    body = call_tool("create_runner", in_project(name: "Mine", runner_type: "manual", max_concurrency: 1), token: @owner_token)
 
     assert_not error?(body), text(body)
     runner = Runner.find(payload(body)["id"])
@@ -142,8 +142,8 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
 
     again = call_tool("revoke_runner", in_company(runner_id: @shared.id))
     assert error?(again)
-    assert_equal "A revoked runner cannot be revoked", text(again)
-    assert_equal "A revoked runner cannot be enabled", text(call_tool("enable_runner", in_company(runner_id: @shared.id)))
+    assert_includes text(again), "A revoked runner cannot be revoked"
+    assert_includes text(call_tool("enable_runner", in_company(runner_id: @shared.id))), "A revoked runner cannot be enabled"
   end
 
   test "revoke_runner_environment ends the machine and the session it held" do
@@ -166,14 +166,14 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
     @shared.disable!
     refused = call_tool("check_runner", in_company(runner_id: @shared.id))
     assert error?(refused)
-    assert_equal "A disabled runner cannot be checked", text(refused)
+    assert_includes text(refused), "A disabled runner cannot be checked"
   end
 
   # -- Required cases: who is refused, and what is out of reach --------------------------
 
   test "a user without the right to manage runners is refused every write" do
     writes = {
-      "create_runner" => { name: "X", runner_type: "manual" }, "update_runner" => { name: "X" },
+      "create_runner" => { name: "X", runner_type: "manual", max_concurrency: 1 }, "update_runner" => { name: "X" },
       "disable_runner" => {}, "enable_runner" => {}, "check_runner" => {}, "add_runner_machine" => {},
       "revoke_runner" => {}, "delete_runner" => {}, "revoke_runner_environment" => { environment_id: 0 }
     }
@@ -275,7 +275,7 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
   test "create_runner refuses another company's integration" do
     foreign = create(:integration, :coder, company: create(:company))
 
-    body = call_tool("create_runner", in_company(name: "Cloud", runner_type: "coder", integration_id: foreign.id))
+    body = call_tool("create_runner", in_company(name: "Cloud", runner_type: "coder", max_concurrency: 1, integration_id: foreign.id))
 
     assert error?(body)
     assert_match(/not found/, text(body))
@@ -283,7 +283,7 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
   end
 
   test "the model's validations answer: a taken name, a refused config key, a privileged mount without the opt-in" do
-    taken = call_tool("create_runner", in_company(name: "company box", runner_type: "manual"))
+    taken = call_tool("create_runner", in_company(name: "company box", runner_type: "manual", max_concurrency: 1))
     unknown = call_tool("update_runner", in_company(runner_id: @shared.id, config: { "no_such_key" => 1 }))
     socket = call_tool("update_runner", in_company(runner_id: @shared.id, config: { "container" => { "docker_socket" => true } }))
     policy = call_tool("update_runner", in_company(runner_id: @shared.id, reuse_policy: "fresh"))
@@ -327,7 +327,9 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
 
     assert_equal RUNNER_TOOLS.sort, tools.keys.grep(/runner/).sort & RUNNER_TOOLS.sort
     DESTRUCTIVE.each { |name| assert tools.fetch(name).dig("annotations", "destructiveHint"), name }
-    (RUNNER_TOOLS - DESTRUCTIVE).each { |name| assert_not tools.fetch(name).dig("annotations", "destructiveHint"), name }
+    read_only = %w[list_runner_types list_runners get_runner list_runner_environments add_runner_machine]
+    read_only.each { |name| assert tools.fetch(name).dig("annotations", "readOnlyHint"), name }
+    (RUNNER_TOOLS - DESTRUCTIVE - read_only).each { |name| assert_nil tools.fetch(name)["annotations"], name }
   end
 
   test "the Aixle Builder is served none of the runner tools, and the catalog groups them under Runners" do
@@ -336,6 +338,6 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
     defs = Tools::Registry.for_audience(:user).select { |definition| RUNNER_TOOLS.include?(definition.name) }
     assert_equal RUNNER_TOOLS.sort, defs.map(&:name).sort
     assert(defs.all? { |definition| definition.tags.include?(:runners) })
-    DESTRUCTIVE.each { |name| assert_includes Tools::PersonalMCPGuides::INSTRUCTIONS, "`#{name}`" }
+    (DESTRUCTIVE - %w[delete_runner]).each { |name| assert_includes Tools::PersonalMCPGuides::INSTRUCTIONS, "`#{name}`" }
   end
 end

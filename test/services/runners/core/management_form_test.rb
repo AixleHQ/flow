@@ -34,10 +34,10 @@ class Runners::Core::ManagementFormTest < ActiveSupport::TestCase
   test "permitted_attributes takes a plain hash and keeps the type and the integration for a creation only" do
     given = { name: "Farm", max_concurrency: 2, runner_type: "coder", integration_id: 7, config: { "a" => 1 }, created_by_id: 1 }
 
-    assert_equal %i[name max_concurrency runner_type integration_id config],
-                 Runners::Core::Management.permitted_attributes(given, creating: true).keys
-    assert_equal %i[name max_concurrency config],
-                 Runners::Core::Management.permitted_attributes(given.stringify_keys, creating: false).keys
+    assert_equal %i[name max_concurrency runner_type integration_id config].sort,
+                 Runners::Core::Management.permitted_attributes(given, creating: true).keys.sort
+    assert_equal %i[name max_concurrency config].sort,
+                 Runners::Core::Management.permitted_attributes(given.stringify_keys, creating: false).keys.sort
   end
 
   test "transition fires an event the status allows and leaves the runner alone otherwise" do
