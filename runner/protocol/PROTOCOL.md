@@ -1374,7 +1374,8 @@ The steps:
    machine's network and pid namespaces, Docker's default capabilities and seccomp profile plus
    `SYS_ADMIN` and `SYS_PTRACE`, the machine's `/` at `/host`, the session's CA directory at
    `/root/.mitmproxy`, and the machine's `/var/log/mitm` and `/workspace` at the same paths. It runs
-   the image's `/opt/aixle/host-support.sh` with every service on `127.0.0.1`. It carries the labels
+   the image's `/opt/aixle/host-support.sh` under `tini` as a subreaper (`TINI_SUBREAPER`, since it is
+   not pid 1 in the machine's pid namespace), with every service on `127.0.0.1`. It carries the labels
    of §6.6 and `aixle.com/proxy-port` and `aixle.com/tunnel-ports`, so a restarted runner serves the
    session again.
 4. The runner waits for the script's `Container ready.` line and for `mitmproxy-ca-cert.pem` in the

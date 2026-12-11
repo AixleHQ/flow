@@ -401,7 +401,7 @@ func TestHostStartTheSupportContainer(t *testing.T) {
 		"MITMPROXY_DIR=/root/.mitmproxy", "MITM_PROXY_PORT=" + strconv.Itoa(p["mitm_port"].(int)),
 		"TTYD_PORT=" + strconv.Itoa(ports["tty"]), "VIEW_PORT=" + strconv.Itoa(ports["view"]),
 		"WATCHER_PORT=" + strconv.Itoa(ports["fs"]), "UPLOAD_PORT=" + strconv.Itoa(ports["upload"]),
-		"VSCODE_PORT=" + strconv.Itoa(ports["ide"]), "SESSION_ID=7",
+		"VSCODE_PORT=" + strconv.Itoa(ports["ide"]), "SESSION_ID=7", "TINI_SUBREAPER=1",
 	} {
 		if !strings.Contains(env, line+"\n") {
 			t.Errorf("the support container has no %s", line)

@@ -828,6 +828,9 @@ func (b *Backend) supportSpec(plan *startPlan, caDir string) (*container.Config,
 	vars["AIXLE_PANE_SHELL"] = PaneShell
 	vars["AIXLE_ENV_FILE"] = EnvFile(b.StateDir, b.Key)
 	vars["AIXLE_IDE_UID"] = strconv.Itoa(b.agentUID())
+	// With the machine's pid namespace tini is not pid 1, so it reaps the
+	// services' zombies only as a registered subreaper.
+	vars["TINI_SUBREAPER"] = "1"
 	env := make([]string, 0, len(vars))
 	for k, v := range vars {
 		env = append(env, k+"="+v)
