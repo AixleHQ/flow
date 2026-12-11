@@ -33,6 +33,9 @@ governance, community health — carry none.
 - **Profile**: on a phone or tablet, switches such as **Show my active sessions** are a pill again, not a circle. The same applies to every switch in the app.
 - **Sessions & Runs**: a worker that starts while a Temporal server is restarting no longer reports `Schedule sync left 1 schedule(s) unconverged … Not enough hosts to serve the request`. The schedule sync at worker start repeats a call Temporal refuses for a moment, at most twice in one sync, and reports only what still fails.
 
+### Fixed
+- Sessions & Runs: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2. Self-hosted installations: pull the new agent images.
+
 ## [1.29.0] - 2026-12-11
 
 ### Added
