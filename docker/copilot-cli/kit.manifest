@@ -1,0 +1,6 @@
+# What the kit of a host-mode session takes from this image: base/host/kit-build.sh.
+copy /usr/local/lib/node_modules/@github/copilot
+copy /usr/local/bin/copilot
+copy /home/copilot/.cache/copilot
+path /usr/local/bin
+node

@@ -787,7 +787,7 @@ An op, as `GET ops` returns it:
 The result shape is the body of §5.5.
 
 **The session ops** are `exec`, `write_file`, `read_file`, `batch`, `status`, `logs`,
-`container.start`, `container.stop`, `host.stop`, `session.start` and `session.stop`. Every one of them acts
+`container.start`, `container.stop`, `host.start`, `host.stop`, `session.start` and `session.stop`. Every one of them acts
 for the session its envelope names, and for no other (§6.2, §6.3):
 
 - A session op whose envelope has no `session_id` is not run: it answers an `error` result with
@@ -811,10 +811,10 @@ marked `expired` by the platform's sweep: `delivered` does not prove the runner 
 are kept 7 days. `sequence` comes from a per-machine counter, so it keeps growing after a prune.
 
 The op names of protocol 1 (DESIGN.md §6.4): `exec`, `write_file`, `read_file`, `batch`, `status`,
-`logs`, `session.start`, `session.stop`, `container.start`, `container.stop`, `host.stop`,
-`env.scrub` and `env.reset`. `host.stop` is the op of a host-mode machine (§6.6), a minor addition
-that a platform of protocol 1 may send to a runner that has it, and that an older runner answers
-`unsupported_op`. There is no op that only pulls an image: `container.start` pulls it (§6.1).
+`logs`, `session.start`, `session.stop`, `container.start`, `container.stop`, `host.start`,
+`host.stop`, `env.scrub` and `env.reset`. `host.start` and `host.stop` are the ops of a host-mode
+machine (§6.6), a minor addition that a platform of protocol 1 may send to a runner that has them,
+and that an older runner answers `unsupported_op`. There is no op that only pulls an image: `container.start` pulls it (§6.1).
 
 **Payload and result schemas.** The gateway carries the payload as an opaque object. Each op's
 payload and result, with its fixtures, are specified below: the agent image (§6.1), the agent
@@ -1337,12 +1337,76 @@ uid with an optional `:group`) is `""`, `aixle-agent` or `1001` for the agent an
 root; `write_file`'s `uid` and `gid` are `0` or `1001`. Anything else is refused before it runs,
 with `error.class` `forbidden_owner`: the machine has users the platform knows nothing about.
 
+#### `host.start`
+
+Starts the envelope's session on the machine, in the order of runner-host-mode.md §3.5, and answers
+once the agent's pane has its command. A host-mode machine answers `container.start` and
+`container.stop` with `unsupported_op`; a container-mode machine answers `host.start` so.
+
+| Field | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `image` | string | yes | The agent image: the support container's, and the source of the kit. Pulled as `container.start` pulls it (§6.1) |
+| `cli_version` | string | no | The registry's pin of the runtime's CLI. When the image's `/etc/aixle-cli-version` does not contain it, the runner logs it and starts with the image's; `data.image_cli_version` carries what the image reports |
+| `env` | object | no | The session's environment, as `container.start`'s. It goes into the session's environment file and into the support container. `TTYD_CMD`, the CLI's command, goes to neither: the runner sends it into the pane at the end |
+| `home` | string | yes | The runtime's `HOME` (`/home/claude`, …). Created owned by `aixle-agent` when it is absent, and recorded for the scrub |
+| `mitm_port` | integer | yes | The support container's `mitmdump` port on `127.0.0.1` |
+| `proxy_port` | integer | yes | The runner's callback-proxy listener on `127.0.0.1` (§5.8) |
+| `tunnel` | object | yes | `{"ports": {"tty", "view", "fs", "upload", "ide"}}` as `container.start`'s (§6.2). The seven ports are distinct, from 1024 to 65535 |
+| `agent_sudo` | boolean | no | On: `/etc/sudoers.d/90-aixle-agent` (`aixle-agent ALL=(ALL) NOPASSWD: ALL`, mode `0440`, checked with `visudo -cf` before it is renamed into place). Off: the file is removed |
+
+A field marked "no" may be absent, and an absent field keeps its default. An explicit JSON `null` in
+`env`, `cli_version` or `agent_sudo` is `invalid_payload`, and nothing is run.
+
+The steps:
+
+1. Nothing is made when the environment has a support container (`container_exists`, or
+   `session_mismatch` when it is another session's), the machine has no `aixle-agent` or no
+   `/workspace` (`host_not_ready`), a port of the tunnel or `mitm_port` cannot be bound on
+   `127.0.0.1` (`ports_in_use`), `home` is another user's (`home_taken`), or `agent_sudo` is on and
+   the machine has no `sudo` (`agent_sudo_unavailable`).
+2. The image is pulled. A one-shot container of it, labelled `aixle.com/role=host-kit`, with the
+   machine's root at `/host`, places the kit at `/opt/aixle/kits/<image digest, 12 hex digits>` when
+   that digest has none (the image's `/opt/aixle/kit.manifest` lists the paths; a kit is built under
+   a temporary name and renamed), and prints the MITM variables of `mitm-env.sh` with the machine's
+   paths. A failure is `kit_failed`. The session's environment file is written: `env`, the MITM
+   variables, `HOME`, `PATH` (the kit's `host-bin`, the kit's CLI directories, then the system's),
+   `COMPOSE_PROJECT_NAME=aixle-s<session_id>` and `AIXLE_SUPPORT_CONTAINER`. The MITM log
+   `/var/log/mitm/http.log` is created, root's, group `aixle-agent`, mode `0664`.
+3. The proxy listener is opened (`proxy_port_in_use`, `proxy_start_failed`), then the support
+   container `aixle-<key>-<session_id>-support` is created and started: the image as root, the
+   machine's network and pid namespaces, Docker's default capabilities and seccomp profile plus
+   `SYS_ADMIN` and `SYS_PTRACE`, the machine's `/` at `/host`, the session's CA directory at
+   `/root/.mitmproxy`, and the machine's `/var/log/mitm` and `/workspace` at the same paths. It runs
+   the image's `/opt/aixle/host-support.sh` under `tini` as a subreaper (`TINI_SUBREAPER`, since it is
+   not pid 1 in the machine's pid namespace), with every service on `127.0.0.1`. It carries the labels
+   of §6.6 and `aixle.com/proxy-port` and `aixle.com/tunnel-ports`, so a restarted runner serves the
+   session again.
+4. The runner waits for the script's `Container ready.` line and for `mitmproxy-ca-cert.pem` in the
+   CA directory (`support_container_unusable` when the container exits or never prints the line,
+   `mitm_not_ready` when the certificate never comes), waits for mitmdump's port to accept a
+   connection on `127.0.0.1` (`mitm_not_ready` when it never does), checks that the container can enter pid 1's
+   namespaces (`support_container_unusable`), and installs trust in the agent's own stores only:
+   `<home>/.mitmproxy/mitmproxy-ca-cert.pem` and `<home>/.mitmproxy/combined-ca-bundle.pem` (the
+   machine's bundle and the CA), and the NSS store when the machine has `certutil`. The machine's
+   own trust store is never changed. With the tunnel on, the five ports are waited for and served.
+5. `TTYD_CMD`, when it is set and is not `bash`, is sent into the pane with `tmux send-keys`.
+
+A failure after step 3 removes the support container and closes the listener. The files stay for
+the scrub. The op runs until its `deadline_at` at most; past it, nothing is left running and the
+answer is `container_start_failed`.
+
+| Outcome | `status` | `data` | `error.class` |
+| --- | --- | --- | --- |
+| Started | `ok` | `{"container_id", "name", "kit", "image_cli_version"?}` | |
+| Refused or failed | `error` | | the classes above, `image_pull_failed`, `container_start_failed`, `docker_error`, `invalid_payload` |
+
 #### `host.stop`
 
 Stops the support container of the envelope's session, SIGTERM and SIGKILL 10 seconds later, and
 removes it with its anonymous volumes. The agent's files stay: the platform reads the session's
 outputs with `read_file` before the scrub. The session's environment file (its secrets) is removed
-first, once the support container is found to be the session's. Payload: `{}`.
+first, once the support container is found to be the session's. The session's tunnel streams end
+and its proxy listener is closed. Payload: `{}`.
 
 | Outcome | `status` | `data` | `error.class` |
 | --- | --- | --- | --- |
@@ -1375,7 +1439,7 @@ a process or the support container that is left, is `scrub_failed` (`reset_faile
 **Changes made through `sudo`, and anything outside the rows above, are not cleaned**: only a fresh
 machine guarantees that.
 
-Fixtures: `ops/host_stop.json`, `ops/host_scrub_and_reset.json`.
+Fixtures: `ops/host_start.json`, `ops/host_stop.json`, `ops/host_scrub_and_reset.json`.
 
 ## 7. Versioning
 

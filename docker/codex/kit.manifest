@@ -1,0 +1,5 @@
+# What the kit of a host-mode session takes from this image: base/host/kit-build.sh.
+copy /usr/local/lib/node_modules/@openai/codex
+copy /usr/local/bin/codex
+path /usr/local/bin
+node

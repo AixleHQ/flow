@@ -1,0 +1,5 @@
+# What the kit of a host-mode session takes from this image: base/host/kit-build.sh.
+copy /usr/local/lib/node_modules/@google/gemini-cli
+copy /usr/local/bin/gemini
+path /usr/local/bin
+node

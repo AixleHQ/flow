@@ -91,6 +91,12 @@ func (b *Backend) clean(ctx context.Context, raw json.RawMessage, reset bool) pr
 	// 1. The support container, then every process of the agent. A process the
 	// support container started is gone with it; what is left was started by the
 	// agent's own doing, `nohup` and `setsid` included.
+	if b.Tunnel != nil {
+		b.Tunnel.ClearAll()
+	}
+	if b.Proxy != nil {
+		defer b.Proxy.CloseAll()
+	}
 	removed, err := b.removeSupportContainers(ctx)
 	if err != nil {
 		return fail("%v", err)
