@@ -107,8 +107,9 @@ const draftFor = (runner?: Runner | null): Draft => ({
 });
 
 const USES_INTEGRATION = 'coder';
-/** The integration notes without the cost one, which stays on the form (CODER_COST_NOTE). */
+/** The policy notes without CODER_POLICY_CHANGE_NOTE, which stays on the form. */
 const CODER_POLICY_HINT = CODER_POLICY_NOTES.filter((note) => note !== CODER_POLICY_CHANGE_NOTE).join(' ');
+/** The integration notes without the cost one, which stays on the form (CODER_COST_NOTE). */
 const CODER_INTEGRATION_HINT = CODER_INTEGRATION_NOTES.filter((note) => note !== CODER_COST_NOTE).join(' ');
 /**
  * The choice of integration is permanent after create, so two integrations never read alike: the
