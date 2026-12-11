@@ -45,7 +45,7 @@ module PersonalTools
     def serialize_environment(environment)
       { id: environment.id, key: environment.key, state: environment.state.to_s,
         state_reason: environment.state_reason, busy: environment.busy?,
-        session_id: environment.current_session_id,
+        session_id: environment.current_session_id, session_project_id: environment.current_session&.project_id,
         runner_version: environment.runner_version, last_heartbeat_at: environment.last_heartbeat_at,
         workspace_url: environment.workspace_url, created_at: environment.created_at }
     end

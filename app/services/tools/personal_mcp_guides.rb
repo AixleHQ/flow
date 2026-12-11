@@ -60,12 +60,9 @@ module Tools
         them belong to one project — only assets can also be company-wide — so
         an id from one project never works in another.
 
-        Runners are where a step's session runs: a company's, shared by its
-        projects, or a project's own. `list_runners` gives the ids, and a step
-        takes one as `runner_id` (`create_workflow_step`, `update_workflow_step`),
-        a run as `runner_id` (`trigger_workflow`). Every runner tool takes exactly
-        one of `project_id` and `company_id`; read `list_runner_types` before
-        `create_runner`.
+        Runners are where a step's session runs, a company's or a project's
+        own: `list_runners` gives the ids, and a step takes one as `runner_id`.
+        Runner tools take one of `project_id` and `company_id`, never both.
 
       How to work here:
 
@@ -96,8 +93,8 @@ module Tools
         returned, and integrations are connected by the user in the browser
         (`get_integration_setup_url`). A page's password is the exception: the
         page tools return it, as the page's settings in Flow show it, for the
-        user to share. A machine's registration token is minted in the browser:
-        `add_runner_machine` returns the runner's page, not the token.
+        user to share. A runner machine's registration token is minted in
+        the browser, never returned here.
       - Installing from a public catalog (`install_connector`, `install_skill`)
         puts third-party code or prompt text into a project. Read the entry
         first (`get_connector`, `get_registry_skill`) and confirm with the user.

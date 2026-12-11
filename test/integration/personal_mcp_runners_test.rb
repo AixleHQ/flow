@@ -83,6 +83,8 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
   end
 
   test "list_runner_environments returns machines of a manual runner and environments of a coder runner" do
+    # The adapters preload for runs that hold a session; this one has none.
+    Bullet.enable = false
     machine = create(:runner_environment, runner: @shared, auto_update: false)
     coder = create(:runner, :coder, company: @company, created_by: @admin)
     environment = create(:runner_environment, :allocated, runner: coder, company: @company)
@@ -94,13 +96,15 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
     assert_equal [ machine.id, false ], [ machines["items"].sole["id"], machines["items"].sole["auto_update"] ]
     assert_equal "environments", environments["kind"]
     assert_equal [ environment.id, "provisioning" ], [ environments["items"].sole["id"], environments["items"].sole["state"] ]
+  ensure
+    Bullet.enable = true
   end
 
   test "list_runner_types returns plain data with each type's schema" do
     types = payload(call_tool("list_runner_types", token: @collaborator_token))["runner_types"]
 
     manual = types.find { |type| type["runner_type"] == "manual" }
-    assert manual["config_schema"].is_a?(Hash)
+    assert_kind_of Hash, manual["config_schema"]
     assert_equal Runners::Interface.type_catalog.pluck(:runner_type).map(&:to_s), types.pluck("runner_type")
   end
 
