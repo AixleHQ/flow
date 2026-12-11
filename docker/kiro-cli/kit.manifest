@@ -1,0 +1,3 @@
+# What the kit of a host-mode session takes from this image: base/host/kit-build.sh.
+copy /home/kiro/.local/bin
+path /home/kiro/.local/bin

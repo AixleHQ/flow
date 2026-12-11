@@ -1,0 +1,5 @@
+# What the kit of a host-mode session takes from this image: base/host/kit-build.sh.
+copy /usr/local/lib/node_modules/@xai-official/grok
+copy /usr/local/bin/grok
+copy /home/grok/.grok/bin
+path /usr/local/bin

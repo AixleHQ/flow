@@ -25,12 +25,12 @@ class RunnerOperation < ApplicationRecord
   extend Enumerize
 
   # The environment ops of §6.4. The controller ops (`provision`, `teardown`,
-  # `observe`) come with the controller (§15 task 19). `host.stop` is the host-mode
-  # machine's counterpart of `container.stop` (runner-host-mode.md §5.2); `host.start`
-  # joins it with the support container (row 20e).
+  # `observe`) come with the controller (§15 task 19). `host.start` and `host.stop` are
+  # the host-mode machine's counterparts of `container.start` and `container.stop`
+  # (runner-host-mode.md §5.2).
   OPS = %w[
     exec write_file read_file batch status logs session.start session.stop
-    container.start container.stop host.stop env.scrub env.reset
+    container.start container.stop host.start host.stop env.scrub env.reset
   ].freeze
   ENVIRONMENT_OPS = %w[env.scrub env.reset].freeze
   SESSION_OPS = (OPS - ENVIRONMENT_OPS).freeze
