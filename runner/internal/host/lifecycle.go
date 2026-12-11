@@ -21,9 +21,10 @@ import (
 
 // Resume serves a running session's callback proxy and tunnel again after a restart
 // of the runner: the support container belongs to the daemon and kept running, the
-// listener and the tunnel's table were the runner's. A session whose listener cannot
-// be opened again has its support container stopped, so it fails instead of hanging,
-// as a `network: host` session of a container runner does.
+// listener and the tunnel's table were the runner's. A session whose labels are
+// missing or malformed, or whose listener cannot be opened again, has its support
+// container stopped, so it fails instead of hanging, as a `network: host` session of
+// a container runner does.
 func (b *Backend) Resume(ctx context.Context) error {
 	c, err := b.supportContainer(ctx)
 	if err != nil {
@@ -33,26 +34,51 @@ func (b *Backend) Resume(ctx context.Context) error {
 		return nil
 	}
 	labels := c.Config.Labels
-	session, err := strconv.ParseInt(labels[docker.LabelSession], 10, 64)
-	if err != nil || session <= 0 {
+	session, proxyPort, ports, problem := supportLabels(labels)
+	if problem != "" {
+		b.logger().Warn("a host session's support container has an unusable label; stopping it, so the session fails",
+			"environment", b.Key, "container", trimName(c.Name), "problem", problem)
+		if session > 0 {
+			b.closeProxy(session)
+			if b.Tunnel != nil {
+				b.Tunnel.Clear(session)
+			}
+		}
+		b.stopSupport(ctx, c)
 		return nil
 	}
 	if b.Proxy != nil {
-		if port, err := strconv.Atoi(labels[docker.LabelProxyPort]); err == nil {
-			if r := b.openListener(session, port); r != nil {
-				b.logger().Warn("serving a host session's proxy again failed; stopping its support container, so the session fails",
-					"environment", b.Key, "session", session, "error", r.Error.Message)
-				b.stopSupport(ctx, c)
-				return nil
-			}
+		if r := b.openListener(session, proxyPort); r != nil {
+			b.logger().Warn("serving a host session's proxy again failed; stopping its support container, so the session fails",
+				"environment", b.Key, "session", session, "error", r.Error.Message)
+			b.stopSupport(ctx, c)
+			return nil
 		}
 	}
 	if b.Tunnel != nil {
-		if ports := parsePorts(labels[docker.LabelTunnelPorts]); len(ports) == len(docker.TunnelSurfaces) {
-			b.Tunnel.Set(tunnel.Grant{SessionID: session, Ports: ports, Dialer: b.dialer()})
-		}
+		b.Tunnel.Set(tunnel.Grant{SessionID: session, Ports: ports, Dialer: b.dialer()})
 	}
 	return nil
+}
+
+// supportLabels reads what a restart needs of a support container: the session, the
+// callback proxy's port and the five tunnel ports. `problem` names the first label
+// that is missing or malformed, and is empty when all three are good. Every label is
+// read before anything is served, so a bad one leaves no listener or grant behind.
+func supportLabels(labels map[string]string) (session int64, proxyPort int, ports []int, problem string) {
+	session, err := strconv.ParseInt(labels[docker.LabelSession], 10, 64)
+	if err != nil || session <= 0 {
+		return 0, 0, nil, fmt.Sprintf("the %s label %q is not a session id", docker.LabelSession, labels[docker.LabelSession])
+	}
+	proxyPort, err = strconv.Atoi(labels[docker.LabelProxyPort])
+	if err != nil || proxyPort < docker.MinProxyPort || proxyPort > docker.MaxProxyPort {
+		return session, 0, nil, fmt.Sprintf("the %s label %q is not a port from %d to %d", docker.LabelProxyPort, labels[docker.LabelProxyPort], docker.MinProxyPort, docker.MaxProxyPort)
+	}
+	ports = parsePorts(labels[docker.LabelTunnelPorts])
+	if len(ports) != len(docker.TunnelSurfaces) {
+		return session, 0, nil, fmt.Sprintf("the %s label %q is not %d ports from %d to %d", docker.LabelTunnelPorts, labels[docker.LabelTunnelPorts], len(docker.TunnelSurfaces), docker.MinProxyPort, docker.MaxProxyPort)
+	}
+	return session, proxyPort, ports, ""
 }
 
 func parsePorts(list string) []int {

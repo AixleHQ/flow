@@ -27,7 +27,10 @@ setInterval(() => {}, 1000);
 
 const STUBS = {
   ttyd: STUB_SERVER("const host = flag('-i', '::'); const port = flag('-p');"),
-  mitmdump: STUB_SERVER("const host = flag('--listen-host'); const port = flag('--listen-port');"),
+  // STUB_MITM_EXIT_MS ends mitmdump alone, as a crash would.
+  mitmdump: STUB_SERVER("const host = flag('--listen-host'); const port = flag('--listen-port');")
+    .replace('setInterval(() => {}, 1000);',
+      'setInterval(() => {}, 1000);\nif (process.env.STUB_MITM_EXIT_MS) setTimeout(() => process.exit(1), Number(process.env.STUB_MITM_EXIT_MS));'),
   'openvscode-server': STUB_SERVER("const host = flag('--host'); const port = flag('--port');"),
   // The watcher is `node index.js`; the stub node listens as index.js does.
   node: STUB_SERVER("const host = process.env.WATCHER_HOST || '0.0.0.0'; const port = process.env.WATCHER_PORT;"),
@@ -163,6 +166,46 @@ test('host-support.sh in a host-mode session writes the pane log through the mac
   assert.equal(hostPaneLogMode, 0o666);
   assert.match(hostShellConf, /AIXLE_ENV_FILE=\/var\/lib\/aixle-runner\/host\/key\/env/);
   assert.doesNotMatch(out, /HTTP\/2 logger enabled/);
+});
+
+// host-support.sh as the support container's command, with mitmdump ending after
+// `mitmExitMs`. Resolves with how long the script ran, or null when it was still
+// running at `limitMs`.
+async function runSupportCommand(mitmExitMs, limitMs) {
+  const dir = sandbox();
+  fs.mkdirSync(`${dir}/workspace`);
+  const [tty, view, watcher, vscode, mitm] = await freePorts(5);
+  const env = {
+    PATH: `${dir}/bin:${process.env.PATH}`,
+    HOME: `${dir}/home`,
+    WORKSPACE: `${dir}/workspace`,
+    STUB_LOG: `${dir}/stub.log`,
+    STUB_MITM_EXIT_MS: String(mitmExitMs),
+    TTYD_PORT: String(tty), VIEW_PORT: String(view), WATCHER_PORT: String(watcher),
+    VSCODE_PORT: String(vscode), MITM_PROXY_PORT: String(mitm),
+    ROUTE_TOKEN: 'route', VSCODE_TOKEN: 'token',
+    AIXLE_BIND_HOST: '127.0.0.1',
+    AIXLE_HOST_SUPPORT: 'true',
+    AIXLE_HOST_ROOT: `${dir}/host`,
+    AIXLE_PANE_SHELL: `${dir}/opt/aixle/host-bin/host-shell`,
+    AIXLE_ENV_FILE: '/var/lib/aixle-runner/host/key/env',
+    MITMPROXY_DIR: `${dir}/mitm`,
+  };
+  const started = Date.now();
+  const child = spawn('bash', [`${dir}/opt/aixle/host-support.sh`], { env, stdio: 'ignore', detached: true });
+  const ran = await new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), limitMs);
+    child.on('exit', () => { clearTimeout(timer); resolve(Date.now() - started); });
+  });
+  try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already gone */ }
+  fs.rmSync(dir, { recursive: true, force: true });
+  return ran;
+}
+
+test('the support container ends when mitmdump dies, and not before', { skip: !hasProc }, async () => {
+  const ranMs = await runSupportCommand(4000, 30000);
+  assert.notEqual(ranMs, null, 'the script outlived a dead mitmdump');
+  assert.ok(ranMs >= 3000, `the script ended after ${ranMs} ms, before mitmdump died`);
 });
 
 test('mitm-env.sh prints one variable list for the proxy, with and without a combined bundle', () => {

@@ -550,6 +550,9 @@ func TestHostStartRefusals(t *testing.T) {
 		{"no image", func(_ *startFixture, p map[string]any) { p["image"] = "" }, docker.ClassInvalidPayload},
 		{"a relative home", func(_ *startFixture, p map[string]any) { p["home"] = "home/claude" }, docker.ClassInvalidPayload},
 		{"no tunnel", func(_ *startFixture, p map[string]any) { delete(p, "tunnel") }, docker.ClassInvalidPayload},
+		{"a null env", func(_ *startFixture, p map[string]any) { p["env"] = nil }, docker.ClassInvalidPayload},
+		{"a null cli_version", func(_ *startFixture, p map[string]any) { p["cli_version"] = nil }, docker.ClassInvalidPayload},
+		{"a null agent_sudo", func(_ *startFixture, p map[string]any) { p["agent_sudo"] = nil }, docker.ClassInvalidPayload},
 		{"a bad variable", func(_ *startFixture, p map[string]any) { p["env"] = map[string]string{"A=B": "x"} }, docker.ClassInvalidPayload},
 		{"the mitm port twice", func(_ *startFixture, p map[string]any) { p["mitm_port"] = p["proxy_port"] }, docker.ClassInvalidPayload},
 		{"a low port", func(_ *startFixture, p map[string]any) { p["mitm_port"] = 80 }, docker.ClassInvalidPayload},
@@ -734,6 +737,42 @@ func TestResumeServesARunningSessionAgain(t *testing.T) {
 	}
 	if want := "7@" + strconv.Itoa(p["proxy_port"].(int)); !slices.Equal(proxy.opened, []string{want}) {
 		t.Errorf("listeners %q, want %s", proxy.opened, want)
+	}
+}
+
+func TestResumeStopsASessionWithAnUnusableLabel(t *testing.T) {
+	cases := []struct{ name, label, value string }{
+		{"a malformed proxy label", docker.LabelProxyPort, "not-a-port"},
+		{"a missing proxy label", docker.LabelProxyPort, ""},
+		{"a malformed tunnel label", docker.LabelTunnelPorts, "1,2,x"},
+		{"a tunnel label with too few ports", docker.LabelTunnelPorts, "40001,40002"},
+		{"a malformed session label", docker.LabelSession, "seven"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newStartFixture(t)
+			p := f.payload()
+			if r := f.start(p); r.Status != protocol.StatusOK {
+				t.Fatalf("host.start: %+v", r.Error)
+			}
+			tty := p["tunnel"].(map[string]any)["ports"].(map[string]int)["tty"]
+			f.daemon.setLabel("aixle-k-7-support", tc.label, tc.value)
+			restarted := &tunnel.Serving{}
+			proxy := &fakeProxy{}
+			f.backend.Tunnel, f.backend.Proxy = restarted, proxy
+			if err := f.backend.Resume(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(f.daemon.stopped, "aixle-k-7-support") {
+				t.Errorf("the support container was not stopped: %v", f.daemon.stopped)
+			}
+			if len(proxy.opened) != 0 {
+				t.Errorf("listeners %q were opened for an unusable session", proxy.opened)
+			}
+			if _, ok := restarted.Authorize(7, tty); ok {
+				t.Error("the tunnel serves an unusable session")
+			}
+		})
 	}
 }
 
