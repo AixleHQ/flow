@@ -33,7 +33,15 @@ export function InfoHint({ label, size = 11, className }: InfoHintProps) {
         tabIndex={0}
         role="img"
         aria-label={label}
-        style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--text-3)', cursor: 'help' }}
+        // position + z-index lift the icon above the Switch's overlaid <input>, which would otherwise take the pointer.
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          color: 'var(--text-3)',
+          cursor: 'help',
+          position: 'relative',
+          zIndex: 1,
+        }}
         onPointerDown={(event) => {
           pointerType.current = event.pointerType;
         }}
