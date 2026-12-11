@@ -68,7 +68,21 @@ class PersonalMCPProjectConfigTest < ActionDispatch::IntegrationTest
   end
 
   test "list_assets returns project assets" do
-    assert_not error?(call_tool("list_assets", { project_id: @project.id }))
+    asset = create(:asset, scope: @project, name: "brief.md")
+
+    row = payload(call_tool("list_assets", { project_id: @project.id }))["assets"].sole
+
+    assert_equal({ "id" => asset.id, "name" => "brief.md", "updated_at" => asset.updated_at.as_json }, row)
+  end
+
+  test "list_repositories returns the project's repositories" do
+    repository = create(:repository, scope: @project, full_name: "org/app", purpose: "The product code")
+
+    rows = payload(call_tool("list_repositories", { project_id: @project.id }))["repositories"]
+
+    assert_equal [ { "id" => repository.id, "full_name" => "org/app", "display_name" => "org/app",
+                     "source_branch" => "main", "is_private" => false,
+                     "integration_id" => repository.integration_id, "purpose" => "The product code" } ], rows
   end
 
   test "update_project_settings changes the project" do
