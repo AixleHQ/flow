@@ -1354,6 +1354,9 @@ once the agent's pane has its command. A host-mode machine answers `container.st
 | `tunnel` | object | yes | `{"ports": {"tty", "view", "fs", "upload", "ide"}}` as `container.start`'s (§6.2). The seven ports are distinct, from 1024 to 65535 |
 | `agent_sudo` | boolean | no | On: `/etc/sudoers.d/90-aixle-agent` (`aixle-agent ALL=(ALL) NOPASSWD: ALL`, mode `0440`, checked with `visudo -cf` before it is renamed into place). Off: the file is removed |
 
+A field marked "no" may be absent, and an absent field keeps its default. An explicit JSON `null` in
+`env`, `cli_version` or `agent_sudo` is `invalid_payload`, and nothing is run.
+
 The steps:
 
 1. Nothing is made when the environment has a support container (`container_exists`, or

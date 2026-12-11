@@ -195,9 +195,11 @@ aixle_stop_services() {
 }
 
 # Run as the support container's command (not sourced): wait for the services and
-# stop them on SIGTERM, as the entrypoint does.
+# stop them on SIGTERM, as the entrypoint does. A dead mitmdump ($MITM_PID, empty when
+# MITM_DISABLED) ends the container too, so `status` reports it instead of the agent
+# failing on a dead proxy port.
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     trap 'echo -e "${YELLOW}Shutting down...${NC}"; aixle_stop_services; exit 0' SIGTERM SIGINT
-    wait -n $WATCHER_PID $TTYD_PID $VSCODE_PID 2>/dev/null || true
+    wait -n $WATCHER_PID $TTYD_PID $VSCODE_PID $MITM_PID 2>/dev/null || true
     aixle_stop_services
 fi
