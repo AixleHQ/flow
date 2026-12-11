@@ -39,6 +39,9 @@ RUN npm install --production && npm cache clean --force
 COPY base/watcher/index.js ./
 COPY base/auth-check/index.js /opt/auth-check/index.js
 COPY base/logger/ /opt/mitm/
+COPY base/host/ /opt/aixle/
+COPY antigravity-cli/kit.manifest /opt/aixle/kit.manifest
+RUN chmod +x /opt/aixle/host-support.sh /opt/aixle/kit-build.sh /opt/aixle/host-bin/*
 COPY base/entrypoint.sh /app/
 RUN chmod +x /app/entrypoint.sh /opt/mitm/*.sh && \
     chown -R antigravity:antigravity /workspace /home/antigravity

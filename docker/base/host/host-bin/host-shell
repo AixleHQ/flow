@@ -1,0 +1,33 @@
+#!/bin/bash
+# The shell of the panes and of the IDE's terminal in a host-mode session
+# (docs/design/agent-runtimes/runner-host-mode.md §3.5, D-20b-2).
+#
+# It runs in the support container as root: it enters the machine's namespaces,
+# then becomes the agent's user with the session's environment and nothing of the
+# container's, and starts a login shell in /workspace. Arguments go to that bash.
+#
+# The session's environment file is root's (0600): it is read here, before the
+# drop, from where the support container sees it under the machine's root.
+set -eu
+
+# The IDE's terminal reaches this script through sudo, which drops the
+# environment: the support container's script leaves these two in a file.
+CONF=/etc/aixle-host-shell.conf
+if [ -r "$CONF" ]; then
+    # shellcheck source=/dev/null
+    . "$CONF"
+fi
+
+: "${AIXLE_HOST_ROOT:?not set}" "${AIXLE_ENV_FILE:?not set}"
+
+vars=()
+while IFS= read -r -d '' entry; do
+    case "$entry" in
+        [A-Za-z_]*=*) vars+=("$entry") ;;
+    esac
+done < "$AIXLE_HOST_ROOT$AIXLE_ENV_FILE"
+
+exec nsenter --target 1 --mount --uts --ipc --net --pid -- \
+    env -i -C /workspace "${vars[@]}" \
+    setpriv --reuid aixle-agent --regid aixle-agent --init-groups \
+    bash -l "$@"

@@ -98,6 +98,9 @@ COPY base/watcher/index.js ./
 
 COPY base/auth-check/index.js /opt/auth-check/index.js
 COPY base/logger/ /opt/mitm/
+COPY base/host/ /opt/aixle/
+COPY claude-code/kit.manifest /opt/aixle/kit.manifest
+RUN chmod +x /opt/aixle/host-support.sh /opt/aixle/kit-build.sh /opt/aixle/host-bin/*
 RUN chmod +x /opt/mitm/*.sh
 
 COPY base/entrypoint.sh /app/

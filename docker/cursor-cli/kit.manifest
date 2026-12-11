@@ -1,0 +1,4 @@
+# What the kit of a host-mode session takes from this image: base/host/kit-build.sh.
+copy /home/cursor/.local/share/cursor-agent
+copy /home/cursor/.local/bin
+path /home/cursor/.local/bin

@@ -27,6 +27,10 @@ func TestTheHostFixturesMatchTheHandlers(t *testing.T) {
 		docker.ClassInvalidPayload: true, docker.ClassDockerError: true, docker.ClassNoSessionContainer: true,
 		docker.ClassSessionMismatch: true, docker.ClassSessionRequired: true,
 		docker.ClassScrubFailed: true, docker.ClassResetFailed: true, host.ClassForbiddenOwner: true,
+		docker.ClassContainerExists: true, docker.ClassImagePull: true, docker.ClassContainerStartFailed: true,
+		docker.ClassPortsInUse: true, docker.ClassProxyPortInUse: true, docker.ClassProxyStartFailed: true,
+		host.ClassHostNotReady: true, host.ClassHomeTaken: true, host.ClassAgentSudoUnavailable: true,
+		host.ClassKitFailed: true, host.ClassSupportContainerUnusable: true, host.ClassMitmNotReady: true,
 	}
 	f := newFixture(t)
 	handlers := f.backend.Handlers()
