@@ -36,14 +36,16 @@ import {
 } from './runnerConfig';
 import {
   CODER_POLICY_NOTES,
+  CODER_COST_NOTE,
   CODER_INTEGRATION_NOTES,
   DEFAULT_REUSE_POLICY,
   REUSE_POLICIES,
   REUSE_POLICY_COPY,
   RUNNER_TYPE_COPY,
   runnerTypeTitle,
-  SCRUB_NOTES,
+  SCRUB_FORM_NOTES,
 } from './runnerCopy';
+import { FieldLabel } from './FieldLabel';
 import { SchemaFields } from './SchemaFields';
 
 type Step = 'type' | 'config' | 'limits';
@@ -104,6 +106,8 @@ const draftFor = (runner?: Runner | null): Draft => ({
 });
 
 const USES_INTEGRATION = 'coder';
+/** The integration notes without the cost one, which stays on the form (CODER_COST_NOTE). */
+const CODER_INTEGRATION_HINT = CODER_INTEGRATION_NOTES.filter((note) => note !== CODER_COST_NOTE).join(' ');
 /**
  * The choice of integration is permanent after create, so two integrations never read alike: the
  * name is followed by the machine prefix of the workspaces it makes, or "no prefix" for an older
@@ -269,7 +273,6 @@ export function RunnerFormModal({
         {step === 'type' && (
           <Radio.Group
             label="Runner type"
-            description="Where sessions on this runner run."
             value={draft.runnerType}
             error={fieldError('runner_type')}
             onChange={(value) =>
@@ -322,15 +325,15 @@ export function RunnerFormModal({
               <Stack gap="xs">
                 {editing ? (
                   <TextInput
-                    label="Coder integration"
+                    label={<FieldLabel hint={CODER_INTEGRATION_HINT}>Coder integration</FieldLabel>}
                     description="Chosen when the runner was created. To use another integration, create a new runner."
                     value={runner?.integration?.name ?? ''}
                     readOnly
                   />
                 ) : (
                   <Select
-                    label="Coder integration"
-                    description="The Coder connection this runner takes its workspaces from. It cannot be changed afterwards."
+                    label={<FieldLabel hint={CODER_INTEGRATION_HINT}>Coder integration</FieldLabel>}
+                    description="It cannot be changed afterwards."
                     placeholder="Choose an integration"
                     required
                     data={integrations.map((candidate) => ({
@@ -342,13 +345,9 @@ export function RunnerFormModal({
                     onChange={(value) => update({ integrationId: value ? Number(value) : null })}
                   />
                 )}
-                <Stack gap={2}>
-                  {CODER_INTEGRATION_NOTES.map((note) => (
-                    <Text key={note} fz="xs" c="dimmed">
-                      {note}
-                    </Text>
-                  ))}
-                </Stack>
+                <Text fz="xs" c="dimmed">
+                  {CODER_COST_NOTE}
+                </Text>
               </Stack>
             )}
             <SchemaFields
@@ -358,7 +357,9 @@ export function RunnerFormModal({
               errors={errors.fields}
             />
             <Radio.Group
-              label="Reuse policy"
+              label={
+                <FieldLabel hint={usesIntegration ? CODER_POLICY_NOTES.join(' ') : undefined}>Reuse policy</FieldLabel>
+              }
               value={draft.reusePolicy ?? defaultReuse ?? null}
               error={fieldError('reuse_policy')}
               onChange={(value) => update({ reusePolicy: value as Runner['reusePolicy'] })}
@@ -368,25 +369,19 @@ export function RunnerFormModal({
                   <Radio
                     key={policy}
                     value={policy}
-                    label={policy === defaultReuse ? `${humanize(policy)} (default)` : humanize(policy)}
-                    description={reuseCopy?.[policy]}
+                    label={
+                      <FieldLabel hint={reuseCopy?.[policy]}>
+                        {policy === defaultReuse ? `${humanize(policy)} (default)` : humanize(policy)}
+                      </FieldLabel>
+                    }
                   />
                 ))}
               </Stack>
             </Radio.Group>
-            {usesIntegration && (
-              <Stack gap={2}>
-                {CODER_POLICY_NOTES.map((note) => (
-                  <Text key={note} fz="xs" c="dimmed">
-                    {note}
-                  </Text>
-                ))}
-              </Stack>
-            )}
             {draft.runnerType === 'manual' && (
               <Alert variant="light" color="blue" title="What a scrub keeps">
                 <Stack gap={4}>
-                  {SCRUB_NOTES.map((note) => (
+                  {SCRUB_FORM_NOTES.map((note) => (
                     <Text key={note} fz="sm">
                       {note}
                     </Text>
@@ -407,8 +402,7 @@ export function RunnerFormModal({
               onChange={(event) => update({ name: event.currentTarget.value })}
             />
             <NumberInput
-              label="Max concurrency"
-              description="How many sessions may run on this runner at once."
+              label={<FieldLabel hint="How many sessions may run on this runner at once.">Max concurrency</FieldLabel>}
               required
               min={1}
               allowDecimal={false}
@@ -418,8 +412,11 @@ export function RunnerFormModal({
             />
             {provisionable ? (
               <NumberInput
-                label="Max environments"
-                description="How many environments this runner may provision. Empty means the same as max concurrency."
+                label={
+                  <FieldLabel hint="How many environments this runner may provision. Empty means the same as max concurrency.">
+                    Max environments
+                  </FieldLabel>
+                }
                 min={1}
                 allowDecimal={false}
                 value={draft.maxEnvironments}

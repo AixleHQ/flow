@@ -64,10 +64,29 @@ describe('RunnerFormModal', () => {
     expect(within(dialog).getByRole('radio', { name: /Reset \(default\)/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /^Reuse/ })).not.toBeChecked();
     expect(within(dialog).queryByRole('radio', { name: /^Fresh/ })).not.toBeInTheDocument();
+    // The explanation of each policy is behind its info hint, not under the option.
     expect(
-      within(dialog).getByText(/A reset after every session\. The workspace and cache volumes are wiped/),
+      within(dialog).getByRole('img', {
+        name: /A reset after every session\. The workspace and cache volumes are wiped/,
+      }),
     ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/A reset after every session/)).not.toBeInTheDocument();
     expect(within(dialog).getByText(/the next session on a machine may belong to another project/)).toBeInTheDocument();
+  });
+
+  it('keeps a field’s explanation behind its info hint and the disabled reason in view', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const dialog = await pickManual(user);
+
+    const hint = within(dialog).getByRole('img', { name: /host gives the agent the machine’s network/ });
+    expect(within(dialog).queryByText(/host gives the agent the machine’s network/)).not.toBeInTheDocument();
+    await user.hover(hint);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('host gives the agent the machine’s network');
+
+    expect(within(dialog).getByText('Turn on Allow privileged mounts first.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/The agent can write to these paths on the machine/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Default: bridge.')).toBeInTheDocument();
   });
 
   it('sends only the keys the user set, with their §2.7 names', async () => {
@@ -75,7 +94,7 @@ describe('RunnerFormModal', () => {
     renderForm();
     const dialog = await pickManual(user);
 
-    const network = within(dialog).getByRole('radiogroup', { name: 'Network' });
+    const network = within(dialog).getByRole('radiogroup', { name: /^Network/ });
     await user.click(within(network).getByRole('radio', { name: 'host' }));
     await user.click(within(dialog).getByRole('switch', { name: /^Auto-update/ }));
     expect(within(dialog).getByRole('button', { name: 'Use the default for Network' })).toBeInTheDocument();
@@ -241,7 +260,7 @@ describe('RunnerFormModal', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Edit cluster' });
     expect(within(dialog).getByRole('radio', { name: /^Fresh/ })).toBeChecked();
-    expect(within(dialog).getByText('A new pod for every session.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('img', { name: 'A new pod for every session.' })).toBeInTheDocument();
   });
 });
 
@@ -289,10 +308,13 @@ describe('RunnerFormModal for a coder runner', () => {
     expect(
       within(dialog).getByText(/counts against the integration’s quota and cost until it is revoked/),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText(/Reset is not a wipe of the virtual machine/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/pool and quota are shared with whatever else uses it/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/takes free workspaces of the pool and deletes them/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Workspaces come from the integration’s default template/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('img', { name: /Reset is not a wipe of the virtual machine/ })).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('img', { name: /pool and quota are shared with whatever else uses it/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('img', { name: /Workspaces come from the integration’s default template/ }),
+    ).toBeInTheDocument();
     expect(within(dialog).queryByText('What a scrub keeps')).not.toBeInTheDocument();
   });
 
