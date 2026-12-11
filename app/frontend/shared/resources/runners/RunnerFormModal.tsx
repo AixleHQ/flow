@@ -20,6 +20,7 @@ import type { IntegrationPicker, Runner } from '@/types/generated';
 
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 
+import { FieldLabel } from './FieldLabel';
 import {
   ACKNOWLEDGED_MOUNTS_PATH,
   acknowledgedMounts,
@@ -45,7 +46,6 @@ import {
   runnerTypeTitle,
   SCRUB_FORM_NOTES,
 } from './runnerCopy';
-import { FieldLabel } from './FieldLabel';
 import { SchemaFields } from './SchemaFields';
 
 type Step = 'type' | 'config' | 'limits';

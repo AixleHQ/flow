@@ -53,7 +53,7 @@ describe('RunnerFormModal', () => {
     expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
     await pickManual(user);
 
-    const fieldset = within(dialog).getByRole('group', { name: 'Give the agent your toolchain' });
+    const fieldset = within(dialog).getByRole('group', { name: /^Give the agent your toolchain/ });
     expect(within(fieldset).getByText('Extra mounts')).toBeInTheDocument();
     expect(within(fieldset).getByRole('switch', { name: /^Home directory mount/ })).not.toBeChecked();
     expect(within(fieldset).getByRole('switch', { name: /^Keep a workspace volume/ })).toBeChecked();
@@ -301,7 +301,7 @@ describe('RunnerFormModal for a coder runner', () => {
     const dialog = await pickCoder(user);
 
     expect(within(dialog).getByRole('combobox', { name: /^Coder integration/ })).toBeInTheDocument();
-    expect(within(dialog).getByRole('group', { name: 'Give the agent your toolchain' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: /^Give the agent your toolchain/ })).toBeInTheDocument();
     expect(within(dialog).getByRole('radio', { name: /Reset \(default\)/ })).toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /^Reuse/ })).not.toBeChecked();
     expect(within(dialog).getByRole('radio', { name: /^Fresh/ })).not.toBeChecked();

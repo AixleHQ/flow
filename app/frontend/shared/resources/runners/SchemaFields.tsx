@@ -19,6 +19,7 @@ import {
 import { IconAlertTriangle, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 
+import { FieldLabel } from './FieldLabel';
 import {
   ACKNOWLEDGED_MOUNTS_PATH,
   DOCKER_SOCKET_PATH,
@@ -34,7 +35,6 @@ import {
   type JsonSchema,
   type RunnerConfig,
 } from './runnerConfig';
-import { FieldLabel } from './FieldLabel';
 import { FIELD_COPY, FIELD_ORDER, fieldLabel } from './runnerCopy';
 
 /*
