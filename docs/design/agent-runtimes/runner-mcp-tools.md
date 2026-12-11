@@ -101,8 +101,8 @@ Existing Alba resources, with `params: { snake_keys: true }` as the other tools 
 
 The tools carry no list of keys. `config` is an object validated by `Runner` against `ConfigSchema` (`config_matches_schema`), and the keys offered are the data `list_runner_types` reads (`ConfigSchema.for_type` through the adapter). Row 20f declares `execution_mode` and `host.agent_sudo` in `ConfigSchema` and drops `later: true`; from then both appear in `list_runner_types` and are validated on `create_runner` and `update_runner` with no change in the tools. Row 20f's immutability refusal (`execution_mode_locked`) lives in the save path (`Management.update` in its design), so the tools must reach the same entry as the controllers: both go through `Runners::Interface.save_runner`. Whoever builds 20f puts the rule there and adds a test that goes through `update_runner` (§6).
 
-Two consequences to record for row 20f:
-- `external_runners_host` is specified to "hide only the UI". With MCP, a user could set `execution_mode: host` with the flag off. If that is not wanted, 20f must make `save`/`type_catalog` read the flag. This design makes that possible without a tool change: `type_catalog` and `save` are the shared points. It is a question for 20f (§9), not decided here.
+Two consequences for row 20f:
+- **`external_runners_host` is decided (Alex, 2026-12-11).** The flag hides only the UI. Over MCP, a user who may manage a runner can set `execution_mode: host` with the flag off. Row 20f adds no server-side refusal for the flag, and `type_catalog` and `save` do not read it.
 - The tool descriptions name no key. `create_runner` and `update_runner` say "see `list_runner_types` for the keys and their schema".
 
 ### 2.8 Destructive and sensitive actions
@@ -179,7 +179,7 @@ QA on staging, through the staging personal MCP server, as a user of ATC: Agent 
 - **Token reach.** A token issued without a sign-in method a company accepts gets `UnauthorizedError` from `find_project!` / `resolve_company!`, as every tool.
 - **N+1.** `list_runners` loads `created_by`, `environments`, `integration` as the pages do (#1088 removed per-row queries in list tools; keep it).
 - **`facts` content.** It is on the runner page for every project member already. If its content is judged too broad for an MCP client, drop it from `RunnerMachineDetailResource`; nothing else depends on it.
-- **Tool count.** Twelve tools add schema weight to each client's context. The picker lets a user switch the group off; the descriptions are short.
+- **Tool count.** Thirteen tools add schema weight to each client's context. The picker lets a user switch the group off; the descriptions are short.
 
 ## 8. Decisions and assumptions
 
@@ -188,16 +188,17 @@ QA on staging, through the staging personal MCP server, as a user of ATC: Agent 
 | Design first, implementation in the same task afterwards; `needs-second-review` added when implementation starts | Alex, 2026-12-11 |
 | QA on staging as a user of ATC / QA Test Project; the two required cases | Alex, 2026-12-11 |
 | Same policies and feature gate as the UI; project call writes only the project's own runners | task text; `RunnersPolicy` classes and both controllers |
-| No token or install command over MCP; `add_runner_machine` returns the runner's page | task leaves it to the design; `INSTRUCTIONS` rule on secrets; `GetIntegrationSetupUrl` precedent. **Reviewer: check** |
+| No token or install command over MCP; `add_runner_machine` returns the runner's page | task leaves it to the design; `INSTRUCTIONS` rule on secrets; `GetIntegrationSetupUrl` precedent. |
 | Exactly one of `project_id` / `company_id` on every runner tool | assumption: avoids creating a company runner by accident |
-| `check_runner` exists although the UI has no button, authorized as `update?` | task text lists it; assumption on the policy. **Reviewer: check** |
+| `check_runner` exists although the UI has no button, authorized as `update?` | task text lists it; assumption on the policy. |
 | Runner tools excluded from the Aixle Builder | assumption; builder excludes other trust-boundary and secret tools (`EXCLUDED`) |
 | `update_runner` refuses `runner_type` / `integration_id` explicitly | task: "fields that never change"; `Management.form_attributes` |
+| `external_runners_host` hides only the UI; over MCP host mode is not gated by it, and row 20f adds no server-side refusal | Alex, 2026-12-11 |
+| Registration token, `check_runner`, scope rule and Builder exclusion accepted as designed | Alex, 2026-12-11 |
 | Later config keys reach the tools through `ConfigSchema` data and the shared save path | task; `ConfigSchema` `later:`; `runner-host-mode.md` §3.1 |
 
 ## 9. Deferred
 
 - **Returning the registration token over MCP**, behind an explicit argument, if users ask. It needs a decision on the transcript exposure; the setup URL covers the need now.
 - **Runner tools for the Aixle Builder** (read-only ones such as `list_runners` would help it choose a `runner_id`). Needs `project_id` required and a decision on what the builder may know.
-- **Row 20f and `external_runners_host`.** The host mode design says the flag hides only the UI. Over MCP this lets a user set `execution_mode: host` with the flag off. Whether the platform should refuse it is for 20f; the shared save path makes either answer possible without a change to the tools.
 - **Machine-level health history, a runner's sessions list, usage numbers.** The task does not ask for them.
