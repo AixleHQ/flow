@@ -207,9 +207,11 @@ class WorkspaceOnboardingFormTest < ActiveSupport::TestCase
     )
   end
 
-  def announced_text
-    enqueued_jobs.select { |job| job[:job] == Feedback::SlackPostJob }.sole.fetch(:args).first
+  def announced_texts
+    enqueued_jobs.select { |job| job[:job] == Feedback::SlackPostJob }.map { |job| job.fetch(:args).first }
   end
+
+  def announced_text = announced_texts.sole
 
   test "the feedback channel hears of the company, as a signup by its owner" do
     configure_feedback_channel
@@ -223,9 +225,23 @@ class WorkspaceOnboardingFormTest < ActiveSupport::TestCase
     assert_includes text, "dana@northwind.example"
   end
 
-  test "a Marketplace buyer's company is announced as one" do
+  test "a Marketplace buyer's company is announced as one, and as paying through AWS" do
     configure_feedback_channel
     built = stranger(email_domain: "northwind.example", marketplace_license: create(:marketplace_license, :active))
+
+    assert built.save(built.owner_for(nil)), built.errors.full_messages.to_sentence
+
+    tenant, paying = announced_texts
+    assert_includes tenant, "*Source:* AWS Marketplace signup"
+    assert_includes paying, "*💳 New paying customer: Acme Robotics*"
+    assert_includes paying, "*Payer:* AWS Marketplace\n"
+    assert_includes paying, "*Paid by:* Dana (dana@northwind.example)\n"
+  end
+
+  # It pays once AWS confirms the agreement (Billing::MarketplaceEvents).
+  test "a Marketplace workspace still waiting on AWS is not announced as paying yet" do
+    configure_feedback_channel
+    built = stranger(email_domain: "northwind.example", marketplace_license: create(:marketplace_license))
 
     assert built.save(built.owner_for(nil)), built.errors.full_messages.to_sentence
 

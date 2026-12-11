@@ -629,8 +629,15 @@ and as attachments on the board card.
 
 The Slack channel also hears of every new company: its name, id, domain, who
 created it and when, and how — a self-serve signup, an AWS Marketplace signup or
-the admin. A post that fails is retried and then logged; the company is created
-regardless.
+the admin. Where we host, it also hears when a company starts paying — a card
+through Stripe Checkout, or a subscription AWS Marketplace confirmed — with who
+paid, the billing email typed on Stripe's page and how long the company has been
+with us; and when a paying company's number of workers changes, from what to
+what, who changed it (an owner in Settings or an operator in the admin) and how
+many workers every paying company runs between them. A company on the trial or
+managed by Aixle pays nothing, so its worker changes are not posted. With the
+two Slack variables unset nothing is posted. A post that fails is retried and
+then logged; the change it reports stands regardless.
 
 | Variable                      | Required | Default | Purpose |
 | ----------------------------- | -------- | ------- | ------- |

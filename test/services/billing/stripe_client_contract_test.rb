@@ -81,11 +81,32 @@ class Billing::StripeClientContractTest < ActiveSupport::TestCase
                  body: { id: "cs_test", object: "checkout.session", url: "https://checkout.test" }.to_json)
 
     Billing::StripeClient.new.create_checkout_session(
-      company: create(:company), customer_id: "cus_1",
+      company: create(:company), user: create(:user), customer_id: "cus_1",
       success_url: "https://example.test/ok", cancel_url: "https://example.test/no"
     )
 
     assert_includes CGI.unescape(captured.to_s), "adaptive_pricing[enabled]=false"
+  end
+
+  # The webhook that confirms the card has nobody signed in; this is how it
+  # learns who paid.
+  test "a checkout carries the company and the person who opened it" do
+    Settings.stubs(:stripe).returns(Hashie::Mash.new(secret_key: "sk_test", price_id: "price_test"))
+    captured = nil
+    stub_request(:post, "https://api.stripe.com/v1/checkout/sessions")
+      .with { |request| captured = CGI.unescape(request.body.to_s) }
+      .to_return(status: 200, headers: { "Content-Type" => "application/json" },
+                 body: { id: "cs_test", object: "checkout.session", url: "https://checkout.test" }.to_json)
+    company = create(:company)
+    user = create(:user)
+
+    Billing::StripeClient.new.create_checkout_session(
+      company: company, user: user, customer_id: "cus_1",
+      success_url: "https://example.test/ok", cancel_url: "https://example.test/no"
+    )
+
+    assert_includes captured, "metadata[company_id]=#{company.id}"
+    assert_includes captured, "metadata[user_id]=#{user.id}"
   end
 
   # At once, with the minutes metered so far invoiced; the reason travels to

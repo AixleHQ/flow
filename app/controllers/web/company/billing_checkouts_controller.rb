@@ -15,6 +15,7 @@ class Web::Company::BillingCheckoutsController < Web::Company::ApplicationContro
 
     session = client.create_checkout_session(
       company: current_company,
+      user: current_user,
       customer_id: customer_id!,
       success_url: return_url("done"),
       cancel_url: return_url("cancelled")

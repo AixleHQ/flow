@@ -3,6 +3,8 @@
 require "test_helper"
 
 class Billing::MarketplaceEventsTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   OUR_PRODUCT_ID = "prod-ours"
   OUR_PRODUCT_CODE = "codeofours0000000000000"
 
@@ -487,6 +489,22 @@ class Billing::MarketplaceEventsTest < ActiveSupport::TestCase
 
     assert company.reload.billing_active?
     assert_nil company.billing_block_reason
+  end
+
+  test "a workspace the confirmation starts is posted to the feedback channel as paid by its owner" do
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    company = create(:company, billing_provider: Company::BILLING_PROVIDER_AWS_MARKETPLACE,
+                               billing_state: "blocked", billing_block_reason: "awaiting_subscription")
+    owner = create(:user, :owner, company: company, name: "Bea Buyer", email: "bea@buyer.example")
+    create(:marketplace_license, agreement_id: "agmt-1", company: company)
+    @events.record(envelope)
+
+    perform_enqueued_jobs { @events.apply_pending }
+
+    text = slack.posted_messages.sole[:text]
+    assert_includes text, "*Payer:* AWS Marketplace\n"
+    assert_includes text, "*Paid by:* #{owner.name} (#{owner.email})\n"
   end
 
   # Only that reason. A company stopped for an unpaid invoice or a spent

@@ -6,11 +6,14 @@ module Admin
     # the form again over a trial started below.
     def update
       company = requested_resource
+      workers_before = SessionConcurrencyLimit.for_company(company.id)
       company.assign_attributes(resource_params)
       new_trial = restarted_without_a_customer?(company)
       start_new_trial(company) if new_trial
 
       if company.save
+        Feedback::WorkersChangeAnnouncement.later(company, from: workers_before,
+                                                           to: SessionConcurrencyLimit.for_company(company.id), by: true_user)
         notice = update_notice(company, new_trial)
         redirect_with_invitations(company, notice, fallback: after_resource_updated_path(company),
                                                    alert: overcommitment_alert(company))

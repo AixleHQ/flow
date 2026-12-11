@@ -86,6 +86,15 @@ class Webhooks::StripeController < ActionController::API
       **applied
     )
     Rails.logger.info("[Webhooks::Stripe] company #{company.id} is paying")
+    Feedback::PayingCompanyAnnouncement.later(company, by: checkout_opener(session),
+                                                       billing_email: session.try(:customer_details).try(:email))
+  end
+
+  # Set when Checkout was opened (Billing::StripeClient#create_checkout_session);
+  # absent from a session opened before it was.
+  def checkout_opener(session)
+    user_id = session.respond_to?(:metadata) ? session.metadata&.[]("user_id") : nil
+    User.find_by(id: user_id) if user_id.present?
   end
 
   # A running subscription is adopted whichever one it is: a canceled one never

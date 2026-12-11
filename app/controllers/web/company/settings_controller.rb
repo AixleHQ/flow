@@ -26,6 +26,7 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
     if errors.any?
       redirect_back fallback_location: company_settings_path, inertia: { errors: errors }
     else
+      announce_workers_change
       # Back to the tab the edit came from: auto-join is saved from Access, the
       # rest from General, and landing on the other one reads as a lost change.
       redirect_back fallback_location: company_settings_path, notice: update_notice
@@ -99,11 +100,19 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
   def audit_workers_change(from, to)
     return if from == to
 
+    @workers_change = { from: from, to: to }
     Audit.create!(
       auditable: current_company, action: "workers_changed", audited_changes: { "max_sessions" => [ from, to ] },
       user: true_user, username: true_user.email, remote_address: request.remote_ip, request_uuid: request.uuid,
       comment: "#{true_user.email} changed workers from #{from || 'no limit'} to #{to || 'no limit'}"
     )
+  end
+
+  # After the commit: the transaction can still roll the change back.
+  def announce_workers_change
+    return unless @workers_change
+
+    Feedback::WorkersChangeAnnouncement.later(current_company, **@workers_change, by: true_user, as: current_user)
   end
 
   def props
