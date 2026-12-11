@@ -348,6 +348,11 @@
   color: var(--app-text-tertiary);
 }
 
+.detailsFooter {
+  padding-top: 10px;
+  border-top: 1px solid var(--app-border-default);
+}
+
 .techError {
   margin: 0;
   padding: 7px 9px;
@@ -364,9 +369,22 @@
 
 .addon {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.addonHead {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  align-self: stretch;
+  gap: 4px 8px;
+}
+
+.addonAction {
+  margin-left: auto;
 }
 
 .addonName {

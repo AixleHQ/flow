@@ -341,6 +341,66 @@ describe('Profile/Show', () => {
     expect(details.queryByText('Claude Design')).not.toBeInTheDocument();
   });
 
+  describe('reordering runtimes', () => {
+    const renderTwoRuntimes = () => {
+      const claude = buildCredential({ id: 100, agentType: 'claude_code' });
+      const cursor = buildCredential({ id: 200, agentType: 'cursor_cli' });
+      const profile = buildProfile({
+        configuredAgents: ['claude_code', 'cursor_cli'],
+        agentCredentials: [claude, cursor],
+        defaultAgentRuntime: 'claude_code',
+      });
+      renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
+    };
+
+    const moveCursorUp = async () => {
+      screen.getByRole('button', { name: 'Reorder Cursor CLI' }).focus();
+      await userEvent.keyboard(' ');
+      await userEvent.keyboard('{ArrowUp}');
+      await userEvent.keyboard(' ');
+    };
+
+    it('saves the whole order with one PATCH when a runtime is moved up', async () => {
+      renderTwoRuntimes();
+
+      await moveCursorUp();
+
+      await waitFor(() =>
+        expect(router.patch).toHaveBeenCalledWith(
+          '/profile',
+          { profile: { runtimeOrder: ['cursor_cli', 'claude_code'] } },
+          expect.objectContaining({ preserveScroll: true }),
+        ),
+      );
+    });
+
+    it('says the order is saved, then stops saying it', async () => {
+      vi.mocked(router.patch).mockImplementationOnce((_url, _data, options) => {
+        options?.onSuccess?.({} as never);
+        options?.onFinish?.({} as never);
+      });
+      renderTwoRuntimes();
+
+      await moveCursorUp();
+
+      expect(await screen.findByText('Order saved')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText('Order saved')).not.toBeInTheDocument(), { timeout: 3000 });
+    });
+
+    it('says the order could not be saved when the server refuses it', async () => {
+      vi.mocked(router.patch).mockImplementationOnce((_url, _data, options) => {
+        options?.onError?.({});
+        options?.onFinish?.({} as never);
+      });
+      renderTwoRuntimes();
+
+      await moveCursorUp();
+
+      expect(await screen.findByText('Failed to save the order')).toBeInTheDocument();
+      expect(screen.queryByText('Order saved')).not.toBeInTheDocument();
+    });
+  });
+
   it('opens the Design login from the runtime details', async () => {
     authSessionFetch();
     const credential = buildCredential({ agentType: 'claude_code', configKeys: ['claudeAiOauth'] });
