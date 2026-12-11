@@ -85,7 +85,12 @@ describe('RunnerFormModal', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('host gives the agent the machine’s network');
 
     expect(within(dialog).getByText('Turn on Allow privileged mounts first.')).toBeInTheDocument();
-    expect(within(dialog).getByText(/The agent can write to these paths on the machine/)).toBeInTheDocument();
+    // The long description of Writable host mounts is behind its hint; the checkboxes stay in view.
+    expect(within(dialog).queryByText(/The agent can write to these paths on the machine/)).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByRole('img', { name: /The agent can write to these paths on the machine/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('No writable host mounts.')).toBeInTheDocument();
     expect(within(dialog).getByText('Default: bridge.')).toBeInTheDocument();
   });
 
@@ -309,6 +314,13 @@ describe('RunnerFormModal for a coder runner', () => {
       within(dialog).getByText(/counts against the integration’s quota and cost until it is revoked/),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('img', { name: /Reset is not a wipe of the virtual machine/ })).toBeInTheDocument();
+    // What editing the policy deletes is in view; the hint does not repeat it.
+    expect(
+      within(dialog).getByText('Changing the policy deletes the runner’s idle workspaces: the next session builds a new one.'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('img', { name: /Changing the policy deletes the runner’s idle workspaces/ }),
+    ).not.toBeInTheDocument();
     expect(
       within(dialog).getByRole('img', { name: /pool and quota are shared with whatever else uses it/ }),
     ).toBeInTheDocument();

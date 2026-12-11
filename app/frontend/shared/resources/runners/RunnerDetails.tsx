@@ -33,7 +33,9 @@ import {
   REUSE_POLICY_COPY,
   runnerTypeTitle,
   SCRUB_NOTES,
+  SCRUB_PAGE_WARNINGS,
 } from './runnerCopy';
+import { FieldLabel } from './FieldLabel';
 import { RunnerEnvironments } from './RunnerEnvironments';
 import { RunnerFormModal } from './RunnerFormModal';
 import { RunnerMachines } from './RunnerMachines';
@@ -97,7 +99,14 @@ export function RunnerDetails({
   const option = runnerTypes.find((t) => t.runnerType === runner.runnerType);
   const keys = setKeys(runner.config, option?.configSchema ?? {});
   const wideners = accessWideners(runner.config);
-  const reuseCopy = REUSE_POLICY_COPY[runner.runnerType]?.[runner.reusePolicy];
+  const scrubExplanations = SCRUB_NOTES.filter((note) => !SCRUB_PAGE_WARNINGS.includes(note));
+  const reuseHint =
+    [
+      REUSE_POLICY_COPY[runner.runnerType]?.[runner.reusePolicy],
+      ...(runner.runnerType === 'manual' ? scrubExplanations : []),
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const idleCount = (environments ?? []).filter(
     (environment) => environment.state === 'idle' && !environment.busy,
   ).length;
@@ -225,18 +234,15 @@ export function RunnerDetails({
               (option?.capabilities.provisionable ? 'Same as max concurrency' : 'One per machine')}
           </Fact>
           <Fact label="Reuse policy">
-            {humanize(runner.reusePolicy)}
-            {runner.reusePolicy === DEFAULT_REUSE_POLICY[runner.runnerType] ? ' (default)' : ''}
-            {reuseCopy && (
-              <Text fz="xs" c="dimmed" mt={2}>
-                {reuseCopy}
-              </Text>
-            )}
+            <FieldLabel hint={reuseHint}>
+              {humanize(runner.reusePolicy)}
+              {runner.reusePolicy === DEFAULT_REUSE_POLICY[runner.runnerType] ? ' (default)' : ''}
+            </FieldLabel>
           </Fact>
         </SimpleGrid>
         {runner.runnerType === 'manual' && (
           <Stack gap={4} mt="md">
-            {SCRUB_NOTES.map((note) => (
+            {SCRUB_PAGE_WARNINGS.map((note) => (
               <Text key={note} fz="xs" c="dimmed">
                 {note}
               </Text>
