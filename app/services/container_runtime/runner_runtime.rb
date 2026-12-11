@@ -39,7 +39,7 @@ module ContainerRuntime
   # - start_container and wait_for_ready wait for nothing more than the
   #   container running (`status`), as DockerRuntime#start_container does.
   # - On a runner in `host` execution mode, create_container sends `host.start` in place of
-  #   `container.start` (Runners::HostMode.start_payload) and the stop is `host.stop`
+  #   `container.start` (Runners::Interface.host_start_payload) and the stop is `host.stop`
   #   (runner-host-mode.md §5.1); every other call is the same.
   # - cleanup_session sends `container.stop`, then releases the machine through
   #   the allocator, which its type's adapter carries out: a `manual` machine
@@ -198,10 +198,9 @@ module ContainerRuntime
         # diagnosis, and the cleanup frees what is held.
         raise CreateRefusedError, e.message
       end
-      host = session.runner&.host_mode?
-      payload = host ? host_payload(session, spec) : container_payload(session, spec)
-      outcome = call(session, host ? "host.start" : "container.start", payload, lifecycle: true)
-      return (host ? container_name(session) : started_container_name(session, outcome)) if outcome.ok?
+      op, payload, started_name = start_request(session, spec)
+      outcome = call(session, op, payload, lifecycle: true)
+      return started_name.call(outcome) if outcome.ok?
       raise RuntimeError, outcome.message if outcome.expired?
       if outcome.error_class == "image_pull_failed"
         raise CreateRefusedError, "Could not pull #{payload['image']}: #{outcome.message}"
@@ -608,12 +607,22 @@ module ContainerRuntime
       }
     end
 
+    # The start call of the session's mode, decided once: its op, its payload, and how
+    # the name of the started container is read from the runner's answer.
+    def start_request(session, spec)
+      if session.runner&.host_mode?
+        ["host.start", host_payload(session, spec), ->(_outcome) { container_name(session) }]
+      else
+        ["container.start", container_payload(session, spec), ->(outcome) { started_container_name(session, outcome) }]
+      end
+    end
+
     # A host runner's support container and CLI start with `host.start` and end with
     # `host.stop` (runner-host-mode.md §5.1); what is container-only in the spec
     # (`host_config`, the labels, the exposed ports) is ignored.
     def host_payload(session, spec)
       env = env_hash(spec[:env_vars]).merge(Runners::Interface.tunnel_env_vars(session))
-      Runners::HostMode.start_payload(session, image: runner_image(session.runner.config, session), env: env)
+      Runners::Interface.host_start_payload(session, image: runner_image(session.runner.config, session), env: env)
     end
 
     def stop_op(session)

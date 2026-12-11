@@ -36,8 +36,6 @@ class Runners::LayeringTest < ActiveSupport::TestCase
                                           "its deadline): data the runtime builds and the core passes on",
     "Runners::Infrastructure::Credentials::Refused" => "the error the gateway maps to a status, and the page maps to a message",
     "Runners::Infrastructure::Gateway::ResultUploads::Unreadable" => "the error the runtime maps to an op's `upload_errors`",
-    "Runners::HostMode" => "builds the host-mode payload and ports the container runtime sends in `host.start`: " \
-                           "a root module of the runners with no layer of its own",
     "Runners::Infrastructure::ConfigSchema" => "the pure checks of a runner's config, which `Runner`'s validations call " \
                                                "(a model validation has no entry point of its own to go through)"
   }.freeze
