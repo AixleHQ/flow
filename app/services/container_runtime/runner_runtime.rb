@@ -611,9 +611,9 @@ module ContainerRuntime
     # the name of the started container is read from the runner's answer.
     def start_request(session, spec)
       if session.runner&.host_mode?
-        ["host.start", host_payload(session, spec), ->(_outcome) { container_name(session) }]
+        [ "host.start", host_payload(session, spec), ->(_outcome) { container_name(session) } ]
       else
-        ["container.start", container_payload(session, spec), ->(outcome) { started_container_name(session, outcome) }]
+        [ "container.start", container_payload(session, spec), ->(outcome) { started_container_name(session, outcome) } ]
       end
     end
 
