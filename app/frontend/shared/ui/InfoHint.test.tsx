@@ -73,4 +73,13 @@ describe('InfoHint', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Switch tap hint');
     expect(screen.getByRole('switch')).not.toBeChecked();
   });
+
+  it('stacks the icon above the overlaid switch input', () => {
+    render(<Switch label={<InfoHint label="Stack hint" />} />);
+
+    const style = screen.getByRole('img', { name: 'Stack hint' }).style;
+
+    expect(style.position).toBe('relative');
+    expect(style.zIndex).toBe('1');
+  });
 });
