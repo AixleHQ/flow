@@ -316,7 +316,9 @@ describe('RunnerFormModal for a coder runner', () => {
     expect(within(dialog).getByRole('img', { name: /Reset is not a wipe of the virtual machine/ })).toBeInTheDocument();
     // What editing the policy deletes is in view; the hint does not repeat it.
     expect(
-      within(dialog).getByText('Changing the policy deletes the runner’s idle workspaces: the next session builds a new one.'),
+      within(dialog).getByText(
+        'Changing the policy deletes the runner’s idle workspaces: the next session builds a new one.',
+      ),
     ).toBeInTheDocument();
     expect(
       within(dialog).queryByRole('img', { name: /Changing the policy deletes the runner’s idle workspaces/ }),

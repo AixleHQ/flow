@@ -25,6 +25,7 @@ import { PageHeader } from 'shared/ui/PageHeader';
 import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { AddMachine } from './AddMachine';
+import { FieldLabel } from './FieldLabel';
 import { accessWideners, humanize, setKeys, type RunnerPaths, type RunnerTypeOption } from './runnerConfig';
 import {
   DEFAULT_REUSE_POLICY,
@@ -35,7 +36,6 @@ import {
   SCRUB_NOTES,
   SCRUB_PAGE_WARNINGS,
 } from './runnerCopy';
-import { FieldLabel } from './FieldLabel';
 import { RunnerEnvironments } from './RunnerEnvironments';
 import { RunnerFormModal } from './RunnerFormModal';
 import { RunnerMachines } from './RunnerMachines';
