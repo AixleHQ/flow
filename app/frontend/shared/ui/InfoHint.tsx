@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-
 import { Tooltip } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
+import { useEffect, useRef, useState } from 'react';
 
 interface InfoHintProps {
   label: string;
