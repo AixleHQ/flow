@@ -52,6 +52,10 @@ type startDaemon struct {
 	supportExits bool
 	noCA         bool
 	onStart      func(name string)
+	// cutCreate names a container whose create is made by the daemon and then
+	// answered with the op's cancellation, as a cut connection does.
+	cutCreate string
+	cancel    context.CancelFunc
 }
 
 func newStartDaemon(d *fakeDaemon, caDir, kitDir string) *startDaemon {
@@ -100,6 +104,10 @@ func (s *startDaemon) ContainerCreate(_ context.Context, o client.ContainerCreat
 	s.created[o.Name] = o
 	s.mu.Unlock()
 	s.add(fakeContainer{ID: o.Name, Name: o.Name, Labels: o.Config.Labels, State: container.State{Status: container.StateCreated}})
+	if s.cutCreate == o.Name {
+		s.cancel()
+		return client.ContainerCreateResult{}, context.Canceled
+	}
 	return client.ContainerCreateResult{ID: o.Name}, nil
 }
 
@@ -214,6 +222,16 @@ func (pipeDialer) Dial(context.Context, int) (net.Conn, error) {
 	a, b := net.Pipe()
 	b.Close()
 	return a, nil
+}
+
+// closedPortDialer answers every port but one: the one that is closed.
+type closedPortDialer struct{ closed int }
+
+func (d closedPortDialer) Dial(ctx context.Context, port int) (net.Conn, error) {
+	if port == d.closed {
+		return nil, syscall.ECONNREFUSED
+	}
+	return pipeDialer{}.Dial(ctx, port)
 }
 
 type startFixture struct {
@@ -615,6 +633,60 @@ func TestHostStartFailuresLeaveNothingRunning(t *testing.T) {
 			}
 			if _, ok := f.serving.Authorize(7, 0); ok {
 				t.Error("the tunnel serves the session")
+			}
+		})
+	}
+}
+
+func TestHostStartWaitsForTheMitmPort(t *testing.T) {
+	f := newStartFixture(t)
+	p := f.payload()
+	f.backend.Dialer = closedPortDialer{closed: p["mitm_port"].(int)}
+	f.backend.ReadyTimeout = 100 * time.Millisecond
+	r := f.start(p)
+	if r.Error == nil || r.Error.Class != host.ClassMitmNotReady {
+		t.Fatalf("got %+v, want %s", r, host.ClassMitmNotReady)
+	}
+	if !strings.Contains(r.Error.Message, strconv.Itoa(p["mitm_port"].(int))) {
+		t.Errorf("the message does not name the port: %q", r.Error.Message)
+	}
+	if held, _ := f.backend.HoldsSession(context.Background()); held {
+		t.Errorf("a support container is left: %q", f.daemon.callList())
+	}
+	if len(f.tmuxSent) != 0 {
+		t.Error("the CLI's command was sent")
+	}
+	if !slices.Contains(f.proxy.closed, 7) {
+		t.Error("the proxy listener was left open")
+	}
+	if _, ok := f.serving.Authorize(7, 0); ok {
+		t.Error("the tunnel serves the session")
+	}
+}
+
+func TestHostStartRemovesWhatACutCreateMade(t *testing.T) {
+	for _, name := range []string{"aixle-k-7-kit", "aixle-k-7-support"} {
+		t.Run(name, func(t *testing.T) {
+			f := newStartFixture(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			f.daemon.cutCreate, f.daemon.cancel = name, cancel
+			id := int64(7)
+			p := f.payload()
+			raw, _ := json.Marshal(p)
+			if r := f.backend.Handlers()["host.start"](ctx, &id, raw); r.Error == nil {
+				t.Fatalf("a cut create answered %+v", r)
+			}
+			if !slices.Contains(f.daemon.callList(), "remove "+name) {
+				t.Errorf("%s was not removed: %q", name, f.daemon.callList())
+			}
+			if held, _ := f.backend.HoldsSession(context.Background()); held {
+				t.Error("a container is left")
+			}
+			// The name is free: a second start is not refused.
+			f.daemon.cutCreate = ""
+			if r := f.start(p); r.Status != protocol.StatusOK {
+				t.Fatalf("the second start: %+v", r.Error)
 			}
 		})
 	}
