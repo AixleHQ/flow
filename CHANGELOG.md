@@ -17,6 +17,8 @@ governance, community health — carry none.
 - Runners: the runner of a host-mode machine runs the session ops (`exec`, files, `status`, `logs`) on the machine as the agent user, ends the session with `host.stop`, and scrubs or resets by uid and label: the agent's processes, its home, its compose stacks and its checkouts for a reset. A bare `docker run` container is not touched. Nothing selects host mode yet: the setting that turns it on comes in a later change.
 
 ### Fixed
+- **Pages**: a hundred wrong passwords no longer close a page to everyone for 15 minutes. Past that count the page refuses the addresses that got the password wrong; a visitor who has not can still unlock it.
+- **Reviews**: visitors with a page's password can leave 100 pieces of feedback on one review, down from 500. Members' feedback is not counted.
 - **Pages**: a small archive that unpacks past the 20 MiB limit of a page version is refused before it is read. Publishing one could exhaust the memory of the process that took it.
 - **Triggers & gates**: a GitLab webhook delivery over 2 MiB is answered 413. Tracker, Azure DevOps and Stripe deliveries over their 512 KiB limit are now refused before they are parsed, not after.
 - Request logs: `ip` is the client address resolved through the trusted proxies. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it.
