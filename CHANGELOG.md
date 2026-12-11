@@ -13,10 +13,14 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-11
+
 ### Added
+- Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
 - Runners: the runner of a host-mode machine runs the session ops (`exec`, files, `status`, `logs`) on the machine as the agent user, ends the session with `host.stop`, and scrubs or resets by uid and label: the agent's processes, its home, its compose stacks and its checkouts for a reset. A bare `docker run` container is not touched. Nothing selects host mode yet: the setting that turns it on comes in a later change.
 - **Company members**: a workspace has owners. An owner is an admin who also manages billing, the number of workers, how people sign in (sign-in methods, the workspace's own identity provider, directory sync, domain verification and joining by domain) and who else is an owner. Whoever creates a workspace is its first owner. Only an owner makes another member an owner, or an owner an admin again, and admins cannot change, suspend or remove an owner. A workspace always keeps one active owner: the last one cannot leave, be removed or deleted, and directory sync cannot switch them off.
 - **Admin**: a company's members page in `/admin` has **Make owner** and **Make admin**, and a company made in `/admin` invites its **Owner email** as its owner.
+- **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on the task's Runs tab. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
 
 ### Changed
 - **Profile**: `list_assets` on the personal MCP server no longer returns `kind`, which was always empty.
@@ -34,7 +38,6 @@ governance, community health — carry none.
 ## [1.28.0] - 2026-12-09
 
 ### Added
-- Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
 - **Partner agencies**: where we host, a partner agency can bring workspaces and work inside them. Its people open the agency console at `/agency/<slug>` from the agency's square at the top of the workspace rail, or from the user menu, and it keeps the app's sidebar, with its own **Needs attention** over its clients: a dashboard of its clients like the admin one, its clients with the proposals and requests it sent, its staff and its own templates. Each of its people connects their agency agent logins once, on their profile inside any client, and they serve every client. An agency admin proposes a new workspace, which the client's admin creates from the emailed link, or asks an existing workspace's admins to accept the agency; gives each person a list of clients or all of them, and one role in them (Viewer, Employee or Admin). Those people are in each client at once, with no invitation and no onboarding, and out of it when they leave the agency or the client is released. They run agents on logins connected once for the agency, and never reach a client's billing, workers, sign-in settings or its own people.
 - **Partner agencies**: a client's admins see the agency that works in their workspace on **Settings → Partner**: since when, its people here and their role, the triggers that still run as them and who of the client's people has no agent connected. They accept or decline an agency's request there. A workspace already paying us joins an agency once we approve it. The agency's people show in **Members** marked as the partner's, and only the agency or we can change them.
 - **Partner agencies**: an agency admin publishes a project, with the files its steps use, as a template only the agency's people see, installs it in many clients at once, and brings the clients on an older version up to the new one in place; what a client had before stays in its version history.
@@ -44,7 +47,6 @@ governance, community health — carry none.
 - **Sessions & Runs**: agent containers have PyYAML, so an agent's Python script that reads YAML (BMad's ticket tree script among them) runs with plain `python3`.
 - **Pages**: make and change pages through the personal MCP: `create_page` (a canvas from one HTML file, or from a folder uploaded with `create_page_upload`), `publish_page_version`, `update_page` and `get_page`. They return the page's password and its link with password, as its settings in Flow show them.
 - **Reviews**: a member can accept a visitor's verdict. On the review's screen in Flow, **Accept verdict** on feedback given on the page closes the review with that verdict, recorded as the member's. The page's review panel now tells reviewers that the team that asked closes the review.
-- **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on the task's Runs tab. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
 
 ### Changed
 - **Admin**: moving a project to another company no longer waits for its agents to finish. Confirming the move cancels every run and session still at work in the project, live agents included, and then moves it; the report names each cancelled session and whose it was. A move that is blocked says why beside **Move project**.
@@ -2182,7 +2184,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.28.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.29.0...develop
+[1.29.0]: https://github.com/AixleHQ/flow/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/AixleHQ/flow/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/AixleHQ/flow/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/AixleHQ/flow/compare/v1.25.0...v1.26.0
