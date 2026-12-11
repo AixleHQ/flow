@@ -24,8 +24,13 @@ module Pages
       end
     end
 
-    test "a hundred failures from anywhere lock the page for everyone" do
+    test "a hundred failures from anywhere lock out the addresses that failed, and nobody else" do
       UnlockThrottle::PER_PAGE.times { |i| UnlockThrottle.failed!(@page, "198.51.100.#{i}") }
+
+      assert UnlockThrottle.locked?(@page, "198.51.100.3")
+      assert_not UnlockThrottle.locked?(@page, "192.0.2.1")
+
+      UnlockThrottle.failed!(@page, "192.0.2.1")
 
       assert UnlockThrottle.locked?(@page, "192.0.2.1")
     end

@@ -161,6 +161,18 @@ class Api::V1::Internal::PagesTest < ActionDispatch::IntegrationTest
     assert_equal [ { "label" => "like", "text" => "", "anchor" => { "selector" => "h1" } } ], submission.notes
   end
 
+  test "visitors' feedback on one review stops at a hundred, whatever members have given" do
+    review = create(:page_review, page: @page)
+    limit = Api::V1::Internal::PagesController::VISITOR_SUBMISSIONS_PER_REVIEW
+    create(:page_review_submission, page_review: review, user: create(:user), verified: true)
+    create_list(:page_review_submission, limit - 1, page_review: review)
+
+    2.times { post reviews_api_v1_internal_page_path(@page.public_id), params: { review_id: review.id, name: "Pat" }, headers: auth }
+
+    assert_response :too_many_requests
+    assert_equal limit, review.submissions.where(verified: false).count
+  end
+
   test "a review for a review that is not the open one, or with invalid notes, is refused" do
     review = create(:page_review, page: @page)
 

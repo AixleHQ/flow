@@ -73,6 +73,8 @@ governance, community health — carry none.
 - **Admin**: upgrading names each company's first owners from its active admins of its own (never a partner agency's): the earliest of them, and every one whose address is at the company's email domain. A company that already has an owner is left alone, and one without such an admin has no owner until an operator names one with **Make owner** on its members page in `/admin`, which is also where an operator moves the role to someone else.
 
 ### Fixed
+- **Pages**: a hundred wrong passwords no longer close a page to everyone for 15 minutes. Past that count the page refuses the addresses that got the password wrong; a visitor who has not can still unlock it.
+- **Reviews**: visitors with a page's password can leave 100 pieces of feedback on one review, down from 500. Members' feedback is not counted.
 - **Pages**: a small archive that unpacks past the 20 MiB limit of a page version is refused before it is read. Publishing one could exhaust the memory of the process that took it.
 - **Triggers & gates**: a GitLab webhook delivery over 2 MiB is answered 413. Tracker, Azure DevOps and Stripe deliveries over their 512 KiB limit are now refused before they are parsed, not after.
 - Request logs: `ip` is the client address resolved through the trusted proxies. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it.
