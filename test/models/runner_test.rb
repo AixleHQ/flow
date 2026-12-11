@@ -355,4 +355,15 @@ class RunnerTest < ActiveSupport::TestCase
     assert_equal 3, manual.environment_limit
     assert_equal 5, limited.environment_limit
   end
+
+  test "live? is the question of the live scope for one record" do
+    runner = create(:runner)
+
+    assert runner.live?
+    assert_includes Runner.live, runner
+    runner.disable!
+    assert_not runner.live?
+    assert_not_includes Runner.live, runner
+    assert_not create(:runner, deleted_at: Time.current).live?
+  end
 end

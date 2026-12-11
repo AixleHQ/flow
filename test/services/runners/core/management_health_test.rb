@@ -95,6 +95,17 @@ class Runners::Core::ManagementHealthTest < ActiveSupport::TestCase
     assert_equal "revoked", @runner.reload.status
   end
 
+  test "a soft-deleted runner that is still connected is not changed" do
+    create(:runner_environment, runner: @runner, last_heartbeat_at: @now)
+    Runners::Core::Management.check_runner!(@runner, now: @now)
+    assert_equal "connected", @runner.reload.status
+    @runner.update_columns(deleted_at: @now)
+
+    assert_not Runners::Core::Management.check_runner!(@runner, now: @now + 4.minutes)
+
+    assert_equal [ "connected", nil ], @runner.reload.values_at(:status, :status_reason)
+  end
+
   test "a runner disabled after the machines were read is not moved" do
     create(:runner_environment, runner: @runner, last_heartbeat_at: @now)
     stale = Runner.find(@runner.id)

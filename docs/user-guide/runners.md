@@ -673,6 +673,23 @@ documentation of what the runner and the agent use, and it can grow.
 - the model provider, or your Bedrock when the agent uses it;
 - whatever the agent's own work needs, such as package registries.
 
+## From MCP
+
+The personal MCP server (**Profile → MCP**) manages runners with the same rules as
+these pages. `list_runner_types` shows the types and the schema of each type's
+`config`; `list_runners`, `get_runner` and `list_runner_environments` read; and
+`create_runner`, `update_runner`, `disable_runner`, `enable_runner`, `check_runner`,
+`revoke_runner`, `delete_runner` and `revoke_runner_environment` write. Each tool takes
+a `project_id` or a `company_id`, never both: with a project you read the project's
+runners and the company's, and you write only the project's own. The same people may
+manage them as on the pages, and the tools need the `external_runners` feature. The
+type and the integration of a runner cannot change after it is created.
+
+`add_runner_machine` returns the runner's page, not a registration token: the token
+and the install command are secrets, and you get them with **Add machine** in the
+browser. `revoke_runner`, `delete_runner` and `revoke_runner_environment` end running
+sessions, so an agent should ask you first.
+
 ## Known limits
 
 - **A bind source can't be under the machine's `/tmp` or `/var/tmp`** when the
