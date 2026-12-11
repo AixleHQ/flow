@@ -136,6 +136,12 @@ export const SCRUB_NOTES: string[] = [
   'A writable host mount (home mount, an extra mount with :rw, a host-path cache mount) is outside every policy: a scrub removes what Aixle wrote there, not what the agent wrote.',
 ];
 
+/**
+ * What the manual form keeps in view: who sees what a scrub kept. The rest of SCRUB_NOTES is in the
+ * reuse policy hints and the writable-mounts warning, so the form does not say it twice.
+ */
+export const SCRUB_FORM_NOTES: string[] = [SCRUB_NOTES[1]];
+
 /** The type's own default when the runner does not set one (Runner::DEFAULT_REUSE_POLICY). */
 export const DEFAULT_REUSE_POLICY: Record<Runner['runnerType'], Runner['reusePolicy']> = {
   manual: 'reset',
@@ -155,10 +161,13 @@ export function runnerUnusableReason(runner: RunnerSummary): string | null {
 }
 
 /** What the runner form says on the Coder integration select (runner-coder.md §12). */
+export const CODER_COST_NOTE =
+  'With reuse or reset, the runner’s workspace stays after a session. It keeps running and counts against the integration’s quota and cost until it is revoked, the runner is deleted, or the policy becomes fresh.';
+
 export const CODER_INTEGRATION_NOTES: string[] = [
   'The integration’s workspace pool and quota are shared with whatever else uses it, such as agents that run commands in Coder workspaces.',
   'A fresh runner takes free workspaces of the pool and deletes them after each session.',
-  'With reuse or reset, the runner’s workspace stays after a session. It keeps running and counts against the integration’s quota and cost until it is revoked, the runner is deleted, or the policy becomes fresh.',
+  CODER_COST_NOTE,
   'A warm workspace needs the template’s autostop off, or longer than the gap between sessions: a workspace that Coder stopped is retired and the next session builds a new one.',
   'Workspaces come from the integration’s default template.',
 ];

@@ -19,6 +19,7 @@ import {
 import { IconAlertTriangle, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState, type ReactNode } from 'react';
 
+import { FieldLabel } from './FieldLabel';
 import {
   ACKNOWLEDGED_MOUNTS_PATH,
   DOCKER_SOCKET_PATH,
@@ -110,13 +111,12 @@ export function SchemaFields({ schema, config, onChange, errors }: SchemaFieldsP
     }
     if (propertySchema.properties) {
       return (
-        <Fieldset key={key} legend={fieldLabel(key)} radius="md">
+        <Fieldset
+          key={key}
+          legend={<FieldLabel hint={FIELD_COPY[key]?.description}>{fieldLabel(key)}</FieldLabel>}
+          radius="md"
+        >
           <Stack gap="md">
-            {FIELD_COPY[key]?.description && (
-              <Text fz="sm" c="dimmed">
-                {FIELD_COPY[key].description}
-              </Text>
-            )}
             {joinErrors(errors[key]) && <Input.Error>{joinErrors(errors[key])}</Input.Error>}
             {orderedProperties(propertySchema, path).map(([name, child]) => field([...path, name], child))}
           </Stack>
@@ -138,7 +138,7 @@ interface FieldProps {
   error?: string;
 }
 
-/** The field's words, what it defaults to while unset, and a way back to that default once set. */
+/** What the field defaults to while unset, and a way back to that default once set. The words are in the label's hint. */
 function FieldDescription({
   path,
   schema,
@@ -146,13 +146,11 @@ function FieldDescription({
   onChange,
 }: Pick<FieldProps, 'path' | 'schema' | 'isSet' | 'onChange'>) {
   const key = pathKey(path);
-  const description = FIELD_COPY[key]?.description;
   const hasDefault = schema.default !== undefined;
 
-  if (!description && !hasDefault) return null;
+  if (!hasDefault) return null;
   return (
     <Group gap={6} component="span" wrap="wrap">
-      {description && <span>{description}</span>}
       {hasDefault && !isSet && <span>Default: {formatDefault(schema.default)}.</span>}
       {hasDefault && isSet && (
         <Button
@@ -175,7 +173,8 @@ function FieldDescription({
 function LeafField(props: FieldProps) {
   const { path, schema, value, onChange, error } = props;
   const key = pathKey(path);
-  const label = fieldLabel(key);
+  const text = fieldLabel(key);
+  const label = <FieldLabel hint={FIELD_COPY[key]?.description}>{text}</FieldLabel>;
   const description = <FieldDescription {...props} />;
   const types = schemaTypes(schema);
   const shown = value === undefined ? schema.default : value;
@@ -283,7 +282,7 @@ function JsonField(props: FieldProps) {
 
   return (
     <Textarea
-      label={fieldLabel(pathKey(path))}
+      label={<FieldLabel hint={FIELD_COPY[pathKey(path)]?.description}>{fieldLabel(pathKey(path))}</FieldLabel>}
       description={<FieldDescription {...props} />}
       error={parseError ?? error}
       autosize
@@ -315,8 +314,7 @@ function NullableObjectField({ path, value, onChange, error, children }: FieldPr
   return (
     <Stack gap="sm">
       <Switch
-        label={fieldLabel(key)}
-        description={FIELD_COPY[key]?.description}
+        label={<FieldLabel hint={FIELD_COPY[key]?.description}>{fieldLabel(key)}</FieldLabel>}
         error={error}
         checked={enabled}
         onChange={(event) => onChange(event.currentTarget.checked ? {} : undefined)}
@@ -339,7 +337,7 @@ const oneOfHint = (schema: JsonSchema): string | null => {
 /** A list of objects (`extra_mounts`, `cache_mounts`): one row per entry, one input per item key. */
 function ObjectListField(props: FieldProps) {
   const { path, schema, value, onChange, error } = props;
-  const label = fieldLabel(pathKey(path));
+  const text = fieldLabel(pathKey(path));
   const itemSchema = schema.items ?? {};
   const entries = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
   const hint = oneOfHint(itemSchema);
@@ -355,7 +353,7 @@ function ObjectListField(props: FieldProps) {
 
   return (
     <Input.Wrapper
-      label={label}
+      label={<FieldLabel hint={FIELD_COPY[pathKey(path)]?.description}>{text}</FieldLabel>}
       description={
         <>
           <FieldDescription {...props} />
@@ -373,7 +371,7 @@ function ObjectListField(props: FieldProps) {
                   key={name}
                   mb={8}
                   label={humanize(name)}
-                  aria-label={`${label} ${index + 1}: ${humanize(name)}`}
+                  aria-label={`${text} ${index + 1}: ${humanize(name)}`}
                   checked={(entry[name] ?? child.default) === true}
                   onChange={(event) => updateEntry(index, name, event.currentTarget.checked, child.default)}
                 />
@@ -382,7 +380,7 @@ function ObjectListField(props: FieldProps) {
                   key={name}
                   style={{ flex: 1 }}
                   label={humanize(name)}
-                  aria-label={`${label} ${index + 1}: ${humanize(name)}`}
+                  aria-label={`${text} ${index + 1}: ${humanize(name)}`}
                   value={typeof entry[name] === 'string' ? (entry[name] as string) : ''}
                   onChange={(event) => updateEntry(index, name, event.currentTarget.value, child.default)}
                 />
@@ -392,7 +390,7 @@ function ObjectListField(props: FieldProps) {
               variant="subtle"
               color="gray"
               mb={4}
-              aria-label={`Remove ${label} ${index + 1}`}
+              aria-label={`Remove ${text} ${index + 1}`}
               onClick={() => update(entries.filter((_, i) => i !== index))}
             >
               <IconTrash size={16} />
@@ -405,7 +403,7 @@ function ObjectListField(props: FieldProps) {
             size="xs"
             leftSection={<IconPlus size={14} />}
             onClick={() => update([...entries, {}])}
-            aria-label={`Add to ${label}`}
+            aria-label={`Add to ${text}`}
           >
             Add
           </Button>
@@ -431,6 +429,7 @@ function AcknowledgementField({ path, onChange, error, config }: FieldProps & { 
 
   return (
     <Input.Wrapper label={fieldLabel(key)} description={FIELD_COPY[key]?.description} error={error}>
+      {/* Visible: it says what the agent is granted. */}
       <Stack gap={6} mt={6}>
         {writable.length === 0 ? (
           <Text fz="sm" c="dimmed">
@@ -459,7 +458,7 @@ function DockerSocketField(props: FieldProps & { allowed: boolean }) {
   return (
     <Stack gap="xs">
       <Switch
-        label={fieldLabel(pathKey(path))}
+        label={<FieldLabel hint={FIELD_COPY[pathKey(path)]?.description}>{fieldLabel(pathKey(path))}</FieldLabel>}
         description={allowed ? <FieldDescription {...props} /> : 'Turn on Allow privileged mounts first.'}
         error={error}
         disabled={!allowed && !on}
