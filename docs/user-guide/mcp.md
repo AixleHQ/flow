@@ -228,7 +228,8 @@ and which returns only what it keeps:
 A script calls the tools you could call directly, with your access level and
 only the ones switched on under **Tools**; every call goes through the same
 permission checks. It has no network, files or timers, and stops after
-30 seconds or 200 tool calls. A write is not undone when a later line of the
+30 seconds, after 200 tool calls, or after 5 seconds of computing with no
+tool call in between. A write is not undone when a later line of the
 script throws: the error names the writes already made, so the agent does
 not repeat them. The server's `instructions` tell the agent when a script
 pays off; one or two lookups are still direct calls.

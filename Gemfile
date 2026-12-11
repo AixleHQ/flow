@@ -130,9 +130,10 @@ gem "json_schemer"
 # (McpController + Tools::McpRequestHandler).
 gem "mcp"
 
-# Embedded V8 for the personal MCP server's code mode (`execute`): agent-written
-# JavaScript runs in a fresh isolate with only the user's tools bound in.
-gem "mini_racer"
+# QuickJS for the personal MCP server's code mode (`execute`): agent-written
+# JavaScript runs in a fresh VM with no JIT and no host bindings, so the
+# interpreter releases the GVL while it runs (Tools::CodeMode).
+gem "quickjs", "~> 0.22"
 
 # SSE frame parser for the mcp gem's HTTP CLIENT. The gem leaves it out of its
 # gemspec so server-only users don't carry it, and `require`s it lazily the

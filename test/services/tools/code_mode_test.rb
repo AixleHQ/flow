@@ -67,9 +67,46 @@ class Tools::CodeModeTest < ActiveSupport::TestCase
   end
 
   test "the sandbox has no way out but flow" do
-    result = code_mode.run("return [typeof fetch, typeof require, typeof process, typeof setTimeout]")
+    result = code_mode.run("return [typeof fetch, typeof require, typeof process, typeof setTimeout, typeof std, typeof os]")
 
-    assert_equal %w[undefined undefined undefined undefined], result.value
+    assert_equal %w[undefined undefined undefined undefined undefined undefined], result.value
+  end
+
+  test "calls made together are answered together, and a call nobody awaits still runs" do
+    together = code_mode.run(<<~JS)
+      const [a, b] = await Promise.all([flow.list_projects({}), flow.get_workflow_run({ project_id: 1, run_id: 2 })]);
+      flow.list_projects({});
+      return [a, b];
+    JS
+
+    assert_equal [ {}, {} ], together.value
+    assert_equal %w[list_projects get_workflow_run list_projects], together.tools
+  end
+
+  test "a script that waits on nothing that can settle is ended, not left hanging" do
+    assert_equal Tools::CodeMode::UNSETTLED, code_mode.run("await new Promise(() => {}); return 1").error
+  end
+
+  test "a script that only computes leaves the other threads of the process running" do
+    clock = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :float_millisecond) }
+    gaps = []
+    last = clock.call
+    spinning = Thread.new { code_mode(timeout_ms: 600).run("while (true) {}") }
+    while spinning.alive?
+      now = clock.call
+      gaps << (now - last)
+      last = now
+    end
+    gaps << (clock.call - last)
+
+    assert_match(/stopped/, spinning.value.error)
+    assert_operator gaps.max, :<, 300, "the main thread waited #{gaps.max.round} ms for the GVL"
+  end
+
+  test "a script that runs out of memory is stopped" do
+    result = code_mode.run("const parts = []; while (true) parts.push('x'.repeat(1 << 20));")
+
+    assert_equal Tools::CodeMode::OUT_OF_MEMORY, result.error
   end
 
   test "a script is stopped at the time limit and at the call limit" do
