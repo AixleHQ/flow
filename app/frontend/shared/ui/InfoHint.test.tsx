@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { act, renderPage as render, screen, userEvent } from 'test/renderPage';
+import { act, fireEvent, renderPage as render, screen, userEvent } from 'test/renderPage';
 
 import { InfoHint } from './InfoHint';
 
@@ -20,5 +20,23 @@ describe('InfoHint', () => {
     act(() => screen.getByRole('img').focus());
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Waits for these sessions before starting');
+  });
+
+  it('stays open after a tap and closes on a tap outside', async () => {
+    render(<InfoHint label="Tap hint" />);
+    const icon = screen.getByRole('img', { name: 'Tap hint' });
+
+    fireEvent.pointerDown(icon, { pointerType: 'touch' });
+    fireEvent.pointerEnter(icon, { pointerType: 'touch' });
+    fireEvent.pointerLeave(icon, { pointerType: 'touch' });
+    fireEvent.mouseLeave(icon);
+    act(() => icon.focus());
+    fireEvent.click(icon);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Tap hint');
+
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' });
+
+    await vi.waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
   });
 });

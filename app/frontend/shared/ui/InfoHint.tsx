@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+
 import { Tooltip } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 
@@ -7,22 +9,54 @@ interface InfoHintProps {
   className?: string;
 }
 
+// The tooltip is controlled so a tap keeps it open. Mantine's own touch handling closes it on the
+// pointerleave/mouseleave that follows a tap. Mouse: hover. Keyboard: focus. Touch: tap to open,
+// tap anywhere else to close.
 export function InfoHint({ label, size = 11, className }: InfoHintProps) {
+  const [opened, setOpened] = useState(false);
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const pointerType = useRef<string>('');
+
+  useEffect(() => {
+    if (!opened) return undefined;
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (!triggerRef.current?.contains(event.target as Node)) setOpened(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsidePress);
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePress);
+  }, [opened]);
+
   return (
-    <Tooltip
-      label={label}
-      multiline
-      maw={260}
-      withArrow
-      openDelay={150}
-      events={{ hover: true, focus: true, touch: true }}
-    >
+    <Tooltip label={label} multiline maw={260} withArrow opened={opened}>
       <span
+        ref={triggerRef}
         className={className}
         tabIndex={0}
         role="img"
         aria-label={label}
         style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--text-3)', cursor: 'help' }}
+        onPointerDown={(event) => {
+          pointerType.current = event.pointerType;
+        }}
+        onPointerEnter={(event) => {
+          if (event.pointerType === 'mouse') setOpened(true);
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType === 'mouse') setOpened(false);
+        }}
+        onClick={() => {
+          if (pointerType.current === 'touch' || pointerType.current === 'pen') setOpened(true);
+        }}
+        onFocus={() => {
+          if (pointerType.current !== 'touch' && pointerType.current !== 'pen') setOpened(true);
+        }}
+        onBlur={() => {
+          pointerType.current = '';
+          setOpened(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setOpened(false);
+        }}
       >
         <IconInfoCircle size={size} />
       </span>
