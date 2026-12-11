@@ -52,10 +52,10 @@ describe('UsageLimitsCard', () => {
     expect(screen.getByText('25 / 100 credits')).toBeInTheDocument();
   });
 
-  it('tells the user to re-authenticate when the sign-in no longer works', () => {
+  it('points to Sign in again when the sign-in no longer works', () => {
     renderPage(<UsageLimitsCard entries={[buildEntry({ status: 'unauthorized', windows: [] })]} />);
 
-    expect(screen.getByText(/re-authenticate/i)).toBeInTheDocument();
+    expect(screen.getByText(/use Sign in again on its card above/)).toBeInTheDocument();
     expect(screen.queryByText('Current session (5 hours)')).not.toBeInTheDocument();
   });
 
@@ -72,7 +72,7 @@ describe('UsageLimitsCard', () => {
         "Jane Doe's Claude Code sign-in no longer works — only they can reconnect it, from their own profile.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/re-authenticate above/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sign in again/)).not.toBeInTheDocument();
   });
 
   it('says the vendor is throttling instead of showing an empty panel', () => {
