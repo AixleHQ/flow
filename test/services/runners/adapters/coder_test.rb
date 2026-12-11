@@ -146,8 +146,8 @@ class Runners::Adapters::CoderTest < ActiveSupport::TestCase
   end
 
   test "the install passes --host-sessions to a runner whose machines host sessions, and to no other" do
+    @runner.update!(config: { "execution_mode" => "host" })
     ready_workspace
-    Runners::HostMode.stubs(:install?).with(@runner).returns(true)
 
     @adapter.inject_bootstrap(@environment)
 

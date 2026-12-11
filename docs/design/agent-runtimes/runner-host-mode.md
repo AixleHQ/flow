@@ -1,6 +1,7 @@
 # The `host` execution mode on Coder
 
 **Status:** proposed, round 2 (task #324, "Runners 20a"). Round 1 (PR #1015) was decided by Alex on 2026-12-06, challenged, and the challenge was decided on 2026-12-07 (Alex's decision, 2026-12-07). This text follows those decisions. Written against `origin/develop` after rows 17 to 18, 28 and #289 (a runner per workflow step) and PR #1006 (the cloud-role helpers written into `/workspace/.aixle/bin`).
+**Row 20f built 2026-12-11 (task #338):** the keys, the immutability refusal (in `Management.save`, the shared save path), the `external_runners_host` flag, `Runners::HostMode`, the `RunnerRuntime` branch (`host.start`, `host.stop`) and the host runner's loopback callback. `Runners::HostMode.ports` is the tunnel's five, the proxy's and `mitm_port` (the block's sixth port).
 **Parent:** [`DESIGN.md`](DESIGN.md) §6.8 (rewritten by this task), §2.7, §7.1, §7.2, §15 row 20 (cut into 20b to 20h by this task), §16 (P2).
 **Scope:** design and split. No application code, no runner (Go) code, no schema change. `manual`, Kubernetes (row 19) and the relay rows 24 to 27 are out.
 

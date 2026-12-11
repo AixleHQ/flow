@@ -41,6 +41,16 @@ external_runners:
   introduced: 2026-10-26
   remove_by: 2027-06-30    # a review checkpoint, not a planned removal date (docs/design/agent-runtimes/DESIGN.md §12.1)
 
+external_runners_host:
+  description: The host execution mode in the runner form on Coder. Hides only the form's option, nothing else is gated by it (docs/design/agent-runtimes/runner-host-mode.md §3.1).
+  owner: "@AixleHQ/platform"
+  kind: release
+  scope: company
+  default: false
+  client: true
+  introduced: 2026-12-11
+  remove_by: 2027-06-30    # a review checkpoint, not a planned removal date (docs/design/agent-runtimes/DESIGN.md §12.1)
+
 product_tour:
   description: Getting started page after onboarding and the click-through product tour (docs/design/product-tour.md).
   owner: "@AixleHQ/platform"

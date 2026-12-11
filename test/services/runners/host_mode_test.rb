@@ -3,8 +3,41 @@
 require "test_helper"
 
 class Runners::HostModeTest < ActiveSupport::TestCase
-  test "no runner is installed for host sessions before row 20f" do
+  setup do
+    @runner = create(:runner, :coder, config: { "execution_mode" => "host" })
+    @environment = create(:runner_environment, runner: @runner)
+    @session = create(:runner_session, environment: @environment, agent_type: "claude_code")
+  end
+
+  test "a host runner is installed for host sessions, and a container runner is not" do
+    assert Runners::HostMode.install?(@runner)
     assert_not Runners::HostMode.install?(build(:runner))
+    assert_not Runners::HostMode.install?(build(:runner, :coder))
+  end
+
+  test "the start payload is the host.start table of the protocol" do
+    payload = Runners::HostMode.start_payload(@session, image: "ghcr.io/aixlehq/flow-claude-code:1", env: { "A" => "b" })
+    ports = Runners::HostMode.ports(@session)
+
+    assert_equal %w[agent_sudo cli_version env home image mitm_port proxy_port tunnel], payload.keys.sort
+    assert_equal "ghcr.io/aixlehq/flow-claude-code:1", payload["image"]
+    assert_equal AgentRuntime.fetch("claude_code").cli_version, payload["cli_version"]
+    assert_equal({ "A" => "b" }, payload["env"])
+    assert_equal Agents::ClaudeCodeAdapter.new.home_dir, payload["home"]
+    assert_equal ports["mitm"], payload["mitm_port"]
+    assert_equal ports["proxy"], payload["proxy_port"]
+    assert_equal({ "ports" => ports["tunnel"] }, payload["tunnel"])
+    assert_not payload["agent_sudo"]
+
+    @runner.update!(config: @runner.config.merge("host" => { "agent_sudo" => true }))
+    sudo = Runners::HostMode.start_payload(@session.reload, image: "i", env: {})
+    assert sudo["agent_sudo"]
+  end
+
+  test "an absent CLI version is left out of the payload, not sent as null" do
+    AgentRuntime.stubs(:fetch).returns(stub(cli_version: nil))
+
+    assert_not Runners::HostMode.start_payload(@session, image: "i", env: {}).key?("cli_version")
   end
 
   test "a host session's ports are its block on the machine, the mitm port after the five, and the proxy's host port" do

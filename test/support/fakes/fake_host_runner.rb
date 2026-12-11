@@ -82,8 +82,8 @@ module ContainerRuntime
 
     def run(op, payload, session_id)
       case op
-      when "container.start" then container_start(payload, session_id)
-      when "container.stop" then container_stop(session_id)
+      when "container.start", "host.start" then container_start(payload, session_id)
+      when "container.stop", "host.stop" then container_stop(session_id)
       when "env.reset" then ok("data" => { "removed_containers" => machine.reset, "removed_volumes" => [] })
       when "env.scrub" then ok("data" => { "removed_containers" => machine.reset, "outputs_emptied" => false })
       when "status" then status(session_id)

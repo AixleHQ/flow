@@ -38,6 +38,9 @@ module ContainerRuntime
   #   included, still runs cleanup_session and frees the machine.
   # - start_container and wait_for_ready wait for nothing more than the
   #   container running (`status`), as DockerRuntime#start_container does.
+  # - On a runner in `host` execution mode, create_container sends `host.start` in place of
+  #   `container.start` (Runners::HostMode.start_payload) and the stop is `host.stop`
+  #   (runner-host-mode.md §5.1); every other call is the same.
   # - cleanup_session sends `container.stop`, then releases the machine through
   #   the allocator, which its type's adapter carries out: a `manual` machine
   #   gets `env.scrub` under the runner's `reuse` policy or `env.reset` under
@@ -140,7 +143,7 @@ module ContainerRuntime
       return if environment.nil?
 
       if Runners::Interface.stop_first?(environment)
-        stopped = call(session, "container.stop", {}, lifecycle: true)
+        stopped = call(session, stop_op(session), {}, lifecycle: true)
         Rails.logger.warn("[RunnerRuntime] session #{session.id}: #{stopped.message}") unless stopped.ok?
       end
 
@@ -195,9 +198,10 @@ module ContainerRuntime
         # diagnosis, and the cleanup frees what is held.
         raise CreateRefusedError, e.message
       end
-      payload = container_payload(session, spec)
-      outcome = call(session, "container.start", payload, lifecycle: true)
-      return started_container_name(session, outcome) if outcome.ok?
+      host = session.runner&.host_mode?
+      payload = host ? host_payload(session, spec) : container_payload(session, spec)
+      outcome = call(session, host ? "host.start" : "container.start", payload, lifecycle: true)
+      return (host ? container_name(session) : started_container_name(session, outcome)) if outcome.ok?
       raise RuntimeError, outcome.message if outcome.expired?
       if outcome.error_class == "image_pull_failed"
         raise CreateRefusedError, "Could not pull #{payload['image']}: #{outcome.message}"
@@ -230,7 +234,8 @@ module ContainerRuntime
 
     # A container that is already gone is stopped, as on Docker.
     def stop_container(id, _timeout = nil, _options = {})
-      outcome = call(session_for(id), "container.stop", {}, lifecycle: true)
+      session = session_for(id)
+      outcome = call(session, stop_op(session), {}, lifecycle: true)
       raise RuntimeError, outcome.message unless outcome.ok? || outcome.error_class == "no_session_container"
     end
 
@@ -601,6 +606,18 @@ module ContainerRuntime
         "proxy_port" => Runners::Interface.proxy_port(session),
         "tunnel" => { "ports" => Runners::Interface.tunnel_ports(session) }
       }
+    end
+
+    # A host runner's support container and CLI start with `host.start` and end with
+    # `host.stop` (runner-host-mode.md §5.1); what is container-only in the spec
+    # (`host_config`, the labels, the exposed ports) is ignored.
+    def host_payload(session, spec)
+      env = env_hash(spec[:env_vars]).merge(Runners::Interface.tunnel_env_vars(session))
+      Runners::HostMode.start_payload(session, image: runner_image(session.runner.config, session), env: env)
+    end
+
+    def stop_op(session)
+      session&.runner&.host_mode? ? "host.stop" : "container.stop"
     end
 
     def env_hash(env_vars)

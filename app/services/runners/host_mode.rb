@@ -5,9 +5,9 @@ module Runners
   # (docs/design/agent-runtimes/runner-host-mode.md): whether a runner's workspaces are
   # installed to host sessions themselves, and the ports of a host session.
   #
-  # `install?` is false for every runner until row 20f declares the `execution_mode`
-  # key and reads it here, so no workspace is installed with `--host-sessions` before
-  # then.
+  # A runner's `execution_mode` key (Core::Management.save keeps it from changing) decides
+  # whether its workspaces are installed with `--host-sessions` and its sessions start with
+  # `host.start`.
   module HostMode
     # Where the support container's mitmdump listens in the session's block of tunnel
     # ports: the sixth port, after the five surfaces (Relay::Tunnel::BLOCK reserves eight).
@@ -16,7 +16,7 @@ module Runners
     module_function
 
     # Whether the runner's workspaces are installed with `--host-sessions`.
-    def install?(_runner) = false
+    def install?(runner) = runner.host_mode?
 
     # The ports `host.start` carries (runner-host-mode.md §3.4): the tunnel's five, the
     # mitm port beside them in the session's block, and the callback proxy's port on
@@ -32,6 +32,25 @@ module Runners
         "mitm" => Infrastructure::Relay::Tunnel.block_start(session) + MITM_OFFSET,
         "proxy" => Infrastructure::Gateway::Proxy.host_port(session)
       }
+    end
+
+    # The payload of `host.start` (PROTOCOL.md §6.6). `image` is the one the runner pulls for
+    # the session, which also names the CLI's source; `env` carries the session's secrets and
+    # exists only in this op. A value the runner refuses as an explicit null (`cli_version`)
+    # is left out when absent.
+    def start_payload(session, image:, env:)
+      ports = ports(session)
+      adapter = AgentCredentialsService.for(session.agent_type).adapter
+      {
+        "image" => image,
+        "cli_version" => AgentRuntime.fetch(session.agent_type).cli_version,
+        "env" => env,
+        "home" => adapter.home_dir,
+        "mitm_port" => ports.fetch("mitm"),
+        "proxy_port" => ports.fetch("proxy"),
+        "tunnel" => { "ports" => ports.fetch("tunnel") },
+        "agent_sudo" => Infrastructure::ConfigSchema.value(session.runner.config, "host.agent_sudo") == true
+      }.compact
     end
   end
 end

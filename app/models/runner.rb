@@ -101,6 +101,12 @@ class Runner < ApplicationRecord
     project ? "#{company.name}/#{project.name}" : company.name
   end
 
+  # The agent CLI runs on the workspace's machine, not in a session container
+  # (docs/design/agent-runtimes/runner-host-mode.md). The mode is fixed when the runner is created.
+  def host_mode?
+    Runners::Infrastructure::ConfigSchema.value(config, "execution_mode") == "host"
+  end
+
   # The platform makes this runner's environments (`coder`), as against a `manual` runner's
   # machines, which an operator registers: the runner page lists Environments, not Machines.
   def provisioned?
