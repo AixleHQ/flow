@@ -62,7 +62,7 @@ The controllers hold three things a tool must share. Each moves into `Runners::C
 2. **The state events.** Both controllers carry the same private `transition(event, done)`. Add `Management.transition(runner, event)`: returns `false` when `may_<event>?` is false, else fires `<event>!` and returns `true`. The controllers and the tools use it. The refusal text stays "A #{status} runner cannot be #{done}", built by each caller (a controller's alert, a tool's error). `revoke` keeps its own guard (`may_revoke?`) before `revoke_runner!`.
 3. **The runner type catalog.** `Management.runner_types` mixes the data with web shaping (`DeepKeyCamelizer.verbatim`, `_preserveKeys`). Split it: `Management.type_catalog` returns plain hashes (`runner_type`, `config_schema`, `capabilities`); `runner_types` wraps it for the page, unchanged. `list_runner_types` uses `type_catalog`, so a tool answer has plain snake_case keys and the schema's own keys (`container.network`) untouched.
 
-New delegations in `Runners::Interface`: `permitted_attributes`, `transition_runner!`, `type_catalog`, and `check_runner!` (§2.5). The tools reference only `Runners::Interface` (layering test).
+New delegations in `Runners::Interface`: `permitted_attributes`, `transition_runner`, `type_catalog`, and `check_runner!` (§2.5). The tools reference only `Runners::Interface` (layering test).
 
 Saving is the UI's path: `runner.assign_attributes(Runners::Interface.permitted_attributes(...))`, then `Runners::Interface.save_runner(runner)`. `save` returns `false` with the reasons on the runner (type not available, name taken, config refused). The tool answers `error(runner.errors.full_messages.to_sentence)`, as `CreateRepository` does for `RecordInvalid`. So the schema validation per type, the privileged-mount gate (`docker_socket` needs `container.allow_privileged_mounts`), the writable-mount acknowledgement and `integration_usable` all apply through `Runner`'s validations, with no copy in the tool.
 
@@ -78,7 +78,7 @@ A registration token plus the install command lets a machine join the runner and
 
 Alternatives: return the token (rejected: a credential in an LLM context, and a prompt-injected client could add a machine of its own); return it only on an explicit flag (rejected for now: same exposure, one more parameter to explain). A user who wants it in a script can ask for it later (§9).
 
-Nothing else secret exists. `config` holds mounts, image and limits, no values. Machine `facts` and `first_seen_ip` are already on the runner page for every project member.
+Nothing else secret exists. `config` holds mounts, image and limits, no values. Machine `first_seen_ip` is already on the runner page for every project member. Machine `facts` are not: the page's machine resource has none (DESIGN.md §2.2 and §11), so the tool returns none.
 
 ### 2.5 Health and the connection check
 
@@ -95,7 +95,7 @@ Existing Alba resources, with `params: { snake_keys: true }` as the other tools 
 
 - `list_runners`: `RunnerResource` per runner (`includes(:created_by, :environments, :integration)` as the pages do), plus `can_manage`. Type, `status`, `status_reason`, `capabilities`, `machines` counts, `last_seen_at`, `scope`.
 - `get_runner`: `RunnerDetailResource < RunnerResource`, adding `health` (the stored `runners.health` jsonb, the integration check cache). The rest of "in full" is already in `RunnerResource`: `config` (only what the runner sets; the type's defaults are in `list_runner_types`), `reuse_policy`, `max_concurrency`, `max_environments`, `integration`, `last_seen_at`.
-- `list_runner_environments`: `{ kind: "machines" | "environments", items: [...] }`, following `RunnerMachinesList` (`provisioned?` picks the resource). `items` are `RunnerEnvironmentResource` (state, `state_reason`, `session_id`, `runner_version`, `last_heartbeat_at`, `workspace_url`) or `RunnerMachineDetailResource < RunnerMachineResource`, adding `auto_update` and `facts`. The page resources stay unchanged, so no Inertia prop or TypeScript type changes. Reads go through `Runners::Interface.list_environments`.
+- `list_runner_environments`: `{ kind: "machines" | "environments", items: [...] }`, following `RunnerMachinesList` (`provisioned?` picks the resource). `items` are `RunnerEnvironmentResource` (state, `state_reason`, `session_id`, `runner_version`, `last_heartbeat_at`, `workspace_url`) or `RunnerMachineDetailResource < RunnerMachineResource`, adding `auto_update`. The page resources stay unchanged, so no Inertia prop or TypeScript type changes. Reads go through `Runners::Interface.list_environments`.
 
 ### 2.7 Config keys added later
 
@@ -132,10 +132,10 @@ None. No migration. New resources `RunnerDetailResource`, `RunnerMachineDetailRe
 | Where | Change |
 | --- | --- |
 | `Runners::Core::Management` | `permitted_attributes`, `transition`, `type_catalog`; `form_attributes` and `runner_types` rewritten on them |
-| `Runners::Interface` | delegations `permitted_attributes`, `transition_runner!`, `type_catalog`, `check_runner!` |
+| `Runners::Interface` | delegations `permitted_attributes`, `transition_runner`, `type_catalog`, `check_runner!` |
 | `Runner` | predicate `live?` |
 | `Web::Company::RunnersPolicy`, `Web::Company::Projects::RunnersPolicy` | `check?` |
-| the two runners controllers | call `permitted_attributes` (through `form_attributes`) and `transition_runner!` |
+| the two runners controllers | call `permitted_attributes` (through `form_attributes`) and `transition_runner` |
 | `PersonalTools` | thirteen tool classes and `RunnerSupport` |
 | `Tools::BuilderToolset::EXCLUDED`, `Tools::PersonalMCPGuides` | as §2.8–2.10 |
 
@@ -143,7 +143,7 @@ No HTTP route, no web page, no wire format of the runner gateway changes.
 
 ## 5. Implementation steps
 
-1. **Management refactors** (§2.3): the three methods, the Interface delegations, the two controllers switched to `transition_runner!`. Existing controller and service tests must pass unchanged.
+1. **Management refactors** (§2.3): the three methods, the Interface delegations, the two controllers switched to `transition_runner`. Existing controller and service tests must pass unchanged.
 2. **Policies and model:** `check?` on both policies (policy tests next to `test/policies/`), `Runner#live?`.
 3. **Resources:** `RunnerDetailResource`, `RunnerMachineDetailResource`.
 4. **`PersonalTools::RunnerSupport`:** `scope_from_params!` (exactly one of `project_id` / `company_id`, through `find_project!` / `resolve_company!`), `require_runners!`, `policy_for(scope)`, `find_runner!(scope)` and `runner_lookup(scope, write:)` (the table of §2.2), `serialize_runner`. Included by the thirteen classes.
@@ -178,7 +178,6 @@ QA on staging, through the staging personal MCP server, as a user of ATC: Agent 
 - **Revoke ends sessions.** The three destructive tools end running sessions. Their descriptions say so; the hint and the instructions line make clients ask first. The server cannot force a client to ask.
 - **Token reach.** A token issued without a sign-in method a company accepts gets `UnauthorizedError` from `find_project!` / `resolve_company!`, as every tool.
 - **N+1.** `list_runners` loads `created_by`, `environments`, `integration` as the pages do (#1088 removed per-row queries in list tools; keep it).
-- **`facts` content.** It is on the runner page for every project member already. If its content is judged too broad for an MCP client, drop it from `RunnerMachineDetailResource`; nothing else depends on it.
 - **Tool count.** Thirteen tools add schema weight to each client's context. The picker lets a user switch the group off; the descriptions are short.
 
 ## 8. Decisions and assumptions

@@ -24,6 +24,8 @@ module Web
         def disable? = manage?
         def enable? = manage?
         def revoke? = manage?
+        # "Check now" (the personal MCP tool): it calls the integration's host and can move the status.
+        def check? = manage?
         # "Add machine": a registration token lets a machine join the runner.
         def registration_token? = manage?
 
