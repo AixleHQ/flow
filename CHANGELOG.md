@@ -24,6 +24,7 @@ governance, community health — carry none.
 
 ### Fixed
 - **Companies & projects**: session recordings of the hosted product reach PostHog. Since 1.30.0 none was recorded: the browser never read the PostHog project's replay setting, and without it PostHog does not record.
+- **Sessions & Runs**: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2's dependencies, except four in tornado 6.5.10 that mitmdump never loads. Self-hosted installations: pull the new agent images.
 
 ## [1.30.0] - 2026-12-12
 
