@@ -447,7 +447,7 @@ Replaced on 2026-12-07 by the member's runtime order: see [runtime-order.md](run
 # after_create :join_runtime_order   # a runtime connected for the first time joins the end
 ```
 
-Configured on the **Profile** page, per company: the Agent Runtimes card lists connected agents in this order, with arrows to change it. `default_agent_runtime` is the first of them that can start a session now.
+Configured on the **Profile** page, per company: the Agent Runtimes card lists connected agents in this order, which you change by dragging them. `default_agent_runtime` is the first of them that can start a session now.
 
 ### 1.6.2 Workflow — base resources + inherit_all
 
