@@ -66,7 +66,7 @@ class Runners::Infrastructure::ConfigSchemaTest < ActiveSupport::TestCase
 
   test "the host-mode keys default to a container runner without sudo" do
     assert_equal "container", Runners::Infrastructure::ConfigSchema.value({}, "execution_mode")
-    assert_equal false, Runners::Infrastructure::ConfigSchema.value({}, "host.agent_sudo")
+    assert_not Runners::Infrastructure::ConfigSchema.value({}, "host.agent_sudo")
   end
 
   test "a key that arrives later is refused as not supported yet" do

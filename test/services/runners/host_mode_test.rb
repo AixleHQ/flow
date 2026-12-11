@@ -33,11 +33,11 @@ class Runners::HostModeTest < ActiveSupport::TestCase
     assert_equal({ "A" => "b" }, payload["env"])
     assert_equal Agents::ClaudeCodeAdapter.new.home_dir, payload["home"]
     assert_equal 1001, payload["uid"]
-    assert_equal false, payload["agent_sudo"]
+    assert_not payload["agent_sudo"]
     assert_equal Runners::HostMode.ports(@session).fetch("tunnel"), payload.dig("tunnel", "ports")
 
     @runner.update!(config: @runner.config.merge("host" => { "agent_sudo" => true }))
     sudo = Runners::HostMode.start_payload(@session.reload, image: "i", env: {})
-    assert_equal true, sudo["agent_sudo"]
+    assert sudo["agent_sudo"]
   end
 end

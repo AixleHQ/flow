@@ -54,7 +54,7 @@ class Runners::Core::ManagementSaveTest < ActiveSupport::TestCase
 
     runner.config = { "execution_mode" => "host", "host" => { "agent_sudo" => true } }
     assert Runners::Core::Management.save(runner)
-    assert_equal true, runner.reload.config.dig("host", "agent_sudo")
+    assert runner.reload.config.dig("host", "agent_sudo")
   end
 
   test "writing the default execution_mode of a runner made before the key is no change" do
