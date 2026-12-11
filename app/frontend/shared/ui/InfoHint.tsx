@@ -43,7 +43,9 @@ export function InfoHint({ label, size = 11, className }: InfoHintProps) {
         onPointerLeave={(event) => {
           if (event.pointerType === 'mouse') setOpened(false);
         }}
-        onClick={() => {
+        // The icon sits inside <label> of Switch/Radio fields: without this, a click toggles the control.
+        onClick={(event) => {
+          event.preventDefault();
           if (pointerType.current === 'touch' || pointerType.current === 'pen') setOpened(true);
         }}
         onFocus={() => {

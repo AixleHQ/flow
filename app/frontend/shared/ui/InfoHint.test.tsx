@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { Radio, Switch } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { act, fireEvent, renderPage as render, screen, userEvent } from 'test/renderPage';
@@ -38,5 +39,38 @@ describe('InfoHint', () => {
     fireEvent.pointerDown(document.body, { pointerType: 'touch' });
 
     await vi.waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument());
+  });
+
+  it('does not toggle a switch when its label contains the icon', async () => {
+    render(<Switch label={<InfoHint label="Switch hint" />} />);
+    const control = screen.getByRole('switch');
+
+    // jsdom skips label activation for a target with tabindex, so assert the default is cancelled too.
+    const notCancelled = fireEvent.click(screen.getByRole('img', { name: 'Switch hint' }));
+
+    expect(notCancelled).toBe(false);
+    expect(control).not.toBeChecked();
+  });
+
+  it('does not select a radio when its label contains the icon', async () => {
+    render(<Radio label={<InfoHint label="Radio hint" />} value="a" />);
+    const control = screen.getByRole('radio');
+
+    // jsdom skips label activation for a target with tabindex, so assert the default is cancelled too.
+    const notCancelled = fireEvent.click(screen.getByRole('img', { name: 'Radio hint' }));
+
+    expect(notCancelled).toBe(false);
+    expect(control).not.toBeChecked();
+  });
+
+  it('still opens on a touch tap inside a switch label', async () => {
+    render(<Switch label={<InfoHint label="Switch tap hint" />} />);
+    const icon = screen.getByRole('img', { name: 'Switch tap hint' });
+
+    fireEvent.pointerDown(icon, { pointerType: 'touch' });
+    fireEvent.click(icon);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Switch tap hint');
+    expect(screen.getByRole('switch')).not.toBeChecked();
   });
 });
