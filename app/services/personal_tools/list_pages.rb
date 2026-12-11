@@ -17,15 +17,16 @@ module PersonalTools
     def execute
       project = find_project!
       authorize!(project, :index?, policy: Web::Company::Projects::PagesPolicy, project: project)
-      pages = Page.where(project: project).order(updated_at: :desc).limit(200)
-      success(pages: pages.map { |page| row(page) })
+      pages = Page.where(project: project).order(updated_at: :desc).limit(200).to_a
+      open_review = PageReview.where(page_id: pages.map(&:id), state: "open").distinct.pluck(:page_id).to_set
+      success(pages: pages.map { |page| row(page, open_review.include?(page.id)) })
     end
 
     private
 
-    def row(page)
+    def row(page, review_open)
       { id: page.id, public_id: page.public_id, title: page.title, state: page.state.to_s, live: page.live?,
-        latest_version: page.latest_version, chat_enabled: page.chat_enabled?, review_open: page.open_review.present?,
+        latest_version: page.latest_version, chat_enabled: page.chat_enabled?, review_open: review_open,
         expires_at: page.expires_at&.iso8601 }
     end
   end

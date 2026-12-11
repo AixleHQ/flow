@@ -50,7 +50,8 @@ class SessionsRunsFeed
   # One row of the feed. `record` is a TerminalSession or a WorkflowRun.
   Entry = Struct.new(:kind, :record, keyword_init: true)
 
-  def initialize(project:, viewer:, filters: {}, type: "all", query: {})
+  def initialize(project:, viewer:, filters: {}, type: "all", query: {}, session_users: true)
+    @session_users = session_users
     @project = project
     @viewer = viewer
     @filters = filters.to_h.symbolize_keys
@@ -215,7 +216,8 @@ class SessionsRunsFeed
 
     sessions = TerminalSession.where(id: session_ids).includes(:user, :project).index_by(&:id)
     runs = WorkflowRun.where(id: run_ids)
-                      .includes(:user, :team, :workflow, :board_task, step_runs: [ :step, { terminal_session: :user } ])
+                      .includes(:user, :team, :workflow, :board_task,
+                                step_runs: [ :step, (@session_users ? { terminal_session: :user } : :terminal_session) ])
                       .index_by(&:id)
 
     rows.filter_map do |row|
