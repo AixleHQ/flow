@@ -133,7 +133,7 @@ RUN chmod 0755 /usr/local/bin/aixle-azure-token
 # -----------------------------------------------------------------------------
 # MITM proxy for request/response logging
 # -----------------------------------------------------------------------------
-RUN python3 -m pip install --no-cache-dir --break-system-packages mitmproxy==12.2.2
+RUN python3 -m pip install --no-cache-dir --break-system-packages mitmproxy==12.3.1
 
 # The interception CA is generated per container at start (logger/start-mitm.sh),
 # never here: one baked into the image put its private key in every copy of a
