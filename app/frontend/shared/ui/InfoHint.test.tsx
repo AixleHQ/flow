@@ -45,8 +45,10 @@ describe('InfoHint', () => {
     render(<Switch label={<InfoHint label="Switch hint" />} />);
     const control = screen.getByRole('switch');
 
-    fireEvent.click(screen.getByRole('img', { name: 'Switch hint' }));
+    // jsdom skips label activation for a target with tabindex, so assert the default is cancelled too.
+    const notCancelled = fireEvent.click(screen.getByRole('img', { name: 'Switch hint' }));
 
+    expect(notCancelled).toBe(false);
     expect(control).not.toBeChecked();
   });
 
@@ -54,8 +56,10 @@ describe('InfoHint', () => {
     render(<Radio label={<InfoHint label="Radio hint" />} value="a" />);
     const control = screen.getByRole('radio');
 
-    fireEvent.click(screen.getByRole('img', { name: 'Radio hint' }));
+    // jsdom skips label activation for a target with tabindex, so assert the default is cancelled too.
+    const notCancelled = fireEvent.click(screen.getByRole('img', { name: 'Radio hint' }));
 
+    expect(notCancelled).toBe(false);
     expect(control).not.toBeChecked();
   });
 
