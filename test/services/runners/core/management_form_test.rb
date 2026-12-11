@@ -51,11 +51,12 @@ class Runners::Core::ManagementFormTest < ActiveSupport::TestCase
 
   test "transition serves only disable and enable" do
     runner = create(:runner)
+    status = runner.status
 
     %i[revoke mark_degraded].each do |event|
       assert_raises(ArgumentError) { Runners::Core::Management.transition(runner, event) }
     end
-    assert_equal "connected", runner.reload.status
+    assert_equal status, runner.reload.status
   end
 
   test "type_catalog is plain data, and runner_types is the same catalog shaped for the page" do
