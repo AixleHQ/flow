@@ -270,6 +270,10 @@ func (b *Backend) Start(ctx context.Context, sessionID int64, raw json.RawMessag
 	if r != nil {
 		return *r
 	}
+	if err := b.linkHomePieces(kit, plan.payload.Home); err != nil {
+		return protocol.ErrorResult(ClassKitFailed, fmt.Sprintf("linking the kit into the home %s failed: %v", plan.payload.Home, err))
+	}
+	prepared.imageEnv = imageEnv(inspected)
 	if note := cliVersionNote(plan.payload.CLIVersion, prepared.cliVersion); note != "" {
 		b.logger().Warn(note, "environment", b.Key, "session", sessionID)
 	}
@@ -548,6 +552,71 @@ func (b *Backend) systemBundle() string {
 type prepared struct {
 	vars       []string
 	cliVersion string
+	// imageEnv is the image's own environment (`ENV` of its Dockerfile), which an
+	// agent container has and a process of the machine would not: COPILOT_HOME,
+	// COPILOT_AUTO_UPDATE and the like.
+	imageEnv []string
+}
+
+// imageEnv is the image's `ENV`, without what is the container's own: its PATH,
+// HOME and HOSTNAME.
+func imageEnv(inspected client.ImageInspectResult) []string {
+	if inspected.Config == nil {
+		return nil
+	}
+	var out []string
+	for _, entry := range inspected.Config.Env {
+		name, _, ok := strings.Cut(entry, "=")
+		if !ok || name == "PATH" || name == "HOME" || name == "HOSTNAME" {
+			continue
+		}
+		out = append(out, entry)
+	}
+	return out
+}
+
+// linkHomePieces links what the kit copied from under the runtime's HOME into the
+// agent's home on the machine, where the CLI looks for it (Copilot's package cache,
+// for one). An entry that is already there is left as it is. The links go with the
+// home's contents at a scrub, and host.start makes them again.
+func (b *Backend) linkHomePieces(kit, home string) error {
+	raw, err := os.ReadFile(filepath.Join(kit, "kit.copied"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		path := strings.TrimSpace(line)
+		rel, ok := strings.CutPrefix(path, home+"/")
+		if !ok || rel == "" || filepath.Clean(path) != path {
+			continue
+		}
+		if _, err := os.Lstat(path); err == nil {
+			continue
+		}
+		dir := home
+		for _, part := range strings.Split(filepath.Dir(rel), "/") {
+			if part == "." {
+				break
+			}
+			dir = filepath.Join(dir, part)
+			if err := os.Mkdir(dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+				return err
+			}
+			if err := b.chown(dir, b.agentUID(), hostmode.AgentGID); err != nil {
+				return err
+			}
+		}
+		if err := os.Symlink(filepath.Join(kit, path), path); err != nil {
+			return err
+		}
+		if err := b.chown(path, b.agentUID(), hostmode.AgentGID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // placeKit runs the image once with the machine's root at /host (D-20b-5): it places
@@ -667,11 +736,15 @@ func cliVersionNote(pin, image string) string {
 	return fmt.Sprintf("the image's CLI reports %q, not the registry's pin %q; the session starts with the image's", image, pin)
 }
 
-// sessionEnv is the agent's environment on the machine: the session's, then the
+// sessionEnv is the agent's environment on the machine: the image's, the session's, then the
 // MITM variables with the machine's paths, the home, the kit's PATH, the session's
 // compose project and its support container.
 func (b *Backend) sessionEnv(plan *startPlan, kit string, prep prepared) map[string]string {
 	vars := map[string]string{}
+	for _, entry := range prep.imageEnv {
+		k, v, _ := strings.Cut(entry, "=")
+		vars[k] = v
+	}
 	for k, v := range plan.payload.Env {
 		vars[k] = v
 	}

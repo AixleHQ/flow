@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	dockerspec "github.com/moby/docker-image-spec/specs-go/v1"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/image"
 	"github.com/moby/moby/api/types/jsonstream"
@@ -39,6 +40,7 @@ type startDaemon struct {
 	*fakeDaemon
 	caDir  string
 	kitDir string
+	home   string
 
 	mu       sync.Mutex
 	calls    []string
@@ -87,7 +89,9 @@ func (s *startDaemon) ImagePull(_ context.Context, ref string, _ client.ImagePul
 }
 
 func (s *startDaemon) ImageInspect(context.Context, string, ...client.ImageInspectOption) (client.ImageInspectResult, error) {
-	return client.ImageInspectResult{InspectResponse: image.InspectResponse{ID: "sha256:0123456789abcdef0123", Os: "linux", Architecture: "amd64"}}, nil
+	config := &dockerspec.DockerOCIImageConfig{}
+	config.Env = []string{"PATH=/image/bin", "HOME=/home/claude", "COPILOT_AUTO_UPDATE=false", "SESSION_ID=image"}
+	return client.ImageInspectResult{InspectResponse: image.InspectResponse{ID: "sha256:0123456789abcdef0123", Os: "linux", Architecture: "amd64", Config: config}}, nil
 }
 
 func (s *startDaemon) ContainerCreate(_ context.Context, o client.ContainerCreateOptions) (client.ContainerCreateResult, error) {
@@ -114,6 +118,9 @@ func (s *startDaemon) ContainerStart(_ context.Context, id string, _ client.Cont
 				return client.ContainerStartResult{}, err
 			}
 			if err := os.WriteFile(filepath.Join(s.kitDir, "0123456789ab", "kit.path"), []byte("/home/claude/.local/bin\n"), 0o644); err != nil {
+				return client.ContainerStartResult{}, err
+			}
+			if err := os.WriteFile(filepath.Join(s.kitDir, "0123456789ab", "kit.copied"), []byte(s.home+"/.cache/copilot\n/usr/local/bin/codex\n"), 0o644); err != nil {
 				return client.ContainerStartResult{}, err
 			}
 		}
@@ -239,6 +246,7 @@ func newStartFixture(t *testing.T) *startFixture {
 	f.write(bundle, "SYSTEM ROOTS\n")
 	caDir := filepath.Join(host.SessionDir(f.state, "k"), "mitm")
 	f.daemon = newStartDaemon(f.fixture.daemon, caDir, f.kitRoot)
+	f.daemon.home = f.home
 	b := f.backend
 	b.API = f.daemon
 	b.Proxy = f.proxy
@@ -425,6 +433,8 @@ func TestHostStartTheEnvironmentFile(t *testing.T) {
 		"AIXLE_SUPPORT_CONTAINER": "aixle-k-7-support",
 		"NODE_EXTRA_CA_CERTS":     "/home/claude/.mitmproxy/mitmproxy-ca-cert.pem",
 		"API_TOKEN":               "s3cr3t-value",
+		"COPILOT_AUTO_UPDATE":     "false",
+		"SESSION_ID":              "7",
 	}
 	for k, v := range want {
 		if vars[k] != v {
@@ -443,6 +453,13 @@ func TestHostStartTheEnvironmentFile(t *testing.T) {
 	}
 	if !slices.Equal(f.daemon.created["aixle-k-7-kit"].HostConfig.Binds, []string{"/:/host"}) {
 		t.Errorf("kit binds %q", f.daemon.created["aixle-k-7-kit"].HostConfig.Binds)
+	}
+	// What the kit copied from the runtime's home is where the CLI looks for it.
+	if target, err := os.Readlink(filepath.Join(f.home, ".cache", "copilot")); err != nil || target != kit+f.home+"/.cache/copilot" {
+		t.Errorf("the home's link is %q, %v", target, err)
+	}
+	if f.exists(filepath.Join(f.home, "usr")) {
+		t.Error("a kit path outside the home was linked into it")
 	}
 	homes, _ := host.ReadHomes(f.state)
 	if !slices.Equal(homes, []string{f.home}) {

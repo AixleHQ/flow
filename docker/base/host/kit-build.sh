@@ -14,6 +14,9 @@
 #   path <dir>    a directory of the kit that goes on the agent's PATH
 #   node          the runtime needs node; the kit carries the image's, with libatomic
 #
+# kit.copied lists the copied paths: the runner links those under the runtime's
+# HOME into the agent's home on the machine, where the CLI looks for them.
+#
 # `bin/node` in the kit is a wrapper that finds libatomic next to it, so the
 # template needs neither.
 set -euo pipefail
@@ -34,6 +37,7 @@ trap 'rm -rf "$tmp"' EXIT
 copied=()
 needs_node=false
 : > "$tmp/kit.path"
+: > "$tmp/kit.copied"
 while read -r verb arg; do
     case "$verb" in
         ''|\#*) ;;
@@ -42,6 +46,7 @@ while read -r verb arg; do
             mkdir -p "$tmp$(dirname "$arg")"
             cp -a "$arg" "$tmp$arg"
             copied+=("$arg")
+            echo "$arg" >> "$tmp/kit.copied"
             ;;
         path) echo "$arg" >> "$tmp/kit.path" ;;
         node) needs_node=true ;;
@@ -66,7 +71,7 @@ done
 
 if $needs_node; then
     node_bin="$(readlink -f "$(command -v node)")"
-    atomic="$(ldconfig -p | awk '/libatomic\.so\.1 / { print $NF; exit }')"
+    atomic="$(ldconfig -p | awk '/libatomic\.so\.1 / && !found { print $NF; found = 1 }')"
     mkdir -p "$tmp/libexec"
     cp "$node_bin" "$tmp/libexec/node"
     [ -z "$atomic" ] || cp -L "$atomic" "$tmp/lib/libatomic.so.1"
