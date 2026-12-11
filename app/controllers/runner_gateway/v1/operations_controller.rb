@@ -26,6 +26,11 @@ module RunnerGateway
     # 2^63 - 1: runner_operations.sequence is a bigint, so a larger one cannot
     # be bound to the query.
     class OperationsController < ApplicationController
+      # The channel a waiting poll of this environment listens on, set on the answer of a
+      # `wait=0` request that has no ops and no `update`: the runner relay waits on it
+      # (runner-relay.md §10.2.2). A runner ignores it.
+      WAKE_HEADER = "X-Aixle-Runner-Wake"
+
       before_action { authenticate(:access) }
 
       def index
@@ -48,10 +53,15 @@ module RunnerGateway
         answer = { ops: operations.map { |operation| RunnerGatewayOperationResource.new(operation).to_h } }
         offer = update_offer if operations.empty?
         answer[:update] = offer if offer
+        response.set_header(WAKE_HEADER, Runners::Interface.wake_channel(@credential.runner_environment_id)) if wake_advice?(wait, operations, offer)
         render json: answer
       end
 
       private
+
+      def wake_advice?(wait, operations, offer)
+        wait.zero? && operations.empty? && offer.nil?
+      end
 
       # The machine is read again, and only when the platform recommends a
       # newer version than the request's: a session may have taken it during

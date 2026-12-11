@@ -108,6 +108,7 @@ module Runners
 
     def max_poll_wait = Infrastructure::Operations::Queue::MAX_WAIT
     def poll_operations(...) = Infrastructure::Operations::Queue.poll(...)
+    def wake_channel(environment_id) = Infrastructure::Operations::Queue.channel_for(environment_id)
     def record_operation_result!(...) = Infrastructure::Operations::Queue.record_result!(...)
     def expire_overdue_operations! = Infrastructure::Operations::Queue.expire_overdue!
     def prune_operations! = Infrastructure::Operations::Queue.prune!

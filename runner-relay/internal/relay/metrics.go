@@ -15,9 +15,22 @@ const (
 // The results of runner_relay_proxy_requests_total.
 const (
 	ProxyForwarded   = "forwarded"   // the upstream answered, whatever its status
+	ProxyCut         = "cut"         // the shutdown ended the request while it was open
 	ProxyRefused     = "refused"     // the gateway refused the authorization
 	ProxyTooLarge    = "too_large"   // the body was over the cap
 	ProxyUnavailable = "unavailable" // the gateway or the upstream did not answer
+)
+
+// The results of runner_relay_ops_requests_total (§10.2.2).
+const (
+	OpsPassed      = "passed"      // answered at the first read
+	OpsWoken       = "woken"       // a message ended the wait
+	OpsTimedOut    = "timed_out"   // the wait ended
+	OpsReplaced    = "replaced"    // a newer poll of the machine ended the wait
+	OpsDrained     = "drained"     // the drain ended the wait, or refused the request
+	OpsGone        = "gone"        // the runner left
+	OpsShortPoll   = "short_poll"  // no subscription could be had: a plain short read answered
+	OpsUnavailable = "unavailable" // the gateway did not answer: 502
 )
 
 // Metrics are the service's Prometheus metrics (§2.4). The frame and byte counters and
@@ -47,6 +60,16 @@ type Metrics struct {
 	// the ones being forwarded now (§10.3).
 	ProxyRequests *prometheus.CounterVec
 	ProxyInFlight prometheus.Gauge
+
+	// The ops long-poll (§10.2.2): requests by result, the polls waiting now, the channels
+	// subscribed, the time a wait lasted, the time from a message to the answer, and
+	// whether the subscriber's connection to Redis is up.
+	OpsRequests      *prometheus.CounterVec
+	OpsWaiting       prometheus.Gauge
+	OpsSubscriptions prometheus.Gauge
+	OpsWaitSeconds   prometheus.Histogram
+	OpsWakeLag       prometheus.Histogram
+	OpsSubscriberUp  prometheus.Gauge
 }
 
 // NewMetrics registers the metrics in a registry of their own, so a test does not
@@ -101,6 +124,27 @@ func NewMetrics() *Metrics {
 	m.ProxyInFlight = prometheus.NewGauge(prometheus.GaugeOpts{
 		Name: "runner_relay_proxy_in_flight", Help: "Callback proxy requests being forwarded.",
 	})
+	m.OpsRequests = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Name: "runner_relay_ops_requests_total", Help: "Ops long-poll requests, by result.",
+	}, []string{"result"})
+	m.OpsWaiting = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "runner_relay_ops_waiting", Help: "Ops polls waiting for a command.",
+	})
+	m.OpsSubscriptions = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "runner_relay_ops_subscriptions", Help: "Machine channels the ops subscriber is subscribed to.",
+	})
+	m.OpsWaitSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name: "runner_relay_ops_wait_seconds", Help: "How long an ops poll waited.",
+		Buckets: []float64{.1, .5, 1, 2.5, 5, 10, 15, 20, 25, 30},
+	})
+	m.OpsWakeLag = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Name: "runner_relay_ops_wake_lag_seconds", Help: "Time from a wake message's arrival to the poll's answer.",
+		Buckets: []float64{.001, .005, .01, .025, .05, .1, .25, .5, 1, 2.5},
+	})
+	m.OpsSubscriberUp = prometheus.NewGauge(prometheus.GaugeOpts{
+		Name: "runner_relay_ops_subscriber_up", Help: "1 while the ops subscriber's connection to Redis works.",
+	})
+	m.Registry.MustRegister(m.OpsRequests, m.OpsWaiting, m.OpsSubscriptions, m.OpsWaitSeconds, m.OpsWakeLag, m.OpsSubscriberUp)
 	m.Registry.MustRegister(m.ProxyRequests, m.ProxyInFlight, m.MachinesConnected, m.TunnelConnects, m.Replaced, m.StreamsOpen, m.StreamResets,
 		dial, lag, m.SignalsReceived, m.ReconcileRevocations, m.ReconcilePasses, m.RailsRequestSeconds, m.EdgeRequests)
 	for _, sf := range Surfaces {
@@ -113,8 +157,11 @@ func NewMetrics() *Metrics {
 	for _, r := range []string{ResultOK, ResultBadTicket, ResultReplayed, ResultVersion, ResultUnavailable, ResultHandshake} {
 		m.TunnelConnects.WithLabelValues(r)
 	}
-	for _, r := range []string{ProxyForwarded, ProxyRefused, ProxyTooLarge, ProxyUnavailable} {
+	for _, r := range []string{ProxyForwarded, ProxyRefused, ProxyTooLarge, ProxyUnavailable, ProxyCut} {
 		m.ProxyRequests.WithLabelValues(r)
+	}
+	for _, r := range []string{OpsPassed, OpsWoken, OpsTimedOut, OpsReplaced, OpsDrained, OpsGone, OpsShortPoll, OpsUnavailable} {
+		m.OpsRequests.WithLabelValues(r)
 	}
 	return m
 }

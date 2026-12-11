@@ -158,6 +158,39 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The relay forwards a runner's read from its own address and puts the runner's in
+  # X-Forwarded-For (runner-relay.md §10.2.2): the throttle must count the runner.
+  test "the runner gateway's address throttle counts the address the relay forwarded, from a trusted peer only" do
+    address = Rack::Attack.throttles.fetch("runner-gateway/ip")
+    counted = lambda do |remote_addr, forwarded|
+      env = Rack::MockRequest.env_for("/runner/v1/ops", "REMOTE_ADDR" => remote_addr, "HTTP_X_FORWARDED_FOR" => forwarded)
+      address.block.call(Rack::Attack::Request.new(env))
+    end
+
+    assert_equal "203.0.113.9", counted.call("10.42.1.7", "203.0.113.9")
+    assert_equal "203.0.113.9", counted.call("10.42.1.7", "203.0.113.9, 10.42.0.3")
+    assert_equal "198.51.100.20", counted.call("198.51.100.20", "203.0.113.9"), "an untrusted peer chooses nothing"
+  end
+
+  test "a configured RUNNERS_TRUSTED_PROXIES range is trusted: a peer inside it is counted by its forwarded address, one outside it is not" do
+    address = Rack::Attack.throttles.fetch("runner-gateway/ip")
+    counted = lambda do |remote_addr, forwarded|
+      env = Rack::MockRequest.env_for("/runner/v1/ops", "REMOTE_ADDR" => remote_addr, "HTTP_X_FORWARDED_FOR" => forwarded)
+      address.block.call(Rack::Attack::Request.new(env))
+    end
+    default_filter = Rack::Request.ip_filter
+
+    # 100.64.0.0/10 is not a private range: Rack does not trust it by default.
+    assert_equal "100.64.1.5", counted.call("100.64.1.5", "203.0.113.9")
+
+    Rack::Request.ip_filter = RunnerTrustedProxies.ip_filter(default_filter, RunnerTrustedProxies.parse("100.64.0.0/10"))
+    assert_equal "203.0.113.9", counted.call("100.64.1.5", "203.0.113.9"), "a peer inside the range is a proxy"
+    assert_equal "198.51.100.20", counted.call("198.51.100.20", "203.0.113.9"), "a peer outside the range chooses nothing"
+    assert_equal "203.0.113.9", counted.call("10.42.1.7", "203.0.113.9"), "the private ranges stay trusted"
+  ensure
+    Rack::Request.ip_filter = default_filter
+  end
+
   # The two runner-gateway caps are exercised at a lower limit: 600 and 3000 requests through the
   # whole stack took 76 s and 12 s. The numbers themselves are pinned by the next test.
   test "the runner gateway's caps are 600 a minute per credential and 3000 per address" do

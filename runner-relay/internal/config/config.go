@@ -22,9 +22,22 @@ const (
 	DefaultCheckInterval = 60 * time.Second
 )
 
+// The roles of RUNNER_RELAY_ROLE (§10.2.6).
+const (
+	// RoleFull runs everything in one process: the tunnel, the browser edge, the signals,
+	// the reconcile pass, the callback proxy and the ops long-poll.
+	RoleFull = "full"
+	// RoleStateless serves the ops long-poll and the callback proxy only, which hold no
+	// machine-to-pod state and so run on many replicas.
+	RoleStateless = "stateless"
+)
+
 // Config is the service's configuration. It holds secrets (TicketKey,
 // InternalToken): log its fields one by one, never the struct.
 type Config struct {
+	// Role is RoleFull (the default) or RoleStateless (§10.2.6).
+	Role string
+
 	Listen      string
 	AdminListen string
 
@@ -79,7 +92,15 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		return n
 	}
 
+	role := text("RUNNER_RELAY_ROLE", RoleFull)
+	if role != RoleFull && role != RoleStateless {
+		errs = append(errs, fmt.Errorf("RUNNER_RELAY_ROLE must be %q or %q", RoleFull, RoleStateless))
+		role = RoleFull
+	}
+	stateless := role == RoleStateless
+
 	c := Config{
+		Role:               role,
 		Listen:             text("RUNNER_RELAY_LISTEN", DefaultListen),
 		AdminListen:        text("RUNNER_RELAY_ADMIN_LISTEN", DefaultAdminListen),
 		RedisURL:           get("RUNNER_RELAY_REDIS_URL"),
@@ -108,23 +129,28 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		// The value is not echoed: a Redis URL may carry a password.
 		errs = append(errs, errors.New("RUNNER_RELAY_REDIS_URL must be a redis:// or rediss:// URL"))
 	}
-	if len(c.TicketKey) < MinTicketKeyLength {
-		errs = append(errs, fmt.Errorf("RUNNER_RELAY_TICKET_KEY is required and must be at least %d characters", MinTicketKeyLength))
+	// The channel's prefix is part of every name either role subscribes to: Action Cable
+	// always prefixes its channels.
+	if c.RedisChannelPrefix == "" {
+		errs = append(errs, errors.New("RUNNER_RELAY_REDIS_CHANNEL_PREFIX is required"))
 	}
-	if c.RailsURL == "" {
-		errs = append(errs, errors.New("RUNNER_RELAY_RAILS_URL is required"))
-	} else {
-		if u, err := url.Parse(c.RailsURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if !stateless {
+		if len(c.TicketKey) < MinTicketKeyLength {
+			errs = append(errs, fmt.Errorf("RUNNER_RELAY_TICKET_KEY is required and must be at least %d characters", MinTicketKeyLength))
+		}
+		if c.RailsURL == "" {
+			errs = append(errs, errors.New("RUNNER_RELAY_RAILS_URL is required"))
+		} else if u, err := url.Parse(c.RailsURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			errs = append(errs, errors.New("RUNNER_RELAY_RAILS_URL must be an http:// or https:// URL"))
+		}
+		if c.InternalToken == "" {
+			errs = append(errs, errors.New("RUNNER_RELAY_INTERNAL_TOKEN is required"))
 		}
 	}
 	if c.GatewayURL == "" {
 		errs = append(errs, errors.New("RUNNER_RELAY_GATEWAY_URL is required"))
 	} else if u, err := url.Parse(c.GatewayURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		errs = append(errs, errors.New("RUNNER_RELAY_GATEWAY_URL must be an http:// or https:// URL"))
-	}
-	if c.InternalToken == "" {
-		errs = append(errs, errors.New("RUNNER_RELAY_INTERNAL_TOKEN is required"))
 	}
 	if c.MaxFrame < 1024 || c.MaxFrame > 65536 {
 		errs = append(errs, errors.New("RUNNER_RELAY_MAX_FRAME must be between 1024 and 65536"))

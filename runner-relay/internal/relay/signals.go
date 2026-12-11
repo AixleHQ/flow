@@ -20,11 +20,14 @@ const SignalChannel = "runner_relay"
 // channel `<channel_prefix>:<channel>` (`ActionCable::SubscriptionAdapter::ChannelPrefix#channel_with_prefix`,
 // 8.1), or the channel alone when the configuration has no prefix. prefix is
 // `config/cable.yml`'s `channel_prefix` as it is (`aixle_<env>`), without the colon.
-func Channel(prefix string) string {
+func Channel(prefix string) string { return NamedChannel(prefix, SignalChannel) }
+
+// NamedChannel is the Redis channel of any Action Cable channel name, by the rule of Channel.
+func NamedChannel(prefix, name string) string {
 	if prefix == "" {
-		return SignalChannel
+		return name
 	}
-	return prefix + ":" + SignalChannel
+	return prefix + ":" + name
 }
 
 // The signal types of §8.1.

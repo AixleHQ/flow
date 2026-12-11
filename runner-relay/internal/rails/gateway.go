@@ -137,3 +137,88 @@ func (g *Gateway) AuthorizeProxy(ctx context.Context, in ProxyRequest) (ProxyAut
 	}
 	return out, nil
 }
+
+// EndpointOps is the label of runner_relay_rails_request_seconds for the ops long-poll's
+// short reads (docs/design/agent-runtimes/runner-relay.md §10.2).
+const EndpointOps = "ops"
+
+// OpsPath is the gateway endpoint of the ops reads, and the relay's own for the long-poll.
+const OpsPath = "/runner/v1/ops"
+
+// WakeHeader names the channel a waiting poll listens on. The platform sets it on the
+// answer of a `wait=0` read that has no ops and no `update`; the relay strips it.
+const WakeHeader = "X-Aixle-Runner-Wake"
+
+// OpsRequest is a runner's ops request as the relay forwards it.
+type OpsRequest struct {
+	// Header is the runner's header: the ones in authorizationHeaders are sent.
+	Header http.Header
+	// RawQuery is the query to send, already with `wait=0` where the relay holds the wait.
+	RawQuery string
+	// ForwardedFor is the X-Forwarded-For value to send.
+	ForwardedFor string
+}
+
+// OpsAnswer is the gateway's answer to a read, whatever its status.
+type OpsAnswer struct {
+	Status int
+	// Header holds the headers that are passed on (refusalHeaders), not the wake header.
+	Header http.Header
+	Body   []byte
+	// Wake is the value of the wake header, empty when the answer has none.
+	Wake string
+}
+
+// ReadOps makes one short read of the runner's ops. Every answer of the gateway is
+// returned as it is; an error means the gateway did not answer, or answered what this
+// client cannot read.
+func (g *Gateway) ReadOps(ctx context.Context, in OpsRequest) (OpsAnswer, error) {
+	var out OpsAnswer
+	start := time.Now()
+	status := "error"
+	defer func() {
+		if g.Observe != nil {
+			g.Observe(EndpointOps, status, time.Since(start))
+		}
+	}()
+
+	target := g.BaseURL + OpsPath
+	if in.RawQuery != "" {
+		target += "?" + in.RawQuery
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return out, err
+	}
+	for _, name := range authorizationHeaders {
+		for _, v := range in.Header.Values(name) {
+			req.Header.Add(name, v)
+		}
+	}
+	if in.ForwardedFor != "" {
+		req.Header.Set("X-Forwarded-For", in.ForwardedFor)
+	}
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := g.HTTP.Do(req)
+	if err != nil {
+		var uerr *url.Error
+		if errors.As(err, &uerr) {
+			return out, fmt.Errorf("rails: GET ops: %w", uerr.Err)
+		}
+		return out, err
+	}
+	defer resp.Body.Close()
+	status = strconv.Itoa(resp.StatusCode)
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return out, fmt.Errorf("rails: reading the ops answer: %w", err)
+	}
+	out = OpsAnswer{Status: resp.StatusCode, Header: http.Header{}, Body: data, Wake: resp.Header.Get(WakeHeader)}
+	for _, name := range refusalHeaders {
+		for _, v := range resp.Header.Values(name) {
+			out.Header.Add(name, v)
+		}
+	}
+	return out, nil
+}

@@ -469,6 +469,33 @@ func TestRefusalsThatNeedAnOperatorStopTheLoop(t *testing.T) {
 	}
 }
 
+// The relay answers an ops poll `502 upstream_unavailable` when the gateway does not answer and
+// `503 unavailable` when it is draining or full (runner-relay.md §10.2.2): both are the
+// platform being briefly away, not a bug in the runner.
+func TestAPollRefusedWith502Or503BacksOffAndIsNotABug(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+	}{{502, "upstream_unavailable"}, {503, "unavailable"}} {
+		if got := protocol.Classify(refusal(protocol.EndpointOps, tc.status, tc.code)); got != protocol.ActionBackoff {
+			t.Errorf("%d %s is classed %v, not a backoff", tc.status, tc.code, got)
+		}
+
+		gw := newGateway(envOp(1, 1))
+		gw.pollErrs = []error{refusal(protocol.EndpointOps, tc.status, tc.code), refusal(protocol.EndpointOps, tc.status, tc.code)}
+		h := newHarness(t, t.TempDir(), gw)
+		if err := h.run(); err != nil {
+			t.Fatalf("%d: %v", tc.status, err)
+		}
+		if len(h.sleeps) != 2 || h.ran[1] != 1 {
+			t.Errorf("%d: slept %v, ran %v", tc.status, h.sleeps, h.ran)
+		}
+		if strings.Contains(h.logs.String(), "bug in aixle-runner") {
+			t.Errorf("%d was reported as a bug: %s", tc.status, h.logs)
+		}
+	}
+}
+
 func TestARefusedPollStopsAsABug(t *testing.T) {
 	gw := newGateway()
 	gw.pollErrs = []error{refusal(protocol.EndpointOps, 400, "invalid_request")}

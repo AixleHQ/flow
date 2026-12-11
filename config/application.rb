@@ -67,7 +67,7 @@ module Aixle
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets omniauth tasks])
+    config.autoload_lib(ignore: %w[assets omniauth tasks runner_trusted_proxies.rb])
 
     config.generators do |g|
       g.template_engine :haml
