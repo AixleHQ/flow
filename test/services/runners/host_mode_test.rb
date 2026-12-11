@@ -27,11 +27,11 @@ class Runners::HostModeTest < ActiveSupport::TestCase
     assert_equal ports["mitm"], payload["mitm_port"]
     assert_equal ports["proxy"], payload["proxy_port"]
     assert_equal({ "ports" => ports["tunnel"] }, payload["tunnel"])
-    assert_equal false, payload["agent_sudo"]
+    assert_not payload["agent_sudo"]
 
     @runner.update!(config: @runner.config.merge("host" => { "agent_sudo" => true }))
     sudo = Runners::HostMode.start_payload(@session.reload, image: "i", env: {})
-    assert_equal true, sudo["agent_sudo"]
+    assert sudo["agent_sudo"]
   end
 
   test "an absent CLI version is left out of the payload, not sent as null" do
