@@ -51,7 +51,7 @@ const (
 	// ClassSupportContainerUnusable: the support container did not start, did not
 	// get ready, or cannot enter the machine's namespaces.
 	ClassSupportContainerUnusable = "support_container_unusable"
-	// ClassMitmNotReady: the support container's mitmdump wrote no CA certificate.
+	// ClassMitmNotReady: the support container's mitmdump wrote no CA certificate, or its port never accepted a connection.
 	ClassMitmNotReady = "mitm_not_ready"
 )
 
@@ -299,6 +299,9 @@ func (b *Backend) Start(ctx context.Context, sessionID int64, raw json.RawMessag
 
 	// 4. Ready, the CA, the namespaces, the trust stores.
 	if r := b.waitReady(ctx, api, id, filepath.Join(caDir, CACertificate)); r != nil {
+		return abandon(*r)
+	}
+	if r := b.waitMitmPort(ctx, plan.payload.MitmPort); r != nil {
 		return abandon(*r)
 	}
 	if r := b.checkNamespaces(ctx, api, id); r != nil {
@@ -642,8 +645,9 @@ func (b *Backend) placeKit(ctx context.Context, api StartAPI, plan *startPlan, k
 			env = append(env, name+"="+value)
 		}
 	}
+	kitContainer := fmt.Sprintf("aixle-%s-%d-kit", b.Key, plan.sessionID)
 	created, err := api.ContainerCreate(ctx, client.ContainerCreateOptions{
-		Name: fmt.Sprintf("aixle-%s-%d-kit", b.Key, plan.sessionID),
+		Name: kitContainer,
 		Config: &container.Config{
 			Image: plan.ref, User: "0", Env: env,
 			Entrypoint: []string{"bash", "-c", script},
@@ -659,6 +663,10 @@ func (b *Backend) placeKit(ctx context.Context, api StartAPI, plan *startPlan, k
 		Platform: docker.ImagePlatform(ctx, api, plan.ref),
 	})
 	if err != nil {
+		if ctx.Err() != nil {
+			// The daemon may have made the container before the answer was cut.
+			b.removeQuietly(ctx, api, kitContainer)
+		}
 		return fail(ClassKitFailed, "creating the kit's container failed: %v", err)
 	}
 	defer b.removeQuietly(ctx, api, created.ID)
@@ -877,6 +885,10 @@ func (b *Backend) startSupport(ctx context.Context, api StartAPI, plan *startPla
 		Name: plan.name, Config: config, HostConfig: hostConfig, Platform: docker.ImagePlatform(ctx, api, plan.ref),
 	})
 	if err != nil {
+		if ctx.Err() != nil {
+			// The daemon may have made the container before the answer was cut.
+			b.removeQuietly(ctx, api, plan.name)
+		}
 		if r := pastDeadline(ctx, "creating "+plan.name); r != nil {
 			return "", r
 		}
@@ -951,6 +963,34 @@ func (b *Backend) waitReady(ctx context.Context, api StartAPI, id, caPEM string)
 				return fail(ClassMitmNotReady, "the support container is ready, and its mitmdump wrote no %s within %s", CACertificate, b.readyTimeout())
 			}
 			return fail(ClassSupportContainerUnusable, "the support container did not print %q within %s: %s", ReadyLine, b.readyTimeout(), tail(stdout+stderr, 2000))
+		case <-time.After(b.pollInterval()):
+		}
+	}
+}
+
+// waitMitmPort waits for mitmdump's port to accept a connection on loopback: the
+// certificate is written before the proxy listens, so a live process with the CA
+// in place can still have a closed port (`mitm_not_ready`).
+func (b *Backend) waitMitmPort(ctx context.Context, port int) *protocol.Result {
+	waitCtx, cancel := context.WithTimeout(ctx, b.readyTimeout())
+	defer cancel()
+	dialer := b.dialer()
+	for {
+		dctx, dcancel := context.WithTimeout(waitCtx, 2*time.Second)
+		conn, err := dialer.Dial(dctx, port)
+		dcancel()
+		if err == nil {
+			conn.Close()
+			return nil
+		}
+		select {
+		case <-waitCtx.Done():
+			if r := pastDeadline(ctx, "waiting for the MITM port"); r != nil {
+				return r
+			}
+			r := protocol.ErrorResult(ClassMitmNotReady, fmt.Sprintf(
+				"the MITM proxy's port %d did not accept a connection within %s: %v", port, b.readyTimeout(), err))
+			return &r
 		case <-time.After(b.pollInterval()):
 		}
 	}

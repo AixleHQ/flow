@@ -1380,7 +1380,8 @@ The steps:
    session again.
 4. The runner waits for the script's `Container ready.` line and for `mitmproxy-ca-cert.pem` in the
    CA directory (`support_container_unusable` when the container exits or never prints the line,
-   `mitm_not_ready` when the certificate never comes), checks that the container can enter pid 1's
+   `mitm_not_ready` when the certificate never comes), waits for mitmdump's port to accept a
+   connection on `127.0.0.1` (`mitm_not_ready` when it never does), checks that the container can enter pid 1's
    namespaces (`support_container_unusable`), and installs trust in the agent's own stores only:
    `<home>/.mitmproxy/mitmproxy-ca-cert.pem` and `<home>/.mitmproxy/combined-ca-bundle.pem` (the
    machine's bundle and the CA), and the NSS store when the machine has `certutil`. The machine's
