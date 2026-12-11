@@ -19,6 +19,7 @@ governance, community health — carry none.
 - **Admin**: a company's members page in `/admin` has **Make owner** and **Make admin**, and a company made in `/admin` invites its **Owner email** as its owner.
 
 ### Changed
+- **Profile**: `list_assets` on the personal MCP server no longer returns `kind`, which was always empty.
 - **Company settings**: cancelling or resuming the subscription, applying an AWS Marketplace subscription, the number of workers and the controls on **Settings → Access** are the owners' now. Admins who are not owners still see Billing and Access, and Billing names the owners to ask. Billing emails, and the trial and billing items in **Needs attention**, go to owners only. Anyone who can make changes can still add a card or pay an open invoice.
 - **Admin**: upgrading names each company's first owners from its active admins of its own (never a partner agency's): the earliest of them, and every one whose address is at the company's email domain. A company that already has an owner is left alone, and one without such an admin has no owner until an operator names one with **Make owner** on its members page in `/admin`, which is also where an operator moves the role to someone else.
 
@@ -27,6 +28,7 @@ governance, community health — carry none.
 - **Sessions & Runs**: in Sentry, each workflow activity's errors and logs carry a trace of their own. Activities that ran one after another on a worker thread shared one trace id, so Sentry linked unrelated sessions' issues as the same trace.
 - **Reviews**: feedback on a review an interactive session opened no longer gets lost on the way. A delivery that gave up, or one that met a session being restored, is tried again within five minutes, and so are page chat messages left waiting. Each feedback on the review's screen says whether it reached the session, and submitting says so too. When the session that asked ends for good, its open review closes and says why, instead of taking feedback no agent reads.
 - **Sign-in & onboarding**: the `flow-web` image runs oauth2 2.1.0, which Google and Microsoft sign-in use to exchange the code for a token. oauth2 2.0.25 followed a redirect from the token endpoint to another host and sent the request body, the authorization code with it, there too (GHSA-h4fh-g8xf-8255); 2.1.0 refuses such a redirect.
+- **Inbox**: a step waiting for your decision no longer shows a stray " · " before its run when the project's name is missing.
 - **Reviews**: review feedback and page chat messages no longer cut into an agent's turn or join words someone left half typed in the session's terminal. Flow types its prompt only when the agent is between turns and its input box is empty, and waits while someone is typing there. Codex and Kiro used to drop the work they were doing for the feedback.
 
 ## [1.28.0] - 2026-12-09

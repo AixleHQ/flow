@@ -42,7 +42,7 @@ module Notifications
         end
 
         def meta(notification)
-          parts = [ project_name(notification), run_label(notification) ]
+          parts = [ project_name(notification), run_label(notification) ].compact
           unless notification.resolved?
             left = ((notification.created_at + DECISION_WINDOW - Time.current) / 1.hour).ceil
             parts << "fails if nobody decides within #{left} h" if left.positive?
