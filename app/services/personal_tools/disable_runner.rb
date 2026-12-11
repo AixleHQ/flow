@@ -18,7 +18,7 @@ module PersonalTools
       refusing do
         scope = runner_scope!
         runner = find_writable_runner!(scope, :disable?)
-        raise Refusal, state_refusal(runner, "disabled") unless Runners::Interface.transition_runner!(runner, :disable)
+        raise Refusal, state_refusal(runner, "disabled") unless Runners::Interface.transition_runner(runner, :disable)
 
         success(serialize_runner(runner.reload, scope: scope))
       end

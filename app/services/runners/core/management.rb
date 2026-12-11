@@ -55,9 +55,16 @@ module Runners
         attributes.to_h.symbolize_keys.slice(*allowed)
       end
 
+      # The events `transition` serves. The others of the state machine (`revoke`, the health
+      # events) have their own paths: a revoke goes through `revoke_runner!`, with its cleanup.
+      TRANSITION_EVENTS = %i[disable enable].freeze
+
       # Fires the runner's state event (`disable`, `enable`) when its status allows it. False,
-      # with the runner untouched, when it does not: the caller words the refusal.
+      # with the runner untouched, when it does not: the caller words the refusal. Any other
+      # event is a programming error and raises ArgumentError.
       def transition(runner, event)
+        raise ArgumentError, "transition serves #{TRANSITION_EVENTS.join(' and ')}, not #{event.inspect}" unless TRANSITION_EVENTS.include?(event.to_sym)
+
         return false unless runner.public_send(:"may_#{event}?")
 
         runner.public_send(:"#{event}!")

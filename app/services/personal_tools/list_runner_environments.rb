@@ -6,7 +6,7 @@ module PersonalTools
 
     tool do
       display_name "List Runner Environments"
-      description "List a runner's machines (a manual runner: state, version, last heard, auto_update, facts) or " \
+      description "List a runner's machines (a manual runner: state, version, last heard, auto_update) or " \
                   "its environments (a coder runner: state and reason, the session each holds, workspace_url). " \
                   "#{RunnerSupport::SCOPE_NOTE}"
       audience :user
@@ -39,7 +39,7 @@ module PersonalTools
         session_id: machine.current_session_id, runner_version: machine.runner_version,
         last_heartbeat_at: machine.last_heartbeat_at, auto_update: machine.auto_update,
         first_seen_ip: machine.first_seen_ip, revoked_by_operator: machine.revoked_by_operator?,
-        created_by_name: machine.created_by&.name, created_at: machine.created_at, facts: machine.facts }
+        created_by_name: machine.created_by&.name, created_at: machine.created_at }
     end
 
     def serialize_environment(environment)

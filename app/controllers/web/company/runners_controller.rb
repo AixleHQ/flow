@@ -86,7 +86,7 @@ class Web::Company::RunnersController < Web::Company::ApplicationController
   def transition(event, done)
     runner = company_runners.find(params[:id])
 
-    unless Runners::Interface.transition_runner!(runner, event)
+    unless Runners::Interface.transition_runner(runner, event)
       return redirect_to company_settings_runner_path(runner), alert: "A #{runner.status} runner cannot be #{done}"
     end
 
