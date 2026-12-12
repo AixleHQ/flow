@@ -147,6 +147,7 @@ Machine revoke / unregister
                            (end_registration! is private to the core module; the two public calls differ in the reason, §7.2)
 
 Session start            RunnerRuntime#create_container
+                         → Interface.session_start_request(session, spec) → Operations::SessionCalls (op, payload, container name; `container.start`'s payload from Operations::ContainerStart, `host.start`'s from Gateway::HostMode)
                          → Core::Allocation.acquire!
                            (tx) → Store::Locks.runner_for_update! → Store::Environments (take / create!) → Adapter#new_environment | #wait_for_environment!
                            (after, no lock) → Adapter#advance!   → provision | prepare | inject_bootstrap (provisioned types), Relay::Signals
@@ -215,6 +216,8 @@ app/services/runners/
       queue.rb                       Operations::Queue      enqueue!, wake, claim, complete, expire
       run.rb                         Operations::Run        call: enqueue, wake, await, return an Outcome
       outcome.rb                     Operations::Outcome    was RunnerRuntime::Outcome; failure_text
+      session_calls.rb               Operations::SessionCalls  a session's start request (op, payload, container name), stop op, pane shell and exec path, by the runner's execution mode
+      container_start.rb             Operations::ContainerStart  the `container.start` payload and the image: composed here, next to `host.start`'s (`Gateway::HostMode.start_payload`), never in `RunnerRuntime`
     gateway/                         what the runner's HTTPS protocol needs
       protocol_schema.rb             Gateway::ProtocolSchema
       version.rb                     Gateway::Version

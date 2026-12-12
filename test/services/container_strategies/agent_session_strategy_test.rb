@@ -885,6 +885,7 @@ module ContainerStrategies
 
       runtime_mock = mock("runtime")
       strategy.stubs(:runtime).returns(runtime_mock)
+      runtime_mock.stubs(:pane_shell).returns("bash")
       runtime_mock.expects(:write_file)
                   .with(container_mock, "/tmp/.aixle-prompt", "Run tests", mode: 0o600, uid: 1001, gid: 1001)
                   .returns(true)
@@ -901,14 +902,10 @@ module ContainerStrategies
       strategy.send(:launch_agent_in_tmux, container_mock)
     end
 
-    # The tmux server of a host-mode session is in the support container: a respawn command
-    # runs there, where the launch script (written on the machine) is not, unless it goes
-    # through the pane's shell, which enters the machine's namespaces.
-    test "a host-mode session's launch script is run through the pane's host shell" do
-      runner = create(:runner, :coder, company: @company, config: { "execution_mode" => "host" })
-      @session.update_columns(runner_id: runner.id)
+    test "the launch script is run through the shell the runtime names for the pane" do
       @session.update!(mode: "non_interactive", initial_prompt: "Run tests")
       runtime = stub_container_runtime
+      runtime.stubs(:pane_shell).with(@session).returns("/opt/aixle/host-bin/host-shell")
 
       strategy = build_strategy
       strategy.stubs(:runtime).returns(runtime)
@@ -938,12 +935,10 @@ module ContainerStrategies
 
     # Cursor fixes a turn's tools when the turn starts, and connects its MCP servers in the
     # background: given in argv, the prompt could start before the Flow tools were there.
-    # The tmux client runs in the support container, where /tmp is not the machine's: the
-    # prompt file written on the machine is read under the machine's root.
-    test "a Cursor session on a host runner has its prompt loaded from the machine's file" do
-      runner = create(:runner, :coder, company: @company, config: { "execution_mode" => "host" })
-      @session.update_columns(runner_id: runner.id)
+    # The prompt file is loaded from the path the runtime names for the tmux client.
+    test "a Cursor session has its prompt loaded from the path the runtime gives for the file" do
       runtime = stub_container_runtime
+      runtime.stubs(:exec_path).with(@session, "/tmp/.aixle-prompt").returns('"${AIXLE_HOST_ROOT:-/host}"/tmp/.aixle-prompt')
       @session.update!(agent_type: "cursor_cli", mode: "non_interactive", initial_prompt: "Draft the post")
       runtime.on_next_exec("respawn-pane") { Sessions::ToolsListed.record!(@session.reload) }
 

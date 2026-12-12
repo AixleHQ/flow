@@ -77,8 +77,9 @@ class Runners::LayeringTest < ActiveSupport::TestCase
     assert_empty offenders, layer_message("Code outside adapters/ checks a runner type", offenders)
   end
 
-  # A read of a runner's execution mode: `host_mode?`, or its `execution_mode` config key.
-  EXECUTION_MODE_READ = /\bhost_mode\?|\bconfig(?:\.to_h)?\[["']execution_mode["']\]|ConfigSchema\.value\([^)]*["']execution_mode["']/
+  # A read of a runner's or a session's execution mode: `host_mode?`, `host_session?`, `HostMode.*`,
+  # or the `execution_mode` config key.
+  EXECUTION_MODE_READ = /\bhost_mode\?|\bhost_session\?|\bHostMode\b|\bconfig(?:\.to_h)?(?:\[|\.dig\(|\.fetch\()\s*(?::execution_mode|["']execution_mode["'])|ConfigSchema\.value\([^)]*["']execution_mode["']/
 
   test "no code outside app/services/runners reads a runner's execution mode" do
     assert_empty execution_mode_reads, layer_message("Code outside app/services/runners reads a runner's execution mode: ask Runners::Interface", execution_mode_reads)
@@ -86,14 +87,24 @@ class Runners::LayeringTest < ActiveSupport::TestCase
 
   test "the execution mode scan finds a read outside app/services/runners" do
     assert_match(EXECUTION_MODE_READ, "session.runner&.host_mode?")
+    assert_match(EXECUTION_MODE_READ, "Runners::Interface.host_session?(session)")
+    assert_match(EXECUTION_MODE_READ, "Runners::Infrastructure::Gateway::HostMode.session?(session)")
+    assert_match(EXECUTION_MODE_READ, "HostMode.enabled?(runner)")
     assert_match(EXECUTION_MODE_READ, %(runner.config["execution_mode"] == "host"))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h["execution_mode"]))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.dig("execution_mode")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h.dig("execution_mode")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.fetch("execution_mode", "container")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h.fetch("execution_mode")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config[:execution_mode]))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h[:execution_mode]))
     assert_match(EXECUTION_MODE_READ, %(Runners::Infrastructure::ConfigSchema.value(config, "execution_mode")))
     assert_no_match(EXECUTION_MODE_READ, %(tool.execution_mode.app?))
 
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p("#{dir}/app/services/container_runtime")
       File.write("#{dir}/app/services/container_runtime/leaky.rb", "x = session.runner&.host_mode? # a read\n")
-      File.write("#{dir}/app/services/container_runtime/clean.rb", "# host_mode? in a comment\nx = Runners::Interface.host_session?(s)\n")
+      File.write("#{dir}/app/services/container_runtime/clean.rb", "# host_mode? in a comment\nx = Runners::Interface.session_pane_shell(s)\n")
 
       found = execution_mode_reads(root: Pathname(dir))
 

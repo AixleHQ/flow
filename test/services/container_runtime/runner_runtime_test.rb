@@ -67,7 +67,7 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     configs.each do |config|
       @runner.update!(config: config)
 
-      payload = @runtime.send(:container_payload, @session.reload, spec)
+      payload = Runners::Interface.session_start_request(@session.reload, spec).payload
 
       assert_not has_null.call(payload), "#{config.inspect} sent a null: #{payload.inspect}"
     end
@@ -122,6 +122,31 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     @runtime.cleanup_session(@host_handle)
 
     assert_equal %w[host.start host.stop], host_runner.ops
+  end
+
+  test "a host runner's runtime hides the pane's shell and the machine's path of a file the session wrote" do
+    host = start_host_session
+
+    assert_equal "/opt/aixle/host-bin/host-shell", @runtime.pane_shell(host)
+    assert_equal '"${AIXLE_HOST_ROOT:-/host}"/tmp/.aixle-prompt', @runtime.exec_path(host, "/tmp/.aixle-prompt")
+  end
+
+  test "a container runner's runtime runs the pane's process in bash and reads a file where it was written" do
+    assert_equal "bash", @runtime.pane_shell(@session)
+    assert_equal "/tmp/.aixle-prompt", @runtime.exec_path(@session, "/tmp/.aixle-prompt")
+  end
+
+  test "a start request carries the op, the payload and the session's container name, in either mode" do
+    held = create(:runner_session, :holding, environment: create(:runner_environment, runner: @runner, state: :idle))
+    container = Runners::Interface.session_start_request(held, spec(session: held))
+    host_session = start_host_session
+    host = Runners::Interface.session_start_request(host_session, spec(session: host_session))
+
+    assert_equal "container.start", container.op
+    assert_equal "aixle-#{RunnerEnvironment.held_by(held).key}-#{held.id}", container.container_name
+    assert_equal "host.start", host.op
+    assert_equal Runners::Interface.session_container_name(host_session), host.container_name
+    assert_not host.payload.key?("mounts")
   end
 
   test "a host runner's callback proxy is on the machine's loopback, in the session's own port" do

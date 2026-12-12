@@ -70,12 +70,6 @@ module ContainerStrategies
       ready || exit 3
       tmux load-buffer -b aixle-prompt %<prompt>s \; paste-buffer -p -d -b aixle-prompt -t agent \; run-shell 'sleep 1' \; send-keys -t agent Enter
     SH
-    PASTE_PROMPT = format(PASTE_PROMPT_TEMPLATE, prompt: PROMPT_PATH)
-
-    # In host mode the tmux client runs in the support container, and the prompt file was
-    # written on the machine: the support container sees it under the machine's root
-    # (AIXLE_HOST_ROOT, /host), as host-shell reads the session's environment file.
-    PASTE_PROMPT_ON_HOST = format(PASTE_PROMPT_TEMPLATE, prompt: "\"${AIXLE_HOST_ROOT:-/host}\"#{PROMPT_PATH}")
 
     # `exec` assembles the session before launching the agent — skills, repositories
     # and the BMAD install, which alone may take BmadMethodInjector::INSTALL_TIMEOUT
@@ -381,7 +375,7 @@ module ContainerStrategies
       end
 
       if session.mode == "non_interactive"
-        launch_as_pane_process(container, cmd, adapter.container_uid, host: Runners::Interface.host_session?(session))
+        launch_as_pane_process(container, session, cmd, adapter.container_uid)
       else
         send_tmux_command(container, "clear; #{cmd}")
       end
@@ -393,7 +387,7 @@ module ContainerStrategies
       seconds = Settings.agents.mcp.startup_timeout_ms / 1000
       raise ToolsNotConnectedError.new(seconds) unless Sessions::ToolsListed.wait(session, timeout: seconds)
 
-      paste = Runners::Interface.host_session?(session) ? PASTE_PROMPT_ON_HOST : PASTE_PROMPT
+      paste = format(PASTE_PROMPT_TEMPLATE, prompt: runtime.exec_path(session, PROMPT_PATH))
       _stdout, stderr, status = runtime.exec(container, [ "sh", "-c", paste ], stdout: true, stderr: true)
       raise "Could not give the agent its prompt: #{Array(stderr).join.strip.presence || "exit #{status}"}" unless status.to_i.zero?
 
@@ -413,16 +407,14 @@ module ContainerStrategies
     # CLI starts from an interactive bash that execs into the launch script, so it gets
     # the environment a command typed into the pane would, ~/.bashrc included (Cursor CLI
     # is on the PATH only through it). The pane's pipe to /tmp/terminal_output.log
-    # survives the respawn. In host mode the tmux server is in the support container, and a
-    # respawn command runs there, not on the machine where the launch script was written:
-    # it goes through the pane's shell (host-shell), which enters the machine's namespaces
-    # and starts the same `bash -ic` as the agent's user.
-    def launch_as_pane_process(container, cmd, uid, host: false)
+    # survives the respawn. The runtime says which shell starts the process
+    # (ContainerRuntime::BaseRuntime#pane_shell).
+    def launch_as_pane_process(container, session, cmd, uid)
       unless runtime.write_file(container, LAUNCH_PATH, "#{cmd}\n", mode: 0o700, uid: uid, gid: uid)
         raise "Could not write the session's launch script into the container"
       end
 
-      shell = host ? Runners::Interface.host_pane_shell : "bash"
+      shell = runtime.pane_shell(session)
       script = "for i in $(seq 1 30); do tmux has-session -t agent 2>/dev/null && break; sleep 0.2; done; " \
                "tmux set-option -w -t agent remain-on-exit on \\; " \
                "respawn-pane -k -t agent #{Shellwords.shellescape("#{shell} -ic 'exec bash #{LAUNCH_PATH}'")}"
