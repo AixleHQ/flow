@@ -6,10 +6,12 @@
 class ToolFile < ApplicationRecord
   include ToolFileUploader::Attachment(:file)
 
+  PATH_FORMAT = %r{\A/workspace/.+\z}
+
   belongs_to :tool
 
   validates :path, presence: true,
-                   format: { with: %r{\A/workspace/.+\z}, message: "must start with /workspace/" },
+                   format: { with: PATH_FORMAT, message: "must start with /workspace/" },
                    uniqueness: { scope: :tool_id, message: "already exists for this tool" }
   validate :content_or_file_present
   # The tool form posts multipart (it may carry an upload), and multipart form
