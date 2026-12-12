@@ -64,12 +64,18 @@ module ContainerStrategies
     # Pastes the prompt file into the agent pane and submits it. A bracketed paste keeps a
     # multi-line prompt one message, so it waits until the CLI's prompt box has turned
     # bracketed paste on (tmux's own record of the pane, `bracket_paste_flag`).
-    PASTE_PROMPT = format(<<~'SH', prompt: PROMPT_PATH)
+    PASTE_PROMPT_TEMPLATE = <<~'SH'
       ready() { [ "$(tmux display -p -t agent '#{bracket_paste_flag}')" = 1 ]; }
       for i in $(seq 1 60); do ready && break; sleep 0.5; done
       ready || exit 3
       tmux load-buffer -b aixle-prompt %<prompt>s \; paste-buffer -p -d -b aixle-prompt -t agent \; run-shell 'sleep 1' \; send-keys -t agent Enter
     SH
+    PASTE_PROMPT = format(PASTE_PROMPT_TEMPLATE, prompt: PROMPT_PATH)
+
+    # In host mode the tmux client runs in the support container, and the prompt file was
+    # written on the machine: the support container sees it under the machine's root
+    # (AIXLE_HOST_ROOT, /host), as host-shell reads the session's environment file.
+    PASTE_PROMPT_ON_HOST = format(PASTE_PROMPT_TEMPLATE, prompt: "\"${AIXLE_HOST_ROOT:-/host}\"#{PROMPT_PATH}")
 
     # `exec` assembles the session before launching the agent — skills, repositories
     # and the BMAD install, which alone may take BmadMethodInjector::INSTALL_TIMEOUT
@@ -387,7 +393,8 @@ module ContainerStrategies
       seconds = Settings.agents.mcp.startup_timeout_ms / 1000
       raise ToolsNotConnectedError.new(seconds) unless Sessions::ToolsListed.wait(session, timeout: seconds)
 
-      _stdout, stderr, status = runtime.exec(container, [ "sh", "-c", PASTE_PROMPT ], stdout: true, stderr: true)
+      paste = session.runner&.host_mode? ? PASTE_PROMPT_ON_HOST : PASTE_PROMPT
+      _stdout, stderr, status = runtime.exec(container, [ "sh", "-c", paste ], stdout: true, stderr: true)
       raise "Could not give the agent its prompt: #{Array(stderr).join.strip.presence || "exit #{status}"}" unless status.to_i.zero?
 
       Rails.logger.info("[AgentSession] session=#{session.id} prompt pasted once the agent listed its tools")
