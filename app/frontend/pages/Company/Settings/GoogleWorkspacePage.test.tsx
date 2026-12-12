@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildSharedPermissions } from 'test/factories/sharedProps';
+import { inertiaState } from 'test/inertiaMock';
 import { renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
 
 import { companySettingsGoogleWorkspaceConnectionPath, companySettingsGoogleWorkspacePath } from 'shared/routes';
@@ -81,6 +82,15 @@ describe('Company/Settings/GoogleWorkspacePage', () => {
     expect(screen.getByLabelText('Client ID')).toHaveValue('123-abc.apps.googleusercontent.com');
     expect(screen.getByPlaceholderText('Stored — leave blank to keep')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'People may connect their own Google account' })).toBeChecked();
+  });
+
+  it('empties the form once the client is removed', () => {
+    const { rerender } = renderWith({ client: { clientId: '123-abc.apps.googleusercontent.com' } });
+
+    inertiaState.pageProps = { ...inertiaState.pageProps, client: null };
+    rerender(<GoogleWorkspacePage />);
+
+    expect(screen.getByLabelText('Client ID')).toHaveValue('');
   });
 
   it('shows why a save was refused', () => {

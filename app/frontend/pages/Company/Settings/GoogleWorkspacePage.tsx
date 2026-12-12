@@ -282,6 +282,7 @@ export default function GoogleWorkspacePage() {
           {errors?.base && <Alert color="red">{errors.base}</Alert>}
 
           <ClientForm
+            key={client?.clientId ?? 'none'}
             client={client}
             callbackUrl={callbackUrl}
             personalConnections={personalConnections}
