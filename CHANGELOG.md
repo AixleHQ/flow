@@ -13,6 +13,9 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+- **Tasks**: a task's Edit limits panel shows only the limits in effect; other workflows and measures are added on demand, and "No limit for this task" is a button under the field.
+
 ## [1.30.0] - 2026-12-12
 
 ### Added
