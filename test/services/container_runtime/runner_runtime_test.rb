@@ -50,6 +50,29 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     assert_equal 7800, @host_runner.operations.sole[:payload]["proxy_port"]
   end
 
+  test "container.start never carries a null: an absent value is left out" do
+    has_null = lambda do |value|
+      case value
+      when Hash then value.values.any?(&has_null)
+      when Array then value.any?(&has_null)
+      else value.nil?
+      end
+    end
+    configs = [
+      {},
+      { "container" => { "home_mount" => { "path" => "/home/agent" }, "extra_mounts" => [ { "source" => "/srv", "target" => "/mnt/srv" } ],
+                         "cache_mounts" => [ { "host_path" => "/var/cache/x", "target" => "/x" } ],
+                         "acknowledged_writable_mounts" => [ "/x" ] } }
+    ]
+    configs.each do |config|
+      @runner.update!(config: config)
+
+      payload = @runtime.send(:container_payload, @session.reload, spec)
+
+      assert_not has_null.call(payload), "#{config.inspect} sent a null: #{payload.inspect}"
+    end
+  end
+
   test "container.start carries the bridge session's tunnel ports, and no port variable" do
     @runner.update!(config: @runner.config.deep_merge("container" => { "network" => "bridge" }))
 
