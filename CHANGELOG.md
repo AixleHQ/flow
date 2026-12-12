@@ -29,6 +29,9 @@ governance, community health — carry none.
 ### Fixed
 - **Wrappers**: a custom tool saved with an input schema whose keys were not in the order Postgres stores them no longer disappears from agents' sessions. A tool already hidden this way comes back once it is saved again.
 
+### Fixed
+- Sessions & Runs: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2. Self-hosted installations: pull the new agent images.
+
 ## [1.29.0] - 2026-12-11
 
 ### Added
