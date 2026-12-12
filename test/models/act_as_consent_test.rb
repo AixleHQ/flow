@@ -65,4 +65,11 @@ class ActAsConsentTest < ActiveSupport::TestCase
     assert_not ActAsConsent.allows?(user: @user, project: @project, provider: "gitlab", scope: :own)
     assert_not ActAsConsent.allows?(user: @user, project: @project, provider: "bitbucket", scope: :others)
   end
+
+  test "Google offers no switch for tasks that aren't the person's" do
+    consent = build(:act_as_consent, provider: "google", in_others_tasks: true)
+
+    assert_not consent.valid?
+    assert_includes consent.errors[:in_others_tasks], "is not offered for google"
+  end
 end

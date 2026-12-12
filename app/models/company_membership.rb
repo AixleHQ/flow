@@ -208,6 +208,8 @@ class CompanyMembership < ApplicationRecord
   # membership (TerminalSession#owner_entitled?), and the sessions themselves
   # are stopped so nothing keeps working on the company's repositories.
   after_update_commit :stop_company_sessions, if: -> { saved_change_to_state? && state == "revoked" }
+  # ...and no personal Google connection made through the company's client.
+  after_update_commit :drop_google_connections, if: -> { saved_change_to_state? && state == "revoked" }
 
   # In-transaction (not _commit): the transfer and the revocation must land
   # together, or a crash between them leaves projects owned by a non-member.
@@ -624,6 +626,10 @@ class CompanyMembership < ApplicationRecord
     Notifications.publish("membership.role_changed", subject: self, company: company,
                                                      actor: Current.user_session&.user,
                                                      previous_role: previous_role.to_s)
+  end
+
+  def drop_google_connections
+    GoogleWorkspace::DropConnectionsJob.perform_later(user_id, company_id)
   end
 
   def stop_company_sessions

@@ -763,6 +763,13 @@ scope module: :web, defaults: { format: :html } do
         post :decline
       end
     end
+    # The company's own Google client and its people's connections through it
+    # (docs/design/google-personal-connections.md §7).
+    get "settings/google_workspace", to: "google_workspaces#show", as: :settings_google_workspace
+    patch "settings/google_workspace", to: "google_workspaces#update"
+    delete "settings/google_workspace", to: "google_workspaces#destroy"
+    delete "settings/google_workspace/connections/:id", to: "google_workspaces#remove_connection",
+                                                        as: :settings_google_workspace_connection
     # Company runners, another settings tab (docs/design/agent-runtimes/DESIGN.md
     # §3.2). `destroy` is the soft delete that revokes.
     resources :runners, path: "settings/runners", as: :settings_runners,

@@ -157,10 +157,12 @@ class UserConnectionsTest < ActiveSupport::TestCase
   test "available_providers, connections_of, consents_of and label answer for every provider" do
     github = create(:oauth_credential, :github_user, owner: @user)
 
-    assert_equal %w[github gitlab bitbucket], UserConnections.available_providers.keys
-    assert_equal({ "github" => github, "gitlab" => nil, "bitbucket" => nil }, UserConnections.connections_of(user: @user))
-    assert_equal %w[github gitlab bitbucket], UserConnections.consents_of(user: @user, company: @company).keys
+    assert_equal %w[github gitlab bitbucket google], UserConnections.available_providers(company: @company).keys
+    assert_equal({ "github" => github, "gitlab" => nil, "bitbucket" => nil, "google" => nil },
+                 UserConnections.connections_of(user: @user, company: @company))
+    assert_equal %w[github gitlab bitbucket google], UserConnections.consents_of(user: @user, company: @company).keys
     assert_equal "GitLab", UserConnections.label(provider: "gitlab")
+    assert_equal "Google", UserConnections.label(provider: "google")
     assert_equal "Bitbucket", UserConnections.label(provider: "bitbucket")
     assert_raises(UserConnections::UnknownProvider) { UserConnections.label(provider: "azure_devops") }
   end
@@ -195,5 +197,20 @@ class UserConnectionsTest < ActiveSupport::TestCase
 
     assert_equal "bitbucket", consent.provider
     assert consent.in_others_tasks
+  end
+
+  test "Google is available in a company with personal connections on, and offers only own tasks" do
+    assert_not UserConnections.available?(provider: "google", company: @company)
+
+    create(:integration, :google_workspace, company: @company)
+
+    assert UserConnections.available?(provider: "google", company: @company)
+    assert_raises(UserConnections::SwitchNotOffered) do
+      UserConnections.update_consent!(user: @user, company: @company, provider: "google", project_id: @alpha.id,
+                                      in_others_tasks: true)
+    end
+    consent = UserConnections.update_consent!(user: @user, company: @company, provider: "google",
+                                              project_id: @alpha.id, in_own_tasks: true)
+    assert consent.in_own_tasks
   end
 end

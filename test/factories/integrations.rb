@@ -296,6 +296,21 @@ FactoryBot.define do
       status { :active }
     end
 
+    # A company's own Google client, its people allowed to connect with the default presets
+    # (docs/design/google-personal-connections.md §5).
+    trait :google_workspace do
+      provider { :google_workspace }
+      status { :active }
+      name { "Google Workspace" }
+      project { nil }
+      connected_by { nil }
+      settings { { "personal_connections" => true, "personal_presets" => GoogleWorkspace::DEFAULT_PRESETS } }
+
+      after(:create) do |integration|
+        create(:oauth_client, :google_workspace, integration: integration)
+      end
+    end
+
     trait :error do
       status { :error }
       settings { { error: "Connection failed" } }

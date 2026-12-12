@@ -47,4 +47,21 @@ describe('Company/Settings/SettingsTabs', () => {
     renderAuthedPage(tabs);
     expect(screen.queryByRole('tab', { name: 'Partner' })).not.toBeInTheDocument();
   });
+
+  it("shows the Google Workspace tab to the company's own admins only", () => {
+    const tabs = (
+      <SettingsTabs active="general" companyName="Acme">
+        <p>General settings</p>
+      </SettingsTabs>
+    );
+
+    const { unmount } = renderAuthedPage(tabs, {
+      props: { permissions: buildSharedPermissions({ isClientAdmin: true }) },
+    });
+    expect(screen.getByRole('tab', { name: 'Google Workspace' })).toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(tabs, { props: { permissions: buildSharedPermissions({ isClientAdmin: false }) } });
+    expect(screen.queryByRole('tab', { name: 'Google Workspace' })).not.toBeInTheDocument();
+  });
 });

@@ -235,7 +235,8 @@ class IntegrationTest < ActiveSupport::TestCase
   # ====== Enumerize ======
 
   test "provider enumerize values" do
-    assert_equal %w[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights cloud_access],
+    assert_equal %w[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights cloud_access
+                    google_workspace],
                  Integration.provider.values.map(&:to_s)
   end
 

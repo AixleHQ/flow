@@ -27,6 +27,17 @@ FactoryBot.define do
       client_id { Oauth::Providers.current_client_ref("gitlab")&.fetch(:client_id) || "lab-cid" }
     end
 
+    # A company's own Google client (docs/design/google-personal-connections.md §5).
+    trait :google_workspace do
+      issuer { GoogleWorkspace::ISSUER }
+      sequence(:client_id) { |n| "#{100_000 + n}-test#{n}.apps.googleusercontent.com" }
+      authorization_endpoint { GoogleWorkspace::AUTHORIZATION_ENDPOINT }
+      token_endpoint { GoogleWorkspace::TOKEN_ENDPOINT }
+      source { OauthClient::SOURCE_MANUAL }
+      client_secret { "google-secret" }
+      initialize_with { new }
+    end
+
     trait :bitbucket do
       issuer { Bitbucket::AppConfig::WEB_HOST }
       authorization_endpoint { "#{Bitbucket::AppConfig::WEB_HOST}/site/oauth2/authorize" }

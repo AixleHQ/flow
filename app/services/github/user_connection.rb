@@ -16,7 +16,7 @@ module Github
       OauthCredential::IDENTITY_FIELDS.dig(PROVIDER, :metadata_key)
     end
 
-    def configured?
+    def configured?(_company = nil)
       Settings.github.client_id.present? && Settings.github.client_secret.present?
     end
 
@@ -42,14 +42,14 @@ module Github
     end
 
     # The person's connection, a revoked one included, or nil.
-    def latest_connection_of(user)
+    def latest_connection_of(user, _company = nil)
       OauthCredential.latest_github_connection_of(user)
     end
 
     # Every credential of the person goes, the current client's and any other's. Only a
     # current one is revoked at GitHub: another client's token cannot be revoked with
     # this client's credentials.
-    def disconnect!(user)
+    def disconnect!(user, _company = nil)
       OauthCredential.github_connections_of(user).each do |credential|
         revoke_grant(credential)
         credential.destroy!

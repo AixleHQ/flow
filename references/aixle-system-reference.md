@@ -263,7 +263,7 @@ Bitbucket repository get the `pull_request_*` tools. Fields:
 **Config items**: `secret` (stored encrypted) or `variable`. Values are entered
 by users in the UI and never returned by any tool.
 
-**Integrations**: `github`, `gitlab`, `bitbucket`, `slack`, `teams`, `azure_devops`, `jira`, `coder`, `linear`, `youtrack`, `insights`, `cloud_access`.
+**Integrations**: `github`, `gitlab`, `bitbucket`, `slack`, `teams`, `azure_devops`, `jira`, `coder`, `linear`, `youtrack`, `insights`, `cloud_access`, `google_workspace`.
 Users connect them in the browser (`get_integration_setup_url`). Azure DevOps,
 `jira`, `linear` and `youtrack` connections, GitHub Projects and GitLab issues map
 their projects (Linear: teams) in as task trackers. `insights` is the company's
@@ -280,6 +280,11 @@ allows draft test runs only when the role says so. A cloud role is production ac
 attach only what the step needs.
 `inherit_all_project_resources` never adds roles of any kind, and duplicating a
 workflow into another project or exporting it as a template drops them.
+`google_workspace` (one per company, set up by a company admin in Company settings →
+Google Workspace) holds the company's own Google OAuth client. People connect their own
+Workspace account with it under Profile → Connected accounts and allow it per project,
+in their own tasks only; a step given the **Google as me** tool then gets the token of
+the person whose task it is, for the mail, calendar and meetings permissions they granted.
 
 **Assets**: project or company files. Board-task attachments are separate
 files that live on the task.

@@ -34,6 +34,7 @@ const LOGOS: Record<string, { light: string; dark?: string }> = {
   teams: { light: teamsLogo },
   insights: { light: insightsLogo },
   google: { light: googleLogo },
+  google_workspace: { light: googleLogo },
 };
 
 interface IntegrationLogoProps {

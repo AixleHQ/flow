@@ -5,13 +5,14 @@ import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import {
   companySettingsAccessPath,
   companySettingsBillingPath,
+  companySettingsGoogleWorkspacePath,
   companySettingsPartnerPath,
   companySettingsPath,
   companySettingsRunnersPath,
 } from 'shared/routes';
 import type { SharedPermissions, SharedSettings } from 'shared/ui';
 
-export type SettingsTab = 'general' | 'access' | 'billing' | 'runners' | 'partner';
+export type SettingsTab = 'general' | 'access' | 'billing' | 'runners' | 'partner' | 'googleWorkspace';
 
 const TAB_PATHS: Record<SettingsTab, () => string> = {
   general: companySettingsPath,
@@ -19,6 +20,7 @@ const TAB_PATHS: Record<SettingsTab, () => string> = {
   billing: companySettingsBillingPath,
   runners: companySettingsRunnersPath,
   partner: companySettingsPartnerPath,
+  googleWorkspace: companySettingsGoogleWorkspacePath,
 };
 
 // Each tab is its own page, not a client-side panel swap. The two halves of
@@ -55,6 +57,7 @@ export function SettingsTabs({
           {permissions?.canViewBilling && <Tabs.Tab value="billing">Billing</Tabs.Tab>}
           {externalRunners && <Tabs.Tab value="runners">Runners</Tabs.Tab>}
           {agencies && permissions?.isAdmin && <Tabs.Tab value="partner">Partner</Tabs.Tab>}
+          {permissions?.isClientAdmin && <Tabs.Tab value="googleWorkspace">Google Workspace</Tabs.Tab>}
         </Tabs.List>
       </Tabs>
 

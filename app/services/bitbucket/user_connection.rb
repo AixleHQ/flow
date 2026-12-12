@@ -17,7 +17,7 @@ module Bitbucket
       OauthCredential::IDENTITY_FIELDS.dig(PROVIDER, :metadata_key)
     end
 
-    def configured?
+    def configured?(_company = nil)
       AppConfig.oauth_enabled?
     end
 
@@ -59,7 +59,7 @@ module Bitbucket
     end
 
     # The person's connection, a revoked one included, or nil.
-    def latest_connection_of(user)
+    def latest_connection_of(user, _company = nil)
       OauthCredential.latest_bitbucket_connection_of(user)
     end
 
@@ -67,7 +67,7 @@ module Bitbucket
     # (and the refresh token with it) and the person's consents are deleted. An access token
     # already handed out works until it expires, and the authorization stays listed in the
     # person's Atlassian account until they remove it there (design §2.5).
-    def disconnect!(user)
+    def disconnect!(user, _company = nil)
       OauthCredential.all_connections_of(user, PROVIDER).destroy_all
       ActAsConsent.where(user_id: user.id, provider: PROVIDER).delete_all
     end
