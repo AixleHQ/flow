@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [1.30.0] - 2026-12-12
+
 ### Added
 - **Integrations**: agents can read a person's own Gmail, Google Calendar and Google Meet in that person's own tasks. A company admin pastes the company's Internal OAuth client into **Company settings → Google Workspace** and picks the permissions people may grant (reading only by default). Each person connects their Workspace account under **Profile → Connected accounts**, turns it on per project, and a step gets the token from the **Google as me** tool (`google_user_token`). The card lists every time an agent took the token, and admins see who connected and can remove a connection.
 - **Profile**: the personal MCP server manages runners. `list_runner_types`, `list_runners`, `get_runner` and `list_runner_environments` read them, and `create_runner`, `update_runner`, `disable_runner`, `enable_runner`, `check_runner`, `add_runner_machine`, `revoke_runner`, `delete_runner` and `revoke_runner_environment` change them, for company and project runners, with the rules of the runner pages and behind the `external_runners` flag. A machine's registration token is never returned over MCP; `add_runner_machine` gives the runner's page.
@@ -22,22 +24,6 @@ governance, community health — carry none.
 - **Profile**: the personal MCP server sets up a custom tool completely. `get_custom_tool` reads one in full (files, required config items, and whether sessions are served it), `create_tool_file_upload` takes a binary up to 50 MB through an upload URL, and `create_custom_tool` and `update_custom_tool` take `files` and `required_config_items`.
 - **Pages**: a link can open a page's canvas on a view of its own. The query and fragment of the page's address (`/?from=2026-12-01&to=2026-12-07`) reach the canvas, on the pages domain and on the page's screen in Flow, so a report or dashboard a workflow links to opens filtered. A link with password keeps its password from the canvas.
 - **Pages**: a page can be shared with the whole company from its settings (**Show to everyone in the company**, or `shared_with_company` on `update_page`). Shared pages are listed under **Pages** in the company sidebar for every member of the company, except people from a partner agency, and open in a new tab on the pages domain without the password, to read.
-
-### Changed
-- Runners: the platform now recommends `aixle-runner` 0.7.0 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.0](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.0) by their SHA-256. It adds host mode on Coder workspaces: the machine ([#329](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/329)), the runner's host backend ([#330](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/330)) and the support container with the MITM proxy ([#333](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/333)). A restart of the runner service no longer kills the session container ([#319](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/319)), the callback proxy moves into the relay ([#325](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/325)) and the relay serves the ops long-poll ([#332](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/332)). Machines update themselves unless they opted out; the Docker variant does not update itself.
-- **Wrappers**: a custom tool's files are pinned like its definition. A file changed straight in the database hides the tool from sessions until it is saved again, and a binary whose stored bytes no longer match the SHA-256 taken at upload does not run. A migration stamps the files of existing tools.
-
-### Fixed
-- **Wrappers**: a custom tool saved with an input schema whose keys were not in the order Postgres stores them no longer disappears from agents' sessions. A tool already hidden this way comes back once it is saved again.
-
-## [1.29.0] - 2026-12-11
-
-### Added
-- Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
-- Runners: the runner of a host-mode machine runs the session ops (`exec`, files, `status`, `logs`) on the machine as the agent user, ends the session with `host.stop`, and scrubs or resets by uid and label: the agent's processes, its home, its compose stacks and its checkouts for a reset. A bare `docker run` container is not touched. Nothing selects host mode yet: the setting that turns it on comes in a later change.
-- **Company members**: a workspace has owners. An owner is an admin who also manages billing, the number of workers, how people sign in (sign-in methods, the workspace's own identity provider, directory sync, domain verification and joining by domain) and who else is an owner. Whoever creates a workspace is its first owner. Only an owner makes another member an owner, or an owner an admin again, and admins cannot change, suspend or remove an owner. A workspace always keeps one active owner: the last one cannot leave, be removed or deleted, and directory sync cannot switch them off.
-- **Admin**: a company's members page in `/admin` has **Make owner** and **Make admin**, and a company made in `/admin` invites its **Owner email** as its owner.
-- **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on the task's Runs tab. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
 - **Companies & projects**: the hosted product reports how it is used to PostHog —
   pages visited, clicks, and masked session recordings, which start only once a
   person has accepted the current Terms of Use. Self-hosted installations send
@@ -48,6 +34,25 @@ governance, community health — carry none.
 - Operators: product analytics is configured with `POSTHOG_KEY`, `POSTHOG_HOST`,
   `POSTHOG_INTERNAL_DOMAINS` and `POSTHOG_ENABLE_IN_DEV`; with no key, nothing
   is sent.
+
+### Changed
+- Runners: the platform now recommends `aixle-runner` 0.7.0 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.0](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.0) by their SHA-256. It adds host mode on Coder workspaces: the machine ([#329](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/329)), the runner's host backend ([#330](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/330)) and the support container with the MITM proxy ([#333](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/333)). A restart of the runner service no longer kills the session container ([#319](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/319)), the callback proxy moves into the relay ([#325](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/325)) and the relay serves the ops long-poll ([#332](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/332)). Machines update themselves unless they opted out; the Docker variant does not update itself.
+- **Wrappers**: a custom tool's files are pinned like its definition. A file changed straight in the database hides the tool from sessions until it is saved again, and a binary whose stored bytes no longer match the SHA-256 taken at upload does not run. A migration stamps the files of existing tools.
+- **Profile**: the Agent Runtimes card says how run order works ("Flow tries runtimes top to bottom") and shows every runtime in one layout, with a status of Connected, Expiring soon, Sign-in required or Limit reached, and a note when a skipped runtime hands steps to the next. Drag a runtime to reorder it, from anywhere on its card but its buttons (on a phone, press and hold it first), or use the keyboard on its handle. **Sign in again** appears only when a login needs it (and the usage limits card points to it), a failed login says in plain words what happened with the vendor's error under the ⓘ details, **Disconnect** asks first, Claude Design moved into the Claude Code details, and dates are in English whatever the browser's language.
+
+### Fixed
+- **Wrappers**: a custom tool saved with an input schema whose keys were not in the order Postgres stores them no longer disappears from agents' sessions. A tool already hidden this way comes back once it is saved again.
+- **Profile**: on a phone or tablet, switches such as **Show my active sessions** are a pill again, not a circle. The same applies to every switch in the app.
+- **Sessions & Runs**: a worker that starts while a Temporal server is restarting no longer reports `Schedule sync left 1 schedule(s) unconverged … Not enough hosts to serve the request`. The schedule sync at worker start repeats a call Temporal refuses for a moment, at most twice in one sync, and reports only what still fails.
+
+## [1.29.0] - 2026-12-11
+
+### Added
+- Runners: the machine side of host mode on Coder workspaces. `machine-install.sh --host-sessions` (and `aixle-runner configure` and `service install` with the same flag) creates the agent's user and directories, runs the service as root, and reports `facts.host` at registration and every check-in; a workspace that cannot host sessions fails with the reason. Nothing installs with the flag yet: the setting that turns it on comes in a later change.
+- Runners: the runner of a host-mode machine runs the session ops (`exec`, files, `status`, `logs`) on the machine as the agent user, ends the session with `host.stop`, and scrubs or resets by uid and label: the agent's processes, its home, its compose stacks and its checkouts for a reset. A bare `docker run` container is not touched. Nothing selects host mode yet: the setting that turns it on comes in a later change.
+- **Company members**: a workspace has owners. An owner is an admin who also manages billing, the number of workers, how people sign in (sign-in methods, the workspace's own identity provider, directory sync, domain verification and joining by domain) and who else is an owner. Whoever creates a workspace is its first owner. Only an owner makes another member an owner, or an owner an admin again, and admins cannot change, suspend or remove an owner. A workspace always keeps one active owner: the last one cannot leave, be removed or deleted, and directory sync cannot switch them off.
+- **Admin**: a company's members page in `/admin` has **Make owner** and **Make admin**, and a company made in `/admin` invites its **Owner email** as its owner.
+- **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on the task's Runs tab. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
 
 ### Changed
 - **Profile**: `list_assets` on the personal MCP server no longer returns `kind`, which was always empty.
@@ -79,7 +84,6 @@ governance, community health — carry none.
 - **Admin**: moving a project to another company no longer waits for its agents to finish. Confirming the move cancels every run and session still at work in the project, live agents included, and then moves it; the report names each cancelled session and whose it was. A move that is blocked says why beside **Move project**.
 - **Admin**: the project move page says what taking people off costs: each person's assigned tasks and teams, and which teams would be left with no one to run their triggers. It lists the workflows and steps that lose each integration, and a company-wide Slack or Teams that the target company has connected for the same workspace now stays attached to them through the target's integration.
 - **Reviews**: the first verdict on a review an interactive session opened closes it, whoever gives it, a visitor on the page included; notes alone leave it open. The session still gets that last feedback, told that a verdict closed the review. The review's screen says who asked and who decides ("asked by Dana · any member decides"), and the page's review panel says what a verdict does.
-- **Profile**: the Agent Runtimes card says how run order works ("Flow tries runtimes top to bottom") and shows every runtime in one layout, with a status of Connected, Expiring soon, Sign-in required or Limit reached, and a note when a skipped runtime hands steps to the next. Drag a runtime to reorder it, from anywhere on its card but its buttons (on a phone, press and hold it first), or use the keyboard on its handle. **Sign in again** appears only when a login needs it (and the usage limits card points to it), a failed login says in plain words what happened with the vendor's error under the ⓘ details, **Disconnect** asks first, Claude Design moved into the Claude Code details, and dates are in English whatever the browser's language.
 - **Pages**: every member who can write in the project changes a page's settings, its password and its chat, not only the project's owner and company admins, so whoever makes a page can share it.
 - **Pages**: chat runs on steps of every runtime, not only Claude Code.
 - **Pages**: a page's chat turns on without a setup step. Its page agent then runs on your first runtime with only the page's brief and the page's own tools; pick a setup step to give it a workflow step's instructions, tools, skills and repositories. Clearing a page's setup step no longer turns its chat off.
@@ -94,14 +98,12 @@ governance, community health — carry none.
 - **Reviews**: each feedback records the page version its reviewer had open. The review screen shows it beside the feedback and says when the page has moved on since the review was opened ("opened on version 1 · showing version 2"), and the feedback an agent reads names it per reviewer, so a verdict given on an older version is no longer taken for the latest.
 - **Pages**: a page whose setup step has a GitHub, GitLab, Bitbucket or Azure DevOps repository starts its page agent. The start was refused with "Integrations contains integrations of a provider that cannot be attached".
 - **Pages**: a page whose agent cannot start is paused, with the reason on its screen in Flow and **Turn back on**, instead of showing the chat as starting for ever. Turning it back on sends the agent the messages that waited.
-- **Profile**: on a phone or tablet, switches such as **Show my active sessions** are a pill again, not a circle. The same applies to every switch in the app.
 - **Skills**: A hand-written skill that a template installs with scripts now brings those scripts into sessions, not only its `SKILL.md`.
 - **Reviews**: feedback on a review opened by an interactive session on a runtime other than Claude Code now reaches the session.
 - **Templates**: installing a template into a new project whose name has an underscore no longer fails with "Slug only allows lowercase letters, numbers, and hyphens"; the underscore becomes a hyphen in the project's slug.
 - **Reviews**: an interactive session given `request_review` gets `review_complete` with it, so its person can close the review it opened even when the step attached only `request_review`.
 - **Sessions & Runs**: Gemini CLI sessions get Flow's tools again, `finish_session` included. Since the agent images moved to Node 26 (October), Gemini could not connect to any HTTP MCP server, so an automatic Gemini step could not end itself.
 - **Sessions & Runs**: two sessions of one project or one person starting at the same moment no longer fail one of them with `Phase create_container failed: … already exists`. Both prepare the same Kubernetes namespace, and the session that found its network policy, pull secret, terminal middleware or the namespace itself already created by the other now uses it.
-- **Sessions & Runs**: a worker that starts while a Temporal server is restarting no longer reports `Schedule sync left 1 schedule(s) unconverged … Not enough hosts to serve the request`. The schedule sync at worker start repeats a call Temporal refuses for a moment, at most twice in one sync, and reports only what still fails.
 
 ## [1.27.0] - 2026-12-08
 
@@ -2214,7 +2216,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.29.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.30.0...develop
+[1.30.0]: https://github.com/AixleHQ/flow/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/AixleHQ/flow/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/AixleHQ/flow/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/AixleHQ/flow/compare/v1.26.0...v1.27.0
