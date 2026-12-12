@@ -106,6 +106,11 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       return redirect_to company_project_integrations_path(current_project),
                          alert: "Disconnect Aixle Insights with its own Disconnect action"
     end
+    # Removing the client must also revoke every person's grant at Google (GoogleWorkspace.remove!).
+    if integration.google_workspace?
+      return redirect_to company_project_integrations_path(current_project),
+                         alert: "Remove Google Workspace in Company settings → Google Workspace"
+    end
     if integration.project_id.nil? && !current_project_membership&.admin?
       return redirect_to company_project_integrations_path(current_project),
                          alert: "Only a company admin can remove a company-wide integration"

@@ -1,5 +1,7 @@
-import { Badge, Button, Chip, Group, NumberInput, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Anchor, Button, Chip, Group, NumberInput, Paper, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
+
+import { docsPagePath } from 'shared/routes';
 
 import { HINT_BELOW } from './formHints';
 import { type GoogleRole, type GoogleRoleInput, saveGoogleRole, shortScope } from './googleActions';
@@ -48,14 +50,13 @@ export function RoleKindLines() {
       <Text size="xs">
         <b>Service account</b>: no key stored; reaches what you grant it in Google Cloud and share with it.
       </Text>
-      <Group gap={6}>
-        <Text size="xs" c="dimmed">
-          <b>Bot user</b>: for mail, invitations and people&apos;s calendars; Flow stores its sign-in.
-        </Text>
-        <Badge size="xs" variant="light" color="gray">
-          Coming next
-        </Badge>
-      </Group>
+      <Text size="xs" c="dimmed">
+        A person&apos;s mail, invitations and calendar are reached through their own account instead, from the{' '}
+        <Anchor href={docsPagePath(['google-workspace'])} size="xs">
+          Google Workspace
+        </Anchor>{' '}
+        integration.
+      </Text>
     </Stack>
   );
 }
