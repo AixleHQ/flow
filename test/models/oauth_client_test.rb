@@ -103,7 +103,7 @@ class OauthClientTest < ActiveSupport::TestCase
     client = OauthClient.new(source: OauthClient::SOURCE_MANUAL, client_id: "cl_1")
 
     assert_not client.valid?
-    assert_includes client.errors.attribute_names, :mcp_server_id
+    assert_includes client.errors[:base], "a manual client belongs to one MCP server or one integration"
   end
 
   test "a discovered client may not be scoped to a server" do
@@ -135,5 +135,17 @@ class OauthClientTest < ActiveSupport::TestCase
     assert_difference [ "OauthClient.count", "OauthCredential.count" ], -1 do
       server.destroy
     end
+  end
+
+  test "a manual client belongs to one MCP server or one integration, never both or neither" do
+    integration = create(:integration, :google_workspace)
+    client = integration.oauth_client
+
+    assert client.valid?, client.errors.full_messages.to_sentence
+    client.mcp_server = create(:mcp_server)
+    assert_not client.valid?
+    client.mcp_server = nil
+    client.integration = nil
+    assert_not client.valid?
   end
 end

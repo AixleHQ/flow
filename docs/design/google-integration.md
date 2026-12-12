@@ -807,3 +807,9 @@ replaces what §§5–8 say differently.
   for mail need not make a service account as well for Sheets or BigQuery. The page still
   recommends a service account where it does the task (§3.3), because a bot is a stored
   credential, and forbids nothing.
+- **The OAuth client belongs to the company.** [Personal Google
+  connections](./google-personal-connections.md), now built, lets each person connect their own
+  Workspace account, for their own mail, calendar and meetings, through one Internal client per
+  company in Company settings → Google Workspace. Bot roles use that client instead of one in
+  the project's integration, so the client fields above leave the project page
+  ([§8 of that document](./google-personal-connections.md#8-what-changes-in-the-google-design)).

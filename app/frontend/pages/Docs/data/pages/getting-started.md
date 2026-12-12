@@ -57,7 +57,7 @@ Everything personal lives in **Profile**, on five tabs.
 | **Usage** | Your own sessions, tokens and spend — plus any usage window that applies to you, with the time left on it |
 | **MCP** | Personal access: generate a token so an agent you run *outside* Flow (your own Claude Code, for example) can reach your Aixle projects |
 | **Security** | Your sign-in methods, passkeys, authentication codes, and the devices you are signed in on |
-| **Connected accounts** | Your own GitHub, GitLab and Bitbucket accounts, so agents can push and open pull requests as you — with a per-project switch for your tasks and for other people's |
+| **Connected accounts** | Your own GitHub, GitLab and Bitbucket accounts, so agents can push and open pull requests as you — with a per-project switch for your tasks and for other people's — and your Google Workspace account, so agents can read your mail, calendar and meetings in your own tasks |
 
 Credentials expire the way the underlying product's do. Reconnect from the same
 place — the Account tab — and runs pick the new credential up.

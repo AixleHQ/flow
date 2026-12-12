@@ -163,7 +163,7 @@ module Oauth
       uri = URI.parse(endpoint)
       trusted = Oauth::Providers.trusted_hosts(cred.provider)
       http = SafeHttp.http_for(uri, open_timeout: TOKEN_TIMEOUT, read_timeout: TOKEN_TIMEOUT, trusted_hosts: trusted)
-      req = token_request(uri, { token: cred.access_token }, client, cred.provider)
+      req = token_request(uri, { token: Oauth::Providers.revocation_token(cred) }, client, cred.provider)
       response = http.request(req)
       raise Oauth::RevocationError, "revocation status=#{response.code}" unless response.is_a?(Net::HTTPSuccess)
 

@@ -34,7 +34,7 @@ Read in any order:
 - **[Runtimes](/docs/runtimes)** — the nine LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI, opencode), their images, credentials, and cost tracking.
 - **[Tools](/docs/tools)** — platform and custom tools, where a tool runs, the built-in board tools, and resource resolution.
 - **[MCP servers](/docs/mcp)** — transports, the internal `aixle-tools` server, Config Items credentials, and the personal token that turns Aixle itself into an MCP server.
-- **[Integrations](/docs/integrations)** — GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, [Cloud access (OIDC)](/docs/cloud-access) for AWS, Google Cloud and Azure, the trackers they provide, and webhooks.
+- **[Integrations](/docs/integrations)** — GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, [Cloud access (OIDC)](/docs/cloud-access) for AWS, Google Cloud and Azure, [Google Workspace](/docs/google-workspace) for people's own mail, calendar and meetings, the trackers they provide, and webhooks.
 - **[Session queues](/docs/session-queues)** — why a session waits before its container starts, and the limits behind it.
 - **[Inbox & notifications](/docs/notifications)** — the Inbox, what you are notified about, muted projects and how long items stay.
 - **[Configuration](/docs/configuration)** — env vars, OAuth, agent credentials, and other knobs.

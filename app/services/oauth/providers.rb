@@ -45,7 +45,7 @@ module Oauth
         scopes: "",
         oauth_app: -> { app_from_settings(:github) },
         owner_types: %w[User],
-        fetch_identity: ->(access_token) { Github::UserConnection.fetch_identity(access_token) }
+        fetch_identity: ->(response, _owner, _client) { Github::UserConnection.fetch_identity(response["access_token"]) }
       },
       # A person's own GitLab account, through the deployment's GitLab OAuth app
       # (docs/design/gitlab-user-identity.md §2.2). The endpoints and the issuer follow
@@ -60,7 +60,7 @@ module Oauth
           { client_id: Gitlab::AppConfig.oauth_client_id, client_secret: Gitlab::AppConfig.oauth_client_secret }
         },
         owner_types: %w[User],
-        fetch_identity: ->(access_token) { Gitlab::UserConnection.fetch_identity(access_token) },
+        fetch_identity: ->(response, _owner, _client) { Gitlab::UserConnection.fetch_identity(response["access_token"]) },
         trust_endpoint_host: true
       },
       # A person's own Bitbucket Cloud account, through the deployment's OAuth client
@@ -78,7 +78,29 @@ module Oauth
         },
         owner_types: %w[User],
         client_auth: :basic,
-        fetch_identity: ->(access_token) { Bitbucket::UserConnection.fetch_identity(access_token) }
+        fetch_identity: ->(response, _owner, _client) {
+          Bitbucket::UserConnection.fetch_identity(response["access_token"])
+        }
+      },
+      # A person's own Google Workspace account, through their company's own client
+      # (docs/design/google-personal-connections.md §5): the client comes from the company,
+      # the scopes from the person's picks among those the company allows. Revoking the
+      # refresh token ends the access tokens made from it too; an access token may have expired.
+      "google" => {
+        issuer: GoogleWorkspace::ISSUER,
+        authorization_endpoint: GoogleWorkspace::AUTHORIZATION_ENDPOINT,
+        token_endpoint: GoogleWorkspace::TOKEN_ENDPOINT,
+        revocation_endpoint: GoogleWorkspace::REVOCATION_ENDPOINT,
+        owner_types: %w[User],
+        company_client: ->(company) {
+          GoogleWorkspace.client_for(company) if GoogleWorkspace.personal_connections?(company)
+        },
+        scope_for: ->(company, params) { GoogleWorkspace.scopes_for(company, params[:presets]).join(" ") },
+        authorize_params: ->(user) { GoogleWorkspace::UserConnection.authorize_params(user) },
+        revoke_token: :refresh_token,
+        fetch_identity: ->(response, owner, client) {
+          GoogleWorkspace::UserConnection.fetch_identity(response, owner, client)
+        }
       }
     }.freeze
 
@@ -128,16 +150,46 @@ module Oauth
       allowed.nil? || allowed.include?(owner.class.name)
     end
 
-    # The account's identity for a person's own connection, fetched with the new access
-    # token BEFORE the credential is stored: { metadata_key => identity }, to be stored
-    # with the token in one save. nil for a provider with no such hook (Sentry, Railway,
-    # MCP servers). Raises Oauth::TokenExchangeError when the identity cannot be fetched,
-    # which fails the connection with nothing stored and the previous credential untouched.
-    def fetch_identity(provider, access_token)
+    # The account's identity for a person's own connection, read from the token response
+    # BEFORE the credential is stored: { metadata_key => identity }, to be stored with the
+    # token in one save. nil for a provider with no such hook (Sentry, Railway, MCP
+    # servers). Raises Oauth::TokenExchangeError when the identity cannot be fetched, or
+    # Oauth::Refusal when it is not one the owner may connect, which fails the connection
+    # with nothing stored and the previous credential untouched.
+    def fetch_identity(provider, token_response, owner:, client:)
       hook = REGISTRY.dig(provider.to_s, :fetch_identity)
       return unless hook
 
-      { OauthCredential::IDENTITY_FIELDS.fetch(provider.to_s).fetch(:metadata_key) => hook.call(access_token) }
+      { OauthCredential::IDENTITY_FIELDS.fetch(provider.to_s).fetch(:metadata_key) =>
+          hook.call(token_response, owner, client) }
+    end
+
+    # Whether the provider's client belongs to a company rather than to the deployment.
+    def company_client?(provider)
+      REGISTRY.dig(provider.to_s, :company_client).present?
+    end
+
+    # The scope to ask for: the entry's own resolver over the request (the person's
+    # picks), or the client's fixed scopes.
+    def scope_for(provider, client, company:, params:)
+      resolver = REGISTRY.dig(provider.to_s, :scope_for)
+      resolver ? resolver.call(company, params) : client.scopes
+    end
+
+    # Parameters the provider's authorization request carries besides the engine's own.
+    def authorize_params(provider, user)
+      hook = REGISTRY.dig(provider.to_s, :authorize_params)
+      hook ? hook.call(user) : {}
+    end
+
+    # The token RFC 7009 revocation sends: the access token, or the refresh token for a
+    # provider whose entry says so (falling back to the access token when there is none).
+    def revocation_token(credential)
+      if REGISTRY.dig(credential.provider.to_s, :revoke_token) == :refresh_token
+        credential.refresh_token.presence || credential.access_token
+      else
+        credential.access_token
+      end
     end
 
     # The issuer and client id the deployment is configured with now for a static
@@ -155,8 +207,12 @@ module Oauth
     # #known? first). Raises Oauth::MissingClientConfig when the provider is known
     # but Settings has no client_id (the operator has not configured it) — callers
     # translate this into a user-facing "not configured" message, never a 500.
-    def client_for(provider)
+    def client_for(provider, company: nil)
       cfg = config(provider)
+      if (resolver = cfg[:company_client])
+        return resolver.call(company) || raise(Oauth::MissingClientConfig, provider.to_s)
+      end
+
       app = cfg.fetch(:oauth_app).call
       client_id = app[:client_id].presence
       raise Oauth::MissingClientConfig, provider.to_s if client_id.blank?

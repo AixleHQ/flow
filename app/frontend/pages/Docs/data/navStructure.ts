@@ -78,6 +78,7 @@ export const NAV_STRUCTURE: NavSection[] = [
       { slug: 'cloud-access', label: 'Cloud access (OIDC)' },
       { slug: 'aws', label: 'Cloud access: AWS' },
       { slug: 'google', label: 'Cloud access: Google Cloud' },
+      { slug: 'google-workspace', label: 'Google Workspace: mail and meetings' },
       { slug: 'azure', label: 'Cloud access: Azure' },
       { slug: 'configuration', label: 'Configuration' },
       { slug: 'configuring-sso', label: 'Configuring sign-in methods' },

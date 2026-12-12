@@ -53,7 +53,11 @@ class Web::OauthController < Web::ApplicationController
     return redirect_to(root_path, alert: "Not permitted") unless owner && may_connect?(owner)
     return redirect_to(root_path, alert: "Not permitted") unless Oauth::Providers.owner_allowed?(provider, owner)
 
-    client = Oauth::Providers.client_for(provider)
+    # A company's own client (Google) is the current company's, and the callback spends
+    # the code on that same client only.
+    company = current_company if Oauth::Providers.company_client?(provider)
+    client = Oauth::Providers.client_for(provider, company: company)
+    scope = Oauth::Providers.scope_for(provider, client, company: company, params: params)
 
     # PKCE (RFC 7636, S256). The verifier stays server-side in the state cache and
     # is never placed in the URL; only its SHA-256 challenge is sent to the provider.
@@ -67,21 +71,25 @@ class Web::OauthController < Web::ApplicationController
       provider: provider,
       mcp_server_id: params[:mcp_server_id].presence,
       return_to: safe_return_to(params[:return_to]),
-      code_verifier: code_verifier
+      code_verifier: code_verifier,
+      oauth_client_id: (client.id if company),
+      context: (company && { "company_id" => company.id })
     )
 
     redirect_to authorize_url(client.authorization_endpoint,
-                              response_type: "code",
-                              client_id: client.client_id,
-                              redirect_uri: redirect_uri,
-                              scope: client.scopes,
-                              prompt: consent_prompt_for(client.scopes),
-                              state: state,
-                              code_challenge: code_challenge,
-                              code_challenge_method: "S256"),
+                              { response_type: "code",
+                                client_id: client.client_id,
+                                redirect_uri: redirect_uri,
+                                scope: scope,
+                                prompt: consent_prompt_for(scope),
+                                state: state,
+                                code_challenge: code_challenge,
+                                code_challenge_method: "S256" }.merge(Oauth::Providers.authorize_params(provider, current_user))),
                 allow_other_host: true
   rescue Oauth::MissingClientConfig
     redirect_to root_path, alert: "This provider is not configured"
+  rescue Oauth::Refusal => e
+    redirect_to safe_return_to(params[:return_to]), alert: e.message
   end
 
   # GET /oauth/callback?code=&state=  (single deployment-wide redirect URI)
@@ -133,7 +141,20 @@ class Web::OauthController < Web::ApplicationController
       return redirect_to(return_to, alert: "Unknown OAuth provider") unless Oauth::Providers.known?(provider)
       return redirect_to(return_to, alert: "Not permitted") unless Oauth::Providers.owner_allowed?(provider, owner)
 
-      client = Oauth::Providers.client_for(provider)
+      if Oauth::Providers.company_client?(provider)
+        # The company the connect started in, still one the person is an active member of,
+        # and the client it started with: one replaced or removed meanwhile gets no grant.
+        company = resolve_owner("Company", payload.dig("context", "company_id"))
+        return redirect_to(return_to, alert: "Not permitted") if company.nil?
+
+        client = Oauth::Providers.client_for(provider, company: company)
+        if client.id != payload["oauth_client_id"]
+          return redirect_to(return_to, alert: "Your company changed its Google client while you were connecting. " \
+                                               "Connect again.")
+        end
+      else
+        client = Oauth::Providers.client_for(provider)
+      end
     end
 
     # (9) RFC 9207: an authorization server that names itself in the response
@@ -159,7 +180,7 @@ class Web::OauthController < Web::ApplicationController
 
     # A person's own account is looked up with the new token first: when that fails
     # nothing is stored, and a reconnect keeps the credential it already had.
-    identity = Oauth::Providers.fetch_identity(provider, resp["access_token"])
+    identity = Oauth::Providers.fetch_identity(provider, resp, owner: owner, client: client)
 
     OauthCredential.upsert_from_token!(
       owner: owner,
@@ -172,6 +193,8 @@ class Web::OauthController < Web::ApplicationController
       identity: identity
     )
     redirect_to return_to, notice: "Connected"
+  rescue Oauth::Refusal => e
+    redirect_to safe_return_to(payload&.dig("return_to")), alert: e.message
   rescue Oauth::TokenExchangeError, Encryptable::DecryptionError => e
     # (7) never logs tokens or the code — only class name / HTTP status.
     Rails.logger.warn("[Oauth] token exchange failed: #{e.class}: #{e.message}")

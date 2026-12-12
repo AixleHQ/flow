@@ -32,6 +32,9 @@ class OauthCredential < ApplicationRecord
   GITHUB_PROVIDER = "github"
   GITLAB_PROVIDER = "gitlab"
   BITBUCKET_PROVIDER = "bitbucket"
+  # A person's own Google Workspace account, through their company's client
+  # (docs/design/google-personal-connections.md). Not client-bound: the client is the company's, not the deployment's.
+  GOOGLE_PROVIDER = "google"
 
   # Providers whose credential is a person's own account, made against the one OAuth
   # client the deployment is configured with. Only that current client's credentials
@@ -43,7 +46,8 @@ class OauthCredential < ApplicationRecord
   IDENTITY_FIELDS = {
     GITHUB_PROVIDER => { metadata_key: "github_user", login: "login" },
     GITLAB_PROVIDER => { metadata_key: "gitlab_user", login: "username" },
-    BITBUCKET_PROVIDER => { metadata_key: "bitbucket_user", login: "nickname" }
+    BITBUCKET_PROVIDER => { metadata_key: "bitbucket_user", login: "nickname" },
+    GOOGLE_PROVIDER => { metadata_key: "google_user", login: "email" }
   }.freeze
 
   # Consecutive refresh failures before the credential is escalated to status:error
