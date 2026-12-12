@@ -882,7 +882,7 @@ runners:
   release:
     protocol_supported: [1]
     min_version: null
-    recommended_version: "0.7.0"
+    recommended_version: "0.7.1"
     download_url: "https://github.com/AixleHQ/flow/releases/download/runner-v%{version}/aixle-runner-%{platform}"
     binaries:
       # runner-v0.1.0: https://github.com/AixleHQ/flow/releases/tag/runner-v0.1.0
@@ -921,6 +921,10 @@ runners:
       "0.7.0":
         linux-amd64: { sha256: "bbd3656c1207d81f17a2a5ca91bd9c693d328f07a9c11c3849d8a90ab9277f60" }
         linux-arm64: { sha256: "f0b7f2881b234d91dd72ccf1ceab9a2e48ae3717677573cdbba7f72fc3d2876c" }
+      # runner-v0.7.1: https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.1
+      "0.7.1":
+        linux-amd64: { sha256: "dca058a0b7edbd775a5c513c0c7a1a22fed812e9d1327ed1d0fb3b3821a87127" }
+        linux-arm64: { sha256: "99e8cfc3685a1f77b5ff642cd0a0bc2e83e39203c513a86c8d9d48f7ed81ccae" }
 
 # Which product this installation is: `self_hosted`, `saas` or `aws_marketplace`.
 # It decides who may move a company's session limit and who is billed for it.
