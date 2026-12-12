@@ -21,6 +21,9 @@ governance, community health — carry none.
 ### Changed
 - Runners: the platform now recommends `aixle-runner` 0.7.0 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.0](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.0) by their SHA-256. It adds host mode on Coder workspaces: the machine ([#329](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/329)), the runner's host backend ([#330](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/330)) and the support container with the MITM proxy ([#333](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/333)). A restart of the runner service no longer kills the session container ([#319](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/319)), the callback proxy moves into the relay ([#325](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/325)) and the relay serves the ops long-poll ([#332](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/332)). Machines update themselves unless they opted out; the Docker variant does not update itself.
 
+### Fixed
+- **Wrappers**: a custom tool saved with an input schema whose keys were not in the order Postgres stores them no longer disappears from agents' sessions. A tool already hidden this way comes back once it is saved again.
+
 ## [1.29.0] - 2026-12-11
 
 ### Added
