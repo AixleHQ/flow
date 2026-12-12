@@ -10,9 +10,9 @@ class Web::Profile::ConnectionsController < Web::ApplicationController
 
   def index
     render inertia: "Profile/Connections", props: {
-      available: UserConnections.available_providers,
+      available: UserConnections.available_providers(company: current_company),
       connections: -> {
-        UserConnections.connections_of(user: current_user).transform_values do |credential|
+        UserConnections.connections_of(user: current_user, company: current_company).transform_values do |credential|
           credential && UserConnectionResource.new(credential).to_h
         end
       },
@@ -20,13 +20,14 @@ class Web::Profile::ConnectionsController < Web::ApplicationController
         UserConnections.consents_of(user: current_user, company: current_company).transform_values do |rows|
           rows.map { |consent| ActAsConsentResource.new(consent).to_h }
         end
-      }
+      },
+      google: -> { GoogleWorkspace::ProfileCard.new(user: current_user, company: current_company).to_h }
     }
   end
 
   def destroy
     provider = params[:provider]
-    UserConnections.disconnect!(user: current_user, provider: provider)
+    UserConnections.disconnect!(user: current_user, provider: provider, company: current_company)
     redirect_to profile_connections_path, notice: "#{UserConnections.label(provider: provider)} disconnected"
   rescue UserConnections::UnknownProvider
     head :not_found

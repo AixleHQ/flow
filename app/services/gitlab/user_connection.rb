@@ -16,7 +16,7 @@ module Gitlab
       OauthCredential::IDENTITY_FIELDS.dig(PROVIDER, :metadata_key)
     end
 
-    def configured?
+    def configured?(_company = nil)
       AppConfig.oauth_enabled?
     end
 
@@ -55,14 +55,14 @@ module Gitlab
     end
 
     # The person's connection on this instance, a revoked one included, or nil.
-    def latest_connection_of(user)
+    def latest_connection_of(user, _company = nil)
       OauthCredential.latest_gitlab_connection_of(user)
     end
 
     # Only a grant of the client configured now is revoked there. One of another client (a
     # previous endpoint or client id) is deleted without a request: its token would go to
     # the wrong host, or be refused.
-    def disconnect!(user)
+    def disconnect!(user, _company = nil)
       OauthCredential.gitlab_connections_of(user).each do |credential|
         revoke_grant(credential)
         credential.destroy!

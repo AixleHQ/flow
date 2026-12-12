@@ -15,9 +15,10 @@ class Oauth::ProvidersTest < ActiveSupport::TestCase
     assert Oauth::Providers.known?("github")
     assert Oauth::Providers.known?("gitlab")
     assert Oauth::Providers.known?("bitbucket")
+    assert Oauth::Providers.known?("google")
     refute Oauth::Providers.known?(nil)
 
-    assert_equal %w[sentry railway github gitlab bitbucket].sort, Oauth::Providers.provider_names.sort
+    assert_equal %w[sentry railway github gitlab bitbucket google].sort, Oauth::Providers.provider_names.sort
     assert_equal "https://sentry.io", Oauth::Providers.config("sentry")[:issuer]
   end
 

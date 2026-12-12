@@ -32,6 +32,15 @@ FactoryBot.define do
                                         "fetched_at" => Time.current.iso8601 } } }
     end
 
+    # A person's own Google Workspace connection; pass the company's client
+    # (docs/design/google-personal-connections.md §5).
+    trait :google_user do
+      provider { "google" }
+      expires_at { 1.hour.from_now }
+      scopes { "openid https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly" }
+      metadata { { "google_user" => { "sub" => "1055", "email" => owner.email.downcase, "hd" => owner.email.split("@").last } } }
+    end
+
     # A user's own Bitbucket connection (docs/design/bitbucket-user-identity.md §3).
     trait :bitbucket_user do
       provider { "bitbucket" }

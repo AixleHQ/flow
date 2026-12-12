@@ -343,4 +343,55 @@ class Web::ProfileConnectionsTest < ActionDispatch::IntegrationTest
     assert_match(/while impersonating/, response.parsed_body["error"])
     assert_equal 0, ActAsConsent.where(user: @user).count
   end
+
+  test "the Google card shows the company's allowed permissions, the person's grants and every use of the token" do
+    integration = create(:integration, :google_workspace, company: @company)
+    credential = create(:oauth_credential, :google_user, owner: @user, oauth_client: integration.oauth_client)
+    session = create(:terminal_session, :agent_session, user: @user, project: @project)
+    UserTokenIssuance.create!(terminal_session: session, company: @company, project: @project, acting_for_user: @user,
+                              tool_name: "google_user_token", provider: "google", oauth_credential: credential,
+                              token: "ya29.x", target_login: credential.account_login, repository_full_names: [])
+
+    get profile_connections_path
+
+    props = inertia.props
+    assert props[:available][:google]
+    assert_equal credential.account_login, props[:connections][:google][:login]
+    assert_equal %w[mail_read calendar_read meetings_read], props[:google][:presets].pluck(:key)
+    assert_equal %w[mail_read calendar_read], props[:google][:grantedPresets]
+    assert_equal [ "Alpha" ], props[:google][:recentUse].pluck(:projectName)
+    assert_not_includes props.to_json, "ya29."
+  end
+
+  test "Google is not offered where the company has not set it up" do
+    get profile_connections_path
+
+    assert_not inertia.props[:available][:google]
+    assert_nil inertia.props[:connections][:google]
+  end
+
+  test "Google is offered in the person's own tasks only" do
+    json_patch(@project.id, provider: "google", inOthersTasks: true)
+
+    assert_response :unprocessable_entity
+    assert_match(/only in your own tasks/, response.parsed_body["error"])
+
+    json_patch(@project.id, provider: "google", inOwnTasks: true)
+
+    assert_response :success
+    assert ActAsConsent.allows?(user: @user, project: @project, provider: "google", scope: :own)
+  end
+
+  test "disconnecting Google revokes the grant and removes the connection made through the company's client" do
+    resolve_hosts_publicly!
+    revocation = stub_request(:post, GoogleWorkspace::REVOCATION_ENDPOINT).to_return(status: 200, body: "")
+    integration = create(:integration, :google_workspace, company: @company)
+    credential = create(:oauth_credential, :google_user, owner: @user, oauth_client: integration.oauth_client)
+
+    delete profile_connection_path("google")
+
+    assert_redirected_to profile_connections_path
+    assert_not OauthCredential.exists?(credential.id)
+    assert_requested revocation
+  end
 end

@@ -63,7 +63,7 @@ they name a flow users would recognize.
 | **Connectors** | External tool servers agents can call, from a catalog or added by hand |
 | **Repositories** | Linked Git repos the agent can work in and push to |
 | **Trackers** | Task trackers the project works with — GitHub Projects, GitLab issues, Azure Boards, Jira, Linear, YouTrack — primary or read-only, mapped to board columns |
-| **Integrations** | Connected accounts: GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, Cloud access (AWS, Google Cloud, Azure) |
+| **Integrations** | Connected accounts: GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, Cloud access (AWS, Google Cloud, Azure), Google Workspace (people's own mail, calendar and meetings) |
 
 ### Project — Admin
 
@@ -91,7 +91,7 @@ they name a flow users would recognize.
 | **Company sessions** | Cross-project run visibility (admins) |
 | **Company assets** | Workspace-level files (admins) |
 | **Company members** | Who belongs to the company |
-| **Company settings** | Company name, branding and workers; sign-in access, SSO connections, domain verification and directory sync; billing (admins) |
+| **Company settings** | Company name, branding and workers; sign-in access, SSO connections, domain verification and directory sync; the Google Workspace client; billing (admins) |
 
 ### Partners
 

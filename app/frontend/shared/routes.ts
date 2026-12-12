@@ -2278,6 +2278,16 @@ export function declineCompanyAgencyRequestPath(id: ScalarType, options?: object
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "partner" + "/" + "requests" + "/" + id + "/" + "decline" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
 }
 
+/** /company/:company_slug/settings/google_workspace(.:format) */
+export function companySettingsGoogleWorkspacePath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "google_workspace" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
+/** /company/:company_slug/settings/google_workspace/connections/:id(.:format) */
+export function companySettingsGoogleWorkspaceConnectionPath(id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "google_workspace" + "/" + "connections" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
+}
+
 /** /company/:company_slug/settings/runners/:id/disable(.:format) */
 export function disableCompanySettingsRunnerPath(id: ScalarType, options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "settings" + "/" + "runners" + "/" + id + "/" + "disable" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);

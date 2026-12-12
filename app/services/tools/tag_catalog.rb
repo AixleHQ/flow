@@ -31,6 +31,7 @@ module Tools
       Entry.new(tag: :github_identity, label: "GitHub as a user", ui_visible: true),
       Entry.new(tag: :gitlab_identity, label: "GitLab as a user", ui_visible: true),
       Entry.new(tag: :bitbucket_identity, label: "Bitbucket as a user", ui_visible: true),
+      Entry.new(tag: :google_identity, label: "Google as a user", ui_visible: true),
       # Chosen like any other tools. The section stays hidden until the project
       # has an Azure DevOps connection (requires_integration). Azure Boards work
       # items are reached through the :tracker tools.

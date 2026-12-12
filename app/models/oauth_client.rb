@@ -25,6 +25,9 @@ class OauthClient < ApplicationRecord
 
   has_many :oauth_credentials, dependent: :destroy
   belongs_to :mcp_server, optional: true
+  # A company's own Google client (docs/design/google-personal-connections.md §5): manual,
+  # and spent only on the connections of that company's people.
+  belongs_to :integration, optional: true
 
   validates :client_id, :source, presence: true
   # A manual client is saved from a form, before any discovery has run, so it is the
@@ -35,8 +38,8 @@ class OauthClient < ApplicationRecord
   # Uniqueness follows the same split as the database indexes: shared clients are one
   # per (issuer, client_id), server-scoped ones are one per server.
   validates :client_id, uniqueness: { scope: :issuer }, unless: :manual?
-  validates :mcp_server_id, presence: true, if: :manual?
-  validates :mcp_server_id, absence: true, unless: :manual?
+  validate :manual_client_has_one_owner, if: :manual?
+  validates :mcp_server_id, :integration_id, absence: true, unless: :manual?
 
   def manual? = source == SOURCE_MANUAL
 
@@ -52,5 +55,13 @@ class OauthClient < ApplicationRecord
   # True when the token endpoint needs client_secret (confidential client).
   def confidential?
     encrypted_client_secret.present?
+  end
+
+  private
+
+  def manual_client_has_one_owner
+    return if mcp_server_id.present? ^ integration_id.present?
+
+    errors.add(:base, "a manual client belongs to one MCP server or one integration")
   end
 end
