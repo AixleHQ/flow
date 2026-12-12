@@ -46,7 +46,7 @@ with the app's development defaults (see `.env.example`).
 There is no Go on the host; run it in Docker:
 
 ```sh
-docker run --rm -v "$PWD/pages:/src" -w /src -v pages-gomod:/go/pkg/mod golang:1.27.4 \
+docker run --rm -v "$PWD/pages:/src" -w /src -v pages-gomod:/go/pkg/mod golang:1.27.5 \
   sh -c 'gofmt -l . && go vet ./... && go test -race ./...'
 docker build pages
 ```
