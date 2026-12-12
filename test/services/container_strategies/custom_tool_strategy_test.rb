@@ -54,6 +54,28 @@ class ContainerStrategies::CustomToolStrategyTest < ActiveSupport::TestCase
     assert_operator order.index("/workspace/script.py"), :<, order.index(ContainerStrategies::CustomToolStrategy::START_GATE)
   end
 
+  test "start_container writes a binary whose bytes match the checksum taken at upload" do
+    @tool.tool_files.create!(path: "/workspace/report", file: StringIO.new("\x7FELF v1".b))
+    runtime = stub_container_runtime
+
+    build_strategy.start_container(container_id: "ctr-1")
+
+    assert_equal "\x7FELF v1".b, runtime.fs["/workspace/report"].b
+  end
+
+  # The serving digest pins the checksum in the row; this catches the bytes
+  # behind it changing in storage.
+  test "start_container refuses a binary whose stored bytes no longer match its checksum" do
+    binary = @tool.tool_files.create!(path: "/workspace/report", file: StringIO.new("\x7FELF v1".b))
+    binary.file.storage.upload(StringIO.new("\x7FELF evil".b), binary.file.id)
+    runtime = stub_container_runtime
+
+    error = assert_raises(RuntimeError) { build_strategy.start_container(container_id: "ctr-1") }
+
+    assert_match(%r{/workspace/report does not match the checksum}, error.message)
+    assert_nil runtime.fs[ContainerStrategies::CustomToolStrategy::START_GATE]
+  end
+
   # The command waits for the gate, so a gate that never appears would hold the
   # tool until its whole timeout instead of failing the call.
   test "start_container fails when it cannot open the gate" do

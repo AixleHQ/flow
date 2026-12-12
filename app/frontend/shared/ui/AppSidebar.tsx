@@ -53,6 +53,7 @@ import type { CurrentUser, Membership } from '@/types/generated';
 
 import { CreateProjectModal } from 'shared/components/CreateProjectModal';
 import { FeedbackModal } from 'shared/components/FeedbackModal';
+import { phName, phSlug } from 'shared/lib/analytics';
 import { getInitials } from 'shared/lib/getInitials';
 import { useCompanySlug } from 'shared/lib/hooks/useCompanySlug';
 import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
@@ -70,6 +71,7 @@ import {
   companyAnalyticsPath,
   companyAssetsPath,
   companyMembersPath,
+  companyPagesPath,
   companySettingsPath,
   companyProjectAgentsPath,
   companyProjectAixleBuilderPath,
@@ -255,9 +257,18 @@ const buildProjectNavGroups = (
 
 // ─── Company-level nav ────────────────────────────────────────────────────────
 
-const buildCompanyNavGroups = ({ workersPage }: { workersPage: boolean }): NavGroup[] => [
+const buildCompanyNavGroups = ({
+  workersPage,
+  companyPages,
+}: {
+  workersPage: boolean;
+  companyPages: boolean;
+}): NavGroup[] => [
   {
-    items: [{ label: 'Projects', icon: <IconLayoutGrid size={18} />, path: companyProjectsPath() }],
+    items: [
+      { label: 'Projects', icon: <IconLayoutGrid size={18} />, path: companyProjectsPath() },
+      ...(companyPages ? [{ label: 'Pages', icon: <IconBrowser size={18} />, path: companyPagesPath() }] : []),
+    ],
   },
   {
     label: 'Monitoring',
@@ -685,6 +696,7 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
             {group.label && (
               <button
                 type="button"
+                data-ph-unmask
                 onClick={() => toggleGroup(group.label as string)}
                 aria-expanded={!groupCollapsed}
                 className={`${classes.navGroupLabel} ${collapsed ? classes.navGroupLabelCollapsed : ''}`}
@@ -715,6 +727,7 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
                         href={item.path}
                         {...newTabProps}
                         onClick={onNavigate}
+                        {...phName(`nav_${phSlug(item.label)}`)}
                         aria-label={item.label}
                         aria-current={isActive ? 'page' : undefined}
                         data-tour={item.tourId}
@@ -736,6 +749,8 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
                     href={item.path}
                     {...newTabProps}
                     onClick={onNavigate}
+                    data-ph-unmask
+                    {...phName(`nav_${phSlug(item.label)}`)}
                     aria-current={isActive ? 'page' : undefined}
                     data-tour={item.tourId}
                     className={[
@@ -1198,7 +1213,10 @@ function SidebarContent({
           externalRunners,
           pages: projectPages ?? { available: false, openReviews: 0 },
         })
-      : buildCompanyNavGroups({ workersPage: settings?.workersPage ?? false });
+      : buildCompanyNavGroups({
+          workersPage: settings?.workersPage ?? false,
+          companyPages: settings?.companyPages ?? false,
+        });
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => readCollapsedGroups());
   useEffect(() => {

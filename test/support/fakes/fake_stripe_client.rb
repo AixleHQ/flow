@@ -54,10 +54,10 @@ class FakeStripeClient
     Customer.new(id: "cus_fake_#{company.id}", email: email, name: company.name).tap { |c| @customers << c }
   end
 
-  def create_checkout_session(company:, customer_id:, success_url:, cancel_url:)
+  def create_checkout_session(company:, user:, customer_id:, success_url:, cancel_url:)
     raise_failure!
     session = CheckoutSession.new(id: "cs_fake_#{company.id}", url: checkout_url, customer: customer_id)
-    @checkout_sessions << { session: session, success_url: success_url, cancel_url: cancel_url }
+    @checkout_sessions << { session: session, user: user, success_url: success_url, cancel_url: cancel_url }
     session
   end
 

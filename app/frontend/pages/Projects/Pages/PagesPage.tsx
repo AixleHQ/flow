@@ -215,6 +215,11 @@ const PagesPage = () => {
                               {page.setupStepName}
                             </Text>
                           )}
+                          {page.sharedWithCompany && (
+                            <Text size="xs" c="dimmed">
+                              Shared with the company
+                            </Text>
+                          )}
                         </Stack>
                       </Table.Td>
                       <Table.Td>

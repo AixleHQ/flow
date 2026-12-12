@@ -995,6 +995,9 @@ scope module: :web, defaults: { format: :html } do
     end
     resources :analytics, only: :index
     resources :assets, only: %i[index]
+    resources :pages, only: %i[index] do
+      get :open, on: :member
+    end
     resources :sessions, only: %i[index show] do
       get :rows, on: :collection
       scope module: :sessions do

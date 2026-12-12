@@ -16,6 +16,10 @@
 # - app:       executes in Rails process (InternalToolExecutor), synchronous
 # - container: runs in Docker via Temporal workflow, async
 class Tool < ApplicationRecord
+  include AnalyticsResource
+
+  analytics_resource_type "tool"
+
   extend Enumerize
 
   enumerize :execution_mode, in: %i[app container], default: :container, predicates: true
@@ -45,6 +49,7 @@ class Tool < ApplicationRecord
   validate :custom_definition_hygiene, if: :db_source?
   before_save :reset_image_digest, if: -> { db_source? && docker_image_changed? }
   before_save :stamp_definition_digest, if: :db_source?
+  after_save :stamp_files_digest!, if: :db_source?
 
   # Scopes
   scope :not_deleted, -> { where(deleted_at: nil) }
@@ -199,14 +204,15 @@ class Tool < ApplicationRecord
     update!(deleted_at: nil)
   end
 
-  # Rug-pull check: true when the stored digest matches the current
-  # definition. A write that bypassed validations (update_columns, raw SQL,
-  # a compromised console) leaves a mismatch and serving fails closed.
+  # Rug-pull check: true when the stored digests match the current
+  # definition and files. A write that bypassed validations (update_columns,
+  # raw SQL, a compromised console) leaves a mismatch and serving fails closed.
   # Platform rows are code-defined and reconciler-owned — always intact.
   def definition_digest_intact?
     return true if code_source?
 
-    definition_digest.present? && definition_digest == compute_definition_digest
+    definition_digest.present? && definition_digest == compute_definition_digest &&
+      files_digest.present? && files_digest == compute_files_digest
   end
 
   def compute_definition_digest
@@ -216,10 +222,22 @@ class Tool < ApplicationRecord
       "description" => description,
       "command" => command,
       "docker_image" => docker_image,
-      "input_schema" => input_schema.as_json,
+      "input_schema" => in_jsonb_key_order(input_schema.as_json),
       "required_config_items" => required_config_items.as_json
     }
     Digest::SHA256.hexdigest(JSON.dump(payload))
+  end
+
+  # Over the stored rows, not the association: files are saved after the tool,
+  # and templates and the workflow duplicator write them without saving it. Kept
+  # apart from definition_digest so code that predates it keeps verifying.
+  def compute_files_digest
+    files = ToolFile.where(tool_id: id).sort_by(&:path)
+    Digest::SHA256.hexdigest(JSON.dump(files.map { |file| [ file.path, file.content, file.file_identity ] }))
+  end
+
+  def stamp_files_digest!
+    update_column(:files_digest, compute_files_digest)
   end
 
   # Ransack
@@ -300,6 +318,18 @@ class Tool < ApplicationRecord
 
   def stamp_definition_digest
     self.definition_digest = compute_definition_digest
+  end
+
+  # input_schema is jsonb, and Postgres hands an object's keys back in its own
+  # order (shorter keys first, then bytewise), not the order they were saved in.
+  # Hashing that order makes the digest stamped before a save equal the one
+  # computed after a reload, and leaves every digest that verifies today valid.
+  def in_jsonb_key_order(value)
+    case value
+    when Hash then value.sort_by { |key, _| [ key.bytesize, key.b ] }.to_h { |key, v| [ key, in_jsonb_key_order(v) ] }
+    when Array then value.map { |v| in_jsonb_key_order(v) }
+    else value
+    end
   end
 
   # A changed image invalidates the pinned digest; it re-pins on the next
