@@ -86,10 +86,12 @@ class Webhooks::StripeController < ActionController::API
       **applied
     )
     Rails.logger.info("[Webhooks::Stripe] company #{company.id} is paying")
-    Feedback::PayingCompanyAnnouncement.later(company, by: checkout_opener(session),
+    opener = checkout_opener(session)
+    Feedback::PayingCompanyAnnouncement.later(company, by: opener,
                                                        billing_email: session.try(:customer_details).try(:email))
     report_to_owner(company, "subscription_activated",
-                    plan: "card", days_since_signup: (Date.current - company.created_at.to_date).to_i)
+                    plan: "card", days_since_signup: (Date.current - company.created_at.to_date).to_i,
+                    actor_user_id: opener&.id)
   end
 
   # Set when Checkout was opened (Billing::StripeClient#create_checkout_session);
@@ -102,7 +104,7 @@ class Webhooks::StripeController < ActionController::API
   # Nobody is signed in to a webhook, so the company's events go to the person
   # who signed it up (Company#analytics_owner).
   def report_to_owner(company, event, **props)
-    Analytics.capture(event, user: company.analytics_owner, company: company, props: props, via: "integration")
+    Analytics.capture(event, user: company.analytics_owner, company: company, props: props.compact, via: "integration")
   end
 
   # A running subscription is adopted whichever one it is: a canceled one never
