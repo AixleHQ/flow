@@ -88,7 +88,7 @@ describe('TaskBudgetSection', () => {
     render();
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'No limit for this task: Time (minutes)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'No limit for this task: Time (minutes)' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
 
     await waitFor(() =>
@@ -116,10 +116,54 @@ describe('TaskBudgetSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
     await userEvent.click(screen.getByPlaceholderText('Choose a workflow'));
     await userEvent.click(await screen.findByRole('option', { name: 'QA' }));
-    await userEvent.type(screen.getAllByRole('textbox', { name: 'Runs' })[1], '3');
+    await userEvent.click(screen.getByRole('textbox', { name: 'Add a limit to QA' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Runs' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Runs' }), '3');
     await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
 
     await waitFor(() => expect(calls).toEqual([{ taskBudget: { ...noLimits, workflowId: 7, runsBudget: 3 } }]));
+  });
+
+  it('shows only the measures in effect, and adds another from the section', async () => {
+    const calls: { taskBudget: Record<string, unknown> }[] = [];
+    answerPatch(calls);
+    render();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
+    expect(screen.getByRole('textbox', { name: 'Time (minutes)' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Runs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Add a limit to QA' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('textbox', { name: 'Add a limit to the whole task' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Runs' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Runs' }), '4');
+    await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
+
+    await waitFor(() => expect(calls).toEqual([{ taskBudget: { ...noLimits, workflowId: null, runsBudget: 4 } }]));
+  });
+
+  it('shows no workflow section without a limit in effect, only the whole task and the add action', async () => {
+    renderPage(
+      <TaskBudgetSection projectId={1} task={task([buildTaskBudget({ workflowId: 7, timeSpend: 5 })])} canExecute />,
+      {
+        props: { ...props, taskBudgetDefaults: [] },
+      },
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Set limits' }));
+    expect(screen.getByText('Whole task')).toBeInTheDocument();
+    expect(screen.queryByText('QA')).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Choose a workflow')).toBeInTheDocument();
+  });
+
+  it('shows the section of a workflow with a default limit', async () => {
+    renderPage(<TaskBudgetSection projectId={1} task={task([])} canExecute />, {
+      props: { ...props, taskBudgetDefaults: [buildTaskBudgetDefault({ id: 2, workflowId: 7, runsBudget: 2 })] },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
+    expect(screen.getByText('QA')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Runs' })).toHaveAttribute('placeholder', '2');
   });
 
   it('refuses an invalid limit with a message and sends nothing', async () => {

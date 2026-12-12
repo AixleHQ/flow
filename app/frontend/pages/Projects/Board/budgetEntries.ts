@@ -35,6 +35,30 @@ export function budgetScopes(
   return [null, ...new Set(ids.filter((id): id is number => id != null))];
 }
 
+// The measures of one scope that have a limit in effect for the task: its own value or a default
+// value (the task's "no limit" over a default counts, since it overrides that default).
+export function limitedMeasures(
+  row: TaskBudget | null | undefined,
+  defaultRow: TaskBudgetDefault | null | undefined,
+): BudgetMeasure[] {
+  return BUDGET_MEASURES.filter(
+    (measure) => row?.[`${measure}Budget`] != null || defaultRow?.[`${measure}Budget`] != null,
+  );
+}
+
+// The scopes the limits panel shows: the whole task (null) always, then each workflow with a limit
+// in effect. A workflow that only has spend, or a column binding, is left to "Add a limit".
+export function limitedScopes(
+  taskBudgets: TaskBudget[] | undefined,
+  defaults: TaskBudgetDefault[] | undefined,
+): (number | null)[] {
+  const rows = new Map((taskBudgets ?? []).map((row) => [row.workflowId, row]));
+  const defaultRows = new Map((defaults ?? []).map((row) => [row.workflowId, row]));
+  return budgetScopes(taskBudgets, defaults).filter(
+    (id) => id == null || limitedMeasures(rows.get(id), defaultRows.get(id)).length > 0,
+  );
+}
+
 // One entry per scope (the whole task first, then each workflow) and measure with a limit in
 // effect. A measure with no limit, or with "no limit for this task", has no entry.
 export function budgetEntries(
