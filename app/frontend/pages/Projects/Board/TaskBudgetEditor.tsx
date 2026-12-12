@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Box, Button, Group, Select, Stack, Text } from '@mantine/core';
+import { Box, Button, Group, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useState } from 'react';
 
 import type TaskBudget from 'types/generated/TaskBudget';
@@ -7,6 +7,7 @@ import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 
 import { apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
 import {
+  BUDGET_INPUT_LABELS,
   BUDGET_MEASURES,
   budgetField,
   budgetInputErrors,
@@ -17,9 +18,9 @@ import {
   type BudgetMeasure,
 } from 'shared/lib/budget';
 import { apiV1ProjectTaskBudgetPath } from 'shared/routes';
-import { BudgetLimitFields, type BudgetUnlimited } from 'shared/ui/BudgetLimitFields';
+import type { BudgetUnlimited } from 'shared/ui/BudgetLimitFields';
 
-import { budgetScopes, scopeLabel } from './budgetEntries';
+import { limitedMeasures, limitedScopes, scopeLabel } from './budgetEntries';
 import { jsonHeaders } from './types';
 
 // What the person has typed for one scope: the whole task (null) or one workflow.
@@ -63,21 +64,28 @@ type EditorProps = {
   onClose: () => void;
 };
 
-// The panel the budget section's button opens: per scope and measure, a number field (blank takes
-// the default, shown as the placeholder) and "No limit for this task", and a way to add a limit
-// for another workflow. One Save writes every scope that changed.
+// The panel the budget section's button opens. It shows the whole task and each workflow with a
+// limit in effect, and in each only the measures with a limit in effect: a number field (blank takes
+// the default, shown as the placeholder) and a quiet "No limit for this task" button. Other measures
+// are added from the section's "Add a limit" menu, other workflows from "Add a limit for another
+// workflow". One Save writes every scope that changed.
 export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, workflowNames, onClose }: EditorProps) {
   const [drafts, setDrafts] = useState<Record<string, ScopeDraft>>({});
   const [added, setAdded] = useState<number[]>([]);
+  const [addedMeasures, setAddedMeasures] = useState<Record<string, BudgetMeasure[]>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [blurred, setBlurred] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
 
   const ownRows = new Map((taskBudgets ?? []).map((row) => [row.workflowId, row]));
   const defaultRows = new Map(defaults.map((row) => [row.workflowId, row]));
-  const scopes = [
-    ...budgetScopes(taskBudgets, defaults),
-    ...added.filter((id) => !ownRows.has(id) && !defaultRows.has(id)),
-  ];
+  const limited = limitedScopes(taskBudgets, defaults);
+  const scopes = [...limited, ...added.filter((id) => !limited.includes(id))];
+  const shownMeasures = (workflowId: number | null): BudgetMeasure[] => {
+    const inEffect = limitedMeasures(ownRows.get(workflowId), defaultRows.get(workflowId));
+    const extra = addedMeasures[keyOf(workflowId)] ?? [];
+    return BUDGET_MEASURES.filter((measure) => inEffect.includes(measure) || extra.includes(measure));
+  };
 
   const initial = (workflowId: number | null) => draftOf(ownRows.get(workflowId));
   const draft = (workflowId: number | null) => drafts[keyOf(workflowId)] ?? initial(workflowId);
@@ -120,27 +128,75 @@ export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, wor
         const placeholders = Object.fromEntries(
           BUDGET_MEASURES.map((measure: BudgetMeasure) => {
             const value = defaultRow?.[budgetField(measure)];
-            return [measure, value != null ? limitToInput(measure, value) : 'No default'];
+            return [measure, value != null ? limitToInput(measure, value) : 'No limit'];
           }),
         );
+        const shown = shownMeasures(workflowId);
+        const hidden = BUDGET_MEASURES.filter((measure) => !shown.includes(measure));
         return (
           <Box key={keyOf(workflowId)}>
             <Text size="xs" fw={600} mb={4}>
               {workflowId == null ? 'Whole task' : scopeLabel(workflowId, workflowNames)}
             </Text>
-            <BudgetLimitFields
-              size="xs"
-              values={current.inputs}
-              submitted={submitted}
-              placeholders={placeholders}
-              unlimited={current.unlimited}
-              onChange={(measure, value) =>
-                setDraft(workflowId, { ...current, inputs: { ...current.inputs, [measure]: value } })
-              }
-              onUnlimitedChange={(measure, value) =>
-                setDraft(workflowId, { ...current, unlimited: { ...current.unlimited, [measure]: value } })
-              }
-            />
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
+              {shown.map((measure) => {
+                const off = current.unlimited[measure];
+                const error = budgetInputErrors(current.inputs)[measure];
+                return (
+                  <Stack key={measure} gap={2}>
+                    <TextInput
+                      size="xs"
+                      label={BUDGET_INPUT_LABELS[measure]}
+                      placeholder={placeholders[measure]}
+                      inputMode="decimal"
+                      value={current.inputs[measure]}
+                      disabled={off}
+                      onChange={(e) =>
+                        setDraft(workflowId, {
+                          ...current,
+                          inputs: { ...current.inputs, [measure]: e.currentTarget.value },
+                        })
+                      }
+                      onBlur={() => setBlurred((prev) => new Set(prev).add(`${keyOf(workflowId)}:${measure}`))}
+                      error={!off && (submitted || blurred.has(`${keyOf(workflowId)}:${measure}`)) ? error : undefined}
+                    />
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      color="gray"
+                      style={{ alignSelf: 'flex-start' }}
+                      aria-pressed={off}
+                      aria-label={`No limit for this task: ${BUDGET_INPUT_LABELS[measure]}`}
+                      onClick={() =>
+                        setDraft(workflowId, {
+                          ...current,
+                          unlimited: { ...current.unlimited, [measure]: !off },
+                        })
+                      }
+                    >
+                      {off ? 'Use the limit again' : 'No limit for this task'}
+                    </Button>
+                  </Stack>
+                );
+              })}
+            </SimpleGrid>
+            {hidden.length > 0 && (
+              <Select
+                size="xs"
+                mt={4}
+                aria-label={`Add a limit to ${workflowId == null ? 'the whole task' : scopeLabel(workflowId, workflowNames)}`}
+                placeholder="Add a limit…"
+                data={hidden.map((measure) => ({ value: measure, label: BUDGET_INPUT_LABELS[measure] }))}
+                value={null}
+                onChange={(value) =>
+                  value &&
+                  setAddedMeasures((prev) => ({
+                    ...prev,
+                    [keyOf(workflowId)]: [...(prev[keyOf(workflowId)] ?? []), value as BudgetMeasure],
+                  }))
+                }
+              />
+            )}
           </Box>
         );
       })}
