@@ -91,7 +91,6 @@ module Runners
     def proxy_key_header(route) = Infrastructure::Gateway::Proxy.key_header(route)
     def proxy_holder(...) = Infrastructure::Gateway::Proxy.holder(...)
     def proxy_local_url(name, session) = Infrastructure::Gateway::Proxy.local_url(name, session)
-    def proxy_port(session) = Infrastructure::Gateway::Proxy.port(session)
     def proxy_settings_problems = Infrastructure::Gateway::Proxy.settings_problems
 
     # What a session's op uploads go through.
@@ -124,18 +123,13 @@ module Runners
     def valid_checks(machines) = Infrastructure::Relay::Checks.valid(machines)
     def route_for(...) = Infrastructure::Relay::Route.describe(...)
     def issue_tunnel_ticket(...) = Infrastructure::Relay::TunnelTicket.issue(...)
-    def tunnel_env_vars(session) = Infrastructure::Relay::Tunnel.env_vars(session)
-    def tunnel_ports(session) = Infrastructure::Relay::Tunnel.ports(session)
-    def host_pane_shell = Infrastructure::Gateway::HostMode::PANE_SHELL
-    def host_session?(session) = Infrastructure::Gateway::HostMode.session?(session)
-    def session_start_request(...) = Infrastructure::Operations::SessionCalls.start_request(...)
+    def session_start_request(session, spec) = Infrastructure::Operations::SessionCalls.start_request(session, spec)
     def session_stop_op(session) = Infrastructure::Operations::SessionCalls.stop_op(session)
+    def session_container_name(session) = Infrastructure::Operations::SessionCalls.container_name(session)
+    def session_image(session) = Infrastructure::Operations::ContainerStart.image(session)
+    def session_pane_shell(session) = Infrastructure::Operations::SessionCalls.pane_shell(session)
+    def session_exec_path(session, path) = Infrastructure::Operations::SessionCalls.exec_path(session, path)
     def tunnel_settings_problems = Infrastructure::Relay::Tunnel.settings_problems
     def session_ended(session_id) = Infrastructure::Relay::Signals.session_ended(session_id)
-
-    # -- A runner's config (Infrastructure::ConfigSchema) -----------------------------
-
-    def config_value(config, path) = Infrastructure::ConfigSchema.value(config, path)
-    def image_reference(override, image_name) = Infrastructure::ConfigSchema.image_reference(override, image_name)
   end
 end
