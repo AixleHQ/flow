@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
   ActionIcon,
+  Anchor,
   Badge,
   Button,
   Group,
@@ -35,6 +36,7 @@ import {
   IconPlug,
   IconSettings,
   IconShield,
+  IconSparkles,
   IconUserCheck,
   IconUserPlus,
   IconUserQuestion,
@@ -43,7 +45,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { formatDistanceToNowStrict, isToday, isYesterday } from 'date-fns';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
 import type { Notification } from '@/types/generated';
 import { AuthLayout } from 'layouts/AuthLayout';
@@ -98,7 +100,10 @@ const ICONS: Record<string, ReactNode> = {
   user_check: <IconUserCheck size={16} />,
   clipboard_check: <IconClipboardCheck size={16} />,
   building: <IconBuilding size={16} />,
+  sparkles: <IconSparkles size={16} />,
 };
+
+const HIGHLIGHTS_SHOWN = 5;
 
 const TONE_CLASS: Record<string, string> = {
   action: classes.toneAction,
@@ -149,10 +154,38 @@ function muteProject(notification: Notification) {
   router.post(profileNotificationMutesPath(), { project_id: notification.projectId }, { preserveScroll: true });
 }
 
+function Highlights({ notification }: { notification: Notification }) {
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? notification.highlights : notification.highlights.slice(0, HIGHLIGHTS_SHOWN);
+  const hidden = notification.highlights.length - shown.length;
+
+  return (
+    <div className={classes.highlights}>
+      <ul className={classes.highlightList}>
+        {shown.map((highlight, index) => (
+          <li key={index}>
+            <strong>{highlight.area}</strong> — {highlight.text}
+          </li>
+        ))}
+      </ul>
+      <Group gap="md">
+        {hidden > 0 && (
+          <Anchor component="button" type="button" size="xs" onClick={() => setExpanded(true)}>
+            Show {hidden} more
+          </Anchor>
+        )}
+        <Anchor component={Link} href={notificationPath(notification.id)} size="xs">
+          Read the full changelog
+        </Anchor>
+      </Group>
+    </div>
+  );
+}
+
 function NotificationRow({ notification, showWorkspace }: { notification: Notification; showWorkspace: boolean }) {
   const toneClass = TONE_CLASS[notification.tone] ?? '';
   const meta = [
-    ...(showWorkspace ? [notification.companyName] : []),
+    ...(showWorkspace && notification.companyName ? [notification.companyName] : []),
     ...notification.meta,
     formatDistanceToNowStrict(new Date(notification.lastOccurredAt), { addSuffix: true }),
   ];
@@ -179,6 +212,7 @@ function NotificationRow({ notification, showWorkspace }: { notification: Notifi
           )}
         </Link>
         {notification.quote && <blockquote className={classes.quote}>{notification.quote}</blockquote>}
+        {notification.highlights.length > 0 && <Highlights notification={notification} />}
         <Text size="xs" c="var(--app-text-tertiary)" className={classes.meta}>
           {meta.join(' · ')}
         </Text>

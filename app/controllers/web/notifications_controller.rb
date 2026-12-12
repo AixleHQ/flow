@@ -27,12 +27,14 @@ class Web::NotificationsController < Web::ApplicationController
     }
   end
 
-  # Opening an item reads it and goes where it points.
+  # Opening an item reads it and goes where it points. An Inertia visit that follows a redirect
+  # drops the target's #fragment, so a target with one is opened as a full page visit.
   def show
     notification = find_notification
     notification.update!(read_at: Time.current) if notification.unread?
     Notifications.broadcast([ current_user.id ])
-    redirect_to notification.kind_definition.target_path(notification) || notifications_path
+    target = notification.kind_definition.target_path(notification) || notifications_path
+    redirect_to target, inertia: { full_page: target.include?("#") }
   end
 
   def update

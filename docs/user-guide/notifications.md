@@ -112,6 +112,18 @@ Comments and assignments made by agents count, and name the agent.
 
 You are never notified about something you did yourself.
 
+### Product updates
+
+| Notification | Who gets it | Default |
+|---|---|---|
+| What's new when Aixle Flow is updated | everyone in a workspace on this installation, once it runs a new release | on |
+
+The item lists what changed that you can see, one line per change with its area (**Pages**,
+**Tasks**…), the first five at once and **Show more** for the rest. **Read the full changelog**,
+or the item itself, opens the changelog (`/changelog`) at that release. When the installation skipped a release,
+one item covers both. It belongs to no workspace, so muting a workspace does not hold it back;
+turn it off with its switch.
+
 ### Muted projects
 
 A muted project sends you nothing, except **A step is waiting for your decision** and **A page
@@ -142,12 +154,13 @@ workspace or lose access to a project and its items disappear from your Inbox an
 
 - read or archived items: 90 days;
 - unread items: 180 days;
-- items from a workspace you have left: deleted within a day;
+- items from a workspace you have left: deleted within a day (a release's item belongs to none,
+  and stays);
 - items about a task: deleted with the task.
 
 ## From your own agent
 
 The personal MCP server ([MCP servers](mcp.md#personal-mcp-connect-your-own-agent)) has
 `list_my_notifications`: your Inbox across every workspace, newest first, with a link to each
-item. It takes `unread_only`, `needs_action`, `project_id`, `limit` (up to 100) and `offset`, and
+item and, for a release, what changed. It takes `unread_only`, `needs_action`, `project_id`, `limit` (up to 100) and `offset`, and
 changes nothing: reading an item there does not mark it read.

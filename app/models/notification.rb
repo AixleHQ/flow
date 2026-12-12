@@ -4,13 +4,14 @@
 # Notifications::FanOut only; what a row says comes from its kind in Notifications::Registry.
 class Notification < ApplicationRecord
   belongs_to :user
-  belongs_to :company
+  belongs_to :company, optional: true
   belongs_to :project, optional: true
   belongs_to :subject, polymorphic: true, optional: true
   belongs_to :actor, class_name: "User", optional: true
 
   validates :kind, presence: true, inclusion: { in: ->(_) { Notifications::Registry.keys } }
   validates :last_occurred_at, presence: true
+  validates :company, presence: true, unless: :product_update?
 
   scope :active, -> { where(archived_at: nil) }
   scope :unread, -> { where(read_at: nil) }
@@ -28,6 +29,8 @@ class Notification < ApplicationRecord
 
     @quote = kind_definition.quote(self)
   end
+
+  def product_update? = Notifications::Registry.by_key[kind]&.category == :product
 
   def unread? = read_at.nil?
   def resolved? = resolved_at.present?

@@ -10,7 +10,8 @@ module Notifications
       needs_action: "Needs your action",
       runs: "Runs",
       tasks: "Tasks",
-      personal: "Personal"
+      personal: "Personal",
+      product: "Product updates"
     }.freeze
     TONES = %i[action danger success info tip neutral].freeze
 
@@ -67,6 +68,9 @@ module Notifications
 
     def action_label(_notification) = nil
     def target_path(_notification) = nil
+
+    # A list under the title: `{ area:, text: }` pairs.
+    def highlights(_notification) = []
 
     private
 

@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+- **Inbox**: when Flow is updated to a new release, everyone gets an Inbox item that lists what changed for them and links to that release in the changelog. It shows the first sentence of each change with its area, five at first and the rest on **Show more**, and covers every release skipped since the last one. Turn it off with **What's new when Aixle Flow is updated** on **Profile → Notifications**; muting a workspace does not hold it back.
+- **Docs**: each release on the changelog links to itself. A link to one, such as `/changelog#v1.30.0`, opens the page at that release and marks it.
+
 ## [1.30.0] - 2026-12-12
 
 ### Added
