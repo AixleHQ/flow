@@ -326,6 +326,16 @@ version. Visitors see the latest and can go back to any earlier one.
   inline: no CDN, no web fonts from a font service. A script library such as
   Mermaid works when its file is copied into the folder.
 - **No secrets.** Everything in the folder is shown to whoever has the password.
+- **Links to a view.** The page passes the query and fragment of its address on to
+  the canvas, so a canvas that reads `location.search` or `location.hash` opens on
+  the view a link asks for: a dashboard linked as `/?from=2026-12-01&to=2026-12-07`
+  after the page's address opens on that week. A link with password puts its
+  `#key=` after the query (`/?workflow=1348#key=…`) and carries no fragment of its
+  own; the canvas never sees the password. The page's screen in Flow passes its
+  query on too, all but `v`, which picks the version there. A filter changed on the
+  canvas does not change the address, so a copied address opens the view the link
+  asked for. Anyone can write a link: the canvas checks each value and puts it in
+  as text.
 - **Anchors.** Give every block people may comment on a stable `data-flow-id`:
   sections, cards, table rows, options. Keep the same id for the same thing across
   versions, so a note on version 3 still finds its place in version 4. A note made
