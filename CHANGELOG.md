@@ -19,6 +19,7 @@ governance, community health — carry none.
 
 ### Changed
 - **Tasks**: a task's Edit limits panel shows only the limits in effect; other workflows and measures are added on demand, and "No limit for this task" is a button under the field.
+- Runners: the platform now recommends `aixle-runner` 0.7.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.1) by their SHA-256. In host mode, the directories the runner creates under an agent's home belong to the file's owner, not root, so Cursor no longer fails with `EACCES` on `~/.cursor` and claude_code can write its transcript ([#1094](https://github.com/AixleHQ/flow/pull/1094)). It also updates Go dependencies ([#1108](https://github.com/AixleHQ/flow/pull/1108)).
 
 ## [1.30.0] - 2026-12-12
 
