@@ -332,7 +332,9 @@ module Tools
 
           ## 5. Capabilities the steps will use
           - Tools: `list_project_tools` (attachable platform tools plus the
-            project's own). `create_custom_tool` adds a docker-image tool.
+            project's own). `create_custom_tool` adds a docker-image tool, with
+            its files (`create_tool_file_upload` for a binary) and the config
+            items it needs; `get_custom_tool` reads one back in full.
           - MCP servers: `list_mcp_servers`. Add from the public catalog with
             `search_connector_catalog` -> `get_connector` -> `install_connector`,
             or register one by hand with `create_mcp_server`.

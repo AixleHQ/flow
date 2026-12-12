@@ -118,12 +118,20 @@ module ContainerStrategies
     # the tool's own command later.
     def store_tool_files(container_id)
       input[:tool].tool_files.each do |tf|
-        content = tf.binary? ? tf.file.download.read : (tf.content || "")
+        content = tf.binary? ? verified_bytes(tf) : (tf.content || "")
         mode = executable_path?(tf.path) ? 0o755 : 0o644
         next if runtime.write_file(container_id, tf.path, content, mode: mode)
 
         raise "could not write #{tf.path} into the tool container"
       end
+    end
+
+    def verified_bytes(tool_file)
+      bytes = tool_file.file.download.read
+      expected = tool_file.file.metadata["sha256"]
+      return bytes if expected.nil? || Digest::SHA256.hexdigest(bytes) == expected
+
+      raise "#{tool_file.path} does not match the checksum taken when it was uploaded; upload the file again"
     end
 
     def executable_path?(path)

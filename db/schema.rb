@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_152707) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2679,6 +2679,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_152707) do
     t.jsonb "tags", default: [], null: false
     t.datetime "updated_at", null: false
     t.boolean "user_attachable", default: true, null: false
+    t.string "files_digest"
     t.index ["company_id"], name: "index_tools_on_company_id"
     t.index ["deleted_at"], name: "index_tools_on_deleted_at"
     t.index ["name"], name: "index_tools_on_name_where_source_code", unique: true, where: "(((source)::text = 'code'::text) AND (deleted_at IS NULL))"
