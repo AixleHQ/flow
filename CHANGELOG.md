@@ -35,6 +35,16 @@ governance, community health — carry none.
 - **Company members**: a workspace has owners. An owner is an admin who also manages billing, the number of workers, how people sign in (sign-in methods, the workspace's own identity provider, directory sync, domain verification and joining by domain) and who else is an owner. Whoever creates a workspace is its first owner. Only an owner makes another member an owner, or an owner an admin again, and admins cannot change, suspend or remove an owner. A workspace always keeps one active owner: the last one cannot leave, be removed or deleted, and directory sync cannot switch them off.
 - **Admin**: a company's members page in `/admin` has **Make owner** and **Make admin**, and a company made in `/admin` invites its **Owner email** as its owner.
 - **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on the task's Runs tab. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
+- **Companies & projects**: the hosted product reports how it is used to PostHog —
+  pages visited, clicks, and masked session recordings, which start only once a
+  person has accepted the current Terms of Use. Self-hosted installations send
+  nothing.
+- **Admin**: a company's page has an **Analytics enabled** setting, on for every
+  company. Turned off, nothing about its people is sent to PostHog and Sentry
+  does not record their sessions. Each change is kept in the audit trail.
+- Operators: product analytics is configured with `POSTHOG_KEY`, `POSTHOG_HOST`,
+  `POSTHOG_INTERNAL_DOMAINS` and `POSTHOG_ENABLE_IN_DEV`; with no key, nothing
+  is sent.
 
 ### Changed
 - **Profile**: `list_assets` on the personal MCP server no longer returns `kind`, which was always empty.

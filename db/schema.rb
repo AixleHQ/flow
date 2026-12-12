@@ -803,8 +803,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
     t.datetime "billing_provider_since"
     t.integer "trial_hours"
     t.uuid "public_id", default: -> { "gen_random_uuid()" }, null: false
+    t.bigint "created_by_id"
+    t.boolean "analytics_enabled", default: true, null: false
     t.index ["billing_provider"], name: "index_companies_on_billing_provider"
     t.index ["billing_state"], name: "index_companies_on_billing_state"
+    t.index ["created_by_id"], name: "index_companies_on_created_by_id"
     t.index ["email_domain"], name: "index_companies_on_email_domain", unique: true
     t.index ["name"], name: "index_companies_on_name", unique: true
     t.index ["public_id"], name: "index_companies_on_public_id", unique: true
@@ -3268,6 +3271,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
   add_foreign_key "column_workflow_bindings", "board_columns", on_delete: :cascade
   add_foreign_key "column_workflow_bindings", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "column_workflow_bindings", "workflows", on_delete: :cascade
+  add_foreign_key "companies", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "company_auth_policies", "companies"
   add_foreign_key "company_auth_policies", "identity_providers"
   add_foreign_key "company_billing_state_changes", "companies", on_delete: :cascade

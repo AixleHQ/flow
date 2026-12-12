@@ -65,10 +65,11 @@ class WorkspaceOnboardingForm
     return false unless valid?
 
     ActiveRecord::Base.transaction do
+      owner.save! if owner.new_record?
       # Said out loud rather than left to the column default, which is `active`
       # for the seeds and every other path that does not choose.
-      @company = Company.create!(name: name.strip, email_domain: email_domain, state: "active", **billing_terms)
-      owner.save! if owner.new_record?
+      @company = Company.create!(name: name.strip, email_domain: email_domain, state: "active", created_by: owner,
+                                 **billing_terms)
       owner.company_memberships.create!(company: @company, role: "owner", state: "active", accepted_at: Time.current)
       # The trial's one worker, and a number to bill once it pays: no limit is
       # unbounded and unbilled, which is ours to grant from the admin. The

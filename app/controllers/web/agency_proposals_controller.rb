@@ -10,6 +10,8 @@ class Web::AgencyProposalsController < Web::ApplicationController
 
   layout "inertia"
 
+  skip_analytics_capture
+
   skip_before_action :enforce_workspace
   skip_before_action :enforce_onboarding
   skip_before_action :enforce_company_auth_policy

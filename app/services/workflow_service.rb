@@ -242,6 +242,7 @@ class WorkflowService
 
     def approve_step(step_run:, by: nil)
       decide(step_run, by, "approved") { step_run.mark_completed! }
+      report_step_action("step_run_approved", step_run)
       send_signal(step_run.workflow_run, "step_completed", step_run.id)
     end
 
@@ -257,6 +258,7 @@ class WorkflowService
     def retry_step(step_run:, by: nil)
       run = step_run.workflow_run
       decide(step_run, by, "retried")
+      report_step_action("step_run_retried", step_run)
 
       if TemporalService.workflow_open?(workflow_execution_id(run))
         retry_step_in_place(run, step_run)
@@ -267,6 +269,7 @@ class WorkflowService
 
     def skip_step(step_run:, reason: nil, by: nil)
       decide(step_run, by, "skipped") { step_run.mark_skipped!(reason || "Skipped by user") }
+      report_step_action("step_run_skipped", step_run)
       send_signal(step_run.workflow_run, "step_skipped", step_run.id)
     end
 
@@ -297,6 +300,11 @@ class WorkflowService
         Notifications.resolve("step.awaiting_decision", subject: step_run, by: by, resolution: resolution)
         yield if block_given?
       end
+    end
+
+    def report_step_action(event, step_run)
+      project = step_run.workflow_run.project
+      Analytics.track(event, company: project.company, project: project)
     end
 
     def retry_step_in_place(run, step_run)

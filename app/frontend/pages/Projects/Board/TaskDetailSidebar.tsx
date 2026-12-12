@@ -76,6 +76,7 @@ import type TaskComment from 'types/generated/TaskComment';
 import type TaskStatistics from 'types/generated/TaskStatistics';
 import type TaskWorkflowRun from 'types/generated/TaskWorkflowRun';
 
+import { phName } from 'shared/lib/analytics';
 import { ApiError, apiMutate, apiRequest } from 'shared/lib/apiFetch';
 import { formatDateTime, formatDateTimeShort } from 'shared/lib/formatDate';
 import { useLocalStorage } from 'shared/lib/hooks/useLocalStorage';
@@ -1389,6 +1390,8 @@ export function TaskDetailSidebar({
         <Box style={{ flex: 1 }} />
         {canExecute && canTriggerWorkflow && (
           <Button
+            {...phName('task_run_workflow')}
+            data-ph-unmask
             size="compact-sm"
             leftSection={<IconPlayerPlay size={13} />}
             onClick={handleTriggerWorkflow}

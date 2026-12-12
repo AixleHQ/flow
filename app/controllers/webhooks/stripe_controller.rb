@@ -86,8 +86,12 @@ class Webhooks::StripeController < ActionController::API
       **applied
     )
     Rails.logger.info("[Webhooks::Stripe] company #{company.id} is paying")
-    Feedback::PayingCompanyAnnouncement.later(company, by: checkout_opener(session),
+    opener = checkout_opener(session)
+    Feedback::PayingCompanyAnnouncement.later(company, by: opener,
                                                        billing_email: session.try(:customer_details).try(:email))
+    report_to_owner(company, "subscription_activated",
+                    plan: "card", days_since_signup: (Date.current - company.created_at.to_date).to_i,
+                    actor_user_id: opener&.id)
   end
 
   # Set when Checkout was opened (Billing::StripeClient#create_checkout_session);
@@ -95,6 +99,12 @@ class Webhooks::StripeController < ActionController::API
   def checkout_opener(session)
     user_id = session.respond_to?(:metadata) ? session.metadata&.[]("user_id") : nil
     User.find_by(id: user_id) if user_id.present?
+  end
+
+  # Nobody is signed in to a webhook, so the company's events go to the person
+  # who signed it up (Company#analytics_owner).
+  def report_to_owner(company, event, **props)
+    Analytics.capture(event, user: company.analytics_owner, company: company, props: props.compact, via: "integration")
   end
 
   # A running subscription is adopted whichever one it is: a canceled one never
@@ -140,6 +150,7 @@ class Webhooks::StripeController < ActionController::API
 
     block(company, "payment_failed", "invoice #{invoice.id} unpaid",
           billing_unpaid_invoice_url: invoice.try(:hosted_invoice_url))
+    report_to_owner(company, "payment_failed")
   end
 
   # The final invoice of a subscription that has ended. The company stays

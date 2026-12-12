@@ -192,6 +192,7 @@ class FullyWiredUserScenario
   end
 
   def build_company_records
+    @company.update!(created_by: @user)
     create(:integration, company: @company, connected_by: @user)
     runner = create(:runner, :manual, company: @company, created_by: @user)
     Runners::Infrastructure::Credentials::Tokens.mint_unbound_registration!(runner, created_by: @user)

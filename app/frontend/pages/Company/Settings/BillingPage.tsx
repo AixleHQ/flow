@@ -22,6 +22,7 @@ import { useEffect, useState } from 'react';
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
+import { analytics, phName } from 'shared/lib/analytics';
 import { formatCalendarDay, formatDateMedium, formatDateTimeShort, parseDate } from 'shared/lib/formatDate';
 import {
   companyBillingCancellationPath,
@@ -825,6 +826,8 @@ function NoSubscription({ billing, listingUrl }: { billing: Billing; listingUrl:
           {primary}
           {offerPayment && billing.canPay && (
             <Button
+              {...phName('billing_add_card')}
+              data-ph-unmask
               leftSection={<IconCreditCard size={16} />}
               loading={busy}
               onClick={() => post(companyBillingCheckoutPath())}
@@ -975,6 +978,15 @@ const BillingPage = () => {
   const active = subscriptions.active;
   const price = quotedPrice(active, billing);
   useRefreshWhileSettling(subscriptions.previous.some((entry) => settlingState(entry.finalInvoice)));
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search).get('from');
+    analytics.track('billing_page_viewed', {
+      entry: from === 'banner' || from === 'blocked_screen' ? from : 'settings',
+    });
+    if (checkoutResult) analytics.track('checkout_returned', { result: checkoutResult });
+    // Once per visit to the page, not per refresh while a payment settles.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <AuthLayout>

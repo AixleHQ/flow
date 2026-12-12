@@ -8,6 +8,7 @@ require "test_helper"
 # not be faked.
 class Webhooks::StripeTest < ActionDispatch::IntegrationTest
   include ActionMailer::TestHelper
+  include ActiveJob::TestHelper
 
   SECRET = "whsec_test_secret"
 
@@ -70,6 +71,42 @@ class Webhooks::StripeTest < ActionDispatch::IntegrationTest
   end
 
   # ── What the events do ────────────────────────────────────────────────────
+
+  test "a completed checkout is reported to whoever signed the company up" do
+    enable_analytics!
+    owner = create(:user, company: @company, membership_role: "admin")
+    @company.update!(created_by: owner)
+
+    deliver("checkout.session.completed", checkout_object)
+
+    event = analytics_events.find { |queued| queued["event"] == "subscription_activated" }
+    assert_equal owner.id.to_s, event["distinct_id"]
+    assert_equal "integration", event["properties"]["via"]
+    assert_not event["properties"].key?("actor_user_id")
+  end
+
+  test "a completed checkout names the person who opened it as the actor" do
+    enable_analytics!
+    owner = create(:user, company: @company, membership_role: "admin")
+    payer = create(:user, company: @company, membership_role: "admin")
+    @company.update!(created_by: owner)
+
+    deliver("checkout.session.completed",
+            checkout_object(metadata: { company_id: @company.id.to_s, user_id: payer.id.to_s }))
+
+    event = analytics_events.find { |queued| queued["event"] == "subscription_activated" }
+    assert_equal owner.id.to_s, event["distinct_id"]
+    assert_equal payer.id, event["properties"]["actor_user_id"]
+  end
+
+  test "a completed checkout reports nothing for a company with analytics off" do
+    enable_analytics!
+    @company.update!(created_by: create(:user, company: @company, membership_role: "admin"), analytics_enabled: false)
+
+    deliver("checkout.session.completed", checkout_object)
+
+    assert_empty analytics_events
+  end
 
   test "a completed checkout is what makes a company paying" do
     deliver("checkout.session.completed", checkout_object)
