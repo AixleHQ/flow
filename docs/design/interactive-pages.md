@@ -1327,6 +1327,12 @@ the sections above:
   empty input prompt. Claude Code and Codex draw an empty box's placeholder dim, so
   the detector reads attributes; the other signatures are plain text. A runtime it
   has not measured is judged on the first two alone.
+- **A link's query reaches the canvas** (§6.5). The signed URL expires within
+  hours, so nobody can link to the canvas itself. The shell adds the query and
+  fragment of its own address to the canvas URL, after it takes a `#key=` out of
+  the address, and Flow's page screen adds its query, all but `v`. A link to the
+  page can therefore open a report or dashboard on a filtered view. The canvas
+  does not write back: a filter changed on the canvas stays out of the address.
 - **Reviews' notes** (§6.9). Each note has a label, `like`, `change`,
   `question` or `remove` (shown as Keep, Change, Questions, Remove), a text, and
   an anchor: the element's `data-flow-id` when the agent set one (the

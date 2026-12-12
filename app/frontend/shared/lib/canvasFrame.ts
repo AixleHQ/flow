@@ -13,3 +13,17 @@ export function frameableCanvasUrl(url: string | null | undefined, canvasOrigin:
     return null;
   }
 }
+
+/**
+ * The query and fragment of the address the person opened, for the canvas: a link can open a
+ * canvas on a view of its own (`?from=…&to=…`), as on the pages domain. `v` picks the version on
+ * Flow's page screen and is not passed on.
+ */
+export function canvasLinkSuffix({ search, hash }: Pick<Location, 'search' | 'hash'>): string {
+  const query = search
+    .replace(/^\?/, '')
+    .split('&')
+    .filter((pair) => pair !== '' && pair.split('=')[0] !== 'v')
+    .join('&');
+  return (query ? `?${query}` : '') + hash;
+}
