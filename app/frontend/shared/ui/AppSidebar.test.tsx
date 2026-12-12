@@ -123,6 +123,17 @@ describe('AppSidebar', () => {
     expect(screen.queryByRole('link', { name: 'Workers' })).not.toBeInTheDocument();
   });
 
+  it('offers the shared pages of the company only where the server says so', () => {
+    const { unmount } = renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      props: { settings: { ...buildSharedProps().settings, companyPages: true } },
+    });
+    expect(screen.getByRole('link', { name: 'Pages' })).toHaveAttribute('href', '/company/pages');
+    unmount();
+
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />);
+    expect(screen.queryByRole('link', { name: 'Pages' })).not.toBeInTheDocument();
+  });
+
   it('shows admin-only links when the viewer is an admin', () => {
     renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
       props: { permissions: { isAdmin: true, canManageMembers: true, canManageProjects: true } },

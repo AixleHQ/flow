@@ -819,8 +819,8 @@ password (decided 2026-12-04, §14), much as an artifact opens in its own view.
   settings beside it.
 - **Settings.** Password (show, copy, set, regenerate), Copy link with password,
   the step the page agent's setup comes from (a link to it in the workflow
-  editor), brief, what visitors can reach, expiry, Reset,
-  Disable, take down.
+  editor), brief, what visitors can reach, sharing with the company (§6.13),
+  expiry, Reset, Disable, take down.
 - **Agent text inside the app.** The agent's replies render on the app's own
   origin here, so they go through the sanitiser the app already uses for
   agent-produced Markdown (`MarkdownPreview`, `rehype-sanitize` with its default
@@ -1062,6 +1062,33 @@ changed, reset, taken down) go to the audit
 trail. Metrics per page: messages, rejections by reason (password, size,
 queue, flood), queue time, turns, time to reply, worker-minutes, failed
 unlocks. An alert fires when a page pauses after a second session failure.
+
+### 6.13 Pages shared with the company
+
+Added after the build, as the answer to a request for company-wide report pages:
+a page stays its project's, and a project can show it to the whole company.
+
+- **The switch.** `pages.shared_with_company`, *Show to everyone in the company*
+  in the page's settings and `shared_with_company` on `update_page`. Whoever may
+  change the page's settings may change it: they can already hand its password to
+  anyone, and sharing reaches fewer people, all of them signed in to Flow.
+- **The list.** *Pages* in the company's sidebar (`/company/<slug>/pages`) lists
+  the shared pages of the company's projects that are not archived, for every
+  member of the company and not for an agency's people
+  (`Web::Company::PagesPolicy`). No project data crosses into another project: a
+  page shows what its own project chose to publish.
+- **Opening.** A page in the list is a link that opens a new tab on
+  `/company/<slug>/pages/<id>/open`, which checks the member and redirects to a
+  freshly signed canvas address of the latest version (§6.5), the one Flow's page
+  screen frames. A member reads the canvas on its own origin: no password, no
+  cookie on the pages domain, and none of the page's chat, reviews or settings.
+  A page that is not served (off, expired, taken down, never published, or in a
+  project with pages off) is listed with the reason and no link.
+- **Ending.** Turning sharing off, or archiving the project, drops the page from
+  the list and from `open` at once; an address already handed out lives its
+  4 hours, as a member's does. Moving the project to another company turns
+  sharing off for its pages (`ProjectMove::Mover`): that company's people decide
+  again.
 
 ## 7. Rejected alternatives
 

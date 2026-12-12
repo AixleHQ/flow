@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1699,6 +1699,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_100212) do
     t.boolean "app_open", default: false, null: false
     t.integer "app_generation", default: 0, null: false
     t.string "paused_reason"
+    t.boolean "shared_with_company", default: false, null: false
     t.index ["author_session_id"], name: "index_pages_on_author_session_id"
     t.index ["author_step_run_id"], name: "index_pages_on_author_step_run_id"
     t.index ["board_task_id"], name: "index_pages_on_board_task_id"

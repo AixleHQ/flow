@@ -3018,6 +3018,16 @@ export function companyAssetsPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "assets" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
 }
 
+/** /company/:company_slug/pages/:id/open(.:format) */
+export function openCompanyPagePath(id: ScalarType, options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "pages" + "/" + id + "/" + "open" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","id","format"]);
+}
+
+/** /company/:company_slug/pages(.:format) */
+export function companyPagesPath(options?: object): string {
+  return "/" + "company" + $companySegment(options) + "/" + "pages" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+}
+
 /** /company/:company_slug/sessions/rows(.:format) */
 export function rowsCompanySessionsPath(options?: object): string {
   return "/" + "company" + $companySegment(options) + "/" + "sessions" + "/" + "rows" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);

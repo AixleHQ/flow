@@ -94,6 +94,7 @@ module ProjectMove
       detach_links!(preflight)
       clear_runner_references!
       drop_guarantee!(preflight.reservation) if preflight.reservation_dropped?
+      unshare_pages!
       reparent!(preflight)
       report.merge!(resolve_people!(preflight, previous_owner_id))
       verify_tenant_columns!
@@ -109,6 +110,11 @@ module ProjectMove
     # under way finishes first, and a later one waits and then sees the moved row.
     def lock_workflows!
       Workflow.for_project(@project).order(:id).lock.pluck(:id)
+    end
+
+    # Sharing a page was decided for the people of the source; the target's have to decide again.
+    def unshare_pages!
+      Page.where(project_id: @project.id, shared_with_company: true).update_all(shared_with_company: false, updated_at: Time.current)
     end
 
     def detach_links!(preflight)

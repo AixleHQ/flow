@@ -50,7 +50,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
   end
 
   def update
-    attrs = params.permit(:title, :brief, :suspend_after_minutes, :state).to_h
+    attrs = params.permit(:title, :brief, :suspend_after_minutes, :state, :shared_with_company).to_h
     attrs["suspend_after_minutes"] = attrs["suspend_after_minutes"].presence&.to_i if attrs.key?("suspend_after_minutes")
     attrs["setup_step"] = project_step(params[:setup_step_id]) if params.key?(:setup_step_id)
     if Pages::PageSettings.update(@page, attrs)

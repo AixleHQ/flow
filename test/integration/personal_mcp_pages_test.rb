@@ -105,6 +105,15 @@ class PersonalMCPPagesTest < ActionDispatch::IntegrationTest
     assert tool_error?(refused)
   end
 
+  test "update_page shares the page with the company" do
+    page = create(:page, :published, project: @project, owner: @user)
+
+    row = payload(call_tool("update_page", project_id: @project.id, page_id: page.id, shared_with_company: true))["page"]
+
+    assert row["shared_with_company"]
+    assert page.reload.shared_with_company?
+  end
+
   test "get_page returns the page with its password" do
     page = create(:page, :published, project: @project, owner: @user)
 

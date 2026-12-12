@@ -45,6 +45,8 @@ export interface SharedSettings {
   workersPage?: boolean;
   /** Partner agencies: where we host only. Optional: a page served by an older pod does not send it. */
   agencies?: boolean;
+  /** Company → Pages: a pages domain is configured and the person is the company's own, not an agency's. Optional: a page served by an older pod does not send it. */
+  companyPages?: boolean;
 }
 
 export interface SharedPermissions {
