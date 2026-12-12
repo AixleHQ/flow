@@ -406,6 +406,19 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
+  it('shares the page with the company from the settings', async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Show to everyone in the company' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { shared_with_company: true },
+      expect.anything(),
+    );
+  });
+
   it('lists what visitors can reach in the settings', async () => {
     renderScreen({
       reach: {

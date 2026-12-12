@@ -71,6 +71,7 @@ import {
   companyAnalyticsPath,
   companyAssetsPath,
   companyMembersPath,
+  companyPagesPath,
   companySettingsPath,
   companyProjectAgentsPath,
   companyProjectAixleBuilderPath,
@@ -256,9 +257,18 @@ const buildProjectNavGroups = (
 
 // ─── Company-level nav ────────────────────────────────────────────────────────
 
-const buildCompanyNavGroups = ({ workersPage }: { workersPage: boolean }): NavGroup[] => [
+const buildCompanyNavGroups = ({
+  workersPage,
+  companyPages,
+}: {
+  workersPage: boolean;
+  companyPages: boolean;
+}): NavGroup[] => [
   {
-    items: [{ label: 'Projects', icon: <IconLayoutGrid size={18} />, path: companyProjectsPath() }],
+    items: [
+      { label: 'Projects', icon: <IconLayoutGrid size={18} />, path: companyProjectsPath() },
+      ...(companyPages ? [{ label: 'Pages', icon: <IconBrowser size={18} />, path: companyPagesPath() }] : []),
+    ],
   },
   {
     label: 'Monitoring',
@@ -1203,7 +1213,10 @@ function SidebarContent({
           externalRunners,
           pages: projectPages ?? { available: false, openReviews: 0 },
         })
-      : buildCompanyNavGroups({ workersPage: settings?.workersPage ?? false });
+      : buildCompanyNavGroups({
+          workersPage: settings?.workersPage ?? false,
+          companyPages: settings?.companyPages ?? false,
+        });
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => readCollapsedGroups());
   useEffect(() => {

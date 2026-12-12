@@ -70,7 +70,8 @@ pages domain the switch is greyed out.
 | Turn on **Allow pages in this project** | Anyone who can change the project's settings (not viewers) |
 | See **Pages** and **Reviews**; open a page's screen, its versions, chat and reviews | Every member of the project, viewers included |
 | **New page**; write in the chat and **Comment**; **Start**, **Wake** and **Suspend** the page agent; open the **App** tab in Flow; submit a review in Flow, or **Accept verdict** on a visitor's feedback; **Open again** on a closed review | Members who can write in the project: employees and admins on it, not viewers |
-| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; the password and **Copy link with password**; **Renew**, **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
+| **Settings**: title, brief, setup step and **Suspend after**; the chat switch; **Show to everyone in the company**; the password and **Copy link with password**; **Renew**, **Reset conversation**, **Disable** and **Turn back on** | Members who can write in the project, on every page of it, not only the pages they made |
+| See **Pages** in the company's sidebar and read the pages shared there | Every member of the company, viewers included, but not people from a partner agency |
 | Open the page from its link; write in its chat; comment; use the App tab; submit a review | Anyone with the password. On the page they are visitors: they give a name, shown as unverified |
 | Take a page down | A platform admin |
 
@@ -127,7 +128,8 @@ Pages section:
   (`tar -czf page.tgz -C <folder> .`), for `create_page` or `publish_page_version`;
 - `publish_page_version`: the next version of a page's canvas, from `html` or an upload;
 - `update_page`: title, brief, setup step, chat, **Suspend after**, turning the page
-  off or back on, and a new password;
+  off or back on, a new password, and sharing it with the company
+  (`shared_with_company`);
 - `get_page` and `list_pages`: a page, and a project's pages.
 
 `create_page`, `publish_page_version`, `update_page` and `get_page` return the page
@@ -175,6 +177,8 @@ The pages made for a task are listed on the task, beside its assets.
 - **Page**: **Title**, **Brief**, **Setup step** (with a link that opens it in the
   workflow editor) and **Suspend after (minutes)**, from 15 to 1,380; empty means 23
   hours. **Save** keeps them.
+- **Company**: **Show to everyone in the company**, which lists the page under
+  **Pages** for the whole company (see below).
 - **Chat**: the switch, **Chat is on** or **Chat is off**, with or without a setup
   step, on any runtime. Turning it on makes you the person the page agent runs as. **Watch session #…** opens the agent's session.
 - **What visitors can reach**: the tools, skills, connectors, repositories,
@@ -194,6 +198,27 @@ The pages made for a task are listed on the task, beside its assets.
 > it was pasted: a chat, an email, a browser's history. Send it only where you would
 > send the password. **Regenerate** shuts out every link and every browser that has
 > the old password, at once.
+
+## Pages shared with the company
+
+**Show to everyone in the company**, in **Page settings**, lists the page under
+**Pages** in the company's sidebar, for every member of the company, whatever
+projects they are on. Anyone who can change the page's settings turns it on or off.
+
+- Clicking a page in that list opens it in a new tab on the pages domain. Flow
+  checks that you are a member of the company and sends you to a signed address of
+  the page's latest version, so you need no password. You read the page there; its
+  chat, reviews and settings stay with the project's members.
+- People from a partner agency do not see the list, whatever their role in the
+  company.
+- A shared page that cannot be opened, because it is disabled, expired, taken down,
+  not published yet or in a project with pages turned off, stays in the list
+  greyed out, without a link; hovering it shows why.
+- A page leaves the list when sharing is turned off, and when its project is
+  archived, deleted or moved to another company. Moving a project turns sharing off
+  for its pages: the people of the new company are not asked.
+- A tab already open keeps the page until its signed address expires, 4 hours after
+  it was opened, also after sharing is turned off.
 
 ## Chat and the page agent
 

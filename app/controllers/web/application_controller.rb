@@ -56,7 +56,8 @@ class Web::ApplicationController < ApplicationController
         feedback_enabled: signed_in? && Feedback.enabled?,
         # Company → Workers and the waiting signals exist where we host only.
         workers_page: Deployment.saas?,
-        agencies: Agencies.enabled?
+        agencies: Agencies.enabled?,
+        company_pages: signed_in? && Pages::Urls.enabled? && current_membership.present? && !current_membership.delegated?
       },
       # Flags declared `client: true` only, read by useFeatureFlag. Always
       # re-evaluated, so a partial reload picks up a flip. Anonymous pages get

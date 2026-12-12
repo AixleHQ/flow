@@ -13,6 +13,7 @@ module PersonalTools
         chat_enabled: page.chat_enabled?, chat_status: page.chat_status, setup_step_id: page.setup_step_id,
         setup_step: page.setup_step && "#{page.setup_step.workflow&.name} › #{page.setup_step.name}",
         owner: page.owner&.name, review_open: page.open_review.present?, expires_at: page.expires_at&.iso8601,
+        shared_with_company: page.shared_with_company?,
         password: page.password, link_with_password: page.link_with_password
       }
     end

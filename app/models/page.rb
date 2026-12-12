@@ -45,6 +45,10 @@ class Page < ApplicationRecord
   before_validation :assign_defaults, on: :create
 
   scope :live, -> { with_state(:enabled).where(taken_down_at: nil).where("pages.expires_at > ?", Time.current) }
+  scope :shared_with, lambda { |company|
+    where(shared_with_company: true).joins(:project)
+                                    .where(projects: { company_id: company.id }).merge(Project.without_state(:archived))
+  }
 
   def self.generate_public_id
     loop do
