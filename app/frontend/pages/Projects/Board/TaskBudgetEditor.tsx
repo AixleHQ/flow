@@ -7,6 +7,7 @@ import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 
 import { apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
 import {
+  BUDGET_INPUT_LABELS,
   BUDGET_MEASURES,
   budgetField,
   budgetInputErrors,
@@ -19,7 +20,7 @@ import {
 import { apiV1ProjectTaskBudgetPath } from 'shared/routes';
 import { BudgetLimitFields, type BudgetUnlimited } from 'shared/ui/BudgetLimitFields';
 
-import { budgetScopes, scopeLabel } from './budgetEntries';
+import { limitedMeasures, limitedScopes, scopeLabel } from './budgetEntries';
 import { jsonHeaders } from './types';
 
 // What the person has typed for one scope: the whole task (null) or one workflow.
@@ -63,21 +64,27 @@ type EditorProps = {
   onClose: () => void;
 };
 
-// The panel the budget section's button opens: per scope and measure, a number field (blank takes
-// the default, shown as the placeholder) and "No limit for this task", and a way to add a limit
-// for another workflow. One Save writes every scope that changed.
+// The panel the budget section's button opens. It shows the whole task and each workflow with a
+// limit in effect, and in each only the measures with a limit in effect: a number field (blank takes
+// the default, shown as the placeholder) and a quiet "No limit for this task" button. Other measures
+// are added from the section's "Add a limit" menu, other workflows from "Add a limit for another
+// workflow". One Save writes every scope that changed.
 export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, workflowNames, onClose }: EditorProps) {
   const [drafts, setDrafts] = useState<Record<string, ScopeDraft>>({});
   const [added, setAdded] = useState<number[]>([]);
+  const [addedMeasures, setAddedMeasures] = useState<Record<string, BudgetMeasure[]>>({});
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const ownRows = new Map((taskBudgets ?? []).map((row) => [row.workflowId, row]));
   const defaultRows = new Map(defaults.map((row) => [row.workflowId, row]));
-  const scopes = [
-    ...budgetScopes(taskBudgets, defaults),
-    ...added.filter((id) => !ownRows.has(id) && !defaultRows.has(id)),
-  ];
+  const limited = limitedScopes(taskBudgets, defaults);
+  const scopes = [...limited, ...added.filter((id) => !limited.includes(id))];
+  const shownMeasures = (workflowId: number | null): BudgetMeasure[] => {
+    const inEffect = limitedMeasures(ownRows.get(workflowId), defaultRows.get(workflowId));
+    const extra = addedMeasures[keyOf(workflowId)] ?? [];
+    return BUDGET_MEASURES.filter((measure) => inEffect.includes(measure) || extra.includes(measure));
+  };
 
   const initial = (workflowId: number | null) => draftOf(ownRows.get(workflowId));
   const draft = (workflowId: number | null) => drafts[keyOf(workflowId)] ?? initial(workflowId);
@@ -120,9 +127,11 @@ export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, wor
         const placeholders = Object.fromEntries(
           BUDGET_MEASURES.map((measure: BudgetMeasure) => {
             const value = defaultRow?.[budgetField(measure)];
-            return [measure, value != null ? limitToInput(measure, value) : 'No default'];
+            return [measure, value != null ? limitToInput(measure, value) : 'No limit'];
           }),
         );
+        const shown = shownMeasures(workflowId);
+        const hidden = BUDGET_MEASURES.filter((measure) => !shown.includes(measure));
         return (
           <Box key={keyOf(workflowId)}>
             <Text size="xs" fw={600} mb={4}>
@@ -130,10 +139,12 @@ export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, wor
             </Text>
             <BudgetLimitFields
               size="xs"
+              measures={shown}
               values={current.inputs}
               submitted={submitted}
               placeholders={placeholders}
               unlimited={current.unlimited}
+              unlimitedControl="button"
               onChange={(measure, value) =>
                 setDraft(workflowId, { ...current, inputs: { ...current.inputs, [measure]: value } })
               }
@@ -141,6 +152,23 @@ export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, wor
                 setDraft(workflowId, { ...current, unlimited: { ...current.unlimited, [measure]: value } })
               }
             />
+            {hidden.length > 0 && (
+              <Select
+                size="xs"
+                mt={4}
+                aria-label={`Add a limit to ${workflowId == null ? 'the whole task' : scopeLabel(workflowId, workflowNames)}`}
+                placeholder="Add a limit…"
+                data={hidden.map((measure) => ({ value: measure, label: BUDGET_INPUT_LABELS[measure] }))}
+                value={null}
+                onChange={(value) =>
+                  value &&
+                  setAddedMeasures((prev) => ({
+                    ...prev,
+                    [keyOf(workflowId)]: [...(prev[keyOf(workflowId)] ?? []), value as BudgetMeasure],
+                  }))
+                }
+              />
+            )}
           </Box>
         );
       })}
