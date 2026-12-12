@@ -81,6 +81,8 @@ module Runners
       def save(runner)
         raise Adapter::UnavailableType, "#{runner.runner_type} runners are not available yet" if runner.new_record? && !Adapter.available?(runner.runner_type)
 
+        return false if execution_mode_locked?(runner)
+
         capabilities = Adapter.for(runner).capabilities(runner)
         runner.capabilities = capabilities.to_h
         created = runner.new_record?
@@ -96,6 +98,23 @@ module Runners
         runner.errors.add(:name, :taken)
         false
       end
+
+      # `execution_mode` is set when the runner is created and never changed: its machines are
+      # installed for it (runner-host-mode.md §3.1). Compared as the effective value, so a
+      # runner made before the key existed stays a container runner, and writing the default is no change.
+      # The runner's other validation errors are added too, so the person sees them all.
+      def execution_mode_locked?(runner)
+        return false unless runner.persisted? && runner.will_save_change_to_config?
+
+        key = "execution_mode"
+        stored = Infrastructure::ConfigSchema.value(runner.config_in_database || {}, key)
+        return false if Infrastructure::ConfigSchema.value(runner.config, key) == stored
+
+        runner.validate
+        runner.errors.add(:config, "execution_mode_locked: execution_mode cannot be changed after the runner is created (it is #{stored})")
+        true
+      end
+      private_class_method :execution_mode_locked?
 
       # A changed `reuse_policy` moves the runner's idle environments that no session holds to
       # teardown (runner-coder.md §18.5), in the transaction that saves the runner: both

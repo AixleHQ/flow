@@ -74,6 +74,29 @@ class RunnerCoderSessionTest < ActiveSupport::TestCase
     assert_equal 0, RunnerEnvironment.where(runner: @runner).not_gone.count
   end
 
+  test "a host-mode session starts with host.start, and once a fresh session ends the environment's credential is refused" do
+    @runner.update!(config: { "execution_mode" => "host" })
+    session = launch
+    run_phases(session, %w[pull_image])
+    run_phase(session, "create_container")
+    environment = machine
+    @coder.finish_build(environment.external_id)
+    run_phase(session, "create_container")
+    check_in(environment)
+    credentials = Runners::Infrastructure::Credentials::Tokens.issue_pair!(environment)
+    assert Runners::Interface.usable_credential(credentials.access_token, kind: :access)
+
+    run_phases(session, %w[create_container start_container])
+
+    assert_equal "host.start", @hosts.fetch(environment.id).ops.first
+    assert_not_includes @hosts.fetch(environment.id).ops, "container.start"
+    run_phase(session, "cleanup")
+
+    assert_equal "tearing_down", environment.reload.state
+    assert_nil Runners::Interface.usable_credential(credentials.access_token, kind: :access)
+    assert_nil Runners::Interface.refreshable_credential(credentials.refresh_token)
+  end
+
   test "two sessions run in parallel on two workspaces, and a third waits for capacity" do
     sessions = Array.new(3) { launch }
     sessions.each { |session| run_phases(session, %w[pull_image]) }

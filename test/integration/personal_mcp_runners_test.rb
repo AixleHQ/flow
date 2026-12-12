@@ -277,6 +277,16 @@ class PersonalMCPRunnersTest < ActionDispatch::IntegrationTest
     assert_equal "manual", @shared.reload.runner_type
   end
 
+  test "update_runner refuses a changed execution_mode with execution_mode_locked" do
+    runner = create(:runner, :coder, company: @company, created_by: @admin, name: "Cloud box")
+
+    body = call_tool("update_runner", in_company(runner_id: runner.id, config: { "execution_mode" => "host" }))
+
+    assert error?(body)
+    assert_match(/execution_mode_locked/, text(body))
+    assert_equal({}, runner.reload.config.to_h)
+  end
+
   test "create_runner refuses another company's integration" do
     foreign = create(:integration, :coder, company: create(:company))
 

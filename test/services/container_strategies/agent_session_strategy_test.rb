@@ -901,6 +901,25 @@ module ContainerStrategies
       strategy.send(:launch_agent_in_tmux, container_mock)
     end
 
+    # The tmux server of a host-mode session is in the support container: a respawn command
+    # runs there, where the launch script (written on the machine) is not, unless it goes
+    # through the pane's shell, which enters the machine's namespaces.
+    test "a host-mode session's launch script is run through the pane's host shell" do
+      runner = create(:runner, :coder, company: @company, config: { "execution_mode" => "host" })
+      @session.update_columns(runner_id: runner.id)
+      @session.update!(mode: "non_interactive", initial_prompt: "Run tests")
+      runtime = stub_container_runtime
+
+      strategy = build_strategy
+      strategy.stubs(:runtime).returns(runtime)
+      strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      respawn = runtime.execs.map { |argv| argv.fetch(2) }.find { |script| script.include?("respawn-pane") }
+      assert_equal "/opt/aixle/host-bin/host-shell -ic 'exec bash /tmp/.aixle-launch'", Shellwords.split(respawn).last
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "a builder session's CLI starts on its opener, typed into the pane's shell" do
       runtime = stub_container_runtime
       @session.update!(mode: "interactive", metadata: { "aixle_builder" => true },
@@ -919,6 +938,27 @@ module ContainerStrategies
 
     # Cursor fixes a turn's tools when the turn starts, and connects its MCP servers in the
     # background: given in argv, the prompt could start before the Flow tools were there.
+    # The tmux client runs in the support container, where /tmp is not the machine's: the
+    # prompt file written on the machine is read under the machine's root.
+    test "a Cursor session on a host runner has its prompt loaded from the machine's file" do
+      runner = create(:runner, :coder, company: @company, config: { "execution_mode" => "host" })
+      @session.update_columns(runner_id: runner.id)
+      runtime = stub_container_runtime
+      @session.update!(agent_type: "cursor_cli", mode: "non_interactive", initial_prompt: "Draft the post")
+      runtime.on_next_exec("respawn-pane") { Sessions::ToolsListed.record!(@session.reload) }
+
+      strategy = build_strategy(agent_type: "cursor_cli")
+      strategy.stubs(:runtime).returns(runtime)
+      strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      assert_equal "Draft the post", runtime.fs.fetch("/tmp/.aixle-prompt")
+      paste = runtime.execs.last.fetch(2)
+      assert_includes paste, 'tmux load-buffer -b aixle-prompt "${AIXLE_HOST_ROOT:-/host}"/tmp/.aixle-prompt'
+      assert_includes paste, "paste-buffer -p"
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "a Cursor session is given its prompt once it has listed Flow's tools, pasted into its prompt box" do
       runtime = stub_container_runtime
       @session.update!(agent_type: "cursor_cli", mode: "non_interactive", initial_prompt: "Draft the post")

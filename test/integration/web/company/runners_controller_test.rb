@@ -147,7 +147,7 @@ class Web::Company::RunnersControllerTest < ActionDispatch::IntegrationTest
 
     assert_no_difference -> { Runner.count } do
       post company_settings_runners_path, params: runner_params(config: { execution_mode: "host" }), as: :json
-      assert_includes Array(session["inertia_errors"][:config]), "execution_mode is not supported yet"
+      assert_includes Array(session["inertia_errors"][:config]), "execution_mode applies only to coder runners"
 
       post company_settings_runners_path, params: runner_params(config: { container: { docker_socket: true } }), as: :json
       assert_match(/docker_socket requires container.allow_privileged_mounts/, Array(session["inertia_errors"][:config]).to_sentence)

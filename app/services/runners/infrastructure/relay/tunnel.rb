@@ -47,7 +47,7 @@ module Runners
         end
 
         # The session's block on the machine's network: its five ports, whatever the
-        # runner's `container.network`. A host-mode session (Runners::HostMode) always
+        # runner's `container.network`. A host-mode session (Runners::Infrastructure::Gateway::HostMode) always
         # shares the machine's network.
         def host_ports(session)
           first = block_start(session)
