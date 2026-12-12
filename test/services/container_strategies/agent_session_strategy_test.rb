@@ -947,7 +947,9 @@ module ContainerStrategies
       @session.update!(agent_type: "cursor_cli", mode: "non_interactive", initial_prompt: "Draft the post")
       runtime.on_next_exec("respawn-pane") { Sessions::ToolsListed.record!(@session.reload) }
 
-      build_strategy(agent_type: "cursor_cli").send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+      strategy = build_strategy(agent_type: "cursor_cli")
+      strategy.stubs(:runtime).returns(runtime)
+      strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
 
       assert_equal "Draft the post", runtime.fs.fetch("/tmp/.aixle-prompt")
       paste = runtime.execs.last.fetch(2)
