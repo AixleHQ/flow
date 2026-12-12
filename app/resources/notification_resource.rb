@@ -64,8 +64,13 @@ class NotificationResource < ApplicationResource
     notification.params["project_name"] || (notification.project&.name if notification.project_id)
   end
 
-  typelize :string
+  typelize :string?
   attribute :company_name do |notification|
-    notification.company.name
+    notification.company&.name
+  end
+
+  typelize "{ area: string; text: string }[]"
+  attribute :highlights do |notification|
+    notification.kind_definition.highlights(notification)
   end
 end

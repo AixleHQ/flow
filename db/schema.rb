@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_154202) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -1474,7 +1474,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
 
   create_table "notifications", force: :cascade do |t|
     t.bigint "user_id", null: false
-    t.bigint "company_id", null: false
+    t.bigint "company_id"
     t.bigint "project_id"
     t.string "kind", null: false
     t.string "subject_type"
@@ -1836,6 +1836,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
     t.bigint "webhook_endpoint_id", null: false
     t.index ["webhook_endpoint_id", "idempotency_key"], name: "index_received_webhooks_on_endpoint_and_idempotency_key", unique: true
     t.index ["webhook_endpoint_id"], name: "index_received_webhooks_on_webhook_endpoint_id"
+  end
+
+  create_table "release_announcements", force: :cascade do |t|
+    t.string "version", null: false
+    t.string "versions", default: [], null: false, array: true
+    t.integer "notified_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["version"], name: "index_release_announcements_on_version", unique: true
   end
 
   create_table "repositories", force: :cascade do |t|

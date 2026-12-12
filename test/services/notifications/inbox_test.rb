@@ -19,10 +19,12 @@ class Notifications::InboxTest < ActiveSupport::TestCase
     left = create(:company)
     create(:company_membership, :revoked, user: @user, company: left)
     gone = create(:notification, user: @user, company: left)
+    release = create(:notification, :release, user: @user)
+    create(:notification, :release, user: create(:user, company: @company))
 
     visible = Notifications::Inbox.visible(@user)
 
-    assert_equal [ mine, personal ].map(&:id).sort, visible.pluck(:id).sort
+    assert_equal [ mine, personal, release ].map(&:id).sort, visible.pluck(:id).sort
     assert_not_includes visible.pluck(:id), lost.id
     assert_not_includes visible.pluck(:id), gone.id
   end

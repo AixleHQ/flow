@@ -132,6 +132,33 @@
   overflow-wrap: anywhere;
 }
 
+.highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--app-bg-elevated);
+}
+
+.highlightList {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--app-text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.highlightList strong {
+  color: var(--app-text-primary);
+  font-weight: 600;
+}
+
 .meta {
   overflow-wrap: anywhere;
 }
