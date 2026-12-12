@@ -631,8 +631,15 @@ and as attachments on the board card.
 
 The Slack channel also hears of every new company: its name, id, domain, who
 created it and when, and how — a self-serve signup, an AWS Marketplace signup or
-the admin. A post that fails is retried and then logged; the company is created
-regardless.
+the admin. Where we host, it also hears when a company starts paying — a card
+through Stripe Checkout, or a subscription AWS Marketplace confirmed — with who
+paid, the billing email typed on Stripe's page and how long the company has been
+with us; and when a paying company's number of workers changes, from what to
+what, who changed it (an owner in Settings or an operator in the admin) and how
+many workers every paying company runs between them. A company on the trial or
+managed by Aixle pays nothing, so its worker changes are not posted. With the
+two Slack variables unset nothing is posted. A post that fails is retried and
+then logged; the change it reports stands regardless.
 
 | Variable                      | Required | Default | Purpose |
 | ----------------------------- | -------- | ------- | ------- |
@@ -658,6 +665,10 @@ regardless.
 | `SENTRY_FRONTEND_DSN`         | no       | unset                        | Sentry DSN for the React frontend (public by design).      |
 | `SENTRY_TEMPORAL_DSN`         | no       | unset                        | Sentry DSN for the Temporal worker.                        |
 | `SENTRY_TRACES_SAMPLE_RATE`   | no       | `1.0`                        | Share of requests (web) and activities (worker) traced; the OTLP ingest route is never traced. |
+| `POSTHOG_KEY`                 | no       | unset                        | PostHog project API key for product analytics (public by design). Read only where `DEPLOYMENT_MODE` is the hosted product; unset sends nothing, from the browser or the server. |
+| `POSTHOG_HOST`                | no       | `https://us.i.posthog.com`   | PostHog ingest host. |
+| `POSTHOG_INTERNAL_DOMAINS`    | no       | `acmeorbit.com`              | Comma-separated email domains of test tenants; their events carry `internal_company=true`. |
+| `POSTHOG_ENABLE_IN_DEV`       | no       | unset                        | `1` lets a development server send to `POSTHOG_KEY`; otherwise development never sends. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | `http://otlp-ingest:4318`    | Base OTLP endpoint handed to agent containers, which append their own signal paths. No OpenTelemetry SDK runs in this app. |
 
 ## Catalogs & limits

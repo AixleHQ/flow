@@ -290,6 +290,28 @@ describe('Projects/Pages/PageScreen', () => {
     );
   });
 
+  it('passes the link’s query and fragment on to the canvas, all but the version, and keeps them on another version', async () => {
+    window.history.pushState({}, '', '/company/acme/projects/7/pages/31?from=2026-12-01&v=2&workflow=1348#week');
+    try {
+      renderScreen();
+
+      expect(screen.getByTitle('Pricing page draft — canvas')).toHaveAttribute(
+        'src',
+        `${canvasUrl}?from=2026-12-01&workflow=1348#week`,
+      );
+
+      await userEvent.click(screen.getByRole('combobox', { name: 'Version' }));
+      await userEvent.click(await screen.findByRole('option', { name: 'Version 1' }));
+      expect(router.get).toHaveBeenCalledWith(
+        '/company/acme/projects/7/pages/31?from=2026-12-01&workflow=1348#week',
+        { v: 1 },
+        expect.objectContaining({ preserveState: true }),
+      );
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
   it('opens the live app in its own view through an entry link fetched on demand, focused, and reloads it', async () => {
     const user = userEvent.setup();
     let entries = 0;
@@ -380,6 +402,19 @@ describe('Projects/Pages/PageScreen', () => {
     expect(router.post).toHaveBeenCalledWith(
       '/company/projects/7/pages/31/chat',
       { enabled: true, setup_step_id: null },
+      expect.anything(),
+    );
+  });
+
+  it('shares the page with the company from the settings', async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Show to everyone in the company' }));
+
+    expect(router.patch).toHaveBeenCalledWith(
+      '/company/projects/7/pages/31',
+      { shared_with_company: true },
       expect.anything(),
     );
   });

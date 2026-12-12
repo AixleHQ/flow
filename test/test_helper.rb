@@ -118,6 +118,7 @@ class ActiveSupport::TestCase
   include SessionTrackersTestHelper
   include FeatureFlagsHelper
   include AgenciesHelper
+  include AnalyticsTestHelper
   include TemporalActivityHelper
   include TemporalWorkflowHelper
   # Add more helper methods to be used by all tests here...

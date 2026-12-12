@@ -126,6 +126,13 @@ describe('initSentry', () => {
     expect(Sentry.getClient()?.getIntegrationByName('Replay')).toBeDefined();
   });
 
+  it('records no replay for a company whose session recordings are off', () => {
+    window.history.replaceState({}, '', '/company/projects');
+    initSentry({ ...settings, sentryReplay: false });
+
+    expect(Sentry.getClient()?.getIntegrationByName('Replay')).toBeUndefined();
+  });
+
   describe('a chunk that fails to load', () => {
     let unregister: () => void;
 

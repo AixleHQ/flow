@@ -1,3 +1,4 @@
+import type CompanySharedPage from '@/types/generated/CompanySharedPage';
 import type Page from '@/types/generated/Page';
 import type PageMessage from '@/types/generated/PageMessage';
 import type PageReview from '@/types/generated/PageReview';
@@ -17,6 +18,7 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   latestVersion: 2,
   conversationNumber: 1,
   setupStepId: 501,
+  sharedWithCompany: false,
   url: 'https://abc123def456.pages.test/',
   expiresAt: '2099-01-01T00:00:00Z',
   takenDownAt: null,
@@ -34,6 +36,17 @@ export const buildPage = (overrides: Partial<Page> = {}): Page => ({
   appGeneration: 0,
   appAvailable: false,
   updatedAt: '2026-12-01T10:00:00Z',
+  ...overrides,
+});
+
+export const buildCompanySharedPage = (overrides: Partial<CompanySharedPage> = {}): CompanySharedPage => ({
+  id: 31,
+  title: 'Factory report',
+  brief: 'What the Factory shipped this week',
+  latestVersion: 3,
+  projectName: 'Factory',
+  updatedAt: '2026-12-01T10:00:00Z',
+  unavailableReason: null,
   ...overrides,
 });
 

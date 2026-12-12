@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_094316) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -803,8 +803,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_094316) do
     t.datetime "billing_provider_since"
     t.integer "trial_hours"
     t.uuid "public_id", default: -> { "gen_random_uuid()" }, null: false
+    t.bigint "created_by_id"
+    t.boolean "analytics_enabled", default: true, null: false
     t.index ["billing_provider"], name: "index_companies_on_billing_provider"
     t.index ["billing_state"], name: "index_companies_on_billing_state"
+    t.index ["created_by_id"], name: "index_companies_on_created_by_id"
     t.index ["email_domain"], name: "index_companies_on_email_domain", unique: true
     t.index ["name"], name: "index_companies_on_name", unique: true
     t.index ["public_id"], name: "index_companies_on_public_id", unique: true
@@ -1700,6 +1703,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_094316) do
     t.boolean "app_open", default: false, null: false
     t.integer "app_generation", default: 0, null: false
     t.string "paused_reason"
+    t.boolean "shared_with_company", default: false, null: false
     t.index ["author_session_id"], name: "index_pages_on_author_session_id"
     t.index ["author_step_run_id"], name: "index_pages_on_author_step_run_id"
     t.index ["board_task_id"], name: "index_pages_on_board_task_id"
@@ -2683,6 +2687,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_094316) do
     t.jsonb "tags", default: [], null: false
     t.datetime "updated_at", null: false
     t.boolean "user_attachable", default: true, null: false
+    t.string "files_digest"
     t.index ["company_id"], name: "index_tools_on_company_id"
     t.index ["deleted_at"], name: "index_tools_on_deleted_at"
     t.index ["name"], name: "index_tools_on_name_where_source_code", unique: true, where: "(((source)::text = 'code'::text) AND (deleted_at IS NULL))"
@@ -3272,6 +3277,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_094316) do
   add_foreign_key "column_workflow_bindings", "board_columns", on_delete: :cascade
   add_foreign_key "column_workflow_bindings", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "column_workflow_bindings", "workflows", on_delete: :cascade
+  add_foreign_key "companies", "users", column: "created_by_id", on_delete: :nullify
   add_foreign_key "company_auth_policies", "companies"
   add_foreign_key "company_auth_policies", "identity_providers"
   add_foreign_key "company_billing_state_changes", "companies", on_delete: :cascade

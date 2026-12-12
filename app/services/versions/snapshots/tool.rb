@@ -7,11 +7,11 @@ module Versions
     # reference in an old snapshot keeps resolving.
     #
     # `docker_image_digest` is the pin the platform resolves for `docker_image`,
-    # and `definition_digest` is derived on save: both are system state.
+    # and `definition_digest` and `files_digest` are derived on save: all system state.
     class Tool < Base
       FIELDS = %w[name display_name description command docker_image execution_mode input_schema
                   required_config_items requires_integration tags enabled user_attachable].freeze
-      EXCLUDED = %w[id source scope_type scope_id project_id company_id docker_image_digest definition_digest
+      EXCLUDED = %w[id source scope_type scope_id project_id company_id docker_image_digest definition_digest files_digest
                     deleted_at current_version_number created_at updated_at].freeze
       FILE_FIELDS = %w[path content file_data].freeze
       FILE_EXCLUDED = %w[id tool_id created_at updated_at].freeze

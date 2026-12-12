@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Page, PageMessage, PageReview, PageReviewSubmission, PageVersion, Project } from '@/types/generated';
 
 import { notifyApiFailure } from 'shared/lib/apiFetch';
-import { frameableCanvasUrl } from 'shared/lib/canvasFrame';
+import { canvasLinkSuffix, frameableCanvasUrl } from 'shared/lib/canvasFrame';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
@@ -125,6 +125,7 @@ const PageScreen = () => {
     setFrame({ version: canvasVersion, url: canvasUrl });
   }
   const frameUrl = frameableCanvasUrl(frame.url, canvasOrigin);
+  const linkSuffix = canvasLinkSuffix(window.location);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useInertiaCableStream(cableStream, { only: LIVE_PROPS });
@@ -184,10 +185,14 @@ const PageScreen = () => {
 
   const showVersion = (n: number) => {
     setRequestedView('canvas');
-    router.get(companyProjectPagePath(project.id, page.id), n === page.latestVersion ? {} : { v: n }, {
-      ...visit,
-      only: ['canvas_version', 'canvas_url'],
-    });
+    router.get(
+      `${companyProjectPagePath(project.id, page.id)}${linkSuffix}`,
+      n === page.latestVersion ? {} : { v: n },
+      {
+        ...visit,
+        only: ['canvas_version', 'canvas_url'],
+      },
+    );
   };
 
   const copyLink = async () => {
@@ -413,7 +418,7 @@ const PageScreen = () => {
             {frameUrl ? (
               <iframe
                 ref={iframeRef}
-                src={frameUrl}
+                src={frameUrl + linkSuffix}
                 hidden={view !== 'canvas'}
                 title={`${page.title} — canvas`}
                 sandbox="allow-scripts allow-same-origin"

@@ -44,6 +44,15 @@ class ProjectMove::MoverTest < ActiveSupport::TestCase
                  Audit.where(associated: project).order(:action).pluck(:action)
   end
 
+  test "a page shared with the source company is not shared with the target" do
+    page = create(:page, project: @s.project, shared_with_company: true)
+
+    move(member_policy: "add")
+
+    assert_equal @s.target, page.reload.project.company
+    assert_equal false, page.shared_with_company? # rubocop:disable Minitest/RefuteFalse
+  end
+
   test "copies the company assets the workflow points at and moves every reference to the copy" do
     move(member_policy: "add")
 

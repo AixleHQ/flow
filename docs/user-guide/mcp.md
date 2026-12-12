@@ -179,6 +179,15 @@ and `attach_task_asset` attaches it, as an upload in the UI would. Short
 text — notes, a log, JSON — goes straight into `attach_task_asset`'s
 `content`.
 
+A custom tool can be set up the same way, files included. `get_custom_tool`
+returns one in full: image, command, schema, the config items it needs (and
+any of them the project lacks), its files and whether sessions are served it.
+For a binary, `create_tool_file_upload` returns an upload URL for a path under
+`/workspace/`; after the PUT, its `upload_id` goes into `create_custom_tool`'s
+or `update_custom_tool`'s `files`. A text file goes there as `content`, and
+`remove: true` drops a file; the files a call does not name stay as they are.
+`required_config_items` replaces the tool's list.
+
 A workflow built this way can be wired up end to end: `create_workflow_trigger`
 attaches a board column, a Slack or Teams message, a cron schedule, an
 inbound webhook, a tracker event, a pull request event or an email (kind

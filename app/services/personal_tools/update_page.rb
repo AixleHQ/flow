@@ -12,7 +12,9 @@ module PersonalTools
                   "the page's owner: its page agent runs as you, on your agent subscription. `setup_step_id` " \
                   "names the workflow step the agent takes its setup from. `state: off` stops serving the " \
                   "page and stops its agent; `enabled` turns it back on. `regenerate_password` locks out " \
-                  "every link and browser holding the old one."
+                  "every link and browser holding the old one. `shared_with_company: true` lists the page " \
+                  "under Pages for every member of the company, who read it on the pages domain without " \
+                  "the password; people from a partner agency do not see it."
       audience :user
       tags :reviews
       param :project_id, type: :integer, required: true, description: "The project (see list_projects)."
@@ -28,6 +30,7 @@ module PersonalTools
       suspend["type"] = %w[integer null]
       param :state, type: :string, enum: %w[enabled off], description: "Serve the page, or stop serving it."
       param :regenerate_password, type: :boolean, description: "Give the page a new password."
+      param :shared_with_company, type: :boolean, description: "Show the page to everyone in the company, or stop."
     end
 
     def execute
@@ -50,7 +53,7 @@ module PersonalTools
     private
 
     def attrs(project)
-      attrs = params.slice(:title, :brief, :state, :suspend_after_minutes).to_h
+      attrs = params.slice(:title, :brief, :state, :suspend_after_minutes, :shared_with_company).to_h
       attrs["title"] = attrs["title"].to_s.strip if attrs.key?("title")
       attrs["brief"] = attrs["brief"].to_s.strip.presence if attrs.key?("brief")
       attrs["setup_step"] = find_setup_step!(project) if params.key?(:setup_step_id)

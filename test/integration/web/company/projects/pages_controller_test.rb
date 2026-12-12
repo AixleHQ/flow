@@ -113,6 +113,14 @@ class Web::Company::Projects::PagesControllerTest < ActionDispatch::IntegrationT
     assert_equal "finished", session.reload.state
   end
 
+  test "update shares the page with the company and takes it back" do
+    patch company_project_page_path(@project, @page), params: { shared_with_company: "true" }
+    assert @page.reload.shared_with_company?
+
+    patch company_project_page_path(@project, @page), params: { shared_with_company: "false" }
+    assert_equal false, @page.reload.shared_with_company? # rubocop:disable Minitest/RefuteFalse
+  end
+
   test "update turning a page back on forgets its agent's failures, and refuses invalid values" do
     @page.update!(state: "paused", session_failures: 2)
 

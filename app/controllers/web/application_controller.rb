@@ -21,6 +21,13 @@ class Web::ApplicationController < ApplicationController
   # company accepts; before onboarding, which is already work inside it.
   before_action :enforce_legal_acceptance
   before_action :enforce_onboarding
+  before_action :set_analytics_context
+
+  # For pages whose URL is a credential (a sign-in or reset link, an invitation)
+  # or names a person: the browser loads nothing that reports there.
+  def self.skip_analytics_capture(**)
+    before_action(**) { @analytics_capture_off = true }
+  end
 
   inertia_share do
     shared = {
@@ -39,6 +46,9 @@ class Web::ApplicationController < ApplicationController
         # is Sentry-side allowed-domains + spike protection, not hiding the DSN.
         sentry_frontend_dsn: Settings.sentry.frontend_dsn,
         sentry_traces_sample_rate: Settings.sentry.traces_sample_rate.to_f,
+        # Where analytics is off, Sentry Replay does not record either; errors
+        # are still reported.
+        sentry_replay: Analytics.enabled_for?(current_company),
         # Whether a stranger may sign a company up here, which is also what
         # decides that /how-it-works — the page that sells it — exists at all.
         self_serve_signup: Deployment.self_serve_signup?,
@@ -46,14 +56,16 @@ class Web::ApplicationController < ApplicationController
         feedback_enabled: signed_in? && Feedback.enabled?,
         # Company → Workers and the waiting signals exist where we host only.
         workers_page: Deployment.saas?,
-        agencies: Agencies.enabled?
+        agencies: Agencies.enabled?,
+        company_pages: signed_in? && Pages::Urls.enabled? && current_membership.present? && !current_membership.delegated?
       },
       # Flags declared `client: true` only, read by useFeatureFlag. Always
       # re-evaluated, so a partial reload picks up a flip. Anonymous pages get
       # them too, resolved with no company: the payload never carries more than
       # flags already meant for any browser. On a project page the project is
       # passed too (feature_project), so a project-scoped flag answers for it.
-      features: InertiaRails.always { FeaturesResource.new(current_company, params: { project: feature_project }).to_h }
+      features: InertiaRails.always { FeaturesResource.new(current_company, params: { project: feature_project }).to_h },
+      analytics: InertiaRails.always { analytics_share }
     }
 
     if signed_in?
@@ -97,6 +109,17 @@ class Web::ApplicationController < ApplicationController
   end
 
   private
+
+  def analytics_share
+    return Analytics::DISABLED if impersonated? || current_user&.super_admin?
+
+    Analytics.browser_config(user: current_user, company: current_company, capture: !@analytics_capture_off)
+  end
+
+  def set_analytics_context
+    Current.analytics_via = "ui"
+    Current.analytics_actor = current_user if signed_in? && !impersonated?
+  end
 
   # Nil everywhere but the hosted product, and nil there for a company somebody
   # is paying for.

@@ -339,6 +339,27 @@ export function PageSettingsDrawer({
 
         <Divider />
 
+        <Section title="Company">
+          <Switch
+            label="Show to everyone in the company"
+            checked={page.sharedWithCompany}
+            disabled={!canEdit}
+            onChange={(event) =>
+              router.patch(
+                companyProjectPagePath(projectId, page.id),
+                { shared_with_company: event.currentTarget.checked },
+                visit,
+              )
+            }
+          />
+          <Text size="sm" c="dimmed">
+            The page is listed under Pages for every member of the company. They open it on the pages domain without the
+            password, to read only: chat and reviews stay with this project. People from a partner agency do not see it.
+          </Text>
+        </Section>
+
+        <Divider />
+
         <Section title="Chat">
           <Switch
             label={page.chatEnabled ? 'Chat is on' : 'Chat is off'}

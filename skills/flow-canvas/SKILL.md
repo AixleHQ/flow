@@ -131,6 +131,23 @@ listed under "Comments on the canvas": each names its label (keep, change, expla
 remove), the text it quotes and the `data-flow-id` or selector it points at. Handle
 the whole list in one new version.
 
+## Views a link opens
+
+The page passes the query and fragment of its address on to the canvas: a link
+ending in `/?from=2026-12-01&to=2026-12-07` opens the canvas with exactly that in
+`location.search`. A report or dashboard that others will link to (from a chat, a
+task, another page) reads its filters there, `new URLSearchParams(location.search)`,
+and falls back to its default view when one is missing or not valid. Say in your
+reply which parameters the page takes.
+
+- Anyone can write a link. Check each value against what you expect (a date, a
+  number, one of a list), put it in with `textContent`, and never pass it to
+  `flow.send`, `flow.choose` or `flow.set`.
+- Do not name a parameter `v`: on the page's screen in Flow it picks the version
+  and does not reach the canvas.
+- The canvas cannot change the address the visitor sees. A filter changed on the
+  canvas is not in a link they copy, so show the current filters on the canvas.
+
 ## Craft
 
 - **Options side by side.** Asked for alternatives, draw two or three in one

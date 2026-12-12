@@ -196,6 +196,8 @@ module Billing
       return if company.nil? || company.billing_block_reason != "awaiting_subscription"
 
       company.update!(billing_state: "active", billing_block_reason: nil)
+      # Nobody acts here: the buyer who registered the subscription is its owner.
+      Feedback::PayingCompanyAnnouncement.later(company, by: company.owners.order("company_memberships.created_at").first)
     end
 
     # The offer, the agreement the subscription is on now, and the licence AWS

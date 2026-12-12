@@ -1,42 +1,15 @@
 import * as Sentry from '@sentry/react';
 
+import { carriesSecret, scrubQuery, scrubUrl } from 'shared/lib/urlScrub';
 import type { SharedSettings } from 'shared/ui/types';
 
 import { chunkLoadFailed } from './preloadErrorReload';
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Path segments and query parameters that carry credentials: invitation and
-// share-link tokens are the whole secret, and an OAuth callback carries the
-// authorization code. An invitation link also names the invitee's email. They
-// are replaced before anything leaves the browser.
-const TOKEN_PATH = /\/(invitations|share)\/[^/?#]+/g;
-const SECRET_QUERY_PARAMS = ['code', 'state', 'token', 'tkn', 'session_key', 'ticket', 'email'];
 const PII_NAME_FRAGMENTS = ['forwarded', '-ip', 'remote-', 'via', '-user'];
 
-const scrubQuery = (query: string): string => {
-  const params = new URLSearchParams(query);
-  SECRET_QUERY_PARAMS.forEach((name) => {
-    if (params.has(name)) params.set(name, '[filtered]');
-  });
-  return params.toString();
-};
-
-const scrubPath = (path: string): string => path.replace(TOKEN_PATH, (_match, kind: string) => `/${kind}/[token]`);
-
-export const scrubUrl = (url: string): string => {
-  const [beforeHash] = url.split('#');
-  const [path, query] = beforeHash.split('?');
-  const cleanPath = scrubPath(path);
-  return query ? `${cleanPath}?${scrubQuery(query)}` : cleanPath;
-};
-
-const carriesSecret = (url: string): boolean => {
-  const [beforeHash] = url.split('#');
-  const [path, query = ''] = beforeHash.split('?');
-  const params = new URLSearchParams(query);
-  return scrubPath(path) !== path || SECRET_QUERY_PARAMS.some((name) => params.has(name));
-};
+export { scrubUrl };
 
 type StreamedSpan = Parameters<NonNullable<Sentry.BrowserOptions['beforeSendSpan']>>[0];
 
@@ -113,6 +86,14 @@ const replayUrlScrubbing = (): SentryIntegration => ({
 const isPageNotFound = (event: Sentry.ErrorEvent): boolean =>
   event.exception?.values?.some((exception) => exception.value?.startsWith('Page not found: ')) ?? false;
 
+/**
+ * Stops the replay when the person moves into a company with analytics off.
+ * One turned back on starts recording again at the next full page load.
+ */
+export const syncSentryReplay = (settings: SharedSettings | undefined): void => {
+  if (settings?.sentryReplay === false) void Sentry.getReplay()?.stop();
+};
+
 export const initSentry = (settings: SharedSettings): void => {
   const { env, appVersion, domain, sentryFrontendDsn, sentryTracesSampleRate } = settings;
   // A browser Sentry DSN is public by design (write-only ingest for one project),
@@ -131,8 +112,9 @@ export const initSentry = (settings: SharedSettings): void => {
       // once, config values, agent output — so text and inputs are masked, and
       // the agent's terminal and IDE frames are never recorded. The recording's
       // own first frame holds the raw page URL and no hook reaches it, so a page
-      // opened on a token link is not recorded at all.
-      ...(carriesSecret(window.location.href)
+      // opened on a token link is not recorded at all. Neither is anyone in a
+      // company with analytics turned off (Analytics.enabled_for?).
+      ...(carriesSecret(window.location.href) || settings.sentryReplay === false
         ? []
         : [
             Sentry.replayIntegration({

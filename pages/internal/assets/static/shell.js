@@ -8,6 +8,11 @@
   const canvasOrigin = document.body.dataset.canvasOrigin;
   const appOrigin = document.body.dataset.appOrigin;
 
+  // A browser already let in opens a link with password straight on the shell, with the
+  // password still in `#key=`: take it out, as unlock.js does, before the address is
+  // passed on to the canvas.
+  if (location.hash.startsWith("#key=")) history.replaceState(null, "", location.pathname + location.search);
+
   const el = {
     title: $("title"), status: $("status"), version: $("version"),
     tabCanvas: $("tab-canvas"), tabApp: $("tab-app"), panelCanvas: $("panel-canvas"), panelApp: $("panel-app"),
@@ -320,7 +325,9 @@
       const data = await api("GET", "/_flow/canvas/" + n);
       if (request !== canvasRequest) return;
       if (typeof data.url !== "string" || new URL(data.url).origin !== canvasOrigin) throw new Error("unexpected canvas URL");
-      el.canvas.src = data.url;
+      // The signed URL expires, so a link to a view of the canvas (`?from=…&to=…`) is a
+      // link to the page: its query and fragment go on to the canvas.
+      el.canvas.src = data.url + location.search + location.hash;
     } catch (e) {
       if (e.status !== 401) toast("Version " + n + " could not be loaded.");
     }

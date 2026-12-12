@@ -6,6 +6,8 @@ require "test_helper"
 # already exists. The whole point of the class is that the second does not
 # become the first's without somebody there agreeing.
 class Billing::MarketplaceLicenseProposalTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
   setup do
     @license = create(:marketplace_license, :active)
     @company = create(:company, email_domain: "northwind.example")
@@ -124,6 +126,21 @@ class Billing::MarketplaceLicenseProposalTest < ActiveSupport::TestCase
     assert_equal Company::BILLING_PROVIDER_AWS_MARKETPLACE, @company.reload.billing_provider
     assert @company.billing_active?
     assert_equal "accepted", @license.proposal_state
+  end
+
+  test "accepting tells the feedback channel the workspace pays through AWS now, and who accepted" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    @company.update!(billing_state: "trialing")
+    propose
+
+    perform_enqueued_jobs { proposal.accept!(by: @admin) }
+
+    text = slack.posted_messages.sole[:text]
+    assert_includes text, "*💳 New paying customer: #{@company.name}*"
+    assert_includes text, "*Payer:* AWS Marketplace\n"
+    assert_includes text, "*Paid by:* #{@admin.name} (#{@admin.email})\n"
   end
 
   # What the measurement reads to split the hour the switch happened in. Without
@@ -299,6 +316,17 @@ class Billing::MarketplaceLicenseProposalStripeTest < ActiveSupport::TestCase
 
   # The same rule an ordinary cancellation follows: only the owner who pressed
   # the button had read that the card would be stopped.
+  test "a workspace moving from its card to AWS is not posted as a new paying customer" do
+    Settings.stubs(:deployment).returns(Hashie::Mash.new(mode: Deployment::SAAS))
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    propose
+
+    perform_enqueued_jobs(only: Feedback::SlackPostJob) { proposal.accept!(by: @admin) }
+
+    assert_empty slack.posted_messages
+  end
+
   test "every owner hears that the card was stopped, not just the one who accepted" do
     deciding = create(:user, :owner, :onboarding_completed, company: @company)
     create(:user, :owner, :onboarding_completed, company: @company)
