@@ -61,7 +61,8 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     configs = [
       {},
       { "container" => { "home_mount" => { "path" => "/home/agent" }, "extra_mounts" => [ { "source" => "/srv", "target" => "/mnt/srv" } ],
-                         "cache_mounts" => [ { "host_path" => "/var/cache/x", "target" => "/x" } ] } }
+                         "cache_mounts" => [ { "host_path" => "/var/cache/x", "target" => "/x" } ],
+                         "acknowledged_writable_mounts" => [ "/x" ] } }
     ]
     configs.each do |config|
       @runner.update!(config: config)
