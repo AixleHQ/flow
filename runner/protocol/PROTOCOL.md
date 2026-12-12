@@ -939,6 +939,11 @@ Payload:
 | `resources` | object | Optional: `{"cpus": <number>, "memory_bytes": <integer>, "pids_limit": <integer>}`, each optional and not negative. An absent or `0` field sets no limit. `memory_bytes` also caps swap. |
 | `privilege_escalation` | boolean | Optional, default `false`. `false` starts the container with `no-new-privileges`, as the hosted pod is started for a runtime that needs no `sudo`. |
 
+A field marked "Optional" may be absent, and an absent field keeps its default. An explicit JSON `null`
+in `env`, `workspace_volume`, `mounts`, `network`, `pid`, `resources`, `privilege_escalation` or
+`tunnel`, in `name`, `source` or `writable` of a `mounts` entry, or in a field of `resources`, is
+`invalid_payload`, and nothing is created, as in `host.start` (§6.6).
+
 A `mounts` entry:
 
 | `type` | Fields | Mounted as |

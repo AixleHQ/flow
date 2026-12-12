@@ -1,6 +1,7 @@
 package docker
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -141,6 +142,58 @@ func decodePayload(raw json.RawMessage, out any, shape string) *protocol.Result 
 		return invalid("the payload is not %s: %v", shape, err)
 	}
 	return nil
+}
+
+// isNull says whether a raw JSON value is an explicit null.
+func isNull(value json.RawMessage) bool {
+	return string(bytes.TrimSpace(value)) == "null"
+}
+
+// nullIn returns the first of names that the JSON object raw sends as an explicit
+// null, or "". A field that is absent is not null.
+func nullIn(raw json.RawMessage, names ...string) string {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return ""
+	}
+	for _, name := range names {
+		if value, ok := fields[name]; ok && isNull(value) {
+			return name
+		}
+	}
+	return ""
+}
+
+// Optional fields of `container.start` (PROTOCOL.md §6.2): absent means the default;
+// an explicit JSON null is none of their types and is refused, as `host.start` does.
+var (
+	startOptionalFields     = []string{"env", "workspace_volume", "mounts", "network", "pid", "resources", "privilege_escalation", "tunnel"}
+	mountOptionalFields     = []string{"name", "source", "writable"}
+	resourcesOptionalFields = []string{"cpus", "memory_bytes", "pids_limit"}
+)
+
+// explicitNullInStart returns the path of the first optional field of a
+// `container.start` payload sent as null, or "".
+func explicitNullInStart(raw json.RawMessage) string {
+	if field := nullIn(raw, startOptionalFields...); field != "" {
+		return field
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		return ""
+	}
+	var mounts []json.RawMessage
+	if json.Unmarshal(fields["mounts"], &mounts) == nil {
+		for i, mount := range mounts {
+			if field := nullIn(mount, mountOptionalFields...); field != "" {
+				return fmt.Sprintf("mounts[%d].%s", i, field)
+			}
+		}
+	}
+	if field := nullIn(fields["resources"], resourcesOptionalFields...); field != "" {
+		return "resources." + field
+	}
+	return ""
 }
 
 func absoluteClean(p string) bool {
@@ -344,6 +397,9 @@ func (e *Environment) ContainerStart(ctx context.Context, sessionID int64, raw j
 	var p ContainerStartPayload
 	if r := decodePayload(raw, &p, "a container.start payload"); r != nil {
 		return *r
+	}
+	if field := explicitNullInStart(raw); field != "" {
+		return *invalid("`%s` is null: omit it, or send its own type", field)
 	}
 	config, host, volumes, r := e.containerSpec(p, sessionID)
 	if r != nil {
