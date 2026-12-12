@@ -100,6 +100,15 @@ lowercase letters, digits and underscores. It runs in a container, receives
 your parameters, and its output becomes a tool result the agent reads back
 with `read_tool_result`.
 
+The result is what the container prints to stdout, and when that is valid JSON
+the agent also gets it parsed (`result_data_url`). Where Aixle runs containers
+on Kubernetes, as a deployment serving several companies does, the container's
+stderr comes back inside stdout, line by line in the order it was written, and
+the result's stderr is empty; on Docker the two stay apart. So a tool that
+returns data, such as CSV or JSON, prints nothing but that data on a run that
+succeeds, not even progress lines on stderr, and reports a failure on stderr
+with a non-zero exit code.
+
 Because a custom tool's name, description and schema are shown to the agent
 alongside built-in tools, Aixle validates them on save: the name can't
 collide with a built-in tool or use the reserved `mcp__` namespace, the
