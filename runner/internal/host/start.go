@@ -154,20 +154,6 @@ func invalid(format string, args ...any) protocol.Result {
 // default; an explicit JSON null is none of their types and is refused.
 var optionalFields = []string{"env", "cli_version", "agent_sudo"}
 
-// explicitNull returns the first optional field the payload sends as null.
-func explicitNull(raw json.RawMessage) string {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
-		return ""
-	}
-	for _, name := range optionalFields {
-		if value, ok := fields[name]; ok && string(bytes.TrimSpace(value)) == "null" {
-			return name
-		}
-	}
-	return ""
-}
-
 var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func (b *Backend) plan(sessionID int64, raw json.RawMessage) (*startPlan, *protocol.Result) {
@@ -176,7 +162,7 @@ func (b *Backend) plan(sessionID int64, raw json.RawMessage) (*startPlan, *proto
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return fail(invalid("the payload is not a host.start payload: %v", err))
 	}
-	if field := explicitNull(raw); field != "" {
+	if field := docker.NullIn(raw, optionalFields...); field != "" {
 		return fail(invalid("`%s` is null: omit it, or send its own type", field))
 	}
 	ref, err := docker.ImageReference(p.Image)

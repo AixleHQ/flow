@@ -144,20 +144,16 @@ func decodePayload(raw json.RawMessage, out any, shape string) *protocol.Result 
 	return nil
 }
 
-// isNull says whether a raw JSON value is an explicit null.
-func isNull(value json.RawMessage) bool {
-	return string(bytes.TrimSpace(value)) == "null"
-}
-
-// nullIn returns the first of names that the JSON object raw sends as an explicit
-// null, or "". A field that is absent is not null.
-func nullIn(raw json.RawMessage, names ...string) string {
+// NullIn returns the first of names that the JSON object raw sends as an explicit
+// null, or "". A field that is absent is not null. `container.start` and
+// `host.start` both refuse an explicit null in an optional field with it.
+func NullIn(raw json.RawMessage, names ...string) string {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		return ""
 	}
 	for _, name := range names {
-		if value, ok := fields[name]; ok && isNull(value) {
+		if value, ok := fields[name]; ok && string(bytes.TrimSpace(value)) == "null" {
 			return name
 		}
 	}
@@ -175,7 +171,7 @@ var (
 // explicitNullInStart returns the path of the first optional field of a
 // `container.start` payload sent as null, or "".
 func explicitNullInStart(raw json.RawMessage) string {
-	if field := nullIn(raw, startOptionalFields...); field != "" {
+	if field := NullIn(raw, startOptionalFields...); field != "" {
 		return field
 	}
 	var fields map[string]json.RawMessage
@@ -185,12 +181,12 @@ func explicitNullInStart(raw json.RawMessage) string {
 	var mounts []json.RawMessage
 	if json.Unmarshal(fields["mounts"], &mounts) == nil {
 		for i, mount := range mounts {
-			if field := nullIn(mount, mountOptionalFields...); field != "" {
+			if field := NullIn(mount, mountOptionalFields...); field != "" {
 				return fmt.Sprintf("mounts[%d].%s", i, field)
 			}
 		}
 	}
-	if field := nullIn(fields["resources"], resourcesOptionalFields...); field != "" {
+	if field := NullIn(fields["resources"], resourcesOptionalFields...); field != "" {
 		return "resources." + field
 	}
 	return ""
