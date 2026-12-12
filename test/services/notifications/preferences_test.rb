@@ -16,7 +16,7 @@ class Notifications::PreferencesTest < ActiveSupport::TestCase
   test "lists each setting once, its variants as the kinds behind it, admin rows to admins only" do
     payload = Notifications::Preferences.payload(@user)
 
-    assert_equal [ "needs_action", "runs", "tasks", "personal" ], payload[:categories].pluck(:key)
+    assert_equal [ "needs_action", "runs", "tasks", "personal", "product" ], payload[:categories].pluck(:key)
     failed = row(payload, "run.failed")
     assert_equal [ [ "run.failed.mine", true ], [ "run.failed.trigger", true ] ],
                  failed[:variants].map { |variant| [ variant[:key], variant[:enabled] ] }

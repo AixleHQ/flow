@@ -113,6 +113,12 @@ workflows:
       - name: inbox_send_digests_activity
         task_queue: aixle_ruby
 
+  - name: release_announcement_workflow
+    owner: aixle_ruby
+    activities:
+      - name: inbox_announce_release_activity
+        task_queue: aixle_ruby
+
   - name: agency_request_expiry_workflow
     owner: aixle_ruby
     activities:

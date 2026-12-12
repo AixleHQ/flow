@@ -138,6 +138,8 @@ release notes never mention.
 - Put it under `### Added`, `### Changed`, `### Fixed` or `### Removed`. Say what the
   user can do now, or what changed for an operator (a variable, a migration step), in
   one or two lines — not how it was built.
+- The first sentence of an entry with a product area is what everyone reads in the
+  release's Inbox item: make it say the change on its own.
 - Internal-only changes (refactors, tests, CI) get no entry.
 
 ## Writing comments

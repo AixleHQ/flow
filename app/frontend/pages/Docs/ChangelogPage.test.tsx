@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { renderPage, screen, within } from 'test/renderPage';
+import { renderPage, screen, userEvent, within } from 'test/renderPage';
 
 import ChangelogPage from './ChangelogPage';
 import { type ChangelogRelease } from './data/changelog';
@@ -46,6 +46,10 @@ function renderChangelog(props: Record<string, unknown> = {}) {
 }
 
 describe('Docs/ChangelogPage', () => {
+  afterEach(() => {
+    window.location.hash = '';
+  });
+
   it('lists every release, newest first, with its date', () => {
     renderChangelog();
 
@@ -88,6 +92,26 @@ describe('Docs/ChangelogPage', () => {
       'href',
       'https://github.com/AixleHQ/flow/releases/tag/v1.0.0',
     );
+  });
+
+  it('links each release to itself and marks the release a link points at', async () => {
+    window.location.hash = '#v1.0.0';
+    renderChangelog();
+
+    const release = screen.getByRole('region', { name: 'v1.0.0' });
+    const link = within(release).getByRole('link', { name: 'v1.0.0' });
+    expect(link).toHaveAttribute('href', '#v1.0.0');
+    expect(link).toHaveAttribute('aria-current', 'location');
+    const unreleased = screen.getByRole('region', { name: 'Unreleased' });
+    expect(within(unreleased).getByRole('link', { name: 'Unreleased' })).not.toHaveAttribute('aria-current');
+
+    await userEvent.click(within(unreleased).getByRole('link', { name: 'Unreleased' }));
+
+    expect(await within(unreleased).findByRole('link', { name: 'Unreleased', current: 'location' })).toHaveAttribute(
+      'href',
+      '#unreleased',
+    );
+    expect(within(release).getByRole('link', { name: 'v1.0.0' })).not.toHaveAttribute('aria-current');
   });
 
   it('does not claim a release is installed when this installation runs another build', () => {

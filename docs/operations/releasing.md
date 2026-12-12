@@ -45,7 +45,9 @@ Pushing `vX.Y.Z` runs two workflows:
    `docker compose exec -T web bin/changelog release X.Y.Z`. It moves everything under
    `[Unreleased]` into a dated `[X.Y.Z]` section and updates the compare links. Read the
    section as a user would — it is the release announcement — then open the PR as
-   `chore(release): X.Y.Z`.
+   `chore(release): X.Y.Z`. Once an installation runs the release, everyone on it gets an
+   Inbox item listing the first sentence of each entry that has a product area
+   ([design/notifications.md](../design/notifications.md) §14).
 2. **Merge it**, after CI is green.
 3. **Tag the merge commit** and push the tag:
 
@@ -152,7 +154,8 @@ a runner release, even when it changes `runner/`.
 Every PR with a user-visible change adds its entry under `[Unreleased]` in the same PR —
 prefixed with its product area from
 [product/changelog-product-areas.md](../product/changelog-product-areas.md) — so cutting
-a release is a move, not an archaeology session. PR titles are Conventional Commits
+a release is a move, not an archaeology session. The first sentence of an entry with a product
+area is all the release's Inbox item shows of it, so it says the change on its own. PR titles are Conventional Commits
 (checked by `pr-title.yml`), because the squash-merged title is the line the release
 notes list for that PR.
 

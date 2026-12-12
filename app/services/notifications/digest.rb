@@ -22,7 +22,7 @@ module Notifications
     end
 
     def line(notification)
-      { company: notification.company.name,
+      { company: notification.company&.name || "Aixle Flow",
         text: notification.kind_definition.title(notification).map { |part| part[:text] }.join }
     end
   end

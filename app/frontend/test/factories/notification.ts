@@ -24,5 +24,6 @@ export const buildNotification = (overrides: Partial<Notification> = {}): Notifi
   needsAction: false,
   projectName: 'Web',
   companyName: 'Test Company',
+  highlights: [],
   ...overrides,
 });

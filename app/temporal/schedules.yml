@@ -315,6 +315,13 @@ schedules:
     overlap: skip
     enabled: true
 
+  # What's new: once this installation runs a release it has not announced, an Inbox item
+  # for everyone (docs/design/notifications.md §14). A no-op between releases.
+  - workflow: release_announcement_workflow
+    cron: "*/10 * * * *"
+    overlap: skip
+    enabled: true
+
   - workflow: session_admission_reconciliation_workflow
     cron: "* * * * *"
     overlap: skip

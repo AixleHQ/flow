@@ -56,6 +56,27 @@ class Web::NotificationsTest < ActionDispatch::IntegrationTest
     assert_not item.reload.unread?
   end
 
+  test "a release announcement lists what changed and opens the changelog at that release" do
+    item = create(:notification, :release, user: @user)
+
+    get notifications_path
+
+    row = inertia.props[:notifications].find { |notification| notification[:id] == item.id }
+    assert_equal [ "What's new in Aixle Flow ", "1.30.0" ], row[:title].pluck(:text)
+    assert_nil row[:companyName]
+    assert_equal({ area: "Integrations",
+                   text: "Agents can read a person's own Gmail, Google Calendar and Google Meet in that person's own tasks." },
+                 row[:highlights].first.symbolize_keys)
+
+    get notification_path(item), headers: { "X-Inertia" => "true" }
+    assert_response :conflict
+    assert_equal "http://www.example.com/changelog#v1.30.0", response.headers["X-Inertia-Location"]
+    assert_not item.reload.unread?
+
+    get notification_path(item)
+    assert_redirected_to "/changelog#v1.30.0"
+  end
+
   test "an item can be marked unread, read and archived, and someone else's cannot be touched" do
     item = failed_item(read_at: Time.current)
     other = create(:notification, user: create(:user, company: @company), company: @company)
@@ -96,6 +117,8 @@ class Web::NotificationsTest < ActionDispatch::IntegrationTest
     get profile_notifications_path
     assert_inertia_page "Profile/Notifications"
     assert_includes inertia.props[:settings][:categories].pluck(:key), "runs"
+    assert_equal [ "release.published" ],
+                 inertia.props[:settings][:categories].find { |category| category[:key] == "product" }[:rows].pluck(:key)
 
     patch profile_notifications_path, params: { kinds: { "run.failed.mine" => "false" } }
     assert_redirected_to profile_notifications_path

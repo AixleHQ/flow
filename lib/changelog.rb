@@ -33,16 +33,7 @@ class Changelog
   # a release's opening text, then its changes by kind, each entry split from
   # the product area it leads with.
   def releases
-    targets = text[LINKS].to_s.scan(/^\[([^\]]+)\]: (\S+)$/).to_h
-
-    sections.filter_map do |title, body|
-      version, date = title.match(/\A## \[([^\]]+)\](?: - (\S+))?/)&.captures
-      next if version.nil? || body.strip.empty?
-
-      summary, *groups = body.split(/^(?=### )/)
-      { version:, date:, url: targets[version], summary: summary.strip,
-        changes: groups.map { |group| changes(group) } }
-    end
+    @releases ||= parse_releases
   end
 
   # Moves everything under [Unreleased] into a dated section and points the
@@ -58,6 +49,19 @@ class Changelog
   end
 
   private
+
+  def parse_releases
+    targets = text[LINKS].to_s.scan(/^\[([^\]]+)\]: (\S+)$/).to_h
+
+    sections.filter_map do |title, body|
+      version, date = title.match(/\A## \[([^\]]+)\](?: - (\S+))?/)&.captures
+      next if version.nil? || body.strip.empty?
+
+      summary, *groups = body.split(/^(?=### )/)
+      { version:, date:, url: targets[version], summary: summary.strip,
+        changes: groups.map { |group| changes(group) } }
+    end
+  end
 
   def sections
     text.sub(LINKS, "").split(/^(?=## )/).drop(1).map { |chunk| chunk.split("\n", 2).then { |title, rest| [ title, rest.to_s ] } }

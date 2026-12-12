@@ -63,6 +63,55 @@ describe('Notifications/Index', () => {
     expect(screen.getByText(/^Test Company · Web · Run #42 · /)).toBeInTheDocument();
   });
 
+  it('lists what a release changed, a few at first, with its changelog opened through the Inbox', async () => {
+    const highlights = Array.from({ length: 7 }, (_, index) => ({
+      area: `Area ${index + 1}`,
+      text: `Change ${index + 1}.`,
+    }));
+    renderInbox({
+      notifications: [
+        buildNotification({
+          id: 11,
+          kind: 'release.published',
+          category: 'product',
+          icon: 'sparkles',
+          tone: 'info',
+          title: [
+            { text: "What's new in Aixle Flow ", strong: false },
+            { text: '1.30.0', strong: true },
+          ],
+          meta: [],
+          projectId: null,
+          projectName: undefined,
+          companyId: null,
+          companyName: undefined,
+          highlights,
+        }),
+      ],
+      options: {
+        companies: [
+          { id: 1, name: 'Test Company' },
+          { id: 2, name: 'Acme' },
+        ],
+        projects: [],
+      },
+    });
+
+    expect(screen.getByRole('link', { name: /What's new in Aixle Flow 1\.30\.0/ })).toHaveAttribute(
+      'href',
+      '/notifications/11',
+    );
+    expect(screen.getByText(/— Change 5\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/— Change 6\.$/)).not.toBeInTheDocument();
+    expect(screen.getByText(/ ago$/)).not.toHaveTextContent('·');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
+
+    expect(screen.getByText(/— Change 7\.$/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /more/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Read the full changelog' })).toHaveAttribute('href', '/notifications/11');
+  });
+
   it('offers the action of an item that still needs the person', () => {
     renderInbox({
       notifications: [buildNotification({ id: 9, needsAction: true, actionLabel: 'Open run', tone: 'action' })],

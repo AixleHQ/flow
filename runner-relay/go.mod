@@ -3,7 +3,7 @@ module github.com/aixlehq/aixle-runner-relay
 // The Go version is pinned: CI (`.github/workflows/ci.yml`, the runner-relay job)
 // installs exactly this one from this file. It is the runner module's, which this
 // module builds against.
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/aixlehq/aixle-runner v0.0.0
