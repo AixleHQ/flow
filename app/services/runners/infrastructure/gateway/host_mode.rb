@@ -23,7 +23,14 @@ module Runners
         module_function
 
         # Whether the runner's workspaces are installed with `--host-sessions`.
-        def install?(runner) = runner.host_mode?
+        def install?(runner) = enabled?(runner)
+
+        # Whether the runner runs the agent CLI on the workspace's machine, not in a session
+        # container. The mode is fixed when the runner is created. The one place that reads it.
+        def enabled?(runner) = ConfigSchema.value(runner&.config || {}, "execution_mode") == "host"
+
+        # Whether the session's runner is in `host` mode.
+        def session?(session) = enabled?(session&.runner)
 
         # The ports `host.start` carries (runner-host-mode.md §3.4): the tunnel's five, the
         # mitm port beside them in the session's block, and the callback proxy's port on
