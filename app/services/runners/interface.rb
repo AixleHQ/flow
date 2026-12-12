@@ -127,7 +127,9 @@ module Runners
     def tunnel_env_vars(session) = Infrastructure::Relay::Tunnel.env_vars(session)
     def tunnel_ports(session) = Infrastructure::Relay::Tunnel.ports(session)
     def host_pane_shell = Infrastructure::Gateway::HostMode::PANE_SHELL
-    def host_start_payload(...) = Infrastructure::Gateway::HostMode.start_payload(...)
+    def host_session?(session) = Infrastructure::Gateway::HostMode.session?(session)
+    def session_start_request(...) = Infrastructure::Operations::SessionCalls.start_request(...)
+    def session_stop_op(session) = Infrastructure::Operations::SessionCalls.stop_op(session)
     def tunnel_settings_problems = Infrastructure::Relay::Tunnel.settings_problems
     def session_ended(session_id) = Infrastructure::Relay::Signals.session_ended(session_id)
 

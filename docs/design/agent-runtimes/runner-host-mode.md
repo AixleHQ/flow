@@ -116,7 +116,7 @@ Location: `/opt/aixle/kits/<image-digest-12>/` (root-owned, read-only to the age
 
 The services listen on loopback (§3.5) with the ports of `Runners::Tunnel.ports`, and the runner serves exactly those ports for exactly the session the payload names (`runner-relay.md` §3.3). The tunnel's `Dialer` for `network: host` is used unchanged: a host runner takes the `network: host` branch. No sidecar, no `dial.sock`. The relay, `terminal-auth` and the browser side do not change.
 
-**The callback proxy** is the host runner's own listener on `127.0.0.1:<proxy port>` (the `network: host` code of §6.9.3, built in 8b), not a sidecar. `RunnerRuntime#callback_url` treats a host runner as `network: host`. The sidecar's reason (keeping the environment credential out of the agent's container) does not hold in host mode: the agent is root-equivalent (§3.9).
+**The callback proxy** is the host runner's own listener on `127.0.0.1:<proxy port>` (the `network: host` code of §6.9.3, built in 8b), not a sidecar. The platform's callback URL treats a host runner as `network: host` (`Proxy.host_network?`, behind the interface). The sidecar's reason (keeping the environment credential out of the agent's container) does not hold in host mode: the agent is root-equivalent (§3.9).
 
 ### 3.7 Delivering the machine: install, user, preflight
 
@@ -199,10 +199,10 @@ See §3.10. `/workspace/.aixle` is emptied by the scrub (§4.1), so the helpers 
 | Primitive | Host runner |
 | --- | --- |
 | `pull_image` | No-op, as on a runner today. The runner pulls inside `host.start` |
-| `create_container` | Sends **`host.start`** instead of `container.start`, with `{image, cli_version, env, home, uid, ports, mitm_port, proxy_port, tunnel, agent_sudo}`. `Runners::Infrastructure::Gateway::HostMode` (new, `app/services/runners/infrastructure/gateway/host_mode.rb`) builds the payload and the ports; `RunnerRuntime` has one branch on `runner.host_mode?` (the immutable config), not on a session column |
+| `create_container` | Sends **`host.start`** instead of `container.start`, with `{image, cli_version, env, home, uid, ports, mitm_port, proxy_port, tunnel, agent_sudo}`. `Runners::Infrastructure::Gateway::HostMode` (new, `app/services/runners/infrastructure/gateway/host_mode.rb`) builds the payload and the ports; `RunnerRuntime` has no branch and does not read the mode: it asks `Runners::Interface.session_start_request`, which `Runners::Infrastructure::Operations::SessionCalls` answers from `HostMode.session?` (the immutable config), not from a session column |
 | `start_container`, `wait_for_ready` | Unchanged: `status` until running |
 | `exec`, `exec!`, `write_file`, `read_file`, `read_file_result`, `container_status`, `container_logs` | **Unchanged on the platform.** The runner's handlers pick the host backend (§5.2) |
-| `stop_container`, `cleanup_session` | `host.stop` instead of `container.stop`, then the existing `env.scrub` / `env.reset` |
+| `stop_container`, `cleanup_session` | `Runners::Interface.session_stop_op` answers `host.stop` instead of `container.stop`; then the existing `env.scrub` / `env.reset` |
 | `callback_url(s)` | The loopback listener of `Runners::Infrastructure::Gateway::HostMode.ports` (the `network: host` answer) |
 | `session_identity`, `session_absent?`, `cleanup_ready?`, `transient_error?`, `list_session_resources`, `delete_session_resource` | Unchanged |
 

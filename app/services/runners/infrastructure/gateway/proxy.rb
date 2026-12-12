@@ -200,7 +200,7 @@ module Runners
         # are on the machine's 127.0.0.1 (runner-host-mode.md §3.6).
         def host_network?(session)
           runner = session.runner
-          return true if runner&.host_mode?
+          return true if HostMode.enabled?(runner)
 
           Runners::Infrastructure::ConfigSchema.value(runner&.config || {}, "container.network") == "host"
         end
