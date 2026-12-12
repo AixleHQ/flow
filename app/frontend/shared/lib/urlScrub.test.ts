@@ -21,6 +21,9 @@ describe('scrubUrl for product analytics', () => {
   it('drops the workspace confirmation token and every credential-bearing parameter, keeping the rest', () => {
     expect(forAnalytics('/workspace/confirm?token=t0k&email=dana%40acme.test')).toBe('/workspace/confirm');
     expect(forAnalytics('/oauth/callback?code=c&state=s&keep=1')).toBe('/oauth/callback?keep=1');
+    expect(forAnalytics('https://flow.example.com/workspace/new?sent=dana%40acme.test')).toBe(
+      'https://flow.example.com/workspace/new',
+    );
   });
 
   it('leaves ordinary URLs and the token-less reset form alone', () => {
