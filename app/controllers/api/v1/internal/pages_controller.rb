@@ -10,7 +10,7 @@ module Api
       # session id, log line or exception text is ever returned.
       class PagesController < Api::V1::Internal::ApplicationController
         VISITOR_NAME_MAX = 60
-        SUBMISSIONS_PER_REVIEW = 500
+        VISITOR_SUBMISSIONS_PER_REVIEW = 100
 
         before_action :authenticate_pages!
         before_action :load_page
@@ -68,7 +68,7 @@ module Api
         def create_review
           review = @page.open_review
           return head :conflict unless review && review.id == params[:review_id].to_i
-          return head :too_many_requests if review.submissions.count >= SUBMISSIONS_PER_REVIEW
+          return head :too_many_requests if review.submissions.where(verified: false).count >= VISITOR_SUBMISSIONS_PER_REVIEW
 
           notes = Array(params[:notes]).map { |note| PageNote.normalize(note) }
           return head :content_too_large if notes.to_json.bytesize + params[:note].to_s.bytesize > PageReview::MAX_BYTES

@@ -47,7 +47,7 @@ class Web::Company::ProjectsController < Web::Company::ApplicationController
   end
 
   def destroy
-    project = Project.for_user(current_user).find(params[:id])
+    project = Project.for_user_in_company(current_user, current_company).find(params[:id])
     project.destroy!
     redirect_to company_projects_path, notice: "Project deleted"
   end

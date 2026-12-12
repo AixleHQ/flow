@@ -284,7 +284,7 @@ not; another site that tries to frame or call a page.
 | T6 | Prompt injection makes the agent *act*: open a PR, post to Slack, write to a tracker, send email, share an asset | chat | Accepted as the owner's choice (decision 7): the page lists every write-capable tool and writable repository its agent has, in plain words; branch protection on a writable repository keeps pushes to reviewed branches |
 | T7 | Cost abuse: a password holder floods the chat | chat | Password; one message in the agent at a time; flood guard and queue cap (§6.7); the owner sees use per page and can disable it at once. No usage cap (decision 10) |
 | T8 | A password or access link is forwarded or leaks | all pages | Anyone with it is in, by design. Changing the password kills every link and every remembered browser at once (§6.3); limits stay on |
-| T9 | Password guessed (owner-chosen passwords are weaker) | all pages | Minimum length; failed unlocks throttled per address and per page with a lockout (Rack::Attack) |
+| T9 | Password guessed (owner-chosen passwords are weaker) | all pages | Minimum length; failed unlocks throttled per address and per page with a lockout (§6.3) |
 | T10 | Access key ends up in logs (proxy, load balancer, Loki) | all pages | The link carries the key in the URL fragment, which browsers never send to a server (§6.3) |
 | T11 | CSRF against a page's API: another site makes the visitor's browser post a message | chat | Every API call needs a custom header and `Sec-Fetch-Site: same-origin`; no CORS headers, so a cross-site script cannot send that header; the access cookie is `SameSite=Lax`, so it rides along on no cross-site POST |
 | T12 | Visitor text drives the agent's CLI (slash commands such as `/exit`, control keys, a paste that submits early) | chat | Decision 8: visitor text goes into a file; the pane only ever receives Flow's fixed prompt |
@@ -436,9 +436,11 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   directly; cross-site POSTs never carry it), 30 days, holding a signed token of the page id and the
   password's version. Changing the password bumps the version, which kills
   every link and every remembered browser at once.
-- **Brute force.** Failed unlocks are throttled per address and per page in
-  Rack::Attack, with a lockout after repeated failures; the page's admins see
-  the failures.
+- **Brute force.** Failed unlocks are counted per address and per page
+  (`Pages::UnlockThrottle`). An address past its limit is refused. Past the
+  page's limit only the addresses that have failed are refused, so guessing from
+  many addresses is down to one try each and cannot close the page to visitors
+  who have not failed. The page's admins see the failures.
 - **What it does not do.** It is one password, not a list of people: nobody is
   named in the logs, and the only revocation is a new password. In the chat a
   visitor may type a display name, shown as unverified.
@@ -839,12 +841,13 @@ deployment rather than meter use:
 
 | Guard | Default | Why | Where |
 | --- | --- | --- | --- |
-| Failed unlocks | throttled per address and per page, lockout after repeated failures | password guessing (T9) | Rack::Attack |
+| Failed unlocks | 10 per address, 100 per page, in 15 minutes; then that address, or every address that failed, is refused | password guessing (T9), without letting a guesser close the page to others | API |
 | Message size | 8 KiB | one message cannot fill the agent's context or the database | API |
 | Queue | 50 messages waiting, then 429 | an agent that stopped answering cannot pile up an unbounded backlog | API |
+| Visitors' review feedback | 100 per review, then 429; members' is not counted | each one notifies the owner and can wake the agent | API |
 | Request flood | per address, generous (as `share/ip`, 300 / min) | a broken or hostile script cannot hammer the API | Rack::Attack |
 | Wake | one restore at a time per page; a wake while one is under way does nothing | repeated wakes cannot start several sessions | API |
-| Canvas version | 20 MiB, 500 files | storage per snapshot | snapshot |
+| Canvas version | 20 MiB, 500 files; a file is refused on the size its archive entry declares, before it is read, and the archive may unpack to 56 MiB in all | storage per snapshot; an archive cannot unpack into the memory of the process that takes it | snapshot |
 
 A page agent's session counts toward the company's worker-minutes like any
 session and is reported per page in analytics, so the company and the sharer

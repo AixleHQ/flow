@@ -13,7 +13,10 @@ class ApplicationController < ActionController::Base
   def append_info_to_payload(payload)
     super
     payload[:host] = request.host
-    payload[:ip] = request.env["HTTP_X_REAL_IP"]
+    # The address Rails resolves through its trusted proxies, never the X-Real-IP
+    # header: the load balancer passes that one on as the client wrote it. `ff`
+    # stays the raw chain, whose left end is the client's to write as well.
+    payload[:ip] = logged_ip
     payload[:ff] = request.env["HTTP_X_FORWARDED_FOR"]
     # Only a user this request already resolved: resolving one here would touch or
     # forget the session of a request that never asked who was signed in.
@@ -21,6 +24,14 @@ class ApplicationController < ActionController::Base
 
     payload[:user] = @current_user&.id
     payload[:impersonator] = @current_user_session&.impersonator_id
+  end
+
+  # `remote_ip` raises when Client-IP and X-Forwarded-For disagree. This runs for
+  # every request, after the action: a header must not turn a served page into a 500.
+  def logged_ip
+    request.remote_ip
+  rescue ActionDispatch::RemoteIp::IpSpoofAttackError
+    nil
   end
 
   # A bare `?q=foo` (or `q[]=`) is not a ransack query; ignore it rather than dig into it.

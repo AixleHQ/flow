@@ -44,6 +44,18 @@ class RequestLogPrincipalTest < ActionDispatch::IntegrationTest
     assert_equal [ @user.id, operator.id ], payload.values_at(:user, :impersonator)
   end
 
+  # The load balancer appends the address it saw to X-Forwarded-For and passes
+  # X-Real-IP on as the client wrote it, so only the former names the client.
+  test "the logged address is the one the proxies report, never the client's X-Real-IP" do
+    payload = logged_payload do
+      get login_path, headers: { "X-Real-IP" => "8.8.8.8",
+                                 "X-Forwarded-For" => "8.8.8.8, 198.51.100.7, 10.0.0.5" }
+    end
+
+    assert_equal "198.51.100.7", payload[:ip]
+    assert_equal "8.8.8.8, 198.51.100.7, 10.0.0.5", payload[:ff]
+  end
+
   test "a request that never looked up a user is logged without one" do
     payload = logged_payload { get login_path }
 
