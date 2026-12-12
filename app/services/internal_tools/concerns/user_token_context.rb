@@ -15,6 +15,8 @@ module InternalTools
     #   identity_usable?(identity)              whether it can be committed with
     #   collect_repositories                    [repositories to cover, skipped entries]
     #   no_repositories_message                 the refusal when there are none
+    #   covers_repositories?                    optional, true by default; false for a provider
+    #                                           with no repositories (Google), which skips both
     #   token_skew                              how much life the user's token must have left
     #   mint_tokens!(user, credential, user_token, repositories, identity)
     #                                           [tokens, further skipped entries]
@@ -61,8 +63,8 @@ module InternalTools
         check_member!(user)
         credential = connection_for!(user)
         check_consent!(user, consent_scope)
-        repositories, skipped = collect_repositories
-        raise Refusal, no_repositories_message if repositories.empty?
+        repositories, skipped = covers_repositories? ? collect_repositories : [ [], [] ]
+        raise Refusal, no_repositories_message if covers_repositories? && repositories.empty?
 
         user_token = fresh_user_token!(user, credential)
         identity = identity_of(credential)
@@ -74,6 +76,8 @@ module InternalTools
 
       # The tool the issuance is recorded under.
       def issuing_tool_name = self.class.tool_definition.name
+
+      def covers_repositories? = true
 
       def check_member!(user)
         return if user.authenticatable? && project.accessible_by?(user)
@@ -105,12 +109,14 @@ module InternalTools
         raise Refusal, reconnect_message(user)
       end
 
-      def record_issuance!(user:, credential:, token:, target_login:, repositories:, expires_at:, token_last_eight: nil)
+      def record_issuance!(user:, credential:, token:, target_login:, repositories:, expires_at:, token_last_eight: nil,
+                           scopes: nil)
         UserTokenIssuance.create!(
           terminal_session: session, company: project.company, project: project, acting_for_user: user,
           session_user: session_user, tool_name: issuing_tool_name, provider: provider_name,
           oauth_credential: credential, token: token, token_last_eight: token_last_eight || token.to_s.last(8),
-          target_login: target_login, repository_full_names: repositories.map(&:full_name), expires_at: expires_at
+          target_login: target_login, repository_full_names: repositories.map(&:full_name), expires_at: expires_at,
+          scopes: scopes
         )
       end
 

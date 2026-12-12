@@ -19,7 +19,8 @@ class Integration < ApplicationRecord
 
   CONNECTABLE_PROVIDERS = %w[github gitlab bitbucket coder slack azure_devops jira linear youtrack].freeze
 
-  enumerize :provider, in: %i[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights cloud_access],
+  enumerize :provider, in: %i[github gitlab bitbucket linear coder slack teams azure_devops jira youtrack insights cloud_access
+                              google_workspace],
                       predicates: true
   enumerize :status, in: %i[active inactive error], default: :inactive, predicates: true, scope: true
 
@@ -42,6 +43,8 @@ class Integration < ApplicationRecord
   has_many :aws_oidc_roles, dependent: :destroy
   has_many :google_roles, dependent: :destroy
   has_many :azure_roles, dependent: :destroy
+  # The company's own Google client (google_workspace only), and with it every connection made through it.
+  has_one :oauth_client, dependent: :destroy
   # Each GitLab repository has a hook in GitLab that would outlive it. Collected
   # before the repositories go, removed once the removal has committed.
   before_destroy :collect_ci_webhook_repositories, prepend: true, if: :gitlab?

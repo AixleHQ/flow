@@ -86,6 +86,38 @@ describe('Projects/Integrations/IntegrationsPage', () => {
     expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
   });
 
+  it('shows Google Workspace as a company integration that is managed in Company settings, never removed here', () => {
+    const google = integration({
+      id: 5,
+      name: 'Google Workspace',
+      provider: 'google_workspace',
+      scopeIndicator: 'company',
+    });
+
+    const { unmount } = renderAuthedPage(<IntegrationsPage />, {
+      props: { project, integrations: [google], projectPermissions: { canExecute: true, canManage: true } },
+    });
+    const row = screen.getByRole('row', { name: /Google Workspace/ });
+    expect(within(row).getByText('Each person connects their own account')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'My connection' })).toHaveAttribute('href', '/profile/connections');
+    expect(within(row).queryByRole('link', { name: 'Manage Google Workspace' })).not.toBeInTheDocument();
+    unmount();
+
+    renderAuthedPage(<IntegrationsPage />, {
+      props: {
+        project,
+        integrations: [google],
+        projectPermissions: { canExecute: true, canManage: true, canManageCompany: true },
+      },
+    });
+    const adminRow = screen.getByRole('row', { name: /Google Workspace/ });
+    expect(within(adminRow).getByRole('link', { name: 'Manage Google Workspace' })).toHaveAttribute(
+      'href',
+      '/company/settings/google_workspace',
+    );
+    expect(within(adminRow).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
   it('confirms removal of a project integration and fires router.delete', async () => {
     renderAuthedPage(<IntegrationsPage />, {
       props: { project, integrations: [integration({ id: 42, name: 'doomed-repo' })] },

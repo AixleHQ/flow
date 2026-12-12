@@ -20,19 +20,21 @@ troubleshooting and limits.
 ## Which kind of role
 
 A role is a Google account a step acts as. In Cloud access that is always a **service
-account**, reached through Workload Identity Federation. Some tasks need a **bot user**, a
-licensed Workspace account the step acts as. That is not part of Cloud access: it is coming
-as a separate integration, Google Workspace.
+account**, reached through Workload Identity Federation. A person's own mail, calendar and
+meetings are not reached through a role: each person connects their own Google account
+through the [Google Workspace](/docs/google-workspace) integration, and agents use it in that person's own
+tasks.
 
 | Task | Role | Why |
 |---|---|---|
 | BigQuery, Cloud Storage, Logging, any Google Cloud API | service account | IAM grants exactly what it may do, and no secret is stored anywhere |
 | Read and edit Docs, Sheets and files shared with it; create files in a Shared drive | service account | It reaches what was shared with it and nothing else |
 | Read a calendar shared with it; keep events without guests on a calendar of its own that people subscribe to | service account | As above |
-| Read, label, archive or send mail | bot user (Google Workspace, coming) | A service account has no mailbox |
-| Invitations to people, Meet links | bot user (Google Workspace, coming) | Google refuses attendees and conference links from a service account |
-| Add events to a person's or a team's calendar | bot user (Google Workspace, coming) | Sharing to a service account is external, and the domain's calendar policy may keep it read-only |
-| Create files when the company has no Shared drives, or forbids sharing outside the domain | bot user (Google Workspace, coming) | A service account has no Drive storage, and sharing to it is external |
+| Read a person's mail, calendar and meetings | the person's own account (Google Workspace) | A service account has no mailbox and cannot see a person's calendar or meetings |
+| Label, archive or send a person's mail | the person's own account, with **Mail: organise and draft** (Google Workspace) | As above |
+| Invitations to people, Meet links | the person's own account, with **Calendar: edit** (Google Workspace) | Google refuses attendees and conference links from a service account |
+| Add events to a person's or a team's calendar | the person's own account, with **Calendar: edit** (Google Workspace), on calendars that person may edit | Sharing to a service account is external, and the domain's calendar policy may keep it read-only |
+| Create files when the company has no Shared drives, or forbids sharing outside the domain | not offered | A service account has no Drive storage, and sharing to it is external |
 
 Use a service account whenever it can do the task: Flow stores nothing for it, so a breach
 of Flow yields no standing credential; it needs no license, password or second factor; and
@@ -284,7 +286,7 @@ drafts too.
 | A run: `403 SERVICE_DISABLED` "… has not been used in project … or it is disabled" | The API the agent calls is not enabled in the service account's project | Enable it |
 | A run: `403 insufficientPermissions` "Request had insufficient authentication scopes." | The role lacks the scope the call needs | Add the scope to the role |
 | A run: `403 storageQuotaExceeded` | The step created a file outside a Shared drive | Create it in a Shared drive shared with the account |
-| A run: `403 forbiddenForServiceAccounts`, or "Invalid conference type value." | An event with guests or a Meet link | Leave guests and Meet out; these need a bot user, which Cloud access does not offer |
+| A run: `403 forbiddenForServiceAccounts`, or "Invalid conference type value." | An event with guests or a Meet link | Leave guests and Meet out; these need the person's own account with **Calendar: edit**, from Google Workspace |
 | A run: `403 requiredAccessLevel` on a person's calendar | The domain lets outsiders only read calendars | Have the account create its own calendar and share that |
 | A draft's test run is refused, the published workflow works | No binding names drafts | Tick **Allow draft test runs** and run the command again |
 

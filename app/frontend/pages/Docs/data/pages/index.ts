@@ -23,6 +23,7 @@ import examples from './examples.md?raw';
 import gettingStarted from './getting-started.md?raw';
 import github from './github.md?raw';
 import gitlab from './gitlab.md?raw';
+import googleWorkspace from './google-workspace.md?raw';
 import google from './google.md?raw';
 import integrations from './integrations.md?raw';
 import jira from './jira.md?raw';
@@ -416,6 +417,12 @@ export const DOC_PAGES: Record<string, DocPage & { toc: TocItem[] }> = {
     section: 'User guide',
     content: google,
     toc: extractToc(google),
+  },
+  'google-workspace': {
+    title: 'Google Workspace: your mail, calendar and meetings',
+    section: 'User guide',
+    content: googleWorkspace,
+    toc: extractToc(googleWorkspace),
   },
   azure: {
     title: 'Cloud access: Azure',

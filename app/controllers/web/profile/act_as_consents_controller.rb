@@ -25,6 +25,8 @@ class Web::Profile::ActAsConsentsController < Web::ApplicationController
     render json: ActAsConsentResource.new(consent).to_h
   rescue UserConnections::UnknownProvider, UserConnections::ProjectNotFound
     head :not_found
+  rescue UserConnections::SwitchNotOffered => e
+    render json: { error: e.message }, status: :unprocessable_entity
   end
 
   private

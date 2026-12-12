@@ -1274,6 +1274,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
     t.index ["chat_workspace_id"], name: "index_integrations_on_chat_workspace_id"
     t.index ["company_id", "provider"], name: "index_integrations_on_company_id_and_provider"
     t.index ["company_id"], name: "index_integrations_on_company_id"
+    t.index ["company_id"], name: "index_integrations_one_google_workspace_per_company", unique: true, where: "(((provider)::text = 'google_workspace'::text) AND (project_id IS NULL))"
     t.index ["github_installation_id"], name: "index_integrations_on_github_installation_id"
     t.index ["id", "company_id"], name: "index_integrations_on_id_and_company_id", unique: true
     t.index ["project_id", "provider"], name: "index_integrations_on_project_id_and_provider", where: "(project_id IS NOT NULL)"
@@ -1510,9 +1511,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
     t.string "source", null: false
     t.string "token_endpoint"
     t.datetime "updated_at", null: false
-    t.index ["issuer", "client_id"], name: "index_oauth_clients_on_issuer_and_client_id", unique: true, where: "(mcp_server_id IS NULL)"
+    t.bigint "integration_id"
+    t.index ["integration_id"], name: "index_oauth_clients_on_integration_id", unique: true, where: "(integration_id IS NOT NULL)"
+    t.index ["issuer", "client_id"], name: "index_oauth_clients_on_issuer_and_client_id", unique: true, where: "((mcp_server_id IS NULL) AND (integration_id IS NULL))"
     t.index ["mcp_server_id"], name: "index_oauth_clients_on_mcp_server_id", unique: true, where: "(mcp_server_id IS NOT NULL)"
     t.index ["source"], name: "index_oauth_clients_on_source"
+    t.check_constraint "mcp_server_id IS NULL OR integration_id IS NULL", name: "oauth_clients_one_owner"
   end
 
   create_table "oauth_credentials", force: :cascade do |t|
@@ -2932,6 +2936,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
     t.string "repository_full_names", default: [], null: false, array: true
     t.datetime "expires_at"
     t.datetime "created_at", null: false
+    t.string "scopes", array: true
     t.index ["acting_for_user_id", "created_at"], name: "index_user_token_issuances_on_user_and_created_at"
     t.index ["acting_for_user_id"], name: "index_user_token_issuances_on_acting_for_user_id"
     t.index ["company_id"], name: "index_user_token_issuances_on_company_id"
@@ -3354,6 +3359,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_114844) do
   add_foreign_key "notifications", "projects", on_delete: :cascade
   add_foreign_key "notifications", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "notifications", "users", on_delete: :cascade
+  add_foreign_key "oauth_clients", "integrations", on_delete: :cascade
   add_foreign_key "oauth_clients", "mcp_servers", on_delete: :cascade
   add_foreign_key "oauth_credentials", "mcp_servers", on_delete: :cascade
   add_foreign_key "oauth_credentials", "oauth_clients"

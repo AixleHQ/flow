@@ -325,6 +325,12 @@ export const SEARCH_INDEX: SearchResult[] = [
     desc: 'Let workflow steps call Google APIs as your service account with no key, through Cloud access (OIDC) and Workload Identity Federation: which kind of account to use for which task, a walkthrough from connecting to a first run (pool, provider, binding), scopes, Verify, what a step sees, subjects and troubleshooting.',
   },
   {
+    slug: 'google-workspace',
+    title: 'Google Workspace: your mail, calendar and meetings',
+    section: 'User guide',
+    desc: "Let agents read a person's own Gmail, Calendar and Meet in their own tasks: the company's Internal OAuth client in Company settings → Google Workspace, the permissions people may grant, connecting under Profile → Connected accounts, the per-project switch, the Google as me tool, Recent use, disconnect and troubleshooting.",
+  },
+  {
     slug: 'azure',
     title: 'Cloud access: Azure',
     section: 'User guide',
