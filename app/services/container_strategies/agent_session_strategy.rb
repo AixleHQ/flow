@@ -381,7 +381,7 @@ module ContainerStrategies
       end
 
       if session.mode == "non_interactive"
-        launch_as_pane_process(container, cmd, adapter.container_uid, host: session.runner&.host_mode?)
+        launch_as_pane_process(container, cmd, adapter.container_uid, host: Runners::Interface.host_session?(session))
       else
         send_tmux_command(container, "clear; #{cmd}")
       end
@@ -393,7 +393,7 @@ module ContainerStrategies
       seconds = Settings.agents.mcp.startup_timeout_ms / 1000
       raise ToolsNotConnectedError.new(seconds) unless Sessions::ToolsListed.wait(session, timeout: seconds)
 
-      paste = session.runner&.host_mode? ? PASTE_PROMPT_ON_HOST : PASTE_PROMPT
+      paste = Runners::Interface.host_session?(session) ? PASTE_PROMPT_ON_HOST : PASTE_PROMPT
       _stdout, stderr, status = runtime.exec(container, [ "sh", "-c", paste ], stdout: true, stderr: true)
       raise "Could not give the agent its prompt: #{Array(stderr).join.strip.presence || "exit #{status}"}" unless status.to_i.zero?
 

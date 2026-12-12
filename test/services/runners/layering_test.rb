@@ -77,6 +77,37 @@ class Runners::LayeringTest < ActiveSupport::TestCase
     assert_empty offenders, layer_message("Code outside adapters/ checks a runner type", offenders)
   end
 
+  # A read of a runner's execution mode: `host_mode?`, or its `execution_mode` config key.
+  EXECUTION_MODE_READ = /\bhost_mode\?|\bconfig(?:\.to_h)?(?:\[|\.dig\(|\.fetch\()\s*(?::execution_mode|["']execution_mode["'])|ConfigSchema\.value\([^)]*["']execution_mode["']/
+
+  test "no code outside app/services/runners reads a runner's execution mode" do
+    assert_empty execution_mode_reads, layer_message("Code outside app/services/runners reads a runner's execution mode: ask Runners::Interface", execution_mode_reads)
+  end
+
+  test "the execution mode scan finds a read outside app/services/runners" do
+    assert_match(EXECUTION_MODE_READ, "session.runner&.host_mode?")
+    assert_match(EXECUTION_MODE_READ, %(runner.config["execution_mode"] == "host"))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h["execution_mode"]))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.dig("execution_mode")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h.dig("execution_mode")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.fetch("execution_mode", "container")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h.fetch("execution_mode")))
+    assert_match(EXECUTION_MODE_READ, %(runner.config[:execution_mode]))
+    assert_match(EXECUTION_MODE_READ, %(runner.config.to_h[:execution_mode]))
+    assert_match(EXECUTION_MODE_READ, %(Runners::Infrastructure::ConfigSchema.value(config, "execution_mode")))
+    assert_no_match(EXECUTION_MODE_READ, %(tool.execution_mode.app?))
+
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/app/services/container_runtime")
+      File.write("#{dir}/app/services/container_runtime/leaky.rb", "x = session.runner&.host_mode? # a read\n")
+      File.write("#{dir}/app/services/container_runtime/clean.rb", "# host_mode? in a comment\nx = Runners::Interface.host_session?(s)\n")
+
+      found = execution_mode_reads(root: Pathname(dir))
+
+      assert_equal [ "app/services/container_runtime/leaky.rb:1" ], found.map { |line| line.split(": ").first }
+    end
+  end
+
   test "no runner code schedules work in a hook" do
     hooks = /\bafter_commit\b|\bafter_rollback\b|after_all_transactions_commit/
     files = %W[#{ROOT} app/models/runner.rb app/models/runner_environment.rb app/models/runner_operation.rb
@@ -162,6 +193,18 @@ class Runners::LayeringTest < ActiveSupport::TestCase
     files = File.directory?(Rails.root.join(path)) ? Rails.root.glob("#{path}/**/*.rb") : [ Rails.root.join(path) ]
     files.flat_map do |file|
       lines(file).filter_map { |number, code| "#{relative(file)}:#{number}: #{code.strip}" if matches.call(code) }
+    end
+  end
+
+  def execution_mode_reads(root: Rails.root)
+    %w[app config lib].flat_map { |dir| root.glob("#{dir}/**/*.rb") }.flat_map do |path|
+      file = path.relative_path_from(root).to_s
+      next [] if file.start_with?("#{ROOT}/", "app/frontend/")
+
+      File.readlines(path).each_with_index.filter_map do |line, index|
+        code = line.sub(/(?<!["'])#(?!\{).*/, "")
+        "#{file}:#{index + 1}: #{line.strip}" if code.match?(EXECUTION_MODE_READ)
+      end
     end
   end
 
