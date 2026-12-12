@@ -116,7 +116,7 @@ describe('TaskBudgetSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
     await userEvent.click(screen.getByPlaceholderText('Choose a workflow'));
     await userEvent.click(await screen.findByRole('option', { name: 'QA' }));
-    await userEvent.click(screen.getByLabelText('Add a limit to QA'));
+    await userEvent.click(screen.getAllByLabelText('Add a limit to QA')[0]);
     await userEvent.click(await screen.findByRole('option', { name: 'Runs' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Runs' }), '3');
     await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
@@ -132,9 +132,9 @@ describe('TaskBudgetSection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
     expect(screen.getByRole('textbox', { name: 'Time (minutes)' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Runs' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Add a limit to QA')).not.toBeInTheDocument();
+    expect(screen.queryAllByLabelText('Add a limit to QA')).toHaveLength(0);
 
-    await userEvent.click(screen.getByLabelText('Add a limit to the whole task'));
+    await userEvent.click(screen.getAllByLabelText('Add a limit to the whole task')[0]);
     await userEvent.click(await screen.findByRole('option', { name: 'Runs' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Runs' }), '4');
     await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
@@ -152,7 +152,7 @@ describe('TaskBudgetSection', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Set limits' }));
     expect(screen.getByText('Whole task')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Add a limit to QA')).not.toBeInTheDocument();
+    expect(screen.queryAllByLabelText('Add a limit to QA')).toHaveLength(0);
     expect(screen.getByPlaceholderText('Choose a workflow')).toBeInTheDocument();
   });
 
