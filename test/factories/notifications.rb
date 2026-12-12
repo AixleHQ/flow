@@ -15,5 +15,11 @@ FactoryBot.define do
     trait :archived do
       archived_at { Time.current }
     end
+
+    trait :release do
+      company { nil }
+      kind { "release.published" }
+      params { { "version" => "1.30.0", "versions" => [ "1.30.0" ] } }
+    end
   end
 end

@@ -1,5 +1,6 @@
 import { Head, usePage } from '@inertiajs/react';
-import { IconArrowUpRight, IconBrandGithub } from '@tabler/icons-react';
+import { IconArrowUpRight, IconBrandGithub, IconLink } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
 
 import classes from './ChangelogPage.module.css';
 import { DocsMdxContent } from './components/DocsMdxContent';
@@ -23,9 +24,22 @@ interface Props {
 
 const UNNAMED_AREA = 'Platform & repository';
 
+function useLocationHash(): string {
+  const [hash, setHash] = useState(() => (typeof window === 'undefined' ? '' : window.location.hash));
+
+  useEffect(() => {
+    const update = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+
+  return hash;
+}
+
 const ChangelogPage = () => {
   const { releases, sourceUrl, settings } = usePage<Props>().props;
   const latest = releases.find((release) => !isUnreleased(release))?.version;
+  const hash = useLocationHash();
 
   return (
     <>
@@ -58,6 +72,7 @@ const ChangelogPage = () => {
                   release={release}
                   latest={release.version === latest}
                   installed={release.version === settings?.appVersion}
+                  hash={hash}
                 />
               ))
             )}
@@ -72,13 +87,16 @@ function ReleaseSection({
   release,
   latest,
   installed,
+  hash,
 }: {
   release: ChangelogRelease;
   latest: boolean;
   installed: boolean;
+  hash: string;
 }) {
   const unreleased = isUnreleased(release);
   const anchor = unreleased ? 'unreleased' : `v${release.version}`;
+  const targeted = hash === `#${anchor}`;
 
   return (
     <section
@@ -86,10 +104,19 @@ function ReleaseSection({
       className={classes.release}
       aria-labelledby={`${anchor}-heading`}
       data-latest={latest || undefined}
+      data-targeted={targeted || undefined}
     >
       <div className={classes.releaseMeta}>
         <h2 id={`${anchor}-heading`} className={classes.version}>
-          {unreleased ? 'Unreleased' : `v${release.version}`}
+          <a
+            href={`#${anchor}`}
+            className={classes.versionLink}
+            aria-current={targeted ? 'location' : undefined}
+            title="Link to this release"
+          >
+            {unreleased ? 'Unreleased' : `v${release.version}`}
+            <IconLink size={16} className={classes.versionLinkIcon} aria-hidden="true" />
+          </a>
         </h2>
         {release.date && (
           <time className={classes.date} dateTime={release.date}>

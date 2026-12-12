@@ -40,6 +40,17 @@ class PersonalMCPMyNotificationsTest < ActionDispatch::IntegrationTest
     assert older.reload.unread?
   end
 
+  test "lists a release announcement, which belongs to no workspace, with what changed" do
+    create(:notification, :release, user: @user)
+
+    row = payload["notifications"].sole
+
+    assert_equal "What's new in Aixle Flow 1.30.0", row["text"]
+    assert_not row.key?("company")
+    assert_equal "Integrations", row["highlights"].first["area"]
+    assert_match %r{/changelog#v1\.30\.0\z}, row["url"]
+  end
+
   test "narrows to unread or to what still needs the caller, and pages" do
     create(:notification, :read, user: @user, company: @company)
     unread = create(:notification, user: @user, company: @company, last_occurred_at: 1.minute.ago)

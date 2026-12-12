@@ -10,9 +10,10 @@ module Notifications
     module_function
 
     def visible(user)
-      mine = Notification.active.where(user_id: user.id, kind: Registry.keys,
-                                       company_id: user.company_memberships.active.select(:company_id))
+      own = Notification.active.where(user_id: user.id, kind: Registry.keys)
+      mine = own.where(company_id: user.company_memberships.active.select(:company_id))
       mine.where(project_id: nil).or(mine.where(project_id: Project.for_user(user).select(:id)))
+          .or(own.where(company_id: nil))
     end
 
     def filtered(user, tab: "all", company_id: nil, project_id: nil)

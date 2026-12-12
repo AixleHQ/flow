@@ -27,7 +27,8 @@ module Notifications
       Kinds::Personal::InvitationAccepted,
       Kinds::Agency::AttachmentChanged,
       Kinds::Agency::AttachmentEnded,
-      Kinds::Agency::PeopleChanged
+      Kinds::Agency::PeopleChanged,
+      Kinds::Product::ReleasePublished
     ].freeze
 
     class UnknownKind < ArgumentError; end

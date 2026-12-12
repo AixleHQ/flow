@@ -37,7 +37,7 @@ and `BoardActivity`, a per-board feed with no recipient and no read state.
 | # | Decision |
 |---|---|
 | D1 | **In-app only.** Each kind is either shown in the Inbox or not sent. No email channel in this design. The existing emails keep going as they do today. |
-| D2 | **Personal and project notifications only.** Nothing is addressed to a whole company. An event only admins can act on goes to each admin as their own notification (join requests, §3). |
+| D2 | **Personal and project notifications only.** Nothing is addressed to a whole company. An event only admins can act on goes to each admin as their own notification (join requests, §3). Release announcements, added later, are the exception: they go to every person and belong to no company (§14). |
 | D3 | **One Inbox per person** at `/notifications`, outside `/company/<slug>/`, like `/profile`. It holds every workspace's notifications. The workspace name shows only to people with more than one active membership. |
 | D4 | **Entry point:** an "Inbox" item at the top of the sidebar with the unread count, in both sidebar contexts. The same count prefixes the browser tab title: `(6) Aixle Flow`. No bell, no popover. |
 | D5 | **Recipients come from a relation:** my run, my task, my credential, my team. Access to a project is never enough to receive its notifications. Access is a filter, applied at fan-out and again when the Inbox is read. |
@@ -303,3 +303,31 @@ Where the build differs from the sections above:
 - **Snapshot keys (§12).** There is no separate test of allowed `params` keys per kind: each kind's
   `params(event)` is the only writer and picks names and numbers. A comment's text is read from the
   comment when the Inbox renders.
+
+## 14. What's new in a release
+
+Added after the Inbox shipped: when the installation someone uses moves to a new release, they
+get one item that lists what changed. The first kind that belongs to no company (D2).
+
+- **When.** `release_announcement_workflow` runs every 10 minutes and calls
+  `Notifications::Releases.announce!` with `Settings.app.version` (`APP_VERSION`). It announces a
+  stable `X.Y.Z` newer than the newest row of `release_announcements`. A pre-release, a commit
+  build (`develop`, staging) or a rollback announces nothing, and the unique `version` keeps it to
+  one announcement however many workers run it. The deploy sends it, not the tag: people read
+  about what they can already use.
+- **What.** The sections of the image's own `CHANGELOG.md` after the last announced release, up to
+  this one; the first announcement on an installation covers its current release alone. Only
+  entries with a product area other than **Admin** are listed, each cut to its first sentence:
+  entries without an area are for operators. A release with no such entry is recorded and tells
+  nobody. `params` holds only the versions, and the list is read from the changelog when the Inbox
+  renders.
+- **Who.** One item per person with an active membership anywhere, not one per workspace, unless
+  they turned off `release.published` ("What's new when Aixle Flow is updated", category
+  **Product updates**). Rows are inserted in batches, not through `FanOut`.
+- **No company.** `notifications.company_id` is null for these items. The Inbox shows them to
+  their reader without a workspace name, a workspace's mute does not apply, and the prune removes
+  them by age only.
+- **Opening.** The item and its **Read the full changelog** link open `/changelog#vX.Y.Z`. An
+  Inertia visit that follows a redirect drops the fragment, so `NotificationsController#show` sends
+  a target with a fragment as a full page visit, and the page scrolls to that release and marks
+  it. Each version heading on `/changelog` links to its own release.

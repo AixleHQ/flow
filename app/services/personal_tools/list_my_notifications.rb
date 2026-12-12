@@ -6,8 +6,9 @@ module PersonalTools
       display_name "List My Notifications"
       description "List the notifications in your Inbox, newest first: steps waiting for your decision, runs " \
                   "that failed or finished, tasks assigned to you, comments on your tasks and changes to your " \
-                  "teams and roles. Each item says what happened, whether you have read it, whether it still " \
-                  "needs your action, and the page it points to. Reading the list does not mark anything read."
+                  "teams and roles, and what changed in a new Aixle Flow release. Each item says what happened, " \
+                  "whether you have read it, whether it still needs your action, and the page it points to. " \
+                  "Reading the list does not mark anything read."
       audience :user
       tags :account
       read_only
@@ -42,7 +43,8 @@ module PersonalTools
       elsif truthy?(params[:unread_only]) then "unread"
       else "all"
       end
-      scope = Notifications::Inbox.filtered(user, tab: tab).where(company_id: membership_company_ids)
+      inbox = Notifications::Inbox.filtered(user, tab: tab)
+      scope = inbox.where(company_id: membership_company_ids).or(inbox.where(company_id: nil))
       scope = scope.where(project_id: accessible_projects.select(:id)) if pinned_project
       scope = scope.where(project_id: find_project!.id) if params[:project_id].present?
       scope
@@ -54,7 +56,8 @@ module PersonalTools
       {
         id: notification.id, kind: notification.kind, category: kind.category.to_s,
         text: kind.title(notification).pluck(:text).join, details: kind.meta(notification).presence,
-        quote: notification.quote, project_id: notification.project_id, company: notification.company.name,
+        quote: notification.quote, highlights: notification.kind_definition.highlights(notification).presence,
+        project_id: notification.project_id, company: notification.company&.name,
         unread: notification.unread?, needs_action: notification.needs_action?, count: notification.count,
         at: notification.last_occurred_at.iso8601, url: path && absolute_url(path)
       }.compact
