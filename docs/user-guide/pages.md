@@ -212,8 +212,8 @@ projects they are on. Anyone who can change the page's settings turns it on or o
 - People from a partner agency do not see the list, whatever their role in the
   company.
 - A shared page that cannot be opened, because it is disabled, expired, taken down,
-  not published yet or in a project with pages turned off, stays in the list with
-  the reason and no link.
+  not published yet or in a project with pages turned off, stays in the list
+  greyed out, without a link; hovering it shows why.
 - A page leaves the list when sharing is turned off, and when its project is
   archived, deleted or moved to another company. Moving a project turns sharing off
   for its pages: the people of the new company are not asked.

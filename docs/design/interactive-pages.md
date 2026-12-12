@@ -1083,7 +1083,8 @@ a page stays its project's, and a project can show it to the whole company.
   screen frames. A member reads the canvas on its own origin: no password, no
   cookie on the pages domain, and none of the page's chat, reviews or settings.
   A page that is not served (off, expired, taken down, never published, or in a
-  project with pages off) is listed with the reason and no link.
+  project with pages off) is listed greyed out, with no link and the reason on
+  hover.
 - **Ending.** Turning sharing off, or archiving the project, drops the page from
   the list and from `open` at once; an address already handed out lives its
   4 hours, as a member's does. Moving the project to another company turns

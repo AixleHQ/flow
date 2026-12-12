@@ -1,5 +1,5 @@
 import { Head, usePage } from '@inertiajs/react';
-import { Anchor, Box, Group, Stack, Table, Text } from '@mantine/core';
+import { Anchor, Box, Group, Stack, Table, Text, Tooltip } from '@mantine/core';
 import { IconBrowser, IconExternalLink } from '@tabler/icons-react';
 
 import type { CompanySharedPage } from '@/types/generated';
@@ -11,7 +11,6 @@ import type { SharedProps } from 'shared/ui';
 import { EmptyState } from 'shared/ui/EmptyState';
 import { PageHeader } from 'shared/ui/PageHeader';
 import { ResourceTableShell, ResourceTh } from 'shared/ui/ResourceTable';
-import { StatusBadge } from 'shared/ui/StatusBadge';
 
 interface Props extends SharedProps {
   pages: CompanySharedPage[];
@@ -20,12 +19,18 @@ interface Props extends SharedProps {
 function PageTitle({ page }: { page: CompanySharedPage }) {
   if (page.unavailableReason) {
     return (
-      <Group gap="xs" wrap="nowrap">
-        <Text size="sm" fw={600} c="dimmed">
+      <Tooltip label={page.unavailableReason} events={{ hover: true, focus: true, touch: true }} withArrow>
+        <Text
+          size="sm"
+          fw={600}
+          c="dimmed"
+          tabIndex={0}
+          aria-disabled
+          style={{ cursor: 'not-allowed', alignSelf: 'flex-start' }}
+        >
           {page.title}
         </Text>
-        <StatusBadge tone="neutral">{page.unavailableReason}</StatusBadge>
-      </Group>
+      </Tooltip>
     );
   }
 
@@ -84,7 +89,7 @@ const CompanyPagesIndex = () => {
               </Table.Thead>
               <Table.Tbody>
                 {pages.map((page) => (
-                  <Table.Tr key={page.id}>
+                  <Table.Tr key={page.id} style={page.unavailableReason ? { opacity: 0.6 } : undefined}>
                     <Table.Td>
                       <Stack gap={2}>
                         <PageTitle page={page} />

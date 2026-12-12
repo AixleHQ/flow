@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { describe, expect, it } from 'vitest';
 
 import { buildCompanySharedPage } from 'test/factories/page';
-import { renderAuthedPage, screen } from 'test/renderPage';
+import { renderAuthedPage, screen, userEvent } from 'test/renderPage';
 
 import CompanyPagesIndex from './Index';
 
@@ -17,14 +17,17 @@ describe('Company/Pages/Index', () => {
     expect(screen.getByText('What the Factory shipped this week')).toBeInTheDocument();
   });
 
-  it('shows why a page cannot be opened instead of a link', () => {
+  it('greys out a page that cannot be opened and says why on hover', async () => {
     renderAuthedPage(<CompanyPagesIndex />, {
       props: { pages: [buildCompanySharedPage({ title: 'Last month', unavailableReason: 'Expired' })] },
     });
 
     expect(screen.queryByRole('link', { name: 'Last month' })).not.toBeInTheDocument();
-    expect(screen.getByText('Last month')).toBeInTheDocument();
-    expect(screen.getByText('Expired')).toBeInTheDocument();
+    const title = screen.getByText('Last month');
+    expect(title).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.hover(title);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Expired');
   });
 
   it('says how a page gets here when none is shared', () => {
