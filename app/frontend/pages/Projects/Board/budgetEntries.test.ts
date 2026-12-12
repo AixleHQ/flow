@@ -12,6 +12,8 @@ import {
   budgetScopes,
   entryLabel,
   formatBudgetDuration,
+  limitedMeasures,
+  limitedScopes,
   nearestEntry,
   type BudgetEntry,
 } from './budgetEntries';
@@ -95,6 +97,60 @@ describe('budgetScopes', () => {
       budgetScopes([taskRow({ workflowId: 7 })], [defaultRow({ workflowId: 7 }), defaultRow({ id: 2, workflowId: 9 })]),
     ).toEqual([null, 7, 9]);
     expect(budgetScopes(undefined, undefined)).toEqual([null]);
+  });
+});
+
+describe('limitedMeasures', () => {
+  it('counts a measure with its own value', () => {
+    expect(limitedMeasures(taskRow({ costBudget: 500 }), undefined)).toEqual(['cost']);
+  });
+
+  it('counts a measure with only a default value', () => {
+    expect(limitedMeasures(undefined, defaultRow({ runsBudget: 5 }))).toEqual(['runs']);
+    expect(limitedMeasures(taskRow(), defaultRow({ timeBudget: 60, tokensBudget: 100 }))).toEqual(['time', 'tokens']);
+  });
+
+  it('counts a no-limit of the task over a default', () => {
+    expect(limitedMeasures(taskRow({ timeUnlimited: true }), defaultRow({ timeBudget: 60 }))).toEqual(['time']);
+  });
+
+  it('does not count "no limit" with no default and no value, nor spend alone', () => {
+    expect(limitedMeasures(taskRow({ timeUnlimited: true, costSpend: 40 }), undefined)).toEqual([]);
+    expect(limitedMeasures(undefined, undefined)).toEqual([]);
+  });
+});
+
+describe('limitedScopes', () => {
+  it('always lists the whole task', () => {
+    expect(limitedScopes(undefined, undefined)).toEqual([null]);
+    expect(limitedScopes([taskRow({ timeSpend: 50 })], [])).toEqual([null]);
+  });
+
+  it('lists a workflow with its own value or a default value', () => {
+    expect(
+      limitedScopes(
+        [taskRow({ id: 2, workflowId: 7, timeBudget: 60 })],
+        [defaultRow({ workflowId: 9, runsBudget: 3 })],
+      ),
+    ).toEqual([null, 7, 9]);
+  });
+
+  it('lists a workflow where a no-limit of the task overrides a default', () => {
+    expect(
+      limitedScopes(
+        [taskRow({ id: 2, workflowId: 7, timeUnlimited: true })],
+        [defaultRow({ workflowId: 7, timeBudget: 60 })],
+      ),
+    ).toEqual([null, 7]);
+  });
+
+  it('leaves out a spend-only workflow, a workflow with only "no limit", and a column-bound workflow with no limit', () => {
+    expect(
+      limitedScopes(
+        [taskRow({ id: 2, workflowId: 7, timeSpend: 300 }), taskRow({ id: 3, workflowId: 8, costUnlimited: true })],
+        [defaultRow({ workflowId: 9 })],
+      ),
+    ).toEqual([null]);
   });
 });
 

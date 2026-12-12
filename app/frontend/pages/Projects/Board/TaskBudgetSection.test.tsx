@@ -88,7 +88,15 @@ describe('TaskBudgetSection', () => {
     render();
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit limits' }));
-    await userEvent.click(screen.getByRole('button', { name: 'No limit for this task: Time (minutes)' }));
+    const field = screen.getByLabelText('Time (minutes)');
+    const button = screen.getByRole('button', { name: 'No limit for this task: Time (minutes)' });
+    expect(field).toBeEnabled();
+    expect(button).toHaveTextContent('No limit for this task');
+
+    await userEvent.click(button);
+    expect(field).toBeDisabled();
+    expect(button).toHaveTextContent('Use the limit again');
+
     await userEvent.click(screen.getByRole('button', { name: 'Save limits' }));
 
     await waitFor(() =>

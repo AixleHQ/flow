@@ -29,6 +29,9 @@ governance, community health — carry none.
 - **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
 - Sessions & Runs: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2. Self-hosted installations: pull the new agent images.
 
+### Changed
+- **Tasks**: a task's Edit limits panel shows only the limits in effect; other workflows and measures are added on demand, and "No limit for this task" is a button under the field.
+
 ## [1.30.0] - 2026-12-12
 
 ### Added
