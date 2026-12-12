@@ -95,9 +95,16 @@ code and diff viewers. Recordings carry no console output and no network request
 `recordHeaders`/`recordBody: false`). Autocapture keeps no text and no attributes; a button is
 named with `phName()` (`data-ph-capture-attribute-ph_name`). The recorder is bundled
 (`posthog-js/dist/module.full.no-external`), so no PostHog script host is contacted.
-`advanced_disable_flags` turns off `/flags` and the remote config read from
-PostHog's asset host: what the client records is decided in `shared/lib/analytics.ts`
-alone, and a change to the PostHog project's settings cannot widen it.
+The client reads the project's remote config (`/array/<key>/config` on PostHog's
+asset host) and nothing else from PostHog: `/flags`, surveys, product tours and
+conversations are off. That read has to happen: posthog-js records only once the
+remote config says replay is on for the project (**Record user sessions** in the
+project's replay settings), whatever `startSessionRecording` asks. With it turned off
+(`advanced_disable_flags`, as first shipped) no session was ever recorded. What the
+remote config could widen is pinned in `shared/lib/analytics.ts`, where an explicit
+client value wins: console logs, network headers, bodies and timing, and canvas
+(`captureCanvas.recordCanvas: false`). The project's sampling, minimum duration and
+triggers do apply, on top of `record`.
 
 A recording of the project pages, as PostHog plays it back: navigation labels only,
 every name and text masked.

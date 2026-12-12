@@ -20,6 +20,9 @@ governance, community health — carry none.
 ### Changed
 - **Tasks**: a task's Edit limits panel shows only the limits in effect; other workflows and measures are added on demand, and "No limit for this task" is a button under the field.
 
+### Fixed
+- **Companies & projects**: session recordings of the hosted product reach PostHog. Since 1.30.0 none was recorded: the browser never read the PostHog project's replay setting, and without it PostHog does not record.
+
 ## [1.30.0] - 2026-12-12
 
 ### Added

@@ -145,9 +145,15 @@ const load = (shared: SharedAnalyticsConfig): Promise<PostHog> => {
       // The Privacy Policy promises recordings carry no network requests.
       capture_performance: false,
       disable_external_dependency_loading: true,
-      // Also stops the remote config fetch from PostHog's asset host, so a
-      // project setting can never loosen what this file decides.
-      advanced_disable_flags: true,
+      // The remote config (PostHog's /array/<key>/config) must load: posthog-js
+      // records only once it says replay is on for the project, whatever
+      // startSessionRecording asks. What it could loosen is pinned here instead:
+      // an explicit client value wins over it for console logs, network
+      // headers, bodies and timing, and canvas.
+      advanced_disable_feature_flags: true,
+      disable_surveys: true,
+      disable_product_tours: true,
+      disable_conversations: true,
       mask_all_text: true,
       mask_all_element_attributes: true,
       // Otherwise the project setting decides, and console output carries API
@@ -161,6 +167,7 @@ const load = (shared: SharedAnalyticsConfig): Promise<PostHog> => {
         blockSelector: 'iframe, img, video, [data-ph-block]',
         recordHeaders: false,
         recordBody: false,
+        captureCanvas: { recordCanvas: false },
       },
     });
     client = posthog;
