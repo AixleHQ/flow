@@ -1,9 +1,9 @@
-import { ActionIcon, Anchor, Badge, Button, Group, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Anchor, Button, Group, Stack, Table, Text, Title, Tooltip } from '@mantine/core';
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 
 import { formatDateTime } from 'shared/lib/formatDate';
-import { companyProjectWorkflowRunPath } from 'shared/routes';
+import { companyProjectWorkflowRunPath, docsPagePath } from 'shared/routes';
 
 import { CopyValue } from './CopyValue';
 import {
@@ -46,8 +46,8 @@ const minutes = (seconds: number) => `${Math.round(seconds / 60)} min`;
 
 const scopeList = (scopes: string[]) => scopes.map(shortScope).join(', ');
 
-// docs/design/google-integration.md §3.3
-const ROLE_KINDS: { task: string; kind: 'Service account' | 'Bot user'; why: string }[] = [
+// docs/design/google-integration.md §3.3; a person's own account: docs/design/google-personal-connections.md
+const ROLE_KINDS: { task: string; kind: 'Service account' | 'Their own account'; why: string }[] = [
   {
     task: 'BigQuery, Cloud Storage, Logging, any Google Cloud API',
     kind: 'Service account',
@@ -63,21 +63,35 @@ const ROLE_KINDS: { task: string; kind: 'Service account' | 'Bot user'; why: str
     kind: 'Service account',
     why: 'As above',
   },
-  { task: 'Read, label and send mail', kind: 'Bot user', why: 'A service account has no mailbox' },
+  {
+    task: 'A person’s mail, calendar and meetings',
+    kind: 'Their own account',
+    why: 'A service account has no mailbox and cannot see a person’s calendar or meetings',
+  },
   {
     task: 'Meeting invitations, Meet links, events in people’s calendars',
-    kind: 'Bot user',
-    why: 'Google refuses attendees and Meet links from a service account, and may keep people’s calendars read-only to it',
+    kind: 'Their own account',
+    why: 'Google refuses attendees and Meet links from a service account',
   },
 ];
+
+const workspaceLink = (
+  <Anchor href={docsPagePath(['google-workspace'])} size="xs">
+    Google Workspace
+  </Anchor>
+);
 
 function RoleKindsSection() {
   return (
     <Section title="Which kind of role">
       <Text size="sm" c="dimmed">
-        Use a service account unless the task needs a user. Flow stores nothing for it, so a breach of Flow yields no
-        credential, and everything it can do shows in Google as IAM grants and shares. A task that needs a user gets a
-        bot user from the Google Workspace integration, a separate one that comes next.
+        Use a service account unless the task needs a person&apos;s own mailbox or calendar. Flow stores nothing for it,
+        so a breach of Flow yields no credential, and everything it can do shows in Google as IAM grants and shares. A
+        person&apos;s mail, calendar and meetings come through the{' '}
+        <Anchor href={docsPagePath(['google-workspace'])} size="sm">
+          Google Workspace
+        </Anchor>{' '}
+        integration: each person connects their own account, and agents use it in that person&apos;s own tasks.
       </Text>
       <Table.ScrollContainer minWidth={560}>
         <Table verticalSpacing={6} aria-label="Which kind of role">
@@ -95,19 +109,8 @@ function RoleKindsSection() {
                   <Text size="sm">{row.task}</Text>
                 </Table.Td>
                 <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                  <Group gap={6} wrap="nowrap">
-                    <Text size="sm">{row.kind}</Text>
-                    {row.kind === 'Bot user' && (
-                      <Badge size="xs" variant="light" color="gray">
-                        Coming next
-                      </Badge>
-                    )}
-                  </Group>
-                  {row.kind === 'Bot user' && (
-                    <Text size="xs" c="dimmed">
-                      Google Workspace integration
-                    </Text>
-                  )}
+                  <Text size="sm">{row.kind}</Text>
+                  {row.kind === 'Their own account' && workspaceLink}
                 </Table.Td>
                 <Table.Td>
                   <Text size="sm" c="dimmed">

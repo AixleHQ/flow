@@ -46,6 +46,7 @@ import {
   IconSearch,
   IconSettings,
   IconTrash,
+  IconUser,
   IconUsersGroup,
   IconWebhook,
 } from '@tabler/icons-react';
@@ -59,6 +60,7 @@ import { allowUnload } from 'shared/lib/unsaved-changes/guards';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { isValidHttpUrl } from 'shared/lib/urlValidation';
 import { ChatChannelsModal } from 'shared/resources/chat-channels/ChatChannelsModal';
+import { companySettingsGoogleWorkspacePath, profileConnectionsPath } from 'shared/routes';
 import { EmptyState } from 'shared/ui/EmptyState';
 import { IntegrationLogo } from 'shared/ui/IntegrationLogo';
 import { PageHeader } from 'shared/ui/PageHeader';
@@ -162,6 +164,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   youtrack: 'YouTrack',
   insights: 'Aixle Insights',
   cloud_access: CLOUD_ACCESS_NAME,
+  google_workspace: 'Google Workspace',
 };
 
 const CHAT_PROVIDERS = ['slack', 'teams'];
@@ -1023,6 +1026,11 @@ export const IntegrationsContent = ({
                           <Text fz={14} fw={500} c="var(--app-text-primary)" truncate>
                             {integration.name}
                           </Text>
+                          {integration.provider === 'google_workspace' && (
+                            <Text fz={11} c="dimmed" truncate>
+                              Each person connects their own account
+                            </Text>
+                          )}
                           {integration.provider === 'slack' && integration.slackRequestUrl && (
                             <Group gap={4} wrap="nowrap">
                               <Text fz={11} c="dimmed" ff="monospace" truncate maw={180}>
@@ -1690,19 +1698,49 @@ export const IntegrationsContent = ({
                             </ActionIcon>
                           </Tooltip>
                         )}
-                        {integration.provider !== 'insights' && canExecute && (!readOnly || canManageCompany) && (
-                          <Tooltip label="Remove">
-                            <ActionIcon
-                              aria-label="Remove"
-                              variant="subtle"
-                              size="sm"
-                              color="red"
-                              onClick={() => handleDelete(integration)}
-                            >
-                              <IconTrash size={16} />
-                            </ActionIcon>
-                          </Tooltip>
+                        {integration.provider === 'google_workspace' && (
+                          <>
+                            {canManageCompany && (
+                              <Button
+                                component="a"
+                                href={companySettingsGoogleWorkspacePath()}
+                                aria-label="Manage Google Workspace"
+                                size="compact-xs"
+                                variant="light"
+                                leftSection={<IconSettings size={12} />}
+                              >
+                                Manage
+                              </Button>
+                            )}
+                            <Tooltip label="Your own Google connection">
+                              <ActionIcon
+                                component="a"
+                                href={profileConnectionsPath()}
+                                aria-label="My connection"
+                                variant="subtle"
+                                size="sm"
+                              >
+                                <IconUser size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </>
                         )}
+                        {integration.provider !== 'insights' &&
+                          integration.provider !== 'google_workspace' &&
+                          canExecute &&
+                          (!readOnly || canManageCompany) && (
+                            <Tooltip label="Remove">
+                              <ActionIcon
+                                aria-label="Remove"
+                                variant="subtle"
+                                size="sm"
+                                color="red"
+                                onClick={() => handleDelete(integration)}
+                              >
+                                <IconTrash size={16} />
+                              </ActionIcon>
+                            </Tooltip>
+                          )}
                       </Group>
                     </Table.Td>
                   </Table.Tr>

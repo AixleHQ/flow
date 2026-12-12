@@ -195,6 +195,15 @@ class Web::Company::Projects::IntegrationsControllerTest < ActionDispatch::Integ
     assert Integration.exists?(slack.id)
   end
 
+  test "a project page does not remove Google Workspace, whose removal revokes people's access at Google" do
+    google = create(:integration, :google_workspace, company: @company)
+
+    delete company_project_integration_path(@project, google)
+
+    assert_equal "Remove Google Workspace in Company settings → Google Workspace", flash[:alert]
+    assert Integration.exists?(google.id)
+  end
+
   # The scope rides in the signed state, so the callback binds what was asked for.
   def slack_state_from(location)
     Slack::Oauth.verify_state(Rack::Utils.parse_query(URI(location).query)["state"])

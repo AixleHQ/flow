@@ -21,14 +21,17 @@ const openPanel = (connection: GoogleConnection = buildGoogleConnection(), canMa
 describe('GooglePanel', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('says which kind of role suits which task, with bot users still to come from Google Workspace', () => {
+  it("says which kind of role suits which task, and sends a person's mail and meetings to Google Workspace", () => {
     const panel = openPanel();
 
     const kinds = within(panel).getByRole('table', { name: 'Which kind of role' });
-    const mail = within(kinds).getByRole('row', { name: /Read, label and send mail/ });
-    expect(within(mail).getByText('Bot user')).toBeInTheDocument();
-    expect(within(mail).getByText('Coming next')).toBeInTheDocument();
-    expect(within(mail).getByText('Google Workspace integration')).toBeInTheDocument();
+    const mail = within(kinds).getByRole('row', { name: /A person’s mail, calendar and meetings/ });
+    expect(within(mail).getByText('Their own account')).toBeInTheDocument();
+    expect(within(mail).getByRole('link', { name: 'Google Workspace' })).toHaveAttribute(
+      'href',
+      '/docs/google-workspace',
+    );
+    expect(within(panel).queryByText(/Bot user|Coming next/)).not.toBeInTheDocument();
     const cloud = within(kinds).getByRole('row', { name: /BigQuery/ });
     expect(within(cloud).getByText('Service account')).toBeInTheDocument();
   });
