@@ -90,6 +90,24 @@ class Admin::CompanySessionLimitsTest < ActionDispatch::IntegrationTest
     assert_equal 9, limit_row&.max_sessions
   end
 
+  test "changing a paying company's limit is posted to the feedback channel as the operator's" do
+    with_mode(Deployment::SAAS)
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    @company.update!(stripe_customer_id: "cus_acme")
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
+
+    perform_enqueued_jobs do
+      patch admin_company_path(@company), params: {
+        company: { name: @company.name, email_domain: @company.email_domain, session_concurrency_limit: "6" }
+      }
+    end
+
+    text = slack.posted_messages.sole[:text]
+    assert_includes text, "*Workers:* 4 → 6\n"
+    assert_includes text, "*Changed by:* #{@admin.name} (#{@admin.email})\n"
+  end
+
   test "changing a limit moves the policy revision so pools recompute their cap" do
     SessionConcurrencyLimit.set!(scope: @company, max_sessions: 4)
     before = SessionAdmissionPolicy.current.revision

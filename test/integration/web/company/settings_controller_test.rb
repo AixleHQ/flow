@@ -189,6 +189,40 @@ class Web::Company::SettingsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 12, limit_for(@company)&.max_sessions
   end
 
+  test "a paying company's new number of workers is posted to the feedback channel with who set it" do
+    saas!
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    @company.update!(stripe_customer_id: "cus_acme")
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 3)
+
+    perform_enqueued_jobs do
+      patch company_settings_path, params: { company: { display_name: "Acme" }, capacity: "8" }
+    end
+
+    text = slack.posted_messages.sole[:text]
+    assert_includes text, "*Workers:* 3 → 8\n"
+    assert_includes text, "*Changed by:* #{@user.name} (#{@user.email})\n"
+    assert_includes text, "*All paying workers:* 8 across 1 company"
+  end
+
+  test "a number rolled back with the rest of a refused save is not posted" do
+    saas!
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    @company.update!(stripe_customer_id: "cus_acme")
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 3)
+
+    file = Rack::Test::UploadedFile.new(Rails.root.join("test/fixtures/files/not-an-image.txt"), "image/png")
+
+    perform_enqueued_jobs do
+      patch company_settings_path, params: { company: { logo: file }, capacity: "8" }
+    end
+
+    assert_equal 3, limit_for(@company).max_sessions
+    assert_empty slack.posted_messages
+  end
+
   # Clearing is the one move that lowers the bill without lowering the capacity,
   # so it is ours to grant from the admin and not theirs to take.
   test "a saas admin may not clear the limit" do

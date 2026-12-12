@@ -15,11 +15,13 @@ class Web::Company::BillingCheckoutsController < Web::Company::ApplicationContro
 
     session = client.create_checkout_session(
       company: current_company,
+      user: current_user,
       customer_id: customer_id!,
       success_url: return_url("done"),
       cancel_url: return_url("cancelled")
     )
 
+    Analytics.track("checkout_started", company: current_company)
     # 409 + X-Inertia-Location: an Inertia visit is an XHR and cannot follow a
     # cross-origin redirect, so the client is told to leave the application.
     inertia_location(session.url)

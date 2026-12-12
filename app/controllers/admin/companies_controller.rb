@@ -6,11 +6,15 @@ module Admin
     # the form again over a trial started below.
     def update
       company = requested_resource
+      workers_before = SessionConcurrencyLimit.for_company(company.id)
       company.assign_attributes(resource_params)
       new_trial = restarted_without_a_customer?(company)
       start_new_trial(company) if new_trial
 
       if company.save
+        Feedback::WorkersChangeAnnouncement.later(company, from: workers_before,
+                                                           to: SessionConcurrencyLimit.for_company(company.id), by: true_user)
+        audit_analytics_enabled(company)
         notice = update_notice(company, new_trial)
         redirect_with_invitations(company, notice, fallback: after_resource_updated_path(company),
                                                    alert: overcommitment_alert(company))
@@ -107,6 +111,16 @@ module Admin
       company.billing_state = "trialing"
       company.trial_started_at = Time.current
       company.trial_hours = Billing::Trial.new_trial_hours
+    end
+
+    def audit_analytics_enabled(company)
+      return unless company.saved_change_to_analytics_enabled?
+
+      was, now = company.saved_change_to_analytics_enabled
+      Audit.create!(auditable: company, action: "analytics_enabled_change", user: true_user,
+                    audited_changes: { "analytics_enabled" => [ was, now ] },
+                    comment: "#{true_user.email} turned product analytics #{now ? 'on' : 'off'}",
+                    remote_address: request.remote_ip, request_uuid: request.uuid)
     end
 
     def update_notice(company, new_trial)

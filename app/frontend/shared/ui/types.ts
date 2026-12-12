@@ -34,6 +34,8 @@ export interface SharedSettings {
   appVersion: string | null;
   sentryFrontendDsn: string | null;
   sentryTracesSampleRate?: number;
+  /** False for a company whose session recordings were turned off; optional, as an older pod does not send it. */
+  sentryReplay?: boolean;
   /** Optional: a page served by an older pod does not send it. */
   selfServeSignup?: boolean;
   /** Whether /legal publishes anything here: where we host only. Optional: a page served by an older pod does not send it. */
@@ -93,6 +95,26 @@ export interface SharedMarketplace {
   listingUrl?: string;
 }
 
+/**
+ * Whether product analytics runs for this page. The server decides
+ * (Analytics.enabled_for?): `enabled: false` loads nothing at all.
+ */
+export type SharedAnalytics = { enabled: false } | SharedAnalyticsConfig;
+
+export interface SharedAnalyticsConfig {
+  enabled: true;
+  key: string;
+  host: string;
+  /** False on pages whose URL is a credential: nothing is sent there. */
+  capture: boolean;
+  /** Whether this session may be recorded: the current Terms of Use accepted. */
+  record: boolean;
+  distinctId: string | null;
+  signupDate: string | null;
+  /** Company-level properties every event carries (company_id, billing_status, …). */
+  context: Record<string, string | number | boolean>;
+}
+
 export interface SharedProps {
   currentUser: CurrentUser | null;
   // Most flash entries are strings (notice/alert). `needs_setup` is a list of
@@ -112,6 +134,7 @@ export interface SharedProps {
   inbox?: SharedInbox;
   /** A project page's Pages and Reviews entries: shown while pages are on, with the open reviews. */
   projectPages?: { available: boolean; openReviews: number };
+  analytics?: SharedAnalytics | null;
   [key: string]: unknown;
 }
 

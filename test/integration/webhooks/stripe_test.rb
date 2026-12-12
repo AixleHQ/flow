@@ -8,6 +8,7 @@ require "test_helper"
 # not be faked.
 class Webhooks::StripeTest < ActionDispatch::IntegrationTest
   include ActionMailer::TestHelper
+  include ActiveJob::TestHelper
 
   SECRET = "whsec_test_secret"
 
@@ -71,12 +72,65 @@ class Webhooks::StripeTest < ActionDispatch::IntegrationTest
 
   # ── What the events do ────────────────────────────────────────────────────
 
+  test "a completed checkout is reported to whoever signed the company up" do
+    enable_analytics!
+    owner = create(:user, company: @company, membership_role: "admin")
+    @company.update!(created_by: owner)
+
+    deliver("checkout.session.completed", checkout_object)
+
+    event = analytics_events.find { |queued| queued["event"] == "subscription_activated" }
+    assert_equal owner.id.to_s, event["distinct_id"]
+    assert_equal "integration", event["properties"]["via"]
+    assert_not event["properties"].key?("actor_user_id")
+  end
+
+  test "a completed checkout names the person who opened it as the actor" do
+    enable_analytics!
+    owner = create(:user, company: @company, membership_role: "admin")
+    payer = create(:user, company: @company, membership_role: "admin")
+    @company.update!(created_by: owner)
+
+    deliver("checkout.session.completed",
+            checkout_object(metadata: { company_id: @company.id.to_s, user_id: payer.id.to_s }))
+
+    event = analytics_events.find { |queued| queued["event"] == "subscription_activated" }
+    assert_equal owner.id.to_s, event["distinct_id"]
+    assert_equal payer.id, event["properties"]["actor_user_id"]
+  end
+
+  test "a completed checkout reports nothing for a company with analytics off" do
+    enable_analytics!
+    @company.update!(created_by: create(:user, company: @company, membership_role: "admin"), analytics_enabled: false)
+
+    deliver("checkout.session.completed", checkout_object)
+
+    assert_empty analytics_events
+  end
+
   test "a completed checkout is what makes a company paying" do
     deliver("checkout.session.completed", checkout_object)
 
     assert_response :ok
     assert @company.reload.billing_active?
     assert_equal "sub_1", @company.stripe_subscription_id
+  end
+
+  test "a completed checkout tells the feedback channel who opened it and the email typed on Stripe's page" do
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    payer = create(:user, name: "Jane Doe", email: "jane@acme.example")
+
+    perform_enqueued_jobs do
+      deliver("checkout.session.completed",
+              checkout_object(metadata: { company_id: @company.id.to_s, user_id: payer.id.to_s },
+                              customer_details: { email: "finance@acme.example" }))
+    end
+
+    text = slack.posted_messages.sole[:text]
+    assert_includes text, "*💳 New paying customer: #{@company.name}*"
+    assert_includes text, "*Paid by:* Jane Doe (jane@acme.example)"
+    assert_includes text, "*Billing email:* finance@acme.example"
   end
 
   # The narrow race the guards in front of Checkout leave open: a card entered

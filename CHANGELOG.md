@@ -18,9 +18,12 @@ governance, community health — carry none.
 - **Profile**: the personal MCP server manages runners. `list_runner_types`, `list_runners`, `get_runner` and `list_runner_environments` read them, and `create_runner`, `update_runner`, `disable_runner`, `enable_runner`, `check_runner`, `add_runner_machine`, `revoke_runner`, `delete_runner` and `revoke_runner_environment` change them, for company and project runners, with the rules of the runner pages and behind the `external_runners` flag. A machine's registration token is never returned over MCP; `add_runner_machine` gives the runner's page.
 - Runners: the runner relay can hold a runner's ops long-poll and serve it, with the callback proxy, as a second Deployment of the same image (`RUNNER_RELAY_ROLE=stateless`; `RUNNER_RELAY_REDIS_CHANNEL_PREFIX` is required in both roles). The web app marks an idle `wait=0` answer with `X-Aixle-Runner-Wake`, and `RUNNERS_TRUSTED_PROXIES` names extra in-cluster proxy ranges whose `X-Forwarded-For` the runner gateway's per-address throttle trusts. Nothing changes until the ingress routes `/runner/v1/ops` to the relay.
 - Runners: the runner of a host-mode machine starts a session with `host.start`: it places the runtime's CLI on the machine, starts a support container with the terminal, the IDE, the file watcher and the MITM proxy on `127.0.0.1`, installs the proxy's CA in the agent's own trust stores and starts the agent's pane on the machine. Nothing sends `host.start` yet: the setting that turns host mode on comes in a later change.
+- **Feedback**: the feedback Slack channel (`FEEDBACK_SLACK_CHANNEL_ID`) hears when a company starts paying — by card through Stripe Checkout or through AWS Marketplace — with who paid and the billing email, and when a paying company changes its number of workers, from what to what, who changed it and the total workers across all paying companies. Nothing is posted with the Slack variables unset.
+- **Profile**: the personal MCP server sets up a custom tool completely. `get_custom_tool` reads one in full (files, required config items, and whether sessions are served it), `create_tool_file_upload` takes a binary up to 50 MB through an upload URL, and `create_custom_tool` and `update_custom_tool` take `files` and `required_config_items`.
 
 ### Changed
 - Runners: the platform now recommends `aixle-runner` 0.7.0 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.0](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.0) by their SHA-256. It adds host mode on Coder workspaces: the machine ([#329](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/329)), the runner's host backend ([#330](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/330)) and the support container with the MITM proxy ([#333](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/333)). A restart of the runner service no longer kills the session container ([#319](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/319)), the callback proxy moves into the relay ([#325](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/325)) and the relay serves the ops long-poll ([#332](https://flow.aixle.com/company/dualbootpartners/projects/1/tasks/332)). Machines update themselves unless they opted out; the Docker variant does not update itself.
+- **Wrappers**: a custom tool's files are pinned like its definition. A file changed straight in the database hides the tool from sessions until it is saved again, and a binary whose stored bytes no longer match the SHA-256 taken at upload does not run. A migration stamps the files of existing tools.
 
 ### Fixed
 - **Wrappers**: a custom tool saved with an input schema whose keys were not in the order Postgres stores them no longer disappears from agents' sessions. A tool already hidden this way comes back once it is saved again.
@@ -33,6 +36,16 @@ governance, community health — carry none.
 - **Company members**: a workspace has owners. An owner is an admin who also manages billing, the number of workers, how people sign in (sign-in methods, the workspace's own identity provider, directory sync, domain verification and joining by domain) and who else is an owner. Whoever creates a workspace is its first owner. Only an owner makes another member an owner, or an owner an admin again, and admins cannot change, suspend or remove an owner. A workspace always keeps one active owner: the last one cannot leave, be removed or deleted, and directory sync cannot switch them off.
 - **Admin**: a company's members page in `/admin` has **Make owner** and **Make admin**, and a company made in `/admin` invites its **Owner email** as its owner.
 - **Tasks**: task budgets cap the time, cost, tokens and runs a task may spend, over all its runs or over one workflow's runs. Set a default in the project settings, a workflow's budget from its column in the board settings, and change or switch off a limit on the task's Runs tab. The card shows a bar for the limit nearest its cap, and a used-up limit stops the task's next run. Behind the `task_budgets` flag, which the platform turns on per company.
+- **Companies & projects**: the hosted product reports how it is used to PostHog —
+  pages visited, clicks, and masked session recordings, which start only once a
+  person has accepted the current Terms of Use. Self-hosted installations send
+  nothing.
+- **Admin**: a company's page has an **Analytics enabled** setting, on for every
+  company. Turned off, nothing about its people is sent to PostHog and Sentry
+  does not record their sessions. Each change is kept in the audit trail.
+- Operators: product analytics is configured with `POSTHOG_KEY`, `POSTHOG_HOST`,
+  `POSTHOG_INTERNAL_DOMAINS` and `POSTHOG_ENABLE_IN_DEV`; with no key, nothing
+  is sent.
 
 ### Changed
 - **Profile**: `list_assets` on the personal MCP server no longer returns `kind`, which was always empty.
