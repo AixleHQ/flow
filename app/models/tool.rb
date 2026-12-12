@@ -216,7 +216,7 @@ class Tool < ApplicationRecord
       "description" => description,
       "command" => command,
       "docker_image" => docker_image,
-      "input_schema" => input_schema.as_json,
+      "input_schema" => in_jsonb_key_order(input_schema.as_json),
       "required_config_items" => required_config_items.as_json
     }
     Digest::SHA256.hexdigest(JSON.dump(payload))
@@ -300,6 +300,18 @@ class Tool < ApplicationRecord
 
   def stamp_definition_digest
     self.definition_digest = compute_definition_digest
+  end
+
+  # input_schema is jsonb, and Postgres hands an object's keys back in its own
+  # order (shorter keys first, then bytewise), not the order they were saved in.
+  # Hashing that order makes the digest stamped before a save equal the one
+  # computed after a reload, and leaves every digest that verifies today valid.
+  def in_jsonb_key_order(value)
+    case value
+    when Hash then value.sort_by { |key, _| [ key.bytesize, key.b ] }.to_h { |key, v| [ key, in_jsonb_key_order(v) ] }
+    when Array then value.map { |v| in_jsonb_key_order(v) }
+    else value
+    end
   end
 
   # A changed image invalidates the pinned digest; it re-pins on the next
