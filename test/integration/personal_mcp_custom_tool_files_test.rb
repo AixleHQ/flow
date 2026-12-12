@@ -33,7 +33,8 @@ class PersonalMCPCustomToolFilesTest < ActionDispatch::IntegrationTest
     assert_empty read["missing_config_items"]
     assert read["digest_intact"]
     binary, script = read["files"]
-    assert_equal({ "path" => "/workspace/report", "binary" => true, "size" => ELF.bytesize }, binary.except("mime_type"))
+    assert_equal({ "path" => "/workspace/report", "binary" => true, "size" => ELF.bytesize,
+                   "sha256" => Digest::SHA256.hexdigest(ELF) }, binary.except("mime_type"))
     assert_equal "#!/bin/sh\nexec /workspace/report\n", script["content"]
 
     stored = Tool.find(created["id"]).tool_files.find_by!(path: "/workspace/report")

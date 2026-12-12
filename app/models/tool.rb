@@ -45,6 +45,7 @@ class Tool < ApplicationRecord
   validate :custom_definition_hygiene, if: :db_source?
   before_save :reset_image_digest, if: -> { db_source? && docker_image_changed? }
   before_save :stamp_definition_digest, if: :db_source?
+  after_save :stamp_files_digest!, if: :db_source?
 
   # Scopes
   scope :not_deleted, -> { where(deleted_at: nil) }
@@ -199,14 +200,15 @@ class Tool < ApplicationRecord
     update!(deleted_at: nil)
   end
 
-  # Rug-pull check: true when the stored digest matches the current
-  # definition. A write that bypassed validations (update_columns, raw SQL,
-  # a compromised console) leaves a mismatch and serving fails closed.
+  # Rug-pull check: true when the stored digests match the current
+  # definition and files. A write that bypassed validations (update_columns,
+  # raw SQL, a compromised console) leaves a mismatch and serving fails closed.
   # Platform rows are code-defined and reconciler-owned — always intact.
   def definition_digest_intact?
     return true if code_source?
 
-    definition_digest.present? && definition_digest == compute_definition_digest
+    definition_digest.present? && definition_digest == compute_definition_digest &&
+      files_digest.present? && files_digest == compute_files_digest
   end
 
   def compute_definition_digest
@@ -220,6 +222,18 @@ class Tool < ApplicationRecord
       "required_config_items" => required_config_items.as_json
     }
     Digest::SHA256.hexdigest(JSON.dump(payload))
+  end
+
+  # Over the stored rows, not the association: files are saved after the tool,
+  # and templates and the workflow duplicator write them without saving it. Kept
+  # apart from definition_digest so code that predates it keeps verifying.
+  def compute_files_digest
+    files = ToolFile.where(tool_id: id).sort_by(&:path)
+    Digest::SHA256.hexdigest(JSON.dump(files.map { |file| [ file.path, file.content, file.file_identity ] }))
+  end
+
+  def stamp_files_digest!
+    update_column(:files_digest, compute_files_digest)
   end
 
   # Ransack

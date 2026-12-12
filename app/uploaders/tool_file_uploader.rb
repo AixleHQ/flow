@@ -7,6 +7,13 @@ class ToolFileUploader < Shrine
   plugin :restore_cached_data
   plugin :cached_attachment_data
   plugin :validation_helpers
+  plugin :signature
+  plugin :add_metadata
+
+  # Tool#files_digest pins a binary by this, and CustomToolStrategy checks the
+  # bytes against it before the tool runs, so a stored object swapped later
+  # does not run.
+  add_metadata(:sha256) { |io| calculate_signature(io, :sha256) }
 
   # Tool files are arbitrary code/config the tool author uploads — no MIME
   # allowlist (marcel sniffs .js as text/javascript, .html as text/html, etc.,

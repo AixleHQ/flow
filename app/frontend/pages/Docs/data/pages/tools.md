@@ -113,7 +113,10 @@ Because a custom tool's name, description and schema are shown to the agent
 alongside built-in tools, Aixle validates them on save: the name can't
 collide with a built-in tool or use the reserved `mcp__` namespace, the
 input schema must be valid, and the image is pinned so a moving tag can't
-swap the code out from under you.
+swap the code out from under you. The definition and the tool's files are
+pinned the same way: a change written past Aixle (straight into the database)
+hides the tool from sessions until it is saved again, and a binary file whose
+stored bytes no longer match the SHA-256 taken at upload does not run.
 
 ## How tools become available
 

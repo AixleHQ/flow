@@ -8,9 +8,9 @@ module PersonalTools
     tool do
       display_name "Get Custom Tool"
       description "Return one custom tool in full: image, command, input schema, required config items, its " \
-                  "files (text inline, binaries by size) and current_version_number to pass to " \
+                  "files (text inline, binaries by size and SHA-256) and current_version_number to pass to " \
                   "update_custom_tool as base_version. `digest_intact: false` means the tool's definition " \
-                  "was changed past validation and sessions are not served it until it is saved again."
+                  "or files were changed past validation and sessions are not served it until it is saved again."
       audience :user
       tags :resources
       read_only
@@ -45,7 +45,8 @@ module PersonalTools
       return { path: file.path, binary: false, size: file.content.to_s.bytesize, content: file.content } \
         unless file.binary?
 
-      { path: file.path, binary: true, size: file.file.size, mime_type: file.file.mime_type }
+      { path: file.path, binary: true, size: file.file.size, mime_type: file.file.mime_type,
+        sha256: file.file.metadata["sha256"] }
     end
   end
 end
