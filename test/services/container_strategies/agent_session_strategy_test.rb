@@ -901,6 +901,24 @@ module ContainerStrategies
       strategy.send(:launch_agent_in_tmux, container_mock)
     end
 
+    # The tmux server of a host-mode session is in the support container: a respawn command
+    # runs there, where the launch script (written on the machine) is not, unless it goes
+    # through the pane's shell, which enters the machine's namespaces.
+    test "a host-mode session's launch script is run through the pane's host shell" do
+      runner = create(:runner, :manual, company: @company)
+      Runner.any_instance.stubs(:host_mode?).returns(true)
+      @session.update_columns(runner_id: runner.id)
+      @session.update!(mode: "non_interactive", initial_prompt: "Run tests")
+      runtime = stub_container_runtime
+
+      build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+
+      respawn = runtime.execs.map { |argv| argv.fetch(2) }.find { |script| script.include?("respawn-pane") }
+      assert_equal "/opt/aixle/host-bin/host-shell -ic 'exec bash /tmp/.aixle-launch'", Shellwords.split(respawn).last
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "a builder session's CLI starts on its opener, typed into the pane's shell" do
       runtime = stub_container_runtime
       @session.update!(mode: "interactive", metadata: { "aixle_builder" => true },

@@ -15,6 +15,11 @@ module Runners
         # ports: the sixth port, after the five surfaces (Relay::Tunnel::BLOCK reserves eight).
         MITM_OFFSET = Relay::Tunnel::SURFACES.size
 
+        # The pane's shell inside the support container (the runner's `host.PaneShell`). It enters
+        # the machine's namespaces and becomes the agent's user, so a command given to tmux
+        # runs on the machine, not in the support container, only when it goes through it.
+        PANE_SHELL = "/opt/aixle/host-bin/host-shell"
+
         module_function
 
         # Whether the runner's workspaces are installed with `--host-sessions`.
