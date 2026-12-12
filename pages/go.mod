@@ -2,7 +2,7 @@ module github.com/aixlehq/aixle-pages
 
 // The Go version is pinned: CI (`.github/workflows/ci.yml`, the pages job) installs exactly
 // this one from this file, the same as runner-relay's.
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/alicebob/miniredis/v2 v2.40.0
