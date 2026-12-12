@@ -104,7 +104,9 @@ describe('Company/Settings/GoogleWorkspacePage', () => {
 
     const row = screen.getByRole('row', { name: /Anna Agent/ });
     expect(within(row).getByText('anna@acme.com')).toBeInTheDocument();
-    expect(within(row).getByText('Mail: read, Calendar: read')).toBeInTheDocument();
+    expect(within(row).getByText('Mail: read')).toBeInTheDocument();
+    expect(within(row).getByText('Calendar: read')).toBeInTheDocument();
+    expect(within(row).queryByText('Needs reconnect')).not.toBeInTheDocument();
 
     await userEvent.click(within(row).getByRole('button', { name: 'Remove Anna Agent' }));
     const dialog = await screen.findByRole('dialog');
@@ -112,6 +114,15 @@ describe('Company/Settings/GoogleWorkspacePage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
 
     expect(router.delete).toHaveBeenCalledWith(companySettingsGoogleWorkspaceConnectionPath(31));
+  });
+
+  it('marks a connection that has to be made again', () => {
+    renderWith({
+      client: { clientId: '123-abc.apps.googleusercontent.com' },
+      connections: [{ ...CONNECTION, status: 'needs_reconnect' as const }],
+    });
+
+    expect(within(screen.getByRole('row', { name: /Anna Agent/ })).getByText('Needs reconnect')).toBeInTheDocument();
   });
 
   it('removes the client after confirmation', async () => {
