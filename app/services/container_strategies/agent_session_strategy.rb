@@ -375,7 +375,7 @@ module ContainerStrategies
       end
 
       if session.mode == "non_interactive"
-        launch_as_pane_process(container, cmd, adapter.container_uid)
+        launch_as_pane_process(container, cmd, adapter.container_uid, host: session.runner&.host_mode?)
       else
         send_tmux_command(container, "clear; #{cmd}")
       end
@@ -406,15 +406,19 @@ module ContainerStrategies
     # CLI starts from an interactive bash that execs into the launch script, so it gets
     # the environment a command typed into the pane would, ~/.bashrc included (Cursor CLI
     # is on the PATH only through it). The pane's pipe to /tmp/terminal_output.log
-    # survives the respawn.
-    def launch_as_pane_process(container, cmd, uid)
+    # survives the respawn. In host mode the tmux server is in the support container, and a
+    # respawn command runs there, not on the machine where the launch script was written:
+    # it goes through the pane's shell (host-shell), which enters the machine's namespaces
+    # and starts the same `bash -ic` as the agent's user.
+    def launch_as_pane_process(container, cmd, uid, host: false)
       unless runtime.write_file(container, LAUNCH_PATH, "#{cmd}\n", mode: 0o700, uid: uid, gid: uid)
         raise "Could not write the session's launch script into the container"
       end
 
+      shell = host ? Runners::Interface.host_pane_shell : "bash"
       script = "for i in $(seq 1 30); do tmux has-session -t agent 2>/dev/null && break; sleep 0.2; done; " \
                "tmux set-option -w -t agent remain-on-exit on \\; " \
-               "respawn-pane -k -t agent #{Shellwords.shellescape("bash -ic 'exec bash #{LAUNCH_PATH}'")}"
+               "respawn-pane -k -t agent #{Shellwords.shellescape("#{shell} -ic 'exec bash #{LAUNCH_PATH}'")}"
       runtime.exec(container, [ "sh", "-c", script ])
     end
 
