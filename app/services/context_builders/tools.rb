@@ -125,6 +125,7 @@ module ContextBuilders
         - NEVER expect container tool output directly in the MCP response — you only get an ID.
         - Presigned URLs expire in 1 hour. Call `read_tool_result` again for fresh URLs if needed.
         - `result_data_url` contains parsed JSON (if the tool output was valid JSON). Prefer it over `stdout_url`.
+        - `stdout_url` may also hold the tool's stderr lines, mixed in where they were written: on Kubernetes the two streams come back as one and `stderr` is empty.
         - `output_url` is a tar.gz archive of additional files collected from the tool container (if any).
       MD
     end
