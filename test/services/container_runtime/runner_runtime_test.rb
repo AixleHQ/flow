@@ -137,12 +137,13 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
   end
 
   test "a start request carries the op, the payload and the session's container name, in either mode" do
-    container = Runners::Interface.session_start_request(@session, spec)
+    held = create(:runner_session, :holding, environment: create(:runner_environment, runner: @runner, state: :idle))
+    container = Runners::Interface.session_start_request(held, spec(session: held))
     host_session = start_host_session
     host = Runners::Interface.session_start_request(host_session, spec(session: host_session))
 
     assert_equal "container.start", container.op
-    assert_equal "aixle-#{@environment.key}-#{@session.id}", container.container_name
+    assert_equal "aixle-#{RunnerEnvironment.held_by(held).key}-#{held.id}", container.container_name
     assert_equal "host.start", host.op
     assert_equal Runners::Interface.session_container_name(host_session), host.container_name
     assert_not host.payload.key?("mounts")
