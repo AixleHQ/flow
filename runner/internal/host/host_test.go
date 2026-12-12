@@ -248,6 +248,26 @@ func TestWriteFileMapsItsOwner(t *testing.T) {
 	}
 }
 
+func TestWriteFileGivesNewParentsUnderAHomeToTheFilesOwner(t *testing.T) {
+	f := newFixture(t)
+	home := f.path("home", "cursor")
+	if err := host.RecordHome(f.state, home); err != nil {
+		t.Fatal(err)
+	}
+	content := base64.StdEncoding.EncodeToString([]byte("x"))
+	wantOK(t, f.op("write_file", map[string]any{"path": filepath.Join(home, ".cursor", "cli-config.json"), "content": content, "uid": 1001, "gid": 1001}))
+	wantOK(t, f.op("write_file", map[string]any{"path": f.path("workspace", "d", "x"), "content": content, "uid": 1001, "gid": 1001}))
+	var dirs []string
+	for _, c := range f.chowns.calls {
+		if strings.HasSuffix(c, " 1001:1001") && !strings.Contains(c, ".aixle-") {
+			dirs = append(dirs, strings.Fields(c)[0])
+		}
+	}
+	if len(dirs) != 1 || dirs[0] != filepath.Join(home, ".cursor") {
+		t.Fatalf("directories given to the agent: %v (calls %v)", dirs, f.chowns.calls)
+	}
+}
+
 func TestWriteFileReplacesASymlinkAndLeavesItsTarget(t *testing.T) {
 	f := newFixture(t)
 	f.write(f.path("target"), "original")

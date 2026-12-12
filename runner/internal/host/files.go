@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/aixlehq/aixle-runner/internal/docker"
@@ -44,7 +45,7 @@ func (b *Backend) RunWriteFile(ctx context.Context, sessionID int64, p docker.Wr
 	}
 
 	dir := filepath.Dir(p.Path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := b.makeParents(dir, uid, gid); err != nil {
 		return protocol.ErrorResult(docker.ClassWriteFailed, fmt.Sprintf("creating the directory of %s failed: %v", p.Path, err))
 	}
 	tmp, err := os.CreateTemp(dir, "."+filepath.Base(p.Path)+".aixle-*")
@@ -75,6 +76,42 @@ func (b *Backend) RunWriteFile(ctx context.Context, sessionID int64, p docker.Wr
 		return protocol.ErrorResult(docker.ClassWriteFailed, fmt.Sprintf("writing %s failed: %v", p.Path, err))
 	}
 	return protocol.Result{Status: protocol.StatusOK}
+}
+
+// makeParents creates the missing directories of dir. Those under a recorded home
+// belong to the file's owner: the agent's CLI creates its own state next to a file
+// the platform wrote (Cursor's `~/.cursor/sandbox-policies` beside `cli-config.json`),
+// and a root-owned `.cursor` would refuse it. Elsewhere they stay root's.
+func (b *Backend) makeParents(dir string, uid, gid int) error {
+	var missing []string
+	for d := dir; ; d = filepath.Dir(d) {
+		if _, err := os.Lstat(d); err == nil || filepath.Dir(d) == d {
+			break
+		}
+		missing = append(missing, d)
+	}
+	homes, _ := ReadHomes(b.StateDir)
+	for i := len(missing) - 1; i >= 0; i-- {
+		d := missing[i]
+		if err := os.Mkdir(d, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
+		if uid != 0 && underAny(d, homes) {
+			if err := b.chown(d, uid, gid); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func underAny(path string, homes []string) bool {
+	for _, h := range homes {
+		if path != h && strings.HasPrefix(path, strings.TrimSuffix(h, "/")+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 func specialBits(mode int64) os.FileMode {

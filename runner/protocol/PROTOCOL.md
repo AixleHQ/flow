@@ -1078,7 +1078,7 @@ the result has no inline text for it, and `data.uploads.<stream>` names the uplo
 #### `write_file`
 
 Writes one file into the session container through the archive API (what `docker cp` does).
-Missing parent directories are created, owned by root with mode `0755`; an existing file is
+Missing parent directories are created, owned by root with mode `0755` (on a host-mode machine, those under an agent home belong to the file's `uid`/`gid`); an existing file is
 replaced.
 
 | Field | Type | Rule |

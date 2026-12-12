@@ -97,7 +97,7 @@ func TestRealHostWriteFileOwners(t *testing.T) {
 	if ownerOf(t, f.path("workspace", "a", "agent.txt")) != 1001 || ownerOf(t, f.path("workspace", "root.txt")) != 0 {
 		t.Fatal("wrong owners")
 	}
-	// Missing parents are root's, as the archive API makes them in a container.
+	// Missing parents outside a home are root's.
 	if ownerOf(t, f.path("workspace", "a")) != 0 {
 		t.Fatal("a parent directory is not root's")
 	}
