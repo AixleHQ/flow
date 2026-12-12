@@ -175,7 +175,7 @@ function ClientForm({
 }
 
 function ConnectionsTable({ connections, presets }: { connections: Connection[]; presets: Preset[] }) {
-  const labelOf = (key: string) => presets.find((preset) => preset.key === key)?.label ?? key;
+  const presetOf = (key: string) => presets.find((preset) => preset.key === key);
 
   const confirmRemove = (connection: Connection) =>
     modals.openConfirmModal({
@@ -200,34 +200,56 @@ function ConnectionsTable({ connections, presets }: { connections: Connection[];
             Nobody has connected yet.
           </Text>
         ) : (
-          <Table.ScrollContainer minWidth={720}>
-            <Table>
+          <Table.ScrollContainer minWidth={560}>
+            <Table verticalSpacing="sm">
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Name</Table.Th>
-                  <Table.Th>Account</Table.Th>
+                  <Table.Th>Person</Table.Th>
                   <Table.Th>Permissions</Table.Th>
-                  <Table.Th>Status</Table.Th>
-                  <Table.Th>Connected</Table.Th>
                   <Table.Th />
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {connections.map((connection) => (
                   <Table.Tr key={connection.id}>
-                    <Table.Td>{connection.name ?? '—'}</Table.Td>
-                    <Table.Td>{connection.account ?? '—'}</Table.Td>
-                    <Table.Td>{connection.permissions.map(labelOf).join(', ') || '—'}</Table.Td>
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                      <StatusBadge
-                        tone={connection.status === 'connected' ? 'success' : 'warning'}
-                        style={{ minWidth: 'max-content' }}
-                      >
-                        {connection.status === 'connected' ? 'Connected' : 'Needs reconnect'}
-                      </StatusBadge>
-                    </Table.Td>
-                    <Table.Td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(connection.connectedAt)}</Table.Td>
                     <Table.Td>
+                      <Group gap="xs" wrap="nowrap">
+                        <Text size="sm">{connection.name ?? '—'}</Text>
+                        {connection.status === 'needs_reconnect' && (
+                          <StatusBadge tone="warning" style={{ minWidth: 'max-content' }}>
+                            Needs reconnect
+                          </StatusBadge>
+                        )}
+                      </Group>
+                      {connection.account && (
+                        <Text size="xs" c="dimmed">
+                          {connection.account}
+                        </Text>
+                      )}
+                      <Text size="xs" c="dimmed">
+                        Connected {formatDateTime(connection.connectedAt)}
+                      </Text>
+                    </Table.Td>
+                    <Table.Td>
+                      {connection.permissions.length === 0 ? (
+                        '—'
+                      ) : (
+                        <Group gap={4}>
+                          {connection.permissions.map((key) => (
+                            <Badge
+                              key={key}
+                              size="sm"
+                              variant="light"
+                              color={presetOf(key)?.writes ? 'orange' : 'gray'}
+                              tt="none"
+                            >
+                              {presetOf(key)?.label ?? key}
+                            </Badge>
+                          ))}
+                        </Group>
+                      )}
+                    </Table.Td>
+                    <Table.Td style={{ whiteSpace: 'nowrap' }}>
                       <Button
                         size="compact-sm"
                         variant="subtle"
