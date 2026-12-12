@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Box, Button, Group, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Box, Button, Group, Select, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
 
 import type TaskBudget from 'types/generated/TaskBudget';
@@ -18,7 +18,7 @@ import {
   type BudgetMeasure,
 } from 'shared/lib/budget';
 import { apiV1ProjectTaskBudgetPath } from 'shared/routes';
-import type { BudgetUnlimited } from 'shared/ui/BudgetLimitFields';
+import { BudgetLimitFields, type BudgetUnlimited } from 'shared/ui/BudgetLimitFields';
 
 import { limitedMeasures, limitedScopes, scopeLabel } from './budgetEntries';
 import { jsonHeaders } from './types';
@@ -74,7 +74,6 @@ export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, wor
   const [added, setAdded] = useState<number[]>([]);
   const [addedMeasures, setAddedMeasures] = useState<Record<string, BudgetMeasure[]>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [blurred, setBlurred] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
 
   const ownRows = new Map((taskBudgets ?? []).map((row) => [row.workflowId, row]));
@@ -138,48 +137,21 @@ export function TaskBudgetEditor({ projectId, taskId, taskBudgets, defaults, wor
             <Text size="xs" fw={600} mb={4}>
               {workflowId == null ? 'Whole task' : scopeLabel(workflowId, workflowNames)}
             </Text>
-            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-              {shown.map((measure) => {
-                const off = current.unlimited[measure];
-                const error = budgetInputErrors(current.inputs)[measure];
-                return (
-                  <Stack key={measure} gap={2}>
-                    <TextInput
-                      size="xs"
-                      label={BUDGET_INPUT_LABELS[measure]}
-                      placeholder={placeholders[measure]}
-                      inputMode="decimal"
-                      value={current.inputs[measure]}
-                      disabled={off}
-                      onChange={(e) =>
-                        setDraft(workflowId, {
-                          ...current,
-                          inputs: { ...current.inputs, [measure]: e.currentTarget.value },
-                        })
-                      }
-                      onBlur={() => setBlurred((prev) => new Set(prev).add(`${keyOf(workflowId)}:${measure}`))}
-                      error={!off && (submitted || blurred.has(`${keyOf(workflowId)}:${measure}`)) ? error : undefined}
-                    />
-                    <Button
-                      size="compact-xs"
-                      variant="subtle"
-                      color="gray"
-                      style={{ alignSelf: 'flex-start' }}
-                      aria-pressed={off}
-                      aria-label={`No limit for this task: ${BUDGET_INPUT_LABELS[measure]}`}
-                      onClick={() =>
-                        setDraft(workflowId, {
-                          ...current,
-                          unlimited: { ...current.unlimited, [measure]: !off },
-                        })
-                      }
-                    >
-                      {off ? 'Use the limit again' : 'No limit for this task'}
-                    </Button>
-                  </Stack>
-                );
-              })}
-            </SimpleGrid>
+            <BudgetLimitFields
+              size="xs"
+              measures={shown}
+              values={current.inputs}
+              submitted={submitted}
+              placeholders={placeholders}
+              unlimited={current.unlimited}
+              unlimitedControl="button"
+              onChange={(measure, value) =>
+                setDraft(workflowId, { ...current, inputs: { ...current.inputs, [measure]: value } })
+              }
+              onUnlimitedChange={(measure, value) =>
+                setDraft(workflowId, { ...current, unlimited: { ...current.unlimited, [measure]: value } })
+              }
+            />
             {hidden.length > 0 && (
               <Select
                 size="xs"

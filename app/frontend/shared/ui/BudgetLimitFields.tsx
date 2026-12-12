@@ -1,4 +1,4 @@
-import { Checkbox, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Button, Checkbox, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { useState } from 'react';
 
 import {
@@ -14,7 +14,8 @@ export type BudgetUnlimited = Record<BudgetMeasure, boolean>;
 // The four limit inputs of a task budget: time, cost, tokens and runs. Empty means no limit.
 // An invalid entry shows its error once the field is left, or at once after a save was tried.
 // With `unlimited` and `onUnlimitedChange`, each measure also has a "No limit for this task"
-// checkbox, and `placeholders` shows what a blank field takes.
+// checkbox (or a quiet button with `unlimitedControl="button"`), and `placeholders` shows what a
+// blank field takes. `measures` limits the fields to some of the four.
 export function BudgetLimitFields({
   values,
   onChange,
@@ -23,6 +24,8 @@ export function BudgetLimitFields({
   placeholders,
   unlimited,
   onUnlimitedChange,
+  measures = BUDGET_MEASURES,
+  unlimitedControl = 'checkbox',
 }: {
   values: BudgetInputs;
   onChange: (measure: BudgetMeasure, value: string) => void;
@@ -31,13 +34,15 @@ export function BudgetLimitFields({
   placeholders?: Partial<Record<BudgetMeasure, string>>;
   unlimited?: BudgetUnlimited;
   onUnlimitedChange?: (measure: BudgetMeasure, value: boolean) => void;
+  measures?: readonly BudgetMeasure[];
+  unlimitedControl?: 'checkbox' | 'button';
 }) {
   const [blurred, setBlurred] = useState<Set<BudgetMeasure>>(new Set());
   const errors = budgetInputErrors(values);
 
   return (
     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="xs">
-      {BUDGET_MEASURES.map((measure) => {
+      {measures.map((measure) => {
         const off = !!unlimited?.[measure];
         return (
           <Stack key={measure} gap={4}>
@@ -52,7 +57,20 @@ export function BudgetLimitFields({
               onBlur={() => setBlurred((prev) => new Set(prev).add(measure))}
               error={!off && (submitted || blurred.has(measure)) ? errors[measure] : undefined}
             />
-            {onUnlimitedChange && (
+            {onUnlimitedChange && unlimitedControl === 'button' && (
+              <Button
+                size="compact-xs"
+                variant="subtle"
+                color="gray"
+                style={{ alignSelf: 'flex-start' }}
+                aria-pressed={off}
+                aria-label={`No limit for this task: ${BUDGET_INPUT_LABELS[measure]}`}
+                onClick={() => onUnlimitedChange(measure, !off)}
+              >
+                {off ? 'Use the limit again' : 'No limit for this task'}
+              </Button>
+            )}
+            {onUnlimitedChange && unlimitedControl === 'checkbox' && (
               <Checkbox
                 size="xs"
                 label="No limit for this task"
