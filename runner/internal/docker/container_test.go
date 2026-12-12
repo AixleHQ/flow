@@ -249,6 +249,41 @@ func TestContainerStartRefusesInvalidPayloads(t *testing.T) {
 	}
 }
 
+func TestContainerStartRefusesAnExplicitNullInAnOptionalField(t *testing.T) {
+	h := newEnvironment(t)
+	mount := func(extra map[string]any) map[string]any {
+		m := map[string]any{"type": "bind", "source": "/srv/data", "target": "/mnt/x"}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+	for name, extra := range map[string]map[string]any{
+		"env":                  {"env": nil},
+		"workspace_volume":     {"workspace_volume": nil},
+		"mounts":               {"mounts": nil},
+		"network":              {"network": nil},
+		"pid":                  {"pid": nil},
+		"resources":            {"resources": nil},
+		"privilege_escalation": {"privilege_escalation": nil},
+		"tunnel":               {"tunnel": nil},
+		"mounts.name":          {"mounts": []map[string]any{{"type": "cache", "name": nil, "target": "/x"}}},
+		"mounts.source":        {"mounts": []map[string]any{mount(map[string]any{"source": nil})}},
+		"mounts.writable":      {"mounts": []map[string]any{mount(map[string]any{"writable": nil})}},
+		"resources.cpus":       {"resources": map[string]any{"cpus": nil}},
+		"resources.memory":     {"resources": map[string]any{"memory_bytes": nil}},
+		"resources.pids_limit": {"resources": map[string]any{"pids_limit": nil}},
+	} {
+		r := h.run(h.env.ContainerStart, startPayload(extra))
+		if r.Status != protocol.StatusError || r.Error.Class != ClassInvalidPayload {
+			t.Errorf("%s: %#v", name, r)
+		}
+	}
+	if len(h.engine.creates) != 0 || len(h.engine.containers) != 0 {
+		t.Fatal("a null field created something")
+	}
+}
+
 func TestContainerStartRefusesAnotherSessionsContainer(t *testing.T) {
 	h := newEnvironment(t)
 	h.start(h.env, nil)
