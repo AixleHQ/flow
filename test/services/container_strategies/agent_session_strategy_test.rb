@@ -910,7 +910,9 @@ module ContainerStrategies
       @session.update!(mode: "non_interactive", initial_prompt: "Run tests")
       runtime = stub_container_runtime
 
-      build_strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
+      strategy = build_strategy
+      strategy.stubs(:runtime).returns(runtime)
+      strategy.send(:launch_agent_in_tmux, runtime.resolve_container("container_ref"))
 
       respawn = runtime.execs.map { |argv| argv.fetch(2) }.find { |script| script.include?("respawn-pane") }
       assert_equal "/opt/aixle/host-bin/host-shell -ic 'exec bash /tmp/.aixle-launch'", Shellwords.split(respawn).last
