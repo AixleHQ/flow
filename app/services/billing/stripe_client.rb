@@ -48,7 +48,7 @@ module Billing
     # the currency the price is denominated in. Set here rather than in the
     # dashboard so it is version-controlled and survives a setting somebody
     # changes.
-    def create_checkout_session(company:, customer_id:, success_url:, cancel_url:)
+    def create_checkout_session(company:, user:, customer_id:, success_url:, cancel_url:)
       api do
         ::Stripe::Checkout::Session.create(
           {
@@ -58,7 +58,7 @@ module Billing
             adaptive_pricing: { enabled: false },
             success_url: success_url,
             cancel_url: cancel_url,
-            metadata: { company_id: company.id.to_s }
+            metadata: { company_id: company.id.to_s, user_id: user.id.to_s }
           },
           request_options
         )

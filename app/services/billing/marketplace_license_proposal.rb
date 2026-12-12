@@ -57,6 +57,7 @@ module Billing
       raise Refused, NOT_CONFIRMED unless license.active?
       raise Refused, ALREADY_BILLED if Payer.for(company).subscribed_through_aws?
 
+      paying_already = Feedback::PayingCompanyAnnouncement.paying?(company)
       cancellation = company.with_lock do
         subscription_id = company.stripe_subscription_id
         # Measured while the workspace is still the card's: once it has moved,
@@ -77,6 +78,7 @@ module Billing
         SettleCancellationJob.perform_later(cancellation.id)
         notify_owners_of_the_cancellation(cancellation)
       end
+      Feedback::PayingCompanyAnnouncement.later(company, by: by) unless paying_already
       license
     end
 

@@ -79,6 +79,23 @@ class Webhooks::StripeTest < ActionDispatch::IntegrationTest
     assert_equal "sub_1", @company.stripe_subscription_id
   end
 
+  test "a completed checkout tells the feedback channel who opened it and the email typed on Stripe's page" do
+    slack = stub_slack_client!
+    Settings.stubs(:feedback).returns(Hashie::Mash.new(slack_bot_token: "xoxb-feedback-bot", slack_channel_id: "C0FEEDBACK"))
+    payer = create(:user, name: "Jane Doe", email: "jane@acme.example")
+
+    perform_enqueued_jobs do
+      deliver("checkout.session.completed",
+              checkout_object(metadata: { company_id: @company.id.to_s, user_id: payer.id.to_s },
+                              customer_details: { email: "finance@acme.example" }))
+    end
+
+    text = slack.posted_messages.sole[:text]
+    assert_includes text, "*💳 New paying customer: #{@company.name}*"
+    assert_includes text, "*Paid by:* Jane Doe (jane@acme.example)"
+    assert_includes text, "*Billing email:* finance@acme.example"
+  end
+
   # The narrow race the guards in front of Checkout leave open: a card entered
   # while no licence was bound, and a Marketplace subscription applied before
   # Stripe said the card had gone through. Adopting it would leave a live

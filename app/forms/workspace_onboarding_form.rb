@@ -79,6 +79,7 @@ class WorkspaceOnboardingForm
       record_acceptances(owner, acceptance) if accept_terms && acceptance
     end
     Feedback::NewCompanyAnnouncement.later(@company, source: marketplace_license ? "marketplace" : "signup", by: owner)
+    Feedback::PayingCompanyAnnouncement.later(@company, by: owner) if @company.billing_active?
     true
   rescue ActiveRecord::RecordInvalid => e
     # Company's own validations — a reserved domain, a name already taken — and a

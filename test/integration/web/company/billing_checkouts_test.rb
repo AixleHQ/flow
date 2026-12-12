@@ -37,6 +37,7 @@ class Web::Company::BillingCheckoutsTest < ActionDispatch::IntegrationTest
     # 409 + X-Inertia-Location: an Inertia visit is an XHR and cannot follow a
     # cross-origin redirect, so the client is told to leave the application.
     assert_equal @client.checkout_url, response.headers["X-Inertia-Location"]
+    assert_equal @admin, @client.checkout_sessions.sole[:user]
   end
 
   # The banner offers the card to everyone in the workspace; the billing tab it
