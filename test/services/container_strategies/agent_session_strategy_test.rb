@@ -905,8 +905,7 @@ module ContainerStrategies
     # runs there, where the launch script (written on the machine) is not, unless it goes
     # through the pane's shell, which enters the machine's namespaces.
     test "a host-mode session's launch script is run through the pane's host shell" do
-      runner = create(:runner, :manual, company: @company)
-      Runner.any_instance.stubs(:host_mode?).returns(true)
+      runner = create(:runner, :coder, company: @company, config: { "execution_mode" => "host" })
       @session.update_columns(runner_id: runner.id)
       @session.update!(mode: "non_interactive", initial_prompt: "Run tests")
       runtime = stub_container_runtime
