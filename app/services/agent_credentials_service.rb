@@ -136,7 +136,10 @@ class AgentCredentialsService
   end
 
   def write_container_file(container_id, path, content)
-    ok = runtime.write_file(container_id, path, content, **adapter.private_file_write_options(path))
+    # As the agent's own user, not root: the runner gives the directories it creates under the
+    # agent's home to the file's owner, so a root-owned file makes `~/.cursor` or `~/.claude`
+    # root's, and the CLI cannot create its own state beside it (EACCES).
+    ok = runtime.write_file(container_id, path, content, **adapter.credential_write_options(path))
     details = adapter.credential_file_metadata(runtime, container_id, path).merge(write_succeeded: !!ok)
     unless ok && details[:exists] && details[:size].to_i == content.to_s.bytesize
       Rails.logger.error("[AgentCredentials] Credential write verification failed: #{details.inspect}")

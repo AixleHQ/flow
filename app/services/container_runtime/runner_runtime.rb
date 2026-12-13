@@ -23,12 +23,12 @@ module ContainerRuntime
   #
   # - pull_image does nothing, as KubernetesRuntime#pull_image: the runner
   #   pulls the image in `container.start`. The image is the one this runtime
-  #   chooses (runner_image), not the hosted image the strategy resolves.
+  #   chooses (Runners::Interface.session_image), not the hosted image the strategy resolves.
   # - create_container takes a free machine of the session's runner, or has one
   #   made, the first phase that needs one (Runners::Core::Allocation; every machine
   #   busy, or one still being made, is a CapacityError, so the session waits;
   #   one that could not be made is a CreateRefusedError), and sends `container.start` with
-  #   the image runner_image chooses (the runner's override, else the runner
+  #   the image Runners::Interface.session_image chooses (the runner's override, else the runner
   #   default), as the reference was given, a tag or a digest: the runner always
   #   pulls it, then creates and starts the container in one op, as a
   #   Kubernetes pod is created running. The container's environment, which
@@ -38,9 +38,9 @@ module ContainerRuntime
   #   included, still runs cleanup_session and frees the machine.
   # - start_container and wait_for_ready wait for nothing more than the
   #   container running (`status`), as DockerRuntime#start_container does.
-  # - On a runner in `host` execution mode, create_container sends `host.start` in place of
-  #   `container.start` (Runners::Interface.host_start_payload) and the stop is `host.stop`
-  #   (runner-host-mode.md §5.1); every other call is the same.
+  # - The runner's execution mode is not read here: create_container and the stop take their
+  #   op and payload from Runners::Interface (`container.start`/`container.stop`, or
+  #   `host.start`/`host.stop` on a `host` runner, runner-host-mode.md §5.1); every other call is the same.
   # - cleanup_session sends `container.stop`, then releases the machine through
   #   the allocator, which its type's adapter carries out: a `manual` machine
   #   gets `env.scrub` under the runner's `reuse` policy or `env.reset` under
@@ -87,9 +87,6 @@ module ContainerRuntime
     # for the activity to act on an op that expired, a machine's reset that
     # failed for one.
     ACTIVITY_MARGIN = 5
-    # `container.resources.memory` is a Kubernetes quantity on every type (§2.7).
-    MEMORY_UNITS = { "" => 1, "k" => 1000, "m" => 1000**2, "g" => 1000**3, "t" => 1000**4,
-                     "ki" => 1024, "mi" => 1024**2, "gi" => 1024**3, "ti" => 1024**4 }.freeze
 
     # `op_timeout` caps every op's deadline: it is the caller's budget, for a
     # caller that reads many sessions in turn (the scanners), so a machine that
@@ -143,7 +140,7 @@ module ContainerRuntime
       return if environment.nil?
 
       if Runners::Interface.stop_first?(environment)
-        stopped = call(session, stop_op(session), {}, lifecycle: true)
+        stopped = call(session, Runners::Interface.session_stop_op(session), {}, lifecycle: true)
         Rails.logger.warn("[RunnerRuntime] session #{session.id}: #{stopped.message}") unless stopped.ok?
       end
 
@@ -156,7 +153,7 @@ module ContainerRuntime
     # `container.start` pulled), the lifecycle deadline of each op, and the heartbeat.
     def release_context(session, failed)
       Runners::Adapter::ReleaseContext.new(
-        failed: failed, scrub_image: runner_image(session.runner&.config || {}, session),
+        failed: failed, scrub_image: Runners::Interface.session_image(session),
         deadline_at: -> { deadline_at(nil, true) }, on_wait: method(:on_wait)
       )
     end
@@ -176,7 +173,7 @@ module ContainerRuntime
     def pull_image(image)
       raise ArgumentError, "image is required" if image.blank?
 
-      Rails.logger.info("[RunnerRuntime] Pull image is a no-op: the runner pulls the image runner_image chooses in container.start")
+      Rails.logger.info("[RunnerRuntime] Pull image is a no-op: the runner pulls the image Runners::Interface.session_image chooses in container.start")
       { status: :skipped, image: image, duration_seconds: 0 }
     end
 
@@ -198,12 +195,12 @@ module ContainerRuntime
         # diagnosis, and the cleanup frees what is held.
         raise CreateRefusedError, e.message
       end
-      op, payload, started_name = start_request(session, spec)
-      outcome = call(session, op, payload, lifecycle: true)
-      return started_name.call(outcome) if outcome.ok?
+      request = Runners::Interface.session_start_request(session, spec)
+      outcome = call(session, request.op, request.payload, lifecycle: true)
+      return request.started_name(outcome) if outcome.ok?
       raise RuntimeError, outcome.message if outcome.expired?
       if outcome.error_class == "image_pull_failed"
-        raise CreateRefusedError, "Could not pull #{payload['image']}: #{outcome.message}"
+        raise CreateRefusedError, "Could not pull #{request.payload['image']}: #{outcome.message}"
       end
       # A create retried after an answer that never arrived finds its own
       # container running (SessionRuntimeOperation#replayable?).
@@ -234,13 +231,19 @@ module ContainerRuntime
     # A container that is already gone is stopped, as on Docker.
     def stop_container(id, _timeout = nil, _options = {})
       session = session_for(id)
-      outcome = call(session, stop_op(session), {}, lifecycle: true)
+      outcome = call(session, Runners::Interface.session_stop_op(session), {}, lifecycle: true)
       raise RuntimeError, outcome.message unless outcome.ok? || outcome.error_class == "no_session_container"
     end
 
     def remove_container(id, _options = {})
       stop_container(id)
     end
+
+    # -- Where a session's commands run ----------------------------------------
+
+    def pane_shell(session) = Runners::Interface.session_pane_shell(session)
+
+    def exec_path(session, path) = Runners::Interface.session_exec_path(session, path)
 
     # -- Execution ------------------------------------------------------------
 
@@ -411,14 +414,6 @@ module ContainerRuntime
       lines(outcome.result[name])
     end
 
-    def started_container_name(session, outcome)
-      expected = container_name(session)
-      return expected if expected && outcome.data["name"].to_s == expected
-
-      raise RuntimeError, "container.start answered the container #{outcome.data['name'].inspect}, " \
-                          "not the session's #{expected.inspect}"
-    end
-
     def status_of(session)
       outcome = call(session, "status", {})
       return :missing if GONE.include?(outcome.error_class)
@@ -551,138 +546,6 @@ module ContainerRuntime
       context.cancellation.check!
     end
 
-    # The name `container.start` gives the session's container, on the machine
-    # the session holds.
-    def container_name(session)
-      environment = machine(session)
-      environment && "aixle-#{environment.key}-#{session.id}"
-    end
-
-    # The image the runner pulls and starts, chosen here and not by the
-    # strategy, whose (hosted) image a runner session does not use. In order:
-    # the runner's `container.image_override` (`{agent}` in it is the image name
-    # of the session's runtime), else `runners.agent_images.<runtime>`, else
-    # `runners.agent_image_prefix` + the runtime's image name + `runners.agent_image_tag`.
-    # The defaults are the public images, which a customer's machine can pull.
-    def runner_image(config, session)
-      image_name = AgentRuntime.fetch(session.agent_type).image
-      override = setting(config, "container.image_override").presence
-      return Runners::Interface.image_reference(override, image_name) if override
-
-      default_runner_image(session.agent_type, image_name)
-    end
-
-    def default_runner_image(agent_type, image_name)
-      settings = Settings.runners
-      configured = settings.agent_images.to_h.transform_keys(&:to_s)[agent_type.to_s]
-      return configured.to_s if configured.present?
-
-      name = "#{settings.agent_image_prefix}#{image_name}"
-      tag = settings.agent_image_tag.to_s.strip
-      tag.present? ? "#{name}:#{tag}" : name
-    end
-
-    # `proxy_port` is the session's port of its callback proxy, which the
-    # platform alone configures (Runners::Interface.proxy_port): the sidecar's, or with
-    # `network: host`, where there is no sidecar, the host runner's listener's
-    # on the machine's 127.0.0.1 (PROTOCOL.md §6.2).
-    #
-    # `tunnel` names the five ports of the session's interactive surfaces
-    # (Runners::Infrastructure::Relay::Tunnel, runner-relay.md §3.3). With `network: host` the image's
-    # port variables in `env` come from them, once the platform has turned the
-    # tunnel on; a runner that does not know the field ignores it.
-    def container_payload(session, spec)
-      config = session.runner&.config || {}
-      {
-        "image" => runner_image(config, session),
-        "env" => env_hash(spec[:env_vars]).merge(Runners::Interface.tunnel_env_vars(session)),
-        "workspace_volume" => setting(config, "container.workspace_volume"),
-        "mounts" => mounts(config),
-        "network" => setting(config, "container.network"),
-        "pid" => setting(config, "container.pid"),
-        "resources" => resources(config, (spec[:host_config] || {}).stringify_keys),
-        "privilege_escalation" => spec[:privilege_escalation] == true,
-        "proxy_port" => Runners::Interface.proxy_port(session),
-        "tunnel" => { "ports" => Runners::Interface.tunnel_ports(session) }
-      }
-    end
-
-    # The start call of the session's mode, decided once: its op, its payload, and how
-    # the name of the started container is read from the runner's answer.
-    def start_request(session, spec)
-      if session.runner&.host_mode?
-        [ "host.start", host_payload(session, spec), ->(_outcome) { container_name(session) } ]
-      else
-        [ "container.start", container_payload(session, spec), ->(outcome) { started_container_name(session, outcome) } ]
-      end
-    end
-
-    # A host runner's support container and CLI start with `host.start` and end with
-    # `host.stop` (runner-host-mode.md §5.1); what is container-only in the spec
-    # (`host_config`, the labels, the exposed ports) is ignored.
-    def host_payload(session, spec)
-      env = env_hash(spec[:env_vars]).merge(Runners::Interface.tunnel_env_vars(session))
-      Runners::Interface.host_start_payload(session, image: runner_image(session.runner.config, session), env: env)
-    end
-
-    def stop_op(session)
-      session&.runner&.host_mode? ? "host.stop" : "container.stop"
-    end
-
-    def env_hash(env_vars)
-      Array(env_vars).each_with_object({}) do |entry, env|
-        name, value = entry.to_s.split("=", 2)
-        env[name] = value.to_s if name.present?
-      end
-    end
-
-    def setting(config, path)
-      Runners::Interface.config_value(config, path)
-    end
-
-    # §2.7 `container.*` mounts as the `container.start` mounts of PROTOCOL.md §6.2.
-    def mounts(config)
-      cache = Array(setting(config, "container.cache_mounts")).map do |mount|
-        if mount["name"].present?
-          { "type" => "cache", "name" => mount["name"], "target" => mount["target"] }
-        else
-          { "type" => "bind", "source" => mount["host_path"], "target" => mount["target"], "writable" => true }
-        end
-      end
-      home = setting(config, "container.home_mount")
-      home_mount = if home.is_a?(Hash) && home["path"].present?
-        [ { "type" => "bind", "source" => home["path"], "target" => home["path"], "writable" => home["writable"] == true } ]
-      end
-      extra = Array(setting(config, "container.extra_mounts")).map do |mount|
-        { "type" => "bind", "source" => mount["source"], "target" => mount["target"], "writable" => mount["writable"] == true }
-      end
-      socket = if setting(config, "container.docker_socket") && setting(config, "container.allow_privileged_mounts")
-        [ { "type" => "bind", "source" => "/var/run/docker.sock", "target" => "/var/run/docker.sock", "writable" => true } ]
-      end
-      cache + Array(home_mount) + extra + Array(socket)
-    end
-
-    # The hosted container's limits (AgentBaseStrategy#build_host_config), or
-    # the runner's `container.resources` where it sets them.
-    def resources(config, host_config)
-      period = host_config["CpuPeriod"].to_f
-      resources = {
-        "cpus" => (period.positive? ? (host_config["CpuQuota"].to_f / period).round(2) : 0),
-        "memory_bytes" => host_config["Memory"].to_i,
-        "pids_limit" => host_config["PidsLimit"].to_i
-      }
-      configured = setting(config, "container.resources") || {}
-      resources["cpus"] = configured["cpus"] if configured["cpus"]
-      resources["memory_bytes"] = memory_bytes(configured["memory"]) if configured["memory"]
-      resources
-    end
-
-    # `4Gi`, `512M`.
-    def memory_bytes(quantity)
-      number, unit = quantity.to_s.match(/\A([0-9]+(?:\.[0-9]+)?)([a-zA-Z]*)\z/)&.captures
-      return 0 if number.nil?
-
-      (number.to_f * MEMORY_UNITS.fetch(unit.downcase, 1)).to_i
-    end
+    def container_name(session) = Runners::Interface.session_container_name(session)
   end
 end

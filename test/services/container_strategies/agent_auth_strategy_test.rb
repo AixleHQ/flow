@@ -92,7 +92,7 @@ module ContainerStrategies
     end
 
     # The image of a session on a runner is chosen by
-    # ContainerRuntime::RunnerRuntime#runner_image (#229), not here.
+    # Runners::Interface.session_image (#229), not here.
     test "a hosted session gets the hosted prefix and tag" do
       Settings.agents.stubs(:image_prefix).returns("registry.example/aixle-app-")
       Settings.agents.stubs(:image_tag).returns("sha-b258cc1")

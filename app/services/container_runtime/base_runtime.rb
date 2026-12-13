@@ -152,6 +152,14 @@ module ContainerRuntime
       CallbackUrls::NAMES.index_with { |name| callback_url(name, session) }
     end
 
+    # -- Where a session's commands run ----------------------------------------
+
+    # The shell that starts the agent's process in its tmux pane.
+    def pane_shell(_session) = "bash"
+
+    # `path`, a file written with #write_file, as a word of the shell #exec runs.
+    def exec_path(_session, path) = path
+
     # -- Execution ------------------------------------------------------------
 
     def exec(_id, _cmd, _opts = {})
