@@ -41,11 +41,8 @@ module ContainerStrategies
       # HOME is readable but not writable, which breaks any login flow that needs to
       # create sibling state next to its config (e.g. `aws sso login` writing
       # ~/.aws/sso/cache/ next to a seeded ~/.aws/config).
-      uid = adapter.container_uid
-
       adapter.auth_setup_files_for(auth_kind, current_credential_config).each do |path, content|
-        options = { uid: uid, gid: uid }.merge(adapter.private_file_write_options(path))
-        wrote = runtime.write_file(container, path, content, **options)
+        wrote = runtime.write_file(container, path, content, **adapter.credential_write_options(path))
         if wrote == false
           Rails.logger.error("[AgentAuth] FAILED to write auth setup file: #{path}")
         else

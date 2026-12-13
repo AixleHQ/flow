@@ -162,8 +162,7 @@ module Agents
     # @return [Boolean] whether the container took it
     def deliver_credential(runtime, container_id, credentials)
       credential_files(credentials).all? do |path, content|
-        options = { uid: container_uid, gid: container_uid }.merge(private_file_write_options(path))
-        runtime.write_file(container_id, path, content, **options)
+        runtime.write_file(container_id, path, content, **credential_write_options(path))
       end
     end
 
@@ -177,6 +176,13 @@ module Agents
     # 0600 file stays readable to it.
     def private_file_write_options(path)
       private_file_paths.include?(path) ? { mode: 0o600, uid: container_uid, gid: container_uid } : {}
+    end
+
+    # write_file options for a credential or auth file: owned by the agent's user, not root,
+    # plus the owner-only mode for the paths in #private_file_paths. Every writer of such a
+    # file takes its options from here.
+    def credential_write_options(path)
+      { uid: container_uid, gid: container_uid }.merge(private_file_write_options(path))
     end
 
     # UID of the container user (used for file ownership in tar headers)
