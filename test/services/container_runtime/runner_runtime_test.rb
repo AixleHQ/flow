@@ -149,6 +149,36 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     assert_not host.payload.key?("mounts")
   end
 
+  # B1 and B2 of #344: on a host-mode runner the CLI could not create its own state under its
+  # home (Cursor: EACCES on ~/.cursor/sandbox-policies; claude_code: transcript writes). The
+  # runner gives a directory it creates under the recorded home (host.start's `home`) to the
+  # owner of the file written into it, and leaves it root's when the file is root's. This
+  # replays the ops of a start, host.start and then the credential's write_file calls, in order,
+  # against that rule (runner/internal/host/files.go makeParents).
+  {
+    "cursor_cli" => { "accessToken" => "a", "refreshToken" => "r" },
+    "claude_code" => { "claudeAiOauth" => { "accessToken" => "a", "refreshToken" => "r", "expiresAt" => 1, "scopes" => [ "user:inference" ] } }
+  }.each do |agent_type, credentials|
+    test "#{agent_type}: every directory the credential's files create under the agent's home is the agent's" do
+      start_host_session(agent_type: agent_type)
+      @host_fake.machine.on_exec do |cmd|
+        path = cmd.last.to_s[/stat -c '[^']*' (\S+) 2>&1/, 1].to_s.delete("\\")
+        [ "#{@host_fake.machine.container.files[path].to_s.bytesize}|644|agent|agent\n", "", 0 ]
+      end
+
+      AgentCredentialsService.for(agent_type, runtime: @runtime).write_to_container(@host_handle, credentials, {})
+
+      operations = @host_fake.operations
+      assert_equal "host.start", operations.first[:op]
+      assert_equal "write_file", operations.second[:op], "the files are written after host.start"
+      home = operations.first[:payload].fetch("home")
+      owners = replay_directory_owners(operations, home)
+      assert_not_empty owners
+      assert_equal({}, owners.reject { |_dir, owner| owner == Agents::BaseAdapter.new.container_uid },
+                   "directories of #{home} that are not the agent's, with their owner uid")
+    end
+  end
+
   test "a host runner's callback proxy is on the machine's loopback, in the session's own port" do
     host = start_host_session
 
@@ -927,10 +957,27 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
   def host_runner = @host_fake
 
   # A session on a host-mode `coder` runner, holding an idle workspace.
-  def start_host_session
+  # The owner of each directory the ops' write_file calls create under `home`, by the runner's
+  # rule: the file's owner when it is not root's, root otherwise.
+  def replay_directory_owners(operations, home)
+    owners = {}
+    operations.select { |op| op[:op] == "write_file" }.each do |op|
+      uid = op[:payload]["uid"].to_i
+      missing = []
+      dir = File.dirname(op[:payload]["path"])
+      until dir == "/" || owners.key?(dir) || dir == home
+        missing.unshift(dir)
+        dir = File.dirname(dir)
+      end
+      missing.each { |d| owners[d] = uid if d.start_with?("#{home}/") }
+    end
+    owners
+  end
+
+  def start_host_session(agent_type: "claude_code")
     runner = create(:runner, :coder, config: { "execution_mode" => "host" })
     environment = create(:runner_environment, runner: runner, state: :idle)
-    session = create(:runner_session, :holding, environment: environment, agent_type: "claude_code")
+    session = create(:runner_session, :holding, environment: environment, agent_type: agent_type)
     @host_fake = ContainerRuntime::FakeHostRunner.new(environment)
     @host_handle = @runtime.create_container(spec(session: session))
     ContainerRuntime::FakeHostRunner.identify!(session, @host_handle)
