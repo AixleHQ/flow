@@ -39,10 +39,19 @@ class Runners::Infrastructure::Operations::SessionCallsTest < ActiveSupport::Tes
     request = SessionCalls.start_request(@container, @spec)
     answer = Struct.new(:data)
 
+    assert request.confirm_name
     assert_equal request.container_name, request.started_name(answer.new({ "name" => request.container_name }))
     assert_raises(RuntimeError) { request.started_name(answer.new({ "name" => "other" })) }
     host = SessionCalls.start_request(@host, @spec)
+    assert_not host.confirm_name
     assert_equal host.container_name, host.started_name(answer.new({}))
+  end
+
+  test "the request carries the decision: started_name does not look at the op" do
+    answer = Struct.new(:data).new({ "name" => "other" })
+
+    assert_raises(RuntimeError) { SessionCalls::Request.new("any.op", {}, "mine", true).started_name(answer) }
+    assert_equal "mine", SessionCalls::Request.new("container.start", {}, "mine", false).started_name(answer)
   end
 
   test "the pane's shell and the path of a file the session wrote follow the mode" do
