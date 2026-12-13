@@ -956,7 +956,6 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
 
   def host_runner = @host_fake
 
-  # A session on a host-mode `coder` runner, holding an idle workspace.
   # The owner of each directory the ops' write_file calls create under `home`, by the runner's
   # rule: the file's owner when it is not root's, root otherwise.
   def replay_directory_owners(operations, home)
@@ -974,6 +973,7 @@ class ContainerRuntime::RunnerRuntimeTest < ActiveSupport::TestCase
     owners
   end
 
+  # A session on a host-mode `coder` runner, holding an idle workspace.
   def start_host_session(agent_type: "claude_code")
     runner = create(:runner, :coder, config: { "execution_mode" => "host" })
     environment = create(:runner_environment, runner: runner, state: :idle)

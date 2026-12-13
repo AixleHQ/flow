@@ -368,5 +368,13 @@ module Agents
       assert_match(/cannot stat/, details[:stat_error])
       assert_equal 1, runtime.execs.count { |cmd| cmd.join(" ").include?("stat -c") }
     end
+
+    test "credential_write_options writes as the agent's user, private paths also owner-only" do
+      adapter = TestAdapter.new
+      adapter.define_singleton_method(:private_file_paths) { [ "/home/user/.agent/secret.json" ] }
+
+      assert_equal({ uid: 1001, gid: 1001 }, adapter.credential_write_options("/home/user/.agent/config.json"))
+      assert_equal({ uid: 1001, gid: 1001, mode: 0o600 }, adapter.credential_write_options("/home/user/.agent/secret.json"))
+    end
   end
 end
