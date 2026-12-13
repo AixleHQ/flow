@@ -10,12 +10,14 @@ module Runners
       # The container runtime asks here and knows nothing of the mode.
       module SessionCalls
         # `op` and `payload` are what is enqueued. `container_name` is the platform's name for
-        # the session's container, which no answer of the runner replaces.
-        Request = Struct.new(:op, :payload, :container_name) do
-          # The name of the session's container once the op succeeded. `container.start` answers
-          # with the name it gave: another one is an error.
+        # the session's container, which no answer of the runner replaces. `confirm_name` is
+        # decided once, in `start_request`: whether the runner's answer must repeat that name
+        # (`container.start` answers with the name it gave).
+        Request = Struct.new(:op, :payload, :container_name, :confirm_name) do
+          # The name of the session's container once the op succeeded. When the request asked
+          # for the name to be confirmed, another one in the answer is an error.
           def started_name(outcome)
-            return container_name if op != "container.start"
+            return container_name unless confirm_name
             return container_name if container_name && outcome.data["name"].to_s == container_name
 
             raise RuntimeError, "container.start answered the container #{outcome.data['name'].inspect}, " \
@@ -30,9 +32,9 @@ module Runners
           if Gateway::HostMode.session?(session)
             payload = Gateway::HostMode.start_payload(session, image: ContainerStart.image(session),
                                                                env: ContainerStart.env(session, spec))
-            Request.new("host.start", payload, name)
+            Request.new("host.start", payload, name, false)
           else
-            Request.new("container.start", ContainerStart.payload(session, spec), name)
+            Request.new("container.start", ContainerStart.payload(session, spec), name, true)
           end
         end
 
