@@ -20,13 +20,11 @@ module Api
         end
 
         def unlock
-          return head :too_many_requests if Pages::UnlockThrottle.locked?(@page, params[:ip])
-          unless @page.password_matches?(params[:password].to_s)
-            Pages::UnlockThrottle.failed!(@page, params[:ip])
-            return head :unauthorized
+          case Pages::UnlockThrottle.attempt(@page, params[:ip]) { @page.password_matches?(params[:password].to_s) }
+          when :locked then head :too_many_requests
+          when :wrong then head :unauthorized
+          else render json: { password_version: @page.password_version }
           end
-
-          render json: { password_version: @page.password_version }
         end
 
         def messages

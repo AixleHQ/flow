@@ -56,6 +56,16 @@ class RequestLogPrincipalTest < ActionDispatch::IntegrationTest
     assert_equal "8.8.8.8, 198.51.100.7, 10.0.0.5", payload[:ff]
   end
 
+  # Rails refuses to choose when Forwarded and X-Forwarded-For disagree, which left
+  # the line without an address. Forwarded is not read at all now.
+  test "a Forwarded header neither names the logged address nor leaves it out" do
+    payload = logged_payload do
+      get login_path, headers: { "Forwarded" => "for=8.8.8.8", "X-Forwarded-For" => "198.51.100.7, 10.0.0.5" }
+    end
+
+    assert_equal "198.51.100.7", payload[:ip]
+  end
+
   test "a request that never looked up a user is logged without one" do
     payload = logged_payload { get login_path }
 

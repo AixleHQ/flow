@@ -771,7 +771,7 @@ How several gates on one task decide, and a board that also routes on CI, are in
 | Feedback on one review from visitors with the password | 100; members' feedback is not counted |
 | Title / brief / review note | 200 / 4,000 / 4,000 characters |
 | A password you set | 12 characters at least; Flow's own are 24 |
-| Wrong passwords | 10 from one address, or 100 in all, within 15 minutes. Past 10 the page refuses every unlock from that address. Past 100 it refuses every address that got the password wrong, so a visitor who has not can still unlock it. Both last until the 15 minutes end |
+| Wrong passwords | 10 from one address, 100 or 500 in all, within 15 minutes. Past 10 the page refuses every unlock from that address. Past 100 it refuses every address that got the password wrong, so a visitor who has not can still unlock it. Past 500 it refuses every address. Each lasts until the 15 minutes end |
 | Requests to the pages domain | `PAGES_RATE_PER_MIN` a minute from one address across all pages, counted apart for pages, their canvases and their App tabs (300 by default) |
 | **Suspend after** | 15 to 1,380 minutes; empty means 23 hours |
 | Lifetime | 30 days from creation or the last **Renew** (`PAGES_EXPIRY_DAYS`) |

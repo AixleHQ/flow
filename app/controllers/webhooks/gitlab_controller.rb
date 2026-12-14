@@ -6,7 +6,7 @@ class Webhooks::GitlabController < ActionController::API
   # MissingCredentials: nothing configures a global endpoint.
   wrap_parameters false
 
-  # Enforced by Middleware::WebhookBodyLimit, ahead of Rails: the repository is
+  # Enforced by Middleware::RequestBodyLimit, ahead of Rails: the repository is
   # named in the body, so authentication parses it. The hooks handled here
   # (pipeline, merge request, note) run to tens of kilobytes.
   MAX_PAYLOAD_BYTES = 2.megabytes

@@ -10,29 +10,54 @@ module Pages
       @page = create(:page)
     end
 
+    def guess(ip, page: @page, right: false) = UnlockThrottle.attempt(page, ip) { right }
+
     test "ten failures lock one address out of a page, not the others, until the window ends" do
-      (UnlockThrottle::PER_ADDRESS - 1).times { UnlockThrottle.failed!(@page, "203.0.113.7") }
-      assert_not UnlockThrottle.locked?(@page, "203.0.113.7")
+      (UnlockThrottle::PER_ADDRESS - 1).times { guess("203.0.113.7") }
+      assert_equal :wrong, guess("203.0.113.7")
 
-      UnlockThrottle.failed!(@page, "203.0.113.7")
-
-      assert UnlockThrottle.locked?(@page, "203.0.113.7")
-      assert_not UnlockThrottle.locked?(@page, "198.51.100.2")
-      assert_not UnlockThrottle.locked?(create(:page), "203.0.113.7")
+      assert_equal :locked, guess("203.0.113.7", right: true)
+      assert_equal :unlocked, guess("198.51.100.2", right: true)
+      assert_equal :unlocked, guess("203.0.113.7", page: create(:page), right: true)
       travel UnlockThrottle::WINDOW + 1.second do
-        assert_not UnlockThrottle.locked?(@page, "203.0.113.7")
+        assert_equal :unlocked, guess("203.0.113.7", right: true)
       end
     end
 
     test "a hundred failures from anywhere lock out the addresses that failed, and nobody else" do
-      UnlockThrottle::PER_PAGE.times { |i| UnlockThrottle.failed!(@page, "198.51.100.#{i}") }
+      UnlockThrottle::PER_PAGE.times { |i| guess("198.51.100.#{i}") }
 
-      assert UnlockThrottle.locked?(@page, "198.51.100.3")
-      assert_not UnlockThrottle.locked?(@page, "192.0.2.1")
+      assert_equal :locked, guess("198.51.100.3", right: true)
+      assert_equal :unlocked, guess("192.0.2.2", right: true)
+      assert_equal :wrong, guess("192.0.2.1")
+      assert_equal :locked, guess("192.0.2.1", right: true)
+    end
 
-      UnlockThrottle.failed!(@page, "192.0.2.1")
+    test "past the ceiling every address is locked out, so a pool of addresses gets no more tries" do
+      UnlockThrottle::CEILING.times { |i| assert_equal :wrong, guess("10.0.#{i / 256}.#{i % 256}") }
 
-      assert UnlockThrottle.locked?(@page, "192.0.2.1")
+      assert_equal :locked, guess("192.0.2.2", right: true)
+    end
+
+    # A second try from an address with no failures, sent while its first is still
+    # being checked, past the page's limit.
+    test "a try is counted before the password is compared" do
+      UnlockThrottle::PER_PAGE.times { |i| guess("198.51.100.#{i}") }
+
+      first = UnlockThrottle.attempt(@page, "192.0.2.1") do
+        assert_equal :locked, guess("192.0.2.1", right: true)
+        false
+      end
+
+      assert_equal :wrong, first
+    end
+
+    test "only a wrong password counts: a match or an error is taken back" do
+      (UnlockThrottle::PER_ADDRESS * 2).times { assert_equal :unlocked, guess("203.0.113.7", right: true) }
+      assert_raises(RuntimeError) { UnlockThrottle.attempt(@page, "203.0.113.7") { raise "database gone" } }
+
+      UnlockThrottle::PER_ADDRESS.times { assert_equal :wrong, guess("203.0.113.7") }
+      assert_equal :locked, guess("203.0.113.7", right: true)
     end
   end
 end

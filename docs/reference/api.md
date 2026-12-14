@@ -37,7 +37,7 @@ session authenticate their caller themselves:
 | Endpoint | Caller | Authenticated by |
 | -------- | ------ | ---------------- |
 | `POST /webhooks/github` | GitHub App | HMAC SHA-256 signature using `GITHUB_WEBHOOK_SECRET`. |
-| `POST /webhooks/gitlab` | GitLab project hook | The repository's secret in the `X-Gitlab-Token` header. A delivery over 2 MiB is answered 413. |
+| `POST /webhooks/gitlab` | GitLab project hook | The repository's secret in the `X-Gitlab-Token` header. |
 | `POST /webhooks/azure_devops/:endpoint_id` | Azure DevOps Service Hooks | HTTP Basic, with the credentials of that subscription. |
 | `POST /webhooks/slack/events`, `/interactions`, `/commands` | Slack | The Slack app's signing secret. |
 | `POST /webhooks/teams/activities` | Microsoft Teams, through the Bot Framework | A Bot Framework token in `Authorization: Bearer`, checked against Microsoft's signing keys. |
@@ -62,6 +62,20 @@ session authenticate their caller themselves:
 | `GET /share/:token`, `/share/:token/raw` | Anyone with an asset's share link | The share token in the path. |
 | `/marketplace/aws/*` | A buyer arriving from AWS Marketplace | None: the `POST` exchanges the token AWS sends, and the pages after it read a signed ticket or an emailed link. |
 | `POST /csp-violation-report-endpoint` | Browsers reporting a Content Security Policy violation | None. |
+
+## Request size
+
+A body over its limit is answered `413 Content Too Large` before the app reads it:
+
+| Request | Limit |
+| ------- | ----- |
+| A JSON body, on any endpoint | 8 MiB |
+| A JSON body to `/mcp` or `/action_mcp` | 64 MiB, for a page published inline as `html` |
+| A delivery to `/webhooks/github` | 25 MiB, GitHub's own cap |
+| A delivery to `/webhooks/gitlab` | 2 MiB |
+| A delivery to `/webhooks/stripe`, `/webhooks/azure_devops/…` or `/webhooks/trackers/…` | 512 KiB |
+
+A URL-encoded form body over 4 MiB is refused as it is parsed.
 
 ## REST surface — by resource
 
