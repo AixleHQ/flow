@@ -26,6 +26,16 @@ module Users
       assert reused.valid?, reused.errors.full_messages.to_sentence
     end
 
+    test "a private project goes with its owner, while the others pass to the heir" do
+      sandbox = create(:project, company: @company, owner: @user, visibility: "private")
+      shared = create(:project, company: @company, owner: @user)
+
+      PermanentDeletionService.call(user: @user, actor: @actor)
+
+      assert_nil Project.find_by(id: sandbox.id)
+      assert_equal @heir, shared.reload.owner
+    end
+
     test "destroys the user's personal data" do
       membership = @user.company_memberships.first
       credential = create(:agent_credential, user: @user, company: @company)

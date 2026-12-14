@@ -30,6 +30,82 @@ class ProjectTest < ActiveSupport::TestCase
     assert @project.accessible_by?(collaborator)
   end
 
+  test "visibility decides which company roles reach a project besides its owner and members" do
+    admin = create(:user, :admin, company: @company)
+    company_owner = create(:user, :owner, company: @company)
+    collaborator = create(:user, :employee, company: @company)
+    bystander = create(:user, :employee, company: @company)
+    @project.add_collaborator(collaborator)
+
+    reach = lambda do
+      [ @project_owner, collaborator, admin, company_owner, bystander ].map { |user| @project.reload.accessible_by?(user) }
+    end
+    listed = lambda do
+      [ @project_owner, collaborator, admin, company_owner, bystander ].map { |user| Project.for_user(user).include?(@project) }
+    end
+
+    assert_equal [ true, true, true, true, false ], reach.call
+    assert_equal reach.call, listed.call
+
+    @project.update!(visibility: "company_owners")
+    assert_equal [ true, true, false, true, false ], reach.call
+    assert_equal reach.call, listed.call
+    assert_equal [ collaborator.id, company_owner.id, @project_owner.id ].to_set,
+                 @project.accessible_user_ids([ admin, company_owner, collaborator, @project_owner, bystander ].map(&:id))
+
+    @project.remove_collaborator(collaborator)
+    @project.update!(visibility: "private")
+    assert_equal [ true, false, false, false, false ], reach.call
+    assert_equal reach.call, listed.call
+  end
+
+  test "a project hidden from someone is named for its owner in company-wide lists" do
+    admin = create(:user, :admin, company: @company)
+    @project_owner.update!(name: "Kim Lee")
+    @project.update!(name: "Sandbox", visibility: "private")
+
+    assert_includes Project.hidden_from(admin), @project
+    assert_not_includes Project.hidden_from(@project_owner), @project
+    assert_equal "Private project · Kim Lee", @project.name_for(admin)
+    assert_equal "Sandbox", @project.name_for(@project_owner)
+
+    @project.update!(visibility: "company_admins")
+    assert_not_includes Project.hidden_from(create(:user, :employee, company: @company)), @project
+  end
+
+  test "a private project takes no members, and a project with members cannot become private" do
+    colleague = create(:user, :employee, company: @company)
+    @project.add_collaborator(colleague)
+
+    assert_not @project.update(visibility: "private")
+    assert_match(/Remove them first/, @project.errors[:visibility].to_sentence)
+
+    @project.remove_collaborator(colleague)
+    @project.update!(visibility: "private")
+    error = assert_raises(ActiveRecord::RecordInvalid) { @project.add_collaborator(colleague) }
+    assert_match(/private project has no members/, error.message)
+  end
+
+  test "a private project handed to someone else does not keep its previous owner on" do
+    colleague = create(:user, :employee, company: @company)
+    @project.update!(visibility: "private")
+
+    assert @project.transfer_ownership_to(colleague), @project.errors.full_messages.to_sentence
+
+    assert_equal colleague, @project.reload.owner
+    assert_empty @project.project_collaborators
+    assert_not @project.accessible_by?(@project_owner)
+  end
+
+  test "a private project stays valid once its owner has left the company" do
+    create(:user, :admin, company: @company)
+    @project.update!(visibility: "private")
+    @company.company_memberships.find_by!(user: @project_owner).revoke!
+
+    assert @project.reload.update(description: "kept"), @project.errors.full_messages.to_sentence
+    assert_equal @project_owner, @project.owner
+  end
+
   test "an invitee can be put on the project ahead, and reaches it only once they accept" do
     invitee = create(:user, :employee, company: @company, membership_state: "invited")
 

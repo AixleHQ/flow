@@ -61,6 +61,11 @@ class Workflow < ApplicationRecord
   scope :with_drafts_of, ->(id) { where(id: id).or(where(draft_of_id: id)) }
   scope :published, -> { where.not(published_at: nil) }
   scope :published_in_company, ->(company) { active.published.belonging_to_company(company) }
+  # A published workflow stays where its project's visibility puts it
+  # (docs/design/project-visibility.md).
+  scope :outside_projects_hidden_from, ->(user) {
+    where.not(scope_type: "Project", scope_id: Project.hidden_from(user).select(:id))
+  }
   scope :system, -> { where(scope_type: "System") }
   scope :for_project, ->(project) { where(scope_type: "Project", scope_id: project.id) }
 

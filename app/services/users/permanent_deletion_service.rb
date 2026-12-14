@@ -40,6 +40,7 @@ module Users
 
       ActiveRecord::Base.transaction do
         audit!
+        destroy_private_projects!
         transfer_owned_projects!
         # transfer_owned_projects! moves ownership with a direct UPDATE, which
         # does not touch @user's already-loaded owned_projects proxy. Without
@@ -97,10 +98,16 @@ module Users
     # Reassign each owned project to ITS OWN company's heir admin. Grouping by
     # company matters — a user can own projects across several companies, and
     # each project must go to an active admin of the company that owns it.
+    # A private project is its owner's alone, so it goes with them
+    # (docs/design/project-visibility.md).
+    def destroy_private_projects!
+      Project.where(owner_id: @user.id).with_visibility(:private).find_each(&:destroy!)
+    end
+
     def transfer_owned_projects!
       companies_with_owned_projects.each do |company|
         heir = heir_membership_for(company)
-        company.projects.where(owner_id: @user.id).find_each do |project|
+        company.projects.where(owner_id: @user.id).without_visibility(:private).find_each do |project|
           project.update!(owner_id: heir.user_id)
         end
       end
@@ -121,7 +128,7 @@ module Users
 
     def companies_with_owned_projects
       @companies_with_owned_projects ||=
-        Company.where(id: Project.where(owner_id: @user.id).select(:company_id)).to_a
+        Company.where(id: Project.where(owner_id: @user.id).without_visibility(:private).select(:company_id)).to_a
     end
 
     def heir_membership_for(company)

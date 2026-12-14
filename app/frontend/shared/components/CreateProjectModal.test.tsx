@@ -17,6 +17,24 @@ describe('shared/components/CreateProjectModal', () => {
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
 
+  it('offers who sees the project, company admins by default', () => {
+    renderPage(<CreateProjectModal opened onClose={vi.fn()} />);
+
+    const picker = screen.getByRole('radiogroup', { name: 'Who sees this project' });
+    expect(within(picker).getByRole('radio', { name: 'Company admins' })).toBeChecked();
+    expect(within(picker).getByRole('radio', { name: 'Company owners' })).not.toBeChecked();
+    expect(within(picker).getByRole('radio', { name: 'Only me' })).not.toBeChecked();
+  });
+
+  it('creates a private project when Only me is picked', async () => {
+    const form = makeFormStub({ name: 'Sandbox', description: '', visibility: 'company_admins' });
+    renderPage(<CreateProjectModal opened onClose={vi.fn()} />, { form });
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Only me' }));
+
+    expect(form.setData).toHaveBeenCalledWith('visibility', 'private');
+  });
+
   it('does not render the modal content when closed', () => {
     renderPage(<CreateProjectModal opened={false} onClose={vi.fn()} />);
 

@@ -289,10 +289,15 @@ class TerminalSession < ApplicationRecord
   # `visible_to?` as SQL, so a list can count and page the sessions a viewer may
   # see instead of filtering a window of rows in Ruby. The two must agree.
   scope :visible_to, ->(viewer) {
-    shared = where.not(session_type: "auth_setup")
+    shared = where.not(session_type: "auth_setup").outside_projects_hidden_from(viewer)
     where(user_id: viewer.id)
       .or(shared.not_ended.where(user_id: User.where(share_active_sessions: true).select(:id)))
       .or(shared.ended.where(user_id: User.where(share_completed_sessions: true).select(:id)))
+  }
+  # Company-wide lists show every member's sessions, but never those of a project
+  # whose visibility keeps the viewer out (docs/design/project-visibility.md).
+  scope :outside_projects_hidden_from, ->(viewer) {
+    where(project_id: nil).or(where.not(project_id: Project.hidden_from(viewer).select(:id)))
   }
   scope :with_cached_resource_counts, -> {
     select(
@@ -424,6 +429,7 @@ class TerminalSession < ApplicationRecord
     return true if user_id == viewer.id
     return false if auth_setup?
     return false if user.nil?
+    return false if project&.hidden_from?(viewer)
 
     active? || finishing? ? user.share_active_sessions? : user.share_completed_sessions?
   end

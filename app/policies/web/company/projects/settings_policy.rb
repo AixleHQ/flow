@@ -7,6 +7,10 @@ module Web
         def show? = project_accessible?
         def update? = project_writable?
 
+        # Who sees the project is its owner's call alone: an admin who could change
+        # it could also open a project that is hidden from them.
+        def change_visibility? = project_writable? && project.owner_id == current_user.id
+
         # Renaming a project is ordinary write access. Deciding how much of the
         # installation's session capacity it may occupy is not: the budget is
         # shared with every other project, including ones in companies this user

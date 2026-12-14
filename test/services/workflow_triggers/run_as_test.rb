@@ -19,6 +19,19 @@ class WorkflowTriggers::RunAsTest < ActiveSupport::TestCase
     WorkflowTriggers::RunAs.save!(@binding, actor: actor, user_id: user.id) { @binding.save! }
   end
 
+  test "a company role is eligible only where the project's visibility lets it in" do
+    admin = create(:user, :admin, company: @company)
+    company_owner = create(:user, :owner, company: @company)
+
+    assert_includes WorkflowTriggers::RunAs.eligible_users(@project), admin
+
+    @project.update!(visibility: "company_owners")
+    eligible = WorkflowTriggers::RunAs.eligible_users(@project)
+    assert_not_includes eligible, admin
+    assert_includes eligible, company_owner
+    assert_includes eligible, @member
+  end
+
   test "pointing a trigger at another member makes their runs its runs and records who changed it" do
     assert_difference -> { Audit.where(action: WorkflowTriggers::RunAs::AUDIT_ACTION).count }, 1 do
       change_to(@member)

@@ -24,6 +24,11 @@ class Project < ApplicationRecord
   # existed before; a project created where we host starts with oldest work.
   attribute :queue_order, :string, default: -> { Deployment.saas? ? "oldest_work" : "arrival" }
   enumerize :queue_order, in: %i[oldest_work furthest_along task_priority arrival]
+  # Who reaches the project besides its owner and members (docs/design/project-visibility.md).
+  # Each level shuts out more than the one before it.
+  VISIBILITIES = %w[company_admins company_owners private].freeze
+  HIDING_VISIBILITIES = %w[company_owners private].freeze
+  enumerize :visibility, in: VISIBILITIES, default: "company_admins", predicates: { prefix: true }, scope: true
 
   # Associations
   belongs_to :company
@@ -67,6 +72,7 @@ class Project < ApplicationRecord
                    format: { with: /\A[a-z0-9-]+\z/, message: "only allows lowercase letters, numbers, and hyphens" }
   validates :preferred_artifacts_language, inclusion: { in: ARTIFACTS_LANGUAGES }, allow_nil: false
   validate :owner_belongs_to_company
+  validate :private_has_no_collaborators, if: :visibility_private?
 
   # Callbacks
   before_validation :generate_slug, on: :create
@@ -74,6 +80,8 @@ class Project < ApplicationRecord
   before_destroy :mark_sessions_for_purge, prepend: true
   after_destroy_commit :cancel_active_sessions
   after_update_commit -> { SessionAdmissionKey.recompute!(self) }, if: :saved_change_to_queue_order?
+  after_update_commit -> { ProjectVisibilityChange.new(self, actor: Current.analytics_actor).apply! },
+                      if: :saved_change_to_visibility?
 
   # Scopes
   scope :with_computed_counts, -> {
@@ -102,13 +110,24 @@ class Project < ApplicationRecord
   scope :for_user, ->(user) {
     member_company_ids = user.company_memberships.active.select(:company_id)
     admin_company_ids = user.company_memberships.active.administering.select(:company_id)
+    owner_company_ids = user.company_memberships.active.owners.select(:company_id)
 
     # Owner/collaborator access requires an ACTIVE membership in the project's
     # company — a user revoked from a company loses its projects even if they
     # still own rows there. (Super admins don't use this scope — /admin only.)
-    where(company_id: admin_company_ids)
+    # Keep in step with #opened_by_role?.
+    where(company_id: admin_company_ids, visibility: "company_admins")
+      .or(where(company_id: owner_company_ids, visibility: "company_owners"))
       .or(where(owner: user).where(company_id: member_company_ids))
       .or(where(id: user.collaborated_projects.select(:id)).where(company_id: member_company_ids))
+  }
+
+  # The projects whose visibility keeps `user` out, in any company. A project open to
+  # company admins is not among them even when `user` cannot open it: company-wide
+  # lists (Sessions, a member's page) show those as they always have.
+  scope :hidden_from, ->(user) {
+    hiding = where(visibility: HIDING_VISIBILITIES)
+    user ? hiding.where.not(id: for_user(user).select(:id)) : hiding
   }
 
   # The projects of one company a person can reach.
@@ -149,7 +168,7 @@ class Project < ApplicationRecord
     return false unless membership
 
     owner_id == user.id ||
-      membership.admin? ||
+      opened_by_role?(membership) ||
       project_collaborators.exists?(user: user)
   end
 
@@ -158,8 +177,41 @@ class Project < ApplicationRecord
   def accessible_user_ids(user_ids)
     collaborator_ids = project_collaborators.where(user_id: user_ids).pluck(:user_id).to_set
     CompanyMembership.active.where(company_id: company_id, user_id: user_ids)
-                     .select { |membership| owner_id == membership.user_id || membership.admin? || collaborator_ids.include?(membership.user_id) }
+                     .select { |membership| owner_id == membership.user_id || opened_by_role?(membership) || collaborator_ids.include?(membership.user_id) }
                      .map(&:user_id).to_set
+  end
+
+  # Whether a company role alone, without being on the project, opens it. Keep in
+  # step with the scope .for_user.
+  def opened_by_role?(membership)
+    case visibility.to_s
+    when "company_admins" then membership.admin?
+    when "company_owners" then membership.owner?
+    else false
+    end
+  end
+
+  def hidden_from?(user)
+    HIDING_VISIBILITIES.include?(visibility.to_s) && !(user && accessible_by?(user))
+  end
+
+  # What a company-wide list calls the project for `user`: a project hidden from them
+  # is named for its owner, never by its own name.
+  def name_for(user)
+    hidden_from?(user) ? hidden_name : name
+  end
+
+  # #name_for over a whole list, `{ id => name }`, loading owners only for the
+  # projects hidden from `user`.
+  def self.names_for(projects, user)
+    hidden_ids = hidden_from(user).where(id: projects.map(&:id)).pluck(:id).to_set
+    hidden = projects.select { |project| hidden_ids.include?(project.id) }
+    ActiveRecord::Associations::Preloader.new(records: hidden, associations: :owner).call
+    projects.to_h { |project| [ project.id, hidden_ids.include?(project.id) ? project.hidden_name : project.name ] }
+  end
+
+  def hidden_name
+    "Private project · #{owner&.name}"
   end
 
   # Check if user is admin of project (owner only)
@@ -172,10 +224,11 @@ class Project < ApplicationRecord
   end
 
   # Hands the project to another member. The previous owner stays on as a
-  # collaborator unless they are leaving the company; a collaborator row for
-  # the new owner goes, since ProjectCollaborator refuses a row for the
-  # project's own owner.
+  # collaborator unless they are leaving the company or the project is private,
+  # which has no collaborators; a collaborator row for the new owner goes, since
+  # ProjectCollaborator refuses a row for the project's own owner.
   def transfer_ownership_to(new_owner, keep_previous_owner: true)
+    keep_previous_owner = false if visibility_private?
     transaction do
       lock!
       unless new_owner && ownership_candidates.exists?(id: new_owner.id)
@@ -249,11 +302,20 @@ class Project < ApplicationRecord
     end
   end
 
+  # A private project stays with an owner who left the company: nobody else may
+  # open it, so there is no one to hand it to (docs/design/project-visibility.md).
   def owner_belongs_to_company
     return unless owner && company
+    return if visibility_private? && persisted? && !will_save_change_to_owner_id?
     return if owner.company_memberships.active.exists?(company_id: company_id)
 
     errors.add(:owner, "must have an active membership in the project's company")
+  end
+
+  def private_has_no_collaborators
+    return unless project_collaborators.exists?
+
+    errors.add(:visibility, "can't be private while the project has members besides its owner. Remove them first")
   end
 
   # The sessions go with their logs in the daily purge (Sessions::DetachedPurge), which

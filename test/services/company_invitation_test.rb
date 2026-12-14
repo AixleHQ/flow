@@ -57,7 +57,8 @@ class CompanyInvitationTest < ActiveSupport::TestCase
   end
 
   test "the projects picked with the invitation are joined at once, other companies' skipped" do
-    picked = create(:project, company: @company, owner: create(:user, :admin, company: @company))
+    @inviter = create(:user, :admin, company: @company)
+    picked = create(:project, company: @company, owner: @inviter)
     unpicked = create(:project, company: @company, owner: picked.owner)
     other_company = create(:company)
     foreign = create(:project, company: other_company, owner: create(:user, :admin, company: other_company))
@@ -72,7 +73,7 @@ class CompanyInvitationTest < ActiveSupport::TestCase
   end
 
   test "sending a pending invitation again adds the newly picked projects" do
-    owner = create(:user, :admin, company: @company)
+    owner = @inviter = create(:user, :admin, company: @company)
     first, second = create_list(:project, 2, company: @company, owner: owner)
     member = create(:user, company: @company, membership_state: "invited")
     first.add_collaborator(member)
@@ -84,7 +85,8 @@ class CompanyInvitationTest < ActiveSupport::TestCase
   end
 
   test "a revoked member invited again joins the picked projects" do
-    project = create(:project, company: @company, owner: create(:user, :admin, company: @company))
+    @inviter = create(:user, :admin, company: @company)
+    project = create(:project, company: @company, owner: @inviter)
     member = create(:user, :employee, company: @company)
     @company.company_memberships.find_by!(user: member).revoke!
 
@@ -92,6 +94,19 @@ class CompanyInvitationTest < ActiveSupport::TestCase
 
     assert_equal :invited, result.status
     assert project.project_collaborators.exists?(user: member)
+  end
+
+  test "only projects the inviter reaches are joined, and never a private one" do
+    @inviter = create(:user, :admin, company: @company)
+    owner = create(:user, :owner, company: @company)
+    open_to_admins = create(:project, company: @company, owner: owner)
+    owners_only = create(:project, company: @company, owner: owner, visibility: "company_owners")
+    own_private = create(:project, company: @company, owner: @inviter, visibility: "private")
+
+    result = invite("jane@example.com", project_ids: [ open_to_admins.id, owners_only.id, own_private.id ])
+
+    assert_equal :invited, result.status
+    assert_equal [ open_to_admins ], User.find_by!(email: "jane@example.com").collaborated_projects.to_a
   end
 
   test "members and platform administrators are left alone" do

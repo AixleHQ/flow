@@ -102,10 +102,11 @@ class Web::Company::MembersController < Web::Company::ApplicationController
     params.require(:user).permit(:email, :name, project_ids: [])
   end
 
-  # The projects an invitation can add the person to. Only an admin invites, and
-  # an admin reaches every project of the company.
+  # The projects an invitation can add the person to: what the inviting admin
+  # reaches, less private projects, which take no members.
   def invite_projects
-    current_company.projects.where.not(state: "archived").order(:name).map { |p| { id: p.id, name: p.name } }
+    Project.for_user_in_company(current_user, current_company).without_visibility(:private)
+           .where.not(state: "archived").order(:name).map { |p| { id: p.id, name: p.name } }
   end
 
   def allowed_role

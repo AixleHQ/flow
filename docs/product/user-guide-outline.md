@@ -279,7 +279,7 @@ sessions can also run on their own). They share a single list.
 - **What it is.** Usage and cost: spend, sessions, tokens, success — by
   project, agent, and source.
 - **Two levels.** Project **Analytics** for the team; company **Analytics**
-  and company **Sessions** for admins, across all projects.
+  and company **Sessions** for admins, across every project not hidden from them.
 - **What you do.** Answer "what did this cost us?", "which workflows work?",
   "where does agent time go?"
 - *Afterwards:* cost conversations happen with numbers, per project and per

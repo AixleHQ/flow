@@ -98,6 +98,27 @@ class PersonalMCPProjectConfigTest < ActionDispatch::IntegrationTest
     assert_equal @company, project.company
   end
 
+  test "create_project makes a private project when asked, and list_projects says so" do
+    created = payload(call_tool("create_project", { name: "Sandbox", visibility: "private" }))
+
+    assert_equal "private", created["visibility"]
+    assert Project.find(created["id"]).visibility_private?
+    listed = payload(call_tool("list_projects"))["projects"].find { |row| row["id"] == created["id"] }
+    assert_equal "private", listed["visibility"]
+  end
+
+  test "update_project_settings changes who sees the project for its owner only" do
+    assert_not error?(call_tool("update_project_settings", { project_id: @project.id, visibility: "company_owners" }))
+    assert_equal "company_owners", @project.reload.visibility
+
+    colleague_project = create(:project, company: @company, owner: create(:user, :employee, company: @company))
+    body = call_tool("update_project_settings", { project_id: colleague_project.id, visibility: "company_owners" })
+
+    assert error?(body)
+    assert_match(/Only the project's owner/, body.dig("result", "content").map { |c| c["text"] }.join("\n"))
+    assert_equal "company_admins", colleague_project.reload.visibility
+  end
+
   # Attaching a repository is a plain project write, so a collaborator without
   # the company admin role manages them; only the read-only viewer is refused.
   test "a collaborator without the admin role can manage repositories" do

@@ -38,6 +38,7 @@ import { z } from 'zod';
 
 import type TaskBudgetDefault from 'types/generated/TaskBudgetDefault';
 
+import type { ProjectVisibility } from 'shared/lib/projectVisibility';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import { companyProjectPath, companyProjectSettingsPath, companyProjectsPath } from 'shared/routes';
 import { ReservationsPausedAlert } from 'shared/ui';
@@ -46,6 +47,7 @@ import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 import { TransferOwnershipModal } from '../TransferOwnershipModal';
 
+import { ProjectVisibilityCard } from './ProjectVisibilityCard';
 import { ProjectWorkersSection } from './ProjectWorkersSection';
 import classes from './SettingsPage.module.css';
 import { TaskBudgetDefaultCard } from './TaskBudgetDefaultCard';
@@ -98,6 +100,9 @@ interface ProjectSettings {
   canDelete: boolean;
   interactivePagesEnabled: boolean;
   interactivePagesAvailable: boolean;
+  visibility: ProjectVisibility;
+  canChangeVisibility: boolean;
+  hasMembers: boolean;
 }
 
 interface ConcurrencyAllocation {
@@ -507,6 +512,13 @@ const SettingsPage = () => {
               </Box>
             </div>
           </Card>
+
+          <ProjectVisibilityCard
+            projectId={project.id}
+            visibility={project.visibility}
+            canChange={project.canChangeVisibility}
+            hasMembers={project.hasMembers}
+          />
 
           <Card p={22} withBorder radius={8}>
             <div className={classes.secLabel}>

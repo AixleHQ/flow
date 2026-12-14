@@ -2,9 +2,10 @@
 
 class Web::Company::PagesController < Web::Company::ApplicationController
   def index
-    pages = Page.shared_with(current_company).includes(:project).order(updated_at: :desc)
+    pages = Page.shared_with(current_company).includes(:project).order(updated_at: :desc).to_a
+    project_names = Project.names_for(pages.map(&:project).uniq, current_user)
     render inertia: "Company/Pages/Index", props: {
-      pages: pages.map { |page| CompanySharedPageResource.new(page).to_h }
+      pages: pages.map { |page| CompanySharedPageResource.new(page, params: { project_names: project_names }).to_h }
     }
   end
 

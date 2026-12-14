@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class ProjectResource < ApplicationResource
-  attributes :id, :name, :description, :slug, :state, :created_at, :updated_at
+  attributes :id, :name, :description, :slug, :state, :visibility, :created_at, :updated_at
 
   typelize :number
   attribute :collaborators_count do |project|
