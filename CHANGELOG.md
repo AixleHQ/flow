@@ -14,7 +14,6 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
-- Runners: a `coder` runner takes `execution_mode` (`container` or `host`, default `container`) and `host.agent_sudo` in its config. A host runner's sessions start with `host.start` and end with `host.stop`, and its workspaces are installed with `--host-sessions`. `execution_mode` is set when the runner is created and refused with `execution_mode_locked` on a later change; `manual` and `kubernetes` runners refuse both keys. The `external_runners_host` flag, off by default, will hide the form's host option; the form itself comes in a later change.
 - Runners: the runner form offers the host execution mode for a `coder` runner, when the `external_runners_host` flag is on for the company. The mode is chosen when the runner is created and shown read-only afterwards, `host.agent_sudo` appears in host mode, and the container options host mode ignores are hidden (the image override stays). The runner page shows the mode and the agent sudo, and the user guide has a Host mode section with the template's requirements and the risks.
 - **Inbox**: when Flow is updated to a new release, everyone gets an Inbox item that lists what changed for them and links to that release in the changelog. It shows the first sentence of each change with its area, five at first and the rest on **Show more**, and covers every release skipped since the last one. Turn it off with **What's new when Aixle Flow is updated** on **Profile → Notifications**; muting a workspace does not hold it back.
 - **Docs**: each release on the changelog links to itself. A link to one, such as `/changelog#v1.30.0`, opens the page at that release and marks it.
@@ -31,10 +30,6 @@ governance, community health — carry none.
   suspended OpenCode session continues its conversation when restored. Operators can override
   the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
-### Fixed
-- **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
-- Sessions & Runs: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2. Self-hosted installations: pull the new agent images.
-
 ### Changed
 - **Templates**: the Workflow Catalog became Company templates. The release moves every workflow it listed into a company template under its publisher, in the background; a name two projects shared gets the project's name added. A workflow that cannot be moved stays in its project and its publisher, or the company's admins once the publisher has left, gets an Inbox item saying why. The old catalog's address leads to Company templates.
 - **Templates**: the personal MCP's `export_template` is replaced by `publish_template`, which takes a required `target` (`community`, `company` or `agency`). A connected agent finds the new tool on its own; a saved prompt or script that names `export_template` must name `publish_template` with `target: community`.
@@ -43,6 +38,7 @@ governance, community health — carry none.
 - Runners: the platform now recommends `aixle-runner` 0.7.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.1) by their SHA-256. In host mode, the directories the runner creates under an agent's home belong to the file's owner, not root, so Cursor no longer fails with `EACCES` on `~/.cursor` and claude_code can write its transcript ([#1094](https://github.com/AixleHQ/flow/pull/1094)). It also updates Go dependencies ([#1108](https://github.com/AixleHQ/flow/pull/1108)).
 
 ### Fixed
+- **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
 - **Pages**: a hundred wrong passwords no longer close a page to everyone for 15 minutes. Past that count the page refuses the addresses that got the password wrong, and a visitor who has not can still unlock it; past 500 it refuses every address, so guessing from many addresses stays bounded.
 - **Reviews**: visitors with a page's password can leave 100 pieces of feedback on one review, down from 500. Members' feedback is not counted.
 - **Pages**: a small archive that unpacks past the 20 MiB limit of a page version is refused before it is read. Publishing one could exhaust the memory of the process that took it.
