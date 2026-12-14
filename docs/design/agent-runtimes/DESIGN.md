@@ -3943,7 +3943,7 @@ runner of the mixed run; and a host runner with `fresh`.
 | 23 | Hosted sessions are unchanged. | Pass |
 | 24 | Container-mode runner sessions are unchanged. | Pass |
 | **Start time** | | |
-| 25 | The start time of a host session against row 18 and §18.9. | See below (host cold 3 to 4 min, warm about 38 s). | |
+| 25 | The start time of a host session against row 18 and §18.9. | See below (host cold 3 to 4 min, warm about 38 s). |
 
 **Start time.** Measured from the session's creation to the first poll that saw `ready`,
 with a 4 to 8 s poll. A host cold start took 3 min 03 s and 3 min 47 s (the second includes
