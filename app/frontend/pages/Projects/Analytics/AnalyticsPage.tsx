@@ -99,7 +99,7 @@ interface WorkflowCostData {
   totals: WorkflowCostTotals;
 }
 
-interface Props {
+type Props = {
   project: Project;
   scope: Scope;
   period: Period;
@@ -114,7 +114,7 @@ interface Props {
   costToken?: CostTokenData;
   workflowCosts?: WorkflowCostData;
   activityHeatmap?: HeatmapData;
-}
+};
 
 // Same warm rota as AGENT_COLOR, applied by rank (highest-cost workflow first) so the
 // per-workflow dot/bar/progress-bar color stays consistent across the table and both charts.
@@ -186,7 +186,7 @@ function WorkflowCostSkeletons() {
 // --- Data panels (read data from usePage) ---
 
 function DurationPanel() {
-  const { duration } = usePage<{ props: Props }>().props as unknown as Props;
+  const { duration } = usePage<Props>().props;
   if (!duration) return null;
 
   return (
@@ -212,7 +212,7 @@ function DurationPanel() {
 }
 
 function WorkflowCostsPanel() {
-  const { workflowCosts } = usePage<{ props: Props }>().props as unknown as Props;
+  const { workflowCosts } = usePage<Props>().props;
   if (!workflowCosts) return null;
 
   const { totals: wfTotals, workflows: wfWorkflows, timeSeries: wfTimeSeries } = workflowCosts;
@@ -525,7 +525,7 @@ function WorkflowCostsPanel() {
 }
 
 function HeatmapPanel() {
-  const { activityHeatmap } = usePage<{ props: Props }>().props as unknown as Props;
+  const { activityHeatmap } = usePage<Props>().props;
   if (!activityHeatmap) return null;
 
   return (
@@ -551,7 +551,7 @@ const AnalyticsPage = () => {
     costToken,
     workflowCosts,
     sources,
-  } = usePage<{ props: Props }>().props as unknown as Props;
+  } = usePage<Props>().props;
   const tickInterval = useMemo(() => tickIntervalForWindow({ from, to }), [from, to]);
   const periodWindow: PeriodWindow = { period, from, to };
   const [usageScope, setUsageScope] = useState<UsageScope>('all');
