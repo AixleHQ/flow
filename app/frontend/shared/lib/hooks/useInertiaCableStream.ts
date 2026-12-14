@@ -76,7 +76,7 @@ export function useInertiaCableStream(signedStreamName: string | undefined, opti
           received(data: Record<string, unknown>) {
             if (data.type === 'refresh') scheduleReload();
           },
-        } as unknown as Subscription,
+        },
       );
     }, 50);
 

@@ -122,18 +122,6 @@ export default typescriptEslint.config(
       'no-restricted-syntax': ['error', ...HARDCODED_COLOR, DOUBLE_CAST],
     },
   },
-  {
-    // `x as unknown as T` switches the type checker off for that value. Files that
-    // did it before this rule, frozen 2026-09-23 — the list only ever shrinks.
-    files: [
-      'app/frontend/pages/Profile/Show.tsx',
-      'app/frontend/shared/lib/hooks/useInertiaCableStream.ts',
-      'app/frontend/shared/resources/usage/UsageAnalytics.tsx',
-    ],
-    rules: {
-      'no-restricted-syntax': ['error', ...HARDCODED_COLOR],
-    },
-  },
   // Feature-Sliced layers point one way: shared is imported by pages and layouts,
   // never the reverse. Steiger does not resolve the baseUrl-style `pages/...`
   // specifiers, so it missed shared/ui/AppSidebar importing a page component.
