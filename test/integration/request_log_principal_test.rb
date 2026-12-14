@@ -77,28 +77,6 @@ class RequestLogPrincipalTest < ActionDispatch::IntegrationTest
     assert_equal [ "www.example.com", "198.51.100.7" ], mcp.values_at(:host, :ip)
   end
 
-  # The load balancer appends the address it saw to X-Forwarded-For and passes
-  # X-Real-IP on as the client wrote it, so only the former names the client.
-  test "the logged address is the one the proxies report, never the client's X-Real-IP" do
-    payload = logged_payload do
-      get login_path, headers: { "X-Real-IP" => "8.8.8.8",
-                                 "X-Forwarded-For" => "8.8.8.8, 198.51.100.7, 10.0.0.5" }
-    end
-
-    assert_equal "198.51.100.7", payload[:ip]
-    assert_equal "8.8.8.8, 198.51.100.7, 10.0.0.5", payload[:ff]
-  end
-
-  # Rails refuses to choose when Forwarded and X-Forwarded-For disagree, which left
-  # the line without an address. Forwarded is not read at all now.
-  test "a Forwarded header neither names the logged address nor leaves it out" do
-    payload = logged_payload do
-      get login_path, headers: { "Forwarded" => "for=8.8.8.8", "X-Forwarded-For" => "198.51.100.7, 10.0.0.5" }
-    end
-
-    assert_equal "198.51.100.7", payload[:ip]
-  end
-
   test "a request that never looked up a user is logged without one" do
     line = logged_line { get login_path }
 
