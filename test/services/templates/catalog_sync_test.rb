@@ -75,6 +75,22 @@ class Templates::CatalogSyncTest < ActiveSupport::TestCase
     assert_equal Templates::CatalogSync::REMOVED_REASON, row.revocation_reason
   end
 
+  test "a company's own template is neither listed, revoked nor rewritten by a sync" do
+    company = create(:company)
+    own = create_catalog_template.tap do |row|
+      row.update!(company: company, namespace: CatalogTemplate.company_namespace(company), commit_sha: "company-0123456789ab")
+    end
+
+    sync
+    @repo.remove_template("acme/dev-team-sdlc").commit!
+    sync
+
+    assert_not own.reload.revoked?
+    assert_equal "company-0123456789ab", own.commit_sha
+    assert_equal [ "acme/dev-team-sdlc" ], CatalogTemplate.community.map(&:identifier)
+    assert_empty CatalogTemplate.listed
+  end
+
   test "revoked.yaml withdraws a template that is still in the repository" do
     @repo.put("revoked.yaml", "- { template: acme/dev-team-sdlc, reason: Ships a broken image. }")
 

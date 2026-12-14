@@ -32,7 +32,6 @@ module Web
           assert_not p.create?
           assert_not p.update?
           assert_not p.destroy?
-          assert_not p.publish?
           assert_not p.duplicate?
         end
 

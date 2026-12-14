@@ -85,8 +85,8 @@ they name a flow users would recognize.
 
 | Area | What it covers |
 | --- | --- |
-| **Templates** | The public template catalog: projects, workflows, boards and resources to install into a project |
-| **Workflow Catalog** | Shared workflows the team can copy into a project |
+| **Templates** | Community and company templates: projects, workflows, boards and resources to install into a project, and publishing them |
+| **Workflow Catalog** | Shared workflows the team could copy into a project, until company templates replaced it |
 | **Company analytics** | Spend and activity across projects (admins) |
 | **Company sessions** | Cross-project run visibility (admins) |
 | **Company assets** | Workspace-level files (admins) |
@@ -170,7 +170,7 @@ Every area above is documented in one chapter of the
 | Secrets & Variables | 17. Secrets & Variables |
 | Analytics | 18. Analytics |
 | Settings | 19. Settings |
-| Templates, Workflow Catalog, Company analytics / sessions / assets / members / settings | 20. The company workspace |
+| Templates, Company templates, Workflow Catalog, Company analytics / sessions / assets / members / settings | 20. The company workspace |
 | Docs | Not a chapter — the operator portal at `/docs` is a separate document set |
 
 ## Out of scope

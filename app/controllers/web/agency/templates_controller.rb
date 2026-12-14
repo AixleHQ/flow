@@ -1,31 +1,16 @@
 # frozen_string_literal: true
 
-# The agency's own template catalog (docs/design/agency-partners.md §6.5): publish a
-# project as a template, then install it in many clients at once.
+# The agency's own template catalog (docs/design/agency-partners.md §6.5): templates an
+# agency admin published over the MCP (publish_template), installed in many clients at once.
 class Web::Agency::TemplatesController < Web::Agency::ApplicationController
-  before_action :require_agency_admin, only: %i[create destroy install]
+  before_action :require_agency_admin, only: %i[destroy install]
 
   def index
     clients = client_companies.to_a
     render inertia: "Agency/Templates/Index", props: {
       templates: Agencies::TemplateCatalog.templates(@agency).map { |template| template_row(template, clients) },
-      clients: clients.map { |company| { id: company.id, name: company.name } },
-      projects: publishable_projects.map { |project| { id: project.id, name: project.name, company_name: project.company.name } }
+      clients: clients.map { |company| { id: company.id, name: company.name } }
     }
-  end
-
-  def create
-    name = params[:name].to_s.strip
-    return publish_failed(name: "Enter a name") if name.empty?
-
-    project = publishable_projects.find(params.require(:project_id))
-    template = Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: name, summary: params[:summary])
-    redirect_to agency_templates_path(agency_slug: @agency.slug),
-                notice: "#{template.name} version #{template.version} is in the catalog"
-  rescue Templates::Exporter::ExportError => e
-    publish_failed(project_id: e.errors.to_sentence)
-  rescue ActiveRecord::RecordInvalid => e
-    publish_failed(name: e.record.errors.full_messages.to_sentence)
   end
 
   def destroy
@@ -50,17 +35,6 @@ class Web::Agency::TemplatesController < Web::Agency::ApplicationController
   end
 
   private
-
-  def publish_failed(errors)
-    redirect_to agency_templates_path(agency_slug: @agency.slug), inertia: { errors: errors }
-  end
-
-  # Projects the person may export: those they reach in the agency's clients and
-  # in the agency's own workspaces.
-  def publishable_projects
-    company_ids = @agency.clients.select(:id).map(&:id) + @agency.own_workspaces.pluck(:company_id)
-    Project.for_user(current_user).where(company_id: company_ids).with_state(:active).includes(:company).order(:name)
-  end
 
   def template_row(template, clients)
     versions = Agencies::TemplateCatalog.installed_versions(template, clients.map(&:id))

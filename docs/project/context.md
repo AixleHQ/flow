@@ -401,7 +401,7 @@ app/
       application.tsx                   # createInertiaApp + MantineProvider + Sentry
     pages/                              # Route-mapped screens (slice-by-feature)
       Projects/                         # Board, Workflows, Sessions, Settings, etc.
-      Company/                          # Members, Sessions, Settings, Assets, Analytics, WorkflowCatalog
+      Company/                          # Members, Sessions, Settings, Assets, Analytics, Pages, Users, Workers
       Auth/                             # Login
       Profile/                          # User profile
       Onboarding/                       # Onboarding flow

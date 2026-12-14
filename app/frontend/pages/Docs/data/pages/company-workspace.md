@@ -10,15 +10,24 @@ created. If you belong to more than one company, a switcher on the far left
 moves between workspaces — each with its own projects, members, and numbers.
 Cmd/Ctrl+click a company there to open it in a new tab.
 
-## Workflow Catalog
+## Company templates
 
-Workflows published from a project land in the catalog, with their publisher
-named, for everyone who [sees that project](/docs/people-and-access#who-sees-a-project). Anyone can search it, and **Duplicate to project** copies one into a
-project of their choice — the copy is theirs to edit, so adjusting the steps
-does not touch the original.
+**Company templates** lists the templates people in the company published from
+their projects: a whole project, workflows, agents, skills, tools, MCP servers,
+files or variables. Everyone in the company sees them and can install them into
+the company's projects, as they install a [Community template](/docs/templates),
+with the same plan, conflict choices and setup checklist. An install is a copy:
+changing it does not touch the template, and a new version of the template does
+not change what was installed.
 
-If you are not on any project yet, the catalog says so instead of offering a
-project to copy into.
+A template's page has **Publish new version**, which opens Aixle Builder in the
+project the template came from, and **Withdraw**, for its publisher, the owner of
+that project and the company's admins. A withdrawn template can no longer be
+installed; projects that installed it keep what they got.
+
+The Workflow Catalog that came before became company templates: every workflow it
+listed is a template now, under its publisher. A workflow that could not be
+moved stays in its project, and its publisher gets an Inbox item saying why.
 
 ## Company-wide monitoring (admins)
 

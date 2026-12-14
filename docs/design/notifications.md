@@ -90,6 +90,7 @@ of it.
 | `session.suspended`, `session.restore_expiring` | the session's user | on | `Sessions::Lifecycle`, `Sessions::SuspensionExpiry` |
 | `membership.role_changed` | the member | on | `CompanyMembership` callbacks |
 | `membership.invitation_accepted` | the inviter | on | `CompanyMembership` callbacks |
+| `company_template.not_moved` | the workflow's publisher, or the company's owners and admins once the publisher has left | on | `Templates::MoveWorkflowCatalogJob` (docs/design/company-templates.md) |
 
 `access_revoked` stays an email only: the person no longer sees that workspace's Inbox items.
 

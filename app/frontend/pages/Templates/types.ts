@@ -1,4 +1,8 @@
-export type TemplateKind = 'project' | 'workflow' | 'board' | 'agent' | 'skill' | 'connector';
+export type TemplateKind =
+  'project' | 'workflow' | 'board' | 'agent' | 'skill' | 'connector' | 'tool' | 'files' | 'variables';
+
+/** Where a template comes from: the public catalog, or a company's own. */
+export type TemplateSource = 'community' | 'company' | 'agency';
 
 export interface TemplateRequires {
   integrations: string[];
@@ -27,6 +31,9 @@ export interface TemplateSummary {
   installCount: number;
   requires: TemplateRequires;
   includes: Record<string, number>;
+  source: TemplateSource;
+  publishedBy: string | null;
+  publishedAt: string | null;
 }
 
 export interface TemplateInput {
@@ -68,6 +75,9 @@ export const KIND_LABELS: Record<TemplateKind, string> = {
   agent: 'Agent',
   skill: 'Skill',
   connector: 'Connector',
+  tool: 'Tool',
+  files: 'Files',
+  variables: 'Variables',
 };
 
 export const KIND_COLORS: Record<TemplateKind, string> = {
@@ -77,6 +87,9 @@ export const KIND_COLORS: Record<TemplateKind, string> = {
   agent: 'orange',
   skill: 'yellow',
   connector: 'teal',
+  tool: 'cyan',
+  files: 'gray',
+  variables: 'grape',
 };
 
 const INCLUDE_LABELS: Record<string, [string, string]> = {

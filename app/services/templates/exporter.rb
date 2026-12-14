@@ -25,10 +25,11 @@ module Templates
     STEP_SETTINGS = Installer::STEP_SETTINGS
 
     # @param workflow_ids [Array<Integer>, nil] nil exports every workflow, [] none
-    # @param agent_ids / skill_ids [Array<Integer>] exported even when no workflow uses them —
-    #   how an agent or skill template is made
-    def initialize(project:, namespace:, slug:, name:, workflow_ids: nil, agent_ids: [], skill_ids: [], include_board: true,
-                   include_assets: false, summary: nil)
+    # @param agent_ids / skill_ids / tool_ids / mcp_server_ids / asset_ids / config_item_ids [Array<Integer>]
+    #   exported even when no workflow uses them — how a template of single resources is made
+    def initialize(project:, namespace:, slug:, name:, workflow_ids: nil, agent_ids: [], skill_ids: [], tool_ids: [],
+                   mcp_server_ids: [], asset_ids: [], config_item_ids: [], include_board: true, include_assets: false,
+                   summary: nil)
       @project = project
       @namespace = namespace
       @slug = slug
@@ -37,6 +38,10 @@ module Templates
       @workflow_ids = workflow_ids
       @agent_ids = Array(agent_ids)
       @skill_ids = Array(skill_ids)
+      @tool_ids = Array(tool_ids)
+      @mcp_server_ids = Array(mcp_server_ids)
+      @asset_ids = Array(asset_ids)
+      @chosen_config_item_ids = Array(config_item_ids)
       @include_board = include_board
       @include_assets = include_assets
       @errors = []
@@ -66,6 +71,10 @@ module Templates
       workflows = export_workflows
       @agent_ids.each { |id| agent_key(id, "agent #{id}") }
       @skill_ids.each { |id| skill_key(id, "skill #{id}") }
+      @tool_ids.each { |id| tool_key(id, "tool #{id}") }
+      @mcp_server_ids.each { |id| server_key(id, "MCP server #{id}") }
+      @asset_ids.each { |id| chosen_asset_key(id) }
+      @chosen_config_item_ids.each { |id| config_item_name(id, "config item #{id}") }
       definition["board"] = export_board if @include_board && @project.board
       definition["agents"] = @agents.values if @agents.any?
       definition["skills"] = @skills.values if @skills.any?
@@ -397,6 +406,15 @@ module Templates
           "tags" => asset.tags.presence }.compact
       end
       key
+    end
+
+    # A file chosen on its own: it must be this project's, whatever include_assets says.
+    def chosen_asset_key(id)
+      asset = Asset.find_by(id: id)
+      return unresolved("asset #{id} no longer exists") unless asset
+      return unresolved("file #{asset.name} belongs to another project") unless asset.scope == @project
+
+      @include_assets ? asset_key(id, "file #{asset.name}") : unresolved("file #{asset.name}: export with include_assets")
     end
 
     def config_item_name(id, where)

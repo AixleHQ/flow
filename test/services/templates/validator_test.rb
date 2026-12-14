@@ -33,7 +33,7 @@ class Templates::ValidatorTest < ActiveSupport::TestCase
     empty = Templates::Package.new(definition: { "format_version" => 1, "namespace" => "acme", "slug" => "x", "version" => 1, "name" => "X" })
 
     assert_includes Templates::Validator.new(empty).errors,
-                    "the template installs nothing — add at least one agent, skill, server, tool, board or workflow"
+                    "the template installs nothing — add at least one agent, skill, server, tool, file, variable, board or workflow"
   end
 
   test "validate! raises with every error listed" do
