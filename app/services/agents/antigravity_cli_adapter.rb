@@ -436,6 +436,9 @@ module Agents
 
     def mcp_merge_strategy = :merge_json
 
+    # The TUI says `esc to cancel` while a turn runs.
+    def interrupt_keys = [ "Escape" ]
+
     private
 
     # The `/usage` print-mode envelope is a single JSON line; the CLI may

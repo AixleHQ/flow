@@ -234,6 +234,9 @@ namespace :api, defaults: { format: :json } do
         post :restore
         post :reset
         get :terminal_log
+        get :chat
+        post :chat_message
+        post :chat_stop
       end
     end
 

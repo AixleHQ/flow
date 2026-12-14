@@ -142,6 +142,26 @@ class TerminalSessionResource < ApplicationResource
     "/api/v1/terminal_sessions/#{session.id}/terminal_log"
   end
 
+  # The session as a conversation, for runtimes whose transcript Flow can read.
+  typelize "string | null"
+  attribute :chat_url do |session|
+    "/api/v1/terminal_sessions/#{session.id}/chat" if chat?(session)
+  end
+
+  # Where the session's owner writes to its agent while it runs (Sessions::ChatInput).
+  typelize "string | null"
+  attribute :chat_message_url do |session|
+    "/api/v1/terminal_sessions/#{session.id}/chat_message" if chat?(session)
+  end
+
+  # The chat's Stop, for a CLI whose interrupt key is known.
+  typelize "string | null"
+  attribute :chat_stop_url do |session|
+    next nil unless chat?(session) && AgentCredentialsService.for(session.agent_type).adapter.interrupt_keys.present?
+
+    "/api/v1/terminal_sessions/#{session.id}/chat_stop"
+  end
+
   typelize "string | null"
   attribute :watcher_url do |session|
     next nil if session.queued? || session.cancelled?
@@ -322,6 +342,10 @@ class TerminalSessionResource < ApplicationResource
   # (ContainerTicket); on the app's host they are unchanged.
   def with_ticket(url, session)
     ContainerTicket.append(url, user: params[:viewer], session: session)
+  end
+
+  def chat?(session)
+    !session.queued? && Sessions::Chat.supported?(session.agent_type)
   end
 
   def owned_by_viewer?(session)

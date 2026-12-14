@@ -220,6 +220,16 @@ module ContainerRuntime
       self
     end
 
+    # Runs every exec whose command contains `substring` in a real `sh`, against the
+    # virtual FS laid out under a scratch directory: for a shell program whose behaviour
+    # is what the test is about (Sessions::Chat::Reader cuts at line ends and filters in
+    # the container). Absolute paths under `/home/` in the command and its output are
+    # mapped to and from that directory.
+    def run_exec_in_shell(substring)
+      (@shell_routes ||= []) << substring
+      self
+    end
+
     def exec(_id, cmd, opts = {})
       @execs << cmd
       @exec_options << opts
@@ -231,6 +241,7 @@ module ContainerRuntime
         @exec_answers.delete(answer)
         return [ [ answer[:stdout] ], [ answer[:stderr] ], answer[:exit_code] ]
       end
+      return run_shell(cmd) if @shell_routes&.any? { |substring| command_string(cmd).include?(substring) }
       raising = @raising_execs.find { |r| command_string(cmd).include?(r[:substring]) }
       raise raising[:error] if raising
 
@@ -558,6 +569,20 @@ module ContainerRuntime
       clock = (@terminal_clock || Time.current).to_i
       lines = Array(@terminal_clients).map { |read_only, input_at| "#{read_only ? 1 : 0} #{input_at.to_i}" }
       [ clock, *lines ].join("\n")
+    end
+
+    def run_shell(cmd)
+      Dir.mktmpdir("fake-shell") do |root|
+        @fs.each do |path, content|
+          next unless path.start_with?("/home/")
+
+          FileUtils.mkdir_p(File.dirname("#{root}#{path}"))
+          File.binwrite("#{root}#{path}", content)
+        end
+        script = Array(cmd).last.to_s.gsub(%r{(?<=[\s'"])/home/}, "#{root}/home/")
+        stdout, stderr, status = Open3.capture3("/bin/sh", "-c", script, binmode: true)
+        [ [ stdout.gsub("#{root}/home/", "/home/") ], [ stderr ], status.exitstatus ]
+      end
     end
 
     # -- Per-agent virtual filesystem with realistic fixture data -------------

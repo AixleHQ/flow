@@ -191,6 +191,12 @@ module Agents
       assert_includes @adapter.session_log_paths, "/var/log/mitm/http.log"
     end
 
+    test "the updates file is kept under its session's id, since every session's has the same name" do
+      assert_includes @adapter.session_log_paths, "/home/grok/.grok/sessions/*/*/updates.jsonl"
+      assert_equal "s-1.updates.jsonl", @adapter.session_log_name("/home/grok/.grok/sessions/%2Fworkspace/s-1/updates.jsonl")
+      assert_equal "http.log", @adapter.session_log_name("/var/log/mitm/http.log")
+    end
+
     # The CLI ignores OTEL_RESOURCE_ATTRIBUTES; otlp-ingest turns these headers into the
     # resource attributes UsageStatisticsService checks.
     test "default_env_vars exports the CLI's own telemetry with full telemetry, naming the session in headers" do

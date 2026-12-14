@@ -91,8 +91,9 @@ may last, so a step suspended late in a long run has a shorter window.
 Open a run and you get one card per session, in run order, with the run's
 status, id, and totals in the header.
 
-- A **running session shows its terminal live**, embedded in the page. Before
-  the container is ready it reads *Session starting…*, then *Connecting to
+- A **running session shows live**, embedded in the page: as a
+  [chat](#reading-a-session-as-a-chat), or as its terminal under **Terminal**.
+  Before the container is ready it reads *Session starting…*, then *Connecting to
   terminal…*, then you are watching the agent work. When the session ends it
   reads *Session finishing…* until the run moves on. Someone else's session
   reads *Live view is private* when its owner has turned off *Show my active
@@ -107,6 +108,28 @@ status, id, and totals in the header.
 - Expand a session card for its prompt, its steps, and the note it left
   behind. A failed session shows its error there, and the header names
   *where* the run stopped rather than when it started.
+
+## Reading a session as a chat
+
+A session opens as a **Chat**: what was asked, what the agent answered, and the
+steps it took on the way — commands, files read and changed (with the change),
+searches, tool calls, its plan. The chat is read from the agent CLI's own record
+of the conversation, for every runtime, and for sessions you started by hand and
+the sessions of a workflow run alike. **Terminal** switches to the console.
+
+- Once the agent moves on, the steps it took fold under what they came to. The
+  stretch it is working on stays open, so you see it move.
+- A grey note says what nobody wrote in the chat: that the turn was stopped, that
+  the earlier conversation was summarized, an error from the model, or what Aixle
+  itself told the agent (a page visitor's message, a reminder that an automatic
+  session is not finished, a renewed sign-in).
+- **While the session runs, its owner can write to the agent** from the box under
+  the chat, and **Stop** interrupts the agent's turn. A message goes in only
+  while the agent waits at an empty prompt: while it works, or while its terminal
+  waits on a question, a menu or a half-typed message, the chat says so and keeps
+  what you wrote. Everyone else reads the chat without the box.
+- Gemini CLI and Cursor take a stopped turn out of their record, so the message
+  you sent before **Stop** does not stay in the chat.
 
 ## Steering a run
 

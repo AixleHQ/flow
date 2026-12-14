@@ -927,6 +927,11 @@ module Agents
         "#{home_dir}/.kiro/logs/*/*.log" ]
     end
 
+
+    # The TUI names no key while a turn runs (`Kiro is working · 6s · Type to steer · Ctrl+S
+    # to queue`); Escape stops it, measured on 3.8.1.
+    def interrupt_keys = [ "Escape" ]
+
     private
 
     # The bearer token and profile ARN, read out of the stored state database on demand

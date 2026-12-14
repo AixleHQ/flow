@@ -211,6 +211,71 @@ module Api
         assert_response :not_found
       end
 
+      test "chat returns a finished Claude Code session as a conversation" do
+        ts = create(:terminal_session, user: @user, project: @project, state: "finished")
+        body = { type: "user", uuid: "u1", timestamp: "2026-12-14T10:00:00Z",
+                 message: { role: "user", content: "Summarize the notes" } }.to_json
+        io = StringIO.new(body)
+        io.define_singleton_method(:original_filename) { "abc.jsonl" }
+        SessionLog.create!(terminal_session: ts, name: "abc.jsonl", file: io, file_size: body.bytesize,
+                           content_type: "application/x-ndjson")
+
+        get :chat, params: { id: ts.id }
+
+        assert_response :success
+        json = response.parsed_body
+        assert_equal "ok", json["status"]
+        assert_equal [ "Summarize the notes" ], json["entries"].map { |e| e["text"] }
+      end
+
+      test "chat returns 404 for a session no agent ran in" do
+        ts = create(:terminal_session, user: @user, project: @project, state: "finished", session_type: "tool_setup", agent_type: nil)
+
+        get :chat, params: { id: ts.id }
+
+        assert_response :not_found
+      end
+
+      test "chat_message types the owner's message into their agent's prompt" do
+        runtime = stub_container_runtime
+        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat")
+        rest = file_fixture("terminal_panes/claude_code/turn_ended_80x24.ansi").read
+        runtime.answer_exec(Sessions::ChatInput::SCREEN_BREAK, stdout: "#{rest}\n#{Sessions::ChatInput::SCREEN_BREAK}\n#{rest}\n#{Sessions::ChatInput::SCREEN_BREAK}\n1\n")
+
+        post :chat_message, params: { id: ts.id, text: "Add a test" }
+
+        assert_response :no_content
+        assert_includes runtime.execs.last, "Add a test"
+      ensure
+        cleanup_runtime_overrides
+      end
+
+      test "chat_message says why when the agent is in the middle of a turn" do
+        runtime = stub_container_runtime
+        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat")
+        runtime.answer_exec(Sessions::ChatInput::SCREEN_BREAK, stdout: "Working 1s\n#{Sessions::ChatInput::SCREEN_BREAK}\nWorking 2s")
+
+        post :chat_message, params: { id: ts.id, text: "Add a test" }
+
+        assert_response :conflict
+        assert_equal "busy", response.parsed_body["reason"]
+        assert_match(/still working/, response.parsed_body["error"])
+      ensure
+        cleanup_runtime_overrides
+      end
+
+      # Anyone the owner shares the session with can read its chat; writing to the agent is the owner's.
+      test "chat_message and chat_stop do not reach someone else's session" do
+        other = create(:user, :onboarding_completed, company: @company)
+        ts = create(:terminal_session, user: other, project: @project, state: "ready", container_id: "ctr-chat")
+
+        post :chat_message, params: { id: ts.id, text: "Add a test" }
+        assert_response :not_found
+
+        post :chat_stop, params: { id: ts.id }
+        assert_response :not_found
+      end
+
       test "terminal_log returns 404 for a non-terminal session" do
         ts = create(:terminal_session, :running, user: @user, project: @project)
 
