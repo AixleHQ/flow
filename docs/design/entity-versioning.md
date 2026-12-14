@@ -97,7 +97,8 @@ Registry skills now carry their whole directory in `skills.files` (#309), and bo
 
 ### 3.5 Name collision
 
-`Workflow#publish!` and `published_at` mean "shared to the company workflow catalog" (`workflow.rb:83`). This design introduces no "publish" wording.
+`published_at` meant "shared to the company workflow catalog", which company templates replaced
+([company-templates.md](./company-templates.md)). This design introduces no "publish" wording.
 
 ## 4. Data model
 

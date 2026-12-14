@@ -57,12 +57,13 @@ class PersonalMCPTemplatesTest < ActionDispatch::IntegrationTest
     assert_not_includes text(body), "tok-secret-value"
   end
 
-  test "export_template packages an installed project and refuses what it cannot carry" do
+  test "publish_template for the community packages a project and refuses what it cannot carry" do
     project = Project.find(payload(call_tool("install_template", { template: "acme/dev-team-sdlc", company_id: @company.id,
                                                                     idempotency_key: "e" }))["project_id"])
+    args = { project_id: project.id, target: "community", namespace: "acme", slug: "my-delivery", name: "My delivery",
+             whole_project: true }
 
-    body = call_tool("export_template", { project_id: project.id, namespace: "acme", slug: "my-delivery", name: "My delivery",
-                                          include_assets: true })
+    body = call_tool("publish_template", args)
     assert_not body.dig("result", "isError"), text(body)
     exported = payload(body)
     assert_equal "templates/acme/my-delivery", exported["directory"]
@@ -73,10 +74,46 @@ class PersonalMCPTemplatesTest < ActionDispatch::IntegrationTest
     assert(exported["notes"].any? { |note| note.include?("README.md and SETUP.md") })
 
     project.mcp_servers.find_by!(name: "Sentry").update!(headers: { "X-Org" => "acme" })
-    refused = call_tool("export_template", { project_id: project.id, namespace: "acme", slug: "my-delivery", name: "My delivery",
-                                            include_assets: true })
+    refused = call_tool("publish_template", args)
     assert refused.dig("result", "isError")
     assert_match(/X-Org holds a literal value/, text(refused))
+  end
+
+  test "publish_template without a target publishes nothing and lists the catalogs to ask about" do
+    project = create(:project, company: @company, owner: @user)
+
+    result = payload(call_tool("publish_template", { project_id: project.id }))
+
+    assert_equal false, result["published"] # rubocop:disable Minitest/RefuteFalse
+    assert_equal %w[community company], result["targets"].pluck("target")
+    assert_match(/Ask the user/, result["next"])
+  end
+
+  test "a company template is previewed, published on the preview's digest, then found and installed by colleagues" do
+    project = Project.find(payload(call_tool("install_template", { template: "acme/dev-team-sdlc", company_id: @company.id,
+                                                                    idempotency_key: "f" }))["project_id"])
+    workflow = project.workflows.find_by!(name: "Delivery")
+    args = { project_id: project.id, target: "company", name: "Delivery", workflow_ids: [ workflow.id ] }
+
+    preview = assert_no_difference(-> { CatalogTemplate.count }) { payload(call_tool("publish_template", args))["preview"] }
+    assert_match(/Everyone in #{@company.name}/, preview["audience"])
+    assert_equal [ "Delivery" ], preview["contents"]["workflows"]
+
+    published = payload(call_tool("publish_template", args.merge(confirm: preview["digest"])))
+    assert published["published"]
+    assert_equal preview["identifier"], published["identifier"]
+
+    colleague = create(:user, :employee, :onboarding_completed, company: @company)
+    @token = colleague.regenerate_mcp_token!
+    found = payload(call_tool("search_template_catalog", { source: "company" }))["results"]
+    assert_equal [ published["identifier"] ], found.pluck("identifier")
+    dry_run = payload(call_tool("install_template", { template: published["identifier"], company_id: @company.id,
+                                                      idempotency_key: "g", dry_run: true }))
+    assert dry_run["plan"]["resolved"]
+
+    @token = create(:user, :employee, :onboarding_completed).regenerate_mcp_token!
+    assert call_tool("get_template", { template: published["identifier"] }).dig("result", "isError")
+    assert_empty payload(call_tool("search_template_catalog", { source: "company" }))["results"]
   end
 
   test "the publish-template skill names the repository and the validator" do

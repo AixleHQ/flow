@@ -1,8 +1,9 @@
 import '@testing-library/jest-dom/vitest';
+import { router } from '@inertiajs/react';
 import { describe, expect, it } from 'vitest';
 
-import { buildTemplateDetail } from 'test/factories/template';
-import { renderAuthedPage, renderPage, screen, userEvent } from 'test/renderPage';
+import { buildCompanyTemplate, buildTemplateDetail } from 'test/factories/template';
+import { renderAuthedPage, renderPage, screen, userEvent, within } from 'test/renderPage';
 
 import ShowPage from './ShowPage';
 
@@ -51,6 +52,57 @@ describe('Templates/ShowPage', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Setup' }));
     expect(screen.getByRole('columnheader', { name: 'Set it when' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'SPEC_PATH' })).toBeInTheDocument();
+  });
+
+  it("offers a company's template a new version and a confirmed withdrawal", async () => {
+    renderAuthedPage(<ShowPage />, {
+      props: {
+        template: buildTemplateDetail({ ...buildCompanyTemplate() }),
+        installPath,
+        signedIn: true,
+        companyActions: {
+          templateId: 9,
+          catalogPath: '/company/acme/templates',
+          withdrawPath: '/company/acme/templates/9',
+          newVersionPath: '/company/acme/projects/4/aixle_builder/start',
+          newVersionBlocked: null,
+        },
+      },
+    });
+
+    const back = screen.getAllByRole('link', { name: 'Company templates' }).map((link) => link.getAttribute('href'));
+    expect(back).toContain('/company/acme/templates');
+    expect(screen.getByText(/published by Dana Reyes/)).toBeInTheDocument();
+    expect(screen.getByText(/Only into projects of this company/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publish new version' }));
+    expect(router.post).toHaveBeenCalledWith('/company/acme/projects/4/aixle_builder/start', { new_version_of: 9 });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Withdraw Weekly digest?' });
+    expect(router.delete).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Withdraw' }));
+    expect(router.delete).toHaveBeenCalledWith('/company/acme/templates/9');
+  });
+
+  it('keeps Publish new version off, with the reason, while the source cannot publish it', () => {
+    renderAuthedPage(<ShowPage />, {
+      props: {
+        template: buildTemplateDetail({ ...buildCompanyTemplate() }),
+        installPath,
+        signedIn: true,
+        companyActions: {
+          templateId: 9,
+          catalogPath: '/company/acme/templates',
+          withdrawPath: null,
+          newVersionPath: '/company/acme/projects/4/aixle_builder/start',
+          newVersionBlocked: 'People ops is archived',
+        },
+      },
+    });
+
+    expect(screen.getByRole('button', { name: 'Publish new version' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Withdraw' })).not.toBeInTheDocument();
   });
 
   it('shows why a withdrawn template cannot be installed', () => {

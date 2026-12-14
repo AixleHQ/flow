@@ -36,7 +36,7 @@ module PersonalTools
     end
 
     def execute
-      template = CatalogTemplate.find_by_identifier(params[:template])
+      template = CatalogTemplate.find_for(params[:template], user)
       return error("Template '#{params[:template]}' is not in the catalog") unless template
 
       installer = Templates::Installer.new(

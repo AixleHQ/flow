@@ -90,9 +90,11 @@ no agent connected.
 
 ### Templates for your clients
 
-From **Templates** an agency admin publishes one of their projects as a template that only the
-agency's people see, and installs it in several clients at once; each install creates a
-project in that client. The files the project's steps use go with it, so each client gets its
+An agency admin publishes a template that only the agency's people see from a project in a
+client or in the agency's own workspaces: **Publish as template**, or their own agent's
+`publish_template`, with the agency as the catalog. From **Templates** in the console they
+install it in several clients at once; each install creates a project in that client, whatever
+the template holds. The files the project's steps use go with it, so each client gets its
 own copy. Publishing again makes a new version, and **Update** brings the clients on an older
 one up to it: in the project the template was installed into, agents, skills, tools, workflows
 and files of the same name take the new version and what it adds is created. What they held

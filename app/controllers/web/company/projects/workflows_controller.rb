@@ -96,24 +96,6 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
     redirect_to company_project_workflows_path(current_project), alert: e.message
   end
 
-  def publish
-    workflow = current_project.workflows.not_drafts.find(params[:id])
-    workflow.publish!(current_user)
-    redirect_to company_project_workflows_path(current_project), notice: "Workflow published to catalog"
-  end
-
-  def unpublish
-    workflow = current_project.workflows.find(params[:id])
-
-    unless current_project_membership&.admin? || workflow.published_by_id == current_user.id
-      redirect_to company_project_workflows_path(current_project), alert: "Only the publisher or an admin can unpublish"
-      return
-    end
-
-    workflow.unpublish!
-    redirect_to company_project_workflows_path(current_project), notice: "Workflow removed from catalog"
-  end
-
   def duplicate
     source = Workflow.visible_for_project(current_project).find(params[:id])
     duplicator = WorkflowDuplicator.new(source, target_scope: current_project, actor: version_actor)

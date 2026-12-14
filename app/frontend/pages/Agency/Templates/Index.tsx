@@ -1,33 +1,15 @@
 import { router, usePage } from '@inertiajs/react';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Group,
-  Modal,
-  ScrollArea,
-  Select,
-  Stack,
-  Table,
-  Text,
-  Textarea,
-  TextInput,
-} from '@mantine/core';
-import { useForm } from '@mantine/form';
+import { Button, Checkbox, Group, Modal, ScrollArea, Stack, Table, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { IconTemplate, IconUpload } from '@tabler/icons-react';
-import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
+import { IconTemplate } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
-import { z } from 'zod';
 
 import { AgencyLayout, type AgencyPageProps } from 'layouts/AgencyLayout';
 
 import { formatDateMedium } from 'shared/lib/formatDate';
-import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
-import { agencyTemplatePath, agencyTemplatesPath, installAgencyTemplatesPath } from 'shared/routes';
+import { agencyTemplatePath, installAgencyTemplatesPath } from 'shared/routes';
 import { EmptyState } from 'shared/ui/EmptyState';
 import { PageHeader } from 'shared/ui/PageHeader';
-import { ResourceDrawer } from 'shared/ui/ResourceDrawer';
 import { ResourceTableShell, ResourceTh } from 'shared/ui/ResourceTable';
 
 export interface AgencyTemplate {
@@ -44,133 +26,10 @@ interface AgencyClient {
   name: string;
 }
 
-interface PublishableProject {
-  id: number;
-  name: string;
-  companyName: string;
-}
-
 type Props = AgencyPageProps & {
   templates: AgencyTemplate[];
   clients: AgencyClient[];
-  projects: PublishableProject[];
 };
-
-const publishSchema = z.object({
-  projectId: z.string().min(1, 'Choose a project'),
-  name: z.string().trim().min(1, 'Name the template'),
-  summary: z.string(),
-});
-
-type PublishValues = z.infer<typeof publishSchema>;
-
-const EMPTY_PUBLISH: PublishValues = { projectId: '', name: '', summary: '' };
-
-const message = (value: unknown) => (Array.isArray(value) ? value.join(' ') : String(value));
-
-const projectOptions = (projects: PublishableProject[]) => {
-  const groups = new Map<string, { value: string; label: string }[]>();
-  projects.forEach((project) => {
-    const items = groups.get(project.companyName) ?? [];
-    items.push({ value: String(project.id), label: project.name });
-    groups.set(project.companyName, items);
-  });
-  return [...groups].map(([group, items]) => ({ group, items }));
-};
-
-function PublishDrawer({
-  opened,
-  projects,
-  agencySlug,
-  onClose,
-}: {
-  opened: boolean;
-  projects: PublishableProject[];
-  agencySlug: string;
-  onClose: () => void;
-}) {
-  const [saving, setSaving] = useState(false);
-  const [otherErrors, setOtherErrors] = useState<string[]>([]);
-  const form = useForm<PublishValues>({ validate: zodResolver(publishSchema), initialValues: EMPTY_PUBLISH });
-
-  useEffect(() => {
-    if (!opened) return;
-    form.setInitialValues(EMPTY_PUBLISH);
-    form.reset();
-    setOtherErrors([]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opened]);
-
-  const requestClose = useUnsavedChanges({ opened, dirty: form.isDirty(), saving, onClose });
-
-  const chooseProject = (value: string | null) => {
-    form.setFieldValue('projectId', value ?? '');
-    const project = projects.find((candidate) => String(candidate.id) === value);
-    if (project && !form.values.name.trim()) form.setFieldValue('name', project.name);
-  };
-
-  const submit = (values: PublishValues) => {
-    setSaving(true);
-    setOtherErrors([]);
-    router.post(
-      agencyTemplatesPath(agencySlug),
-      { project_id: Number(values.projectId), name: values.name.trim(), summary: values.summary.trim() },
-      {
-        preserveScroll: true,
-        onSuccess: () => onClose(),
-        onError: (errors: Record<string, unknown>) => {
-          const { projectId, name, ...rest } = errors;
-          form.setErrors({
-            ...(projectId ? { projectId: message(projectId) } : {}),
-            ...(name ? { name: message(name) } : {}),
-          });
-          setOtherErrors(Object.values(rest).map(message));
-        },
-        onFinish: () => setSaving(false),
-      },
-    );
-  };
-
-  return (
-    <ResourceDrawer
-      opened={opened}
-      onClose={requestClose}
-      title="Publish a project"
-      footer={
-        <Button type="submit" form="agency-publish-form" fullWidth loading={saving}>
-          Publish
-        </Button>
-      }
-    >
-      <form id="agency-publish-form" onSubmit={form.onSubmit(submit)}>
-        <Stack gap="md">
-          <Text size="sm" c="var(--app-text-secondary)">
-            The project becomes a template only the agency&apos;s people see. Publishing under a name already in the
-            catalog adds a new version of it.
-          </Text>
-          {otherErrors.length > 0 && (
-            <Alert color="red" variant="light">
-              {otherErrors.join(' ')}
-            </Alert>
-          )}
-          <Select
-            label="Project"
-            description="One of your projects in a client or in the agency's own workspaces."
-            placeholder="Choose a project"
-            data={projectOptions(projects)}
-            searchable
-            withAsterisk
-            nothingFoundMessage="No projects match"
-            {...form.getInputProps('projectId')}
-            onChange={chooseProject}
-          />
-          <TextInput label="Template name" withAsterisk {...form.getInputProps('name')} />
-          <Textarea label="Summary" autosize minRows={2} {...form.getInputProps('summary')} />
-        </Stack>
-      </form>
-    </ResourceDrawer>
-  );
-}
 
 interface Installing {
   template: AgencyTemplate;
@@ -295,8 +154,7 @@ function InstalledCell({ template, clientCount }: { template: AgencyTemplate; cl
 }
 
 function TemplatesIndex() {
-  const { agency, templates, clients, projects } = usePage<Props>().props;
-  const [publishing, setPublishing] = useState(false);
+  const { agency, templates, clients } = usePage<Props>().props;
   const [installing, setInstalling] = useState<Installing | null>(null);
 
   const withdraw = (template: AgencyTemplate) =>
@@ -316,18 +174,7 @@ function TemplatesIndex() {
     <AgencyLayout>
       <PageHeader
         title="Templates"
-        subtitle="Projects the agency built, published for its own people only, and installed in many clients at once."
-        actions={
-          agency.canManage ? (
-            <Button
-              leftSection={<IconUpload size={16} />}
-              onClick={() => setPublishing(true)}
-              disabled={projects.length === 0}
-            >
-              Publish a project
-            </Button>
-          ) : undefined
-        }
+        subtitle="What the agency built, published for its own people only, and installed in many clients at once."
       />
 
       {templates.length === 0 ? (
@@ -336,7 +183,7 @@ function TemplatesIndex() {
           title="No templates yet"
           description={
             agency.canManage
-              ? 'Publish a project you built in one client, then install it in the others.'
+              ? 'In a project you built in a client, choose Publish as template and pick this agency. Then install it in the others.'
               : 'An admin of the agency publishes them.'
           }
         />
@@ -416,14 +263,6 @@ function TemplatesIndex() {
         </ResourceTableShell>
       )}
 
-      {agency.canManage && (
-        <PublishDrawer
-          opened={publishing}
-          projects={projects}
-          agencySlug={agency.slug}
-          onClose={() => setPublishing(false)}
-        />
-      )}
       <InstallModal
         installing={installing}
         clients={clients}

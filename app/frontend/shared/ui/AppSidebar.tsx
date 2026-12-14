@@ -99,8 +99,8 @@ import {
   companyProjectWorkflowsPath,
   companyProjectsPath,
   companySessionsPath,
+  companyTemplatesPath,
   companyWorkersPath,
-  companyWorkflowCatalogIndexPath,
   dashboardPath,
   docsPath,
   notificationsPath,
@@ -157,6 +157,22 @@ interface NavItem {
   count?: number;
   /** Other paths that open this same page. */
   alsoActiveOn?: string[];
+  /** Path prefixes of pages that belong to this item though they live under another item's path. */
+  ownsPrefixes?: string[];
+}
+
+const COMPANY_TEMPLATE_PREFIX = '/templates/company--';
+
+function isNavItemActive(item: NavItem, currentPath: string, items: NavItem[]): boolean {
+  if (item.external) return false;
+  if (item.ownsPrefixes?.some((prefix) => currentPath.startsWith(prefix))) return true;
+  if (items.some((other) => other !== item && other.ownsPrefixes?.some((prefix) => currentPath.startsWith(prefix))))
+    return false;
+  return (
+    currentPath === item.path ||
+    currentPath.startsWith(item.path + '/') ||
+    (item.alsoActiveOn?.includes(currentPath) ?? false)
+  );
 }
 
 interface NavGroup {
@@ -286,8 +302,18 @@ const buildCompanyNavGroups = ({
   {
     label: 'Library',
     items: [
-      { label: 'Templates', icon: <IconTemplate size={18} />, path: templatesPath(), tourId: 'nav-templates' },
-      { label: 'Workflow Catalog', icon: <IconGitMerge size={18} />, path: companyWorkflowCatalogIndexPath() },
+      {
+        label: 'Company templates',
+        icon: <IconBuildingCommunity size={18} />,
+        path: companyTemplatesPath(),
+        ownsPrefixes: [COMPANY_TEMPLATE_PREFIX],
+      },
+      {
+        label: 'Community templates',
+        icon: <IconTemplate size={18} />,
+        path: templatesPath(),
+        tourId: 'nav-templates',
+      },
       { label: 'Docs', icon: <IconBook size={18} />, path: docsPath(), external: true },
     ],
   },
@@ -710,11 +736,7 @@ function SidebarNav({ groups, collapsed, isAdmin, collapsedGroups, toggleGroup, 
             )}
             {!groupCollapsed &&
               visibleItems.map((item, itemIdx) => {
-                const isActive =
-                  !item.external &&
-                  (currentPath === item.path ||
-                    currentPath.startsWith(item.path + '/') ||
-                    (item.alsoActiveOn?.includes(currentPath) ?? false));
+                const isActive = isNavItemActive(item, currentPath, visibleItems);
                 const isOverview = groupIdx === 0 && itemIdx === 0 && !group.label;
                 const LinkEl = item.external ? 'a' : Link;
                 const newTabProps = item.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};

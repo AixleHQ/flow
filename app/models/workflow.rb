@@ -59,8 +59,6 @@ class Workflow < ApplicationRecord
   # The workflow and every draft it has had, open or closed: where a draft's test
   # runs are listed under the workflow they tried out.
   scope :with_drafts_of, ->(id) { where(id: id).or(where(draft_of_id: id)) }
-  scope :published, -> { where.not(published_at: nil) }
-  scope :published_in_company, ->(company) { active.published.belonging_to_company(company) }
   # A published workflow stays where its project's visibility puts it
   # (docs/design/project-visibility.md).
   scope :outside_projects_hidden_from, ->(user) {
@@ -180,18 +178,6 @@ class Workflow < ApplicationRecord
     end
   end
 
-  def published?
-    published_at.present?
-  end
-
-  def publish!(user)
-    update!(published_at: Time.current, published_by: user)
-  end
-
-  def unpublish!
-    update!(published_at: nil, published_by: nil)
-  end
-
   def has_active_runs?
     runs.underway.exists?
   end
@@ -252,7 +238,6 @@ class Workflow < ApplicationRecord
   private
 
   def draft_stays_a_draft
-    errors.add(:base, "A draft cannot be published") if published_at.present?
     errors.add(:draft_of, "is a draft itself") if draft_of&.draft?
     errors.add(:draft_of, "belongs to another project") if draft_of && [ draft_of.scope_type, draft_of.scope_id ] != [ scope_type, scope_id ]
   end

@@ -1,13 +1,18 @@
 # Templates
 
 Ready-made setups you can install instead of building from scratch: a single
-agent, skill or connector, a board layout, a workflow, or a whole project with
-its board, agents and workflows. Every template is reviewed by the Flow maintainers before
-it appears in the catalog.
+agent, skill, tool, connector, file or variable, a board layout, a workflow, or a
+whole project with its board, agents and workflows. They come from two catalogs:
+
+- **Community templates** — the public catalog. Every template is reviewed by
+  the Flow maintainers before it appears in it.
+- **Company templates** — what people in your company published from its
+  projects, for the company only. See
+  [Company workspace](/docs/company-workspace#company-templates).
 
 ## Browsing
 
-Open **Templates** in the sidebar, or go to `/templates` on your installation.
+Open **Community templates** in the sidebar, or go to `/templates` on your installation.
 The catalog is readable without signing in, so you can share a link to a
 template with someone who has no account yet.
 
@@ -73,19 +78,36 @@ ticked off the next time you open it.
 
 ## Publishing your own
 
-Templates are published as pull requests to the public
-[AixleHQ/flow-templates](https://github.com/AixleHQ/flow-templates) repository,
-under a namespace you own. A new namespace is registered in the same pull
-request, in the repository's `namespaces.yaml`; the maintainers approve it, and
-from then on only its owners can change its templates.
-The easiest way is to let your own agent do it: connect it to Flow's
-[personal MCP server](/docs/mcp) and ask it to publish a project that works:
-it follows the server's `publish-template` guide (`/flow:publish-template` in
-Claude Code). It exports the project, helps you turn project-specific
-values into install settings, and opens the pull request. Flow never stores
-your template or holds access to the repository.
+A template is made by an agent, never by a form: **Publish as template** on a
+workflow's card opens Aixle Builder with the request written, or ask your own
+agent, connected to Flow's [personal MCP server](/docs/mcp). Both use the
+`publish_template` tool and follow the server's `publish-template` guide
+(`/flow:publish-template` in Claude Code). Choose what goes in — the whole project,
+workflows, the board, or single agents, skills, tools, MCP servers, files or
+variables; everything they use comes along.
 
-Anything that cannot be carried safely stops the export with a reason — for
+The agent asks which catalog the template is for, and never chooses for you:
+
+- **Company** — everyone in the project's company sees it and can install it.
+  The agent shows you a preview first: who will see it, the variables with their
+  values, the secrets by name, the triggers and the files with their sizes. It
+  publishes only after you confirm, and a package that changed since the preview
+  is refused. Publishing the same resources again from the same project makes a
+  new version; a name another project already uses is refused.
+- **Agency** — for an agency admin, from a project in a client or in the agency's
+  own workspaces: the agency's people install it in its clients
+  ([Partner agencies](/docs/partner-agencies)). Previewed and confirmed the same way.
+- **Community** — a pull request to the public
+  [AixleHQ/flow-templates](https://github.com/AixleHQ/flow-templates) repository,
+  under a namespace you own. A new namespace is registered in the same pull
+  request, in the repository's `namespaces.yaml`; the maintainers approve it, and
+  from then on only its owners can change its templates. Your agent helps you turn
+  project-specific values into install settings and opens the pull request with
+  your own GitHub access; Flow never stores the package or holds access to the
+  repository. Aixle Builder stops at the package: open the pull request from your
+  own agent.
+
+Anything that cannot be carried safely stops the publish with a reason — for
 example a literal value in an MCP header, which has to become a
 [secret](/docs/secrets) first.
 

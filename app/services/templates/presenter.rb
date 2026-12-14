@@ -17,7 +17,9 @@ module Templates
       publisher = publishers ? publishers[template.namespace] : template.publisher
       {
         identifier: template.identifier, namespace: template.namespace, slug: template.slug,
-        publisher: publisher_view(publisher, template.namespace),
+        publisher: template.community? ? publisher_view(publisher, template.namespace) : owner_view(template),
+        source: template.source, published_by: template.community? ? nil : template.published_by&.name,
+        published_at: template.community? ? nil : template.updated_at&.iso8601,
         name: template.name, summary: template.summary, kind: template.kind,
         version: template.version, commit_sha: template.commit_sha, categories: template.categories,
         install_count: template.install_count, requires: requires(package), includes: includes(package)
@@ -27,6 +29,12 @@ module Templates
     def publisher_view(publisher, namespace)
       { name: namespace, display_name: publisher&.display_name || namespace, url: publisher&.url,
         verified: publisher&.verified || false }
+    end
+
+    # A company's or an agency's own catalog names its owner, not a repository namespace.
+    def owner_view(template)
+      owner = template.company || template.agency
+      { name: template.namespace, display_name: owner&.name || template.namespace, url: nil, verified: false }
     end
 
     def detail(template)

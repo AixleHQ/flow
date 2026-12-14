@@ -118,8 +118,8 @@ the guide hangs off this chapter.
 - **What you do.** Create a workflow; add steps with instructions and an
   assigned agent; set what each step depends on (independent steps run in
   parallel); choose what happens on failure (fail, retry, or skip); mark where
-  a person must approve before the run continues. Publish it, duplicate it, or
-  copy a ready-made one from the **Workflow Catalog**.
+  a person must approve before the run continues. Publish it as a template,
+  duplicate it, or install a ready-made one from **Company templates**.
 - *Afterwards:* the workflow appears as an option when binding columns, and
   every run of it is tracked.
 
@@ -301,10 +301,10 @@ sessions can also run on their own). They share a single list.
 Round off with the shared layer above projects.
 
 - **Projects** — create and switch between them.
-- **Templates** — the public catalog of projects, workflows, boards and
+- **Company templates** — templates the company's people published, to install
+  into any of its projects.
+- **Community templates** — the public catalog of projects, workflows, boards and
   resources to install.
-- **Workflow Catalog** — reusable workflows the team can copy into any
-  project.
 - **Company Assets** and **Company Members** — workspace-level files and
   people. Company Assets, like company Analytics and Sessions, is visible to
   admins only.

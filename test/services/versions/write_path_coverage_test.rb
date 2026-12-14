@@ -21,7 +21,6 @@ class Versions::WritePathCoverageTest < ActiveSupport::TestCase
     app/controllers/web/company/projects/mcp_servers_controller.rb
     app/controllers/web/company/projects/connectors_controller.rb
     app/controllers/web/company/projects/workflows_controller.rb
-    app/controllers/web/company/workflow_catalog_controller.rb
     app/controllers/api/v1/projects/workflows_controller.rb
     app/controllers/api/v1/projects/workflows/steps_controller.rb
     app/controllers/api/v1/projects/workflows/aggregates_controller.rb
