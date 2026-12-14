@@ -94,7 +94,7 @@ class TurnEndDetector
       # The status line, which a narrow pane may wrap, and the working directory.
       lines_below_prompt: 3
     },
-    # OpenCode 2.4.6 (TUI, `--prompt`). The pane ends on a footer that starts with the
+    # OpenCode 2.5.1 (TUI, `--prompt`). The pane ends on a footer that starts with the
     # working directory and its branch (`/workspace:master … ctrl+p commands`) at rest; while
     # a turn runs the footer is a spinner and `esc interrupt` instead. A finished turn leaves
     # its summary above the input box, `Build · Big Pickle · 14.7s · 101.3 tok/s`, which on a

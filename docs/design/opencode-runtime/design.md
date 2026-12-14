@@ -32,6 +32,11 @@ differs per person, so Flow renews tokens for five OAuth providers and reads eac
 ## 1. Product facts (OpenCode 2.4.6)
 
 Measured in containers; the per-provider results are in [auth-variants.md](./auth-variants.md).
+The pin is now 2.5.1. Re-checked on it: the image build's probe (credential export and import,
+the sidecar's copy, a conversation's import and its totals), the OTLP capture (the same
+attributes, `SessionStep.attempt` unchanged), the TUI screens behind `TurnEndDetector` and
+`PromptReadyDetector`, and a source diff of the CLI flags, the database tables Flow reads, the
+limit and sign-in messages and the token endpoints.
 
 | Fact | Consequence |
 | --- | --- |
@@ -97,7 +102,7 @@ finish in a container.
   "vendor": "Anomaly",
   "image": "opencode",
   "dockerfile": "docker/opencode/Dockerfile",
-  "cli_version": "2.4.6",
+  "cli_version": "2.5.1",
   "cli_latest": null,
   "cli_releases": { "github": "anomalyco/opencode", "tag_prefix": "v" },
   "reasoning_effort": { "levels": [], "models": [], "note": "opencode runs each model at its default reasoning variant." }
@@ -109,7 +114,7 @@ finish in a container.
 - a user `opencode`, home `/home/opencode`;
 - the release tarball for the platform, checked against a checksum pair kept in the Dockerfile
   per release (the registry test already demands a pair for the pin);
-- `/etc/aixle-cli-version` from `opencode --version` (which prints `opencode v2.4.6`);
+- `/etc/aixle-cli-version` from `opencode --version` (which prints `opencode v2.5.1`);
 - `OPENCODE_DISABLE_AUTOUPDATE=1` and `OPENCODE_DISABLE_FREE_MODELS=1` in the image environment;
 - scripts in `/opt/aixle/`: `opencode-login` (§4.2), `opencode-session` (§4.5),
   `opencode-import`, which hands OpenCode the credential file (§4.4), `opencode-sync`, the
@@ -404,6 +409,20 @@ saved, loaded into a fresh container and continued (§4.12).
 Left open:
 
 1. A login and a session end to end on a local stack, with the broker answering a live renewal.
+2. A company's own gateway. Two ways were checked on a local LiteLLM in front of Ollama, neither
+   built yet:
+   - **LiteLLM sign-in** (2.5, behind OpenCode's experimental `OPENCODE_FLAGS=litellm`): the
+     "LiteLLM API key" method asks for the proxy URL in OpenCode's own form and stores it in the
+     entry's `metadata.baseURL`, so the export restores it in a fresh container, and the models
+     are discovered from the proxy. Flow would set the flag in the login terminal and sessions.
+     "Sign in with LiteLLM" (SSO) renews its token and was not tried.
+   - **Well-known origin** (X2): the company serves `/.well-known/opencode` with its provider
+     config and a login command. The command runs without a terminal, so it cannot ask for a
+     key, but its stderr reaches the person: a device-style login (print a URL and a code,
+     poll) works. The interactive provider list has no URL entry, so the login terminal would
+     have to ask for the address and run `opencode auth login <url>`, and each session start
+     would call `wellknown.add` for it. A revoked key fails as `provider.auth` with the
+     gateway's own text, which `AuthErrorDetector` does not know.
 
 ## 6. Alternatives considered
 

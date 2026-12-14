@@ -69,7 +69,7 @@ module Agents
     USAGE_FIELDS = %w[inputTokens outputTokens cacheReadTokens cacheWriteTokens totalCents].freeze
 
     # Token endpoints OpenCode renews against, by integration (read from OpenCode's provider
-    # plugins at 2.4.6, docs/design/opencode-runtime/design.md §4.4). Renewal goes through the
+    # plugins at 2.5.1, docs/design/opencode-runtime/design.md §4.4). Renewal goes through the
     # refresh broker, so Flow is the one place a refresh token is spent.
     OPENAI_ISSUER = "https://auth.openai.com"
     OPENAI_CODEX_TOKEN_URL = "#{OPENAI_ISSUER}/oauth/token".freeze

@@ -144,7 +144,7 @@
       "description": "The open-source OpenCode agent, running on the model provider you sign in to",
       "image": "opencode",
       "dockerfile": "docker/opencode/Dockerfile",
-      "cli_version": "2.4.6",
+      "cli_version": "2.5.1",
       "cli_latest": null,
       "cli_releases": { "github": "anomalyco/opencode", "tag_prefix": "v" },
       "reasoning_effort": {

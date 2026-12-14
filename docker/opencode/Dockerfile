@@ -27,8 +27,8 @@ RUN set -eux; \
     : "${CLI_VERSION:?pinned in config/agent_runtimes.json; build with make build-agents}"; \
     arch="${TARGETARCH:-amd64}"; [ "$arch" = "amd64" ] && arch=x64; \
     case "${CLI_VERSION}/$arch" in \
-      2.4.6/x64) sha256="fea03236fe825c9fcdebe879dc227d88031580656769fb38742ccdd7cce90fa9" ;; \
-      2.4.6/arm64) sha256="80cc40d5e38bdd55b70582cb640b94a2f66d336868d3683d1265304119df65b1" ;; \
+      2.5.1/x64) sha256="44fb9fb3de611c98ea42a1f5b5fc016952044f69afafd392b86f867b64291def" ;; \
+      2.5.1/arm64) sha256="6afc1b953127381518082622e338aec53d4f11f4840d99c3123e3b8845f23372" ;; \
       *) echo "No checksum for OpenCode ${CLI_VERSION} on $arch: add it to docker/opencode/Dockerfile" >&2; exit 1 ;; \
     esac; \
     archive="opencode-linux-${arch}.tar.gz"; \

@@ -63,7 +63,7 @@ module Agents
     end
 
     # OpenCode reports a call's input with the cached tokens in it, and its own cost.
-    test "opencode's step span, with the cached tokens counted apart and opencode's cost" do
+    test "OpenCode's step span, with the cached tokens counted apart and OpenCode's cost" do
       stat = ingest(OpencodeAdapter.new, "opencode")
 
       assert_equal INPUT, stat.input_tokens

@@ -97,7 +97,7 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     refute TurnEndDetector.idle?(copilot_pane("turn_ended_80x24"), agent_type: "kiro_cli")
   end
 
-  # `tmux capture-pane` of OpenCode 2.4.6 (TUI, `--prompt`) after a turn and after a turn
+  # `tmux capture-pane` of OpenCode 2.5.1 (TUI, `--prompt`) after a turn and after a turn
   # that ended on a provider error, at 80x24 and 40x24, plus mid-turn and with a draft.
   def opencode_pane(name) = file_fixture("terminal_panes/opencode/#{name}.txt").read
 
@@ -115,8 +115,8 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     refute TurnEndDetector.idle?(opencode_pane("drafted_80x24"), agent_type: "opencode")
   end
 
-  test "opencode's screen before its first turn is not a turn end" do
-    started = opencode_pane("turn_ended_80x24").gsub(/^.*Build · Big Pickle · .*$/, "")
+  test "OpenCode's screen before its first turn is not a turn end" do
+    started = opencode_pane("turn_ended_80x24").gsub(/^\s*Build · .+ · \d.*$/, "")
 
     refute TurnEndDetector.idle?(started, agent_type: "opencode")
   end
