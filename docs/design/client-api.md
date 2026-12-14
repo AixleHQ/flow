@@ -138,7 +138,9 @@ Every error is `{"error": "<code>", "message": "<for a person>"}`.
 | 404 | `not_found` | not there, or outside what the sign-in reaches |
 | 400 | `invalid_filter`, `invalid_cursor`, `invalid_read`, `invalid_archived` | a parameter the API does not take |
 | 409 | `newer_unread` | an older Inbox item cannot be marked unread while a newer one about the same thing is |
+| 403 | `not_allowed` | a `PATCH` of an item an app may not change (`app.signed_in`) |
 | 422 | `nothing_to_change`, `cannot_unarchive` | a `PATCH` with nothing to do, or `archived: false` |
+| 429 | — | more than 300 requests a minute with one token, or 600 from one address (`Rack::Attack`); the body is Rack::Attack's plain text |
 
 An account that belongs to no company yet gets empty lists: there is nothing to
 reach.

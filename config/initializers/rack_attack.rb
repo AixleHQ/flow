@@ -91,6 +91,8 @@ class Rack::Attack
   ].freeze
 
   # A digest, so the throttle's cache keys never hold a live credential.
+  def self.client_api?(req) = req.path.start_with?("/api/client/")
+
   def self.mcp_credential(req)
     key = req.get_header("HTTP_X_SESSION_KEY").presence ||
           req.get_header("HTTP_AUTHORIZATION").to_s.delete_prefix("Bearer ").presence
@@ -174,6 +176,10 @@ class Rack::Attack
   # An agent makes an MCP call per tool use, a few a second when busy.
   throttle("mcp/credential", limit: 600, period: 60) { |req| mcp_credential(req) if MCP_PATHS.include?(req.path) }
   throttle("mcp/ip", limit: 1200, period: 60) { |req| req.ip if MCP_PATHS.include?(req.path) }
+
+  # Aixle's own apps read their Inbox on each word from the cable and every few minutes.
+  throttle("client-api/credential", limit: 300, period: 60) { |req| mcp_credential(req) if client_api?(req) }
+  throttle("client-api/ip", limit: 600, period: 60) { |req| req.ip if client_api?(req) }
 
   throttle("agent-endpoints/ip", limit: 600, period: 60) do |req|
     req.ip if req.post? && AGENT_ENDPOINTS.include?(req.path)
