@@ -14,13 +14,12 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Fixed
-
+- Images: the 2.0.0 release published no agent images: `flow-agent-base-core` and the `flow-<runtime>` images have no `2.0.0` tag, so an installation on `flow-web:2.0.0` cannot start a session. Install 2.0.1 instead; the agent base image now builds its arm64 half on an arm64 runner, where the build under emulation failed.
 - **Sessions & Runs**: an OpenCode model picked for a session or a workflow step is accepted.
   OpenCode names its models by provider (`opencode-go/minimax-m4`), which Flow refused as an
   invalid model ID.
 - **Sessions & Runs**: hosted OpenCode sessions record the usage OpenCode totals itself when they
-  end, so model calls whose telemetry never left the container are counted too, under the model
-  that made them.
+  end, so model calls whose telemetry never left the container are counted too.
 
 ## [2.0.0] - 2026-12-14
 
@@ -51,6 +50,7 @@ governance, community health — carry none.
 
 ### Fixed
 - **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
+- Runners: a host-mode session always finds `/workspace/repo` and `/workspace/outputs`, owned by the agent user, also on a new workspace and after a reset. The session's results written to `/workspace/outputs` are collected as outputs, as in container mode.
 - **Pages**: a hundred wrong passwords no longer close a page to everyone for 15 minutes. Past that count the page refuses the addresses that got the password wrong, and a visitor who has not can still unlock it; past 500 it refuses every address, so guessing from many addresses stays bounded.
 - **Reviews**: visitors with a page's password can leave 100 pieces of feedback on one review, down from 500. Members' feedback is not counted.
 - **Pages**: a small archive that unpacks past the 20 MiB limit of a page version is refused before it is read. Publishing one could exhaust the memory of the process that took it.

@@ -30,8 +30,10 @@ Pushing `vX.Y.Z` runs two workflows:
   `config/agent_runtimes.json` — to `ghcr.io/aixlehq` as `X.Y.Z`, plus `X.Y`, `X` and
   `latest` for a stable release. Each is one image for `linux/amd64` and `linux/arm64`
   (an agent runtime whose `platforms` in the registry is amd64 only excepted). The web
-  image is built natively on an arm64 runner for arm64 and the two are tagged together
-  last (`Publish Web`), so its tags appear only once both builds have passed.
+  image and the agent base image are built natively on an arm64 runner for arm64, and
+  each image's two builds are tagged together last (`Publish Web`, `Publish Agent Base`),
+  so its tags appear only once both builds have passed. The agent runtime images build
+  on the published agent base, with their arm64 half under QEMU.
   The web image carries `APP_VERSION=X.Y.Z` (the Sentry release) and
   `AGENT_IMAGE_TAG=X.Y.Z`, so it launches the agent images built with it. A deployment
   that pins `flow-web:X.Y.Z` therefore runs one version end to end.
