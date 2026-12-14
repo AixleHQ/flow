@@ -13,6 +13,16 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sessions & Runs**: an OpenCode model picked for a session or a workflow step is accepted.
+  OpenCode names its models by provider (`opencode-go/minimax-m4`), which Flow refused as an
+  invalid model ID.
+- **Sessions & Runs**: hosted OpenCode sessions record the usage OpenCode totals itself when they
+  end, so model calls whose telemetry never left the container are counted too.
+
+## [2.0.0] - 2026-12-14
+
 ### Added
 - Runners: the runner form offers the host execution mode for a `coder` runner, when the `external_runners_host` flag is on for the company. The mode is chosen when the runner is created and shown read-only afterwards, `host.agent_sudo` appears in host mode, and the container options host mode ignores are hidden (the image override stays). The runner page shows the mode and the agent sudo, and the user guide has a Host mode section with the template's requirements and the risks.
 - **Inbox**: when Flow is updated to a new release, everyone gets an Inbox item that lists what changed for them and links to that release in the changelog. It shows the first sentence of each change with its area, five at first and the rest on **Show more**, and covers every release skipped since the last one. Turn it off with **What's new when Aixle Flow is updated** on **Profile → Notifications**; muting a workspace does not hold it back.
@@ -2254,7 +2264,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.30.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.0.0...develop
+[2.0.0]: https://github.com/AixleHQ/flow/compare/v1.30.0...v2.0.0
 [1.30.0]: https://github.com/AixleHQ/flow/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/AixleHQ/flow/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/AixleHQ/flow/compare/v1.27.0...v1.28.0

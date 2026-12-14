@@ -377,6 +377,27 @@ module Agents
       assert_equal "opencode_sqlite", stat.source
     end
 
+    test "usage is read from a log the container uploaded itself" do
+      content = usage_file([ "ses_1", "claude-sonnet-5-5", { "input" => 100, "output" => 5 }, 0.01 ])
+      io = StringIO.new(content)
+      io.define_singleton_method(:original_filename) { "opencode-usage.json" }
+      stored = SessionLog.create!(terminal_session: @session, name: "opencode-usage.json", file: io,
+                                  file_size: content.bytesize, content_type: "application/json")
+
+      @adapter.collect_usage(@session, {
+        "logs/opencode-usage.json" => Sessions::LogSource.new(stored.file, size: content.bytesize)
+      })
+
+      assert_equal 100, @session.reload.usage_statistic.input_tokens
+    end
+
+    test "a session that was not restored has no baseline, and its absence is not a missing log" do
+      baseline = @adapter.session_log_paths.find { |path| path.include?("baseline") }
+
+      assert_includes baseline, "*"
+      assert File.fnmatch?(File.basename(baseline), "opencode-usage-baseline.json")
+    end
+
     test "usage is recorded once" do
       content = usage_file([ "ses_1", "claude-sonnet-5-5", { "input" => 100, "output" => 5 }, 0.01 ])
 
