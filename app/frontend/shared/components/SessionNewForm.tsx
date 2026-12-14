@@ -133,7 +133,7 @@ export const SessionNewForm = ({
   layout = 'page',
   onStateChange,
 }: SessionNewFormProps) => {
-  const { currentUser } = usePage().props as unknown as SharedProps;
+  const { currentUser } = usePage<SharedProps>().props;
   const { canExecute } = useProjectPermissions();
   const externalRunners = useFeatureFlag('externalRunners');
   const configuredAgents = currentUser?.configuredAgents ?? [];

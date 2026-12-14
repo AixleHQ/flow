@@ -7,15 +7,15 @@ import { apiV1ProjectAssetsPath, apiV1ProjectFoldersPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   assets: Asset[];
   assetVersions?: AssetVersion[];
   folders?: Folder[];
-}
+};
 
 const AssetsPage = () => {
-  const { project, assets, assetVersions, folders } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, assets, assetVersions, folders } = usePage<Props>().props;
 
   return (
     <>

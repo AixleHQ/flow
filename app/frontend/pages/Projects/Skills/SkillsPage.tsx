@@ -7,18 +7,17 @@ import { companyProjectSkillsPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   skills: Skill[];
   archivedSkills: Skill[];
   catalogQuery: string;
   catalogSkills: CatalogSkill[];
   catalogSyncedAt: string | null;
-}
+};
 
 const SkillsPage = () => {
-  const { project, skills, archivedSkills, catalogQuery, catalogSkills, catalogSyncedAt } = usePage<{ props: Props }>()
-    .props as unknown as Props;
+  const { project, skills, archivedSkills, catalogQuery, catalogSkills, catalogSyncedAt } = usePage<Props>().props;
 
   return (
     <>

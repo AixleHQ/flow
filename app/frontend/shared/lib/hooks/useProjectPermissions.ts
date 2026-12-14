@@ -10,9 +10,7 @@ import type { ProjectPermissions } from 'shared/ui';
  * users receive `canExecute: false`, which the UI uses to hide run/mutate controls.
  */
 export function useProjectPermissions(): ProjectPermissions {
-  const { projectPermissions } = usePage().props as unknown as {
-    projectPermissions?: ProjectPermissions;
-  };
+  const { projectPermissions } = usePage<{ projectPermissions?: ProjectPermissions }>().props;
   return {
     canExecute: projectPermissions?.canExecute ?? true,
     canManage: projectPermissions?.canManage ?? true,

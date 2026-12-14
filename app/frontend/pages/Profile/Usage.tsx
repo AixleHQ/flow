@@ -15,13 +15,13 @@ import { sessionStatusTone, StatusBadge } from 'shared/ui/StatusBadge';
 
 import { ProfileTabs } from './ProfileTabs';
 
-interface Props {
+type Props = {
   period: Period;
   from: string;
   to: string;
   projectId?: string | null;
   sessions?: TerminalSession[];
-}
+};
 
 const STATE_CONFIG: Record<string, { label: string }> = {
   not_started: { label: 'Pending' },
@@ -47,7 +47,7 @@ function sessionTokenFmt(n: number): string {
 }
 
 function SessionsPanel() {
-  const { sessions } = usePage<{ props: Props }>().props as unknown as Props;
+  const { sessions } = usePage<Props>().props;
   if (!sessions) return null;
 
   return (
@@ -138,7 +138,7 @@ function SessionsPanel() {
 // --- Main page ---
 
 const UsagePage = () => {
-  const { period, from, to } = usePage<{ props: Props }>().props as unknown as Props;
+  const { period, from, to } = usePage<Props>().props;
   // Shared props (not this page's Props): only label the company when the user
   // actually belongs to more than one, so single-company users see no change.
   const { currentUser } = usePage<SharedProps>().props;

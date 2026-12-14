@@ -7,13 +7,13 @@ import { companyProjectConfigItemsPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   configItems: ConfigItem[];
-}
+};
 
 const ConfigPage = () => {
-  const { project, configItems } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, configItems } = usePage<Props>().props;
 
   return (
     <>

@@ -54,8 +54,6 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
   const [editRepo, setEditRepo] = useState<Repository | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
 
-  const isProjectContext = basePath.includes('projects');
-
   const filtered = useMemo(() => {
     let result = repositories;
 
@@ -73,7 +71,7 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
 
   const hasFilters = !!search || scopeFilter !== 'all';
 
-  const canEdit = (repo: Repository) => !isProjectContext || repo.scopeIndicator === 'project';
+  const canEdit = (repo: Repository) => repo.scopeIndicator === 'project';
 
   const handleEdit = (repo: Repository) => {
     setEditRepo(repo);
@@ -85,8 +83,8 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
       title: 'Remove Repository',
       children: (
         <Text size="sm">
-          Remove <b>{repo.displayName}</b> from this {isProjectContext ? 'project' : 'company'}? Agent sessions will no
-          longer have access to this repository.
+          Remove <b>{repo.displayName}</b> from this project? Agent sessions will no longer have access to this
+          repository.
         </Text>
       ),
       labels: { confirm: 'Remove', cancel: 'Cancel' },
@@ -123,18 +121,16 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
           onChange={(e) => setSearch(e.currentTarget.value)}
           maw={300}
         />
-        {isProjectContext && (
-          <SegmentedControl
-            value={scopeFilter}
-            onChange={setScopeFilter}
-            data={[
-              { label: 'All', value: 'all' },
-              { label: 'Project', value: 'project' },
-              { label: 'Company', value: 'company' },
-            ]}
-            size="sm"
-          />
-        )}
+        <SegmentedControl
+          value={scopeFilter}
+          onChange={setScopeFilter}
+          data={[
+            { label: 'All', value: 'all' },
+            { label: 'Project', value: 'project' },
+            { label: 'Company', value: 'company' },
+          ]}
+          size="sm"
+        />
         <ResourceCount>
           {filtered.length} {filtered.length === 1 ? 'repository' : 'repositories'}
         </ResourceCount>
@@ -179,7 +175,7 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
               <Table.Tr>
                 <ResourceTh>Repository</ResourceTh>
                 <ResourceTh>Source</ResourceTh>
-                {isProjectContext && <ResourceTh>Scope</ResourceTh>}
+                <ResourceTh>Scope</ResourceTh>
                 <ResourceTh align="right" w={90}>
                   Actions
                 </ResourceTh>
@@ -229,13 +225,11 @@ export const RepositoriesContent = ({ repositories, basePath, title, editBranche
                         {repo.integration?.name ?? (repo.publicSource ? 'Public (read-only)' : 'No integration')}
                       </Text>
                     </Table.Td>
-                    {isProjectContext && (
-                      <Table.Td>
-                        <Badge color={SCOPE_COLORS[repo.scopeIndicator] ?? 'gray'} size="sm" variant="light">
-                          {repo.scopeIndicator}
-                        </Badge>
-                      </Table.Td>
-                    )}
+                    <Table.Td>
+                      <Badge color={SCOPE_COLORS[repo.scopeIndicator] ?? 'gray'} size="sm" variant="light">
+                        {repo.scopeIndicator}
+                      </Badge>
+                    </Table.Td>
                     <Table.Td>
                       {canExecute && (
                         <Group gap={4} justify="flex-end">
