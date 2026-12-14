@@ -58,6 +58,10 @@ module Sessions
     # - the parent run is woken by an ending event (ENDING_EVENTS), unless `notify: false`
     #   or the run's stop was requested; `finalize` passes `notify: false` (see there);
     # - the relay's `session_ended` goes out when the move leaves `ready`, for a runner session;
+    # - the session's integration locks (Coder workspaces) are released when the move ends it:
+    #   the container cleanup releases them too, but a session killed before or without a
+    #   cleanup that reached its last line (no container, a collection step that raised)
+    #   would otherwise hold them until their TTL;
     # - `Suspension`'s `restored` runs when a session that continues a suspended one is `ready`.
     #
     # An ending event also recomputes the task's budget spend, in the same transaction
@@ -351,6 +355,9 @@ module Sessions
       end
       if was_ready && session.on_runner?
         ActiveRecord.after_all_transactions_commit { Runners::Interface.session_ended(session.id) }
+      end
+      if session.ended?
+        ActiveRecord.after_all_transactions_commit { IntegrationCleanupService.release_session_locks!(session) }
       end
       if event == :mark_ready && session.restored_from_session_id
         ActiveRecord.after_all_transactions_commit { restored(session) }
