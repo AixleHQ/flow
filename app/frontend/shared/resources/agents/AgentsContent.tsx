@@ -45,15 +45,13 @@ export function AgentsContent({
   const [deleteAgent, setDeleteAgent] = useState<Agent | null>(null);
   const { canExecute } = useProjectPermissions();
 
-  const isProjectContext = basePath.includes('projects');
-
   const filtered = useMemo(() => {
     if (!search.trim()) return agents;
     const q = search.toLowerCase();
     return agents.filter((a) => a.name.toLowerCase().includes(q) || a.title.toLowerCase().includes(q));
   }, [agents, search]);
 
-  const isReadOnly = (agent: Agent) => isProjectContext && agent.scopeIndicator === 'company';
+  const isReadOnly = (agent: Agent) => agent.scopeIndicator === 'company';
 
   const handleEdit = (agent: Agent) => {
     setEditAgent(agent);
@@ -147,7 +145,7 @@ export function AgentsContent({
               <Table.Tr>
                 <ResourceTh>Agent</ResourceTh>
                 <ResourceTh>Persona</ResourceTh>
-                {isProjectContext && <ResourceTh>Scope</ResourceTh>}
+                <ResourceTh>Scope</ResourceTh>
                 <ResourceTh align="right" w={120}>
                   Actions
                 </ResourceTh>
@@ -195,13 +193,11 @@ export function AgentsContent({
                       </Text>
                     </Tooltip>
                   </Table.Td>
-                  {isProjectContext && (
-                    <Table.Td>
-                      <Badge color={SCOPE_COLORS[agent.scopeIndicator] ?? 'gray'} size="sm" variant="light">
-                        {agent.scopeIndicator}
-                      </Badge>
-                    </Table.Td>
-                  )}
+                  <Table.Td>
+                    <Badge color={SCOPE_COLORS[agent.scopeIndicator] ?? 'gray'} size="sm" variant="light">
+                      {agent.scopeIndicator}
+                    </Badge>
+                  </Table.Td>
                   <Table.Td>
                     <Group gap={4} justify="flex-end">
                       <HistoryButton
