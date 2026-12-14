@@ -7,7 +7,8 @@ class LogrageOptionsTest < ActiveSupport::TestCase
 
   def options_for(path, params = { "files" => { "/home/claude/.claude/.credentials.json" => "{\"refreshToken\":\"rt\"}" } }, **payload)
     Rails.application.config.lograge.custom_options.call(
-      Event.new("process_action.action_controller", { path: path, params: params, host: "x", ip: nil, ff: nil, **payload })
+      Event.new("process_action.action_controller",
+                { path: path, params: params, request: ActionDispatch::Request.new(Rack::MockRequest.env_for(path)), **payload })
     )
   end
 

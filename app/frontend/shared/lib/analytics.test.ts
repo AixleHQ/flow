@@ -28,6 +28,37 @@ describe('sanitizeEvent', () => {
     expect(clean.properties).not.toHaveProperty('title');
     expect(clean.$set_once.$initial_current_url).toBe('https://flow.example.com/password/reset/:token');
   });
+
+  it("scrubs the page addresses a heatmap's points are keyed by, and drops the points of a token page", () => {
+    const point = (x: number) => ({ x, y: 10, target_fixed: false, type: 'click' });
+    const event = {
+      event: '$$heatmap',
+      properties: {
+        $current_url: 'https://flow.example.com/projects',
+        $heatmap_data: {
+          'https://flow.example.com/projects?code=c0de#board': [point(1)],
+          'https://flow.example.com/projects': [point(2)],
+          'https://flow.example.com/invitations/s3cr3t': [point(3)],
+        },
+      },
+    } as unknown as Event;
+
+    const clean = sanitizeEvent(event) as unknown as { properties: Record<string, unknown> };
+
+    expect(clean.properties.$heatmap_data).toEqual({ 'https://flow.example.com/projects': [point(1), point(2)] });
+  });
+
+  it('drops a heatmap event whose points were all on token pages', () => {
+    const event = {
+      event: '$$heatmap',
+      properties: {
+        $current_url: 'https://flow.example.com/projects',
+        $heatmap_data: { 'https://flow.example.com/login/magic/abc': [{ x: 1, y: 1, type: 'click' }] },
+      },
+    } as unknown as Event;
+
+    expect(sanitizeEvent(event)).toBeNull();
+  });
 });
 
 describe('maskText', () => {

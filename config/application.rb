@@ -54,7 +54,11 @@ module Aixle
     config.lograge.custom_options = lambda do |event|
       return if event.name.include?("action_cable")
 
-      options = { host: event.payload[:host], ip: event.payload[:ip], ff: event.payload[:ff],
+      # Read from the request itself, not from append_info_to_payload: the API
+      # controllers (webhooks, MCP, the credential endpoints) never run that hook.
+      # `ff` stays the raw chain, whose left end is the client's to write.
+      request = event.payload[:request]
+      options = { host: request.host, ip: RequestLog.client_ip(request), ff: request.get_header("HTTP_X_FORWARDED_FOR"),
                   user: event.payload[:user], session: event.payload[:session] }
       options[:impersonator] = event.payload[:impersonator] if event.payload[:impersonator]
       # MCP tool calls, the credential endpoints and the runner gateway post

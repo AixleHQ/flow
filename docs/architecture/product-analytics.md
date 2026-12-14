@@ -102,14 +102,28 @@ remote config says replay is on for the project (**Record user sessions** in the
 project's replay settings), whatever `startSessionRecording` asks. With it turned off
 (`advanced_disable_flags`, as first shipped) no session was ever recorded. What the
 remote config could widen is pinned in `shared/lib/analytics.ts`, where an explicit
-client value wins: console logs, network headers, bodies and timing, and canvas
-(`captureCanvas.recordCanvas: false`). The project's sampling, minimum duration and
+client value wins: console logs, network headers, bodies and timing, canvas
+(`captureCanvas.recordCanvas: false`), heatmaps (on) and exception capture (off:
+Sentry has the browser's errors). The project's sampling, minimum duration and
 triggers do apply, on top of `record`.
 
 A recording of the project pages, as PostHog plays it back: navigation labels only,
 every name and text masked.
 
 ![Session replay with all text masked except navigation](../design/images/product-analytics/01-replay-masking.png)
+
+## Heatmaps
+
+`capture_heatmaps: true` sends the coordinates of clicks, rage clicks, dead clicks and
+mouse moves, with no text and no element. A `$$heatmap` event carries every page's
+points since its last flush, keyed by the page's full address. `before_send` scrubs
+those addresses like every other URL and drops the points of a credential page, which
+client-side navigation can leave in the buffer for the next page to send. They run
+wherever events are sent, the pages that are never recorded included.
+
+PostHog shows a heatmap over a recording of the page (**View heatmap** in the
+player), so the site is never framed by PostHog (`frame-ancestors 'self'`) and the
+toolbar, an external script, is never loaded.
 
 ## Event catalog
 
