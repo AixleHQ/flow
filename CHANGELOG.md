@@ -66,6 +66,7 @@ governance, community health — carry none.
 - Request logs: `ip` is the client address resolved through the trusted proxies, also when a request carries `Forwarded` or `Client-IP`. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it. Webhook deliveries, MCP calls and agents' credential requests now carry `host`, `ip` and `ff` too; their lines had none.
 - **Companies & projects**: session recordings of the hosted product reach PostHog. Since 1.30.0 none was recorded: the browser never read the PostHog project's replay setting, and without it PostHog does not record.
 - **Sessions & Runs**: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2's dependencies, except four in tornado 6.5.10 that mitmdump never loads. Self-hosted installations: pull the new agent images.
+- **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
 
 ## [1.30.0] - 2026-12-12
 

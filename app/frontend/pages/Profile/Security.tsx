@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
+import { getCsrfToken } from 'shared/lib/apiFetch';
 import { formatDateMedium } from 'shared/lib/formatDate';
 import { createCredential, isSupported } from 'shared/lib/webauthn';
 import {
@@ -55,10 +56,6 @@ interface PageProps {
   totpEnabled: boolean;
   sessions: SessionRow[];
   [key: string]: unknown;
-}
-
-function getCsrfToken(): string {
-  return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 }
 
 async function postJson(url: string, body: unknown) {
