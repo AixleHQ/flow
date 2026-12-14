@@ -92,7 +92,7 @@ gem "temporalio"
 # in converters/payload_converter/json_plain.rb), so under json 3 every payload
 # decode raises ArgumentError and every workflow task fails — the worker retries
 # them forever rather than erroring out, which reads as a hang, not a failure.
-# Present in temporalio 1.7 through 1.12. The SDK's default options are
+# Present in temporalio 1.7 through 1.13. The SDK's default options are
 # `{ create_additions: true }`; TemporalService.data_converter already passes none,
 # so the pin can go once the SDK switches to keywords.
 gem "json", "< 3"
@@ -217,7 +217,7 @@ gem "aws-sdk-marketplacemetering", "~> 1.120"
 
 # Asked at registration what state the agreement is already in, because the
 # event that would say so races the buyer's arrival on the fulfilment page.
-gem "aws-sdk-marketplaceagreement", "~> 1.62"
+gem "aws-sdk-marketplaceagreement", "~> 1.63"
 
 # The queue a rule in the seller account delivers SaaS subscription events into.
 # Unlike the metering call above, that queue is in THIS account, so it is read

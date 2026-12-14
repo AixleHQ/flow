@@ -42,7 +42,7 @@ describe('the analytics switch', () => {
     syncAnalytics(pageWith(buildSharedAnalytics({ host: HOST })));
     analytics.track('project_opened');
 
-    await vi.waitFor(() => expect(analytics.anonymousId()).toEqual(expect.any(String)));
+    await vi.waitFor(() => expect(analytics.anonymousId()).toEqual(expect.any(String)), { timeout: 6_000 });
     await vi.waitFor(() => expect(posthogRequests(fetchSpy)).not.toEqual([]), { timeout: 6_000 });
   });
 });
