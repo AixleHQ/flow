@@ -9,6 +9,7 @@ import {
   Center,
   Group,
   Loader,
+  SegmentedControl,
   Stack,
   Text,
   Tooltip,
@@ -70,6 +71,7 @@ import {
   type HeaderStat,
 } from 'shared/ui/sessions';
 
+import { SessionChat } from './SessionChat';
 import classes from './SessionShowContent.module.css';
 import { SessionTerminalReplay } from './SessionTerminalReplay';
 
@@ -159,6 +161,8 @@ export function SessionShowContent({
   const [restoreRequested, setRestoreRequested] = useState(false);
   const [editorCollapsed, setEditorCollapsed] = useState(false);
   const [maximized, setMaximized] = useState(false);
+  const [view, setView] = useState<'chat' | 'terminal'>(s.chatUrl ? 'chat' : 'terminal');
+  const chatUrl = view === 'chat' ? s.chatUrl : null;
   const frameRef = useRef<HTMLDivElement>(null);
   const clipboard = useClipboard({ timeout: 2000 });
   const runsOnMeta = useRunsOnMeta(s.runner, s.runnerId, s.projectId);
@@ -426,9 +430,18 @@ export function SessionShowContent({
     </div>
   );
 
-  const renderTerminalFrame = () => (
-    <LiveTerminal url={s.websocketUrl!} readOnly={!isOwner} hotkeys={terminalHotkeys} uploadUrl={s.uploadUrl} />
-  );
+  const renderTerminalFrame = () =>
+    chatUrl ? (
+      <SessionChat
+        url={chatUrl}
+        agentType={s.agentType}
+        input={isOwner && s.chatMessageUrl ? { message: s.chatMessageUrl, stop: s.chatStopUrl } : null}
+        live
+        fill
+      />
+    ) : (
+      <LiveTerminal url={s.websocketUrl!} readOnly={!isOwner} hotkeys={terminalHotkeys} uploadUrl={s.uploadUrl} />
+    );
 
   const renderWorkspace = () => {
     if (finishRequested || isFinishing || suspendRequested) return null;
@@ -549,6 +562,18 @@ export function SessionShowContent({
   const maximizeLabel = maximized ? 'Exit full screen (Esc)' : 'Full screen (⌘⇧F)';
   const frameActions = (
     <>
+      {s.chatUrl && (
+        <SegmentedControl
+          size="xs"
+          value={view}
+          onChange={setView}
+          data={[
+            { value: 'chat', label: 'Chat' },
+            { value: 'terminal', label: 'Terminal' },
+          ]}
+          aria-label="Show the session as"
+        />
+      )}
       {maximized && renderCopyLinkButton(false)}
       {maximized && canSuspend && (
         <Button
@@ -604,7 +629,9 @@ export function SessionShowContent({
                 : `Session finished · ${duration} · ${formatCost(s.costCents)} · read-only`
       }
     >
-      {s.terminalLogUrl ? (
+      {chatUrl ? (
+        <SessionChat url={chatUrl} agentType={s.agentType} live={false} fill={maximized} />
+      ) : s.terminalLogUrl ? (
         <SessionTerminalReplay logUrl={s.terminalLogUrl} fill={maximized} />
       ) : (
         <Center h="100%" p="xl">

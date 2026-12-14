@@ -219,8 +219,10 @@ module Agents
       %w[generativelanguage.googleapis.com cloudcode-pa.googleapis.com oauth2.googleapis.com]
     end
 
+    # The chat record is the CLI's own record of the session, kept so a finished session
+    # can be read as a conversation.
     def session_log_paths
-      super + %w[/var/log/mitm/http.log]
+      super + %w[/var/log/mitm/http.log] + Sessions::Chat::GeminiTranscript.paths(home_dir)
     end
 
     # =================================================================
@@ -299,6 +301,9 @@ module Agents
 
       UsageStatistics::Accumulator.record(terminal_session: terminal_session, events: new_events)
     end
+
+    # The TUI says `esc to cancel` while a turn runs.
+    def interrupt_keys = [ "Escape" ]
 
     private
 

@@ -20,6 +20,11 @@ module Agents
       assert_equal "/home/gemini", @adapter.home_dir
     end
 
+    test "session_log_paths keeps the chat records, for the finished session's conversation" do
+      assert_equal [ "/var/log/context.log", "/var/log/mitm/http.log", "/home/gemini/.gemini/tmp/*/chats/session-*.jsonl" ],
+                   @adapter.session_log_paths
+    end
+
     test "auth_watch_path points at the credential file, not settings.json" do
       assert_equal "/home/gemini/.gemini/gemini-credentials.json", @adapter.auth_watch_path
     end

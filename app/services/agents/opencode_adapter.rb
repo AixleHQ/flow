@@ -18,6 +18,7 @@ module Agents
   #   ~/.aixle/opencode-import.json — the credential handed to a session, imported then deleted
   #   ~/.aixle/opencode-credential.json, opencode-usage.json — what /opt/aixle/opencode-sync
   #     copies out of the database for the write-back and for usage
+  #   ~/.aixle/opencode-chat.jsonl — the conversation, which it appends for the session page
   #   ~/.aixle/opencode-conversation/<id>.json — a suspended conversation's export, which
   #     /opt/aixle/opencode-conversation saves and loads
   #   ~/.aixle/opencode-usage-baseline.json — the totals a loaded conversation came with
@@ -420,7 +421,7 @@ module Agents
     def telemetry_flush_process = "^((/usr/local/bin/)?opencode|python3 /opt/aixle/opencode-sync)( |$)"
 
     def session_log_paths
-      super + [ USAGE_PATH, BASELINE_PATH ]
+      super + [ USAGE_PATH, BASELINE_PATH ] + Sessions::Chat::OpencodeTranscript.paths(home_dir)
     end
 
     # One event per model call, streamed: each `SessionStep.attempt` span carries the call's
@@ -458,6 +459,10 @@ module Agents
 
       UsageStatistics::Accumulator.record(terminal_session: terminal_session, events: events, source: USAGE_SOURCE)
     end
+
+    # The TUI says `esc interrupt` while a turn runs, and after one Escape `Press esc again
+    # to interrupt`.
+    def interrupt_keys = [ "Escape", "Escape" ]
 
     private
 

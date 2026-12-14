@@ -201,6 +201,7 @@ module ContainerStrategies
       agent_service = AgentCredentialsService.for(input[:agent_type])
 
       flush_agent_telemetry(container, session, agent_service.adapter)
+      export_chat(container, session, agent_service.adapter)
       logs_count, log_contents = collect_logs(container, session, agent_service)
       Insights::Relay.capture_logs(session, log_contents, agent_service.adapter)
       terminal = collect_terminal_output(container, session)
@@ -597,6 +598,19 @@ module ContainerStrategies
                                             "do pgrep -f #{quoted} >/dev/null || exit 0; sleep 0.1; done" ])
     rescue StandardError => e
       Rails.logger.warn("[AgentSession] session=#{session.id} could not stop the CLI for its telemetry: #{e.message}")
+    end
+
+    def export_chat(container, session, adapter)
+      command = adapter.chat_export_command
+      return if command.blank?
+
+      _stdout, stderr, status = runtime.exec(container, [ "sh", "-c", command ], stdout: true, stderr: true, timeout: 30)
+      return if status.to_i.zero?
+
+      Rails.logger.warn("[AgentSession] session=#{session.id} could not export the agent's chat: " \
+                        "#{Array(stderr).join.strip.presence || "exit #{status}"}")
+    rescue StandardError => e
+      Rails.logger.warn("[AgentSession] session=#{session.id} could not export the agent's chat: #{e.message}")
     end
 
     def record_conversation_ids(container, session, adapter)

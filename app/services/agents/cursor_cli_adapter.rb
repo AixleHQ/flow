@@ -307,7 +307,17 @@ module Agents
 
     # Log files to collect from container after session ends
     def session_log_paths
-      super + %w[/var/log/mitm/http.log]
+      super + %w[/var/log/mitm/http.log] + Sessions::Chat::CursorTranscript.paths(home_dir)
+    end
+
+    # Cursor keeps a chat in a SQLite store of content-addressed blobs; the image's exporter
+    # appends its messages to ~/.aixle/cursor-chat (Sessions::Chat::CursorTranscript).
+    def chat_export_command = "python3 /opt/aixle/cursor-chat --home #{home_dir}"
+
+    # Every chat's file is named by its id; the collected copy says whose transcript it is.
+    def session_log_name(path)
+      match = %r{\A#{Regexp.escape(home_dir)}/\.aixle/cursor-chat/([^/]+)\.jsonl\z}.match(path)
+      match ? "#{match[1]}.cursor-chat.jsonl" : super
     end
 
 
@@ -346,6 +356,11 @@ module Agents
 
     USAGE_RETRY_AFTER = 2.minutes
 
+
+    # The TUI says `ctrl+c to stop` while a turn runs. Stopped, it puts the turn's message
+    # back in the input box (2026.12.02), where it would hold the next message off: Ctrl-U
+    # clears it.
+    def interrupt_keys = [ "C-c", "C-u" ]
 
     private
 
