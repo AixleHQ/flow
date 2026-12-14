@@ -57,7 +57,7 @@ limit and sign-in messages and the token endpoints.
 | --- | --- |
 | How a person signs in | The login terminal runs OpenCode's own `auth login`: the person picks the provider and the method in OpenCode's prompts. Flow captures `auth export` |
 | What one Flow credential holds | One OpenCode credential (one integration), as `auth export` prints it. Signing in again replaces it |
-| Which credentials are accepted | `key` and `oauth`. Refused with a message: `external` (AWS profile, Google ADC, `az`) until Phase 2, and DigitalOcean |
+| Which credentials are accepted | `key` and `oauth`. Refused with a message: `external` (AWS profile, Google ADC, `az`) until Phase 2, DigitalOcean, and LiteLLM's SSO sign-in (its API key is accepted) |
 | Delivery | The credential file is written 0600 and imported by the launch script, which deletes it. A renewed token reaches a running session by the same import |
 | Renewal | Every OAuth renewal goes through the refresh broker, so Flow renews once under the credential row's lock and every session gets the result. A sidecar copies the credential row out of SQLite for the write-back, for a renewal that reached the vendor directly |
 | Model | From `opencode models` inside the container, filtered to the credential's provider; the session's model goes in through `OPENCODE_CONFIG_CONTENT` |
@@ -115,7 +115,8 @@ finish in a container.
 - the release tarball for the platform, checked against a checksum pair kept in the Dockerfile
   per release (the registry test already demands a pair for the pin);
 - `/etc/aixle-cli-version` from `opencode --version` (which prints `opencode v2.5.1`);
-- `OPENCODE_DISABLE_AUTOUPDATE=1` and `OPENCODE_DISABLE_FREE_MODELS=1` in the image environment;
+- `OPENCODE_DISABLE_AUTOUPDATE=1`, `OPENCODE_DISABLE_FREE_MODELS=1` and `OPENCODE_FLAGS=litellm`
+  (§4.2) in the image environment;
 - scripts in `/opt/aixle/`: `opencode-login` (§4.2), `opencode-session` (§4.5),
   `opencode-import`, which hands OpenCode the credential file (§4.4), `opencode-sync`, the
   sidecar that copies the credential and the usage totals out of SQLite (§4.4, §4.9),
@@ -144,13 +145,20 @@ instead of ending in an empty capture.
   browser was sent to; the person pastes it into the same terminal. Measured for ChatGPT, GitLab,
   Snowflake and Poe's shape (auth-variants O1, O8, O10, O11).
 - The watcher reports done when the export file contains `"integrationID"`.
+- A company's own LiteLLM proxy signs in with OpenCode's LiteLLM integration, which 2.5 ships
+  behind the experimental flag `litellm`; the image and every session set `OPENCODE_FLAGS=litellm`.
+  Its "LiteLLM API key" method asks for the proxy address in OpenCode's form and keeps it in the
+  entry's `metadata.baseURL`, so the export restores it, and the models are discovered from the
+  proxy. `baseURL` is part of the credential's identity, like a GitLab `instanceUrl`. "Sign in
+  with LiteLLM" (SSO) renews its token in the container and is refused until that is checked.
 
 At cleanup the adapter's `extract_credentials` applies the same rules again, and keeps the
 export only when:
 
 - it holds exactly one credential;
 - its `value.type` is `key` or `oauth` (an `external` credential is refused);
-- its integration is not `digitalocean` (its sign-in cannot finish in a container anyway).
+- its integration is not `digitalocean` (its sign-in cannot finish in a container anyway);
+- it is not a LiteLLM `oauth` sign-in.
 
 A refused capture stores nothing.
 
@@ -254,8 +262,8 @@ Files written per session:
 - the session context (§4.6);
 - the credential file (§4.4).
 
-Environment: `OPENCODE_DISABLE_FREE_MODELS=1`, `OPENCODE_DISABLE_AUTOUPDATE=1`, the proxy
-variables the entrypoint already sets.
+Environment: `OPENCODE_DISABLE_FREE_MODELS=1`, `OPENCODE_DISABLE_AUTOUPDATE=1`,
+`OPENCODE_FLAGS=litellm`, the proxy variables the entrypoint already sets.
 
 Command: `[OPENCODE_CONFIG_CONTENT='{"model":"<provider/model>"}'] /opt/aixle/opencode-session
 --standalone --auto [--prompt "$(cat <prompt file>)"]` in the `agent` pane. The launch script
@@ -409,20 +417,16 @@ saved, loaded into a fresh container and continued (§4.12).
 Left open:
 
 1. A login and a session end to end on a local stack, with the broker answering a live renewal.
-2. A company's own gateway. Two ways were checked on a local LiteLLM in front of Ollama, neither
-   built yet:
-   - **LiteLLM sign-in** (2.5, behind OpenCode's experimental `OPENCODE_FLAGS=litellm`): the
-     "LiteLLM API key" method asks for the proxy URL in OpenCode's own form and stores it in the
-     entry's `metadata.baseURL`, so the export restores it in a fresh container, and the models
-     are discovered from the proxy. Flow would set the flag in the login terminal and sessions.
-     "Sign in with LiteLLM" (SSO) renews its token and was not tried.
+2. A company's own gateway other than LiteLLM's key (§4.2), checked on a local LiteLLM in front
+   of Ollama and not built:
+   - **LiteLLM's SSO sign-in**: renews its token inside the container; whether the refresh
+     broker can own that renewal is not checked.
    - **Well-known origin** (X2): the company serves `/.well-known/opencode` with its provider
      config and a login command. The command runs without a terminal, so it cannot ask for a
      key, but its stderr reaches the person: a device-style login (print a URL and a code,
      poll) works. The interactive provider list has no URL entry, so the login terminal would
      have to ask for the address and run `opencode auth login <url>`, and each session start
-     would call `wellknown.add` for it. A revoked key fails as `provider.auth` with the
-     gateway's own text, which `AuthErrorDetector` does not know.
+     would call `wellknown.add` for it.
 
 ## 6. Alternatives considered
 

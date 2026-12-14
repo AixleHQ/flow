@@ -47,15 +47,18 @@ injected only at container start — it never lives in the image.
 | `grok`            | An xAI account, signed in with the device-code flow (or an xAI API key).               |
 | `kiro_cli`        | A Kiro account, signed in with the device-code flow.                                   |
 | `copilot_cli`     | A GitHub account with a Copilot plan, signed in with the device-code flow.             |
-| `opencode`        | One model provider, signed in through OpenCode's own `opencode auth login`: an API key, or a ChatGPT, xAI, GitLab, OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in. |
+| `opencode`        | One model provider, signed in through OpenCode's own `opencode auth login`: an API key, a LiteLLM proxy's address and key, or a ChatGPT, xAI, GitLab, OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in. |
 
 An OpenCode connection is one sign-in to one model provider, made in
 the login terminal in OpenCode's own provider picker. GitLab takes
 gitlab.com or a self-managed instance over https. The terminal refuses,
 with a message, a sign-in that uses a cloud profile on the machine
 (Amazon Bedrock with an AWS profile, Google Vertex with application
-default credentials, Azure through `az`), DigitalOcean's sign-in, and a
-login to more than one provider at once. Flow keeps the ChatGPT, xAI,
+default credentials, Azure through `az`), DigitalOcean's sign-in,
+LiteLLM's SSO sign-in (its API key works), and a login to more than one
+provider at once. A company's own LiteLLM proxy connects with its
+address and a LiteLLM key; the model picker then lists the models the
+proxy serves. Flow keeps the ChatGPT, xAI,
 GitLab, OpenCode Console and Snowflake sign-ins renewed; an API key, a
 GitHub Copilot sign-in and a Poe sign-in have nothing to renew. The
 model picker lists the signed-in provider's models as OpenCode reports

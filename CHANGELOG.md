@@ -20,7 +20,8 @@ governance, community health — carry none.
 - **Companies & projects**: a project's owner decides who besides its members sees it: the company's admins and owners (as before, the default), only the company's owners, or only the owner, a private project with no members. Pick it in **Create New Project** or later on the project's **Settings → Visibility**; elsewhere in the company a hidden project shows only as "Private project · its owner". A private project stays with an owner who leaves the company, with its triggers off, and goes with them if their account is deleted.
 - **Profile**: connect OpenCode and run sessions and workflow steps on the model provider you
   sign in to in its own login screen: an API key, or a ChatGPT, xAI, GitLab (gitlab.com or a
-  self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in.
+  self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in, or
+  a company's own LiteLLM proxy with its address and key.
   Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
   records each model call's tokens and cost as OpenCode reports them, while the session runs. A
   suspended OpenCode session continues its conversation when restored. Operators can override
