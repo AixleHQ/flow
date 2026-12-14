@@ -427,6 +427,9 @@ Left open:
      poll) works. The interactive provider list has no URL entry, so the login terminal would
      have to ask for the address and run `opencode auth login <url>`, and each session start
      would call `wellknown.add` for it.
+3. Host mode on a runner machine. The image ships the session services (`base/host/`) like every
+   runtime, and its `kit.manifest` carries the binary, but the wrappers the session and the login
+   run (`/opt/aixle/opencode-*`) are not in the kit, so OpenCode is not checked in host mode.
 
 ## 6. Alternatives considered
 
