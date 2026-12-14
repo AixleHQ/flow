@@ -142,7 +142,7 @@ describe('AgentsContent', () => {
 
     expect(screen.getByText('Scope')).toBeInTheDocument();
 
-    // The Edit and Archive actions are disabled for company-managed agents in a project context.
+    // The Edit and Archive actions are disabled for company-managed agents.
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled();
   });
