@@ -16,9 +16,9 @@ const makeAgent = (overrides: Partial<Agent> = {}): Agent => ({
   communicationStyle: null,
   principles: null,
   source: 'custom',
-  scopeType: 'Company',
+  scopeType: 'Project',
   scopeId: 1,
-  scopeIndicator: 'company',
+  scopeIndicator: 'project',
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   currentVersionNumber: 1,
@@ -37,7 +37,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={agents}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -54,7 +54,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -74,7 +74,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={agents}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -91,7 +91,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[makeAgent()]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -110,7 +110,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[agent]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -121,10 +121,13 @@ describe('AgentsContent', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Archive' }));
 
-    expect(router.delete).toHaveBeenCalledWith('/company/agents/7', expect.objectContaining({ preserveScroll: true }));
+    expect(router.delete).toHaveBeenCalledWith(
+      '/company/projects/1/agents/7',
+      expect.objectContaining({ preserveScroll: true }),
+    );
   });
 
-  it('in a project context shows the Scope column and disables actions for company-managed agents', () => {
+  it('shows the Scope column and disables actions for company-managed agents', () => {
     const companyAgent = makeAgent({ id: 1, title: 'Shared Analyst', scopeIndicator: 'company' });
 
     renderPage(
@@ -151,7 +154,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={agents}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -174,7 +177,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={agents}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -191,7 +194,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -209,7 +212,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[agent]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -232,7 +235,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[agent]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -252,7 +255,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -268,7 +271,7 @@ describe('AgentsContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     expect(router.post).toHaveBeenCalledWith(
-      '/company/agents',
+      '/company/projects/1/agents',
       expect.objectContaining({
         agent: expect.objectContaining({
           name: 'data_scientist',
@@ -292,7 +295,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[agent]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -310,7 +313,7 @@ describe('AgentsContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(router.patch).toHaveBeenCalledWith(
-      '/company/agents/42',
+      '/company/projects/1/agents/42',
       expect.objectContaining({
         agent: expect.objectContaining({ title: 'Revised Market Analyst' }),
       }),
@@ -325,7 +328,7 @@ describe('AgentsContent', () => {
       <AgentsContent
         projectId={1}
         agents={[agent]}
-        basePath="/company/agents"
+        basePath="/company/projects/1/agents"
         title="Agents"
         subtitle="Manage your agents"
       />,
@@ -335,7 +338,7 @@ describe('AgentsContent', () => {
     expect(within(row).getByText('🤖')).toBeInTheDocument();
   });
 
-  it('in a project context keeps actions enabled for project-scoped agents', () => {
+  it('keeps actions enabled for project-scoped agents', () => {
     const projectAgent = makeAgent({ id: 3, title: 'Local Helper', scopeIndicator: 'project' });
 
     renderPage(
@@ -352,21 +355,5 @@ describe('AgentsContent', () => {
     expect(screen.getByText('project')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit' })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: 'Archive' })).not.toBeDisabled();
-  });
-
-  it('does not render the Scope column in a company context', () => {
-    const agents = [makeAgent({ id: 1, title: 'Market Analyst' })];
-
-    renderPage(
-      <AgentsContent
-        projectId={1}
-        agents={agents}
-        basePath="/company/agents"
-        title="Agents"
-        subtitle="Manage your agents"
-      />,
-    );
-
-    expect(screen.queryByText('Scope')).not.toBeInTheDocument();
   });
 });
