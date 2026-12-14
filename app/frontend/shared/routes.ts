@@ -103,9 +103,9 @@ export function apiClientV1MePath(options?: object): string {
   return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "me" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
-/** /api/client/v1/companies/:company_slug/projects(.:format) */
-export function apiClientV1CompanyProjectsPath(options?: object): string {
-  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "companies" + $companySegment(options) + "/" + "projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_slug","format"]);
+/** /api/client/v1/companies/:company_id/projects(.:format) */
+export function apiClientV1CompanyProjectsPath(company_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "companies" + "/" + company_id + "/" + "projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_id","format"]);
 }
 
 /** /api/client/v1/companies(.:format) */

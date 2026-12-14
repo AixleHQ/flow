@@ -100,7 +100,7 @@ token. JSON in and out. The OpenAPI description is in `/api-docs`
 |---|---|
 | `GET /me` | who is signed in |
 | `GET /companies` | the companies the sign-in reaches, and the ones it leaves out |
-| `GET /companies/:slug/projects` | the projects the person can open in one of them |
+| `GET /companies/:id/projects` | the projects the person can open in one of them |
 | `GET /notifications` | the Inbox, newest first, with its counts |
 | `PATCH /notifications/:id` | read, unread or archive one item |
 
@@ -138,7 +138,7 @@ reach.
 
 `role` is `owner`, `admin`, `employee` or `viewer`.
 
-### `GET /companies/:slug/projects`
+### `GET /companies/:id/projects`
 
 The projects the person can open in that company, by the web's rules (owner,
 member, and the project's visibility), archived ones left out, by name:

@@ -6,7 +6,7 @@ namespace :api, defaults: { format: :json } do
   namespace :client do
     namespace :v1 do
       resource :me, only: :show, controller: "me"
-      resources :companies, only: :index, param: :slug do
+      resources :companies, only: :index do
         resources :projects, only: :index, module: :companies
       end
       resources :notifications, only: %i[index update]

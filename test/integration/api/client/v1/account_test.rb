@@ -99,7 +99,7 @@ class Api::Client::V1::AccountTest < ActionDispatch::IntegrationTest
     create(:project, company: @sso_company, owner: @user, name: "Globex work")
     token = token_for(create(:mcp_auth_grant, user: @user))
 
-    body = call(api_client_v1_company_projects_path(company_slug: @open_company.slug), token)
+    body = call(api_client_v1_company_projects_path(@open_company), token)
 
     assert_response :ok
     assert_equal [ mine.id ], body["data"].pluck("id")
@@ -107,7 +107,7 @@ class Api::Client::V1::AccountTest < ActionDispatch::IntegrationTest
                  body["data"].first.slice("slug", "name", "state"))
     assert_match %r{/company/#{@open_company.slug}/projects/#{mine.id}\z}, body["data"].first["url"]
 
-    call(api_client_v1_company_projects_path(company_slug: @sso_company.slug), token)
+    call(api_client_v1_company_projects_path(@sso_company), token)
     assert_response :not_found
   end
 end
