@@ -42,6 +42,8 @@ module Notifications
     def actionable? = actionable
     # Belongs to no company, so it is shown in every company's Inbox and no workspace mute applies.
     def companyless? = category == :product
+    # Whether an app may mark the item read or archive it through the client API.
+    def app_may_change? = true
     def passes_mute? = passes_mute
     def admins_only? = admins_only
 

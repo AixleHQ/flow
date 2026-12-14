@@ -27,9 +27,10 @@ class ClientSignInTest < ActionDispatch::IntegrationTest
 
   def redirect_params = Rack::Utils.parse_query(URI.parse(response.location).query)
 
-  def sign_in_app(client_id = @work, redirect_uri: REDIRECT_URI, **overrides)
+  def sign_in_app(client_id = @work, redirect_uri: REDIRECT_URI, headers: {}, **overrides)
     sign_in_as(@user)
-    post mcp_oauth_authorize_path, params: authorize_params(client_id, redirect_uri:, decision: "allow", **overrides)
+    post mcp_oauth_authorize_path, params: authorize_params(client_id, redirect_uri:, decision: "allow", **overrides),
+                                   headers: headers
     post "/mcp-oauth/token", params: { grant_type: "authorization_code", code: redirect_params.fetch("code"),
                                        redirect_uri: redirect_uri, client_id: client_id, code_verifier: @verifier }
     assert_response :ok
@@ -82,30 +83,38 @@ class ClientSignInTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "each sign-in of Aixle Work is told in the Inbox, which the app cannot clear, and an MCP client's is not" do
-    sign_in_as(@user)
-    post mcp_oauth_authorize_path, params: authorize_params(decision: "allow"),
-                                   headers: { "User-Agent" => MAC_CHROME, "REMOTE_ADDR" => "203.0.113.7" }
-    notice = Notification.sole
-    assert_equal [ "app.signed_in", @user, nil ], [ notice.kind, notice.user, notice.company ]
+  test "each sign-in of Aixle Work puts an item in the Inbox, with the browser and address" do
+    tokens = sign_in_app(headers: { "User-Agent" => MAC_CHROME, "REMOTE_ADDR" => "203.0.113.7" })
 
-    tokens = sign_in_app
-    get "/api/client/v1/notifications", headers: { "Authorization" => "Bearer #{tokens['access_token']}" }
-    item = response.parsed_body["data"].first
-    assert_equal "Aixle Work signed in to your account", item["text"]
-    assert_equal [ "Chrome on macOS", "203.0.113.7" ], Notification.order(:id).first.kind_definition.meta(notice)
+    get api_client_v1_notifications_path, headers: { "Authorization" => "Bearer #{tokens['access_token']}" }
+
+    item = response.parsed_body["data"].sole
+    assert_equal [ "app.signed_in", "Aixle Work signed in to your account", nil ],
+                 item.values_at("kind", "text", "company")
+    assert_equal [ "Chrome on macOS", "203.0.113.7" ], item["details"]
     assert_match %r{/profile/security\z}, item["url"]
+  end
 
-    patch "/api/client/v1/notifications/#{item['id']}", params: { read: true, archived: true }, as: :json,
-                                                        headers: { "Authorization" => "Bearer #{tokens['access_token']}" }
+  test "the app cannot mark that item read or archive it" do
+    tokens = sign_in_app
+    notice = Notification.sole
+
+    patch api_client_v1_notification_path(notice), params: { read: true, archived: true }, as: :json,
+                                                   headers: { "Authorization" => "Bearer #{tokens['access_token']}" }
+
     assert_response :forbidden
-    assert Notification.find(item["id"]).unread?
+    assert notice.reload.unread?
+  end
 
+  test "an MCP client's sign-in puts nothing in the Inbox" do
     cursor = register_cursor
-    assert_no_difference -> { Notification.count } do
-      post mcp_oauth_authorize_path,
-           params: authorize_params(cursor, redirect_uri: CURSOR_REDIRECT_URI, scope: "mcp", decision: "allow")
-    end
+    sign_in_as(@user)
+
+    post mcp_oauth_authorize_path,
+         params: authorize_params(cursor, redirect_uri: CURSOR_REDIRECT_URI, scope: "mcp", decision: "allow")
+
+    assert_equal 1, MCPAuthGrant.count
+    assert_equal 0, Notification.count
   end
 
   test "an app may not register under the name of one of Aixle's own" do

@@ -28,6 +28,7 @@ module MCPAuth
       new(client_id: record.client_id, kind: "dcr", name: record.client_name, host: nil,
           redirect_uris: record.redirect_uris)
     end
+    private_class_method :registered
 
     def first_party? = kind == "first_party"
 

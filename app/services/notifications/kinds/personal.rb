@@ -10,6 +10,8 @@ module Notifications
                               tone: :info, icon: :shield
 
         def companyless? = true
+        # An app posing as Aixle Work would hide its own sign-in.
+        def app_may_change? = false
 
         def title(notification)
           text(strong(param(notification, :app)), " signed in to your account")

@@ -45,9 +45,8 @@ module Api
         # @response Nothing to change(422) [Hash{ error: String, message: String }]
         def update
           notification = Notifications::Inbox.visible(current_user, company_ids: reach_company_ids).find(params[:id])
-          if notification.kind == Notifications::AppSignIns::KIND
-            return render_error(:forbidden, "not_allowed",
-                                "An app's sign-in is marked read or archived in Aixle, not by an app")
+          unless notification.kind_definition.app_may_change?
+            return render_error(:forbidden, "not_allowed", "This item is marked read or archived in Aixle, not by an app")
           end
 
           read = flag(:read)
