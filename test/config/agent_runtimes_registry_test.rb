@@ -18,6 +18,18 @@ class AgentRuntimesRegistryTest < ActiveSupport::TestCase
     end
   end
 
+  # base/entrypoint.sh sources /opt/aixle/host-support.sh: an image that copies the entrypoint
+  # without base/host/ exits as soon as it starts.
+  test "every runtime image ships the session services and its host-mode kit manifest" do
+    RUNTIMES.each do |runtime|
+      dockerfile = Rails.root.join(runtime.fetch("dockerfile"))
+      next unless dockerfile.read.include?("COPY base/entrypoint.sh")
+
+      assert_includes dockerfile.read, "COPY base/host/ /opt/aixle/", "#{runtime['id']}: copy base/host/ into /opt/aixle"
+      assert dockerfile.dirname.join("kit.manifest").file?, "#{runtime['id']}: add #{dockerfile.dirname.basename}/kit.manifest"
+    end
+  end
+
   test "a Dockerfile that verifies per-release checksums has a pair for its pin" do
     RUNTIMES.each do |runtime|
       version = runtime.fetch("cli_version")

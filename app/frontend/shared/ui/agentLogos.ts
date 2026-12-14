@@ -6,6 +6,7 @@ import cursorLogo from './agent-logos/cursor.png';
 import geminiLogo from './agent-logos/gemini.png';
 import grokLogo from './agent-logos/grok.svg';
 import kiroLogo from './agent-logos/kiro.svg';
+import opencodeLogo from './agent-logos/opencode.svg';
 import { isAgentType } from './agentRuntimes';
 import type { AgentType } from './types';
 
@@ -22,6 +23,7 @@ export const AGENT_LOGOS: Record<AgentType, string> = {
   grok: grokLogo,
   kiro_cli: kiroLogo,
   copilot_cli: copilotLogo,
+  opencode: opencodeLogo,
 };
 
 export function agentLogoSrc(agentType: string | null | undefined): string | undefined {

@@ -14,12 +14,21 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- Runners: the runner form offers the host execution mode for a `coder` runner, when the `external_runners_host` flag is on for the company. The mode is chosen when the runner is created and shown read-only afterwards, `host.agent_sudo` appears in host mode, and the container options host mode ignores are hidden (the image override stays). The runner page shows the mode and the agent sudo, and the user guide has a Host mode section with the template's requirements and the risks.
 - **Inbox**: when Flow is updated to a new release, everyone gets an Inbox item that lists what changed for them and links to that release in the changelog. It shows the first sentence of each change with its area, five at first and the rest on **Show more**, and covers every release skipped since the last one. Turn it off with **What's new when Aixle Flow is updated** on **Profile → Notifications**; muting a workspace does not hold it back.
 - **Docs**: each release on the changelog links to itself. A link to one, such as `/changelog#v1.30.0`, opens the page at that release and marks it.
 - **Companies & projects**: the hosted product sends PostHog heatmaps: where people click and move the mouse on each page, with no text, and with the page addresses scrubbed like every other URL. PostHog's exception capture stays off whatever the PostHog project says; browser errors go to Sentry as before.
 - **Templates**: each company has its own template catalog, **Company templates**, beside the public one, now **Community templates**. Everyone in the company sees its templates and installs them into the company's projects; the publisher, the owner of the source project or an admin withdraws one, and **Publish new version** opens Aixle Builder in the project it came from.
 - **Templates**: **Publish as template** on a workflow's card opens Aixle Builder to publish it, and an agent publishes through the personal MCP's `publish_template`: the whole project, workflows, the board, agents, skills, tools, MCP servers, files or variables, for the company, an agency the person administers, or the public catalog. A company or agency template is previewed — who sees it, variables with their values, secrets by name, files with their sizes — and published only once the person confirms.
 - **Companies & projects**: a project's owner decides who besides its members sees it: the company's admins and owners (as before, the default), only the company's owners, or only the owner, a private project with no members. Pick it in **Create New Project** or later on the project's **Settings → Visibility**; elsewhere in the company a hidden project shows only as "Private project · its owner". A private project stays with an owner who leaves the company, with its triggers off, and goes with them if their account is deleted.
+- **Profile**: connect OpenCode and run sessions and workflow steps on the model provider you
+  sign in to in its own login screen: an API key, or a ChatGPT, xAI, GitLab (gitlab.com or a
+  self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in, or
+  a company's own LiteLLM proxy with its address and key.
+  Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
+  records each model call's tokens and cost as OpenCode reports them, while the session runs. A
+  suspended OpenCode session continues its conversation when restored. Operators can override
+  the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
 ### Changed
 - **Templates**: the Workflow Catalog became Company templates. The release moves every workflow it listed into a company template under its publisher, in the background; a name two projects shared gets the project's name added. A workflow that cannot be moved stays in its project and its publisher, or the company's admins once the publisher has left, gets an Inbox item saying why. The old catalog's address leads to Company templates.

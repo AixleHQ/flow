@@ -206,3 +206,39 @@ export const CODER_POLICY_NOTES: string[] = [
 /** What the runner page says of the idle workspaces of a disabled runner (runner-coder.md §18.5). */
 export const idleWhileDisabled = (idle: number): string =>
   `${idle} idle ${idle === 1 ? 'workspace stays' : 'workspaces stay'} while the runner is disabled. ${idle === 1 ? 'It keeps' : 'They keep'} costing until the runner is enabled and used, or deleted.`;
+
+/** What the form and the runner page say of host mode (runner-host-mode.md §3.1, §3.9, §4.1, §11.3). */
+export const EXECUTION_MODE_COPY: Record<'container' | 'host', { label: string; description: string }> = {
+  container: {
+    label: 'Container (default)',
+    description: 'The agent runs in a container on the workspace, with the container options below.',
+  },
+  host: {
+    label: 'Host',
+    description:
+      'The agent’s CLI runs on the workspace’s machine, with the template’s toolchain and Docker. The terminal, the IDE, the watcher and the proxy run in one support container.',
+  },
+};
+
+export const EXECUTION_MODE_LOCKED_NOTE =
+  'Chosen when the runner was created. To switch the mode, create a new runner.';
+
+export const HOST_SUDO_COPY = {
+  label: 'Agent sudo',
+  description:
+    'Gives the agent passwordless sudo on the machine. Changes made through sudo are cleaned only by fresh, never by a scrub or a reset. Root through sudo lacks some capabilities, for example NET_ADMIN and SYS_MODULE.',
+};
+
+/** The container options stay hidden in host mode except the image override, which names the support container’s image. */
+export const HOST_IMAGE_OVERRIDE_NOTE =
+  'In host mode the container options are not used. Image override still names the image of the support container and the source of the agent’s CLI.';
+
+/**
+ * The guarantee of a host runner, stated next to the reuse policy (§3.9, §4.1). It does not steer to fresh: the
+ * administrator picks the policy and takes the risk.
+ */
+export const HOST_GUARANTEE_NOTES: string[] = [
+  'The agent is root-equivalent on the machine. Under reuse and reset it can take the runner’s credential and see later sessions on that workspace.',
+  'Objects made by a bare docker run, and changes made through sudo, survive a scrub and a reset.',
+  'Fresh deletes the workspace.',
+];

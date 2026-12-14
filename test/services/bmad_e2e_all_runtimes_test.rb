@@ -13,7 +13,8 @@ class BmadE2eAllRuntimesTest < ActiveSupport::TestCase
     "gemini_cli" => { tool: "gemini-cli", skills_dir: ".agents/skills", context_path: "/home/gemini/.gemini/GEMINI.md" },
     "grok" => { tool: "claude-code", skills_dir: ".claude/skills", context_path: "/home/grok/.grok/rules/aixle-session-context.md" },
     "kiro_cli" => { tool: "kiro-cli", skills_dir: ".kiro/skills", context_path: "/home/kiro/.kiro/steering/aixle-session-context.md" },
-    "copilot_cli" => { tool: "github-copilot", skills_dir: ".agents/skills", context_path: "/home/copilot/.copilot/copilot-instructions.md" }
+    "copilot_cli" => { tool: "github-copilot", skills_dir: ".agents/skills", context_path: "/home/copilot/.copilot/copilot-instructions.md" },
+    "opencode" => { tool: "opencode", skills_dir: ".agents/skills", context_path: "/home/opencode/.config/opencode/aixle-session-context.md" }
   }.freeze
 
   setup do

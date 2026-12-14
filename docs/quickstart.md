@@ -68,10 +68,10 @@ This single command:
 - Creates the database, runs migrations, and seeds defaults.
 - Pulls the agent images of the newest release in your checkout's history
   from GitHub's registry (`ghcr.io/aixlehq/flow-<image>`) and tags them with
-  the names the app starts: the shared `aixle/agent-base-core` plus the eight
+  the names the app starts: the shared `aixle/agent-base-core` plus the nine
   runtime images (`aixle/claude-code`, `aixle/cursor-cli`, `aixle/codex`,
   `aixle/gemini-cli`, `aixle/antigravity-cli`, `aixle/grok`, `aixle/kiro-cli`,
-  `aixle/copilot-cli`). When they cannot be pulled, it builds them from the
+  `aixle/copilot-cli`, `aixle/opencode`). When they cannot be pulled, it builds them from the
   checkout instead (`make build-agents`).
 
 ## 4. Run

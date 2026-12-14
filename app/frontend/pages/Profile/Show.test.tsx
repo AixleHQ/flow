@@ -717,7 +717,7 @@ describe('Profile/Show', () => {
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile) });
 
     expect(screen.queryByRole('button', { name: 'Sign in again' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(7);
+    expect(screen.getAllByRole('button', { name: /^Connect / })).toHaveLength(8);
   });
 
   it('shows the session visibility switches in the state the profile reports', () => {

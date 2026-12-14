@@ -53,6 +53,10 @@ interface SchemaFieldsProps {
   onChange: (config: RunnerConfig) => void;
   /** Messages per field path (`container.network`), the server's and the form's own. */
   errors: Record<string, string[]>;
+  /** Paths (`container.network`) the form shows itself or not at all; a group is hidden with everything in it. */
+  hidden?: (path: string) => boolean;
+  /** Replaces the legend and hint of a group of fields, by path. */
+  copy?: Record<string, { label: string; description?: string }>;
 }
 
 const formatDefault = (value: unknown): string => {
@@ -74,7 +78,7 @@ const orderedProperties = (schema: JsonSchema, prefix: string[]): [string, JsonS
 const joinErrors = (messages: string[] | undefined): string | undefined =>
   messages && messages.length > 0 ? messages.join(' ') : undefined;
 
-export function SchemaFields({ schema, config, onChange, errors }: SchemaFieldsProps) {
+export function SchemaFields({ schema, config, onChange, errors, hidden, copy }: SchemaFieldsProps) {
   const set = (path: string[], value: unknown) => {
     let next = setAt(config, schema, path, value);
     // The socket needs the gate (§6.8): closing the gate turns the socket off with it.
@@ -86,6 +90,7 @@ export function SchemaFields({ schema, config, onChange, errors }: SchemaFieldsP
 
   const field = (path: string[], propertySchema: JsonSchema): ReactNode => {
     const key = pathKey(path);
+    if (hidden?.(key)) return null;
     const props: FieldProps = {
       path,
       schema: propertySchema,
@@ -113,7 +118,11 @@ export function SchemaFields({ schema, config, onChange, errors }: SchemaFieldsP
       return (
         <Fieldset
           key={key}
-          legend={<FieldLabel hint={FIELD_COPY[key]?.description}>{fieldLabel(key)}</FieldLabel>}
+          legend={
+            <FieldLabel hint={(copy?.[key] ?? FIELD_COPY[key])?.description}>
+              {copy?.[key]?.label ?? fieldLabel(key)}
+            </FieldLabel>
+          }
           radius="md"
         >
           <Stack gap="md">
