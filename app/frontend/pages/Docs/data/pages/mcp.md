@@ -67,10 +67,11 @@ keeps its own tokens from then on.
 - ChatGPT, VS Code and other clients that sign in work the same way.
 
 An app reaches the companies whose sign-in policy the browser session you
-allowed it from satisfies — connect from a session signed in with your
-company's SSO to reach a company that requires it. **Connected apps** on the
-same tab lists every app and disconnects each one on its own. How the
-authorization server works:
+allowed it from satisfies. A company that requires another sign-in method —
+your company's SSO, say — is listed on the consent screen with a link that signs
+you in with that method and brings you back, so the app reaches it too.
+**Connected apps** on the same tab lists every app and disconnects each one on
+its own. How the authorization server works:
 `docs/design/mcp-oauth-server.md`.
 
 ### Personal token
@@ -101,6 +102,12 @@ is on screen — it is stored as a digest and shown exactly once.
 
 Regenerating the token revokes the old one at once. **Disable all MCP
 access** ends the token and every connected app.
+
+Aixle's own apps, such as Aixle Work, sign in with your Aixle account rather
+than connect to this server, and are listed under **Profile → Security →
+Signed-in apps**, where you sign them out. They use this server too, within the
+tools you turned on above; **Disable all MCP access** takes it away from them
+and keeps them signed in.
 
 ### What the server covers
 

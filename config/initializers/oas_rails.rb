@@ -31,6 +31,11 @@ OasRails.configure do |config|
     token in `X-CSRF-Token`. Programmatic access goes through the MCP server with
     a personal token instead.
 
+    The exception is `/api/client/v1`, the API Aixle's own apps (Aixle Work, the
+    CLI) call: it reads no cookie and takes the access token of an OAuth grant
+    with the `cli` scope in `Authorization: Bearer`. How an app gets one:
+    `docs/design/client-api.md`.
+
     ## Response Format
 
     All responses are returned in JSON format.
@@ -103,6 +108,11 @@ OasRails.configure do |config|
       name: "_aixle_session",
       in: "cookie",
       description: "Session cookie for authentication"
+    },
+    client_bearer: {
+      type: "http",
+      scheme: "bearer",
+      description: "An `aoat_` access token of an OAuth grant with the `cli` scope (Aixle's own apps)"
     }
   }
 

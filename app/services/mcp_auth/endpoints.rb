@@ -6,6 +6,10 @@ module MCPAuth
   # (RFC 9728) for each MCP URL, authorization server metadata (RFC 8414).
   module Endpoints
     SCOPE = "mcp"
+    # Aixle's own apps (FirstPartyClients) signing a person in: the client API
+    # (/api/client) and its live Inbox channel. Never the MCP server.
+    CLI_SCOPE = "cli"
+    SCOPES = [ SCOPE, CLI_SCOPE ].freeze
 
     module_function
 
@@ -60,7 +64,7 @@ module MCPAuth
         token_endpoint: token_endpoint,
         registration_endpoint: registration_endpoint,
         revocation_endpoint: revocation_endpoint,
-        scopes_supported: [ SCOPE ],
+        scopes_supported: SCOPES,
         response_types_supported: [ "code" ],
         response_modes_supported: [ "query" ],
         grant_types_supported: %w[authorization_code refresh_token],

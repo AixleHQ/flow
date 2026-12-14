@@ -59,6 +59,9 @@ class Web::ProfileController < Web::ApplicationController
       sessions: UserSession.live.where(user: current_user).order(created_at: :desc).map { |s|
         { id: s.id, ip: s.ip_address, user_agent: s.user_agent, last_seen_at: s.last_seen_at,
           created_at: s.created_at, current: s.id == current_user_session&.id }
+      },
+      apps: current_user.mcp_auth_grants.active.signing_in_apps.order(created_at: :desc).map { |grant|
+        { id: grant.id, name: grant.client_name, created_at: grant.created_at, last_used_at: grant.last_used_at }
       }
     }
   end
@@ -76,9 +79,11 @@ class Web::ProfileController < Web::ApplicationController
         # nil means "every tool, including ones added later" — the client
         # renders that as everything checked, and sends nil back for it.
         enabled_tools: current_user.mcp_enabled_tools,
-        apps: current_user.mcp_auth_grants.active.order(created_at: :desc).map { |grant|
+        apps: current_user.mcp_auth_grants.active.mcp_apps.order(created_at: :desc).map { |grant|
           { id: grant.id, name: grant.client_name, created_at: grant.created_at, last_used_at: grant.last_used_at }
-        }
+        },
+        signed_in_apps: current_user.mcp_auth_grants.active.signing_in_apps.order(:created_at).select(&:mcp?)
+                                    .map(&:client_name)
       }
     }, encrypt_history: true
   end

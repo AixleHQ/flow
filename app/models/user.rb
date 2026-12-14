@@ -100,7 +100,7 @@ class User < ApplicationRecord
   def disable_mcp_token!
     transaction do
       update!(mcp_token_digest: nil, mcp_token_last_used_at: nil, mcp_token_proof_provider_ids: nil)
-      MCPAuthGrant.revoke_all_for!(self)
+      MCPAuthGrant.end_mcp_access_for!(self)
     end
   end
 

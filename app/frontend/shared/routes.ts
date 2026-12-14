@@ -93,6 +93,36 @@ export function mcpOauthRevokePath(options?: object): string {
   return "/" + "mcp-oauth" + "/" + "revoke" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /mcp-oauth/clients/:id */
+export function mcpOauthClientDocumentPath(id: ScalarType, options?: object): string {
+  return "/" + "mcp-oauth" + "/" + "clients" + "/" + id + $buildOptions(options, ["id"]);
+}
+
+/** /api/client/v1/me(.:format) */
+export function apiClientV1MePath(options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "me" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /api/client/v1/companies/:company_id/projects(.:format) */
+export function apiClientV1CompanyProjectsPath(company_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "companies" + "/" + company_id + "/" + "projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_id","format"]);
+}
+
+/** /api/client/v1/companies(.:format) */
+export function apiClientV1CompaniesPath(options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "companies" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /api/client/v1/notifications(.:format) */
+export function apiClientV1NotificationsPath(options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "notifications" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /api/client/v1/notifications/:id(.:format) */
+export function apiClientV1NotificationPath(id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "notifications" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /cloud/aws/credentials(.:format) */
 export function cloudAwsCredentialsPath(options?: object): string {
   return "/" + "cloud" + "/" + "aws" + "/" + "credentials" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1843,6 +1873,11 @@ export function profileMCPAppPath(id: ScalarType, options?: object): string {
   return "/" + "profile" + "/" + "mcp_apps" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /profile/signed_in_apps/:id(.:format) */
+export function profileSignedInAppPath(id: ScalarType, options?: object): string {
+  return "/" + "profile" + "/" + "signed_in_apps" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /profile/notifications/reset(.:format) */
 export function resetProfileNotificationsPath(options?: object): string {
   return "/" + "profile" + "/" + "notifications" + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -2001,6 +2036,11 @@ export function notificationPath(id: ScalarType, options?: object): string {
 /** /mcp-oauth/authorize(.:format) */
 export function mcpOauthAuthorizePath(options?: object): string {
   return "/" + "mcp-oauth" + "/" + "authorize" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /mcp-oauth/authorize/step_up(.:format) */
+export function mcpOauthStepUpPath(options?: object): string {
+  return "/" + "mcp-oauth" + "/" + "authorize" + "/" + "step_up" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
 /** /profile/sign_in_methods(.:format) */

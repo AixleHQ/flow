@@ -145,6 +145,19 @@ class RackAttackTest < ActionDispatch::IntegrationTest
   end
 
   # The gateway's own routes, as its Puma draws them (config/routes.rb).
+  test "the client API is capped per credential, whichever address it calls from" do
+    with_throttle_limit("client-api/credential", 3) do
+      3.times { |i| get "/api/client/v1/me", headers: { "Authorization" => "Bearer aoat_one" }, env: { "REMOTE_ADDR" => "203.0.113.#{i}" } }
+      assert_not_equal 429, response.status
+
+      get "/api/client/v1/me", headers: { "Authorization" => "Bearer aoat_one" }
+      assert_response :too_many_requests
+
+      get "/api/client/v1/me", headers: { "Authorization" => "Bearer aoat_other" }
+      assert_not_equal 429, response.status
+    end
+  end
+
   test "registering runners from one address is cut off" do
     with_process_mode("runner_gateway") do
       30.times { post "/runner/v1/register", headers: { "Authorization" => "Bearer arreg_guess" } }

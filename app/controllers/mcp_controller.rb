@@ -83,6 +83,9 @@ class MCPController < ActionController::API
     grant = MCPAuthToken.authenticate(key)
     return nil if grant.nil?
 
+    @missing_scope = !grant.mcp?
+    return nil if @missing_scope
+
     grant.note_use!
     @logged_user_id = grant.user_id
     Current.analytics_actor = grant.user
@@ -110,6 +113,8 @@ class MCPController < ActionController::API
   end
 
   def unauthorized_response
+    return insufficient_scope_response if @missing_scope
+
     challenge = oauth_challenge
     response.set_header("WWW-Authenticate", challenge) if challenge
     render json: {
@@ -117,6 +122,17 @@ class MCPController < ActionController::API
       id: nil,
       error: { code: -32000, message: "Unauthorized: valid session key required" }
     }, status: :unauthorized
+  end
+
+  # A signed-in app whose grant has no `mcp` scope: one of Aixle's own apps that
+  # asked only to sign in, or whose MCP access was disabled (RFC 6750 §3.1).
+  def insufficient_scope_response
+    response.set_header("WWW-Authenticate", "Bearer error=\"insufficient_scope\", scope=\"#{MCPAuth::Endpoints::SCOPE}\"")
+    render json: {
+      jsonrpc: "2.0",
+      id: nil,
+      error: { code: -32000, message: "Forbidden: this connection may not use the MCP server; connect the app again" }
+    }, status: :forbidden
   end
 
   # Where a client that can sign in finds out how (RFC 9728 §5.1) — without this

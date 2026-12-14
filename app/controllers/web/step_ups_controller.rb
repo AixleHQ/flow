@@ -16,7 +16,9 @@ class Web::StepUpsController < Web::ApplicationController
 
   def new
     company = target_company
-    return redirect_to(app_home_path) if company.nil? || company_auth_policy_satisfied?(company)
+    if company.nil? || company_auth_policy_satisfied?(company)
+      return redirect_to(take_pending_sign_in_path || app_home_path)
+    end
 
     render inertia: "Auth/StepUpPage", props: {
       company_name: company.branded_name,
@@ -38,7 +40,7 @@ class Web::StepUpsController < Web::ApplicationController
     return redirect_to step_up_path(error: "invalid_credentials") if assertion.nil?
 
     prove_additional_method(provider)
-    redirect_to app_home_path
+    redirect_to take_pending_sign_in_path || app_home_path
   end
 
   private
