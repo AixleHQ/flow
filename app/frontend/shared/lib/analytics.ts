@@ -68,14 +68,31 @@ const scrubProperties = (properties: Record<string, unknown> | undefined): void 
   });
 };
 
+// A heatmap event carries the points of every page since its last flush, keyed
+// by the page's full address. A page reached by client-side navigation may be
+// one that reports nothing; its points are buffered all the same.
+const scrubHeatmap = (properties: Record<string, unknown>): boolean => {
+  const data = properties.$heatmap_data as Record<string, unknown[]> | undefined;
+  if (!data) return false;
+  const scrubbed: Record<string, unknown[]> = {};
+  Object.entries(data).forEach(([url, points]) => {
+    if (isTokenPath(new URL(url, window.location.origin).pathname)) return;
+    const key = scrub(url);
+    scrubbed[key] = [...(scrubbed[key] ?? []), ...points];
+  });
+  properties.$heatmap_data = scrubbed;
+  return Object.keys(scrubbed).length > 0;
+};
+
 type CapturedEvent = Parameters<Extract<NonNullable<PostHogConfig['before_send']>, (...args: never[]) => unknown>>[0];
 
 /** The second line of defence after not loading at all on token pages: no URL leaves with a token in it. */
-export const sanitizeEvent = (event: CapturedEvent): CapturedEvent => {
+export const sanitizeEvent = (event: CapturedEvent): CapturedEvent | null => {
   if (!event) return event;
   scrubProperties(event.properties);
   scrubProperties(event.$set as Record<string, unknown> | undefined);
   scrubProperties(event.$set_once as Record<string, unknown> | undefined);
+  if (event.event === '$$heatmap' && !scrubHeatmap(event.properties)) return null;
   return event;
 };
 
@@ -149,7 +166,10 @@ const load = (shared: SharedAnalyticsConfig): Promise<PostHog> => {
       // records only once it says replay is on for the project, whatever
       // startSessionRecording asks. What it could loosen is pinned here instead:
       // an explicit client value wins over it for console logs, network
-      // headers, bodies and timing, and canvas.
+      // headers, bodies and timing, canvas, heatmaps and exceptions.
+      capture_heatmaps: true,
+      // Sentry reports browser errors. PostHog's would send their messages unscrubbed.
+      capture_exceptions: false,
       advanced_disable_feature_flags: true,
       disable_surveys: true,
       disable_product_tours: true,
