@@ -35,7 +35,9 @@ module Agents
     IMPORT_PATH = "#{AIXLE_DIR}/opencode-import.json".freeze
     WRITEBACK_PATH = "#{AIXLE_DIR}/opencode-credential.json".freeze
     USAGE_PATH = "#{AIXLE_DIR}/opencode-usage.json".freeze
-    BASELINE_PATH = "#{AIXLE_DIR}/opencode-usage-baseline.json".freeze
+    # Only a restored session has a baseline. Declared as a glob, because a glob that matches
+    # nothing is not reported as a missing log (Sessions::LogCollector#report_unmatched).
+    BASELINE_PATH = "#{AIXLE_DIR}/opencode-usage-baseline*.json".freeze
     CONVERSATION_COMMAND = "/opt/aixle/opencode-conversation"
     LOGIN_COMMAND = "/opt/aixle/opencode-login"
     SESSION_LAUNCHER = "/opt/aixle/opencode-session"
@@ -636,9 +638,11 @@ module Agents
     end
 
     # What the streamed events recorded, per OpenCode session.
+    # A log comes as a Sessions::LogSource once the container has uploaded it itself, as on
+    # every hosted session; the totals are one small JSON document, so it is read whole.
     def usage_totals(artifacts, path)
-      content = artifacts.find { |name, _| File.basename(name.to_s) == File.basename(path) }&.last
-      Array(parse_json_array(content)).filter_map { |row| usage_event(row)&.merge("conversationId" => row["id"]) }
+      content = artifacts.find { |name, _| File.fnmatch?(File.basename(path), File.basename(name.to_s)) }&.last
+      Array(parse_json_array(content&.each_line&.to_a&.join)).filter_map { |row| usage_event(row)&.merge("conversationId" => row["id"]) }
     end
 
     def recorded_usage(usages)

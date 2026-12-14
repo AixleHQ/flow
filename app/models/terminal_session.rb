@@ -198,7 +198,7 @@ class TerminalSession < ApplicationRecord
   validates :route_token, uniqueness: true, allow_nil: true
   validates :mode, inclusion: { in: %w[interactive non_interactive] }, allow_nil: true
   validates :initial_prompt, presence: true, if: -> { mode == "non_interactive" }
-  validates :requested_model, format: { with: /\A[a-z0-9][a-z0-9._:-]*\z/, message: "invalid model ID format" }, allow_nil: true
+  validates :requested_model, format: { with: Step::MODEL_ID_FORMAT, message: "invalid model ID format" }, allow_nil: true
   normalizes :reasoning_effort, with: ->(value) { value.to_s.strip.presence }
   # A level needs the session's runtime and an explicitly chosen model, and must be one
   # that runtime takes for that model. A workflow step's session copies its step's
