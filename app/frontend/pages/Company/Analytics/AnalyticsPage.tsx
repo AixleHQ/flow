@@ -53,7 +53,7 @@ interface WorkflowCostData {
   timeSeries: CostTokenPoint[];
 }
 
-interface Props {
+type Props = {
   scope: Scope;
   period: Period;
   from: string;
@@ -63,7 +63,7 @@ interface Props {
   sources?: SourceData;
   costToken?: CostTokenData;
   workflowCosts?: WorkflowCostData;
-}
+};
 
 function navigateWithFilters(scope: string, periodWindow: PeriodWindow) {
   router.get(
@@ -76,7 +76,7 @@ function navigateWithFilters(scope: string, periodWindow: PeriodWindow) {
 // --- Data panels ---
 
 function ProjectBreakdownPanel() {
-  const { summary } = usePage<{ props: Props }>().props as unknown as Props;
+  const { summary } = usePage<Props>().props;
   if (!summary || !summary.projectBreakdowns || summary.projectBreakdowns.length === 0) return null;
 
   const { projectBreakdowns } = summary;
@@ -155,9 +155,7 @@ function ProjectBreakdownPanel() {
 // --- Main page ---
 
 const AnalyticsPage = () => {
-  const { scope, period, from, to, summary, agentActivity, costToken, workflowCosts, sources } = usePage<{
-    props: Props;
-  }>().props as unknown as Props;
+  const { scope, period, from, to, summary, agentActivity, costToken, workflowCosts, sources } = usePage<Props>().props;
   const tickInterval = useMemo(() => tickIntervalForWindow({ from, to }), [from, to]);
   const periodWindow: PeriodWindow = { period, from, to };
   const [usageScope, setUsageScope] = useState<UsageScope>('all');
