@@ -34,7 +34,7 @@ differs per person, so Flow renews tokens for five OAuth providers and reads eac
 Measured in containers; the per-provider results are in [auth-variants.md](./auth-variants.md).
 The pin is now 2.5.1. Re-checked on it: the image build's probe (credential export and import,
 the sidecar's copy, a conversation's import and its totals), the OTLP capture (the same
-attributes, `SessionStep.attempt` unchanged), the TUI screens behind `TurnEndDetector` and
+attributes, `SessionStep.attempt` unchanged), the screens behind `TurnEndDetector` and
 `PromptReadyDetector`, and a source diff of the CLI flags, the database tables Flow reads, the
 limit and sign-in messages and the token endpoints.
 
@@ -47,7 +47,7 @@ limit and sign-in messages and the token endpoints.
 | A stored credential beats an environment variable, which beats an `apiKey` in the config | Delivery by import is enough; nothing in a project's environment can swap the account |
 | With no credential, the `opencode` provider still runs its free models; `OPENCODE_DISABLE_FREE_MODELS=1` turns that off | Sessions set it, so a broken credential fails instead of quietly sending code to a free model |
 | Config: `~/.config/opencode/opencode.json` with `model` (`provider/model#variant`), `permissions`, `mcp.servers` (`local` with `command`, `remote` with `url` and `headers`), `instructions`, `skills`, `update`, `share` | One generated file covers model, MCP, permissions and context |
-| TUI: `opencode [--standalone] [--auto] [--prompt <text>]`; no `--model` flag; `--auto` approves every permission not explicitly denied | The model goes into the config; sessions run with `--auto` |
+| Two interactive interfaces: the full TUI, `opencode [--standalone] [--auto] [--prompt <text>]`, which draws on the alternate screen, and `opencode mini [--standalone] [--session <id>] [--prompt <text>]` (2.5), which prints the conversation into the terminal under a one-line input box and a status line. `mini` has no `--auto` | Sessions run `mini`, so the stored session log keeps the conversation; the config's allow-all `permissions` rule answers every permission |
 | Exports OpenTelemetry traces and logs (JSON, through `HTTP_PROXY`) when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, every 5 seconds and on exit, and honours `OTEL_RESOURCE_ATTRIBUTES`; each model step's `SessionStep.attempt` span carries its tokens and `opencode.usage.cost_usd`. No metrics, and no signal carries prompts, replies or tool output | Usage streams from the step spans; OpenCode's SQLite totals fill in at cleanup what the spans missed (§4.9) |
 | `OPENCODE_CONFIG_CONTENT` is a config layer over `opencode.json`, read at start-up | The session's model goes in through it, so the generated config stays one file for every session |
 
@@ -181,7 +181,7 @@ and the model list (`opencode_models`, §4.8).
 **Delivery.** `credential_files` writes the entry, as a one-element export array, to
 `~/.aixle/opencode-import.json` (0600). `/opt/aixle/opencode-import`
 (`docker/opencode/aixle-opencode-import.sh`) runs `opencode auth import` on it and deletes it:
-the launch script (§4.5) calls it before the TUI starts, and a token Flow renews while a session
+the launch script (§4.5) calls it before OpenCode starts, and a token Flow renews while a session
 runs reaches the session the same way (`deliver_credential` writes the file and execs the
 script). OpenCode reads the credential from its database on every model request, so the next
 request uses it.
@@ -266,13 +266,21 @@ Environment: `OPENCODE_DISABLE_FREE_MODELS=1`, `OPENCODE_DISABLE_AUTOUPDATE=1`,
 `OPENCODE_FLAGS=litellm`, the proxy variables the entrypoint already sets.
 
 Command: `[OPENCODE_CONFIG_CONTENT='{"model":"<provider/model>"}'] /opt/aixle/opencode-session
---standalone --auto [--prompt "$(cat <prompt file>)"]` in the `agent` pane. The launch script
+mini --standalone [--prompt "$(cat <prompt file>)"]` in the `agent` pane. The launch script
 (`docker/opencode/aixle-opencode-session.sh`) imports and deletes the credential file, starts the
 sidecar once per container, and `exec`s OpenCode with its arguments. The proposal put `model`
 into `opencode.json`; it moved to `OPENCODE_CONFIG_CONTENT` because the config files are built
 from the credential and the session's telemetry settings, not its model, and the launch command
 is where every runtime takes its model. Interactive and automatic sessions use the same command; an automatic one gets the
 prompt.
+
+The first build ran the full TUI with `--auto`. The TUI draws on the alternate screen, so once
+OpenCode exited the stored session log replayed to a bare shell prompt. `mini` prints each prompt,
+reply and turn summary into the terminal and leaves them there when it exits, which is what the
+log replays. It has no `--auto`; the generated config's allow-all `permissions` rule answers every
+permission (measured: a bash tool call ran without a question). `OTUI_USE_ALTERNATE_SCREEN=false`
+was the other option: it keeps the TUI on the main screen, but the TUI still repaints one
+screen-sized frame, so earlier turns never reach the scrollback.
 
 ### 4.6 Context, instructions, skills
 
@@ -324,7 +332,7 @@ generates for a session) and the calls whose spans never left the container. So:
 
 - the sidecar writes the `session_v2` rows to `~/.aixle/opencode-usage.json` whenever one
   changes;
-- cleanup sends SIGTERM to OpenCode (the TUI and the server it starts) and the sidecar
+- cleanup sends SIGTERM to OpenCode (`mini` and the server it starts) and the sidecar
   (`telemetry_flush_process`): OpenCode exports its last spans and exits within a second, the
   sidecar copies the totals once more;
 - `collect_usage` marks the session, then records, per OpenCode session (a subagent's
@@ -359,15 +367,15 @@ Errors the detectors must read, from auth-variants:
 | Overloaded model | `provider.internal` 503, retried | transient |
 | Unknown model | `provider.no-route` | configuration |
 
-The TUI shows these in the pane. `AuthErrorDetector` reads the renewal and refusal messages
+OpenCode prints these in the pane. `AuthErrorDetector` reads the renewal and refusal messages
 (ChatGPT's "sign-in has expired or was revoked", the Console's "Reconnect OpenCode Console to
 continue", "GitLab API key is missing", Snowflake's "Invalid OAuth access token", Anthropic's
 "invalid x-api-key", and `run opencode auth login`). `QuotaErrorDetector` maps `opencode` to its
 own pattern list: OpenCode's limit messages, xAI's spending-limit code and the Anthropic, OpenAI,
-Gemini and xAI quota messages it passes on. `TurnEndDetector` has a signature measured on the
-TUI at 80 and 40 columns, after a turn and after an error turn, and `PromptReadyDetector`
-reads the same footer and empty box before Pages types into the pane. `--auto` leaves no permission
-prompt, so `InteractivePromptDetector` has no entry. The missing-entitlement rows have no
+Gemini and xAI quota messages it passes on. `TurnEndDetector` has a signature measured on
+`mini` at 80 and 40 columns, after a turn and after an error turn, and `PromptReadyDetector`
+reads the same status line and empty box before Pages types into the pane. The allow-all rule
+leaves no permission prompt, so `InteractivePromptDetector` has no entry. The missing-entitlement rows have no
 detector yet: those sessions end on the no-output check.
 
 ### 4.11 Security
@@ -388,7 +396,7 @@ OpenCode keeps its conversations in the SQLite database that also holds the cred
 suspend never saves the database. It saves an export of the conversation instead:
 
 - **Save.** `conversation_id_command` runs `/opt/aixle/opencode-conversation save` as the
-  `opencode` user. It takes the newest conversation in `/workspace` (`opencode session list`),
+  pane's user, root with `HOME=/home/opencode`, who owns OpenCode's files. It takes the newest conversation in `/workspace` (`opencode session list`),
   writes its `opencode session export` to `~/.aixle/opencode-conversation/<id>.json` and prints
   the id. `conversation_paths` is that directory, which `Sessions::Checkpoint` archives next.
   The save works while the TUI runs (measured on 2.4.6). The export holds the transcript and the
@@ -396,8 +404,8 @@ suspend never saves the database. It saves an export of the conversation instead
 - **Load.** `Sessions::Restore` puts the directory back. The launch script runs
   `opencode-conversation load` before OpenCode starts: `opencode session import` keeps the id,
   and the file is deleted. The launch command ends with `--session <id>`, which continues that
-  conversation; measured on 2.4.6, the restored TUI shows the earlier turns and the next turn
-  adds to them.
+  conversation. `mini` replays the earlier turns into the terminal (`--replay`, on by default)
+  and the next turn adds to them (measured on 2.5.1).
 - **Usage.** An imported conversation brings the totals of the sessions before it into
   `session_v2`, and OpenCode adds the new calls to them. The load writes the exported totals to
   `~/.aixle/opencode-usage-baseline.json`, which cleanup collects with the usage file, and
@@ -409,7 +417,7 @@ not in the export.
 
 ## 5. Measured while building, and what is left
 
-Measured: the TUI's idle and running screens (§4.10), `instructions` and both skills
+Measured: `mini`'s idle and running screens (§4.10), `instructions` and both skills
 directories (§4.6), the OTLP content, its routing by `OTEL_RESOURCE_ATTRIBUTES` and its path
 through the proxy (§4.9), that `opencode models` lists no variants (§4.8), and a conversation
 saved, loaded into a fresh container and continued (§4.12).
@@ -438,7 +446,8 @@ Left open:
   provider's changes.
 - **Storing the SQLite database.** It also holds sessions and history, its schema is internal,
   and it is not portable between versions the way the export is.
-- **`opencode serve` or ACP instead of the TUI.** The live terminal is how Flow shows a session
-  and how a person steps in; the TUI keeps that the same as every other runtime.
+- **`opencode serve` or ACP instead of a terminal interface.** The live terminal is how Flow shows
+  a session and how a person steps in; `mini` keeps that the same as every other runtime.
+- **The full TUI.** Built first and replaced by `mini`, whose output the session log keeps (§4.5).
 - **Delivering credentials through environment variables.** Only some providers read one, and
   OAuth credentials have none.
