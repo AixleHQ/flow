@@ -1,0 +1,24 @@
+root@c625b109d102:/workspace# OPENCODE_C
+ONFIG_CONTENT='{"model":"litellm/qwen-sm
+all"}' /opt/aixle/opencode-session mini
+--standalone
+
+▪ oc mini v2.5.1 · /workspace
+
+› Reply with exactly: ok
+
+Ok, I'll respond
+with "ok".
+
+Build · qwen-small · 29.0s
+
+┃ Summarise the repository layout
+
+Build · qwen-small · 2.1K (1%) · LiteLLM
+
+
+
+
+
+
+

@@ -35,7 +35,9 @@ module Agents
     IMPORT_PATH = "#{AIXLE_DIR}/opencode-import.json".freeze
     WRITEBACK_PATH = "#{AIXLE_DIR}/opencode-credential.json".freeze
     USAGE_PATH = "#{AIXLE_DIR}/opencode-usage.json".freeze
-    BASELINE_PATH = "#{AIXLE_DIR}/opencode-usage-baseline.json".freeze
+    # Only a restored session has a baseline. Declared as a glob, because a glob that matches
+    # nothing is not reported as a missing log (Sessions::LogCollector#report_unmatched).
+    BASELINE_PATH = "#{AIXLE_DIR}/opencode-usage-baseline*.json".freeze
     CONVERSATION_COMMAND = "/opt/aixle/opencode-conversation"
     LOGIN_COMMAND = "/opt/aixle/opencode-login"
     SESSION_LAUNCHER = "/opt/aixle/opencode-session"
@@ -55,9 +57,9 @@ module Agents
     # checked; its API key, which carries the proxy address in `metadata.baseURL`, does not renew.
     KEY_ONLY_INTEGRATIONS = %w[litellm].freeze
 
-    # OpenCode answers every permission itself (`--auto` approves what is not denied); this
-    # makes the rule explicit, so a project's own opencode.json cannot ask a question that
-    # nobody in an automatic session would answer.
+    # OpenCode answers every permission by this rule: `opencode mini` has no `--auto`, and a
+    # project's own opencode.json cannot ask a question that nobody in an automatic session
+    # would answer.
     PERMISSIONS = [ { "action" => "*", "resource" => "*", "effect" => "allow" } ].freeze
 
     # The providers sessions most often run on, for the proxy log. Any other provider works
@@ -187,15 +189,17 @@ module Agents
       false
     end
 
-    # The TUI in both modes, so the live terminal shows the agent working; `--auto` approves
-    # every permission not explicitly denied. The model has no flag: it goes in through
-    # OPENCODE_CONFIG_CONTENT, a config layer over opencode.json, as `provider/model`.
+    # `opencode mini` in both modes, so the live terminal shows the agent working. The full
+    # TUI draws on the alternate screen, which leaves the stored session log a shell prompt
+    # once it exits; mini prints the conversation into the terminal and leaves it there.
+    # The model goes in through OPENCODE_CONFIG_CONTENT, a config layer over opencode.json,
+    # as `provider/model`.
     # OpenCode's reasoning effort is a per-model variant, which the registry does not offer
     # yet (its `reasoning_effort` note), so the model runs at its default one.
     def session_command(mode:, model: nil, effort: nil)
       parts = []
       parts << "OPENCODE_CONFIG_CONTENT=#{Shellwords.shellescape({ 'model' => model }.to_json)}" if model.present?
-      parts += [ SESSION_LAUNCHER, "--standalone", "--auto" ]
+      parts += [ SESSION_LAUNCHER, "mini", "--standalone" ]
       parts.join(" ")
     end
 
@@ -409,7 +413,7 @@ module Agents
       MITM_DOMAINS.dup
     end
 
-    # Stopped before the logs are read. OpenCode (the TUI and the server it starts) exports
+    # Stopped before the logs are read. OpenCode (mini and the server it starts) exports
     # its last spans on SIGTERM and exits within a second; the sidecar copies the usage
     # totals once more. Anchored at the start of the command line, so neither tmux, whose
     # command line holds the launch command, nor the shell running `pkill -f` matches.
@@ -634,9 +638,11 @@ module Agents
     end
 
     # What the streamed events recorded, per OpenCode session.
+    # A log comes as a Sessions::LogSource once the container has uploaded it itself, as on
+    # every hosted session; the totals are one small JSON document, so it is read whole.
     def usage_totals(artifacts, path)
-      content = artifacts.find { |name, _| File.basename(name.to_s) == File.basename(path) }&.last
-      Array(parse_json_array(content)).filter_map { |row| usage_event(row)&.merge("conversationId" => row["id"]) }
+      content = artifacts.find { |name, _| File.fnmatch?(File.basename(path), File.basename(name.to_s)) }&.last
+      Array(parse_json_array(content&.each_line&.to_a&.join)).filter_map { |row| usage_event(row)&.merge("conversationId" => row["id"]) }
     end
 
     def recorded_usage(usages)

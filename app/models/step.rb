@@ -23,9 +23,10 @@ class Step < ApplicationRecord
   include RunnerReference
 
   SUPPORTED_AGENT_RUNTIMES = CompanyMembership::AVAILABLE_AGENTS
-  MODEL_ID_FORMAT = /\A[a-z0-9][a-z0-9._:-]*\z/
+  # OpenCode names a model by its provider, `opencode-go/minimax-m4`.
+  MODEL_ID_FORMAT = %r{\A[a-z0-9][a-z0-9._:/-]*\z}
   # MODEL_ID_FORMAT as a JSON Schema pattern, for the MCP tools that take a model.
-  MODEL_ID_JSON_PATTERN = "^[a-z0-9][a-z0-9._:-]*$"
+  MODEL_ID_JSON_PATTERN = "^[a-z0-9][a-z0-9._:/-]*$"
   MAX_RETRIES = 10
 
   belongs_to :workflow

@@ -94,9 +94,9 @@ module Agents
     end
 
     test "the model goes in as a config layer, and the prompt as --prompt" do
-      assert_equal "/opt/aixle/opencode-session --standalone --auto", @adapter.session_command(mode: "interactive")
+      assert_equal "/opt/aixle/opencode-session mini --standalone", @adapter.session_command(mode: "interactive")
       assert_equal [ %(OPENCODE_CONFIG_CONTENT={"model":"anthropic/claude-sonnet-5.5"}), "/opt/aixle/opencode-session",
-                     "--standalone", "--auto" ],
+                     "mini", "--standalone" ],
                    Shellwords.split(@adapter.session_command(mode: "non_interactive", model: "anthropic/claude-sonnet-5.5"))
       assert_equal "--prompt \"$(cat /p)\"", @adapter.prompt_argument("\"$(cat /p)\"")
     end
@@ -377,6 +377,27 @@ module Agents
       assert_equal "opencode_sqlite", stat.source
     end
 
+    test "usage is read from a log the container uploaded itself" do
+      content = usage_file([ "ses_1", "claude-sonnet-5-5", { "input" => 100, "output" => 5 }, 0.01 ])
+      io = StringIO.new(content)
+      io.define_singleton_method(:original_filename) { "opencode-usage.json" }
+      stored = SessionLog.create!(terminal_session: @session, name: "opencode-usage.json", file: io,
+                                  file_size: content.bytesize, content_type: "application/json")
+
+      @adapter.collect_usage(@session, {
+        "logs/opencode-usage.json" => Sessions::LogSource.new(stored.file, size: content.bytesize)
+      })
+
+      assert_equal 100, @session.reload.usage_statistic.input_tokens
+    end
+
+    test "a session that was not restored has no baseline, and its absence is not a missing log" do
+      baseline = @adapter.session_log_paths.find { |path| path.include?("baseline") }
+
+      assert_includes baseline, "*"
+      assert File.fnmatch?(File.basename(baseline), "opencode-usage-baseline.json")
+    end
+
     test "usage is recorded once" do
       content = usage_file([ "ses_1", "claude-sonnet-5-5", { "input" => 100, "output" => 5 }, 0.01 ])
 
@@ -463,10 +484,10 @@ module Agents
     test "cleanup stops OpenCode and the sidecar, so both report once more, but not tmux or the shell that stops them" do
       pattern = Regexp.new(@adapter.telemetry_flush_process)
 
-      assert_match pattern, "opencode --standalone --auto --prompt Run the tests"
+      assert_match pattern, "opencode mini --standalone --prompt Run the tests"
       assert_match pattern, "/usr/local/bin/opencode serve --stdio --port 0"
       assert_match pattern, "python3 /opt/aixle/opencode-sync"
-      refute_match pattern, "tmux new-session -d -s agent /opt/aixle/opencode-session --standalone --auto"
+      refute_match pattern, "tmux new-session -d -s agent /opt/aixle/opencode-session mini --standalone"
       refute_match pattern, "sh -c pkill -TERM -f '#{@adapter.telemetry_flush_process}'"
       refute_match pattern, "/opt/aixle/opencode-import"
       assert_includes @adapter.session_log_paths, "/home/opencode/.aixle/opencode-usage.json"

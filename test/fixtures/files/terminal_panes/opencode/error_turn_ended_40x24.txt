@@ -1,24 +1,24 @@
-   Ocean                         +
-    Build · qwen-small · 2m 49s · 0.5
-    tok/s
+root@c93266ec0e97:/workspace# OPENCODE_C
+ONFIG_CONTENT='{"model":"litellm/qwen-br
+oken"}' /opt/aixle/opencode-session mini
+ --standalone --prompt 'Reply with exact
+ly: ok'
 
- ┃
- ┃  hi again
- ┃
+▪ oc mini v2.5.1 · /workspace
 
-    Error: Authentication Error,
-    Invalid proxy server token passed.
-    The key does not match the master
-    key, and no database is configured
-    to look up virtual keys. Set
-    DATABASE_URL to use virtual keys.
+› Reply with exactly: ok
 
-    Build · qwen-small · 41ms
+litellm.NotFoundError:
+Ollama_chatException - {"error":"model
+'nope:1b' not found"}
 
- ┃
- ┃
- ┃
- ┃ auto qwen-small
- ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /workspace:master            2.1K (1%)
+LiteLLM: model group 'qwen-broken'
+failed with the error above. No fallback
+was attempted.
+
+Default · qwen-broken · 313ms
+
+┃
+
+Build · qwen-broken · LiteLLM
 

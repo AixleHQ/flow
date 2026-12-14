@@ -802,3 +802,25 @@ func TestShutdownRemovesTheSessionAndItsSecrets(t *testing.T) {
 		t.Errorf("calls %s", raw)
 	}
 }
+
+// A new or reset machine has no /workspace/repo or /workspace/outputs; a container
+// session always has both, so host.start makes them for the agent.
+func TestHostStartMakesTheWorkspaceDirectories(t *testing.T) {
+	f := newStartFixture(t)
+	if r := f.start(f.payload()); r.Status != protocol.StatusOK {
+		t.Fatalf("host.start: %+v", r.Error)
+	}
+	for _, name := range []string{"repo", "outputs"} {
+		dir := filepath.Join(f.backend.Paths.Workspace, name)
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			t.Fatalf("%s is not a directory: %v", dir, err)
+		}
+		// The fixture's agent uid is the test process's own; the group is the agent's.
+		given := slices.ContainsFunc(f.chowns.calls, func(c string) bool {
+			return strings.HasPrefix(c, dir+" ") && strings.HasSuffix(c, ":1001")
+		})
+		if !given {
+			t.Errorf("%s was not given to the agent: %v", dir, f.chowns.calls)
+		}
+	}
+}

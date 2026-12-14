@@ -3895,6 +3895,93 @@ result, so a later re-run knows what it is comparing against.
 
 ---
 
+### 12.6 Validating host mode on Coder on staging (row 20h)
+
+Host mode is validated like §12.5: on the staging Coder integration of the test project,
+with the v3 staging template (Amazon Linux 2023 with Docker, `iptables` and `sudo`), by a
+company with `external_runners` and `external_runners_host` on, as a company admin. The run
+checks the host mode that staging runs, with no pull request: the application version is
+read at the start and at the end. The runner version the machines reported was 0.7.1.
+
+The runner service on the workspace was restarted, frozen and inspected from the agent's own
+shell on that workspace (with `host.agent_sudo` on where root was needed), because the QA
+Coder tool cannot lock a runner's workspaces. Three runners were used: a host runner with
+`reuse`, later `reset`; a container-mode runner with `fresh` as the baseline and the
+runner of the mixed run; and a host runner with `fresh`.
+
+**Checklist and results**
+
+| # | Item | Result |
+| --- | --- | --- |
+| **Setup** | | |
+| 1 | A host runner is created from the form. Host options (agent sudo, support image override) show, the other container options are hidden, and the guarantees notice shows. | Pass |
+| 2 | A change of mode is refused (`execution_mode_locked`), config unchanged. The edit form shows the mode read-only. | Pass |
+| 3 | The runner page shows the mode and agent sudo. | Pass |
+| 4 | The machine is installed for host sessions: `aixle-agent` (uid 1001, group `docker`), a root service unit, kits under `/opt/aixle`. | Pass |
+| 5 | The `facts.host` preflight. | Not run: the facts are not shown on the page, and staging has no template that fails the preflight. Every environment went ready, so a passing preflight is implied. |
+| **Sessions** | | |
+| 6 | The agent's commands run on the machine (machine hostname, `aixle-agent`, the machine's mount and pid namespaces, no `/host` mount). | Pass: `kiro_cli`, `claude_code`, `cursor_cli` |
+| 6a | The first session on a new host workspace finds `/workspace/outputs`, as in container mode. | Fail: bug #350 |
+| 7 | `docker compose up` works in the session (project `aixle-s<session id>`). | Pass: `kiro_cli`, `claude_code`. `cursor_cli` not run separately: `docker` works in its session. |
+| 8 | The MITM usage of one model call matches a container-mode session. | Pass for `claude_code`: the same prompt on host, container mode and hosted gave an `http.log` of the same size and record keys and the same models. Tokens: 92,328 on host and 92,220 in container mode (hosted 69,120). `cursor_cli`: usage recorded through Cursor's usage API, as designed. `kiro_cli`: not comparable, Kiro reports credits, not tokens, and no container-mode `kiro_cli` session was run. |
+| 9 | A planted secret is redacted in the pane log. | Pass (in the interactive session, item 11). The non-interactive agents refuse to print a secret's value. |
+| 10 | The terminal and the IDE open through the tunnel in an interactive session (`claude_code`). | Pass |
+| 11 | A command typed in the terminal runs on the host, and the planted secret echoed there is `****` in the collected pane log, with the raw value absent. | Pass |
+| 12 | The IDE's limit (D-20b-4) is as the guide says: the IDE terminal runs on the host, and the language servers see the container's toolchain. | Pass for the terminal and the explorer. The language servers were not exercised. |
+| 13 | `host.agent_sudo` off: no sudo. On: sudo works and the drop-in exists. Root through sudo lacks `NET_ADMIN` (D-20b-1). | Pass |
+| **Environments** | | |
+| 14 | `reuse` keeps the checkout. Untracked files inside the checkout are cleaned by the session's git setup, as in container mode. | Pass |
+| 15 | `reset` wipes it. | Pass for the wipe. `/workspace/outputs` is gone after a reset: Fail: bug #350 (item 6a). |
+| 16 | The session's compose stack is removed and a bare `docker run` container survives. | Pass |
+| 17 | `fresh` deletes the workspace (the environment is `gone`). | Pass |
+| 18 | The environment's credential is refused after `fresh`. | Not run: the credential is in the root-only state directory of a machine that is deleted with the workspace, and no QA tool could carry it off. The 20f automated test covers it. |
+| **Failures** | | |
+| 19 | A restart of the runner service during a session: the support container and the compose stack kept running, and the session finished. | Pass |
+| 20 | A loss of contact of 2 minutes (the runner process frozen with `SIGSTOP`, because root through sudo cannot change the firewall): the agent kept running, the runner reconnected, and the session finished. | Pass. The 20-minute grace case was not run, for time. |
+| 21 | A revoke during a session fails the session at once with the revoke message, and the environment is `gone`. | Pass |
+| **Mixed runs and other modes** | | |
+| 22 | A step in host mode inside a container-mode run (#289): step 1 ran in a container, step 2 on the host machine. | Pass |
+| 23 | Hosted sessions are unchanged. | Pass |
+| 24 | Container-mode runner sessions are unchanged. | Pass |
+| **Start time** | | |
+| 25 | The start time of a host session against row 18 and §18.9. | See below (host cold 3 to 4 min, warm about 38 s). |
+
+**Start time.** Measured from the session's creation to the first poll that saw `ready`,
+with a 4 to 8 s poll. A host cold start took 3 min 03 s and 3 min 47 s (the second includes
+the teardown of the previous workspace), against 2 min 21 s for the container cold start of
+row 18: about 40 s to 1 min 30 s slower, because the kit and the support container are added
+to the workspace build. Row 28's later measurement of the container path (§18.9) gave about
+4 to 5 min cold and 13 to 19 s warm, so against it the host cold start is in range or faster
+and the host warm start (16 to 58 s, about 38 s at the median, 35 to 36 s for interactive
+sessions) is slower. The two container figures were taken with different start and end
+points and at different times, and the container sessions of this run were not polled to
+`ready`, so the comparison is approximate.
+
+**Failed.** Items 6a and 15 found one defect: `/workspace/outputs` does not exist in a session on a
+new or reset host workspace, because `host.start` does not create the directory that the
+container entrypoint creates. The first session on a new workspace (and every session after
+a reset) whose prompt writes there fails. Bug #350.
+
+**Unverified.** The runtimes with no staging credentials: `gemini_cli`, `codex`, `grok`,
+`antigravity_cli` and `copilot_cli`.
+
+**Observed, not filed.** After the 2-minute loss of contact, the runner logged a tunnel
+closed by the peer with code 4001 `revoked` and retried. The session was non-interactive,
+so the effect on a live terminal was not checked.
+
+**Staging version.** Staging was redeployed during the run, to the same code plus two
+commits that touch only the OpenCode adapter and its test. No result depends on them.
+
+**Cleanup.** The three runners were revoked, every environment of theirs is `gone` in the
+platform's record, and the dummy secret and the copied workflow were deleted. The Coder side
+could not be listed from the QA session. The integration and the flag were kept.
+
+**Result.** Every item that was run passes, except the directory defect of items 6a and 15 (#350, see
+Failed). Not run: items 5 and 18, the 20-minute grace case, the language servers of the IDE
+(item 12) and `docker compose` in a `cursor_cli` session (item 7). The
+first named company gets `external_runners_host` once #350 is decided: fixed, or accepted
+with a note in the guide.
+
 ## 13. How `hosted` moves onto the same interface later
 
 Not proposed now. Shown so that nothing in the contract excludes it.
@@ -4277,7 +4364,7 @@ reviewable and lands behind the flags. The number in the second column is the ph
 | 20e | 7 | **Built 2026-12-11 (task #333).** **The support container and MITM.** `host-support.sh` split out of `entrypoint.sh` and `mitm-env.sh` out of `start-mitm.sh` (hosted and container paths re-checked), loopback binds, `host.start`, the CLI placement, the trust files, the log paths through `/host`, `Runners::Infrastructure::Gateway::HostMode.ports`. Essential because it changes an image hosted pods share and holds the one handoff between the container and the machine. Staging check: the runtimes start, the terminal and IDE open through the tunnel, usage is read, a planted secret is redacted, a hosted and a container-mode session still work. |
 | 20f | 7 | **Built 2026-12-11 (task #338).** **The platform path and the keys.** `execution_mode` and `host.agent_sudo` in `ConfigSchema` (`coder` only), the immutability refusal in `Management.save`, the shared save path, the flag `external_runners_host`, the `RunnerRuntime` branch, `callback_url`, the `fresh` credential test. Staging check: the first end-to-end host session from the console, including `docker compose up`, `reuse`, `reset`, `fresh`, a refused mode change, `manual` refusing the key, and a #289 step in host mode inside a container-mode run. |
 | 20g | 7 | **Built 2026-12-14 (task #346).** **Form, page and docs.** The runner form offers `execution_mode` (`container` or `host`) for a `coder` runner only with `external_runners_host` on: a radio at creation, a read-only line when editing (switching needs a new runner), `host.agent_sudo` in host mode only, the container options hidden in host mode except `container.image_override`, and the lines of §3.9 and §4.1 beside the reuse policy. The 20f keys rendered generically before this row, without the flag; `SchemaFields` now hides `execution_mode` and `host`, and the form draws them. The runner page shows the mode and `host.agent_sudo`. The user guide and its portal mirror have a Host mode section (what it is, the template's preflight, the risks, agent sudo, the IDE's limit); `docs/architecture/runtime-layers.md` has the host path. Staging check: a person fills the form and reads the guide; with the flag on a host runner is created, one session runs and the page shows the mode; with it off the form has no host option; editing offers no change of mode. |
-| 20h | 7 | **QA run (a new §12.6 of this document, written by the task),** like row 18, on the v3 staging workspace; the first named company gets `external_runners_host` after it passes. |
+| 20h | 7 | **Run (task #347, 2026-12-14), recorded in §12.6.** QA run of host mode on the v3 staging template, like row 18. Setup, the three required runtimes (`kiro_cli`, `claude_code`, `cursor_cli`), an interactive session, `host.agent_sudo`, the environment policies, a runner restart, a 2-minute loss of contact, a revoke, a host step in a container-mode run and the unchanged hosted and container-mode sessions pass. **Failed:** `/workspace/outputs` is missing on a new or reset host workspace (bug #350). **Not run:** the `facts.host` preflight, the credential refused after `fresh`, the 20-minute grace case, the language servers of the IDE, `docker compose` in a `cursor_cli` session; `gemini_cli`, `codex`, `grok`, `antigravity_cli` and `copilot_cli` are unverified. **Start time:** host cold 3 min 03 s to 3 min 47 s (container cold, row 18: 2 min 21 s, and §18.9: about 4 to 5 min), host warm about 38 s (§18.9 container warm: 13 to 19 s). The first named company gets `external_runners_host` once #350 is decided. |
 | 20i | later, not cut | **Host-mode hardening.** Mechanisms that harden the host mode, so that an administrator can rely on stronger isolation of the agent even when it runs in host mode. This is the goal; which mechanisms serve it is for the design of this row (`runner-host-mode.md` §12). Not cut: no row before it depends on it. |
 | 21 | 5 | **Done.** **Runner sessions' default agent images (#229, Alex, 2026-11-12).** `Settings.runners.agent_image_prefix` (default `ghcr.io/aixlehq/flow-`) and `agent_images.<runtime>`, from `RUNNER_AGENT_IMAGE_*`; `Runners::Infrastructure::Operations::ContainerStart.image` chooses them (the override, then `agent_images.<runtime>`, then prefix, runtime image and tag), and `AgentBaseStrategy#resolve_image` is unchanged for hosted `agents.*`; the tag is `runners.agent_image_tag` (`RUNNER_AGENT_IMAGE_TAG`, default `latest`; GHCR has no `sha-*` tags); `container.image_override` still wins (§2.7, §6.8). Docs: configuration reference, runners user guide. |
 | 22 | 7 | **Done.** **`{agent}` in `container.image_override` (Alex, 2026-11-12).** `Runners::ConfigSchema` accepts the placeholder `{agent}` and refuses any other, and a value that is not an image reference once replaced; `Operations::ContainerStart.image` replaces it with `AgentRuntime.fetch(session.agent_type).image` at `container.start`; an override without a placeholder works as before. The runner form's help text says what `{agent}` is replaced with. Default images for runner sessions are not part of it. |

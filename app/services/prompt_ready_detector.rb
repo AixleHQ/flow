@@ -102,13 +102,13 @@ class PromptReadyDetector
     "cursor_cli" => {
       prompt: /\A\s*→ (?:Add a follow-up|Plan, search, build anything)(?!.*ctrl\+c to stop)/, lines_below: 4
     },
-    # OpenCode 2.5.1, as TurnEndDetector's: the footer starts with the working directory
-    # (`/workspace:master`) at rest and is a spinner with `esc interrupt` while a turn runs;
-    # the box's first line, four lines up, is a bare `┃` until a draft fills it. Before the
-    # first turn the screen is the same, without a turn's summary above the box.
+    # OpenCode 2.5.1 `opencode mini`, as TurnEndDetector's: the status line at rest, and the
+    # box above it empty, or showing the grey placeholder (`Ask anything, / for commands, @ for
+    # context…`, wrapped on a narrow pane) before the first turn. The placeholder is coloured,
+    # not dim, so its last line is matched by its text.
     "opencode" => {
-      prompt: %r{\A\s*/workspace\b}, lines_below: 0,
-      above: { match: /\A\s*┃\z/, at: 4 }
+      prompt: TurnEndDetector::OPENCODE_STATUS_AT_REST, lines_below: 0,
+      above: { match: /\A\s*┃(?: .*context…)?\s*\z/, at: 1 }
     }
   }.freeze
 

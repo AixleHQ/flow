@@ -250,6 +250,9 @@ func (b *Backend) Start(ctx context.Context, sessionID int64, raw json.RawMessag
 	if r := b.prepareHome(plan.payload.Home); r != nil {
 		return *r
 	}
+	if r := b.prepareWorkspace(); r != nil {
+		return *r
+	}
 	if r := b.setAgentSudo(ctx, plan.payload.AgentSudo); r != nil {
 		return *r
 	}
@@ -494,6 +497,24 @@ func (b *Backend) prepareHome(home string) *protocol.Result {
 	}
 	if err := b.chown(trust, b.agentUID(), hostmode.AgentGID); err != nil {
 		return fail(b.fsFailed("giving "+trust+" to the agent", err))
+	}
+	return nil
+}
+
+// prepareWorkspace makes /workspace/repo and /workspace/outputs the agent's, as the
+// image's entrypoint does in a container. A new or reset machine has neither, and the
+// session context tells the agent to write its results to outputs.
+func (b *Backend) prepareWorkspace() *protocol.Result {
+	for _, name := range []string{"repo", "outputs"} {
+		dir := filepath.Join(b.workspace(), name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			r := b.fsFailed("making "+dir, err)
+			return &r
+		}
+		if err := b.chown(dir, b.agentUID(), hostmode.AgentGID); err != nil {
+			r := b.fsFailed("giving "+dir+" to the agent", err)
+			return &r
+		}
 	}
 	return nil
 }
