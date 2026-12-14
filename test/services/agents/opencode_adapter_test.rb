@@ -13,7 +13,7 @@ module Agents
       resolve_hosts_publicly!
     end
 
-    # One entry of `opencode auth export`, as 2.4.6 prints it.
+    # One entry of `opencode auth export`, as 2.5.1 prints it.
     def entry(integration, value, id: "cred_01#{integration}")
       { "id" => id, "integrationID" => integration, "label" => integration, "active" => true, "value" => value }
     end
@@ -341,7 +341,7 @@ module Agents
 
     # == Usage ==
 
-    # What the sidecar copies out of `session_v2`, measured on 2.4.6: one row per OpenCode
+    # What the sidecar copies out of `session_v2`, measured on 2.5.1: one row per OpenCode
     # session, a subagent's with its parent's id.
     def usage_file(*rows)
       rows.map do |id, model, tokens, cost|
@@ -377,7 +377,7 @@ module Agents
       assert_equal 100, @session.reload.usage_statistic.input_tokens
     end
 
-    # A `SessionStep.attempt` span as OpenCode 2.4.6 exports it (OTLP/JSON).
+    # A `SessionStep.attempt` span as OpenCode 2.5.1 exports it (OTLP/JSON).
     def step_payload(session_id: "ses_1", input: 155, output: 7, cache_read: 30, cache_write: 5, cost: 0.0005,
                      token: @session.route_token)
       attribute = ->(key, value) { { "key" => key, "value" => value.is_a?(String) ? { "stringValue" => value } : value } }
@@ -430,7 +430,7 @@ module Agents
       assert_in_delta 0.35, stat.total_cents_precise.to_f, 0.0001
     end
 
-    # Measured on 2.4.6: `opencode session import` keeps the exported totals in `session_v2`,
+    # Measured on 2.5.1: `opencode session import` keeps the exported totals in `session_v2`,
     # and OpenCode adds the new calls to them.
     test "a restored conversation's totals from the sessions before are not counted again" do
       @adapter.ingest_usage(step_payload, @session)

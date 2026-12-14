@@ -1,24 +1,24 @@
- ⠏ Secret word and hello.txt       New session                   +
-     34
-     35
-     36
-     37
-     38
-     39
-     40
-
-     Build · Big Pickle · 14.7s · 101.3 tok/s
-
-     ◈ Instructions updated: core/skill-guidance
+ ⠋ New session                   +
 
   ┃
-  ┃  Count from 1 to 30, one number per line, then stop.
+  ┃  Reply with one short sentence about the sea.
   ┃
+
+
+
+
+
+
+
+
+
+
+
 
   ┃
   ┃
   ┃
-  ┃  Build auto · Big Pickle OpenCode
+  ┃  Build auto · qwen-small LiteLLM
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                           5.5K (3%)  ctrl+p commands
+   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                    shift+tab agents  ctrl+p commands
 

@@ -111,7 +111,7 @@ class QuotaErrorDetector
     ]
   }.then do |patterns|
     # OpenCode prints a provider's error in the provider's own words, next to its own limit
-    # messages (2.4.6, core/src/session/to-session-error.ts) and xAI's team spending limit,
+    # messages (2.5.1, core/src/session/to-session-error.ts) and xAI's team spending limit,
     # which it passes on as the bare code.
     patterns.merge(
       opencode: [

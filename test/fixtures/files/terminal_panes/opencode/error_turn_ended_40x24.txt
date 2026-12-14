@@ -1,24 +1,24 @@
-   Secret word  • New session         +
+   Ocean                         +
+    Build · qwen-small · 2m 49s · 0.5
+    tok/s
 
  ┃
- ┃  say hi
+ ┃  hi again
  ┃
 
-    Error: invalid x-api-key
+    Error: Authentication Error,
+    Invalid proxy server token passed.
+    The key does not match the master
+    key, and no database is configured
+    to look up virtual keys. Set
+    DATABASE_URL to use virtual keys.
 
-    Build · Claude Haiku 4.5 (latest) ·
-    391ms
-
-
-
-
-
-
+    Build · qwen-small · 41ms
 
  ┃
  ┃
  ┃
- ┃ auto Claude Haiku 4.5 (latest)
+ ┃ auto qwen-small
  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
- /workspace:master
+ /workspace:master            2.1K (1%)
 

@@ -47,7 +47,7 @@ runner session's is its callback proxy).
 | Kiro CLI 3.8.1 | metrics; logs from its hooks (§3) | none exist | credit metrics, MITM fallback |
 | Cursor CLI 2026.12.02 | logs from its hooks (§3) | — | Cursor usage API |
 | Antigravity CLI 1.5.22 | logs from its hooks (§3) | — | conversation transcript |
-| OpenCode 2.4.6 | traces, logs (its own diagnostics) | none exist: no signal carries prompts, replies or tool output | `SessionStep.attempt` spans; its session totals at cleanup |
+| OpenCode 2.5.1 | traces, logs (its own diagnostics) | none exist: no signal carries prompts, replies or tool output | `SessionStep.attempt` spans; its session totals at cleanup |
 
 Notes:
 

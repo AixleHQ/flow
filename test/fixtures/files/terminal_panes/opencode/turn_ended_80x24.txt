@@ -1,24 +1,24 @@
-   Secret word and hello.txt       New session                   +
-     28
-     29
-     30
-     31
-     32
-     33
-     34
-     35
-     36
-     37
-     38
-     39
-     40
-
-     Build · Big Pickle · 14.7s · 101.3 tok/s
+ • Ocean                         +
 
   ┃
+  ┃  Reply with one short sentence about the sea.
+  ┃
+
+     The sea is vast and deep, covering much of the Earth's surface and
+     influencing global climate patterns.
+
+     Build · qwen-small · 1m 10s · 0.4 tok/s
+
+
+
+
+
+
+
   ┃
   ┃
-  ┃  Build auto · Big Pickle OpenCode
+  ┃
+  ┃  Build auto · qwen-small LiteLLM
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /workspace:master                                 5.5K (3%)  ctrl+p commands
+  /workspace:master                                 2.1K (1%)  ctrl+p commands
 
