@@ -352,7 +352,8 @@ continue", "GitLab API key is missing", Snowflake's "Invalid OAuth access token"
 "invalid x-api-key", and `run opencode auth login`). `QuotaErrorDetector` maps `opencode` to its
 own pattern list: OpenCode's limit messages, xAI's spending-limit code and the Anthropic, OpenAI,
 Gemini and xAI quota messages it passes on. `TurnEndDetector` has a signature measured on the
-TUI at 80 and 40 columns, after a turn and after an error turn. `--auto` leaves no permission
+TUI at 80 and 40 columns, after a turn and after an error turn, and `PromptReadyDetector`
+reads the same footer and empty box before Pages types into the pane. `--auto` leaves no permission
 prompt, so `InteractivePromptDetector` has no entry. The missing-entitlement rows have no
 detector yet: those sessions end on the no-output check.
 

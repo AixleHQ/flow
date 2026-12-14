@@ -71,6 +71,9 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     assert PromptReadyDetector.ready?(plain("copilot_cli", "turn_ended_80x24"), agent_type: "copilot_cli")
     assert PromptReadyDetector.ready?(plain("antigravity_cli", "turn_ended"), agent_type: "antigravity_cli")
     assert PromptReadyDetector.ready?(plain("cursor_cli", "turn_ended"), agent_type: "cursor_cli")
+    assert PromptReadyDetector.ready?(plain("opencode", "turn_ended_80x24"), agent_type: "opencode")
+    assert PromptReadyDetector.ready?(plain("opencode", "turn_ended_40x24"), agent_type: "opencode")
+    assert PromptReadyDetector.ready?(plain("opencode", "error_turn_ended_80x24"), agent_type: "opencode")
   end
 
   test "and not while they work or hold a draft" do
@@ -79,6 +82,8 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     refute PromptReadyDetector.ready?(plain("copilot_cli", "drafted_80x24"), agent_type: "copilot_cli")
     refute PromptReadyDetector.ready?(plain("antigravity_cli", "working"), agent_type: "antigravity_cli")
     refute PromptReadyDetector.ready?(plain("cursor_cli", "working"), agent_type: "cursor_cli")
+    refute PromptReadyDetector.ready?(plain("opencode", "working_80x24"), agent_type: "opencode")
+    refute PromptReadyDetector.ready?(plain("opencode", "drafted_80x24"), agent_type: "opencode")
   end
 
   test "the CLIs TurnEndDetector measured take a prompt as they start, before any turn" do
@@ -116,8 +121,8 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
   test "an unread screen, or a runtime without a signature, is never at rest" do
     refute PromptReadyDetector.ready?(nil, agent_type: "claude_code")
     refute PromptReadyDetector.ready?("", agent_type: "claude_code")
-    refute PromptReadyDetector.ready?(styled("claude_code", "turn_ended_80x24"), agent_type: "opencode")
-    refute PromptReadyDetector.measured?("opencode")
+    refute PromptReadyDetector.ready?(styled("claude_code", "turn_ended_80x24"), agent_type: "unmeasured_cli")
+    refute PromptReadyDetector.measured?("unmeasured_cli")
     assert PromptReadyDetector.measured?("claude_code")
   end
 end
