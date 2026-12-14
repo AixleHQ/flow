@@ -29,7 +29,7 @@ governance, community health — carry none.
 - **Triggers & gates**: a webhook delivery over its sender's limit is answered 413 before it is parsed: 25 MiB from GitHub, 2 MiB from GitLab, 512 KiB to the tracker, Azure DevOps and Stripe endpoints. GitHub and GitLab deliveries had no limit, and the others were checked only after the parse.
 - Requests: a JSON body over 8 MiB, or over 64 MiB to the MCP server, is answered 413 before it is parsed. A request of any size was parsed before the app knew who sent it.
 - Rate limits: the per-address limits count the client address the load balancer appends to `X-Forwarded-For`. A client could name any address in a `Forwarded` header and start a fresh count with every request. A proxy in front of a self-hosted installation must append to `X-Forwarded-For`.
-- Request logs: `ip` is the client address resolved through the trusted proxies, also when a request carries `Forwarded` or `Client-IP`. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it.
+- Request logs: `ip` is the client address resolved through the trusted proxies, also when a request carries `Forwarded` or `Client-IP`. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it. Webhook deliveries, MCP calls and agents' credential requests now carry `host`, `ip` and `ff` too; their lines had none.
 - **Companies & projects**: session recordings of the hosted product reach PostHog. Since 1.30.0 none was recorded: the browser never read the PostHog project's replay setting, and without it PostHog does not record.
 
 ## [1.30.0] - 2026-12-12
