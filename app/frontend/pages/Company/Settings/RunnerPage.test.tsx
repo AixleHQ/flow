@@ -272,4 +272,38 @@ describe('Company/Settings/RunnerPage for a coder runner', () => {
 
     expect(await screen.findByText(/Its workspaces are deleted\./)).toBeInTheDocument();
   });
+
+  describe('the execution mode of a coder runner', () => {
+    const renderCoder = (config: Record<string, unknown>) =>
+      render({
+        runner: buildCoderRunner({ config }),
+        runnerTypes: [buildCoderTypeOption()],
+        environments: [],
+      });
+
+    it('shows a host runner’s mode, its agent sudo and what host mode guarantees', () => {
+      renderCoder({ execution_mode: 'host', host: { agent_sudo: true } });
+
+      expect(screen.getByText('Execution mode')).toBeInTheDocument();
+      expect(screen.getByText('Host')).toBeInTheDocument();
+      expect(screen.getByText('Agent sudo')).toBeInTheDocument();
+      expect(screen.getByText('On')).toBeInTheDocument();
+      expect(screen.getByText('The agent runs on the workspace’s machine')).toBeInTheDocument();
+    });
+
+    it('shows a container runner’s mode without agent sudo', () => {
+      renderCoder({});
+
+      expect(screen.getByText('Execution mode')).toBeInTheDocument();
+      expect(screen.getByText('Container')).toBeInTheDocument();
+      expect(screen.queryByText('Agent sudo')).not.toBeInTheDocument();
+      expect(screen.queryByText('The agent runs on the workspace’s machine')).not.toBeInTheDocument();
+    });
+
+    it('shows no mode on a manual runner', () => {
+      render();
+
+      expect(screen.queryByText('Execution mode')).not.toBeInTheDocument();
+    });
+  });
 });

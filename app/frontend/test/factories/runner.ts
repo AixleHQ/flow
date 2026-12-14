@@ -123,7 +123,8 @@ export const buildRunnerTypeOption = (overrides: Partial<RunnerTypeOption> = {})
   ...overrides,
 });
 
-// Runners::ConfigSchema.for_type('coder'): the container options only (runner-coder.md §7.1).
+// Runners::ConfigSchema.for_type('coder'): the container options, `execution_mode` and `host.agent_sudo`
+// (runner-coder.md §7.1, runner-host-mode.md §3.1).
 export const CODER_CONFIG_SCHEMA: JsonSchema = {
   type: 'object',
   additionalProperties: false,
@@ -135,6 +136,12 @@ export const CODER_CONFIG_SCHEMA: JsonSchema = {
         image_override: { type: 'string', minLength: 1 },
         network: { enum: ['bridge', 'host'], default: 'bridge' },
       },
+    },
+    execution_mode: { enum: ['container', 'host'], default: 'container' },
+    host: {
+      type: 'object',
+      additionalProperties: false,
+      properties: { agent_sudo: { type: 'boolean', default: false } },
     },
   },
 };

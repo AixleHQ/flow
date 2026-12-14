@@ -96,6 +96,35 @@ export function setAt(config: RunnerConfig, schema: JsonSchema, path: string[], 
   return next;
 }
 
+export const EXECUTION_MODE_PATH = ['execution_mode'];
+export const AGENT_SUDO_PATH = ['host', 'agent_sudo'];
+export const IMAGE_OVERRIDE_PATH = ['container', 'image_override'];
+
+export type ExecutionMode = 'container' | 'host';
+
+/** A `coder` runner's execution mode as the server reads it: `container` unless the config says `host`. */
+export const executionMode = (config: RunnerConfig): ExecutionMode =>
+  getAt(config, EXECUTION_MODE_PATH) === 'host' ? 'host' : 'container';
+
+/** `host.agent_sudo`, off unless the config sets it (§3.1). */
+export const hostAgentSudo = (config: RunnerConfig): boolean => getAt(config, AGENT_SUDO_PATH) === true;
+
+/**
+ * The config of a runner switched to host mode on the form: the container options a host runner ignores are dropped,
+ * `container.image_override` stays because it still names the support container's image (§3.1).
+ */
+export function toHostConfig(config: RunnerConfig, schema: JsonSchema): RunnerConfig {
+  const image = getAt(config, IMAGE_OVERRIDE_PATH);
+  const rest = Object.fromEntries(Object.entries(config).filter(([key]) => key !== 'container'));
+  const withMode = { ...rest, execution_mode: 'host' };
+  return image === undefined ? withMode : setAt(withMode, schema, IMAGE_OVERRIDE_PATH, image);
+}
+
+/** The config of a runner switched back to container mode: neither host key is sent. */
+export function toContainerConfig(config: RunnerConfig): RunnerConfig {
+  return Object.fromEntries(Object.entries(config).filter(([key]) => key !== 'execution_mode' && key !== 'host'));
+}
+
 export const ACKNOWLEDGED_MOUNTS_PATH = ['container', 'acknowledged_writable_mounts'];
 export const PRIVILEGED_MOUNTS_PATH = ['container', 'allow_privileged_mounts'];
 export const DOCKER_SOCKET_PATH = ['container', 'docker_socket'];
