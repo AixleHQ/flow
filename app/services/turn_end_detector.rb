@@ -21,6 +21,9 @@ class TurnEndDetector
   # signal, and a TUI's idle screen is a handful of chrome lines under the last turn.
   TAIL_LINES = 40
 
+  # OpenCode mini's status line when no turn runs; shared with PromptReadyDetector.
+  OPENCODE_STATUS_AT_REST = /\A(?!.*\besc (?:interrupt|stop)\b).+ · /
+
   SIGNATURES = {
     # Kiro CLI 3.0.0 and 2.34.0 (`--v3`, TUI). A finished turn prints its
     # `▸ Credits: turn …` summary, then the prompt box comes back with its placeholder.
@@ -94,22 +97,22 @@ class TurnEndDetector
       # The status line, which a narrow pane may wrap, and the working directory.
       lines_below_prompt: 3
     },
-    # OpenCode 2.5.1 (TUI, `--prompt`). The pane ends on a footer that starts with the
-    # working directory and its branch (`/workspace:master … ctrl+p commands`) at rest; while
-    # a turn runs the footer is a spinner and `esc interrupt` instead. A finished turn leaves
-    # its summary above the input box, `Build · Big Pickle · 14.7s · 101.3 tok/s`, which on a
-    # narrow pane wraps with the duration at the start of the next line; a turn that ended on
-    # a provider error shows the error line above the same summary. Before the first turn
-    # there is no summary. The empty box is three bare `┃` lines over the agent and model
-    # line and a `▀` rule; a draft fills the first of them, four lines up.
+    # OpenCode 2.5.1, `opencode mini`. The pane ends on a status line, `Build · <model> ·
+    # <tokens> · <provider> · ctrl+p menu` at rest, cut from the right on a narrow pane; while
+    # a turn runs it starts with a spinner and `esc interrupt` (`esc stop` at 40 columns).
+    # Above it sits the one-line input box, a bare `┃` when empty, and above that a finished
+    # turn's summary, `Build · qwen-small · 34.1s`; a turn that ended on a provider error
+    # prints the error above the same summary. Before the first turn the box holds a grey
+    # placeholder and there is no summary.
     #
-    # Measured at 80x24 and 40x24, after a turn, after an error turn and with a draft.
+    # Measured at 80x24 and 40x24: before a turn, mid-turn, after a turn, after an error turn
+    # and with a draft.
     "opencode" => {
-      prompt: %r{\A\s*/workspace\b},
+      prompt: OPENCODE_STATUS_AT_REST,
       lines_below_prompt: 0,
       above: [
-        { match: /(?:\A\s*|\s·\s)\d+(?:\.\d+)?(?:ms|s|m|h)(?:\s?\d+(?:\.\d+)?(?:ms|s|m))*(?:\s·|\s*\z)/, within: 10 },
-        { match: /\A\s*┃\z/, at: 4 }
+        { match: /\A\s*┃\z/, at: 1 },
+        { match: / · \d+(?:\.\d+)?(?:ms|s|m|h)(?: \d+(?:\.\d+)?(?:ms|s|m))*\s*\z/, at: 2 }
       ]
     }
   }.freeze

@@ -1,0 +1,24 @@
+root@a2a53f81f2db:/workspace# OPENCODE_CONFIG_CONTENT='{"model":"litellm/qwen-sm
+all"}' /opt/aixle/opencode-session mini --standalone
+
+▪ oc mini v2.5.1 · /workspace
+
+┃ Ask anything, / for commands, @ for context…
+
+Build · qwen-small · LiteLLM · ctrl+p menu
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

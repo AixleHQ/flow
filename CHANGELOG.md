@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-14
+
 ### Added
 - Runners: the runner form offers the host execution mode for a `coder` runner, when the `external_runners_host` flag is on for the company. The mode is chosen when the runner is created and shown read-only afterwards, `host.agent_sudo` appears in host mode, and the container options host mode ignores are hidden (the image override stays). The runner page shows the mode and the agent sudo, and the user guide has a Host mode section with the template's requirements and the risks.
 - **Inbox**: when Flow is updated to a new release, everyone gets an Inbox item that lists what changed for them and links to that release in the changelog. It shows the first sentence of each change with its area, five at first and the rest on **Show more**, and covers every release skipped since the last one. Turn it off with **What's new when Aixle Flow is updated** on **Profile → Notifications**; muting a workspace does not hold it back.
@@ -27,7 +29,8 @@ governance, community health — carry none.
   a company's own LiteLLM proxy with its address and key.
   Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
   records each model call's tokens and cost as OpenCode reports them, while the session runs. A
-  suspended OpenCode session continues its conversation when restored. Operators can override
+  suspended OpenCode session continues its conversation when restored. Sessions run OpenCode's
+  minimal interface, so the session log keeps the whole conversation. Operators can override
   the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
 ### Changed
@@ -2253,7 +2256,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v1.30.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.0.0...develop
+[2.0.0]: https://github.com/AixleHQ/flow/compare/v1.30.0...v2.0.0
 [1.30.0]: https://github.com/AixleHQ/flow/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/AixleHQ/flow/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/AixleHQ/flow/compare/v1.27.0...v1.28.0
