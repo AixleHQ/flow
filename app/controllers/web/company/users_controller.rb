@@ -83,6 +83,7 @@ class Web::Company::UsersController < Web::Company::ApplicationController
     {
       summary: InertiaRails.defer(group: "usage") {
         r = UserAnalyticsService.new(user: target, company:, period:, project_id: nil).call
+        hidden = Project.hidden_from(current_user).where(id: r.project_breakdowns.map(&:project_id)).includes(:owner).index_by(&:id)
         {
           totalSessions: r.total_sessions,
           totalCostCents: r.total_cost_cents,
@@ -90,7 +91,8 @@ class Web::Company::UsersController < Web::Company::ApplicationController
           avgCostCentsPerSession: r.avg_cost_cents_per_session,
           workflowsRun: r.workflows_run,
           projectBreakdowns: r.project_breakdowns.map { |p|
-            { projectId: p.project_id, projectName: p.project_name, sessions: p.sessions, costCents: p.cost_cents, tokens: p.tokens }
+            { projectId: p.project_id, projectName: hidden[p.project_id]&.hidden_name || p.project_name,
+              sessions: p.sessions, costCents: p.cost_cents, tokens: p.tokens }
           }
         }
       },

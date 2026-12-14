@@ -6,9 +6,11 @@ class CompanySharedPageResource < ApplicationResource
 
   attributes :id, :title, :brief, :latest_version
 
+  # Sharing a page shows the page, not its project: one hidden from the viewer is
+  # named for its owner (Project.names_for, docs/design/project-visibility.md).
   typelize :string
   attribute :project_name do |page|
-    page.project.name
+    params.fetch(:project_names).fetch(page.project_id)
   end
 
   typelize :string

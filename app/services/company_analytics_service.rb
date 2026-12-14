@@ -78,16 +78,16 @@ class CompanyAnalyticsService
         Arel.sql("COALESCE(SUM(usage_statistics.cost_cents), 0)"),
         Arel.sql(UsageStatistic::TOTAL_TOKENS_SUM_SQL)
       )
-      .map do |(project_id, project_name, sess_count, cost, tokens)|
-        ProjectBreakdown.new(
-          project_id:,
-          project_name:,
-          sessions: sess_count.to_i,
-          cost_cents: cost.to_i,
-          tokens: tokens.to_i
-        )
-      end
+    hidden = Project.hidden_from(user).where(id: rows.map(&:first)).includes(:owner).index_by(&:id)
 
-    rows
+    rows.map do |(project_id, project_name, sess_count, cost, tokens)|
+      ProjectBreakdown.new(
+        project_id:,
+        project_name: hidden[project_id]&.hidden_name || project_name,
+        sessions: sess_count.to_i,
+        cost_cents: cost.to_i,
+        tokens: tokens.to_i
+      )
+    end
   end
 end

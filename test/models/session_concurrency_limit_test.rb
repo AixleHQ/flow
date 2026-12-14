@@ -155,10 +155,20 @@ class SessionConcurrencyLimitTest < ActiveSupport::TestCase
     theirs = create(:project, owner: rival, company: rival.companies.first)
     SessionConcurrencyLimit.set!(scope: theirs, max_sessions: 5)
 
-    breakdown = allocation.breakdown
+    breakdown = allocation.breakdown(viewer: @user)
 
     assert_equal [ "Gateway" ], breakdown.map { |a| a[:name] }
     assert_equal [ 3 ], breakdown.map { |a| a[:max_sessions] }
+  end
+
+  test "a breakdown names a project hidden from the viewer for its owner" do
+    SessionConcurrencyLimit.set!(scope: @company, max_sessions: 20)
+    colleague = create(:user, :employee, company: @company, name: "Kim Lee")
+    sandbox = create(:project, owner: colleague, company: @company, name: "Sandbox", visibility: "private")
+    SessionConcurrencyLimit.set!(scope: sandbox, max_sessions: 2)
+
+    assert_equal [ "Private project · Kim Lee" ], allocation.breakdown(viewer: @user).map { |a| a[:name] }
+    assert_equal [ "Sandbox" ], allocation.breakdown(viewer: colleague).map { |a| a[:name] }
   end
 
   test "a fully allocated company leaves nothing rather than a negative number" do

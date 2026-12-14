@@ -214,6 +214,7 @@ class CompanyMembership < ApplicationRecord
   # In-transaction (not _commit): the transfer and the revocation must land
   # together, or a crash between them leaves projects owned by a non-member.
   after_update :reassign_owned_projects, if: -> { saved_change_to_state? && state == "revoked" }
+  after_update_commit :shelve_private_projects, if: -> { saved_change_to_state? && state == "revoked" }
 
   # A fresh invited_at (resend / re-invite) starts a new 7-day window, so the
   # one-shot reminder must be allowed to fire again for it.
@@ -387,17 +388,18 @@ class CompanyMembership < ApplicationRecord
 
   # Revokes the membership after handing each owned project to the member
   # chosen for it (`{ project_id => user_id }`). Projects left out still go to
-  # the heir. Nothing changes unless every handover and the revocation succeed.
+  # the heir; private ones stay with the member, whoever asks. Nothing changes
+  # unless every handover and the revocation succeed.
   def revoke_with_handover(heir_ids_by_project_id = {})
     return false unless may_revoke?
 
     revoked = false
     transaction do
       heir_ids_by_project_id.each do |project_id, heir_id|
-        project = company.projects.find_by(id: project_id, owner_id: user_id)
+        project = handed_over_projects.find_by(id: project_id)
         next if project&.transfer_ownership_to(User.find_by(id: heir_id), keep_previous_owner: false)
 
-        errors.add(:base, project ? "#{project.name}: #{project.errors.full_messages.to_sentence}" : "Project #{project_id} is not owned by this member")
+        errors.add(:base, project ? "#{project.name}: #{project.errors.full_messages.to_sentence}" : "Project #{project_id} is not one this member hands over")
         raise ActiveRecord::Rollback
       end
 
@@ -552,7 +554,7 @@ class CompanyMembership < ApplicationRecord
   # when there is nowhere to move them.
   def owned_projects_have_an_heir
     return unless becoming_revoked?
-    return unless company.projects.exists?(owner_id: user_id)
+    return unless handed_over_projects.exists?
     return if heir_membership
 
     errors.add(:base,
@@ -563,10 +565,22 @@ class CompanyMembership < ApplicationRecord
   # Guarded by owned_projects_have_an_heir above, so heir_membership is present
   # whenever there is anything to move.
   def reassign_owned_projects
-    company.projects.where(owner_id: user_id).find_each do |project|
+    handed_over_projects.find_each do |project|
       next if project.transfer_ownership_to(heir_membership.user, keep_previous_owner: false)
 
       raise ActiveRecord::RecordInvalid, project
+    end
+  end
+
+  # A private project is not handed over: it stays with the member who leaves
+  # (docs/design/project-visibility.md).
+  def handed_over_projects
+    company.projects.where(owner_id: user_id).without_visibility(:private)
+  end
+
+  def shelve_private_projects
+    company.projects.where(owner_id: user_id).with_visibility(:private).find_each do |project|
+      PrivateProjectShelf.new(project).shelve!
     end
   end
 

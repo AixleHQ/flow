@@ -59,6 +59,9 @@ module ProjectMove
       unless @owner && preflight.owner_candidates.exists?(id: @owner.id)
         refuse!("The new owner must be an active employee or admin of #{@target.name}.")
       end
+      if @project.visibility_private? && @owner.id != @project.owner_id
+        refuse!("A private project keeps its owner. Move it with its owner, or make it visible to company admins first.")
+      end
       if @member_policy == "block" && preflight.missing_members.any?
         refuse!("#{preflight.missing_members.map(&:email).to_sentence} #{preflight.missing_members.one? ? 'is' : 'are'} " \
                 "not a member of #{@target.name}. Choose to add or drop them.")

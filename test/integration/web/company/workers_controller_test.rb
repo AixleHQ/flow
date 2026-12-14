@@ -125,6 +125,26 @@ class Web::Company::WorkersControllerTest < ActionDispatch::IntegrationTest
 
   def refusal(project, field) = Array(session["inertia_errors"]["#{project.id}.#{field}"]).to_sentence
 
+  test "an admin sets how a private project gets workers, seeing it only as its owner's" do
+    sandbox = create(:project, company: @company, owner: @employee, name: "Sandbox", visibility: "private")
+    @employee.update!(name: "Kim Lee")
+
+    sign_in_as(@admin)
+    get company_workers_path
+    assert_inertia_props do |props|
+      names = props[:projects].pluck(:name)
+      assert_includes names, "Private project · Kim Lee"
+      assert_not_includes names, "Sandbox"
+    end
+
+    save(sandbox, max: "1")
+    assert_equal 1, limit_for(sandbox).max_sessions
+
+    sign_in_as(@employee)
+    get company_workers_path
+    assert_inertia_props { |props| assert_includes props[:projects].pluck(:name), "Sandbox" }
+  end
+
   test "UC-3.9: a company admin raises a project's priority and the next freed worker follows it" do
     with_company_limit(@company, 1)
     enqueue(@sdlc)

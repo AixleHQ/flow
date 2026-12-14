@@ -104,10 +104,16 @@ class CompanyInvitation
     deliver(membership, :invited)
   end
 
-  # Only this company's projects: an id from another company is skipped.
+  # Only this company's projects the inviter reaches, and never a private one: any
+  # other id is skipped.
   def join_projects(user)
-    @company.projects.where(id: @project_ids).find_each { |project| project.add_collaborator(user) }
+    joinable_projects.where(id: @project_ids).find_each { |project| project.add_collaborator(user) }
     true
+  end
+
+  def joinable_projects
+    projects = @inviter ? Project.for_user_in_company(@inviter, @company) : @company.projects
+    projects.without_visibility(:private)
   end
 
   # deliver_later returns false when the adapter refuses the job, and Solid

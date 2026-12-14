@@ -19,7 +19,8 @@ module WorkflowTriggers
     end
 
     # Everyone who may open the project (Project#accessible_by?: its members and
-    # the company's admins) and whose company role lets them start runs.
+    # whichever company roles its visibility lets in) and whose company role lets
+    # them start runs.
     # Members without an agent are listed, so the picker can say why they can't
     # be chosen.
     def candidates(project)
@@ -32,7 +33,16 @@ module WorkflowTriggers
       starters = CompanyMembership.active.where(company_id: project.company_id).where.not(role: :viewer)
       in_project = starters.where(user_id: project.owner_id)
                            .or(starters.where(user_id: project.project_collaborators.select(:user_id)))
-      User.where(id: in_project.or(starters.administering).select(:user_id))
+      User.where(id: in_project.or(starters.where(role: opening_roles(project))).select(:user_id))
+    end
+
+    # Keep in step with Project#opened_by_role?.
+    def opening_roles(project)
+      case project.visibility.to_s
+      when "company_admins" then CompanyMembership::ADMINISTERING_ROLES
+      when "company_owners" then %w[owner]
+      else []
+      end
     end
 
     # Why `user` can't own this project's trigger runs, or nil when they can.

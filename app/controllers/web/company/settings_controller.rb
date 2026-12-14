@@ -143,7 +143,7 @@ class Web::Company::SettingsController < Web::Company::ApplicationController
       minimum: Deployment.minimum_workers,
       available: allocation.available,
       reserved: allocation.allocated,
-      allocations: allocation.breakdown,
+      allocations: allocation.breakdown(viewer: current_user),
       reservations_paused: allocation.paused?,
       effective_limit: allocation.effective_limit,
       project_default: SessionAdmissionPolicy.scope_default("Project"),

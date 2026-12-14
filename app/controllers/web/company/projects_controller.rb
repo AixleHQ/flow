@@ -74,6 +74,6 @@ class Web::Company::ProjectsController < Web::Company::ApplicationController
   end
 
   def project_params
-    params.require(:project).permit(:name, :description)
+    params.require(:project).permit(:name, :description, :visibility)
   end
 end

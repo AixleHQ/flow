@@ -10,7 +10,7 @@ between their agent subscriptions.
 | Role | Can |
 | --- | --- |
 | **Owner** | Everything an admin can, plus billing, the number of workers, how people sign in (sign-in methods, your own identity provider, directory sync, the domain and joining by domain), and who else is an owner |
-| **Admin** | Everything an employee can, plus members, integrations, settings, and the company-wide analytics, sessions, and assets |
+| **Admin** | Everything an employee can, plus members, integrations, settings, and the company-wide analytics, sessions, and assets. An admin opens every project but those [hidden from admins](#who-sees-a-project) |
 | **Employee** | Work inside the projects they are on: the board and its cards, workflows, runs, resources |
 | **Viewer** | Read. Boards, runs and results are visible; nothing is started or changed |
 
@@ -77,7 +77,8 @@ also make a member an owner, or an owner an admin again.
 
 A project's **Members** page controls who is on this project. **Add
 Collaborator** opens a picker listing only company users who are not already
-here, so you cannot add someone twice. The project owner is badged and cannot
+here, so you cannot add someone twice. A private project takes no members (see
+[Who sees a project](#who-sees-a-project)). The project owner is badged and cannot
 be removed; removing anyone else asks first.
 
 Members are matched by name *and* email when you search, which is the quicker
@@ -86,6 +87,40 @@ route in a company where several people share a first name.
 > info Adding someone to a project does not give them a credential. They still
 > connect their own agent in [Profile](/docs/getting-started) before they can
 > run anything.
+
+## Who sees a project
+
+A project's owner and its members always see it. Who else does is the project's
+**visibility**, picked in **Create New Project** and changed later under the
+project's **Settings → Visibility**:
+
+| Visibility | Who else sees the project |
+| --- | --- |
+| **Company admins** (the default) | The company's admins and owners |
+| **Company owners** | The company's owners; admins don't |
+| **Only me** | Nobody: not the company's admins, not its owners. A private project has no members |
+
+Only the project's owner changes it. A project with members becomes private
+only once they are removed.
+
+Making a project less visible takes it away from the people it now shuts out:
+they leave its teams, a trigger that ran as one of them runs as the project's
+owner, and their runs and sessions in it are stopped.
+
+Elsewhere in the company a hidden project never shows its name. On **Workers**,
+in company **Analytics** and on the company's **Pages** list it reads
+**Private project · <owner>**; company **Sessions** and the **Workflow catalog**
+leave it out. The owners' **Workers** table still sets its priority and maximum,
+so a sandbox cannot take every worker.
+
+When the owner of a private project leaves the company, nobody inherits it: the
+project stays theirs, unseen, and its triggers are switched off. Invited back,
+they find it as they left it, triggers still off. If their account is deleted,
+the private project is deleted with it. A project that is only hidden from
+admins is handed over as any other.
+
+> info The project's name stays unique in the company, so creating a project
+> under a name a hidden project uses is refused as a taken name.
 
 ## Project teams
 

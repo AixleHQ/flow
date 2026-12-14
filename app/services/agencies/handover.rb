@@ -20,7 +20,7 @@ module Agencies
       return [] if people.empty?
 
       TriggerBinding.active.where(created_by_id: people, run_as_team_id: nil)
-                    .where(project_id: @company.projects.with_state(:active).select(:id))
+                    .where(project_id: @company.projects.with_state(:active).without_visibility(*Project::HIDING_VISIBILITIES).select(:id))
                     .includes(:project, :workflow, :created_by).order(:project_id, :id).map do |binding|
         { id: binding.id, name: binding.name.presence || binding.workflow&.name, event_type: binding.event_type,
           project_id: binding.project_id, project_name: binding.project.name, runs_as: binding.created_by&.name }
