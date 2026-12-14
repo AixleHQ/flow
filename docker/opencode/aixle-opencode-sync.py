@@ -32,9 +32,14 @@ DEFAULT_OUT = os.path.join(HOME, ".aixle/opencode-credential.json")
 DEFAULT_USAGE_OUT = os.path.join(HOME, ".aixle/opencode-usage.json")
 
 CREDENTIALS = "SELECT id, integration_id, label, active, value, time_updated FROM credential ORDER BY time_created, id"
+# A session whose model came from the config rather than a pick in OpenCode has no model in
+# session_v2 (measured on 2.5.1); its assistant messages name it, so the latest one stands in.
 USAGE = (
-    "SELECT id, parent_id, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, "
-    "tokens_cache_write, time_created, time_updated FROM session_v2 ORDER BY time_created, id"
+    "SELECT s.id, s.parent_id, COALESCE(s.model, (SELECT json_extract(m.data, '$.model') FROM session_message m "
+    "WHERE m.session_id = s.id AND m.type = 'assistant' AND json_extract(m.data, '$.model') IS NOT NULL "
+    "ORDER BY m.seq DESC LIMIT 1)), s.cost, s.tokens_input, s.tokens_output, s.tokens_reasoning, "
+    "s.tokens_cache_read, s.tokens_cache_write, s.time_created, s.time_updated FROM session_v2 s "
+    "ORDER BY s.time_created, s.id"
 )
 
 
