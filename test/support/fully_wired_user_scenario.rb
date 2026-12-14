@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "template_catalog_helper"
+
 # A user with a row behind every foreign key that reaches them: the tables that
 # point at the user, and the tables that point at rows deleted along with them.
 # Rows that outlive the user (history, authorship) belong to someone else's
@@ -9,6 +11,7 @@
 #   FullyWiredUserScenario.new(user:, company:, heir:).build
 class FullyWiredUserScenario
   include FactoryBot::Syntax::Methods
+  include TemplateCatalogHelper
 
   def initialize(user:, company:, heir:)
     @user = user
@@ -210,6 +213,8 @@ class FullyWiredUserScenario
     # No shipped flag is project-scoped, so the row skips the scope validation.
     FeatureFlagProjectOverride.new(feature_flag: flag, project: @project, enabled: false,
                                    reason: "trial on one project", created_by: @user).save!(validate: false)
+    create_catalog_template.update!(company: @company, namespace: CatalogTemplate.company_namespace(@company),
+                                    published_by: @user, source_project: @project)
   end
 
   def oauth_client
