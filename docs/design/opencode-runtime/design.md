@@ -127,7 +127,8 @@ finish in a container.
   `session_v2` columns the usage copy reads. A release that renames either table or its columns
   fails the build instead of every session's write-back or usage. The same check imports a fake
   conversation and requires its id, its exported totals and its `session_v2` totals to come back
-  as §4.12 reads them.
+  as §4.12 reads them, and the sidecar's usage query, which also reads `session_message`, to
+  return them.
 
 ### 4.2 Sign-in
 
@@ -331,7 +332,9 @@ and the output count includes the reasoning tokens, which the platform counts as
 generates for a session) and the calls whose spans never left the container. So:
 
 - the sidecar writes the `session_v2` rows to `~/.aixle/opencode-usage.json` whenever one
-  changes;
+  changes. A session whose model came from the config (every session Flow starts on a picked
+  model) has no `model` there; the sidecar takes it from the session's latest assistant message
+  in `session_message`, so the totals are not recorded under an unknown model;
 - cleanup sends SIGTERM to OpenCode (`mini` and the server it starts) and the sidecar
   (`telemetry_flush_process`): OpenCode exports its last spans and exits within a second, the
   sidecar copies the totals once more;
