@@ -142,6 +142,11 @@ What the controllers return — no envelope around the resource:
 - **Support:** `test/support/` — shared helpers (auth, stubs, uploads)
 - **Integration:** `test/integration/` — cross-cutting tests
 
+### Tests for a Reported Bug
+- **A reported bug.** A fix for a bug that QA or a review found starts with a test that repeats the reported scenario: the same initial state and the same steps. The test fails on the current code, and the fix makes it pass. A test written only after the fix, or one that checks a nearby case, does not show that the reported scenario is fixed.
+- **A race or another concurrency bug.** The test runs the concurrent operations for real, for example threads released together by a barrier, from the same initial state as the report. A sequential test does not count. Example: QA reproduced a race on the first concurrent write to a record that did not exist yet. A first fix passed deployment, and the next QA round hit the same race, because no test had run two writers at once from that empty state.
+- **A scenario no test can repeat.** If it exists only on staging or depends on an external service, the pull request says so and why.
+
 ---
 
 ## Process Patterns
