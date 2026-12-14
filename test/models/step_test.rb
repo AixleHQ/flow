@@ -122,6 +122,13 @@ class StepTest < ActiveSupport::TestCase
     assert step.errors.added?(:required_agent_runtime, :inclusion, value: "vim")
   end
 
+  # --- preferred_model ---
+
+  test "a model id may name its provider, as OpenCode's do, but not carry shell syntax" do
+    assert build(:step, workflow: @workflow, required_agent_runtime: "opencode", preferred_model: "opencode-go/minimax-m4").valid?
+    assert_not build(:step, workflow: @workflow, preferred_model: "gpt-5; rm -rf /").valid?
+  end
+
   # --- reasoning_effort ---
 
   test "a reasoning effort is unset by default and a blank one is stored as unset" do

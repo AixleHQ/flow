@@ -538,6 +538,15 @@ class TerminalSessionTest < ActiveSupport::TestCase
     assert_equal 0, session.config_items.count
   end
 
+  # --- requested_model ---
+
+  test "a standalone session takes an OpenCode model id, which names its provider" do
+    assert build(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "opencode",
+                                    requested_model: "opencode-go/minimax-m4").valid?
+    assert_not build(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "opencode",
+                                        requested_model: "opencode-go/$(id)").valid?
+  end
+
   # --- reasoning_effort ---
 
   test "a standalone session's reasoning effort must be one its runtime takes" do
