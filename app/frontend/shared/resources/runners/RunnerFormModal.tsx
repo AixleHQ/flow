@@ -456,7 +456,12 @@ export function RunnerFormModal({
               </Text>
             )}
             {hostMode && (
-              <Alert variant="light" color="orange" icon={<IconAlertCircle size={16} />} title="What host mode guarantees">
+              <Alert
+                variant="light"
+                color="orange"
+                icon={<IconAlertCircle size={16} />}
+                title="What host mode guarantees"
+              >
                 <Stack gap={4}>
                   {HOST_GUARANTEE_NOTES.map((note) => (
                     <Text key={note} fz="sm">

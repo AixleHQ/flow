@@ -514,7 +514,9 @@ describe('RunnerFormModal for a coder runner', () => {
       expect(within(dialog).getByRole('switch', { name: /Agent sudo/ })).not.toBeChecked();
       expect(within(dialog).getByText('What host mode guarantees')).toBeInTheDocument();
       expect(within(dialog).getByText(/can take the runner’s credential and see later sessions/)).toBeInTheDocument();
-      expect(within(dialog).getByText(/bare docker run, and changes made through sudo, survive a scrub/)).toBeInTheDocument();
+      expect(
+        within(dialog).getByText(/bare docker run, and changes made through sudo, survive a scrub/),
+      ).toBeInTheDocument();
       expect(within(dialog).getByText('Fresh deletes the workspace.')).toBeInTheDocument();
     });
 

@@ -31,7 +31,8 @@ import {
   executionMode,
   hostAgentSudo,
   humanize,
-  setKeys, type RunnerPaths,
+  setKeys,
+  type RunnerPaths,
   type RunnerTypeOption,
 } from './runnerConfig';
 import {
