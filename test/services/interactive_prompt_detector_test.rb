@@ -482,6 +482,16 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
     assert_match(/Last command: sleep 1\./, result.message)
   end
 
+  test "the Kiro message ignores Kiro's own bullet message and the duration in the raw log" do
+    pane = KIRO_RENDERED_REPEAT_PANE.sub("✓ run    sleep 1\n✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n", "")
+    log = "✓ run    sleep 1        1.0s\n▸ 10 steps · ran 10 commands\n" \
+          "• I've been using the same tool repeatedly. This might indicate I'm stuck in a\nloop.\n"
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli", log: log)
+
+    assert_match(/Last command: sleep 1\./, result.message)
+  end
+
   test "the Kiro message has no command when neither pane nor log has one" do
     pane = KIRO_RENDERED_REPEAT_PANE.sub("✓ run    sleep 1\n✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n", "")
 

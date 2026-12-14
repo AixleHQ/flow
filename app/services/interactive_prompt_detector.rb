@@ -251,7 +251,10 @@ class InteractivePromptDetector
   # the first option or the "What would you like me to do?" line.
   KIRO_CALL_LINE = /\A\s*[•✓✗✔✘]\s+(?:run\s+)?(\S.*)\z/
   KIRO_SENTENCE_END = /\A\s*(?:[❯>]?\s*\d\.\s|What would you like|─{3,})/
-  private_constant :KIRO_CALL_LINE, :KIRO_SENTENCE_END
+  # In the raw stream "• " also starts Kiro's own messages, so only a finished "run" call
+  # counts there. The line ends with the call's duration ("1.0s").
+  KIRO_LOG_CALL_LINE = /\A\s*[✓✗✔✘]\s+run\s+(\S.*?)(?:\s{2,}\d+(?:\.\d+)?m?s)?\s*\z/
+  private_constant :KIRO_CALL_LINE, :KIRO_SENTENCE_END, :KIRO_LOG_CALL_LINE
 
   def self.kiro_question_detail(tail, history, log_lines)
     at = tail.rindex { |line| line.match?(/\A\s*Question\z/) }
@@ -266,7 +269,8 @@ class InteractivePromptDetector
     command = last_call(above)
     # Kiro redraws its screen in place: the finished calls are gone from the pane, but
     # the stream it sent still has them.
-    command ||= last_call(log_lines[0...(log_lines.rindex { |line| line.match?(/\A\s*Question\z/) } || log_lines.size)])
+    command ||= last_call(log_lines[0...(log_lines.rindex { |line| line.match?(/\A\s*Question\z/) } || log_lines.size)],
+                          KIRO_LOG_CALL_LINE)
     parts = []
     parts << "Kiro said: \"#{clip(sentence, 240)}\"." if sentence
     parts << "Last command: #{clip(command, 120)}." if command
@@ -274,8 +278,8 @@ class InteractivePromptDetector
   end
   private_class_method :kiro_question_detail
 
-  def self.last_call(lines)
-    lines.reverse_each.filter_map { |line| line[KIRO_CALL_LINE, 1] }.first
+  def self.last_call(lines, pattern = KIRO_CALL_LINE)
+    lines.reverse_each.filter_map { |line| line[pattern, 1] }.first
   end
   private_class_method :last_call
 
