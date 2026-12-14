@@ -34,6 +34,7 @@ class InteractivePromptDetector
   # generous enough for banners and wrapping around it while still excluding the
   # scrollback where a quoted copy of the same text would live.
   TAIL_LINES = 40
+  HISTORY_LINES = 1000
 
   # Each signature: which agents can produce it, the markers that must ALL appear
   # in the pane's trailing block, the footer the pane has to *end* on, and the
@@ -231,7 +232,7 @@ class InteractivePromptDetector
       next unless signature[:markers].all? { |marker| tail_text.match?(marker) }
 
       message = "Session terminated: #{signature[:message]}"
-      detail = signature[:detail] && send(signature[:detail], tail)
+      detail = signature[:detail] && send(signature[:detail], tail, history(text))
       message = "#{message} #{detail}" if detail.present?
 
       return Result.new(blocked: true, prompt_id: signature[:id], message: truncate(message))
@@ -250,19 +251,29 @@ class InteractivePromptDetector
   KIRO_SENTENCE_END = /\A\s*(?:[❯>]?\s*\d\.\s|What would you like|─{3,})/
   private_constant :KIRO_CALL_LINE, :KIRO_SENTENCE_END
 
-  def self.kiro_question_detail(tail)
+  def self.kiro_question_detail(tail, history)
     at = tail.rindex { |line| line.match?(/\A\s*Question\z/) }
     return if at.nil?
 
     sentence = tail[(at + 1)..].take_while { |line| !line.match?(KIRO_SENTENCE_END) }
                                .map(&:strip).join(" ").presence
-    command = tail[0...at].reverse_each.filter_map { |line| line[KIRO_CALL_LINE, 1] }.first
+    # The dialog is tall and Kiro folds finished calls into a summary, so the last call
+    # can sit above the tail window: look for it in the whole scrollback, above the dialog.
+    history_at = history.rindex { |line| line.match?(/\A\s*Question\z/) }
+    above = history_at ? history[0...history_at] : tail[0...at]
+    command = above.reverse_each.filter_map { |line| line[KIRO_CALL_LINE, 1] }.first
     parts = []
     parts << "Kiro said: \"#{clip(sentence, 240)}\"." if sentence
     parts << "Last command: #{clip(command, 120)}." if command
     parts.join(" ")
   end
   private_class_method :kiro_question_detail
+
+  # The pane with its scrollback, for the details a message quotes from above the screen.
+  def self.history(text)
+    Sessions::ScreenDigest.lines(text, last: HISTORY_LINES)
+  end
+  private_class_method :history
 
   def self.clip(text, length)
     text = text.strip

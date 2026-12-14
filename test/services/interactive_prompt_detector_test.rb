@@ -462,6 +462,16 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
     assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
   end
 
+  test "the Kiro message finds the last command above the tail window" do
+    pane = "✓ run    sleep 1\n#{(1..60).map { |i| "    output line #{i}" }.join("\n")}\n#{KIRO_RENDERED_REPEAT_PANE}"
+    pane = pane.sub("✓ run    sleep 1\n✓ run    sleep 1\n", "")
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli")
+
+    assert result.blocked?
+    assert_match(/Last command: sleep 1\./, result.message)
+  end
+
   test "does not fire once Kiro has moved past its Question dialog" do
     moved_on = "#{KIRO_QUESTION_PANE}#{KIRO_WORKING_SCREEN}"
 
