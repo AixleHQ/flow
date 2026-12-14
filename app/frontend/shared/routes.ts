@@ -723,6 +723,11 @@ export function apiV1ProjectWorkflowAggregatePath(project_id: ScalarType, workfl
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "aggregate" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","format"]);
 }
 
+/** /api/v1/projects/:project_id/workflows/:workflow_id/model_suggestions(.:format) */
+export function apiV1ProjectWorkflowModelSuggestionsPath(project_id: ScalarType, workflow_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "model_suggestions" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","format"]);
+}
+
 /** /api/v1/projects/:project_id/workflows/:workflow_id/draft/changes(.:format) */
 export function changesApiV1ProjectWorkflowDraftPath(project_id: ScalarType, workflow_id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "draft" + "/" + "changes" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","format"]);

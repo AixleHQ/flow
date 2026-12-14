@@ -457,6 +457,18 @@ owner's pairing code; each connection then gets its own secret, stored encrypted
 | `INSIGHTS_DEPLOYMENT_ID`     | no       | unset   | This deployment's id, issued by Insights. |
 | `INSIGHTS_DEPLOYMENT_SECRET` | no       | unset   | This deployment's secret, issued by Insights. Rotated by Insights on request; two are valid for a day during the switch. |
 
+## Model suggestions
+
+**Suggest models** in the workflow builder rates each step's text with Jev, a classification model
+from TypeSafe, and suggests per runtime the cheapest model that is enough. Each step's text —
+instructions, persona, sub-steps, and the names and descriptions of its tools, skills and MCP
+servers — is sent to TypeSafe's API; ratings are cached for 30 days. With the key unset the button
+is not shown.
+
+| Variable      | Required | Default | Purpose |
+| ------------- | -------- | ------- | ------- |
+| `JEV_API_KEY` | no       | unset   | TypeSafe API key for Jev (`console.typesafe.ai`). |
+
 ## Auth & OAuth providers
 
 | Variable                     | Required | Default            | Purpose                                                      |

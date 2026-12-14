@@ -317,6 +317,7 @@ namespace :api, defaults: { format: :json } do
             resource :aggregate, only: %i[update] do
               post :check
             end
+            resource :model_suggestions, only: %i[create]
             resource :draft, only: %i[create destroy] do
               get :changes
               post :apply

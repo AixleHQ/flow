@@ -2,7 +2,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { Head, router, usePage } from '@inertiajs/react';
 import { Alert, Badge, Button, Group, Modal, Text, TextInput, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconArrowLeft, IconDeviceFloppy, IconInfoCircle, IconPlayerPlay } from '@tabler/icons-react';
+import { IconArrowLeft, IconDeviceFloppy, IconInfoCircle, IconPlayerPlay, IconSparkles } from '@tabler/icons-react';
 import { useCallback, useMemo, useState } from 'react';
 
 import type {
@@ -43,6 +43,7 @@ import classes from './BuilderPage.module.css';
 import { downstreamIds, type IssueFix, isPlainSpecName, sessionLabel, type WorkflowIssue } from './dataFlow';
 import { DraftActions } from './DraftActions';
 import { EditInDraftButton, SaveToLiveModal } from './LiveDraftControls';
+import { ModelSuggestionsModal } from './ModelSuggestionsModal';
 import { availableInputs, buildReferenceCatalog } from './referenceCatalog';
 import { SessionEditorPanel } from './SessionEditorPanel';
 import { SessionTreeNav } from './SessionTreeNav';
@@ -63,6 +64,7 @@ interface AgentModel {
 interface AgentModelsEntry {
   agentType: string;
   models: AgentModel[];
+  defaultModel?: string | null;
 }
 
 interface Props {
@@ -99,6 +101,8 @@ interface Props {
   triggerRepositories?: TriggerRepository[];
   chatProviders?: ChatProviderOption[];
   emailTriggersAvailable?: boolean;
+  /** The deployment has a key for the classifier that rates steps for Suggest models. */
+  modelSuggestionsAvailable?: boolean;
   /** Data-flow issues of the saved workflow; absent from a server that predates the check. */
   issues?: WorkflowIssue[];
   draft?: OpenDraft | null;
@@ -146,6 +150,7 @@ const BuilderPage = () => {
     triggerRepositories,
     chatProviders,
     emailTriggersAvailable,
+    modelSuggestionsAvailable = false,
     issues: initialIssues,
     draft: openDraft = null,
     draftOf = null,
@@ -191,6 +196,7 @@ const BuilderPage = () => {
   const [deleteStepConfirm, setDeleteStepConfirm] = useState<number | null>(null);
   const [runModalOpen, setRunModalOpen] = useState(false);
   const [savePromptOpen, setSavePromptOpen] = useState(false);
+  const [suggestOpen, setSuggestOpen] = useState(false);
   const { leaving, leaveTo } = useLeaveTo();
 
   const sortedSteps = useMemo(() => [...steps].sort((a, b) => a.position - b.position), [steps]);
@@ -237,6 +243,10 @@ const BuilderPage = () => {
 
   const updateStepField = useCallback((stepId: number, field: string, value: unknown) => {
     setSteps((prev) => prev.map((s) => (s.id === stepId ? { ...s, [field]: value } : s)));
+  }, []);
+
+  const updateStepFields = useCallback((stepId: number, fields: Partial<Step>) => {
+    setSteps((prev) => prev.map((s) => (s.id === stepId ? { ...s, ...fields } : s)));
   }, []);
 
   // --- Sub-step management ---
@@ -528,6 +538,17 @@ const BuilderPage = () => {
             </button>
             <div style={{ flex: 1 }} />
             <UnsavedChangesNotice visible={dirty} />
+            {project && !readOnly && modelSuggestionsAvailable && (
+              <Button
+                size="compact-sm"
+                variant="light"
+                leftSection={<IconSparkles size={14} />}
+                disabled={sortedSteps.length === 0}
+                onClick={() => setSuggestOpen(true)}
+              >
+                Suggest models
+              </Button>
+            )}
             {project && (
               <HistoryButton
                 projectId={project.id}
@@ -842,6 +863,21 @@ const BuilderPage = () => {
             void save();
           }}
           onLeave={leaveTo}
+        />
+      )}
+
+      {project && modelSuggestionsAvailable && (
+        <ModelSuggestionsModal
+          opened={suggestOpen}
+          onClose={() => setSuggestOpen(false)}
+          projectId={project.id}
+          workflowId={workflow.id}
+          workflowName={workflow.name}
+          steps={sortedSteps}
+          aggregate={() => aggregatePayload(workflow, sortedSteps)}
+          runtimes={agentModels}
+          defaultRuntime={defaultAgentRuntime ?? null}
+          onApply={updateStepFields}
         />
       )}
 
