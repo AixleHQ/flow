@@ -326,6 +326,7 @@ module Workflows
           :failed
         end
       when "skip"
+        # StepRun::SKIPPED_AFTER_FAILURE matches on this text; change both together.
         mark_step_skipped(step_run_id, "Skipped after failure (on_failure: skip)")
         :skipped
       else

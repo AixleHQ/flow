@@ -41,6 +41,20 @@ module Api
           render json: WorkflowRunAssetResource.new(asset).to_h
         end
 
+        # @summary Delete a workflow run asset and its stored file
+        def destroy
+          workflow_run = current_project.workflow_runs.find(params[:workflow_run_id])
+          asset = workflow_run.workflow_run_assets.find(params[:id])
+
+          # A running run hands its outputs to the steps after it.
+          unless workflow_run.ended?
+            return render json: { error: "Files can be deleted once the run has ended" }, status: :unprocessable_entity
+          end
+
+          asset.destroy!
+          head :no_content
+        end
+
         # @summary Export all workflow run assets to project assets
         def export_all
           workflow_run = current_project.workflow_runs.find(params[:workflow_run_id])

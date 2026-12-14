@@ -37,6 +37,9 @@ class StepRun < ApplicationRecord
   # behind.
   FAILED_IN_FLIGHT = "Run failed while this step was in flight"
   NOT_REACHED = "The run failed before this step started"
+  # Written by WorkflowExecutionWorkflow as a literal: workflow code loads no models,
+  # and changing the text there needs a Temporal patch for recorded histories.
+  SKIPPED_AFTER_FAILURE = "Skipped after failure (on_failure: skip)"
 
   # A retry is a new step run of the same step. It carries the tally — which
   # attempt it is and what the earlier ones failed with — so get_step_run can
@@ -115,6 +118,11 @@ class StepRun < ApplicationRecord
   def mark_failed!(message = nil, error_category: nil)
     update!(state: :failed, completed_at: Time.current, error_message: message,
             error_category: error_category&.to_s)
+  end
+
+  # The step failed and its `on_failure: skip` let the run go on without it.
+  def skipped_after_failure?
+    skipped? && skip_reason == SKIPPED_AFTER_FAILURE
   end
 
   def mark_skipped!(reason = nil)

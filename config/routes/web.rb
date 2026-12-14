@@ -325,7 +325,7 @@ namespace :api, defaults: { format: :json } do
         end
 
         resources :workflow_runs, only: [] do
-          resources :workflow_run_assets, only: %i[index] do
+          resources :workflow_run_assets, only: %i[index destroy] do
             member do
               post :export
               get :download

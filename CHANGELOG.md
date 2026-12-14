@@ -13,6 +13,14 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Sessions & Runs**: a file a run produced can be deleted from the run's **Assets** tab once the
+  run has ended, by anyone who can edit the project. The file and its stored copy are removed; the
+  session log stays.
+- **Sessions & Runs**: a run that went on past a failed step (**On Failure**: Skip) shows a warning
+  chip beside its **Completed** status in the list, naming the skipped steps on hover.
+
 ### Fixed
 
 - **Sessions & Runs**: usage of an OpenCode session started on a model picked in Flow is recorded
