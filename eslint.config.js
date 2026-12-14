@@ -126,12 +126,8 @@ export default typescriptEslint.config(
     // `x as unknown as T` switches the type checker off for that value. Files that
     // did it before this rule, frozen 2026-09-23 — the list only ever shrinks.
     files: [
-      'app/frontend/layouts/AuthLayout.tsx',
       'app/frontend/pages/Profile/Show.tsx',
-      'app/frontend/pages/Projects/Sessions/useCreateOptions.ts',
-      'app/frontend/shared/components/SessionNewForm.tsx',
       'app/frontend/shared/lib/hooks/useInertiaCableStream.ts',
-      'app/frontend/shared/lib/hooks/useProjectPermissions.ts',
       'app/frontend/shared/resources/usage/UsageAnalytics.tsx',
     ],
     rules: {
