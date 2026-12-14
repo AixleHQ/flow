@@ -169,14 +169,16 @@ belongs to no company (release announcements). Archived items are not listed.
     "action_label": "Open run", "unread": true, "needs_action": true, "resolved": false,
     "archived": false, "count": 1, "occurred_at": "2026-12-14T09:30:00Z",
     "company": { "id": 3, "name": "Acme" }, "project": { "id": 41, "name": "Web" },
+    "run": { "id": 7, "workflow": "Deploy" },
     "url": "https://flow.aixle.com/company/acme/projects/41/workflow_runs/7"
   }],
   "meta": { "unread": 4, "needs_action": 1, "next_cursor": "MjAyNi0xMi0xNFQwOToz…" }
 }
 ```
 
-`text` is the item's line as the Inbox words it; `url` is where opening it goes,
-in the browser. Repeats of one event collapse into one unread item whose `count`
+`text` is the item's line as the Inbox words it, in English; `run` names the run
+an item is about (null for the others), so an app can word it in its own
+language; `url` is where opening it goes, in the browser. Repeats of one event collapse into one unread item whose `count`
 grows and whose `occurred_at` moves forward, so an item can come back to the top.
 The counts are capped like the sidebar's: `100` means a hundred or more.
 

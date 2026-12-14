@@ -44,6 +44,7 @@ class Api::Client::V1::NotificationsTest < ActionDispatch::IntegrationTest
                  item.slice("unread", "needs_action", "archived"))
     assert_equal({ "id" => @company.id, "name" => @company.name }, item["company"])
     assert_equal({ "id" => @project.id, "name" => "Web" }, item["project"])
+    assert_equal({ "id" => 7, "workflow" => "Deploy" }, item["run"])
     assert_match %r{/company/#{@company.slug}/projects/#{@project.id}/workflow_runs/7\z}, item["url"]
     assert_nil body["data"].last["company"]
     assert_equal({ "unread" => 2, "needs_action" => 1, "next_cursor" => nil }, body["meta"])

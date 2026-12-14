@@ -19,7 +19,7 @@ module Api
         # @parameter project_id(query) [Integer] Only this project's items
         # @parameter before(query) [String] The `next_cursor` of the previous page
         # @parameter limit(query) [Integer] Items per page, 1 to 100 (default 50)
-        # @response Inbox page(200) [Hash{ data: Array<Hash{ id: Integer, kind: String, category: String, text: String, details: Array<String>, quote: String, highlights: Array<Hash{ area: String, text: String }>, action_label: String, unread: Boolean, needs_action: Boolean, resolved: Boolean, archived: Boolean, count: Integer, occurred_at: String, company: Hash{ id: Integer, name: String }, project: Hash{ id: Integer, name: String }, url: String }>, meta: Hash{ unread: Integer, needs_action: Integer, next_cursor: String } }]
+        # @response Inbox page(200) [Hash{ data: Array<Hash{ id: Integer, kind: String, category: String, text: String, details: Array<String>, quote: String, highlights: Array<Hash{ area: String, text: String }>, action_label: String, unread: Boolean, needs_action: Boolean, resolved: Boolean, archived: Boolean, count: Integer, occurred_at: String, company: Hash{ id: Integer, name: String }, project: Hash{ id: Integer, name: String }, run: Hash{ id: Integer, workflow: String }, url: String }>, meta: Hash{ unread: Integer, needs_action: Integer, next_cursor: String } }]
         def index
           scope = Notifications::Inbox.filtered(current_user, tab: tab, company_id: params[:company_id].presence,
                                                               project_id: params[:project_id].presence,

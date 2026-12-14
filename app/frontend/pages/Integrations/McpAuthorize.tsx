@@ -73,7 +73,7 @@ function McpAuthorize({
 
   return (
     <PageShell variant="centered">
-      <Head title="Connect an app to Aixle" />
+      <Head title={signsIn && client ? `Sign in to ${client.label}` : 'Connect an app to Aixle'} />
       <Paper p="xl" radius="md" w="100%" maw={520} withBorder>
         <Center mb={24}>
           <BrandLockup />

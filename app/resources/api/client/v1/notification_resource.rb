@@ -55,6 +55,12 @@ module Api
           { id: notification.project_id, name: notification.params["project_name"] || notification.project&.name }
         end
 
+        # The run an item is about, so an app can name its workflow in its own words.
+        attribute :run do |notification|
+          run_id = notification.params["run_id"]
+          run_id && { id: run_id, workflow: notification.params["workflow_name"] }
+        end
+
         attribute :url do |notification|
           absolute_url(notification.kind_definition.target_path(notification))
         end
