@@ -28,6 +28,7 @@ governance, community health — carry none.
   that start runs of their own ([#1149](https://github.com/AixleHQ/flow/pull/1149)).
 - **Tasks**: a board card that fails to render now shows its number and title instead of replacing the whole board with the crash screen. A card that a filtered board's columns returned twice while it was being moved now shows once.
 - **Admin**: **Destroy** on a user refuses a company's only owner or only admin, with the same message as permanent delete, instead of leaving the company with nobody to manage it. A soft-deleted user no longer counts as another owner or admin when a member who can still sign in is demoted, suspended, removed or deleted, and is never picked to inherit a leaving member's projects. The project handover dialog no longer preselects a partner agency's admin as the heir.
+- **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
 
 ## [2.1.2] - 2026-12-15
 
@@ -141,7 +142,6 @@ governance, community health — carry none.
 - Request logs: `ip` is the client address resolved through the trusted proxies, also when a request carries `Forwarded` or `Client-IP`. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it. Webhook deliveries, MCP calls and agents' credential requests now carry `host`, `ip` and `ff` too; their lines had none.
 - **Companies & projects**: session recordings of the hosted product reach PostHog. Since 1.30.0 none was recorded: the browser never read the PostHog project's replay setting, and without it PostHog does not record.
 - **Sessions & Runs**: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2's dependencies, except four in tornado 6.5.10 that mitmdump never loads. Self-hosted installations: pull the new agent images.
-- **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
 
 ## [1.30.0] - 2026-12-12
 
