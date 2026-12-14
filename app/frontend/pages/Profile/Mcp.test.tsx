@@ -192,6 +192,15 @@ describe('Profile MCP tab', () => {
     );
   });
 
+  it('says which Aixle apps use the server and that disabling it keeps them signed in', () => {
+    renderPageWith(buildMcp({ signedInApps: ['Aixle Work'] }));
+
+    expect(screen.getByText(/Aixle Work uses this server too/)).toHaveTextContent(
+      'Disabling MCP access takes it away from it and keeps it signed in',
+    );
+    expect(screen.getByRole('button', { name: 'Disable all MCP access' })).toBeInTheDocument();
+  });
+
   it('treats a null selection as every tool enabled', () => {
     renderPageWith();
 

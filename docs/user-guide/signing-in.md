@@ -192,6 +192,11 @@ What it does and does not do:
 passkeys, whether codes are on, and every device signed in. A sign-in you do not
 recognise can be ended from there.
 
+**Signed-in apps** on the same tab lists the Aixle apps, such as Aixle Work,
+that you signed in to with this account, with **Sign out** for each. An app
+stays signed in until you sign it out there, change your password, sign out
+everywhere else, or leave it unused for 30 days.
+
 ### Your password
 
 A workspace admin who was onboarded with Google, Microsoft or an email link has

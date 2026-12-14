@@ -9,15 +9,18 @@ module Notifications
 
     module_function
 
-    def visible(user)
+    # `company_ids` narrows the workspaces to the ones a credential reaches (the
+    # client API's grant); an item that belongs to no workspace stays.
+    def visible(user, company_ids: nil)
       own = Notification.active.where(user_id: user.id, kind: Registry.keys)
       mine = own.where(company_id: user.company_memberships.active.select(:company_id))
+      mine = mine.where(company_id: company_ids) unless company_ids.nil?
       mine.where(project_id: nil).or(mine.where(project_id: Project.for_user(user).select(:id)))
           .or(own.where(company_id: nil))
     end
 
-    def filtered(user, tab: "all", company_id: nil, project_id: nil)
-      scope = visible(user)
+    def filtered(user, tab: "all", company_id: nil, project_id: nil, company_ids: nil)
+      scope = visible(user, company_ids: company_ids)
       scope = scope.unread if tab == "unread"
       scope = scope.open_actions if tab == "needs_action"
       scope = scope.where(company_id: company_id) if company_id.present?
@@ -26,12 +29,12 @@ module Notifications
     end
 
     # Capped: the sidebar shows "99+" past it, and a capped count never scans a long backlog.
-    def unread_count(user)
-      visible(user).unread.limit(COUNT_CAP + 1).count
+    def unread_count(user, company_ids: nil)
+      visible(user, company_ids: company_ids).unread.limit(COUNT_CAP + 1).count
     end
 
-    def needs_action_count(user)
-      visible(user).open_actions.limit(COUNT_CAP + 1).count
+    def needs_action_count(user, company_ids: nil)
+      visible(user, company_ids: company_ids).open_actions.limit(COUNT_CAP + 1).count
     end
 
     def mark_all_read(user, company_id: nil, project_id: nil)

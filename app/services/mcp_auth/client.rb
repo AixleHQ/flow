@@ -4,10 +4,13 @@ module MCPAuth
   # The client asking for authorization, whichever way it identified itself.
   # `host` is set for a CIMD client only: the host its client_id URL is served
   # from, the one thing about it that is not self-asserted. `name` is whatever
-  # the client calls itself.
+  # the client calls itself, except for Aixle's own apps, whose names are ours.
   Client = Data.define(:client_id, :kind, :name, :host, :redirect_uris) do
     def self.resolve(client_id)
       raise InvalidClient, "The request names no client" if client_id.blank?
+
+      first_party = FirstPartyClients.resolve(client_id)
+      return first_party if first_party
       return ClientMetadataDocument.fetch(client_id) if ClientMetadataDocument.url?(client_id)
 
       record = MCPAuthClient.find_by(client_id: client_id.to_s)
@@ -18,7 +21,10 @@ module MCPAuth
           redirect_uris: record.redirect_uris)
     end
 
+    def first_party? = kind == "first_party"
+
     def label
+      return name if first_party?
       return name.presence || "An unnamed app" if host.nil?
 
       name.present? ? "#{name} (#{host})" : host

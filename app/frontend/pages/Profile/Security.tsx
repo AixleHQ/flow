@@ -12,6 +12,7 @@ import {
   passkeyOptionsPath,
   passkeyPath,
   passkeysPath,
+  profileSignedInAppPath,
   signInMethodPath,
   signInMethodsPath,
   totpPath,
@@ -46,6 +47,14 @@ interface SessionRow {
   current: boolean;
 }
 
+/** One of Aixle's own apps (Aixle Work, the CLI) signed in as this person. */
+interface SignedInApp {
+  id: number;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
 interface PageProps {
   signInMethods: SignInMethod[];
   /** Redirect providers this person may link: offered here and accepted by a company of theirs. */
@@ -54,6 +63,7 @@ interface PageProps {
   passkeys: Passkey[];
   totpEnabled: boolean;
   sessions: SessionRow[];
+  apps?: SignedInApp[];
   [key: string]: unknown;
 }
 
@@ -88,6 +98,44 @@ const LinkMethodButton = ({ kind }: { kind: string }) => {
     </form>
   );
 };
+
+function SignedInAppsSection({ apps }: { apps: SignedInApp[] }) {
+  return (
+    <Paper p="md" radius="md" withBorder>
+      <Stack gap="sm">
+        <Title order={4}>Signed-in apps</Title>
+        <Text size="sm" c="dimmed">
+          Aixle apps you signed in to with this account, such as Aixle Work. Each one stays signed in until you sign it
+          out here, change your password, sign out everywhere else or leave it unused for 30 days. Disabling MCP access
+          does not sign it out.
+        </Text>
+        {apps.length === 0 && <Text size="sm">No apps signed in.</Text>}
+        {apps.map((app) => (
+          <Group key={app.id} justify="space-between" wrap="nowrap">
+            <div>
+              <Text size="sm" fw={500}>
+                {app.name}
+              </Text>
+              <Text size="xs" c="dimmed">
+                Signed in {formatDateMedium(app.createdAt)} ·{' '}
+                {app.lastUsedAt ? `last used ${formatDateMedium(app.lastUsedAt)}` : 'not used yet'}
+              </Text>
+            </div>
+            <Button
+              size="compact-xs"
+              variant="subtle"
+              color="red"
+              aria-label={`Sign out ${app.name}`}
+              onClick={() => router.delete(profileSignedInAppPath(app.id), { preserveScroll: true })}
+            >
+              Sign out
+            </Button>
+          </Group>
+        ))}
+      </Stack>
+    </Paper>
+  );
+}
 
 function SignInMethodsSection({ methods, linkableKinds }: { methods: SignInMethod[]; linkableKinds: string[] }) {
   return (
@@ -152,6 +200,7 @@ export default function Security({
   passkeys,
   totpEnabled,
   sessions,
+  apps = [],
 }: PageProps) {
   const [busy, setBusy] = useState(false);
   const [totpSetup, setTotpSetup] = useState<{ secret: string; qrCode: string | null } | null>(null);
@@ -279,6 +328,8 @@ export default function Security({
             ))}
           </Stack>
         </Paper>
+
+        <SignedInAppsSection apps={apps} />
       </Stack>
     </AuthLayout>
   );

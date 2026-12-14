@@ -53,8 +53,9 @@ session authenticate their caller themselves:
 | `GET /api/v1/internal/ws_auth` | Traefik ForwardAuth, before it proxies a container's terminal, IDE, or file view | A signed-in viewer: the session cookie on the app's host, or a short-lived container ticket on a sandbox host. The viewer must be allowed to reach the session, only the session's owner gets the writable terminal and the IDE, and the session must be `ready`. |
 | `POST /api/v1/internal/usage_statistics` | The OTLP ingest relay, forwarding agent telemetry | Each batch names its session in the `terminal_session_token` resource attribute and proves it with `terminal_session_key`, a key the app derives from that session and recomputes on arrival. |
 | `/mcp`, `/action_mcp` | Agent sessions; people's own agents | A session's MCP key, a personal MCP token (`amcp_…`), or an OAuth access token an app holds for a person (`aoat_…`), in `X-Session-Key` or `Authorization: Bearer`. Without one, the answer names the authorization server in `WWW-Authenticate`. |
-| `/.well-known/oauth-*`, `POST /mcp-oauth/token`, `/register`, `/revoke` | MCP clients signing a person in to the personal MCP | None: public discovery documents, and token requests proved by PKCE or a refresh token. |
-| `/mcp-oauth/authorize` | A person allowing an MCP client | The signed-in viewer's own session. |
+| `/.well-known/oauth-*`, `POST /mcp-oauth/token`, `/register`, `/revoke`, `GET /mcp-oauth/clients/:id` | MCP clients and Aixle's own apps signing a person in | None: public discovery documents, and token requests proved by PKCE or a refresh token. |
+| `/mcp-oauth/authorize`, `/mcp-oauth/authorize/step_up` | A person allowing an MCP client or signing in an Aixle app | The signed-in viewer's own session. |
+| `/api/client/v1/*` | Aixle's own apps: Aixle Work, the CLI | An OAuth access token (`aoat_…`) of a grant with the `cli` scope, which only those apps can get, in `Authorization: Bearer`. No cookie is read. |
 | `POST /cloud/aws/credentials`, `/agents/credentials`, `/agents/credentials/refresh`, `/agents/git/credentials`, `/azure/git/credentials` | Helpers inside an agent container | `X-Session-Id` plus a key the app derives for that session; a session that is no longer active is refused. |
 | `PUT`, `GET /agents/storage` | An agent container saving or fetching a suspended session's archive, where the storage cannot sign URLs (development) | A `token` query parameter the app minted for one object and one method, valid for the script's run. Where the storage signs URLs (S3), the endpoint answers 404. |
 | `GET /api/v1/internal/runner_relay/holders/:route_token`, `POST /api/v1/internal/runner_relay/checks` | The `runner-relay` service | `RUNNERS_RELAY_INTERNAL_TOKEN` in `Authorization: Bearer`. With no token set, every call is refused. |
@@ -243,7 +244,7 @@ GET    /api/v1/projects/:project_id/assets/:id/download
 
 | Endpoint                 | What it carries                                                   |
 | ------------------------ | ----------------------------------------------------------------- |
-| Action Cable at `/cable` | Inertia Cable signed streams: refresh signals for boards, runs, and sessions, and id-only row updates for the session and run lists. Never record data — the page fetches what changed through its own authorized request. |
+| Action Cable at `/cable` | Inertia Cable signed streams: refresh signals for boards, runs, and sessions, and id-only row updates for the session and run lists. Never record data — the page fetches what changed through its own authorized request. Aixle's own apps connect with their access token in `Authorization: Bearer` and subscribe to `InboxChannel`, which says when the person's Inbox changed. |
 | `/t/:route_token/...`    | A session's terminal, IDE, and file views, proxied by Traefik to the container once `ws_auth` admits the viewer. |
 
 ## MCP server

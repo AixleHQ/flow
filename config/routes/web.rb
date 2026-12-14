@@ -583,6 +583,8 @@ scope module: :web, defaults: { format: :html } do
     end
     # Apps connected to the personal MCP through OAuth (MCPAuthGrant).
     resources :mcp_apps, only: :destroy
+    # Aixle's own apps signed in as the person (docs/design/client-api.md).
+    resources :signed_in_apps, only: :destroy
     resource :notifications, only: %i[show update] do
       post :reset, on: :member
     end
@@ -629,6 +631,7 @@ scope module: :web, defaults: { format: :html } do
   end
   get "mcp-oauth/authorize", to: "mcp_authorizations#new", as: :mcp_oauth_authorize
   post "mcp-oauth/authorize", to: "mcp_authorizations#create"
+  get "mcp-oauth/authorize/step_up", to: "mcp_authorizations#step_up", as: :mcp_oauth_step_up
   resources :sign_in_methods, only: %i[create destroy], path: "profile/sign_in_methods"
   patch "profile/password", to: "passwords#update", as: :profile_password
   # The confirmation link a stranger is emailed: opening it is the proof of

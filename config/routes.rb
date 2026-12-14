@@ -14,6 +14,7 @@ Rails.application.routes.draw do
     draw :runner_gateway
   else
     draw :mcp
+    draw :client_api
     draw :web
   end
 end

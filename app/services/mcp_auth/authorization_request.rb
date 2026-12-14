@@ -22,7 +22,16 @@ module MCPAuth
     def redirect_uri = params["redirect_uri"]
     def code_challenge = params["code_challenge"]
     def resource = params["resource"]&.delete_suffix("/")
-    def scope = Endpoints::SCOPE
+
+    # The scopes asked for that Aixle knows, in a fixed order; none of them means
+    # `mcp`, which is what every client asked for before there was a second one.
+    # Other values (`openid`, `offline_access`) are left out rather than refused.
+    def scope
+      requested = params["scope"].to_s.split
+      Endpoints::SCOPES.select { |name| requested.include?(name) }.presence&.join(" ") || Endpoints::SCOPE
+    end
+
+    def scopes = scope.split
 
     def success_redirect(code)
       RedirectUri.with_params(redirect_uri, code: code, state: params["state"], iss: Endpoints.issuer)
@@ -53,6 +62,8 @@ module MCPAuth
         fail_with("invalid_request", "A PKCE code_challenge with method S256 is required")
       elsif params["resource"] && !Endpoints.resource?(params["resource"])
         fail_with("invalid_target", "The resource is not an MCP server of this Aixle")
+      elsif scopes.include?(Endpoints::CLI_SCOPE) && !client.first_party?
+        fail_with("invalid_scope", "Only Aixle's own apps may ask for the cli scope")
       end
     end
 

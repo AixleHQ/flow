@@ -62,6 +62,8 @@ interface McpProps {
   // Tools::PersonalMCP.update_selection!.
   enabledTools: string[] | null;
   apps: McpApp[];
+  /** Aixle's own apps (Aixle Work, the CLI) that use the server; they are signed out on the Security tab. */
+  signedInApps?: string[];
 }
 
 interface Props {
@@ -250,7 +252,8 @@ function ConnectionSection({ mcp }: { mcp: McpProps }) {
 }
 
 function AppsSection({ mcp }: { mcp: McpProps }) {
-  const anyAccess = mcp.enabled || mcp.apps.length > 0;
+  const signedInApps = mcp.signedInApps ?? [];
+  const anyAccess = mcp.enabled || mcp.apps.length > 0 || signedInApps.length > 0;
 
   return (
     <Card p={24} mt={16}>
@@ -292,6 +295,14 @@ function AppsSection({ mcp }: { mcp: McpProps }) {
             </Card>
           ))}
         </Stack>
+      )}
+
+      {signedInApps.length > 0 && (
+        <Text fz={13} c="dimmed" mt="md">
+          {signedInApps.join(', ')} {signedInApps.length === 1 ? 'uses' : 'use'} this server too. Disabling MCP access
+          takes it away from {signedInApps.length === 1 ? 'it' : 'them'} and keeps{' '}
+          {signedInApps.length === 1 ? 'it' : 'them'} signed in; sign out an app under Security.
+        </Text>
       )}
 
       {/* One switch for every way in: the token and every connected app. */}

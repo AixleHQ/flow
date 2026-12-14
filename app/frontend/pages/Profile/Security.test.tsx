@@ -40,9 +40,16 @@ const stubEnrolment = (body: Record<string, unknown>) =>
     json: async () => body,
   } as Response);
 
+type SignedInApp = NonNullable<Parameters<typeof SecurityPage>[0]['apps']>[number];
+
 const renderPage = (
   totpEnabled = false,
-  { signInMethods = [buildMethod()], linkableKinds = ['google', 'microsoft'], password = buildPassword() } = {},
+  {
+    signInMethods = [buildMethod()],
+    linkableKinds = ['google', 'microsoft'],
+    password = buildPassword(),
+    apps = [] as SignedInApp[],
+  } = {},
 ) =>
   renderAuthedPage(
     <SecurityPage
@@ -52,8 +59,9 @@ const renderPage = (
       passkeys={[]}
       totpEnabled={totpEnabled}
       sessions={[]}
+      apps={apps}
     />,
-    { props: { signInMethods, linkableKinds, password, passkeys: [], totpEnabled, sessions: [] } },
+    { props: { signInMethods, linkableKinds, password, passkeys: [], totpEnabled, sessions: [], apps } },
   );
 
 afterEach(() => {
@@ -226,5 +234,27 @@ describe('Profile Security tab — password', () => {
 
     expect(screen.queryByRole('button', { name: 'Set password' })).not.toBeInTheDocument();
     expect(screen.getByText(/None of your workspaces accepts a password/)).toBeInTheDocument();
+  });
+});
+
+describe('Profile Security tab — signed-in apps', () => {
+  it('lists the Aixle apps signed in and signs one out', async () => {
+    renderPage(false, {
+      apps: [{ id: 4, name: 'Aixle Work', createdAt: '2026-12-01T10:00:00Z', lastUsedAt: null }],
+    });
+
+    expect(screen.getByText('Aixle Work')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out Aixle Work' }));
+
+    expect(router.delete).toHaveBeenCalledWith(
+      '/profile/signed_in_apps/4',
+      expect.objectContaining({ preserveScroll: true }),
+    );
+  });
+
+  it('says when no app is signed in', () => {
+    renderPage();
+
+    expect(screen.getByText('No apps signed in.')).toBeInTheDocument();
   });
 });
