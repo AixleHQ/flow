@@ -28,6 +28,7 @@ module Notifications
       Kinds::Agency::AttachmentChanged,
       Kinds::Agency::AttachmentEnded,
       Kinds::Agency::PeopleChanged,
+      Kinds::CompanyTemplates::NotMoved,
       Kinds::Product::ReleasePublished
     ].freeze
 

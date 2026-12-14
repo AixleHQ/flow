@@ -619,7 +619,7 @@ scope module: :web, defaults: { format: :html } do
     resource :agents, only: [] do
       get :connect
     end
-    resources :templates, only: %i[index create destroy] do
+    resources :templates, only: %i[index destroy] do
       post :install, on: :collection
     end
   end
@@ -829,8 +829,6 @@ scope module: :web, defaults: { format: :html } do
           member do
             get :builder
             get :draft
-            post :publish
-            post :unpublish
             post :duplicate
           end
         end
@@ -995,11 +993,10 @@ scope module: :web, defaults: { format: :html } do
         resource :ownership, only: :update
       end
     end
-    resources :workflow_catalog, only: :index do
-      member do
-        post :duplicate
-      end
-    end
+    # The company's own templates (docs/design/company-templates.md); the Workflow
+    # Catalog they replaced redirects here.
+    resources :templates, only: %i[index destroy]
+    get "workflow_catalog", to: redirect { |params, _request| "/company/#{params[:company_slug]}/templates" }
     resources :analytics, only: :index
     resources :assets, only: %i[index]
     resources :pages, only: %i[index] do

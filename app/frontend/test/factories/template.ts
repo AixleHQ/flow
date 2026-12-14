@@ -14,8 +14,31 @@ export const buildTemplateSummary = (overrides: Partial<TemplateSummary> = {}): 
   installCount: 12,
   requires: { integrations: ['github'], repositories: [{ key: 'app_repo' }], secrets: [{ name: 'SENTRY_TOKEN' }] },
   includes: { columns: 4, agents: 1, workflows: 1, steps: 2 },
+  source: 'community',
+  publishedBy: null,
+  publishedAt: null,
   ...overrides,
 });
+
+export const buildCompanyTemplate = (overrides: Partial<TemplateSummary> = {}): TemplateSummary =>
+  buildTemplateSummary({
+    identifier: 'company--acme/weekly-digest',
+    namespace: 'company--acme',
+    slug: 'weekly-digest',
+    publisher: { name: 'company--acme', displayName: 'Acme', url: null, verified: false },
+    name: 'Weekly digest',
+    summary: 'Sums up the tasks of the week.',
+    kind: 'workflow',
+    version: 1,
+    commitSha: 'company-0123456789ab',
+    installCount: 0,
+    requires: { integrations: ['slack'], repositories: [], secrets: [] },
+    includes: { agents: 1, workflows: 1, steps: 1 },
+    source: 'company',
+    publishedBy: 'Dana Reyes',
+    publishedAt: '2026-10-19T08:00:00Z',
+    ...overrides,
+  });
 
 export const buildTemplateDetail = (overrides: Partial<TemplateDetail> = {}): TemplateDetail => ({
   ...buildTemplateSummary(),

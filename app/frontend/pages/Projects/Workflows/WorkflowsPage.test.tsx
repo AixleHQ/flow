@@ -23,7 +23,6 @@ const workflow = (overrides: Record<string, unknown> = {}) => ({
   lastRunStatus: null,
   hasActiveRuns: false,
   descriptionExcerpt: 'Runs the nightly build',
-  publishedAt: null,
   createdAt: '2026-01-01T00:00:00Z',
   updatedAt: '2026-01-01T00:00:00Z',
   steps: [],
@@ -125,14 +124,6 @@ describe('Projects/Workflows/WorkflowsPage', () => {
     expect(router.visit).toHaveBeenCalledWith('/company/projects/7/workflow_runs');
   });
 
-  it('navigates to the catalog from the toolbar', async () => {
-    renderAuthedPage(<WorkflowsPage />, { props: baseProps([workflow({ name: 'Nightly Build' })]) });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Catalog' }));
-
-    expect(router.visit).toHaveBeenCalledWith('/company/workflow_catalog');
-  });
-
   it('navigates to the Aixle Builder from the sidebar banner', async () => {
     renderAuthedPage(<WorkflowsPage />, { props: baseProps([]) });
 
@@ -192,45 +183,24 @@ describe('Projects/Workflows/WorkflowsPage', () => {
 
   it('shows publish/edit/archive/history controls for project-scoped workflows', () => {
     const { container } = renderAuthedPage(<WorkflowsPage />, {
-      props: baseProps([workflow({ id: 1, name: 'Nightly Build', scopeIndicator: 'project', publishedAt: null })]),
+      props: baseProps([workflow({ id: 1, name: 'Nightly Build', scopeIndicator: 'project' })]),
     });
 
-    // Unpublished project workflow shows the globe-off (publish) icon, plus edit, archive and history.
-    expect(container.querySelector('svg.tabler-icon-globe-off')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish as template' })).toBeInTheDocument();
     expect(container.querySelector('svg.tabler-icon-edit')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Archive workflow' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'History of Nightly Build' })).toBeInTheDocument();
     expect(container.querySelector('svg.tabler-icon-copy')).not.toBeInTheDocument();
   });
 
-  it('posts to the publish endpoint for an unpublished workflow', async () => {
-    const { container } = renderAuthedPage(<WorkflowsPage />, {
-      props: baseProps([workflow({ id: 5, name: 'Nightly Build', publishedAt: null })]),
+  it('starts Aixle Builder to publish the workflow as a template', async () => {
+    renderAuthedPage(<WorkflowsPage />, { props: baseProps([workflow({ id: 5, name: 'Nightly Build' })]) });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publish as template' }));
+
+    expect(router.post).toHaveBeenCalledWith('/company/projects/7/aixle_builder/start', {
+      publish: { kind: 'workflow', id: 5 },
     });
-
-    // Unpublished -> globe-off icon -> clicking publishes.
-    await userEvent.click(iconButton(container, 'tabler-icon-globe-off'));
-
-    expect(router.post).toHaveBeenCalledWith(
-      '/company/projects/7/workflows/5/publish',
-      {},
-      expect.objectContaining({ preserveScroll: true }),
-    );
-  });
-
-  it('posts to the unpublish endpoint for an already-published workflow', async () => {
-    const { container } = renderAuthedPage(<WorkflowsPage />, {
-      props: baseProps([workflow({ id: 5, name: 'Nightly Build', publishedAt: '2026-02-01T00:00:00Z' })]),
-    });
-
-    // Published -> globe icon -> clicking unpublishes.
-    await userEvent.click(iconButton(container, 'tabler-icon-globe'));
-
-    expect(router.post).toHaveBeenCalledWith(
-      '/company/projects/7/workflows/5/unpublish',
-      {},
-      expect.objectContaining({ preserveScroll: true }),
-    );
   });
 
   it('opens the Edit modal seeded with the workflow name when Edit is clicked', async () => {

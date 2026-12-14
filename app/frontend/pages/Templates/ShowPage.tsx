@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
   Alert,
   Anchor,
@@ -12,13 +12,16 @@ import {
   Tabs,
   Text,
   Title,
+  Tooltip,
   Typography,
 } from '@mantine/core';
+import { modals } from '@mantine/modals';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { formatDateMedium } from 'shared/lib/formatDate';
 import { MarkdownLink } from 'shared/ui/MarkdownLink';
 import { PageHeader } from 'shared/ui/PageHeader';
 
@@ -27,11 +30,60 @@ import { PublisherLabel } from './components/PublisherLabel';
 import { TemplatesShell } from './components/TemplatesShell';
 import type { TemplateDetail } from './types';
 
+/** What a company member can do with one of the company's own templates. */
+interface CompanyActions {
+  templateId: number;
+  catalogPath: string;
+  withdrawPath: string | null;
+  newVersionPath: string | null;
+  newVersionBlocked: string | null;
+}
+
 interface Props {
   [key: string]: unknown;
   template: TemplateDetail;
   installPath: string | null;
   signedIn: boolean;
+  companyActions?: CompanyActions | null;
+}
+
+function CompanyTemplateActions({ actions, name }: { actions: CompanyActions; name: string }) {
+  const withdraw = () =>
+    modals.openConfirmModal({
+      title: `Withdraw ${name}?`,
+      children: (
+        <Text size="sm">
+          It leaves the company&apos;s templates and can no longer be installed. Projects that installed it keep what
+          they got.
+        </Text>
+      ),
+      labels: { confirm: 'Withdraw', cancel: 'Cancel' },
+      confirmProps: { color: 'red' },
+      onConfirm: () => actions.withdrawPath && router.delete(actions.withdrawPath),
+    });
+  const newVersion = actions.newVersionPath && !actions.newVersionBlocked;
+
+  return (
+    <Stack gap="xs">
+      <Tooltip label={actions.newVersionBlocked} disabled={!actions.newVersionBlocked}>
+        <Button
+          variant="default"
+          fullWidth
+          disabled={!newVersion}
+          onClick={() =>
+            newVersion && router.post(actions.newVersionPath as string, { new_version_of: actions.templateId })
+          }
+        >
+          Publish new version
+        </Button>
+      </Tooltip>
+      {actions.withdrawPath && (
+        <Button variant="subtle" color="red" fullWidth onClick={withdraw}>
+          Withdraw
+        </Button>
+      )}
+    </Stack>
+  );
 }
 
 function Section({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
@@ -155,13 +207,19 @@ function Requirements({ template }: { template: TemplateDetail }) {
 }
 
 const ShowPage = () => {
-  const { template, installPath, signedIn } = usePage<Props>().props;
+  const { template, installPath, signedIn, companyActions } = usePage<Props>().props;
+  const fromCompany = template.source === 'company';
 
   return (
     <TemplatesShell>
-      <Head title={`${template.name} — Templates`} />
-      <Anchor component={Link} href="/templates" size="sm" c="var(--app-text-tertiary)">
-        Templates
+      <Head title={`${template.name} — ${fromCompany ? 'Company templates' : 'Community templates'}`} />
+      <Anchor
+        component={Link}
+        href={companyActions?.catalogPath ?? '/templates'}
+        size="sm"
+        c="var(--app-text-tertiary)"
+      >
+        {fromCompany ? 'Company templates' : 'Community templates'}
       </Anchor>
       <Grid mt="xs" gap="xl">
         <Grid.Col span={{ base: 12, md: 8 }}>
@@ -174,8 +232,13 @@ const ShowPage = () => {
             subtitle={template.summary ?? undefined}
             meta={
               <Text size="xs" ff="var(--app-font-mono)" c="var(--app-text-tertiary)">
-                {template.identifier} · v{template.version} · {template.commitSha.slice(0, 7)} · {template.installCount}{' '}
-                installs here
+                {fromCompany
+                  ? `v${template.version}${template.publishedBy ? ` · published by ${template.publishedBy}` : ''}${
+                      template.publishedAt ? ` · ${formatDateMedium(template.publishedAt)}` : ''
+                    }`
+                  : `${template.identifier} · v${template.version} · ${template.commitSha.slice(0, 7)} · ${
+                      template.installCount
+                    } installs here`}
               </Text>
             }
           />
@@ -235,7 +298,9 @@ const ShowPage = () => {
                 {template.kind === 'project'
                   ? 'Installs as a new project, owned by you.'
                   : 'Installs into a project you choose, or a new one.'}
+                {fromCompany && ' Only into projects of this company.'}
               </Text>
+              {companyActions && <CompanyTemplateActions actions={companyActions} name={template.name} />}
             </Stack>
           </Card>
         </Grid.Col>

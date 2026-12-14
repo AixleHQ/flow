@@ -38,9 +38,10 @@ module Tools
                      "runtime, tools, skills and MCP servers, dependencies, sub-steps, unattended runs. " \
                      "Load it before creating a step or rewriting one's instructions or wiring." },
       { name: "publish-template", guide: :publish_template,
-        description: "Turn a working Aixle project, workflow, agent or skill into a template for the " \
-                     "public catalog: export it, make it portable with inputs, and open the pull " \
-                     "request. Load it when the user wants to publish or share a setup as a template." }
+        description: "Turn a working Aixle project, or some of its resources, into a template for the " \
+                     "company's, an agency's or the public catalog: choose the catalog with the user, " \
+                     "preview and confirm, or make it portable and open the pull request. Load it when " \
+                     "the user wants to publish or share a setup as a template." }
     ].freeze
 
     INSTRUCTIONS = <<~TEXT
@@ -109,8 +110,8 @@ module Tools
       - `skill://build-workflow/SKILL.md` — before creating or changing a
         workflow: the order to call the workflow tools, triggers, drafts.
       - `skill://author-step/SKILL.md` — before writing or rewriting a step.
-      - `skill://publish-template/SKILL.md` — turning a working project into
-        a template for the public catalog.
+      - `skill://publish-template/SKILL.md` — turning a working project, or
+        some of its resources, into a template for a catalog.
       - `#{REFERENCE_URI}` — the full platform reference: entities, scoping,
         and the container a step runs in.
     TEXT
@@ -131,8 +132,8 @@ module Tools
         blurb: "Columns and tasks. A new project has no board at all until `setup_board` " \
                "creates one, and moving a card is what fires a column trigger." },
       { tag: :templates, title: "Templates",
-        blurb: "Ready-made connectors, boards, workflows and projects from the reviewed public catalog, " \
-               "and turning a working setup into a catalog pull request." },
+        blurb: "Ready-made connectors, boards, workflows and projects from the reviewed public catalog and " \
+               "your companies' own, and turning a working setup into a template for one of them." },
       { tag: :runners, title: "Runners",
         blurb: "The machine pools and Coder environments a step's session runs on: what exists, its health, " \
                "and creating, changing and retiring one, with the company's and the project's rules. " \
@@ -208,41 +209,68 @@ module Tools
 
       def publish_template
         <<~GUIDE
-          # Publishing a working setup to the Aixle Flow template catalog
+          # Publishing a working setup as a template
 
-          The catalog is the public repository #{Templates::RepositoryClient::REPOSITORY}
-          (branch `#{Templates::RepositoryClient::BRANCH}`). A template is published by a pull
-          request that the Flow maintainers review; every Flow installation mirrors the
-          repository within the hour after merge. Flow itself never writes to the
-          repository — you open the pull request with the user's own GitHub access.
+          `publish_template` makes a template from resources of one project, for one of
+          three catalogs:
 
-          ## 1. Choose what to publish
+          - **community** — the public catalog, the repository
+            #{Templates::RepositoryClient::REPOSITORY} (branch `#{Templates::RepositoryClient::BRANCH}`).
+            It is published by a pull request the Flow maintainers review; every Flow
+            installation mirrors the repository within the hour after merge. Flow never
+            writes to the repository: the tool returns the package and you open the pull
+            request with the user's own GitHub access.
+          - **company** — everyone in the project's company sees it and can install it into
+            the company's projects. Flow stores it; nobody reviews it.
+          - **agency** — the staff of an agency the user administers, who install it in the
+            agency's clients. Flow stores it.
 
-          Ask the user which project, and whether it is the whole project (board +
-          workflows), only some workflows, or a single agent or skill. A whole-project
-          template always installs as a new project; anything else can be added to an
-          existing project. For an agent or skill, export with `workflow_ids: []`,
-          `include_board: false` and `agent_ids` / `skill_ids`.
-          Agree on a slug (lowercase words joined by dashes), a name and a one-line summary.
+          ## 1. Choose the catalog and what goes in
 
-          Every template lives under a publisher **namespace**, and its catalog id is
-          `namespace/slug`. Check `namespaces.yaml` in the repository: if the user
+          Call `publish_template` with only `project_id`: it lists the catalogs this project
+          can publish to. **Ask the user which one. Never choose for them** — a company
+          template is seen by the whole company, a community one by everyone.
+
+          Then agree what goes in: the whole project (`whole_project: true`, installs as a
+          new project), some workflows (`workflow_ids`, with `include_board` for the board),
+          or single resources (`agent_ids`, `skill_ids`, `tool_ids`, `mcp_server_ids`,
+          `asset_ids`, `config_item_ids`). Everything a chosen resource uses comes along;
+          ids come from the list tools of this project. Agree on a name and a one-line
+          summary.
+
+          If the tool refuses, show the user each reason and fix it in the project first —
+          typically a literal MCP header value that must become a config item
+          (`config_item:NAME`), or a tool image that must be pinned by digest
+          (`image@sha256:…`). Never edit the package to smuggle a literal secret back in.
+
+          ## 2. A company or agency template
+
+          1. Call with `target` (and `agency_id` for an agency), `name`, `summary` and the
+             resources, without `confirm`. Nothing is published: you get a preview.
+          2. Show the user the preview: who will see the template (`audience`), its
+             contents — variables with their values, secrets by name, triggers (installed
+             switched off), files with their sizes — and the `notes`.
+          3. Only when the user agrees, call again with the same arguments and
+             `confirm` set to the preview's `digest`. A package that changed since the
+             preview is refused: preview again.
+
+          A new version of a template: pass its identifier as `template` (from
+          `search_template_catalog`, `source: company`). The resources default to the ones
+          it was published from; preview and confirm as above.
+
+          ## 3. A community template
+
+          Every community template lives under a publisher **namespace**, and its catalog
+          id is `namespace/slug`. Check `namespaces.yaml` in the repository: if the user
           already owns a namespace (their GitHub login is in its `owners`), use it.
           Otherwise add an entry for a new one in the same pull request —
           `name` (usually their GitHub login), `display_name`, `owners: [<login>]` —
           and leave `verified` out; only the maintainers set it. A pull request that
           changes a namespace its author does not own fails CI.
 
-          ## 2. Export
-
-          Call `export_template` with the project, slug and name (`workflow_ids`,
-          `include_board`, `include_assets` as agreed). If it refuses, show the user
-          each reason and fix it in the project first — typically a literal MCP header
-          value that must become a config item (`config_item:NAME`), or a tool image
-          that must be pinned by digest (`image@sha256:…`). Never edit the exported
-          package to smuggle a literal secret back in.
-
-          ## 3. Make it portable — walk through this with the user
+          Call `publish_template` with `target: community`, `namespace`, `slug`
+          (lowercase words joined by dashes), `name` and the resources. Then make it
+          portable — walk through this with the user:
 
           - Every exported `variables` entry carries its current value. For each one,
             ask whether it is specific to this project (an org slug, a channel, a
@@ -252,7 +280,7 @@ module Tools
             trigger cron and title templates, and variable values.
           - Read every step's instructions and agent persona for names, URLs or ids
             that only make sense in this project; generalise them or turn them into inputs.
-          - Show the user the export's `notes`: what stayed with the project (attached
+          - Show the user the result's `notes`: what stayed with the project (attached
             pages, runners, cloud roles, integrations, trackers, the team a trigger runs
             as) and how the installer gets it back.
           - Steps that publish pages list `page_create`, `request_review` or
@@ -267,22 +295,23 @@ module Tools
           - Write `README.md` (what it does, who it is for) and `SETUP.md` (what to do
             after installing: which integrations to connect, which secrets to add,
             which repository to attach). `SETUP.md` is required when `requires` is not empty.
-          - Keep the exported `version: 1` for a new template. Updating an existing
-            template means increasing `version` by one.
+          - Keep `version: 1` for a new template. Updating an existing template means
+            increasing `version` by one.
 
-          ## 4. Open the pull request
+          Then open the pull request:
 
           1. Fork #{Templates::RepositoryClient::REPOSITORY} (or branch, if the user has write access).
           2. Write `templates/<namespace>/<slug>/template.yaml` from `template_yaml`, and
-             every entry of `files` next to it (`content` as text, `base64` decoded).
+             every entry of `files` next to it (`content` as text, `base64` decoded), byte
+             for byte: add no trailing newline, or the skill snapshots fail their sha256.
           3. Run the repository's validator (`bin/validate`) and fix what it reports.
           4. Commit, push, and open the pull request against `#{Templates::RepositoryClient::BRANCH}`.
              In the description say what the template does, what it installs, and
              what it needs after install. Mention any third-party container images.
           5. Give the user the pull request URL.
 
-          The maintainers review the pull request; after merge the template appears in
-          the catalog on the next hourly sync.
+          Aixle Builder has no access to the user's GitHub: in the Builder, stop at the
+          package and tell the user to open the pull request from their own agent.
         GUIDE
       end
 

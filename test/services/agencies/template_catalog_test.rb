@@ -16,6 +16,12 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
     create(:asset_version, asset: asset, version: version, file: AssetFileUploader.upload(StringIO.new(text), :store))
   end
 
+  def publish(project, name)
+    publisher = Templates::Publisher.new(owner: @agency, project: project, user: @admin, name: name,
+                                         selection: { whole_project: true })
+    publisher.publish!(confirm: publisher.preview.digest)
+  end
+
   def install
     Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: @template.id,
                                        company_ids: [ @client.id ]).sole
@@ -44,7 +50,7 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
     other = create(:company, :trialing)
     AgencyAttachment.start!(agency: @agency, company: other, source: "operator")
 
-    published = Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Support_desk v2")
+    published = publish(project, "Support_desk v2")
     outcome = Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: published.id,
                                                  company_ids: [ other.id ]).sole
 
@@ -64,7 +70,7 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
     other = create(:company, :trialing)
     AgencyAttachment.start!(agency: @agency, company: other, source: "operator")
 
-    first = Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Quotes")
+    first = publish(project, "Quotes")
     installed = Project.find(Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: first.id,
                                                                 company_ids: [ other.id ]).sole.project_id)
     copy = installed.assets.find_by!(name: "pricing.md")
@@ -72,7 +78,7 @@ class Agencies::TemplateCatalogTest < ActiveSupport::TestCase
 
     Versions.save!(agent, actor: Versions::Actor.ui(@admin)) { agent.update!(persona: "Quotes in dollars.") }
     upload(asset, "v2 prices", 2)
-    second = Agencies::TemplateCatalog.publish!(agency: @agency, project: project, name: "Quotes")
+    second = publish(project, "Quotes")
     assert Agencies::TemplateCatalog.install!(agency: @agency, user: @admin, template_id: second.id,
                                               company_ids: [ other.id ]).sole.ok
 

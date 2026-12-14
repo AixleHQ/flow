@@ -80,9 +80,11 @@ touches customers.
 
 ## Reusing a workflow
 
-- **Publish to the catalog** — offer it to the whole company. It then appears
-  in the [Workflow Catalog](/docs/company-workspace) with a **Duplicate to
-  project** action, so another project can take a copy and adjust the details.
+- **Publish as template** — on the workflow's card, opens Aixle Builder to
+  publish it as a template: for the whole company in
+  [Company templates](/docs/company-workspace#company-templates), or for the
+  public [Community templates](/docs/templates). Another project installs a copy
+  and adjusts the details.
 - **Run it by hand** — **Run workflow** starts a run without a card moving.
 
 ## Starting it automatically

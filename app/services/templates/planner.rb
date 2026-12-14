@@ -118,15 +118,24 @@ module Templates
         if package.kind == "project" && !@replace
           raise NotAllowed, "A whole-project template always installs as a new project"
         end
+        check_owning_company!(project.company)
         raise NotAllowed, "You cannot add resources to this project" unless policy(project: project).install_into_project?
 
         [ project, project.company, "existing_project" ]
       else
         company = @target[:company] or raise Error, "Choose a company or a project to install into"
+        check_owning_company!(company)
         raise NotAllowed, "You cannot create projects in this company" unless policy(company: company).create?
 
         [ nil, company, "new_project" ]
       end
+    end
+
+    # A company's template stays in that company (docs/design/company-templates.md §4).
+    def check_owning_company!(company)
+      return if @catalog_template.company_id.nil? || @catalog_template.company_id == company.id
+
+      raise NotAllowed, "This template belongs to another company: install it into one of that company's projects"
     end
 
     def policy(project: nil, company: nil)

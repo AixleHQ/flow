@@ -24,7 +24,7 @@ const FEATURE_AREAS: [RegExp, string][] = [
   [/^Projects\/(Workflows\/|WorkflowRuns|Triggers)/, 'workflows'],
   [/^Projects\/AixleBuilder\//, 'builder'],
   [/^(Projects|Company)\/Sessions\//, 'sessions'],
-  [/^(Templates\/|Company\/WorkflowCatalog|Projects\/TemplateInstalls)/, 'templates'],
+  [/^(Templates\/|Projects\/TemplateInstalls)/, 'templates'],
   [/^(Projects\/(Agents|Skills|Tools|McpServers|Repositories|Config|Assets)|Company\/Assets)/, 'resources'],
   [/^(Integrations\/|Projects\/(Integrations|Trackers))/, 'integrations'],
   [/^(Projects|Company)\/Analytics/, 'analytics'],

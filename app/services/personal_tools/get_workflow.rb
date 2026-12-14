@@ -25,7 +25,7 @@ module PersonalTools
       steps = workflow.steps.not_deleted.includes(:agent, :resource_links, :sub_steps).order(:position)
                       .map { |step| step_view(step) }
       success(id: workflow.id, name: workflow.name, description: workflow.description,
-              published_at: workflow.published_at, current_version_number: workflow.current_version_number,
+              current_version_number: workflow.current_version_number,
               draft_workflow_id: workflow.open_draft&.id, draft_of_workflow_id: workflow.draft_of_id,
               base_tool_ids: workflow.base_tool_ids, base_skill_ids: workflow.base_skill_ids,
               base_mcp_server_ids: workflow.base_mcp_server_ids,

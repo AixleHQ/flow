@@ -233,6 +233,8 @@ module ContextBuilders
           building a workflow and writing a step.
         - `#{REFERENCE_DIR}/bmad-guide.md` — BMAD skills, personas and how they map
           onto workflow stages.
+        - `#{REFERENCE_DIR}/publish-template.md` — publishing resources of this project
+          as a template: read it before calling `publish_template`.
       MD
     end
   end
