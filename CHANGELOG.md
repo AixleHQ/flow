@@ -27,7 +27,8 @@ governance, community health — carry none.
   a company's own LiteLLM proxy with its address and key.
   Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
   records each model call's tokens and cost as OpenCode reports them, while the session runs. A
-  suspended OpenCode session continues its conversation when restored. Operators can override
+  suspended OpenCode session continues its conversation when restored. Sessions run OpenCode's
+  minimal interface, so the session log keeps the whole conversation. Operators can override
   the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
 ### Changed

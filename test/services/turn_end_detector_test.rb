@@ -97,8 +97,8 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     refute TurnEndDetector.idle?(copilot_pane("turn_ended_80x24"), agent_type: "kiro_cli")
   end
 
-  # `tmux capture-pane` of OpenCode 2.5.1 (TUI, `--prompt`) after a turn and after a turn
-  # that ended on a provider error, at 80x24 and 40x24, plus mid-turn and with a draft.
+  # `tmux capture-pane` of OpenCode 2.5.1 `opencode mini` at 80x24 and 40x24: before a turn,
+  # mid-turn, after a turn, after a turn that ended on a provider error and with a draft.
   def opencode_pane(name) = file_fixture("terminal_panes/opencode/#{name}.txt").read
 
   %w[turn_ended_80x24 turn_ended_40x24 error_turn_ended_80x24 error_turn_ended_40x24].each do |capture|
@@ -107,18 +107,12 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     end
   end
 
-  test "a working OpenCode is not at a turn end" do
-    refute TurnEndDetector.idle?(opencode_pane("working_80x24"), agent_type: "opencode")
-  end
-
-  test "a draft in OpenCode's input box is not a turn end" do
-    refute TurnEndDetector.idle?(opencode_pane("drafted_80x24"), agent_type: "opencode")
-  end
-
-  test "OpenCode's screen before its first turn is not a turn end" do
-    started = opencode_pane("turn_ended_80x24").gsub(/^\s*Build · .+ · \d.*$/, "")
-
-    refute TurnEndDetector.idle?(started, agent_type: "opencode")
+  %w[80x24 40x24].each do |size|
+    test "OpenCode at #{size} is not at a turn end mid-turn, with a draft or before its first turn" do
+      refute TurnEndDetector.idle?(opencode_pane("working_#{size}"), agent_type: "opencode")
+      refute TurnEndDetector.idle?(opencode_pane("drafted_#{size}"), agent_type: "opencode")
+      refute TurnEndDetector.idle?(opencode_pane("fresh_#{size}"), agent_type: "opencode")
+    end
   end
 
   # Antigravity CLI 1.5.13 TUI, captured on staging (task #324): 120x40 unless named.

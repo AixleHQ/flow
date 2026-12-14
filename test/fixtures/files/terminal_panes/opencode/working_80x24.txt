@@ -1,24 +1,24 @@
- ⠋ New session                   +
+root@a2a53f81f2db:/workspace# OPENCODE_CONFIG_CONTENT='{"model":"litellm/qwen-sm
+all"}' /opt/aixle/opencode-session mini --standalone
 
-  ┃
-  ┃  Reply with one short sentence about the sea.
-  ┃
+▪ oc mini v2.5.1 · /workspace
 
+› Reply with exactly: ok
 
+┃
 
-
-
-
-
+🯦 esc interrupt · Build · qwen-small · LiteLLM · ctrl+p menu
 
 
 
 
 
-  ┃
-  ┃
-  ┃
-  ┃  Build auto · qwen-small LiteLLM
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-   ⬝⬝⬝⬝⬝⬝⬝⬝ esc interrupt                    shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
 
