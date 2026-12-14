@@ -57,6 +57,7 @@ class AgentCredentialDashboard < Administrate::BaseDashboard
     grok: ->(resources) { resources.for_agent("grok") },
     kiro_cli: ->(resources) { resources.for_agent("kiro_cli") },
     copilot_cli: ->(resources) { resources.for_agent("copilot_cli") },
+    opencode: ->(resources) { resources.for_agent("opencode") },
     active: ->(resources) { resources.where(status: :active) },
     error: ->(resources) { resources.where(status: :error) },
     expired: ->(resources) { resources.where("expires_at < ?", Time.current) }

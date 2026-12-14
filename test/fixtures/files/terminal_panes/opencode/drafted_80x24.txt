@@ -1,0 +1,24 @@
+   Ocean                         +
+
+  ┃
+  ┃  Reply with one short sentence about the sea.
+  ┃
+
+     The sea is vast and deep, covering much of the Earth's surface and
+     influencing global climate patterns.
+
+     Build · qwen-small · 1m 10s · 0.4 tok/s
+
+
+
+
+
+
+
+  ┃
+  ┃  a draft nobody sent
+  ┃
+  ┃  Build auto · qwen-small LiteLLM
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /workspace:master                                 2.1K (1%)  ctrl+p commands
+

@@ -18,7 +18,8 @@ class BmadMethodInjector
     # scanning of `.claude/skills` is what Flow verified and relies on.
     "grok" => { tool: "claude-code", skills_dir: ".claude/skills" },
     "kiro_cli" => { tool: "kiro-cli", skills_dir: ".kiro/skills" },
-    "copilot_cli" => { tool: "github-copilot", skills_dir: ".agents/skills" }
+    "copilot_cli" => { tool: "github-copilot", skills_dir: ".agents/skills" },
+    "opencode" => { tool: "opencode", skills_dir: ".agents/skills" }
   }.freeze
 
   BMAD_HIDDEN_PATHS = %w[

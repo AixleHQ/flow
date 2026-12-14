@@ -21,7 +21,7 @@ class ContainerWorkflowIntegrationTest < ActiveSupport::TestCase
   # Agent strategy combinations (40 tests)
   # ===========================================================================
 
-  AGENT_TYPES = %w[claude_code cursor_cli codex gemini_cli grok kiro_cli copilot_cli].freeze
+  AGENT_TYPES = %w[claude_code cursor_cli codex gemini_cli grok kiro_cli copilot_cli opencode].freeze
   CONTAINER_RUNTIMES = %w[docker kubernetes].freeze
   STRATEGIES = %w[auth_setup agent_session].freeze
   MODES = %w[interactive non_interactive].freeze
@@ -254,6 +254,9 @@ class ContainerWorkflowIntegrationTest < ActiveSupport::TestCase
       # Only the token and its account are kept out of config.json, never the CLI's state.
       assert_equal %w[host kind login source token], data.keys.sort
       assert_equal "octocat", data["login"]
+    when "opencode"
+      assert_equal "anthropic", data["integrationID"]
+      assert_equal "key", data.dig("value", "type")
     end
   end
 

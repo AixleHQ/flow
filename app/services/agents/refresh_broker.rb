@@ -33,7 +33,7 @@ module Agents
 
     # @return [Result] serve? false: let the request through to the vendor
     def call(url:, body:, content_type:)
-      return passthrough(:not_brokered) unless adapter.refresh_broker_endpoint?(url)
+      return passthrough(:not_brokered) unless adapter.refresh_broker_endpoint?(url, credential.config_data)
 
       token = adapter.presented_refresh_token(body, content_type)
       return passthrough(:not_a_refresh) if token.nil?
@@ -69,7 +69,7 @@ module Agents
 
     def serve_current(block, outcome:)
       stored = credential.config_data[block]
-      return nil unless stored.is_a?(Hash) && stored["expiresAt"].to_i > (MIN_SERVED_LIFETIME.from_now.to_f * 1000)
+      return nil unless stored.is_a?(Hash) && adapter.refresh_block_expires_at(stored) > (MIN_SERVED_LIFETIME.from_now.to_f * 1000)
 
       response = adapter.token_response(stored)
       return nil if response.nil?

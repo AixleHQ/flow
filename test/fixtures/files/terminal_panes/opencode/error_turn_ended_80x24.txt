@@ -1,0 +1,24 @@
+   Ocean                         +
+  ┃
+
+     Hello! How can I assist you today?
+
+     Build · qwen-small · 2m 49s · 0.5 tok/s
+
+  ┃
+  ┃  hi again
+  ┃
+
+     Error: Authentication Error, Invalid proxy server token passed. The key
+     does not match the master key, and no database is configured to look up
+     virtual keys. Set DATABASE_URL to use virtual keys.
+
+     Build · qwen-small · 41ms
+
+  ┃
+  ┃
+  ┃
+  ┃  Build auto · qwen-small LiteLLM
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /workspace:master                                 2.1K (1%)  ctrl+p commands
+

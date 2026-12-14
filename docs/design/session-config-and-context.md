@@ -767,6 +767,7 @@ The context file is per runtime:
 | `copilot_cli` | `~/.copilot/copilot-instructions.md` |
 | `grok` | `~/.grok/rules/aixle-session-context.md` |
 | `kiro_cli` | `~/.kiro/steering/aixle-session-context.md` |
+| `opencode` | `~/.config/opencode/aixle-session-context.md` (listed in the config's `instructions`) |
 
 ### 2.4.2 Value Objects
 
