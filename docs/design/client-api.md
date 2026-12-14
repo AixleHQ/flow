@@ -167,7 +167,7 @@ belongs to no company (release announcements). Archived items are not listed.
     "text": "Run #7 of Deploy is paused: the agent can't sign in",
     "details": ["Web"], "quote": null, "highlights": [],
     "action_label": "Open run", "unread": true, "needs_action": true, "resolved": false,
-    "archived": false, "count": 1, "occurred_at": "2026-12-14T09:30:00Z",
+    "archived": false, "count": 1, "occurred_at": "2026-12-14T09:30:00.000Z",
     "company": { "id": 3, "name": "Acme" }, "project": { "id": 41, "name": "Web" },
     "run": { "id": 7, "workflow": "Deploy" },
     "url": "https://flow.aixle.com/company/acme/projects/41/workflow_runs/7"

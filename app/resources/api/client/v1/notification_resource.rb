@@ -40,8 +40,10 @@ module Api
 
         attributes :count
 
+        # To the millisecond: an app that keeps how far it has read compares these, and two items
+        # often come within one second.
         attribute :occurred_at do |notification|
-          notification.last_occurred_at.iso8601
+          notification.last_occurred_at.iso8601(3)
         end
 
         attribute :company do |notification|
