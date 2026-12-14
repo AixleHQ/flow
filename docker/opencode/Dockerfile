@@ -65,7 +65,8 @@ RUN chmod 0755 /opt/aixle/opencode-sync /opt/aixle/opencode-login /opt/aixle/ope
 # prints, and require the usage columns it reads, so a release that changes either table
 # fails the BUILD rather than every session's write-back or usage. Then import a fake
 # conversation as /opt/aixle/opencode-conversation does on restore: it must keep its id, its
-# export must carry the totals the usage baseline reads, and session_v2 must hold them.
+# export must carry the totals the usage baseline reads, session_v2 must hold them, and the
+# sync script's usage query (which also reads `session_message`) must return them.
 # Runs offline: import and export touch only the local database.
 RUN set -eux; \
     su opencode -c 'set -eux; \
@@ -81,6 +82,7 @@ RUN set -eux; \
         test "$(opencode session list --standalone --format json -n 1 </dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[0][\"id\"])")" = ses_probe; \
         opencode session export --standalone ses_probe </dev/null | python3 -c "import json,sys; i = json.load(sys.stdin)[\"info\"]; assert (i[\"tokens\"][\"input\"], i[\"tokens\"][\"cache\"][\"read\"], i[\"cost\"]) == (7, 2, 0.5), i"; \
         python3 -c "import sqlite3; rows = list(sqlite3.connect(\"/home/opencode/.local/share/opencode/opencode.db\").execute(\"select id, tokens_input, tokens_cache_read, cost from session_v2\")); assert rows == [(\"ses_probe\", 7, 2, 0.5)], rows"; \
+        python3 -c "import runpy; s = runpy.run_path(\"/opt/aixle/opencode-sync\"); rows = [(e[\"id\"], e[\"model\"][\"id\"], e[\"tokens\"][\"input\"]) for e in s[\"usage\"](s[\"DEFAULT_DB\"])[1]]; assert rows == [(\"ses_probe\", \"m\", 7)], rows"; \
         cd / && rm -rf /tmp/probe /home/opencode/.local/share/opencode /home/opencode/.local/state/opencode /home/opencode/.cache/opencode /home/opencode/.config/opencode'
 
 # =============================================================================

@@ -19,7 +19,8 @@ governance, community health — carry none.
   OpenCode names its models by provider (`opencode-go/minimax-m4`), which Flow refused as an
   invalid model ID.
 - **Sessions & Runs**: hosted OpenCode sessions record the usage OpenCode totals itself when they
-  end, so model calls whose telemetry never left the container are counted too.
+  end, so model calls whose telemetry never left the container are counted too, under the model
+  that made them.
 
 ## [2.0.0] - 2026-12-14
 
