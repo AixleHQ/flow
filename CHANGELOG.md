@@ -41,6 +41,7 @@ governance, community health — carry none.
 - Runners: the platform now recommends `aixle-runner` 0.7.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.1) by their SHA-256. In host mode, the directories the runner creates under an agent's home belong to the file's owner, not root, so Cursor no longer fails with `EACCES` on `~/.cursor` and claude_code can write its transcript ([#1094](https://github.com/AixleHQ/flow/pull/1094)). It also updates Go dependencies ([#1108](https://github.com/AixleHQ/flow/pull/1108)).
 
 ### Fixed
+- Runners: a host-mode session always finds `/workspace/repo` and `/workspace/outputs`, owned by the agent user, also on a new workspace and after a reset. The session's results written to `/workspace/outputs` are collected as outputs, as in container mode.
 - **Pages**: a hundred wrong passwords no longer close a page to everyone for 15 minutes. Past that count the page refuses the addresses that got the password wrong, and a visitor who has not can still unlock it; past 500 it refuses every address, so guessing from many addresses stays bounded.
 - **Reviews**: visitors with a page's password can leave 100 pieces of feedback on one review, down from 500. Members' feedback is not counted.
 - **Pages**: a small archive that unpacks past the 20 MiB limit of a page version is refused before it is read. Publishing one could exhaust the memory of the process that took it.
