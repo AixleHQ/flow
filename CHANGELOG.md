@@ -13,6 +13,11 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sessions & Runs**: usage of an OpenCode session started on a model picked in Flow is recorded
+  under that model, not as `unknown`.
+
 ## [2.0.1] - 2026-12-14
 
 ### Fixed
