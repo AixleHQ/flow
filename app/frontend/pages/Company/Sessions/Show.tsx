@@ -8,15 +8,15 @@ import type { AdmissionWait } from 'shared/lib/launchStatus';
 import { companySessionArtifactsPath, companySessionsPath } from 'shared/routes';
 import type { AddWorkers } from 'shared/ui/AddWorkersPrompt';
 
-interface Props {
+type Props = {
   session: TerminalSession;
   cableStream: string;
   admissionWait?: AdmissionWait | null;
   addWorkers?: AddWorkers | null;
-}
+};
 
 const SessionShowPage = () => {
-  const { session, cableStream, admissionWait, addWorkers } = usePage<{ props: Props }>().props as unknown as Props;
+  const { session, cableStream, admissionWait, addWorkers } = usePage<Props>().props;
 
   return (
     <AuthLayout noPadding>

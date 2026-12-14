@@ -65,7 +65,7 @@ interface AgentModelsEntry {
   models: AgentModel[];
 }
 
-interface Props {
+type Props = {
   project: ProjectOrNull;
   workflow: Workflow;
   steps: Step[];
@@ -105,7 +105,7 @@ interface Props {
   draftOf?: DraftOf | null;
   /** Enabled triggers and bound board columns that start this workflow. */
   activeTriggerCount?: number;
-}
+};
 
 interface AggregateResponse {
   workflow: Workflow;
@@ -150,7 +150,7 @@ const BuilderPage = () => {
     draft: openDraft = null,
     draftOf = null,
     activeTriggerCount = 0,
-  } = usePage<{ props: Props }>().props as unknown as Props;
+  } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
 
   const agents = rawAgents ?? [];
