@@ -7,15 +7,15 @@ import { companyProjectToolsPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   tools: Tool[];
   archivedTools: Tool[];
   configItemNames: string[];
-}
+};
 
 const ToolsPage = () => {
-  const { project, tools, archivedTools, configItemNames } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, tools, archivedTools, configItemNames } = usePage<Props>().props;
 
   return (
     <>
