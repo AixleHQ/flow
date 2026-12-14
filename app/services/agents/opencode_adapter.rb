@@ -48,6 +48,9 @@ module Agents
     # the session container; DigitalOcean's sign-in cannot finish in a container at all.
     SUPPORTED_TYPES = %w[key oauth].freeze
     UNSUPPORTED_INTEGRATIONS = %w[digitalocean].freeze
+    # LiteLLM's SSO sign-in renews its token inside the container, which nothing here has
+    # checked; its API key, which carries the proxy address in `metadata.baseURL`, does not renew.
+    KEY_ONLY_INTEGRATIONS = %w[litellm].freeze
 
     # OpenCode answers every permission itself (`--auto` approves what is not denied); this
     # makes the rule explicit, so a project's own opencode.json cannot ask a question that
@@ -95,7 +98,7 @@ module Agents
 
     # The metadata a container may never change: it names the account, the client and the
     # host a refresh token is sent to.
-    IDENTITY_METADATA_KEYS = %w[accountID account clientID instanceUrl server email].freeze
+    IDENTITY_METADATA_KEYS = %w[accountID account clientID instanceUrl server email baseURL].freeze
 
     def self.default_config_paths
       [ "~/.config/opencode/opencode.json" ]
@@ -248,6 +251,7 @@ module Agents
       {
         "OPENCODE_DISABLE_FREE_MODELS" => "1",
         "OPENCODE_DISABLE_AUTOUPDATE" => "1",
+        "OPENCODE_FLAGS" => "litellm",
         "OTEL_EXPORTER_OTLP_ENDPOINT" => (otel if attributes),
         "OTEL_RESOURCE_ATTRIBUTES" => attributes
       }.compact_blank
@@ -456,6 +460,7 @@ module Agents
 
       entry = normalized(entries.first)
       return nil if entry.nil? || UNSUPPORTED_INTEGRATIONS.include?(entry["integrationID"])
+      return nil if KEY_ONLY_INTEGRATIONS.include?(entry["integrationID"]) && oauth?(entry)
 
       entry
     end

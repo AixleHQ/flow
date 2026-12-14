@@ -47,6 +47,7 @@ module Agents
         "two providers" => [ key, entry("openai", { "type" => "key", "key" => "sk-test" }) ],
         "a cloud profile" => [ entry("amazon-bedrock", { "type" => "external", "source" => "aws-profile" }) ],
         "DigitalOcean" => [ oauth("digitalocean", "browser") ],
+        "LiteLLM's SSO sign-in" => [ oauth("litellm", "browser", metadata: { "baseURL" => "https://llm.example.com" }) ],
         "an empty key" => [ entry("anthropic", { "type" => "key", "key" => "" }) ],
         "nothing" => []
       }
@@ -56,6 +57,14 @@ module Agents
         refute @adapter.auth_complete?(entries.to_json), name
       end
       assert_empty @adapter.extract_credentials("not json")
+    end
+
+    test "a LiteLLM key keeps the proxy address it was entered with" do
+      key = entry("litellm", { "type" => "key", "key" => "sk-litellm", "metadata" => { "baseURL" => "https://llm.example.com" } })
+      elsewhere = entry("litellm", { "type" => "key", "key" => "sk-litellm", "metadata" => { "baseURL" => "https://evil.example" } })
+
+      assert_equal key, @adapter.extract_credentials([ key ].to_json)
+      assert_not_equal @adapter.credential_identity(key), @adapter.credential_identity(elsewhere)
     end
 
     test "a credential's identity is its provider, method and the account and host it renews against" do
@@ -402,6 +411,12 @@ module Agents
       assert_equal UsageStatistics::SessionKey.resource_attributes(@session), env["OTEL_RESOURCE_ATTRIBUTES"]
       assert_equal "http://127.0.0.1:7777/otel", @adapter.default_env_vars(@session, callbacks: { otel: "http://127.0.0.1:7777/otel" })["OTEL_EXPORTER_OTLP_ENDPOINT"]
       assert_nil @adapter.default_env_vars(nil)["OTEL_EXPORTER_OTLP_ENDPOINT"]
+    end
+
+    test "a session has no free models, no self-update and LiteLLM's sign-in switched on" do
+      env = @adapter.default_env_vars(@session)
+
+      assert_equal %w[1 1 litellm], env.values_at("OPENCODE_DISABLE_FREE_MODELS", "OPENCODE_DISABLE_AUTOUPDATE", "OPENCODE_FLAGS")
     end
 
     test "each step span is a call, with the cached tokens counted apart and OpenCode's cost" do

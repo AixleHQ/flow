@@ -14,9 +14,12 @@ RUN useradd -m -d /home/opencode -s /bin/bash -G ${AGENT_BROWSERS_GROUP} opencod
 # The image pins the release in config/agent_runtimes.json, so updates stay off for every
 # process, the login terminal and execs included. With no credential the `opencode` provider
 # runs its free models; a session whose credential broke must fail, not send the project's
-# code to a model the person never chose (docs/design/opencode-runtime/design.md).
+# code to a model the person never chose (docs/design/opencode-runtime/design.md). LiteLLM's
+# sign-in, which keeps a company's own proxy address with the key, is an experimental
+# integration that releases ship switched off.
 ENV OPENCODE_DISABLE_AUTOUPDATE=1 \
-    OPENCODE_DISABLE_FREE_MODELS=1
+    OPENCODE_DISABLE_FREE_MODELS=1 \
+    OPENCODE_FLAGS=litellm
 
 # One binary per platform from the GitHub release. The checksums are per release, from the
 # release's SHA256SUMS: raising the pin in config/agent_runtimes.json without adding its pair

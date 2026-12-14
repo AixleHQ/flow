@@ -56,7 +56,9 @@ class AuthErrorDetector
     /Reconnect OpenCode Console to continue/,
     /GitLab API key is missing/,
     /Invalid OAuth access token/,
-    /invalid x-api-key/
+    /invalid x-api-key/,
+    # A LiteLLM proxy refusing a key it does not know (measured on its main-stable image).
+    /Invalid proxy server token passed/
   ].freeze
 
   Result = Struct.new(:auth_error, :message, keyword_init: true) do

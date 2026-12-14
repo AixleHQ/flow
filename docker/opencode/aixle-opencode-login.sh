@@ -40,6 +40,9 @@ if kind == "external":
     print(f"{integration} signs in through a cloud profile on this machine, which Aixle Flow does not support yet. "
           "Use an API key, or another provider.")
     sys.exit(1)
+if kind == "oauth" and integration == "litellm":
+    print("Aixle Flow runs LiteLLM on an API key for now. Choose \"LiteLLM API key\".")
+    sys.exit(1)
 if kind not in ("key", "oauth") or integration == "digitalocean":
     print(f"Aixle Flow cannot run sessions on this {integration} sign-in. Use an API key, or another provider.")
     sys.exit(1)
