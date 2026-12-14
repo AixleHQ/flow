@@ -437,10 +437,12 @@ Every page on the pages domain is behind one credential (decided 2026-12-04,
   password's version. Changing the password bumps the version, which kills
   every link and every remembered browser at once.
 - **Brute force.** Failed unlocks are counted per address and per page
-  (`Pages::UnlockThrottle`). An address past its limit is refused. Past the
-  page's limit only the addresses that have failed are refused, so guessing from
-  many addresses is down to one try each and cannot close the page to visitors
-  who have not failed. The page's admins see the failures.
+  (`Pages::UnlockThrottle`), each try before its password is compared. An address
+  past its limit is refused. Past the page's limit only the addresses that have
+  failed are refused, so guessing from many addresses is down to one try each and
+  cannot close the page to visitors who have not failed. Past a ceiling five times
+  that, every address is refused: it bounds guessing from a pool of addresses, and
+  closing the page takes hundreds of them. The page's admins see the failures.
 - **What it does not do.** It is one password, not a list of people: nobody is
   named in the logs, and the only revocation is a new password. In the chat a
   visitor may type a display name, shown as unverified.
@@ -841,7 +843,7 @@ deployment rather than meter use:
 
 | Guard | Default | Why | Where |
 | --- | --- | --- | --- |
-| Failed unlocks | 10 per address, 100 per page, in 15 minutes; then that address, or every address that failed, is refused | password guessing (T9), without letting a guesser close the page to others | API |
+| Failed unlocks | 10 per address, 100 and 500 per page, in 15 minutes; then that address, every address that failed, or every address, is refused | password guessing (T9), without letting a few addresses close the page to others | API |
 | Message size | 8 KiB | one message cannot fill the agent's context or the database | API |
 | Queue | 50 messages waiting, then 429 | an agent that stopped answering cannot pile up an unbounded backlog | API |
 | Visitors' review feedback | 100 per review, then 429; members' is not counted | each one notifies the owner and can wake the agent | API |

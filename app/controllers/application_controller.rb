@@ -27,11 +27,13 @@ class ApplicationController < ActionController::Base
   end
 
   # `remote_ip` raises when Client-IP and X-Forwarded-For disagree. This runs for
-  # every request, after the action: a header must not turn a served page into a 500.
+  # every request, after the action: a header must not turn a served page into a 500,
+  # nor leave the line without an address. Rack's `ip` ignores Client-IP and reads
+  # X-Forwarded-For the same way.
   def logged_ip
     request.remote_ip
   rescue ActionDispatch::RemoteIp::IpSpoofAttackError
-    nil
+    request.ip
   end
 
   # A bare `?q=foo` (or `q[]=`) is not a ransack query; ignore it rather than dig into it.

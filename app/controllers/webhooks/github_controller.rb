@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
 class Webhooks::GithubController < ActionController::API
+  # Enforced by Middleware::RequestBodyLimit, ahead of Rails. GitHub caps a delivery
+  # at 25 MB and drops a larger one, so this refuses nothing GitHub sends.
+  MAX_PAYLOAD_BYTES = 25.megabytes
+
   before_action :verify_signature
 
   def receive
