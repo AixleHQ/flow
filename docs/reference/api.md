@@ -63,6 +63,20 @@ session authenticate their caller themselves:
 | `/marketplace/aws/*` | A buyer arriving from AWS Marketplace | None: the `POST` exchanges the token AWS sends, and the pages after it read a signed ticket or an emailed link. |
 | `POST /csp-violation-report-endpoint` | Browsers reporting a Content Security Policy violation | None. |
 
+## Request size
+
+A body over its limit is answered `413 Content Too Large` before the app reads it:
+
+| Request | Limit |
+| ------- | ----- |
+| A JSON body, on any endpoint | 8 MiB |
+| A JSON body to `/mcp` or `/action_mcp` | 64 MiB, for a page published inline as `html` |
+| A delivery to `/webhooks/github` | 25 MiB, GitHub's own cap |
+| A delivery to `/webhooks/gitlab` | 2 MiB |
+| A delivery to `/webhooks/stripe`, `/webhooks/azure_devops/…` or `/webhooks/trackers/…` | 512 KiB |
+
+A URL-encoded form body over 4 MiB is refused as it is parsed.
+
 ## REST surface — by resource
 
 ### Workflows

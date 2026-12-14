@@ -34,6 +34,13 @@ governance, community health — carry none.
 - Runners: the platform now recommends `aixle-runner` 0.7.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.1) by their SHA-256. In host mode, the directories the runner creates under an agent's home belong to the file's owner, not root, so Cursor no longer fails with `EACCES` on `~/.cursor` and claude_code can write its transcript ([#1094](https://github.com/AixleHQ/flow/pull/1094)). It also updates Go dependencies ([#1108](https://github.com/AixleHQ/flow/pull/1108)).
 
 ### Fixed
+- **Pages**: a hundred wrong passwords no longer close a page to everyone for 15 minutes. Past that count the page refuses the addresses that got the password wrong, and a visitor who has not can still unlock it; past 500 it refuses every address, so guessing from many addresses stays bounded.
+- **Reviews**: visitors with a page's password can leave 100 pieces of feedback on one review, down from 500. Members' feedback is not counted.
+- **Pages**: a small archive that unpacks past the 20 MiB limit of a page version is refused before it is read. Publishing one could exhaust the memory of the process that took it.
+- **Triggers & gates**: a webhook delivery over its sender's limit is answered 413 before it is parsed: 25 MiB from GitHub, 2 MiB from GitLab, 512 KiB to the tracker, Azure DevOps and Stripe endpoints. GitHub and GitLab deliveries had no limit, and the others were checked only after the parse.
+- Requests: a JSON body over 8 MiB, or over 64 MiB to the MCP server, is answered 413 before it is parsed. A request of any size was parsed before the app knew who sent it.
+- Rate limits: the per-address limits count the client address the load balancer appends to `X-Forwarded-For`. A client could name any address in a `Forwarded` header and start a fresh count with every request. A proxy in front of a self-hosted installation must append to `X-Forwarded-For`.
+- Request logs: `ip` is the client address resolved through the trusted proxies, also when a request carries `Forwarded` or `Client-IP`. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it.
 - **Companies & projects**: session recordings of the hosted product reach PostHog. Since 1.30.0 none was recorded: the browser never read the PostHog project's replay setting, and without it PostHog does not record.
 
 ## [1.30.0] - 2026-12-12

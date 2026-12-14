@@ -172,6 +172,22 @@ class RackAttackTest < ActionDispatch::IntegrationTest
     assert_equal "198.51.100.20", counted.call("198.51.100.20", "203.0.113.9"), "an untrusted peer chooses nothing"
   end
 
+  # Behind the load balancer the peer is the ingress pod, and X-Forwarded-For ends with
+  # the client's address, which the balancer appended, and the balancer's own.
+  test "the sign-in throttle counts the address the load balancer saw, whatever the client writes" do
+    address = Rack::Attack.throttles.fetch("login/ip")
+    counted = lambda do |headers|
+      env = Rack::MockRequest.env_for("/login", { method: "POST", "REMOTE_ADDR" => "10.10.5.9",
+                                                  "HTTP_X_FORWARDED_FOR" => "198.51.100.7, 10.10.101.4" }.merge(headers))
+      address.block.call(Rack::Attack::Request.new(env))
+    end
+
+    assert_equal "198.51.100.7", counted.call({})
+    assert_equal "198.51.100.7", counted.call("HTTP_FORWARDED" => "for=203.0.113.9")
+    assert_equal "198.51.100.7", counted.call("HTTP_X_REAL_IP" => "203.0.113.9")
+    assert_equal "198.51.100.7", counted.call("HTTP_X_FORWARDED_FOR" => "203.0.113.9, 198.51.100.7, 10.10.101.4")
+  end
+
   test "a configured RUNNERS_TRUSTED_PROXIES range is trusted: a peer inside it is counted by its forwarded address, one outside it is not" do
     address = Rack::Attack.throttles.fetch("runner-gateway/ip")
     counted = lambda do |remote_addr, forwarded|

@@ -1,28 +1,53 @@
 # frozen_string_literal: true
 
 module Pages
-  # Failed unlocks, counted per address on a page and per page (§6.3): past either
-  # limit the page refuses every unlock from that address, or from everyone, until
-  # the window ends. The `pages` service sends the visitor's address.
+  # Failed unlocks, counted per address on a page and per page (§6.3). Past its own
+  # limit an address is refused until the window ends. Past the page's limit, every
+  # address that has failed in the window is refused: a visitor who has not failed
+  # still gets in, so nobody can close a page to its readers by guessing at it. Past
+  # the ceiling every address is refused, which bounds guessing from a pool of
+  # addresses that each try once.
+  # The `pages` service sends the visitor's address.
   module UnlockThrottle
     PER_ADDRESS = 10
     PER_PAGE = 100
+    CEILING = 500
     WINDOW = 15.minutes
 
     module_function
 
-    def locked?(page, ip)
-      count(address_key(page, ip)) >= PER_ADDRESS || count(page_key(page)) >= PER_PAGE
-    end
-
-    def failed!(page, ip)
-      [ address_key(page, ip), page_key(page) ].each do |key|
-        Rails.cache.increment(key, 1, expires_in: WINDOW) || Rails.cache.write(key, 1, expires_in: WINDOW)
+    # Yields when the address may try a password, and returns :unlocked when the
+    # block says it matched, :wrong when it did not, or :locked without yielding.
+    # The try is counted before the block runs and taken back unless it is wrong,
+    # so tries sent together cannot all pass a check made before any of them failed.
+    def attempt(page, ip)
+      keys = [ address_key(page, ip), page_key(page) ]
+      address, total = keys.map { |key| change(key, 1) }
+      unless address <= PER_ADDRESS && total <= CEILING && (address <= 1 || total <= PER_PAGE)
+        keys.each { |key| change(key, -1) }
+        return :locked
       end
+
+      matched = nil
+      begin
+        matched = yield ? true : false
+      ensure
+        keys.each { |key| change(key, -1) } unless matched == false
+      end
+      return :unlocked if matched
+
       Rails.logger.info("[Pages::UnlockThrottle] page=#{page.public_id} failed unlock")
+      :wrong
     end
 
-    def count(key) = Rails.cache.read(key).to_i
+    def change(key, amount)
+      if amount.positive?
+        Rails.cache.increment(key, amount, expires_in: WINDOW).to_i
+      else
+        Rails.cache.decrement(key, -amount, expires_in: WINDOW).to_i
+      end
+    end
+
     def address_key(page, ip) = "pages:unlock:#{page.id}:#{Digest::SHA256.hexdigest(ip.to_s)}"
     def page_key(page) = "pages:unlock:#{page.id}"
   end
