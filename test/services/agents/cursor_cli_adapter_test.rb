@@ -635,6 +635,17 @@ module Agents
       assert_nil @adapter.token_expires_at({})
     end
 
+    test "the chat Cursor keeps in SQLite is exported for the session page, and collected under a name that says whose it is" do
+      adapter = CursorCliAdapter.new
+
+      assert_equal "python3 /opt/aixle/cursor-chat --home /home/cursor", adapter.chat_export_command
+      assert_includes adapter.session_log_paths, "/home/cursor/.aixle/cursor-chat/*.jsonl"
+      name = adapter.session_log_name("/home/cursor/.aixle/cursor-chat/0b1c2d3e.jsonl")
+      assert_equal "0b1c2d3e.cursor-chat.jsonl", name
+      assert Sessions::Chat::CursorTranscript.stored?(name)
+      assert_equal "http.log", adapter.session_log_name("/var/log/mitm/http.log")
+    end
+
     private
 
     def collect_usage_of(*events)

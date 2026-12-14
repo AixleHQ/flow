@@ -13,6 +13,26 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- **Workflows**: **Suggest models** in the workflow builder suggests, for each step and each runtime
+  you have connected, the cheapest model that is enough for it, with why, and sets it on the step in
+  the editor. Operators turn it on with `JEV_API_KEY`; step text is then sent to TypeSafe.
+- **Sessions & Runs**: a file a run produced can be deleted from the run's **Assets** tab once the
+  run has ended, by anyone who can edit the project. The file and its stored copy are removed; the
+  session log stays.
+- **Sessions & Runs**: a run that went on past a failed step (**On Failure**: Skip) shows a warning
+  chip beside its **Completed** status in the list, naming the skipped steps on hover.
+- **Profile**: Aixle's own apps, starting with Aixle Work, can sign in with your Aixle account and show your companies, projects and Inbox, updated live. They are listed under **Profile → Security → Signed-in apps**, where you sign each one out; the consent screen asks to **Sign in to Aixle Work** and lists the companies the app will reach.
+- **Inbox**: each time one of Aixle's own apps, such as Aixle Work, signs in to your account, your Inbox says which app and from which browser and address, with a link to sign it out.
+- **Sessions & Runs**: a session opens as a chat — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan) — for every runtime, in sessions started by hand and in workflow runs alike. **Terminal** switches to the console.
+- **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it.
+
+### Changed
+- **Profile**: **Disable all MCP access** no longer signs Aixle's own apps out. It takes the MCP server away from them, and they stay signed in for your companies, projects and Inbox.
+- **Profile**: when you connect an app, a company that needs another sign-in method, such as its SSO, has a link on the consent screen that signs you in with that method and brings you back, so the app reaches that company too.
+- **Profile**: an app connecting to Aixle may no longer call itself by a name starting with "Aixle", so a consent screen that names Aixle, in bold, is always one of Aixle's own apps.
+
 ### Fixed
 
 - **Sessions & Runs**: usage of an OpenCode session started on a model picked in Flow is recorded

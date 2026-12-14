@@ -234,6 +234,9 @@ namespace :api, defaults: { format: :json } do
         post :restore
         post :reset
         get :terminal_log
+        get :chat
+        post :chat_message
+        post :chat_stop
       end
     end
 
@@ -317,6 +320,7 @@ namespace :api, defaults: { format: :json } do
             resource :aggregate, only: %i[update] do
               post :check
             end
+            resource :model_suggestions, only: %i[create]
             resource :draft, only: %i[create destroy] do
               get :changes
               post :apply
@@ -325,7 +329,7 @@ namespace :api, defaults: { format: :json } do
         end
 
         resources :workflow_runs, only: [] do
-          resources :workflow_run_assets, only: %i[index] do
+          resources :workflow_run_assets, only: %i[index destroy] do
             member do
               post :export
               get :download
@@ -583,6 +587,8 @@ scope module: :web, defaults: { format: :html } do
     end
     # Apps connected to the personal MCP through OAuth (MCPAuthGrant).
     resources :mcp_apps, only: :destroy
+    # Aixle's own apps signed in as the person (docs/design/client-api.md).
+    resources :signed_in_apps, only: :destroy
     resource :notifications, only: %i[show update] do
       post :reset, on: :member
     end
@@ -629,6 +635,7 @@ scope module: :web, defaults: { format: :html } do
   end
   get "mcp-oauth/authorize", to: "mcp_authorizations#new", as: :mcp_oauth_authorize
   post "mcp-oauth/authorize", to: "mcp_authorizations#create"
+  get "mcp-oauth/authorize/step_up", to: "mcp_authorizations#step_up", as: :mcp_oauth_step_up
   resources :sign_in_methods, only: %i[create destroy], path: "profile/sign_in_methods"
   patch "profile/password", to: "passwords#update", as: :profile_password
   # The confirmation link a stranger is emailed: opening it is the proof of

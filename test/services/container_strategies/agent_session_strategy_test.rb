@@ -547,6 +547,7 @@ module ContainerStrategies
       mock_adapter.stubs(:respond_to?).with(:session_log_paths).returns(false)
       mock_adapter.stubs(:respond_to?).with(:collect_usage).returns(false)
       mock_adapter.stubs(:telemetry_flush_process).returns(nil)
+      mock_adapter.stubs(:chat_export_command).returns(nil)
       mock_adapter.stubs(:conversation_ids_command).returns(nil)
 
       mock_service = mock("service")
@@ -703,6 +704,21 @@ module ContainerStrategies
       cleanup_runtime_overrides
     end
 
+    # Cursor keeps its chat in SQLite; the exporter writes the file the collected logs hold.
+    test "before_cleanup has Cursor's chat written out before reading its logs" do
+      runtime = stub_container_runtime(agent_type: "cursor_cli")
+      put_session_in_state!(@session, :finishing, agent_type: "cursor_cli")
+
+      cleanup_strategy(agent_type: "cursor_cli").before_cleanup(container_id: "abc123")
+
+      commands = runtime.execs.map { |cmd| Array(cmd).join(" ") }
+      export = commands.index { |cmd| cmd.include?("python3 /opt/aixle/cursor-chat --home /home/cursor") }
+      assert export, "the chat was not exported: #{commands.inspect}"
+      assert_operator export, :<, commands.index { |cmd| cmd.include?("stat -c %s") }
+    ensure
+      cleanup_runtime_overrides
+    end
+
     test "before_cleanup leaves the CLI of a ready session alone" do
       runtime = stub_container_runtime(agent_type: "copilot_cli")
       put_session_in_state!(@session, :ready, agent_type: "copilot_cli")
@@ -761,6 +777,7 @@ module ContainerStrategies
       mock_adapter.stubs(:respond_to?).with(:collect_usage).returns(true)
       mock_adapter.expects(:collect_usage).with(@session, is_a(Hash))
       mock_adapter.stubs(:telemetry_flush_process).returns(nil)
+      mock_adapter.stubs(:chat_export_command).returns(nil)
       mock_adapter.stubs(:conversation_ids_command).returns(nil)
 
       mock_service = mock("service")

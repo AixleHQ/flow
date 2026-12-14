@@ -11,7 +11,7 @@ class Notification < ApplicationRecord
 
   validates :kind, presence: true, inclusion: { in: ->(_) { Notifications::Registry.keys } }
   validates :last_occurred_at, presence: true
-  validates :company, presence: true, unless: :product_update?
+  validates :company, presence: true, unless: :companyless?
 
   scope :active, -> { where(archived_at: nil) }
   scope :unread, -> { where(read_at: nil) }
@@ -30,7 +30,7 @@ class Notification < ApplicationRecord
     @quote = kind_definition.quote(self)
   end
 
-  def product_update? = Notifications::Registry.by_key[kind]&.category == :product
+  def companyless? = Notifications::Registry.by_key[kind]&.companyless? || false
 
   def unread? = read_at.nil?
   def resolved? = resolved_at.present?

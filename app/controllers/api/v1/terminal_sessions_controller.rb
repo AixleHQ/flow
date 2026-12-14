@@ -5,6 +5,9 @@ module Api
     class TerminalSessionsController < ApplicationController
       skip_before_action :authenticate_user!, only: []
 
+      CHAT_INPUT_STATUSES = { invalid: :unprocessable_entity, busy: :conflict, idle: :conflict, closed: :conflict,
+                              unsupported: :unprocessable_entity, failed: :bad_gateway }.freeze
+
       def show
         session = find_session(params[:id])
         render json: TerminalSessionResource.new(session, params: { viewer: current_user }).to_h
@@ -140,7 +143,31 @@ module Api
         send_data content, type: "text/plain; charset=utf-8", disposition: "inline"
       end
 
+      def chat
+        session = find_readable_session(params[:id])
+        result = Sessions::Chat::Reader.new(session, cursor: params[:cursor]).call
+        return head :not_found if result.status == :unsupported
+
+        render json: result.to_h
+      end
+
+      # @summary Send a message to the agent of one's own live session, as typed at its prompt
+      def chat_message
+        render_chat_input(Sessions::ChatInput.new(find_session(params[:id])).say(params[:text]))
+      end
+
+      # @summary Interrupt the agent's turn in one's own live session
+      def chat_stop
+        render_chat_input(Sessions::ChatInput.new(find_session(params[:id])).stop)
+      end
+
       private
+
+      def render_chat_input(result)
+        return head :no_content if result.ok?
+
+        render json: { error: result.error, reason: result.status }, status: CHAT_INPUT_STATUSES.fetch(result.status)
+      end
 
       # Which company an auth_setup session authenticates a credential for.
       #

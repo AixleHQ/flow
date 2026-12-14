@@ -15,3 +15,4 @@ get "/.well-known/oauth-authorization-server", to: "mcp_auth/metadata#authorizat
 post "/mcp-oauth/token", to: "mcp_auth/tokens#create", as: :mcp_oauth_token
 post "/mcp-oauth/register", to: "mcp_auth/registrations#create", as: :mcp_oauth_register
 post "/mcp-oauth/revoke", to: "mcp_auth/revocations#create", as: :mcp_oauth_revoke
+get "/mcp-oauth/clients/:id", to: "mcp_auth/client_documents#show", as: :mcp_oauth_client_document, format: false

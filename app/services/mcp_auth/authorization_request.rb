@@ -22,7 +22,19 @@ module MCPAuth
     def redirect_uri = params["redirect_uri"]
     def code_challenge = params["code_challenge"]
     def resource = params["resource"]&.delete_suffix("/")
-    def scope = Endpoints::SCOPE
+
+    # The scopes asked for that Aixle knows, in a fixed order; none of them means
+    # `mcp`, which is what every client asked for before there was a second one.
+    # Other values (`openid`, `offline_access`) are left out rather than refused.
+    # Another app that asks for `cli` gets the rest without it rather than an error: an MCP
+    # client may ask for every scope the server lists, and should still connect.
+    def scope
+      requested = params["scope"].to_s.split
+      allowed = client&.first_party? ? Endpoints::SCOPES : [ Endpoints::SCOPE ]
+      allowed.select { |name| requested.include?(name) }.presence&.join(" ") || Endpoints::SCOPE
+    end
+
+    def scopes = scope.split
 
     def success_redirect(code)
       RedirectUri.with_params(redirect_uri, code: code, state: params["state"], iss: Endpoints.issuer)

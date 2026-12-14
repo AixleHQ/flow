@@ -90,6 +90,7 @@ of it.
 | `session.suspended`, `session.restore_expiring` | the session's user | on | `Sessions::Lifecycle`, `Sessions::SuspensionExpiry` |
 | `membership.role_changed` | the member | on | `CompanyMembership` callbacks |
 | `membership.invitation_accepted` | the inviter | on | `CompanyMembership` callbacks |
+| `app.signed_in` | the person, each time one of Aixle's own apps (Aixle Work, the CLI) is allowed to use their account; belongs to no company, and the client API cannot mark it read or archive it (docs/design/client-api.md) | on | `Notifications::AppSignIns`, from `Web::MCPAuthorizationsController#create` |
 | `company_template.not_moved` | the workflow's publisher, or the company's owners and admins once the publisher has left | on | `Templates::MoveWorkflowCatalogJob` (docs/design/company-templates.md) |
 
 `access_revoked` stays an email only: the person no longer sees that workspace's Inbox items.
@@ -308,7 +309,8 @@ Where the build differs from the sections above:
 ## 14. What's new in a release
 
 Added after the Inbox shipped: when the installation someone uses moves to a new release, they
-get one item that lists what changed. The first kind that belongs to no company (D2).
+get one item that lists what changed. The first kind that belongs to no company (D2); the
+second is `app.signed_in` (§3, Personal).
 
 - **When.** `release_announcement_workflow` runs every 10 minutes and calls
   `Notifications::Releases.announce!` with `Settings.app.version` (`APP_VERSION`). It announces a

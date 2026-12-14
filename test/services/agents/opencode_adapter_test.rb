@@ -492,5 +492,10 @@ module Agents
       refute_match pattern, "/opt/aixle/opencode-import"
       assert_includes @adapter.session_log_paths, "/home/opencode/.aixle/opencode-usage.json"
     end
+
+    test "cleanup collects the conversation the sidecar appends, which the session page reads as a chat" do
+      assert_includes @adapter.session_log_paths, "/home/opencode/.aixle/opencode-chat.jsonl"
+      assert Sessions::Chat::OpencodeTranscript.stored?(@adapter.session_log_name("/home/opencode/.aixle/opencode-chat.jsonl"))
+    end
   end
 end

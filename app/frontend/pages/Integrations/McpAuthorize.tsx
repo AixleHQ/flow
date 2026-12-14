@@ -8,20 +8,38 @@ import { BrandLockup, PageShell } from 'shared/ui';
 
 type State = 'ready' | 'no_company' | 'invalid' | 'impersonating';
 
+/** A company the sign-in would leave out, and where to prove the method it requires and come back. */
+interface ExcludedCompany {
+  name: string;
+  stepUpUrl: string;
+}
+
 interface Props {
   state: State;
   message?: string | null;
   // `host` is set only when the app identified itself by a metadata document URL —
   // the one part of its identity that is not self-asserted.
-  client?: { name: string | null; host: string | null; label: string; verified: boolean };
+  client?: { name: string | null; host: string | null; label: string; verified: boolean; firstParty?: boolean };
+  /** `cli`: one of Aixle's own apps signs the person in; `mcp`: the app uses the MCP server. */
+  scopes?: string[];
   destination?: string;
   onThisComputer?: boolean;
   account?: { name: string | null; email: string };
   companies?: string[];
-  excludedCompanies?: string[];
+  excludedCompanies?: ExcludedCompany[];
   authorizeUrl?: string;
   authorizeParams?: Record<string, string>;
 }
+
+const StepUpLinks = ({ companies }: { companies: ExcludedCompany[] }) => (
+  <List size="sm">
+    {companies.map((company) => (
+      <List.Item key={company.name}>
+        <Anchor href={company.stepUpUrl}>Sign in to {company.name} the way it requires</Anchor>
+      </List.Item>
+    ))}
+  </List>
+);
 
 const Message = ({ title, children }: { title: string; children: ReactNode }) => (
   <Stack gap="xs">
@@ -41,6 +59,7 @@ function McpAuthorize({
   destination,
   onThisComputer,
   account,
+  scopes = ['mcp'],
   companies = [],
   excludedCompanies = [],
   authorizeUrl,
@@ -48,10 +67,13 @@ function McpAuthorize({
 }: Props) {
   const decide = (decision: 'allow' | 'deny') =>
     authorizeUrl && postNavigate(authorizeUrl, { ...authorizeParams, decision });
+  const signsIn = scopes.includes('cli');
+  const usesMcp = scopes.includes('mcp');
+  const excludedNames = excludedCompanies.map((company) => company.name);
 
   return (
     <PageShell variant="centered">
-      <Head title="Connect an app to Aixle" />
+      <Head title={signsIn && client ? `Sign in to ${client.label}` : 'Connect an app to Aixle'} />
       <Paper p="xl" radius="md" w="100%" maw={520} withBorder>
         <Center mb={24}>
           <BrandLockup />
@@ -70,20 +92,27 @@ function McpAuthorize({
             </Message>
           )}
           {state === 'no_company' && excludedCompanies.length > 0 && (
-            <Message title="Sign in the way your company requires">
-              {excludedCompanies.join(', ')} {excludedCompanies.length === 1 ? 'requires' : 'require'} a different
-              sign-in method than the one you used. Sign out, sign in with it, then connect the app again.
-            </Message>
+            <>
+              <Message title="Sign in the way your company requires">
+                {excludedNames.join(', ')} {excludedCompanies.length === 1 ? 'requires' : 'require'} a different sign-in
+                method than the one you used. Sign in with it, and you come back here.
+              </Message>
+              <StepUpLinks companies={excludedCompanies} />
+            </>
           )}
           {state === 'ready' && client && (
             <>
               <Title order={3} ta="center">
-                Connect {client.label} to Aixle
+                {signsIn ? `Sign in to ${client.label}` : `Connect ${client.label} to Aixle`}
               </Title>
               <Text size="sm">
-                {client.label} will use Aixle as <strong>{account?.name ?? account?.email}</strong>
-                {account?.name ? ` (${account.email})` : ''}: list your projects, manage board tasks and build
-                workflows, with exactly the access you have.
+                {client.firstParty ? <strong>{client.label}</strong> : client.label} will use Aixle as{' '}
+                <strong>{account?.name ?? account?.email}</strong>
+                {account?.name ? ` (${account.email})` : ''}:{' '}
+                {signsIn && 'see your companies and projects, and read and manage your Inbox'}
+                {signsIn && usesMcp && '; '}
+                {usesMcp && 'list your projects, manage board tasks and build workflows'}, with exactly the access you
+                have.
               </Text>
               {!client.verified && (
                 <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />}>
@@ -100,11 +129,13 @@ function McpAuthorize({
                   ))}
                 </List>
                 {excludedCompanies.length > 0 && (
-                  <Text size="xs" c="dimmed" mt={4}>
-                    Not {excludedCompanies.join(', ')}:{' '}
-                    {excludedCompanies.length === 1 ? 'it requires' : 'they require'} a different sign-in method than
-                    the one you used.
-                  </Text>
+                  <>
+                    <Text size="xs" c="dimmed" mt={4}>
+                      Not {excludedNames.join(', ')}: {excludedCompanies.length === 1 ? 'it requires' : 'they require'}{' '}
+                      a different sign-in method than the one you used.
+                    </Text>
+                    <StepUpLinks companies={excludedCompanies} />
+                  </>
                 )}
               </div>
               <Text size="sm" c="dimmed">
@@ -118,7 +149,9 @@ function McpAuthorize({
                 <Button onClick={() => decide('allow')}>Allow</Button>
               </Group>
               <Text size="xs" c="dimmed" ta="center">
-                You can disconnect it at any time in your profile, under Personal MCP.
+                {signsIn
+                  ? 'You can sign it out at any time in your profile, under Security.'
+                  : 'You can disconnect it at any time in your profile, under Personal MCP.'}
               </Text>
             </>
           )}

@@ -3,6 +3,25 @@
 module Notifications
   module Kinds
     module Personal
+      # Written by Notifications::AppSignIns, not through FanOut: a sign-in belongs to no company.
+      class AppSignedIn < Kind
+        kind "app.signed_in", category: :personal, label: "One of Aixle's own apps signed in to your account",
+                              description: "Aixle Work or the Aixle CLI, with when and from which browser",
+                              tone: :info, icon: :shield
+
+        def companyless? = true
+        # An app posing as Aixle Work would hide its own sign-in.
+        def app_may_change? = false
+
+        def title(notification)
+          text(strong(param(notification, :app)), " signed in to your account")
+        end
+
+        def meta(notification) = [ param(notification, :device), param(notification, :ip) ].compact
+        def action_label(_notification) = "Not you? Sign it out"
+        def target_path(_notification) = security_profile_path
+      end
+
       class TeamMembershipChanged < Kind
         kind "team.membership_changed", category: :personal, label: "You were added to a team or taken out of one",
                                         tone: :neutral, icon: :users

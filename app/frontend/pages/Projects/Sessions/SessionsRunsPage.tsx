@@ -2,6 +2,7 @@ import { Head, InfiniteScroll, Link, router } from '@inertiajs/react';
 import { Button, Center, Loader, Select, TextInput, Tooltip } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import {
+  IconAlertTriangle,
   IconCheckbox,
   IconChevronRight,
   IconExternalLink,
@@ -134,6 +135,25 @@ function listQueryParams({ s, createdFrom, createdUntil }: ListQuery): Record<st
   if (createdUntil) q.created_until = createdUntil;
   if (s && !isDefaultListSort(parseListSort(s))) q.s = s;
   return Object.keys(q).length > 0 ? q : null;
+}
+
+function listNames(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** Steps that failed under `on_failure: skip`: the run still ends Completed, so the row says what it dropped. */
+function FailedStepsChip({ steps }: { steps: string[] }) {
+  const one = steps.length === 1;
+  const label = `${steps.length} ${one ? 'step' : 'steps'} failed`;
+  const detail = `${listNames(steps)} failed and ${one ? 'was' : 'were'} skipped. The run went on without ${one ? 'it' : 'them'}.`;
+  return (
+    <Tooltip label={`${label}. ${detail}`} multiline maw={280} withArrow>
+      <span className={classes.failedChip} aria-label={`${label}: ${detail}`}>
+        <IconAlertTriangle size={11} stroke={2.4} aria-hidden />
+        {steps.length}
+      </span>
+    </Tooltip>
+  );
 }
 
 function entryKey(entry: ListEntry): string {
@@ -510,6 +530,7 @@ function EntryRow({
   const executionStartedAt = isRun ? entry.executionStartedAt : entry.startedAt;
   const teamName = 'teamName' in entry ? entry.teamName : null;
   const task = 'task' in entry ? entry.task : null;
+  const failedSteps = 'failedSkippedSteps' in entry ? entry.failedSkippedSteps : [];
 
   return (
     <>
@@ -543,7 +564,10 @@ function EntryRow({
           <span />
         )}
 
-        <StatusTag state={entry.state}>{stateLabel(entry) || undefined}</StatusTag>
+        <div className={classes.statusCell}>
+          <StatusTag state={entry.state}>{stateLabel(entry) || undefined}</StatusTag>
+          {failedSteps.length > 0 && <FailedStepsChip steps={failedSteps} />}
+        </div>
 
         <div className={classes.name}>
           <div className={classes.nameTitle}>{entry.name}</div>

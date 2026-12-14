@@ -93,6 +93,36 @@ export function mcpOauthRevokePath(options?: object): string {
   return "/" + "mcp-oauth" + "/" + "revoke" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
+/** /mcp-oauth/clients/:id */
+export function mcpOauthClientDocumentPath(id: ScalarType, options?: object): string {
+  return "/" + "mcp-oauth" + "/" + "clients" + "/" + id + $buildOptions(options, ["id"]);
+}
+
+/** /api/client/v1/me(.:format) */
+export function apiClientV1MePath(options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "me" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /api/client/v1/companies/:company_id/projects(.:format) */
+export function apiClientV1CompanyProjectsPath(company_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "companies" + "/" + company_id + "/" + "projects" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["company_id","format"]);
+}
+
+/** /api/client/v1/companies(.:format) */
+export function apiClientV1CompaniesPath(options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "companies" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /api/client/v1/notifications(.:format) */
+export function apiClientV1NotificationsPath(options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "notifications" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /api/client/v1/notifications/:id(.:format) */
+export function apiClientV1NotificationPath(id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "client" + "/" + "v1" + "/" + "notifications" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /cloud/aws/credentials(.:format) */
 export function cloudAwsCredentialsPath(options?: object): string {
   return "/" + "cloud" + "/" + "aws" + "/" + "credentials" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -498,6 +528,21 @@ export function terminalLogApiV1TerminalSessionPath(id: ScalarType, options?: ob
   return "/" + "api" + "/" + "v1" + "/" + "terminal_sessions" + "/" + id + "/" + "terminal_log" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /api/v1/terminal_sessions/:id/chat(.:format) */
+export function chatApiV1TerminalSessionPath(id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "terminal_sessions" + "/" + id + "/" + "chat" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /api/v1/terminal_sessions/:id/chat_message(.:format) */
+export function chatMessageApiV1TerminalSessionPath(id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "terminal_sessions" + "/" + id + "/" + "chat_message" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
+/** /api/v1/terminal_sessions/:id/chat_stop(.:format) */
+export function chatStopApiV1TerminalSessionPath(id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "terminal_sessions" + "/" + id + "/" + "chat_stop" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /api/v1/terminal_sessions(.:format) */
 export function apiV1TerminalSessionsPath(options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "terminal_sessions" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -693,6 +738,11 @@ export function apiV1ProjectWorkflowAggregatePath(project_id: ScalarType, workfl
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "aggregate" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","format"]);
 }
 
+/** /api/v1/projects/:project_id/workflows/:workflow_id/model_suggestions(.:format) */
+export function apiV1ProjectWorkflowModelSuggestionsPath(project_id: ScalarType, workflow_id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "model_suggestions" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","format"]);
+}
+
 /** /api/v1/projects/:project_id/workflows/:workflow_id/draft/changes(.:format) */
 export function changesApiV1ProjectWorkflowDraftPath(project_id: ScalarType, workflow_id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflows" + "/" + workflow_id + "/" + "draft" + "/" + "changes" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_id","format"]);
@@ -736,6 +786,11 @@ export function exportAllApiV1ProjectWorkflowRunWorkflowRunAssetsPath(project_id
 /** /api/v1/projects/:project_id/workflow_runs/:workflow_run_id/workflow_run_assets(.:format) */
 export function apiV1ProjectWorkflowRunWorkflowRunAssetsPath(project_id: ScalarType, workflow_run_id: ScalarType, options?: object): string {
   return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflow_runs" + "/" + workflow_run_id + "/" + "workflow_run_assets" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_run_id","format"]);
+}
+
+/** /api/v1/projects/:project_id/workflow_runs/:workflow_run_id/workflow_run_assets/:id(.:format) */
+export function apiV1ProjectWorkflowRunWorkflowRunAssetPath(project_id: ScalarType, workflow_run_id: ScalarType, id: ScalarType, options?: object): string {
+  return "/" + "api" + "/" + "v1" + "/" + "projects" + "/" + project_id + "/" + "workflow_runs" + "/" + workflow_run_id + "/" + "workflow_run_assets" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["project_id","workflow_run_id","id","format"]);
 }
 
 /** /api/v1/projects/:project_id/board(.:format) */
@@ -1838,6 +1893,11 @@ export function profileMCPAppPath(id: ScalarType, options?: object): string {
   return "/" + "profile" + "/" + "mcp_apps" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
 }
 
+/** /profile/signed_in_apps/:id(.:format) */
+export function profileSignedInAppPath(id: ScalarType, options?: object): string {
+  return "/" + "profile" + "/" + "signed_in_apps" + "/" + id + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["id","format"]);
+}
+
 /** /profile/notifications/reset(.:format) */
 export function resetProfileNotificationsPath(options?: object): string {
   return "/" + "profile" + "/" + "notifications" + "/" + "reset" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
@@ -1996,6 +2056,11 @@ export function notificationPath(id: ScalarType, options?: object): string {
 /** /mcp-oauth/authorize(.:format) */
 export function mcpOauthAuthorizePath(options?: object): string {
   return "/" + "mcp-oauth" + "/" + "authorize" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
+}
+
+/** /mcp-oauth/authorize/step_up(.:format) */
+export function mcpOauthStepUpPath(options?: object): string {
+  return "/" + "mcp-oauth" + "/" + "authorize" + "/" + "step_up" + ($hasPresentOwnProperty(options, "format") ? "." + (options as any).format : "") + $buildOptions(options, ["format"]);
 }
 
 /** /profile/sign_in_methods(.:format) */

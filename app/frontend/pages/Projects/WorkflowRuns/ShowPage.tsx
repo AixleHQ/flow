@@ -6,6 +6,7 @@ import {
   IconEyeOff,
   IconFile,
   IconPlayerStop,
+  IconTrash,
   IconUpload,
   IconWorld,
   IconWorldOff,
@@ -28,6 +29,7 @@ import { restoreDaysLeft, restoreSession } from 'shared/lib/sessionRestore';
 import { RunsOnBadge } from 'shared/resources/runners/runnerChoice';
 import { useRunsOnMeta } from 'shared/resources/runners/useRunsOnMeta';
 import {
+  apiV1ProjectWorkflowRunWorkflowRunAssetPath,
   companyProjectPath,
   companyProjectTaskPath,
   exportAllApiV1ProjectWorkflowRunWorkflowRunAssetsPath,
@@ -196,6 +198,8 @@ const WorkflowRunShowPage = () => {
   const [promoteOpen, setPromoteOpen] = useState<{ assetId: number | null; name: string } | null>(null);
   const [promoteFolder, setPromoteFolder] = useState('');
   const [promoteLoading, setPromoteLoading] = useState(false);
+  const [deleteAsset, setDeleteAsset] = useState<{ id: number; name: string } | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useInertiaCableStream(cableStream, { only: ['run', 'assets'], enabled: !isTerminal });
 
@@ -278,6 +282,22 @@ const WorkflowRunShowPage = () => {
       setPromoteFolder('');
     }
   }, [project.id, run.id, promoteOpen, promoteFolder]);
+
+  const handleDelete = useCallback(async () => {
+    if (!deleteAsset) return;
+    setDeleteLoading(true);
+    try {
+      const deleted = await apiMutate(
+        apiV1ProjectWorkflowRunWorkflowRunAssetPath(project.id, run.id, deleteAsset.id),
+        { method: 'DELETE' },
+        'The file was not deleted',
+      );
+      if (deleted) router.reload({ only: ['assets'] });
+    } finally {
+      setDeleteLoading(false);
+      setDeleteAsset(null);
+    }
+  }, [project.id, run.id, deleteAsset]);
 
   const handleUnshare = useCallback(
     async (assetId: number) => {
@@ -457,6 +477,17 @@ const WorkflowRunShowPage = () => {
               >
                 Promote
               </Button>
+              {canWrite && isTerminal && (
+                <Button
+                  size="xs"
+                  variant="default"
+                  color="red"
+                  leftSection={<IconTrash size={12} />}
+                  onClick={() => setDeleteAsset({ id: asset.id, name: asset.name })}
+                >
+                  Delete
+                </Button>
+              )}
             </div>
           </div>
         ))}
@@ -760,6 +791,27 @@ const WorkflowRunShowPage = () => {
           </Button>
           <Button onClick={handlePromote} loading={promoteLoading}>
             Promote
+          </Button>
+        </Group>
+      </Modal>
+
+      <Modal
+        opened={!!deleteAsset}
+        onClose={() => setDeleteAsset(null)}
+        title={`Delete "${deleteAsset?.name ?? ''}"`}
+        centered
+        size="sm"
+      >
+        <Text size="sm" mb="md">
+          The file is removed from this run for everyone in the project, and it cannot be brought back. Copies promoted
+          to project assets stay, and so does what the agent wrote in its session log.
+        </Text>
+        <Group justify="flex-end">
+          <Button variant="default" onClick={() => setDeleteAsset(null)}>
+            Cancel
+          </Button>
+          <Button color="red" onClick={handleDelete} loading={deleteLoading}>
+            Delete
           </Button>
         </Group>
       </Modal>

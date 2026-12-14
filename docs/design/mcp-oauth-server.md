@@ -12,6 +12,9 @@ Aixle is now an OAuth 2.1 authorization server for that one resource. Both ways 
 stay: the static token for CLIs, scripts and clients that cannot sign in; OAuth
 for everything that can.
 
+The same server signs in Aixle's own apps (Aixle Work, the CLI) with a second
+scope, `cli`, for the client API: [client-api.md](client-api.md).
+
 ## The flow
 
 1. A client sends an MCP request without a token. `MCPController` answers 401 with
@@ -33,6 +36,11 @@ for everything that can.
    - **DCR** (`POST /mcp-oauth/register`, RFC 7591) for clients without a
      document. Every registration is a public client (`token_endpoint_auth_method:
      none`, whatever it asked for), throttled to 30 an hour per address.
+   - Either way, a client may not call itself Aixle: a `client_name` that reads
+     as starting with "Aixle", whatever its case, spacing or lookalike letters
+     (`MCPAuth::FirstPartyClients.name_taken?`), is refused at registration, and
+     a document or an earlier registration that carries one is refused at
+     authorize. Only Aixle's own apps bear the name (docs/design/client-api.md).
 4. `GET /mcp-oauth/authorize` (`Web::MCPAuthorizationsController`). An unknown
    client, or a `redirect_uri` the client did not register, is shown on Aixle's
    page and never redirected. Any other error (no S256 PKCE, a `resource` that is
@@ -62,12 +70,24 @@ consent, and reaches exactly the companies they satisfy — so connecting from a
 SSO session reaches the SSO company even when the static token cannot.
 `Tools::PersonalMCP::Credential` is that rule for both, and
 `PersonalTools::Base#membership_company_ids` reads it. The consent screen lists
-the companies reached and the ones left out; if none is reached, it does not
+the companies reached and the ones left out, each left-out company with a link
+that steps the session up to the method it requires and comes back to the same
+consent (`GET /mcp-oauth/authorize/step_up`); if none is reached, it does not
 offer Allow.
 
 Membership and policy are read on every call, so leaving a company or a policy
 change takes effect at once. The tool selection on the MCP tab applies to the
 token and to every app alike.
+
+## Scopes
+
+`mcp` lets a client call the personal MCP server; `cli` lets one of Aixle's own
+apps call the client API, and is left out of what any other client is granted
+(it still connects, with `mcp`).
+A grant holds the scopes asked for that Aixle knows, `mcp` when none is, and the
+MCP server answers a grant without `mcp` with 403 and
+`WWW-Authenticate: Bearer error="insufficient_scope"`. Details:
+[client-api.md](client-api.md#scopes).
 
 ## Tokens
 
@@ -85,9 +105,11 @@ ends (OAuth 2.1 §4.3.1). A second use of a code ends its grant too.
 
 ## Ending access
 
-- **Disconnect** on Profile → MCP → Connected apps revokes one grant.
+- **Disconnect** on Profile → MCP → Connected apps revokes one grant. Aixle's own
+  apps are signed out on Profile → Security → Signed-in apps instead.
 - **Disable all MCP access** (`User#disable_mcp_token!`) revokes the static token
-  and every grant.
+  and every MCP client's grant, and takes `mcp` out of the grants of Aixle's own
+  apps, which stay signed in (`MCPAuthGrant.end_mcp_access_for!`).
 - **Sign out other sessions**, a password change, suspension and an admin's
   revoke (`UserSession.revoke_all_for!`) end grants with the token.
 - `POST /mcp-oauth/revoke` (RFC 7009) with either token ends its grant: a client
@@ -105,6 +127,8 @@ them, as with the static token.
 | `GET /.well-known/oauth-protected-resource(/mcp, /action_mcp)` | `MCPAuth::MetadataController#protected_resource` |
 | `GET /.well-known/oauth-authorization-server` | `MCPAuth::MetadataController#authorization_server` |
 | `GET, POST /mcp-oauth/authorize` | `Web::MCPAuthorizationsController` |
+| `GET /mcp-oauth/authorize/step_up` | `Web::MCPAuthorizationsController#step_up` |
+| `GET /mcp-oauth/clients/:id` | `MCPAuth::ClientDocumentsController` (Aixle's own apps) |
 | `POST /mcp-oauth/token` | `MCPAuth::TokensController` |
 | `POST /mcp-oauth/register` | `MCPAuth::RegistrationsController` |
 | `POST /mcp-oauth/revoke` | `MCPAuth::RevocationsController` |
@@ -144,6 +168,6 @@ A self-hosted Aixle that Claude's servers cannot reach (Anthropic's egress is
 
 - Enterprise Managed Auth (Claude connecting an organization's members without a
   consent screen) needs token exchange against the company's IdP.
-- Scopes: there is one, `mcp`, and the tool selection is per user, not per app.
+- The tool selection is per user, not per app.
 - Pruning: expired tokens, revoked grants and unused DCR clients stay in their
   tables.

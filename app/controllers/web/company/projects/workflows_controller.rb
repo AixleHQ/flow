@@ -137,6 +137,7 @@ class Web::Company::Projects::WorkflowsController < Web::Company::Projects::Appl
                                        "#{TriggerBinding::WEBHOOK_EVENT_PREFIX}%").exists?,
       trigger_repositories: PullRequests.trigger_repositories(current_project),
       email_triggers_available: EmailTriggers::Config.configured?,
+      model_suggestions_available: ModelSuggestions.enabled?,
       configured_agents: current_project_membership&.configured_agents || [],
       default_agent_runtime: current_project_membership&.default_agent_runtime,
       agents: InertiaRails.defer(group: "resources") {

@@ -64,7 +64,8 @@ COPY base/auth-check/index.js /opt/auth-check/index.js
 COPY base/logger/ /opt/mitm/
 COPY base/host/ /opt/aixle/
 COPY cursor-cli/kit.manifest /opt/aixle/kit.manifest
-RUN chmod +x /opt/aixle/host-support.sh /opt/aixle/kit-build.sh /opt/aixle/host-bin/*
+COPY cursor-cli/aixle-cursor-chat.py /opt/aixle/cursor-chat
+RUN chmod +x /opt/aixle/host-support.sh /opt/aixle/kit-build.sh /opt/aixle/host-bin/* /opt/aixle/cursor-chat
 RUN chmod +x /opt/mitm/*.sh
 
 COPY base/entrypoint.sh /app/

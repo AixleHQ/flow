@@ -117,7 +117,7 @@
 .row,
 .subRow {
   display: grid;
-  grid-template-columns: 34px 118px minmax(200px, 1.3fr) 232px 150px 88px 74px 88px 118px 34px;
+  grid-template-columns: 34px 136px minmax(200px, 1.3fr) 232px 150px 88px 74px 88px 118px 34px;
   align-items: center;
 }
 
@@ -187,6 +187,27 @@
 
 .caretOpen svg {
   transform: rotate(90deg);
+}
+
+.statusCell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.failedChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--app-warning-border);
+  background: var(--app-warning-bg);
+  color: var(--app-warning-fg);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .name {
@@ -375,7 +396,7 @@
   .thead,
   .row,
   .subRow {
-    grid-template-columns: 34px 118px minmax(200px, 1.3fr) 232px 150px 74px 88px 118px 34px;
+    grid-template-columns: 34px 136px minmax(200px, 1.3fr) 232px 150px 74px 88px 118px 34px;
   }
 
   .thead > *:nth-child(6),
@@ -389,7 +410,7 @@
   .thead,
   .row,
   .subRow {
-    grid-template-columns: 34px 118px minmax(180px, 1.3fr) 200px 74px 84px 132px 34px;
+    grid-template-columns: 34px 136px minmax(180px, 1.3fr) 200px 74px 84px 132px 34px;
   }
 
   .thead > *:nth-child(5),

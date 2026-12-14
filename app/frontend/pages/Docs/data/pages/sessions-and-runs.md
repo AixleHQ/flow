@@ -24,6 +24,11 @@ session has nothing to expand. A run that a
 *Planner → Anna*. A run started for a board task names the task — *#12 Fix
 the login redirect* — and links to it, here and in the run's header.
 
+A run that went on past a failed step — one whose **On Failure** is *Skip* —
+still ends **Completed**, and its row carries a warning chip beside the status:
+*⚠ 1*. Hover it to see which steps failed and were skipped. A step someone
+skipped by hand, or one its skip policy left out, is not counted.
+
 Sessions someone kept private show as locked. You can see that they exist and
 what they cost; you cannot read them.
 
@@ -86,8 +91,9 @@ may last, so a step suspended late in a long run has a shorter window.
 Open a run and you get one card per session, in run order, with the run's
 status, id, and totals in the header.
 
-- A **running session shows its terminal live**, embedded in the page. Before
-  the container is ready it reads *Session starting…*, then *Connecting to
+- A **running session shows live**, embedded in the page: as a
+  [chat](#reading-a-session-as-a-chat), or as its terminal under **Terminal**.
+  Before the container is ready it reads *Session starting…*, then *Connecting to
   terminal…*, then you are watching the agent work. When the session ends it
   reads *Session finishing…* until the run moves on. Someone else's session
   reads *Live view is private* when its owner has turned off *Show my active
@@ -102,6 +108,28 @@ status, id, and totals in the header.
 - Expand a session card for its prompt, its steps, and the note it left
   behind. A failed session shows its error there, and the header names
   *where* the run stopped rather than when it started.
+
+## Reading a session as a chat
+
+A session opens as a **Chat**: what was asked, what the agent answered, and the
+steps it took on the way — commands, files read and changed (with the change),
+searches, tool calls, its plan. The chat is read from the agent CLI's own record
+of the conversation, for every runtime, and for sessions you started by hand and
+the sessions of a workflow run alike. **Terminal** switches to the console.
+
+- Once the agent moves on, the steps it took fold under what they came to. The
+  stretch it is working on stays open, so you see it move.
+- A grey note says what nobody wrote in the chat: that the turn was stopped, that
+  the earlier conversation was summarized, an error from the model, or what Aixle
+  itself told the agent (a page visitor's message, a reminder that an automatic
+  session is not finished, a renewed sign-in).
+- **While the session runs, its owner can write to the agent** from the box under
+  the chat, and **Stop** interrupts the agent's turn. A message goes in only
+  while the agent waits at an empty prompt: while it works, or while its terminal
+  waits on a question, a menu or a half-typed message, the chat says so and keeps
+  what you wrote. Everyone else reads the chat without the box.
+- Gemini CLI and Cursor take a stopped turn out of their record, so the message
+  you sent before **Stop** does not stay in the chat.
 
 ## Steering a run
 
@@ -120,6 +148,10 @@ banner and offers to run it again once there is room.
 The **Assets** tab of a run lists the files the agents produced, with download
 and **promote** controls — promoting lifts a file out of the run and into the
 project's [Assets](/docs/assets), where the rest of the team can find it.
+
+Once a run has ended, anyone who can edit the project can **Delete** a file
+there. The file is gone for everyone, and that cannot be undone; a copy already
+promoted to Assets stays, and so does the session log.
 
 A finished session with files waiting for review shows an **Outputs** panel on
 its page, with **Review outputs**: tick what to keep and **Save selected**, or

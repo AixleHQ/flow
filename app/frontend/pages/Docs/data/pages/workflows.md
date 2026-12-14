@@ -287,6 +287,34 @@ live workflow too. Over the personal MCP the same flow is
 `discard_workflow_draft`; `list_workflow_runs` and `get_workflow_run` mark a
 test run of a draft with `draft_test`.
 
+## Model suggestions
+
+**Suggest models**, in the workflow builder's header, rates each step and suggests, for every runtime
+you have connected, the cheapest of its models that is enough for the step. It shows to anyone who can
+edit the workflow, on a deployment with a classifier key (`JEV_API_KEY`).
+
+- **Steps.** Each step gets a difficulty (simple, moderate or hard) and the kinds of work it needs,
+  read from its text: the instructions, the agent's persona, its sub-steps and the names of its tools,
+  skills, connectors and expected outputs. Nothing from its runs, its repositories or its secrets is
+  read. A step is rated again only when its text changes.
+- **The bar.** A simple step needs a model at least as good as Claude Haiku 5.5, a moderate one
+  Claude Sonnet 5.5, a hard one Claude Opus 5.5, measured on one scale from public benchmarks. A model
+  that is weak at specialist work the step needs (code, documents, a browser, data, security…) is
+  ruled out even above the bar.
+- **A tab per runtime.** The suggestion is the cheapest model that fits, priced at the vendor's list
+  price for input and output tokens, with the next ones that fit and the current model's standing.
+  On the step's own runtime only a cheaper model is offered. When no model of a runtime reaches the
+  bar, its strongest is offered, marked *below the bar*. **Why** shows the bar, the model's level on
+  each kind of work the step needs, the benchmark behind it with a link to its leaderboard, and the
+  models that were ruled out.
+- **Use** sets the step's runtime and model in the editor, as the step's pickers do; **Save** keeps
+  it. A pinned step runs only on that runtime and model: when the runtime runs out of quota, the step
+  waits instead of moving to the next runtime in your order.
+
+The suggestions come from a step's text and public benchmarks, not from how your runs went: check a
+changed step's results before you rely on it. How the models are rated, and every benchmark used:
+[model scores](https://github.com/AixleHQ/flow/blob/develop/docs/design/model-scores.md).
+
 ## Aixle Builder
 
 Building a workflow by hand is rare in practice. The **Aixle Builder**
