@@ -436,6 +436,32 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
     assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
   end
 
+  # As Kiro 2.34 renders a repeated wait: finished calls as "✓ run", a step summary, and
+  # a sentence wrapped over two lines.
+  KIRO_RENDERED_REPEAT_PANE = <<~PANE
+    ✓ run    sleep 1
+    ✓ run    sleep 1
+    ▸ 10 steps · ran 10 commands
+    #{"─" * 160}
+     Question
+     I've been using the same tool repeatedly. This might indicate I'm stuck in a
+     loop. What would you like me to do?
+
+     ❯ 1. Cancel
+       2. Keep Iterating
+    #{"─" * 160}
+       esc to cancel · ↑↓ to navigate · ↵ to submit
+  PANE
+
+  test "the Kiro message quotes the whole wrapped sentence and the command of a rendered call" do
+    result = InteractivePromptDetector.detect(KIRO_RENDERED_REPEAT_PANE, agent_type: "kiro_cli")
+
+    assert result.blocked?
+    assert_match(/stuck in a loop\. What would you like me to do\?"/, result.message)
+    assert_match(/Last command: sleep 1\./, result.message)
+    assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
+  end
+
   test "does not fire once Kiro has moved past its Question dialog" do
     moved_on = "#{KIRO_QUESTION_PANE}#{KIRO_WORKING_SCREEN}"
 

@@ -241,17 +241,25 @@ class InteractivePromptDetector
   end
 
   # What Kiro's dialog says and the last command above it, for the failure message.
-  # The tool calls Kiro draws start with "• " (the tool, or the command it ran), with
-  # the call's own output on the "╰" lines below.
+  # Kiro 2.34 draws a finished call as "✓ run    <command>" (or "✗" when it failed);
+  # older renderings and other tools start with "• ". The call's own output follows on
+  # indented lines, and a "▸ N steps · ran N commands" summary line may sit among them.
+  # The sentence is wrapped to the pane's width, so it runs from the "Question" line to
+  # the first option or the "What would you like me to do?" line.
+  KIRO_CALL_LINE = /\A\s*[•✓✗✔✘]\s+(?:run\s+)?(\S.*)\z/
+  KIRO_SENTENCE_END = /\A\s*(?:[❯>]?\s*\d\.\s|What would you like|─{3,})/
+  private_constant :KIRO_CALL_LINE, :KIRO_SENTENCE_END
+
   def self.kiro_question_detail(tail)
     at = tail.rindex { |line| line.match?(/\A\s*Question\z/) }
     return if at.nil?
 
-    sentence = tail[(at + 1)..].find { |line| line.strip.present? }
-    call_at = tail[0...at].rindex { |line| line.match?(/\A\s*• /) }
+    sentence = tail[(at + 1)..].take_while { |line| !line.match?(KIRO_SENTENCE_END) }
+                               .map(&:strip).join(" ").presence
+    command = tail[0...at].reverse_each.filter_map { |line| line[KIRO_CALL_LINE, 1] }.first
     parts = []
-    parts << "Kiro said: \"#{clip(sentence, 160)}\"." if sentence
-    parts << "Last command: #{clip(tail[call_at].strip.delete_prefix('• '), 120)}." if call_at
+    parts << "Kiro said: \"#{clip(sentence, 240)}\"." if sentence
+    parts << "Last command: #{clip(command, 120)}." if command
     parts.join(" ")
   end
   private_class_method :kiro_question_detail
