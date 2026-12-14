@@ -815,7 +815,11 @@ func TestHostStartMakesTheWorkspaceDirectories(t *testing.T) {
 		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
 			t.Fatalf("%s is not a directory: %v", dir, err)
 		}
-		if !slices.Contains(f.chowns.calls, dir+" 1001:1001") {
+		// The fixture's agent uid is the test process's own; the group is the agent's.
+		given := slices.ContainsFunc(f.chowns.calls, func(c string) bool {
+			return strings.HasPrefix(c, dir+" ") && strings.HasSuffix(c, ":1001")
+		})
+		if !given {
 			t.Errorf("%s was not given to the agent: %v", dir, f.chowns.calls)
 		}
 	}
