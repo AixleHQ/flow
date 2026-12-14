@@ -94,9 +94,9 @@ module Agents
     end
 
     test "the model goes in as a config layer, and the prompt as --prompt" do
-      assert_equal "/opt/aixle/opencode-session --standalone --auto", @adapter.session_command(mode: "interactive")
+      assert_equal "/opt/aixle/opencode-session mini --standalone", @adapter.session_command(mode: "interactive")
       assert_equal [ %(OPENCODE_CONFIG_CONTENT={"model":"anthropic/claude-sonnet-5.5"}), "/opt/aixle/opencode-session",
-                     "--standalone", "--auto" ],
+                     "mini", "--standalone" ],
                    Shellwords.split(@adapter.session_command(mode: "non_interactive", model: "anthropic/claude-sonnet-5.5"))
       assert_equal "--prompt \"$(cat /p)\"", @adapter.prompt_argument("\"$(cat /p)\"")
     end
@@ -463,10 +463,10 @@ module Agents
     test "cleanup stops OpenCode and the sidecar, so both report once more, but not tmux or the shell that stops them" do
       pattern = Regexp.new(@adapter.telemetry_flush_process)
 
-      assert_match pattern, "opencode --standalone --auto --prompt Run the tests"
+      assert_match pattern, "opencode mini --standalone --prompt Run the tests"
       assert_match pattern, "/usr/local/bin/opencode serve --stdio --port 0"
       assert_match pattern, "python3 /opt/aixle/opencode-sync"
-      refute_match pattern, "tmux new-session -d -s agent /opt/aixle/opencode-session --standalone --auto"
+      refute_match pattern, "tmux new-session -d -s agent /opt/aixle/opencode-session mini --standalone"
       refute_match pattern, "sh -c pkill -TERM -f '#{@adapter.telemetry_flush_process}'"
       refute_match pattern, "/opt/aixle/opencode-import"
       assert_includes @adapter.session_log_paths, "/home/opencode/.aixle/opencode-usage.json"

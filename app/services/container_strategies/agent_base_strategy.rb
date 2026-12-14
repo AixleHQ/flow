@@ -55,7 +55,7 @@ module ContainerStrategies
       # its token.
       "copilot_cli" => "copilot --allow-all",
       # Overridden by Agents::OpencodeAdapter#session_command, which also sets the model.
-      "opencode" => "/opt/aixle/opencode-session --standalone --auto"
+      "opencode" => "/opt/aixle/opencode-session mini --standalone"
     }.freeze
 
     # == before_create_container ==

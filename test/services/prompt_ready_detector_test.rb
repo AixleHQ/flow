@@ -71,9 +71,9 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     assert PromptReadyDetector.ready?(plain("copilot_cli", "turn_ended_80x24"), agent_type: "copilot_cli")
     assert PromptReadyDetector.ready?(plain("antigravity_cli", "turn_ended"), agent_type: "antigravity_cli")
     assert PromptReadyDetector.ready?(plain("cursor_cli", "turn_ended"), agent_type: "cursor_cli")
-    assert PromptReadyDetector.ready?(plain("opencode", "turn_ended_80x24"), agent_type: "opencode")
-    assert PromptReadyDetector.ready?(plain("opencode", "turn_ended_40x24"), agent_type: "opencode")
-    assert PromptReadyDetector.ready?(plain("opencode", "error_turn_ended_80x24"), agent_type: "opencode")
+    %w[turn_ended_80x24 turn_ended_40x24 error_turn_ended_80x24 error_turn_ended_40x24].each do |capture|
+      assert PromptReadyDetector.ready?(plain("opencode", capture), agent_type: "opencode"), capture
+    end
   end
 
   test "and not while they work or hold a draft" do
@@ -82,14 +82,17 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     refute PromptReadyDetector.ready?(plain("copilot_cli", "drafted_80x24"), agent_type: "copilot_cli")
     refute PromptReadyDetector.ready?(plain("antigravity_cli", "working"), agent_type: "antigravity_cli")
     refute PromptReadyDetector.ready?(plain("cursor_cli", "working"), agent_type: "cursor_cli")
-    refute PromptReadyDetector.ready?(plain("opencode", "working_80x24"), agent_type: "opencode")
-    refute PromptReadyDetector.ready?(plain("opencode", "drafted_80x24"), agent_type: "opencode")
+    %w[working_80x24 working_40x24 drafted_80x24 drafted_40x24].each do |capture|
+      refute PromptReadyDetector.ready?(plain("opencode", capture), agent_type: "opencode"), capture
+    end
   end
 
   test "the CLIs TurnEndDetector measured take a prompt as they start, before any turn" do
     assert PromptReadyDetector.ready?(styled("kiro_cli", "fresh_80x24"), agent_type: "kiro_cli")
     assert PromptReadyDetector.ready?(styled("cursor_cli", "fresh_80x24"), agent_type: "cursor_cli")
     assert PromptReadyDetector.ready?(styled("antigravity_cli", "fresh_80x24"), agent_type: "antigravity_cli")
+    assert PromptReadyDetector.ready?(plain("opencode", "fresh_80x24"), agent_type: "opencode")
+    assert PromptReadyDetector.ready?(plain("opencode", "fresh_40x24"), agent_type: "opencode")
   end
 
   test "a narrow Copilot pane cuts its hint line the same with a draft, so the box itself decides" do
