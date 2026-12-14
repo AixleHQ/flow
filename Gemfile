@@ -217,7 +217,7 @@ gem "aws-sdk-marketplacemetering", "~> 1.120"
 
 # Asked at registration what state the agreement is already in, because the
 # event that would say so races the buyer's arrival on the fulfilment page.
-gem "aws-sdk-marketplaceagreement", "~> 1.62"
+gem "aws-sdk-marketplaceagreement", "~> 1.63"
 
 # The queue a rule in the seller account delivers SaaS subscription events into.
 # Unlike the metering call above, that queue is in THIS account, so it is read
