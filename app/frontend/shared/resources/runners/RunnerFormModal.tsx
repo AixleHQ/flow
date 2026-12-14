@@ -10,6 +10,7 @@ import {
   Select,
   Stack,
   Stepper,
+  Switch,
   Text,
   TextInput,
 } from '@mantine/core';
@@ -18,14 +19,21 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IntegrationPicker, Runner } from '@/types/generated';
 
+import { useFeatureFlag } from 'shared/lib/hooks/useFeatureFlag';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 
 import { FieldLabel } from './FieldLabel';
 import {
   ACKNOWLEDGED_MOUNTS_PATH,
   acknowledgedMounts,
+  AGENT_SUDO_PATH,
   configForSubmit,
   errorMessages,
+  executionMode,
+  hostAgentSudo,
+  setAt,
+  toContainerConfig,
+  toHostConfig,
   humanize,
   pathKey,
   placeConfigErrors,
@@ -41,6 +49,11 @@ import {
   CODER_COST_NOTE,
   CODER_INTEGRATION_NOTES,
   DEFAULT_REUSE_POLICY,
+  EXECUTION_MODE_COPY,
+  EXECUTION_MODE_LOCKED_NOTE,
+  HOST_GUARANTEE_NOTES,
+  HOST_IMAGE_OVERRIDE_NOTE,
+  HOST_SUDO_COPY,
   REUSE_POLICIES,
   REUSE_POLICY_COPY,
   RUNNER_TYPE_COPY,
@@ -107,6 +120,15 @@ const draftFor = (runner?: Runner | null): Draft => ({
 });
 
 const USES_INTEGRATION = 'coder';
+/** In host mode the form shows the image override and nothing else of `container` (§3.1). */
+const HOST_CONTAINER_COPY = {
+  container: {
+    label: 'Support container',
+    description: HOST_IMAGE_OVERRIDE_NOTE,
+  },
+};
+/** The two keys of host mode, which the form renders itself (§3.1). */
+const HOST_KEYS = new Set(['execution_mode', 'host']);
 /** The policy notes without CODER_POLICY_CHANGE_NOTE, which stays on the form. */
 const CODER_POLICY_HINT = CODER_POLICY_NOTES.filter((note) => note !== CODER_POLICY_CHANGE_NOTE).join(' ');
 /** The integration notes without the cost one, which stays on the form (CODER_COST_NOTE). */
@@ -128,6 +150,7 @@ export function RunnerFormModal({
   integrations = [],
 }: RunnerFormModalProps) {
   const editing = !!runner;
+  const hostFlag = useFeatureFlag('externalRunnersHost');
   const steps: Step[] = editing ? ['config', 'limits'] : ['type', 'config', 'limits'];
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState<Draft>(() => draftFor(runner));
@@ -152,6 +175,14 @@ export function RunnerFormModal({
   // A type that needs an integration is offered where there is one to choose (runner-coder.md §12).
   const offeredTypes = runnerTypes.filter((t) => t.runnerType !== USES_INTEGRATION || integrations.length > 0);
   const integrationHidden = !editing && offeredTypes.length < runnerTypes.length;
+  // Only a `coder` runner has a mode. The flag hides the option of a new runner and nothing else:
+  // a runner that is already a host runner shows its mode whatever the flag says.
+  const mode = usesIntegration ? executionMode(draft.config) : 'container';
+  const hostMode = mode === 'host';
+  const showModeChoice = usesIntegration && !editing && hostFlag;
+  const showModeLocked = usesIntegration && editing && (hostFlag || hostMode);
+  const hideField = (path: string) =>
+    HOST_KEYS.has(path) || (hostMode && path.startsWith('container.') && path !== 'container.image_override');
   const integration = integrations.find((candidate) => candidate.id === draft.integrationId);
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFor(runner));
   const requestClose = useUnsavedChanges({ opened, dirty, saving: submitting, onClose });
@@ -353,11 +384,51 @@ export function RunnerFormModal({
                 </Text>
               </Stack>
             )}
+            {showModeChoice && (
+              <Radio.Group
+                label={<FieldLabel hint={EXECUTION_MODE_COPY.host.description}>Execution mode</FieldLabel>}
+                description="It cannot be changed afterwards."
+                error={fieldError('execution_mode')}
+                value={mode}
+                onChange={(value) =>
+                  update({
+                    config: value === 'host' ? toHostConfig(draft.config, schema) : toContainerConfig(draft.config),
+                  })
+                }
+              >
+                <Stack gap="xs" mt="xs">
+                  {(['container', 'host'] as const).map((value) => (
+                    <Radio key={value} value={value} label={EXECUTION_MODE_COPY[value].label} />
+                  ))}
+                </Stack>
+              </Radio.Group>
+            )}
+            {showModeLocked && (
+              <TextInput
+                label={<FieldLabel hint={EXECUTION_MODE_COPY[mode].description}>Execution mode</FieldLabel>}
+                description={EXECUTION_MODE_LOCKED_NOTE}
+                error={fieldError('execution_mode')}
+                value={humanize(mode)}
+                readOnly
+              />
+            )}
+            {hostMode && (
+              <Switch
+                label={<FieldLabel hint={HOST_SUDO_COPY.description}>{HOST_SUDO_COPY.label}</FieldLabel>}
+                checked={hostAgentSudo(draft.config)}
+                error={fieldError('host.agent_sudo')}
+                onChange={(event) =>
+                  update({ config: setAt(draft.config, schema, AGENT_SUDO_PATH, event.currentTarget.checked) })
+                }
+              />
+            )}
             <SchemaFields
               schema={schema}
               config={draft.config}
               onChange={(config) => update({ config })}
               errors={errors.fields}
+              hidden={hideField}
+              copy={hostMode ? HOST_CONTAINER_COPY : undefined}
             />
             <Radio.Group
               label={<FieldLabel hint={usesIntegration ? CODER_POLICY_HINT : undefined}>Reuse policy</FieldLabel>}
@@ -383,6 +454,22 @@ export function RunnerFormModal({
               <Text fz="xs" c="dimmed">
                 {CODER_POLICY_CHANGE_NOTE}
               </Text>
+            )}
+            {hostMode && (
+              <Alert
+                variant="light"
+                color="orange"
+                icon={<IconAlertCircle size={16} />}
+                title="What host mode guarantees"
+              >
+                <Stack gap={4}>
+                  {HOST_GUARANTEE_NOTES.map((note) => (
+                    <Text key={note} fz="sm">
+                      {note}
+                    </Text>
+                  ))}
+                </Stack>
+              </Alert>
             )}
             {draft.runnerType === 'manual' && (
               <Alert variant="light" color="blue" title="What a scrub keeps">

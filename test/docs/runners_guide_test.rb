@@ -30,7 +30,19 @@ class RunnersGuideTest < ActiveSupport::TestCase
     "lowering max environments is prospective" => "limits new environments only",
     "Revoke renews a machine" => "Revoke is how you renew a machine",
     "reuse shows earlier sessions to later ones" => "Reuse shows earlier sessions to later ones",
-    "the egress" => "### Egress"
+    "the egress" => "### Egress",
+    "what host mode is" => "the agent's CLI runs on the workspace's own machine",
+    "the mode is read-only after creation" => "switching it needs a new runner",
+    "the template's preflight" => "(the `facts.host` block of its check-in)",
+    "a failed preflight deletes the workspace" => "A workspace that fails a check fails its environment with the reason",
+    "the agent is root-equivalent" => "The agent is root-equivalent on the machine",
+    "a credential can be taken under reuse and reset" => "Under Reuse and Reset the agent can take the runner's credential",
+    "a bare docker run survives" => "Objects made by a bare `docker run`",
+    "sudo changes survive" => "So do changes made through `sudo`",
+    "fresh is the guarantee" => "**Fresh is the guarantee.**",
+    "agent sudo changes are cleaned only by fresh" => "Changes made through it are cleaned only by Fresh",
+    "sudo lacks some capabilities" => "`NET_ADMIN` and `SYS_MODULE`",
+    "the IDE's language servers" => "they see the support container's toolchain, not the template's"
   }.freeze
 
   GUIDES.each do |guide|

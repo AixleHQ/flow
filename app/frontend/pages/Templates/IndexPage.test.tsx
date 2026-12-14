@@ -27,7 +27,7 @@ describe('Templates/IndexPage', () => {
       props: { templates, signedIn: false, flash: {}, settings: { domain: 'flow.acme.example' } },
     });
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Templates' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Community templates' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
     expect(screen.getByText('flow.acme.example')).toBeInTheDocument();
     expect(screen.getByText('2 templates')).toBeInTheDocument();

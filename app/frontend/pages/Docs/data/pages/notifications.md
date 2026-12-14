@@ -109,6 +109,7 @@ Comments and assignments made by agents count, and name the agent.
 | Someone accepted your invitation | on |
 | A partner agency started or stopped working with your workspace (admins) | on |
 | A partner agency's people joined or left your workspace (admins) | on |
+| A workflow you shared could not become a company template | on |
 
 You are never notified about something you did yourself.
 

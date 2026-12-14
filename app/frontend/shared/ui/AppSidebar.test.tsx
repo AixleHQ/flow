@@ -142,6 +142,22 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'Assets' })).toBeInTheDocument();
   });
 
+  it("marks Company templates, not Community templates, on a company template's page", () => {
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />, {
+      url: '/templates/company--acme/weekly-digest',
+    });
+
+    expect(screen.getByRole('link', { name: 'Company templates' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Community templates' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks Community templates on a public template page', () => {
+    renderAuthedPage(<AppSidebar context="company" projects={projects} />, { url: '/templates/aixle/code-reviewer' });
+
+    expect(screen.getByRole('link', { name: 'Community templates' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Company templates' })).not.toHaveAttribute('aria-current');
+  });
+
   it('lists Docs last in the Library group, opening the docs portal in a new tab', () => {
     renderAuthedPage(<AppSidebar context="company" projects={projects} />);
 
@@ -152,7 +168,7 @@ describe('AppSidebar', () => {
     expect(docs).not.toHaveAttribute('aria-current');
 
     const names = screen.getAllByRole('link').map((link) => link.textContent);
-    expect(names.indexOf('Docs')).toBe(names.indexOf('Workflow Catalog') + 1);
+    expect(names.indexOf('Docs')).toBe(names.indexOf('Community templates') + 1);
   });
 
   it('keeps Docs reachable from the collapsed icon rail', async () => {

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_025438) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -636,9 +636,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_025438) do
     t.datetime "updated_at", null: false
     t.integer "version", null: false
     t.bigint "agency_id"
+    t.bigint "company_id"
+    t.bigint "published_by_id"
+    t.bigint "source_project_id"
+    t.jsonb "source_selection", default: {}, null: false
     t.index ["agency_id"], name: "index_catalog_templates_on_agency_id"
+    t.index ["company_id"], name: "index_catalog_templates_on_company_id"
     t.index ["kind"], name: "index_catalog_templates_on_kind"
     t.index ["namespace", "slug"], name: "index_catalog_templates_on_namespace_and_slug", unique: true
+    t.index ["published_by_id"], name: "index_catalog_templates_on_published_by_id"
+    t.index ["source_project_id"], name: "index_catalog_templates_on_source_project_id"
+    t.check_constraint "agency_id IS NULL OR company_id IS NULL", name: "catalog_templates_one_owner"
   end
 
   create_table "chat_channel_connections", force: :cascade do |t|
@@ -3262,6 +3270,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_025438) do
   add_foreign_key "board_view_presets", "users"
   add_foreign_key "boards", "projects", on_delete: :cascade
   add_foreign_key "catalog_templates", "agencies", on_delete: :cascade
+  add_foreign_key "catalog_templates", "companies", on_delete: :cascade
+  add_foreign_key "catalog_templates", "projects", column: "source_project_id", on_delete: :nullify
+  add_foreign_key "catalog_templates", "users", column: "published_by_id", on_delete: :nullify
   add_foreign_key "chat_channel_connections", "chat_conversations", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "companies", on_delete: :cascade
   add_foreign_key "chat_channel_connections", "projects", on_delete: :cascade

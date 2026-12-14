@@ -36,6 +36,40 @@ class Web::TemplatesControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a company's template is the company's: its people read it with their actions, outsiders get a 404" do
+    company = create(:company)
+    publisher = create(:user, :employee, :onboarding_completed, company: company, password: AuthHelper::TEST_PASSWORD)
+    source = create(:project, company: company, owner: publisher)
+    @template.update!(company: company, namespace: CatalogTemplate.company_namespace(company), published_by: publisher,
+                      source_project: source)
+
+    get template_path(@template.namespace, @template.slug)
+    assert_response :not_found
+
+    sign_in_as(publisher)
+    get template_path(@template.namespace, @template.slug)
+
+    assert_inertia_props do |props|
+      actions = props[:companyActions]
+      props[:template][:source] == "company" &&
+        actions[:withdrawPath] == company_template_path(@template, company_slug: company.slug) &&
+        actions[:newVersionPath] == company_project_aixle_builder_start_path(source, company_slug: company.slug) &&
+        actions[:newVersionBlocked].nil?
+    end
+  end
+
+  test "Install on a company's template goes to that company, whichever one the person was last on" do
+    company = create(:company)
+    member = create(:user, :employee, :onboarding_completed, company: company, password: AuthHelper::TEST_PASSWORD)
+    @template.update!(company: company, namespace: CatalogTemplate.company_namespace(company))
+    sign_in_as(member)
+
+    get install_template_path(@template.namespace, @template.slug, version: 3)
+
+    assert_redirected_to new_company_template_install_path(namespace: @template.namespace, slug: @template.slug,
+                                                           version: 3, company_slug: company.slug)
+  end
+
   test "an unknown template is a 404" do
     get template_path("acme", "no-such-template")
 

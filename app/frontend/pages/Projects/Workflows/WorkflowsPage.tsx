@@ -6,14 +6,13 @@ import {
   IconArrowUpRight,
   IconCopy,
   IconEdit,
-  IconGlobe,
-  IconGlobeOff,
   IconHistory,
   IconPlayerPlay,
   IconPlus,
   IconSearch,
   IconArchive,
   IconStack2,
+  IconTemplate,
 } from '@tabler/icons-react';
 import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
 import { useMemo, useState } from 'react';
@@ -30,9 +29,9 @@ import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import {
   builderCompanyProjectWorkflowPath,
+  companyProjectAixleBuilderStartPath,
   companyProjectWorkflowRunsPath,
   companyProjectWorkflowsPath,
-  companyWorkflowCatalogIndexPath,
 } from 'shared/routes';
 import { PageHeader } from 'shared/ui/PageHeader';
 
@@ -288,9 +287,6 @@ const WorkflowsPage = () => {
           >
             <IconHistory size={13} /> Run History
           </button>
-          <button type="button" className="wf-btn" onClick={() => router.visit(companyWorkflowCatalogIndexPath())}>
-            Catalog
-          </button>
           {canExecute && (
             <button
               type="button"
@@ -343,7 +339,6 @@ const WorkflowsPage = () => {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, alignContent: 'start' }}>
           {filtered.map((wf, index) => {
             const isInherited = wf.scopeIndicator === 'company';
-            const isPublished = !!wf.publishedAt;
             const lastRunDot = wf.lastRunStatus
               ? (() => {
                   const s = wf.lastRunStatus.toLowerCase();
@@ -380,12 +375,6 @@ const WorkflowsPage = () => {
                     <div className="wf-card-name">{wf.name}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, marginTop: 1 }}>
                       {isInherited && <span className="wf-status-label wf-status-label-draft">company</span>}
-                      {/* published_at only means "shared to the company
-                          catalog so other projects can duplicate it". It says
-                          nothing about whether the workflow is finished or
-                          runnable, so labelling its absence "Draft" was wrong.
-                          Only the shared state is worth a badge. */}
-                      {isPublished && <span className="wf-status-label wf-status-label-active">In catalog</span>}
                     </div>
                   </div>
                   {/* Description */}
@@ -455,26 +444,18 @@ const WorkflowsPage = () => {
                         </Tooltip>
                       ) : (
                         <>
-                          <Tooltip label={wf.publishedAt ? 'Unpublish from catalog' : 'Publish to catalog'}>
+                          <Tooltip label="Publish as template">
                             <button
                               type="button"
                               className="wf-icon-btn"
-                              aria-label={wf.publishedAt ? 'Unpublish from catalog' : 'Publish to catalog'}
-                              style={wf.publishedAt ? { color: 'var(--app-success-fg)' } : {}}
+                              aria-label="Publish as template"
                               onClick={() =>
-                                router.post(
-                                  `${basePath}/${wf.id}/${wf.publishedAt ? 'unpublish' : 'publish'}`,
-                                  {},
-                                  {
-                                    preserveScroll: true,
-                                    onError: (errors) => {
-                                      console.error('Error publishing/unpublishing workflow:', errors);
-                                    },
-                                  },
-                                )
+                                router.post(companyProjectAixleBuilderStartPath(project.id), {
+                                  publish: { kind: 'workflow', id: wf.id },
+                                })
                               }
                             >
-                              {wf.publishedAt ? <IconGlobe size={14} /> : <IconGlobeOff size={14} />}
+                              <IconTemplate size={14} />
                             </button>
                           </Tooltip>
                           <Tooltip label="Edit name & description">

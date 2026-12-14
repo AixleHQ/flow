@@ -216,6 +216,30 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_empty result.package.section("workflows")
   end
 
+  test "a tool, a server, a file or a variable exports on its own, with what it needs" do
+    none = { workflow_ids: [], include_board: false }
+    tool = export(**none, tool_ids: [ @source.tools.find_by!(name: "run_tests").id ]).package
+    server = export(**none, mcp_server_ids: [ @source.mcp_servers.find_by!(name: "Sentry").id ]).package
+    file = export(**none, asset_ids: [ @source.assets.find_by!(name: "Coding standards").id ]).package
+    variable = export(**none, config_item_ids: [ @source.config_items.find_by!(name: "TARGET_BRANCH").id ]).package
+
+    assert_equal [ "tool", [ "run_tests" ], [ "SENTRY_TOKEN" ] ],
+                 [ tool.kind, tool.section("tools").pluck("name"), tool.definition.dig("requires", "secrets").pluck("name") ]
+    assert_equal [ "connector", [ "SENTRY_ORG" ] ], [ server.kind, server.section("variables").pluck("name") ]
+    assert_equal [ "files", [ "Coding standards" ] ], [ file.kind, file.section("assets").pluck("name") ]
+    assert_equal [ "variables", [ "TARGET_BRANCH" ] ], [ variable.kind, variable.section("variables").pluck("name") ]
+    assert_empty Templates::Validator.new(variable).errors
+  end
+
+  test "a resource of another project is refused by name" do
+    other = create(:asset, scope: create(:project, company: @company, owner: @user), name: "Elsewhere")
+
+    error = assert_raises(Templates::Exporter::ExportError) do
+      export(workflow_ids: [], include_board: false, asset_ids: [ other.id ])
+    end
+    assert_match(/belongs to another project/, error.errors.join)
+  end
+
   test "exporting some workflows without the board leaves column triggers out" do
     result = export(include_board: false)
 

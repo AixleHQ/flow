@@ -195,7 +195,6 @@ class WorkflowDraftsTest < ActiveSupport::TestCase
     assert_includes binding.errors[:workflow], "is a draft: columns start the live workflow"
     assert_not trigger.valid?
     assert_includes trigger.errors[:workflow], "is a draft: triggers start the live workflow"
-    assert_raises(ActiveRecord::RecordInvalid) { draft.publish!(@user) }
     assert_raises(WorkflowDrafts::Error) { WorkflowDrafts.open!(draft, actor: @actor) }
   end
 end

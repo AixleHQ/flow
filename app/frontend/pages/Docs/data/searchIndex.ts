@@ -130,7 +130,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'templates',
     title: 'Templates',
     section: 'Using Flow',
-    desc: 'Install reviewed connectors, boards, workflows and projects from the catalog, finish the setup checklist, and publish your own.',
+    desc: 'Install Community and company templates, finish the setup checklist, and publish your own for the company, an agency or the public catalog.',
   },
   {
     slug: 'analytics',
@@ -142,7 +142,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'company-workspace',
     title: 'Company workspace',
     section: 'Using Flow',
-    desc: 'Projects, the Workflow Catalog, company-wide analytics and sessions, company assets and members, and switching companies.',
+    desc: 'Projects, company templates, company-wide analytics and sessions, company assets and members, and switching companies.',
   },
   {
     slug: 'examples',

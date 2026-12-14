@@ -8,7 +8,7 @@ module Templates
     FORMAT_VERSION = 1
     SCHEMA_PATH = Rails.root.join("config/templates/template.v1.json")
 
-    KINDS = %w[project workflow board agent skill connector].freeze
+    KINDS = %w[project workflow board agent skill connector tool files variables].freeze
     DEFINITION_FILE = "template.yaml"
     README_FILE = "README.md"
     SETUP_FILE = "SETUP.md"
@@ -63,18 +63,22 @@ module Templates
 
     # Derived, not declared: the sections present decide what the template is,
     # most encompassing first. An agent template may bring skills and servers
-    # along; a connector template is servers and tools only.
+    # along; a connector template holds servers, with any tools they need.
     def kind
       if board && section("workflows").any? then "project"
       elsif section("workflows").any? then "workflow"
       elsif board then "board"
       elsif section("agents").any? then "agent"
       elsif section("skills").any? then "skill"
+      elsif section("mcp_servers").any? then "connector"
+      elsif section("tools").any? then "tool"
+      elsif section("assets").any? then "files"
+      elsif section("variables").any? then "variables"
       else "connector"
       end
     end
 
-    RESOURCE_SECTIONS = %w[board agents skills mcp_servers tools assets workflows].freeze
+    RESOURCE_SECTIONS = %w[board agents skills mcp_servers tools assets variables workflows].freeze
 
     def empty? = RESOURCE_SECTIONS.none? { |key| definition[key].present? }
 

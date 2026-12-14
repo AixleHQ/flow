@@ -12,9 +12,6 @@ class ApplicationController < ActionController::Base
 
   def append_info_to_payload(payload)
     super
-    payload[:host] = request.host
-    payload[:ip] = request.env["HTTP_X_REAL_IP"]
-    payload[:ff] = request.env["HTTP_X_FORWARDED_FOR"]
     # Only a user this request already resolved: resolving one here would touch or
     # forget the session of a request that never asked who was signed in.
     return unless defined?(@current_user_session)

@@ -45,7 +45,7 @@ If you've just installed Aixle Flow and want to see something move, see the [Qui
 ## Mental model
 
 **Three levels.** A **Company** is the workspace: members and their roles, how
-people sign in, capacity and billing, the workflow catalog, company-wide
+people sign in, capacity and billing, company templates, company-wide
 assets, and the chat apps one install serves to every project (Slack,
 Microsoft Teams). A **Project** owns everything a run uses — one board, its
 workflows and their triggers, agents, tools, skills, MCP servers,

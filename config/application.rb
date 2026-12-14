@@ -20,6 +20,7 @@ require "rails/test_unit/railtie"
 Bundler.require(*Rails.groups)
 
 require_relative "../lib/middleware/null_byte_guard"
+require_relative "../lib/middleware/request_body_limit"
 
 module Aixle
   class Application < Rails::Application
@@ -33,6 +34,7 @@ module Aixle
     config.exceptions_app = ->(env) { ErrorsController.call(env) }
 
     config.middleware.insert_before 0, Middleware::NullByteGuard
+    config.middleware.insert_after Middleware::NullByteGuard, Middleware::RequestBodyLimit
     config.middleware.use Rack::Attack
 
     # The runner gateway routes /runner/v1/* and /up only (config/routes.rb), so
@@ -52,7 +54,11 @@ module Aixle
     config.lograge.custom_options = lambda do |event|
       return if event.name.include?("action_cable")
 
-      options = { host: event.payload[:host], ip: event.payload[:ip], ff: event.payload[:ff],
+      # Read from the request itself, not from append_info_to_payload: the API
+      # controllers (webhooks, MCP, the credential endpoints) never run that hook.
+      # `ff` stays the raw chain, whose left end is the client's to write.
+      request = event.payload[:request]
+      options = { host: request.host, ip: RequestLog.client_ip(request), ff: request.get_header("HTTP_X_FORWARDED_FOR"),
                   user: event.payload[:user], session: event.payload[:session] }
       options[:impersonator] = event.payload[:impersonator] if event.payload[:impersonator]
       # MCP tool calls, the credential endpoints and the runner gateway post

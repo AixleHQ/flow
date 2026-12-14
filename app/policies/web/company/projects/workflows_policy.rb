@@ -11,8 +11,6 @@ module Web
         def create? = project_writable?
         def update? = project_writable?
         def destroy? = project_writable?
-        def publish? = project_writable?
-        def unpublish? = project_writable?
         def duplicate? = project_writable?
       end
     end

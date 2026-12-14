@@ -78,7 +78,6 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_equal [ server.id ], detail["base_mcp_server_ids"]
     assert_equal [ asset.id ], detail["base_asset_ids"]
     assert detail["inherit_all_project_resources"]
-    assert_nil detail["published_at"]
 
     nothing = call_tool("update_workflow", { project_id: @project.id, workflow_id: @workflow.id })
     assert error?(nothing)

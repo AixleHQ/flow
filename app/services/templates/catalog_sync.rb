@@ -68,8 +68,8 @@ module Templates
     private
 
     def mirrored?(sha)
-      CatalogTemplate.exists? && CatalogTemplate.listed.where.not(commit_sha: sha).none? &&
-        CatalogTemplate.exists?(commit_sha: sha)
+      CatalogTemplate.community.exists? && CatalogTemplate.listed.where.not(commit_sha: sha).none? &&
+        CatalogTemplate.community.exists?(commit_sha: sha)
     end
 
     def sync_namespaces(registry)
@@ -109,7 +109,7 @@ module Templates
     end
 
     def upsert(package, sha, revocation_reason)
-      row = CatalogTemplate.find_or_initialize_by(namespace: package.namespace, slug: package.slug, agency_id: nil)
+      row = CatalogTemplate.community.find_or_initialize_by(namespace: package.namespace, slug: package.slug)
       row.assign_package(package, commit_sha: sha, synced_at: @now)
       row.assign_attributes(revoked_at: revocation_reason ? (row.revoked_at || @now) : nil, revocation_reason: revocation_reason)
       row.save!

@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 module Agencies
-  # An agency's own template catalog (docs/design/agency-partners.md §6.5): a
-  # project the agency built, published as a template only its staff see, then
-  # installed in many clients at once. Rows live in catalog_templates beside the
+  # An agency's own template catalog (docs/design/agency-partners.md §6.5): what the
+  # agency built, published (Templates::Publisher) as a template only its staff see,
+  # then installed in many clients at once. Rows live in catalog_templates beside the
   # public catalog's, under a namespace the public catalog cannot use.
   module TemplateCatalog
     Outcome = Struct.new(:company, :ok, :message, :project_id, keyword_init: true)
@@ -12,26 +12,6 @@ module Agencies
 
     def templates(agency)
       CatalogTemplate.where(agency_id: agency.id, revoked_at: nil).order(:name)
-    end
-
-    # Publishes `project` as a whole-project template, or a new version of the one
-    # already published from it under the same name.
-    def publish!(agency:, project:, name:, summary: nil)
-      slug = name.to_s.tr("_", " ").parameterize.presence || "template"
-      namespace = CatalogTemplate.agency_namespace(agency)
-      row = CatalogTemplate.find_or_initialize_by(agency_id: agency.id, namespace: namespace, slug: slug)
-      # The row's namespace has the "--" the package schema forbids, which is what keeps
-      # public catalog rows out of it; the package itself must still pass that schema.
-      # The project files its steps use go with it, into every client it is
-      # installed in: an agency template is made to be shared across its clients.
-      result = Templates::Exporter.new(project: project, namespace: "agency-#{agency.slug.squeeze('-')}", slug: slug,
-                                       name: name.to_s.strip, summary: summary.presence, include_assets: true).call
-      package = result.package
-      package.definition["version"] = (row.version || 0) + 1
-      row.assign_package(package, commit_sha: "agency-#{package.digest.first(12)}")
-      row.namespace = namespace
-      row.save!
-      row
     end
 
     def withdraw!(agency:, template_id:)

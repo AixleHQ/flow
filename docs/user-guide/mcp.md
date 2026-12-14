@@ -123,7 +123,7 @@ surface has its own reader: the model, or you.
 | skill | the model, on demand | `skill://setup-project/SKILL.md` | A project from nothing to a running workflow: company, integrations, repositories, config items, tools/skills/MCP servers, agents, board, workflow, trigger. |
 | skill | the model, on demand | `skill://build-workflow/SKILL.md` | Workflow concepts and the order to call the workflow tools. |
 | skill | the model, on demand | `skill://author-step/SKILL.md` | How to write a step an agent can actually run. |
-| skill | the model, on demand | `skill://publish-template/SKILL.md` | How to turn a working project or workflow into a template for the public catalog and open the pull request. |
+| skill | the model, on demand | `skill://publish-template/SKILL.md` | How to turn a working project, or some of its resources, into a template: for the company, an agency, or the public catalog by pull request. |
 | resource | the model, on demand | `aixle://reference/system` | `references/aixle-system-reference.md`: the full platform reference. |
 | prompt | you, as commands | `debug_run`, `review_workflow`, `my_tasks` | Commands that start a task: each fetches the live data it needs, with your permissions, before your agent reads a word. See [Commands](#commands). |
 | prompt | you, as a command | `tool_catalog` | Every tool the server serves, grouped by area — generated from the live registry, so it cannot drift. |

@@ -61,9 +61,9 @@ const IndexPage = () => {
 
   return (
     <TemplatesShell>
-      <Head title="Templates" />
+      <Head title="Community templates" />
       <PageHeader
-        title="Templates"
+        title="Community templates"
         meta={
           <Text size="sm" c="var(--app-text-tertiary)">
             {templates.length} {templates.length === 1 ? 'template' : 'templates'}
