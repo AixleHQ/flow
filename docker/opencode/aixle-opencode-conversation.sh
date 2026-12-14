@@ -1,13 +1,13 @@
 #!/bin/bash
-# Carries an opencode conversation across a suspend. opencode keeps its conversations in the
+# Carries an OpenCode conversation across a suspend. OpenCode keeps its conversations in the
 # SQLite database that also holds its credentials, so Flow saves an export of the conversation,
 # never the database (Agents::OpencodeAdapter#conversation_paths).
 #
 #   save  exports the newest conversation in /workspace to ~/.aixle/opencode-conversation/<id>.json
 #         and prints its id. Sessions::Checkpoint runs it, then archives that directory.
 #   load  imports what Sessions::Restore put back there and deletes it. /opt/aixle/opencode-session
-#         runs it before opencode starts. An imported conversation brings the token and cost
-#         totals of the sessions before, which opencode keeps adding to; they are written to
+#         runs it before OpenCode starts. An imported conversation brings the token and cost
+#         totals of the sessions before, which OpenCode keeps adding to; they are written to
 #         ~/.aixle/opencode-usage-baseline.json, so cleanup does not count them again
 #         (Agents::OpencodeAdapter#collect_usage).
 set -u
@@ -57,7 +57,7 @@ with open(sys.argv[2], "w") as handle:
     json.dump(rows, handle)
 PY
       else
-        echo "Aixle Flow could not bring back the earlier opencode conversation." >&2
+        echo "Aixle Flow could not bring back the earlier OpenCode conversation." >&2
       fi
       rm -f "$file"
     done

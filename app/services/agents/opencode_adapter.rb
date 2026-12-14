@@ -5,15 +5,15 @@ require "net/http"
 require "shellwords"
 
 module Agents
-  # opencode V2 adapter (github.com/anomalyco/opencode, binary `opencode`). One coding agent
-  # in front of many model providers: the person signs in to one of them in opencode's own
+  # OpenCode V2 adapter (github.com/anomalyco/opencode, binary `opencode`). One coding agent
+  # in front of many model providers: the person signs in to one of them in OpenCode's own
   # login, and the sessions run on it. Design: docs/design/opencode-runtime/design.md.
   #
   # Container layout (image docker/opencode):
   #   ~/.config/opencode/opencode.json — config: permissions, MCP servers, instructions
   #   ~/.config/opencode/aixle-session-context.md — the session context, named in `instructions`
   #   ~/.config/opencode/skills/ — skills
-  #   ~/.local/share/opencode/opencode.db — opencode's SQLite store: credentials and sessions
+  #   ~/.local/share/opencode/opencode.db — OpenCode's SQLite store: credentials and sessions
   #   ~/.aixle/opencode-auth.json — the login's `opencode auth export` (/opt/aixle/opencode-login)
   #   ~/.aixle/opencode-import.json — the credential handed to a session, imported then deleted
   #   ~/.aixle/opencode-credential.json, opencode-usage.json — what /opt/aixle/opencode-sync
@@ -41,7 +41,7 @@ module Agents
     SESSION_LAUNCHER = "/opt/aixle/opencode-session"
     IMPORT_COMMAND = "/opt/aixle/opencode-import"
 
-    # Present in the export once opencode has stored a credential.
+    # Present in the export once OpenCode has stored a credential.
     AUTH_MARKER = '"integrationID"'
 
     # `external` credentials (an AWS profile, Google ADC, `az`) need the cloud's own login in
@@ -49,7 +49,7 @@ module Agents
     SUPPORTED_TYPES = %w[key oauth].freeze
     UNSUPPORTED_INTEGRATIONS = %w[digitalocean].freeze
 
-    # opencode answers every permission itself (`--auto` approves what is not denied); this
+    # OpenCode answers every permission itself (`--auto` approves what is not denied); this
     # makes the rule explicit, so a project's own opencode.json cannot ask a question that
     # nobody in an automatic session would answer.
     PERMISSIONS = [ { "action" => "*", "resource" => "*", "effect" => "allow" } ].freeze
@@ -63,12 +63,12 @@ module Agents
     INTEGRATION_METADATA_KEY = "opencode_integration"
     USAGE_SOURCE = "opencode_sqlite"
     OTEL_SOURCE = "otlp_opencode"
-    # The span opencode closes after each model call, with the call's tokens and cost.
+    # The span OpenCode closes after each model call, with the call's tokens and cost.
     STEP_SPAN = "SessionStep.attempt"
     RECONCILED_KEY = "opencode_usage_reconciled_at"
     USAGE_FIELDS = %w[inputTokens outputTokens cacheReadTokens cacheWriteTokens totalCents].freeze
 
-    # Token endpoints opencode renews against, by integration (read from opencode's provider
+    # Token endpoints OpenCode renews against, by integration (read from OpenCode's provider
     # plugins at 2.4.6, docs/design/opencode-runtime/design.md §4.4). Renewal goes through the
     # refresh broker, so Flow is the one place a refresh token is spent.
     OPENAI_ISSUER = "https://auth.openai.com"
@@ -157,7 +157,7 @@ module Agents
     end
 
     # The credential as a one-entry export, which /opt/aixle/opencode-session imports and
-    # deletes before opencode starts.
+    # deletes before OpenCode starts.
     def credential_files(credentials)
       entry = normalized(credentials)
       entry ? { IMPORT_PATH => [ entry ].to_json } : {}
@@ -167,7 +167,7 @@ module Agents
       [ IMPORT_PATH ]
     end
 
-    # A running opencode reads its credential from its database on every model request, so
+    # A running OpenCode reads its credential from its database on every model request, so
     # a renewed token is imported there rather than left in a file nothing reads. The import
     # goes through the session's proxy (docker/opencode/aixle-opencode-import.sh).
     def deliver_credential(runtime, container_id, credentials)
@@ -184,7 +184,7 @@ module Agents
     # The TUI in both modes, so the live terminal shows the agent working; `--auto` approves
     # every permission not explicitly denied. The model has no flag: it goes in through
     # OPENCODE_CONFIG_CONTENT, a config layer over opencode.json, as `provider/model`.
-    # opencode's reasoning effort is a per-model variant, which the registry does not offer
+    # OpenCode's reasoning effort is a per-model variant, which the registry does not offer
     # yet (its `reasoning_effort` note), so the model runs at its default one.
     def session_command(mode:, model: nil, effort: nil)
       parts = []
@@ -203,14 +203,14 @@ module Agents
       "opencode"
     end
 
-    # opencode reads skills from its global config directory (measured on 2.4.6).
+    # OpenCode reads skills from its global config directory (measured on 2.4.6).
     def skills_install_path
       "#{CONFIG_DIR}/skills"
     end
 
     # `codemode` off keeps each MCP tool in the model's own tool list instead of behind
-    # opencode's code-execution tool, where an agent may never find finish_session.
-    # `oauth` off stops opencode from starting an OAuth sign-in for a server that already
+    # OpenCode's code-execution tool, where an agent may never find finish_session.
+    # `oauth` off stops OpenCode from starting an OAuth sign-in for a server that already
     # authenticates by header.
     def mcp_config(servers)
       entries = servers.to_h do |s|
@@ -234,10 +234,10 @@ module Agents
     def conversation_id_command = "su opencode -c '#{CONVERSATION_COMMAND} save'"
     def resume_arguments(id) = "--session #{id}"
 
-    # A credential's provider decides which environment variables opencode reads; a stored
+    # A credential's provider decides which environment variables OpenCode reads; a stored
     # credential outranks them all (measured on 2.4.6), so none is cleared here.
     #
-    # opencode exports its traces and logs to the session's collector, every 5 seconds and
+    # OpenCode exports its traces and logs to the session's collector, every 5 seconds and
     # on exit, and names the session from OTEL_RESOURCE_ATTRIBUTES (both measured on 2.4.6).
     # It has no switch for its logs or for message content: its logs are its own diagnostics,
     # and no signal carries prompts, replies or tool output. `callbacks` are a runner
@@ -258,8 +258,8 @@ module Agents
     # =================================================================
 
     # Read from `opencode models` in the login container (#collect_credential_metadata): the
-    # catalogue opencode offers for the signed-in provider. Until then the picker offers the
-    # default, which opencode picks for the provider.
+    # catalogue OpenCode offers for the signed-in provider. Until then the picker offers the
+    # default, which OpenCode picks for the provider.
     def fetch_available_models(credentials, credential: nil)
       fetch_available_models_with_source(credentials, credential: credential)[:models]
     end
@@ -271,7 +271,7 @@ module Agents
       { models: models, source: models.any? ? :api : :fallback }
     end
 
-    # Only where the credential was just made. opencode renews every due credential when it
+    # Only where the credential was just made. OpenCode renews every due credential when it
     # starts, and a command exec'd into a session container has none of the proxy variables
     # the entrypoint exports, so there a renewal would bypass the broker and spend a refresh
     # token the stored credential still holds.
@@ -357,15 +357,15 @@ module Agents
       token.present? ? { "value" => token } : {}
     end
 
-    # The broker's block is `value`, whose expiry opencode keeps as `expires`.
+    # The broker's block is `value`, whose expiry OpenCode keeps as `expires`.
     def refresh_block_expires_at(block)
       block.is_a?(Hash) ? block["expires"].to_i : 0
     end
 
-    # Every vendor here answers a refresh in the OAuth shape opencode parses: access token,
-    # refresh token, lifetime in seconds. opencode reads a ChatGPT login's account from the
+    # Every vendor here answers a refresh in the OAuth shape OpenCode parses: access token,
+    # refresh token, lifetime in seconds. OpenCode reads a ChatGPT login's account from the
     # answer's `id_token` and throws without one (2.4.6); the stored credential keeps no ID
-    # token, and the access token carries the same account claim, which opencode falls back to.
+    # token, and the access token carries the same account claim, which OpenCode falls back to.
     def token_response(block)
       return nil unless block.is_a?(Hash) && block["access"].present? && block["refresh"].present?
 
@@ -402,7 +402,7 @@ module Agents
       MITM_DOMAINS.dup
     end
 
-    # Stopped before the logs are read. opencode (the TUI and the server it starts) exports
+    # Stopped before the logs are read. OpenCode (the TUI and the server it starts) exports
     # its last spans on SIGTERM and exits within a second; the sidecar copies the usage
     # totals once more. Anchored at the start of the command line, so neither tmux, whose
     # command line holds the launch command, nor the shell running `pkill -f` matches.
@@ -413,7 +413,7 @@ module Agents
     end
 
     # One event per model call, streamed: each `SessionStep.attempt` span carries the call's
-    # tokens and opencode's cost for it.
+    # tokens and OpenCode's cost for it.
     def ingest_usage(payload, terminal_session)
       return :accepted if terminal_session.metadata.to_h[RECONCILED_KEY].present?
 
@@ -423,10 +423,10 @@ module Agents
       UsageStatistics::Accumulator.record(terminal_session: terminal_session, events: events, source: OTEL_SOURCE)
     end
 
-    # opencode's own totals per session (`session_v2`), which the sidecar copies out of its
+    # OpenCode's own totals per session (`session_v2`), which the sidecar copies out of its
     # database, subagents' sessions included. They also hold what no step span reports (the
-    # title opencode generates) and the calls whose spans never left the container, so
-    # cleanup records, per opencode session, what the totals hold beyond the streamed
+    # title OpenCode generates) and the calls whose spans never left the container, so
+    # cleanup records, per OpenCode session, what the totals hold beyond the streamed
     # events. The session is marked first, so a span that arrives from then on is dropped
     # instead of counted twice. A restored session's conversation came with the totals of the
     # sessions before it, which they recorded; those are not counted again.
@@ -460,7 +460,7 @@ module Agents
       entry
     end
 
-    # The stored entry, or nil when the hash is not one opencode credential Flow can run on.
+    # The stored entry, or nil when the hash is not one OpenCode credential Flow can run on.
     def normalized(credentials)
       return nil unless credentials.is_a?(Hash)
 
@@ -490,7 +490,7 @@ module Agents
       (own.presence || ids.reject { |id| id.start_with?("opencode/") }).uniq
     end
 
-    # The renewal request opencode itself would send for this credential, or nil for one that
+    # The renewal request OpenCode itself would send for this credential, or nil for one that
     # does not renew.
     def refresh_request(entry)
       value = entry["value"]
@@ -573,7 +573,7 @@ module Agents
       response.code.to_i == 401
     end
 
-    # A lifetime the vendor leaves out is the one opencode assumes for it.
+    # A lifetime the vendor leaves out is the one OpenCode assumes for it.
     def renewed_entry(entry, body, default_ttl:)
       value = entry["value"].merge(
         "access" => body["access_token"],
@@ -625,7 +625,7 @@ module Agents
       }.compact
     end
 
-    # What the streamed events recorded, per opencode session.
+    # What the streamed events recorded, per OpenCode session.
     def usage_totals(artifacts, path)
       content = artifacts.find { |name, _| File.basename(name.to_s) == File.basename(path) }&.last
       Array(parse_json_array(content)).filter_map { |row| usage_event(row)&.merge("conversationId" => row["id"]) }

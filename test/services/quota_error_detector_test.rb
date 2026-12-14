@@ -339,9 +339,9 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
     refute_predicate QuotaErrorDetector.detect("You've hit the rate limit for this model.", agent_type: "copilot_cli"), :quota_error?
   end
 
-  # opencode 2.4.6's own limit messages (core/src/session/to-session-error.ts), plus the
+  # OpenCode 2.4.6's own limit messages (core/src/session/to-session-error.ts), plus the
   # providers' messages it passes through.
-  test "detects opencode's limits and its providers' limits for an opencode session" do
+  test "detects OpenCode's limits and its providers' limits for an OpenCode session" do
     [
       "ChatGPT usage limit reached. Check ChatGPT Settings → Usage for details.",
       "OpenCode Go usage limit reached. Switch to a free model, or turn on Extra Usage on the Go page in OpenCode Console to keep going.",

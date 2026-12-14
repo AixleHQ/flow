@@ -1,6 +1,6 @@
-# opencode: every provider and how it signs in
+# OpenCode: every provider and how it signs in
 
-Reference for adding opencode V2 as an agent runtime: for every integration opencode 2.4.6
+Reference for adding OpenCode V2 as an agent runtime: for every integration OpenCode 2.4.6
 offers, how a person signs in and where the credential ends up. The rows come from the CLI
 itself (`opencode api integration.list` against `opencode serve`: 338
 integrations) and from its source (`dev` at `1c530063`). The test cases and their results
@@ -28,7 +28,7 @@ Checked once, the same code for all of them:
   storage goes through `auth import` or `opencode api integration.connect.key`.
 - A wrong key fails the run with `{"type":"error","error":{"type":"provider.auth","status":401}}`;
   an unknown model with `provider.no-route`.
-- **OAuth tokens are renewed inside the container only.** opencode refreshes a token that
+- **OAuth tokens are renewed inside the container only.** OpenCode refreshes a token that
   expires within five minutes and writes the new one to that container's database, so a
   copy Flow stored before the session is stale afterwards and the export has to be read
   back at cleanup. Whether two sessions can share one credential depends on the provider.
@@ -48,24 +48,24 @@ Checked once, the same code for all of them:
 
 Flow column: **Device** = a code to enter on the vendor's page; **Callback+paste** = the
 vendor redirects to `127.0.0.1:<port>` inside the container, which the browser cannot
-reach, so the person pastes the address the browser ended on; **External** = opencode
+reach, so the person pastes the address the browser ended on; **External** = OpenCode
 stores only a reference and reads the secret from the container's environment.
 
 | # | Integration | Methods (`--method`) | Sign-in in the auth container | Lifetime and renewal | What a live test needs | Variants |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `openai` | `key`; `chatgpt-token-sharing` "Sign in with ChatGPT"; `chatgpt-browser` "Codex browser (legacy)"; `chatgpt-headless` "Codex device code (legacy)" | token-sharing: Callback+paste (random port); browser: Callback+paste (`localhost:1455`); headless: Device (`auth.openai.com/codex/device`) | Access 10 days on the Codex methods (O2, O3), 1 hour on token-sharing (O1); renewed by opencode. Every renewal replaces the refresh token, but earlier access tokens keep working and a spent refresh token still renews (checked up to 15 minutes), so copies in several containers can renew on their own. With a ChatGPT credential only the subscription's models show, at cost 0. Token-sharing keeps its host id in opencode's KV, outside the export; renewal does not need it | ChatGPT Plus/Pro; an OpenAI API key | A1, O1–O3 |
+| 1 | `openai` | `key`; `chatgpt-token-sharing` "Sign in with ChatGPT"; `chatgpt-browser` "Codex browser (legacy)"; `chatgpt-headless` "Codex device code (legacy)" | token-sharing: Callback+paste (random port); browser: Callback+paste (`localhost:1455`); headless: Device (`auth.openai.com/codex/device`) | Access 10 days on the Codex methods (O2, O3), 1 hour on token-sharing (O1); renewed by OpenCode. Every renewal replaces the refresh token, but earlier access tokens keep working and a spent refresh token still renews (checked up to 15 minutes), so copies in several containers can renew on their own. With a ChatGPT credential only the subscription's models show, at cost 0. Token-sharing keeps its host id in OpenCode's KV, outside the export; renewal does not need it | ChatGPT Plus/Pro; an OpenAI API key | A1, O1–O3 |
 | 2 | `github-copilot` | `device` (form: `deploymentType` github.com / enterprise, `enterpriseUrl`) | Device (`github.com/login/device`) | GitHub token stored as both access and refresh, no expiry, never renewed | Copilot subscription | O4, O5, O14 |
-| 3 | `xai` | `key`; `device` "SuperGrok Subscription" | Device (`accounts.x.ai/oauth2/device`) | Access 6 hours, renewed by opencode; rotation, but a spent refresh token still renews and logout does not revoke it (O6). Sign-in does not check the plan: without SuperGrok every call fails `provider.internal` "personal-team-blocked:spending-limit … need a Grok subscription" after ~100 s of retries | SuperGrok; an xAI API key | A1, O6 |
-| 4 | `opencode` (Zen) | `key` "API key (service account)"; `device` "OpenCode account" | Device (`opencode.ai/console/device`) | Access 30 days, device code 10 min. Renewed by opencode; every renewal replaces both tokens and kills the earlier access tokens, and reusing a spent refresh token revokes the whole chain (O7). A Console sign-in also pulls the org's remote config every 5 min | OpenCode account / service-account key | O7, P3 |
+| 3 | `xai` | `key`; `device` "SuperGrok Subscription" | Device (`accounts.x.ai/oauth2/device`) | Access 6 hours, renewed by OpenCode; rotation, but a spent refresh token still renews and logout does not revoke it (O6). Sign-in does not check the plan: without SuperGrok every call fails `provider.internal` "personal-team-blocked:spending-limit … need a Grok subscription" after ~100 s of retries | SuperGrok; an xAI API key | A1, O6 |
+| 4 | `opencode` (Zen) | `key` "API key (service account)"; `device` "OpenCode account" | Device (`opencode.ai/console/device`) | Access 30 days, device code 10 min. Renewed by OpenCode; every renewal replaces both tokens and kills the earlier access tokens, and reusing a spent refresh token revokes the whole chain (O7). A Console sign-in also pulls the org's remote config every 5 min | OpenCode account / service-account key | O7, P3 |
 | 5 | `opencode-go` | `key` | Key prompt (shown in the picker only once a Go key exists) | Static | OpenCode Go key | P4 |
 | 6 | `gitlab` (GitLab Duo) | `key`; `pkce` (form `instanceUrl`) | Callback+paste (`127.0.0.1:8080`); asks scope `api` (full account access) | 2 h; every renewal revokes the previous access token and spends the refresh token, so one renewal cuts every other copy off (O8). Logout does not revoke at GitLab. Sign-in does not check Duo: without it every call fails `provider.unknown` "Access denied to GitLab AI features" after ~90 s of retries | GitLab with Duo | O8, O9, O15 |
-| 7 | `snowflake-cortex` | `key` "Paste PAT or bearer token" (form `account`); `browser` (form `account`, `role`) | Callback+paste | Access 10 min, renewed by opencode; the refresh token stays the same, so copies renew on their own. If the account requires single-use refresh tokens (`OAUTH_SINGLE_USE_REFRESH_TOKENS_REQUIRED` on `SNOWFLAKE$LOCAL_APPLICATION`), every renewal replaces it and revokes the previous access token, and reusing a spent one revokes the whole chain (O10). Logout does not revoke, and no revoke endpoint was found (`/oauth/revoke` 404). `SNOWFLAKE_CORTEX_TOKEN`/`_PAT` override the stored credential | A Snowflake account that is not a trial: on a trial every model fails 403 `003001` | A5, O10, O16 |
+| 7 | `snowflake-cortex` | `key` "Paste PAT or bearer token" (form `account`); `browser` (form `account`, `role`) | Callback+paste | Access 10 min, renewed by OpenCode; the refresh token stays the same, so copies renew on their own. If the account requires single-use refresh tokens (`OAUTH_SINGLE_USE_REFRESH_TOKENS_REQUIRED` on `SNOWFLAKE$LOCAL_APPLICATION`), every renewal replaces it and revokes the previous access token, and reusing a spent one revokes the whole chain (O10). Logout does not revoke, and no revoke endpoint was found (`/oauth/revoke` 404). `SNOWFLAKE_CORTEX_TOKEN`/`_PAT` override the stored credential | A Snowflake account that is not a trial: on a trial every model fails 403 `003001` | A5, O10, O16 |
 | 8 | `digitalocean` | `key`; `browser` | ❌ browser sign-in is an implicit flow to `localhost:1456` with no paste; key only | 30 days, no renewal | DigitalOcean token | O12, O17 |
 | 9 | `poe` | `key`; `browser` | Callback+paste; the sign-in issues an API key | Until the issued key expires | Poe account | O11 |
-| 10 | `amazon-bedrock` | `key` "Bedrock API key" (also env `AWS_BEARER_TOKEN_BEDROCK`); `aws-profile` external (form `profile`); plus the AWS SDK chain from env (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, web identity, container credentials) | Key prompt, or a profile name; the region is never asked or stored (`AWS_REGION`, config `settings.region`, else `us-east-1`) | Bearer key: as issued; a short-term key dies with the session that signed it, and opencode cannot tell (W1, W2). Profile and chain: resolved by the AWS SDK on every request, so a `credential_process` profile (Flow's `aixle-aws-creds`) stays fresh | AWS account with Bedrock model access; Flow AWS role | W1–W13 |
+| 10 | `amazon-bedrock` | `key` "Bedrock API key" (also env `AWS_BEARER_TOKEN_BEDROCK`); `aws-profile` external (form `profile`); plus the AWS SDK chain from env (`AWS_PROFILE`, `AWS_ACCESS_KEY_ID`, web identity, container credentials) | Key prompt, or a profile name; the region is never asked or stored (`AWS_REGION`, config `settings.region`, else `us-east-1`) | Bearer key: as issued; a short-term key dies with the session that signed it, and OpenCode cannot tell (W1, W2). Profile and chain: resolved by the AWS SDK on every request, so a `credential_process` profile (Flow's `aixle-aws-creds`) stays fresh | AWS account with Bedrock model access; Flow AWS role | W1–W13 |
 | 11 | `google-vertex` | `key` (Express API key, also env `GOOGLE_VERTEX_API_KEY`); `google-adc` external (form `project`, `location`, default `global`) | Key prompt, or project + location | ADC through `google-auth-library` (`GOOGLE_APPLICATION_CREDENTIALS`, gcloud, workload identity). A raw token only through config `settings.accessToken`, never renewed | GCP project with Vertex AI | G1–G7 |
 | 12 | `azure` | `key` (form `resourceName`; env `AZURE_API_KEY`); `azure-cli` external "Microsoft Entra ID (Azure CLI)", offered only when `az` is on the PATH | Key prompt, or `az` sign-in | Key static. Entra: `az account get-access-token` per call, cached until 5 min before expiry. No `DefaultAzureCredential`, so workload identity only through `az login --federated-token` | Azure OpenAI or Foundry resource with a deployment | A5, Z1–Z8 |
-| 13 | `claude-agent` | `claude-login` external | Runs Claude Code underneath; opencode stores nothing | Whatever Claude Code's own login does | Legal question (subscription in a third-party tool); not planned | X1 |
+| 13 | `claude-agent` | `claude-login` external | Runs Claude Code underneath; OpenCode stores nothing | Whatever Claude Code's own login does | Legal question (subscription in a third-party tool); not planned | X1 |
 | 14 | `cloudflare-ai-gateway` | `key` (form `accountId`, `gatewayId`) | Key prompt | Static | Cloudflare AI Gateway | A5 |
 | 15 | `cloudflare-workers-ai` | `key` (form `accountId`) | Key prompt | Static | Cloudflare account | A5 |
 | 16 | `databricks` | `key`; `DATABRICKS_HOST` env sets the base URL | Key prompt + env | Static | Databricks workspace | A6 |
@@ -106,7 +106,7 @@ local servers, 8 are gone or down, 6 need attention. What Flow has to allow for:
 - **Not every wrong key is `provider.auth`.** Google answers 400 `provider.invalid-request`
   ("API key not valid"), Phase 402 `provider.quota`, Vivgrid a 5xx. Flow's auth-error
   detection has to read the message, not only the type.
-- **opencode retries provider faults and transport errors** (5xx, 522, connection reset,
+- **OpenCode retries provider faults and transport errors** (5xx, 522, connection reset,
   DNS, connection refused) up to about a dozen times over two to four minutes before the
   run fails, each attempt a `{"type":"retry",…}` line (`! retrying (attempt N)` without
   `--format json`, "⚠ Retrying in Ns · attempt N" in the TUI). A step against a dead

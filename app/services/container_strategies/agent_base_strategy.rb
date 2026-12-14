@@ -35,7 +35,7 @@ module ContainerStrategies
       # Device-code, like Grok: the CLI's own default in a container, forced so a desktop
       # check inside it can never pick the browser flow, whose callback cannot arrive here.
       "copilot_cli" => "copilot login --device-code",
-      # opencode's own provider picker, wrapped so only a credential sessions can run on is
+      # OpenCode's own provider picker, wrapped so only a credential sessions can run on is
       # kept (docker/opencode/aixle-opencode-login.sh).
       "opencode" => "/opt/aixle/opencode-login"
     }.freeze

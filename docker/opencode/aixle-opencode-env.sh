@@ -2,7 +2,7 @@
 # Sourced by the helpers Flow execs into a session container (/opt/aixle/opencode-import,
 # /opt/aixle/opencode-conversation).
 #
-# Every opencode command starts opencode, which renews every due credential when it starts. A
+# Every OpenCode command starts OpenCode, which renews every due credential when it starts. A
 # command exec'd into the container does not inherit the proxy variables the entrypoint exports
 # for the agent pane, so they are set here: without them, a renewal would go straight to the
 # vendor and spend a refresh token Flow has already rotated, past the refresh broker

@@ -138,10 +138,10 @@
     },
     {
       "id": "opencode",
-      "label": "opencode",
-      "product_name": "opencode",
+      "label": "OpenCode",
+      "product_name": "OpenCode",
       "vendor": "Anomaly",
-      "description": "The open-source opencode agent, running on the model provider you sign in to",
+      "description": "The open-source OpenCode agent, running on the model provider you sign in to",
       "image": "opencode",
       "dockerfile": "docker/opencode/Dockerfile",
       "cli_version": "2.4.6",
@@ -150,7 +150,7 @@
       "reasoning_effort": {
         "levels": [],
         "models": [],
-        "note": "opencode runs each model at its default reasoning variant."
+        "note": "OpenCode runs each model at its default reasoning variant."
       }
     }
   ]

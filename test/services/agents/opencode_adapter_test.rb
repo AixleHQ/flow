@@ -23,7 +23,7 @@ module Agents
                            "expires" => (expires_in.from_now.to_f * 1000).to_i, "metadata" => metadata }.compact)
     end
 
-    # A person holds one opencode credential per company; a second login belongs to someone else.
+    # A person holds one OpenCode credential per company; a second login belongs to someone else.
     def credential_for(data, user: @user)
       create(:agent_credential, :opencode, user: user, company: @company, config_data: data)
     end
@@ -34,7 +34,7 @@ module Agents
 
     # == Sign-in ==
 
-    test "keeps the one credential the login stored, as opencode exported it" do
+    test "keeps the one credential the login stored, as OpenCode exported it" do
       key = entry("anthropic", { "type" => "key", "key" => "sk-ant-test" })
 
       assert @adapter.auth_complete?([ key ].to_json)
@@ -70,7 +70,7 @@ module Agents
 
     # == Launch ==
 
-    test "a session gets opencode's config and its credential as a one-entry export to import" do
+    test "a session gets OpenCode's config and its credential as a one-entry export to import" do
       credentials = oauth("xai", "device")
 
       files = @adapter.config_files(credentials)
@@ -92,7 +92,7 @@ module Agents
       assert_equal "--prompt \"$(cat /p)\"", @adapter.prompt_argument("\"$(cat /p)\"")
     end
 
-    test "a renewed token is imported into the running opencode's database" do
+    test "a renewed token is imported into the running OpenCode's database" do
       runtime = ContainerRuntime::FakeRuntime.new(agent_type: "opencode")
 
       assert @adapter.deliver_credential(runtime, "abc123", oauth("xai", "device", access: "at-2"))
@@ -102,7 +102,7 @@ module Agents
       assert_includes runtime.execs, [ "su", "opencode", "-c", "/opt/aixle/opencode-import" ]
     end
 
-    test "MCP servers are written in opencode's own shape, with every tool in the model's list" do
+    test "MCP servers are written in OpenCode's own shape, with every tool in the model's list" do
       remote = OpenStruct.new(name: "Aixle Tools", transport: "http", url: "http://web:4002/mcp",
                               headers: { "Authorization" => "Bearer x" })
       local = OpenStruct.new(name: "playwright", transport: "stdio", command: "npx", args: [ "@playwright/mcp" ], env: {})
@@ -121,7 +121,7 @@ module Agents
 
     # == Models ==
 
-    test "the picker offers the signed-in provider's models as opencode listed them" do
+    test "the picker offers the signed-in provider's models as OpenCode listed them" do
       runtime = ContainerRuntime::FakeRuntime.new(agent_type: "opencode")
       runtime.answer_exec("opencode models", stdout: "anthropic/claude-haiku-4-5\nanthropic/claude-sonnet-5-5\n" \
                                                      "openai/gpt-6\nopencode/big-pickle\n")
@@ -135,7 +135,7 @@ module Agents
       assert_equal %w[anthropic/claude-haiku-4-5 anthropic/claude-sonnet-5-5], result[:models].pluck(:model_id)
     end
 
-    test "a session's container is not asked for the models, where opencode could renew past the broker" do
+    test "a session's container is not asked for the models, where OpenCode could renew past the broker" do
       runtime = ContainerRuntime::FakeRuntime.new(agent_type: "opencode")
       credential = credential_for(oauth("gitlab", "pkce"))
 
@@ -143,7 +143,7 @@ module Agents
       assert(runtime.execs.none? { |cmd| cmd.join(" ").include?("opencode models") })
     end
 
-    test "until opencode listed them, the picker offers only its default" do
+    test "until OpenCode listed them, the picker offers only its default" do
       result = @adapter.fetch_available_models_with_source(oauth("xai", "device"))
 
       assert_equal :fallback, result[:source]
@@ -307,7 +307,7 @@ module Agents
       assert_equal held, @adapter.merge_container_credentials(held, key, credential_id: 1)
     end
 
-    test "the write-back reads the sidecar's copy of opencode's database" do
+    test "the write-back reads the sidecar's copy of OpenCode's database" do
       assert_equal [ "/home/opencode/.aixle/opencode-credential.json" ], @adapter.writeback_file_paths
       assert_includes @adapter.auth_file_paths, "/home/opencode/.aixle/opencode-credential.json"
     end
@@ -326,7 +326,7 @@ module Agents
       refute @adapter.refresh_broker_endpoint?("https://other.snowflakecomputing.com/oauth/token-request", snowflake)
     end
 
-    test "the broker answers in the token shape opencode parses, with the ID token a ChatGPT login needs" do
+    test "the broker answers in the token shape OpenCode parses, with the ID token a ChatGPT login needs" do
       chatgpt = oauth("openai", "chatgpt-browser", expires_in: 1.hour)
       xai = oauth("xai", "device", expires_in: 1.hour)
 
@@ -341,7 +341,7 @@ module Agents
 
     # == Usage ==
 
-    # What the sidecar copies out of `session_v2`, measured on 2.4.6: one row per opencode
+    # What the sidecar copies out of `session_v2`, measured on 2.4.6: one row per OpenCode
     # session, a subagent's with its parent's id.
     def usage_file(*rows)
       rows.map do |id, model, tokens, cost|
@@ -350,7 +350,7 @@ module Agents
       end.to_json
     end
 
-    test "usage is opencode's own total per session, priced at its catalogue cost" do
+    test "usage is OpenCode's own total per session, priced at its catalogue cost" do
       content = usage_file(
         [ "ses_1", "claude-sonnet-5-5", { "input" => 3938, "output" => 9, "reasoning" => 4, "cacheRead" => 1536, "cacheWrite" => 10 }, 0.0123 ],
         [ "ses_2", "claude-haiku-4-5", { "input" => 0, "output" => 0, "reasoning" => 0, "cacheRead" => 0, "cacheWrite" => 0 }, 0 ]
@@ -377,7 +377,7 @@ module Agents
       assert_equal 100, @session.reload.usage_statistic.input_tokens
     end
 
-    # A `SessionStep.attempt` span as opencode 2.4.6 exports it (OTLP/JSON).
+    # A `SessionStep.attempt` span as OpenCode 2.4.6 exports it (OTLP/JSON).
     def step_payload(session_id: "ses_1", input: 155, output: 7, cache_read: 30, cache_write: 5, cost: 0.0005,
                      token: @session.route_token)
       attribute = ->(key, value) { { "key" => key, "value" => value.is_a?(String) ? { "stringValue" => value } : value } }
@@ -404,7 +404,7 @@ module Agents
       assert_nil @adapter.default_env_vars(nil)["OTEL_EXPORTER_OTLP_ENDPOINT"]
     end
 
-    test "each step span is a call, with the cached tokens counted apart and opencode's cost" do
+    test "each step span is a call, with the cached tokens counted apart and OpenCode's cost" do
       assert_equal :ok, @adapter.ingest_usage(step_payload, @session)
       assert_equal :accepted, @adapter.ingest_usage(step_payload(token: "another-session"), @session)
 
@@ -431,7 +431,7 @@ module Agents
     end
 
     # Measured on 2.4.6: `opencode session import` keeps the exported totals in `session_v2`,
-    # and opencode adds the new calls to them.
+    # and OpenCode adds the new calls to them.
     test "a restored conversation's totals from the sessions before are not counted again" do
       @adapter.ingest_usage(step_payload, @session)
       totals = usage_file([ "ses_1", "claude-sonnet-4-6", { "input" => 400, "output" => 21, "cacheRead" => 90, "cacheWrite" => 15 }, 0.0011 ])
@@ -445,7 +445,7 @@ module Agents
       assert_in_delta 0.06, stat.total_cents_precise.to_f, 0.0001
     end
 
-    test "cleanup stops opencode and the sidecar, so both report once more, but not tmux or the shell that stops them" do
+    test "cleanup stops OpenCode and the sidecar, so both report once more, but not tmux or the shell that stops them" do
       pattern = Regexp.new(@adapter.telemetry_flush_process)
 
       assert_match pattern, "opencode --standalone --auto --prompt Run the tests"

@@ -694,7 +694,7 @@ module Agents
     end
 
     # The endpoints one stored credential refreshes against. The runtime's own list, unless
-    # its token host depends on the credential (opencode's GitLab instance or Snowflake
+    # its token host depends on the credential (OpenCode's GitLab instance or Snowflake
     # account).
     def refresh_broker_endpoints_for(_credentials)
       refresh_broker_endpoints

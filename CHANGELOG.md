@@ -18,12 +18,12 @@ governance, community health — carry none.
 - **Docs**: each release on the changelog links to itself. A link to one, such as `/changelog#v1.30.0`, opens the page at that release and marks it.
 - **Companies & projects**: the hosted product sends PostHog heatmaps: where people click and move the mouse on each page, with no text, and with the page addresses scrubbed like every other URL. PostHog's exception capture stays off whatever the PostHog project says; browser errors go to Sentry as before.
 - **Companies & projects**: a project's owner decides who besides its members sees it: the company's admins and owners (as before, the default), only the company's owners, or only the owner, a private project with no members. Pick it in **Create New Project** or later on the project's **Settings → Visibility**; elsewhere in the company a hidden project shows only as "Private project · its owner". A private project stays with an owner who leaves the company, with its triggers off, and goes with them if their account is deleted.
-- **Profile**: connect opencode and run sessions and workflow steps on the model provider you
+- **Profile**: connect OpenCode and run sessions and workflow steps on the model provider you
   sign in to in its own login screen: an API key, or a ChatGPT, xAI, GitLab (gitlab.com or a
   self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in.
   Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
-  records each model call's tokens and cost as opencode reports them, while the session runs. A
-  suspended opencode session continues its conversation when restored. Operators can override
+  records each model call's tokens and cost as OpenCode reports them, while the session runs. A
+  suspended OpenCode session continues its conversation when restored. Operators can override
   the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
 ### Changed

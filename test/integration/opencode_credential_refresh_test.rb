@@ -2,7 +2,7 @@
 
 require "test_helper"
 
-# The refresh broker (Agents::RefreshBroker) for an opencode login: opencode renews a due
+# The refresh broker (Agents::RefreshBroker) for an OpenCode login: OpenCode renews a due
 # credential whenever one of its processes starts, so a container presents a refresh token
 # Flow may already have rotated, at an endpoint that depends on the login.
 class OpencodeCredentialRefreshTest < ActionDispatch::IntegrationTest
@@ -37,7 +37,7 @@ class OpencodeCredentialRefreshTest < ActionDispatch::IntegrationTest
       token_request: URI.encode_www_form(grant_type: "refresh_token", refresh_token: refresh_token, **params) }.to_json
   end
 
-  test "answers a ChatGPT token Flow already rotated with the current pair, in the shape opencode reads" do
+  test "answers a ChatGPT token Flow already rotated with the current pair, in the shape OpenCode reads" do
     sign_in(login("openai", "chatgpt-browser", access: "at-1", refresh: "rt-1"))
     sign_in(login("openai", "chatgpt-browser", access: "at-2", refresh: "rt-2"))
 
