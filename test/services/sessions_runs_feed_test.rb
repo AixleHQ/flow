@@ -141,6 +141,20 @@ class SessionsRunsFeedTest < ActiveSupport::TestCase
     assert_equal "running", payload["state"], "one step waiting does not park a run that is executing"
   end
 
+  test "a completed run names the steps it went on without after they failed" do
+    run = create(:workflow_run, :completed, workflow: @workflow, project: @project, user: @user)
+    research = create(:step, workflow: @workflow, name: "Stakeholder research", position: 1)
+    create(:step_run, :skipped, workflow_run: run, step: research, skip_reason: StepRun::SKIPPED_AFTER_FAILURE)
+    drafting = create(:step, workflow: @workflow, name: "Draft email", position: 2)
+    create(:step_run, :skipped, workflow_run: run, step: drafting, skip_reason: "Skipped by user")
+    create(:step_run, :completed, workflow_run: run, step: create(:step, workflow: @workflow, position: 3))
+
+    payload = RunListEntryResource.new(run.reload).to_h
+
+    assert_equal "completed", payload["state"]
+    assert_equal [ "Stakeholder research" ], payload["failedSkippedSteps"]
+  end
+
   test "running leaves out a run whose row reads Queued" do
     parked = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
     create(:step_run, :running, workflow_run: parked)

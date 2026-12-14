@@ -24,6 +24,11 @@ session has nothing to expand. A run that a
 *Planner → Anna*. A run started for a board task names the task — *#12 Fix
 the login redirect* — and links to it, here and in the run's header.
 
+A run that went on past a failed step — one whose **On Failure** is *Skip* —
+still ends **Completed**, and its row carries a warning chip beside the status:
+*⚠ 1*. Hover it to see which steps failed and were skipped. A step someone
+skipped by hand, or one its skip policy left out, is not counted.
+
 Sessions someone kept private show as locked. You can see that they exist and
 what they cost; you cannot read them.
 
@@ -120,6 +125,10 @@ banner and offers to run it again once there is room.
 The **Assets** tab of a run lists the files the agents produced, with download
 and **promote** controls — promoting lifts a file out of the run and into the
 project's [Assets](/docs/assets), where the rest of the team can find it.
+
+Once a run has ended, anyone who can edit the project can **Delete** a file
+there. The file is gone for everyone, and that cannot be undone; a copy already
+promoted to Assets stays, and so does the session log.
 
 A finished session with files waiting for review shows an **Outputs** panel on
 its page, with **Review outputs**: tick what to keep and **Save selected**, or

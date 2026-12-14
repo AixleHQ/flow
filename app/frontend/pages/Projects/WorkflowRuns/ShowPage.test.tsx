@@ -823,4 +823,52 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     fetchSpy.mockRestore();
     await new Promise((resolve) => setTimeout(resolve, 250));
   });
+
+  it('deletes a file of an ended run once confirmed, then reloads the files', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const assets = [buildWorkflowRunAsset({ id: 33, name: 'dossier.md' })];
+    renderAuthedPage(<ShowPage />, { props: seed({ run: makeRun({ state: 'completed' }), assets }) });
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Assets/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Delete$/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Delete "dossier.md"' });
+    expect(within(dialog).getByText(/cannot be brought back/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: /^Delete$/ }));
+
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/v1/projects/7/workflow_runs/42/workflow_run_assets/33',
+        expect.objectContaining({ method: 'DELETE' }),
+      );
+    });
+    await waitFor(() => expect(router.reload).toHaveBeenCalledWith({ only: ['assets'] }));
+    fetchSpy.mockRestore();
+  });
+
+  it('offers no Delete while the run is still going', async () => {
+    const assets = [buildWorkflowRunAsset({ id: 33, name: 'dossier.md' })];
+    renderAuthedPage(<ShowPage />, { props: seed({ run: makeRun({ state: 'running' }), assets }) });
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Assets/ }));
+
+    expect(screen.getByText('dossier.md')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete$/ })).not.toBeInTheDocument();
+  });
+
+  it('offers no Delete to a viewer', async () => {
+    const assets = [buildWorkflowRunAsset({ id: 33, name: 'dossier.md' })];
+    renderAuthedPage(<ShowPage />, {
+      props: seed({
+        run: makeRun({ state: 'completed' }),
+        assets,
+        permissions: buildSharedPermissions({ isAdmin: false, canWrite: false }),
+      }),
+    });
+
+    await userEvent.click(screen.getByRole('tab', { name: /^Assets/ }));
+
+    expect(screen.getByText('dossier.md')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Delete$/ })).not.toBeInTheDocument();
+  });
 });

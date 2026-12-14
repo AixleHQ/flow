@@ -59,6 +59,7 @@ function buildRunEntry(overrides: Partial<ListEntry> = {}): ListEntry {
     userName: 'Artem Petrov',
     stepsCompleted: 1,
     stepsTotal: 1,
+    failedSkippedSteps: [],
     sessions: [
       {
         id: 1986,
@@ -209,6 +210,37 @@ describe('Projects/Sessions/SessionsRunsPage', () => {
       'href',
       '/company/projects/7/tasks/12',
     );
+  });
+
+  it('marks a completed run that went on past a failed step, and names the step on hover', async () => {
+    renderWith(seed({ entries: [buildRunEntry({ failedSkippedSteps: ['Stakeholder research'], sessions: [] })] }));
+
+    const chip = screen.getByLabelText(/^1 step failed/);
+    expect(chip).toHaveTextContent('1');
+
+    await userEvent.hover(chip);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      '1 step failed. Stakeholder research failed and was skipped. The run went on without it.',
+    );
+  });
+
+  it('counts and names every step a run went on without', () => {
+    renderWith(
+      seed({ entries: [buildRunEntry({ failedSkippedSteps: ['Research', 'Enrich', 'Score'], sessions: [] })] }),
+    );
+
+    expect(
+      screen.getByLabelText(
+        '3 steps failed: Research, Enrich and Score failed and were skipped. The run went on without them.',
+      ),
+    ).toHaveTextContent('3');
+  });
+
+  it('marks nothing on a run with no failed steps', () => {
+    renderWith(seed({ entries: [buildRunEntry({ sessions: [] })] }));
+
+    expect(screen.queryByLabelText(/steps? failed/)).not.toBeInTheDocument();
   });
 
   it('names no task for a run started outside the board', () => {

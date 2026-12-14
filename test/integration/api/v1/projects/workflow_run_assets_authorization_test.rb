@@ -9,7 +9,7 @@ require "test_helper"
 #          < Web::Company::Projects::WorkflowRunAssetsPolicy
 #          < Web::Company::ApplicationPolicy):
 #   reads  (index, download)     => project_accessible?
-#   writes (export, export_all, unshare) => project_writable?
+#   writes (export, export_all, unshare, destroy) => project_writable?
 #     (project_writable? == project_accessible? && !current_user.read_only?)
 #
 # current_project is resolved via Project.for_user(current_user).find(:project_id),
@@ -74,6 +74,16 @@ class Api::V1::Projects::WorkflowRunAssetsAuthorizationTest < ActionDispatch::In
   test "export_all is a project write" do
     assert_project_write(transport: :api) do
       post export_all_api_v1_project_workflow_run_workflow_run_assets_path(@project, @run), as: :json
+    end
+  end
+
+  # Each role deletes its own file, so an allowed role never leaves a 404 for the next.
+  test "destroy is a project write" do
+    ended = create(:workflow_run, :completed, workflow: @workflow, project: @project, user: @owner)
+
+    assert_project_write(transport: :api) do |_role|
+      output = create(:workflow_run_asset, workflow_run: ended)
+      delete api_v1_project_workflow_run_workflow_run_asset_path(@project, ended, output), as: :json
     end
   end
 end

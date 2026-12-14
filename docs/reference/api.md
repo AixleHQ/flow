@@ -136,11 +136,15 @@ POST /company/:company_slug/projects/:project_id/workflow_runs/:id/skip_step
 Asset endpoints for a workflow run are in `/api/v1`:
 
 ```
-GET  /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets
-POST /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets/export_all
-POST /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets/:id/export
-GET  /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets/:id/download
+GET    /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets
+POST   /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets/export_all
+POST   /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets/:id/export
+GET    /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets/:id/download
+DELETE /api/v1/projects/:project_id/workflow_runs/:run_id/workflow_run_assets/:id
 ```
+
+`DELETE` removes the file for good, and only once the run has ended: while it runs, later steps
+still read earlier outputs, so the call answers `422`.
 
 ### Terminal sessions
 

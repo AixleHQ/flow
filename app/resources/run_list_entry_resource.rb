@@ -73,6 +73,15 @@ class RunListEntryResource < ApplicationResource
     ordered_step_runs(run).count(&:completed?)
   end
 
+  # A run that went on past a failed step still ends `completed`; these name the
+  # steps it dropped, so the row can say so.
+  typelize "string[]"
+  attribute :failed_skipped_steps do |run|
+    ordered_step_runs(run).select(&:skipped_after_failure?).map do |step_run|
+      step_run.step&.name.presence || "Step #{step_run.step&.position}"
+    end
+  end
+
   typelize :number
   attribute :steps_total do |run|
     run.step_runs_count

@@ -31,4 +31,27 @@ class Api::V1::Projects::WorkflowRunAssetsTest < ActionDispatch::IntegrationTest
     assert_nil response.parsed_body["shareUrl"]
     assert_nil PubliclyShareable.find_shared(token)
   end
+
+  test "destroy deletes an output of an ended run with its stored file" do
+    run = create(:workflow_run, :completed, workflow: @run.workflow, project: @project, user: @owner)
+    output = create(:workflow_run_asset, workflow_run: run)
+    output.update!(file: WorkflowRunAssetUploader.upload(StringIO.new("dossier"), :store))
+    stored = output.file
+
+    delete api_v1_project_workflow_run_workflow_run_asset_path(@project, run, output), as: :json
+
+    assert_response :no_content
+    assert_nil WorkflowRunAsset.find_by(id: output.id)
+    assert_not stored.exists?
+  end
+
+  test "destroy refuses an output of a run that has not ended" do
+    output = create(:workflow_run_asset, workflow_run: @run)
+
+    delete api_v1_project_workflow_run_workflow_run_asset_path(@project, @run, output), as: :json
+
+    assert_response :unprocessable_entity
+    assert_match(/once the run has ended/, response.parsed_body["error"])
+    assert WorkflowRunAsset.exists?(output.id)
+  end
 end
