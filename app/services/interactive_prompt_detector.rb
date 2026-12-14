@@ -215,8 +215,10 @@ class InteractivePromptDetector
   # @param text [String, nil] rendered terminal output (tmux capture-pane)
   # @param agent_type [String, nil] session agent_type; when given, only signatures
   #   declared for that agent are considered
+  # @param log [String, nil] the end of the raw terminal log with its escapes stripped;
+  #   where a detail looks for what a redrawing CLI no longer shows in the pane
   # @return [Result]
-  def self.detect(text, agent_type: nil)
+  def self.detect(text, agent_type: nil, log: nil)
     return Result.new(blocked: false) if text.blank?
 
     tail = current_screen(text)
@@ -232,7 +234,7 @@ class InteractivePromptDetector
       next unless signature[:markers].all? { |marker| tail_text.match?(marker) }
 
       message = "Session terminated: #{signature[:message]}"
-      detail = signature[:detail] && send(signature[:detail], tail, history(text))
+      detail = signature[:detail] && send(signature[:detail], tail, history(text), history(log))
       message = "#{message} #{detail}" if detail.present?
 
       return Result.new(blocked: true, prompt_id: signature[:id], message: truncate(message))
@@ -251,7 +253,7 @@ class InteractivePromptDetector
   KIRO_SENTENCE_END = /\A\s*(?:[❯>]?\s*\d\.\s|What would you like|─{3,})/
   private_constant :KIRO_CALL_LINE, :KIRO_SENTENCE_END
 
-  def self.kiro_question_detail(tail, history)
+  def self.kiro_question_detail(tail, history, log_lines)
     at = tail.rindex { |line| line.match?(/\A\s*Question\z/) }
     return if at.nil?
 
@@ -261,13 +263,21 @@ class InteractivePromptDetector
     # can sit above the tail window: look for it in the whole scrollback, above the dialog.
     history_at = history.rindex { |line| line.match?(/\A\s*Question\z/) }
     above = history_at ? history[0...history_at] : tail[0...at]
-    command = above.reverse_each.filter_map { |line| line[KIRO_CALL_LINE, 1] }.first
+    command = last_call(above)
+    # Kiro redraws its screen in place: the finished calls are gone from the pane, but
+    # the stream it sent still has them.
+    command ||= last_call(log_lines[0...(log_lines.rindex { |line| line.match?(/\A\s*Question\z/) } || log_lines.size)])
     parts = []
     parts << "Kiro said: \"#{clip(sentence, 240)}\"." if sentence
     parts << "Last command: #{clip(command, 120)}." if command
     parts.join(" ")
   end
   private_class_method :kiro_question_detail
+
+  def self.last_call(lines)
+    lines.reverse_each.filter_map { |line| line[KIRO_CALL_LINE, 1] }.first
+  end
+  private_class_method :last_call
 
   # The pane with its scrollback, for the details a message quotes from above the screen.
   def self.history(text)
