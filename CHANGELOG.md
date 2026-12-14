@@ -32,6 +32,7 @@ governance, community health — carry none.
 - Rate limits: the per-address limits count the client address the load balancer appends to `X-Forwarded-For`. A client could name any address in a `Forwarded` header and start a fresh count with every request. A proxy in front of a self-hosted installation must append to `X-Forwarded-For`.
 - Request logs: `ip` is the client address resolved through the trusted proxies, also when a request carries `Forwarded` or `Client-IP`. It was the `X-Real-IP` header, which a load balancer passes on as the client wrote it. Webhook deliveries, MCP calls and agents' credential requests now carry `host`, `ip` and `ff` too; their lines had none.
 - **Companies & projects**: session recordings of the hosted product reach PostHog. Since 1.30.0 none was recorded: the browser never read the PostHog project's replay setting, and without it PostHog does not record.
+- **Sessions & Runs**: the agent images ship mitmproxy 12.3.1, which fixes CVE-2026-111497 (Brotli out-of-bounds write, in CISA KEV) and the other advisories in 12.2.2's dependencies, except four in tornado 6.5.10 that mitmdump never loads. Self-hosted installations: pull the new agent images.
 
 ## [1.30.0] - 2026-12-12
 
