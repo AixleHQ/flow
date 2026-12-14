@@ -197,6 +197,10 @@ that you signed in to with this account, with **Sign out** for each. An app
 stays signed in until you sign it out there, change your password, sign out
 everywhere else, or leave it unused for 30 days.
 
+Each time one of these apps signs in, your Inbox says so: which app, and from
+which browser and address. If it wasn't you, open the item and sign the app out,
+then change your password: a program on your computer may be posing as the app.
+
 ### Your password
 
 A workspace admin who was onboarded with Google, Microsoft or an email link has

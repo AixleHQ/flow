@@ -6,6 +6,8 @@ require "test_helper"
 # OAuth server as MCP clients, with the `cli` scope only they may ask for
 # (docs/design/client-api.md).
 class ClientSignInTest < ActionDispatch::IntegrationTest
+  MAC_CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) " \
+               "Chrome/131.0.0.0 Safari/537.36"
   REDIRECT_URI = "http://127.0.0.1:53682/callback"
   CURSOR_REDIRECT_URI = "cursor://anysphere.cursor-retrieval/oauth/callback"
 
@@ -78,6 +80,59 @@ class ClientSignInTest < ActionDispatch::IntegrationTest
     assert_response :ok
     mcp(tokens["access_token"])
     assert_response :ok
+  end
+
+  test "each sign-in of Aixle Work is told in the Inbox, which the app cannot clear, and an MCP client's is not" do
+    sign_in_as(@user)
+    post mcp_oauth_authorize_path, params: authorize_params(decision: "allow"),
+                                   headers: { "User-Agent" => MAC_CHROME, "REMOTE_ADDR" => "203.0.113.7" }
+    notice = Notification.sole
+    assert_equal [ "app.signed_in", @user, nil ], [ notice.kind, notice.user, notice.company ]
+
+    tokens = sign_in_app
+    get "/api/client/v1/notifications", headers: { "Authorization" => "Bearer #{tokens['access_token']}" }
+    item = response.parsed_body["data"].first
+    assert_equal "Aixle Work signed in to your account", item["text"]
+    assert_equal [ "Chrome on macOS", "203.0.113.7" ], Notification.order(:id).first.kind_definition.meta(notice)
+    assert_match %r{/profile/security\z}, item["url"]
+
+    patch "/api/client/v1/notifications/#{item['id']}", params: { read: true, archived: true }, as: :json,
+                                                        headers: { "Authorization" => "Bearer #{tokens['access_token']}" }
+    assert_response :forbidden
+    assert Notification.find(item["id"]).unread?
+
+    cursor = register_cursor
+    assert_no_difference -> { Notification.count } do
+      post mcp_oauth_authorize_path,
+           params: authorize_params(cursor, redirect_uri: CURSOR_REDIRECT_URI, scope: "mcp", decision: "allow")
+    end
+  end
+
+  test "an app may not register under the name of one of Aixle's own" do
+    [ "Aixle Work", "aixle-cli", "Аixle Work", "A I X L E", "AlxIe" ].each do |name|
+      post "/mcp-oauth/register", params: { client_name: name, redirect_uris: [ REDIRECT_URI ] }.to_json,
+                                  headers: { "Content-Type" => "application/json" }
+
+      assert_response :bad_request, name
+      assert_equal "invalid_client_metadata", response.parsed_body["error"]
+    end
+
+    post "/mcp-oauth/register", params: { client_name: "Claude Code (aixle)", redirect_uris: [ REDIRECT_URI ] }.to_json,
+                                headers: { "Content-Type" => "application/json" }
+    assert_response :created
+  end
+
+  test "an app registered under such a name before cannot be allowed" do
+    posing = MCPAuthClient.register!(client_name: "Aixle Work", redirect_uris: [ REDIRECT_URI ])
+    sign_in_as(@user)
+
+    get mcp_oauth_authorize_path(authorize_params(posing.client_id, scope: "mcp"))
+
+    assert_inertia_page "Integrations/McpAuthorize"
+    assert_inertia_props do |props|
+      assert_equal "invalid", props[:state]
+      assert_equal "This app calls itself by the name of one of Aixle's own apps", props[:message]
+    end
   end
 
   test "an app that asks only to sign in is not let into the MCP server" do

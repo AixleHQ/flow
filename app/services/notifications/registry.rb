@@ -25,6 +25,7 @@ module Notifications
       Kinds::Personal::SessionSuspended,
       Kinds::Personal::RoleChanged,
       Kinds::Personal::InvitationAccepted,
+      Kinds::Personal::AppSignedIn,
       Kinds::Agency::AttachmentChanged,
       Kinds::Agency::AttachmentEnded,
       Kinds::Agency::PeopleChanged,

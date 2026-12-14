@@ -107,6 +107,7 @@ Comments and assignments made by agents count, and name the agent.
 | Your session was suspended or can soon no longer be restored | on |
 | Your role in a workspace changed | on |
 | Someone accepted your invitation | on |
+| One of Aixle's own apps signed in to your account | on |
 | A partner agency started or stopped working with your workspace (admins) | on |
 | A partner agency's people joined or left your workspace (admins) | on |
 | A workflow you shared could not become a company template | on |

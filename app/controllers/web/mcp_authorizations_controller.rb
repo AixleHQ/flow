@@ -44,6 +44,10 @@ class Web::MCPAuthorizationsController < Web::ApplicationController
       code_challenge: authorization.code_challenge, resource: authorization.resource, scope: authorization.scope,
       proof_provider_ids: proved_provider_ids
     )
+    if authorization.client.first_party?
+      Notifications::AppSignIns.notify(current_user, app: authorization.client.name, ip: request.remote_ip,
+                                                     user_agent: request.user_agent)
+    end
     redirect_out(authorization.success_redirect(code))
   end
 

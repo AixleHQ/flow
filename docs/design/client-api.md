@@ -37,10 +37,32 @@ from the list without a request: a self-hosted Flow with no way out to the
 internet signs them in too. A loopback redirect URI matches on any port
 (RFC 8252 §7.3), so the app listens on whatever port is free.
 
-The consent screen names the app by its own name ("Aixle Work"), without the
-"cannot verify this app" warning a self-registered client gets, asks to
-**Sign in to Aixle Work**, and says the app is signed out under
+The consent screen names the app by its own name, in bold ("**Aixle Work**"),
+without the "cannot verify this app" warning a self-registered client gets, asks
+to **Sign in to Aixle Work**, and says the app is signed out under
 **Profile → Security**.
+
+### Who can pose as Aixle Work
+
+A `client_id` is public: anyone who downloads Aixle Work can read it, and a
+secret shipped inside a desktop app would be just as readable (RFC 8252 §8.6).
+What holds the sign-in to the real app is where the code goes:
+
+- Flow sends the code of an Aixle app only to a loopback address, the computer
+  the person's browser runs on, and the code is useless without the PKCE
+  verifier of whoever started the sign-in. A link someone else sends with Aixle
+  Work's `client_id` lands the code on the person's own computer, never with the
+  sender.
+- No other app may call itself Aixle: a name that reads as starting with
+  "Aixle", whatever its case, spacing or lookalike letters, is refused at
+  `/mcp-oauth/register`, in a client ID metadata document, and on a client
+  registered before.
+- What is left is a program on the person's computer that they started
+  themselves and that presents Aixle Work's `client_id`. Flow cannot tell it
+  from the real app. Each sign-in of an Aixle app therefore puts an item in the
+  person's Inbox (`app.signed_in`: the app, the browser, the address), which
+  the client API does not let an app mark read or archive, with a link to sign
+  it out.
 
 ### The flow, for an app
 
@@ -191,7 +213,9 @@ notifies for items past it.
 
 `{"read": true}`, `{"read": false}` or `{"archived": true}`. Archiving reads the
 item too. Answers `{"data": <the item>}`, and tells every screen of the person,
-the web Inbox included, that the Inbox changed.
+the web Inbox included, that the Inbox changed. An `app.signed_in` item is
+refused (`403 not_allowed`): it is read or archived in Flow, so an app posing
+as Aixle Work cannot hide it.
 
 ## 3. The live Inbox channel
 

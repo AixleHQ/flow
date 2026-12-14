@@ -16,6 +16,10 @@ class MCPAuth::RegistrationsController < ActionController::API
       return registration_error("invalid_client_metadata", "Only #{GRANT_TYPES.join(' and ')} are supported")
     end
 
+    if MCPAuth::FirstPartyClients.name_taken?(params[:client_name])
+      return registration_error("invalid_client_metadata", "client_name: names starting with Aixle are Aixle's own apps")
+    end
+
     client = MCPAuthClient.register!(client_name: params[:client_name], redirect_uris: redirect_uris)
     render status: :created, json: {
       client_id: client.client_id,

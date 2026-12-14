@@ -17,7 +17,25 @@ module MCPAuth
       "cli" => { name: "Aixle CLI", redirect_uris: LOOPBACK_REDIRECT_URIS }
     }.freeze
 
+    # Letters that look like the ones of "Aixle" in a consent screen's font: other
+    # scripts' lookalikes, and i, l, 1 and | that sans-serif fonts draw alike.
+    LOOKALIKES = { "а" => "a", "α" => "a", "е" => "e", "ε" => "e", "ё" => "e", "х" => "x", "χ" => "x",
+                   "×" => "x", "l" => "i", "1" => "i", "|" => "i", "!" => "i", "ı" => "i", "і" => "i",
+                   "ι" => "i", "ӏ" => "i", "ł" => "i" }.freeze
+
     module_function
+
+    # Whether a name another app gave itself reads as one of Aixle's: anything
+    # that starts with "Aixle", however spelled or spaced. Only these apps may
+    # carry it, so a consent screen that names Aixle is one of them.
+    def name_taken?(name)
+      skeleton(name).start_with?(skeleton("Aixle"))
+    end
+
+    def skeleton(name)
+      name.to_s.unicode_normalize(:nfkc).downcase.gsub(/./) { |char| LOOKALIKES.fetch(char, char) }
+          .gsub(/[^a-z0-9]/, "")
+    end
 
     def client_id(key) = "#{Endpoints.issuer}/mcp-oauth/clients/#{key}"
 

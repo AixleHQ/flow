@@ -40,10 +40,16 @@ module Api
         # @parameter id(path) [!Integer] The item's id
         # @request_body The change [Hash{ read: Boolean, archived: Boolean }]
         # @response The item as it is now(200) [Hash{ data: Hash{ id: Integer, unread: Boolean, archived: Boolean } }]
+        # @response The notice of an app's sign-in, which only Aixle itself changes(403) [Hash{ error: String, message: String }]
         # @response A newer item about the same thing is unread already(409) [Hash{ error: String, message: String }]
         # @response Nothing to change(422) [Hash{ error: String, message: String }]
         def update
           notification = Notifications::Inbox.visible(current_user, company_ids: reach_company_ids).find(params[:id])
+          if notification.kind == Notifications::AppSignIns::KIND
+            return render_error(:forbidden, "not_allowed",
+                                "An app's sign-in is marked read or archived in Aixle, not by an app")
+          end
+
           read = flag(:read)
           archived = flag(:archived)
           if read.nil? && archived.nil?

@@ -40,6 +40,8 @@ module Notifications
     end
 
     def actionable? = actionable
+    # Belongs to no company, so it is shown in every company's Inbox and no workspace mute applies.
+    def companyless? = category == :product
     def passes_mute? = passes_mute
     def admins_only? = admins_only
 

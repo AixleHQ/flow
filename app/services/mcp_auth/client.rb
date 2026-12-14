@@ -11,8 +11,16 @@ module MCPAuth
 
       first_party = FirstPartyClients.resolve(client_id)
       return first_party if first_party
-      return ClientMetadataDocument.fetch(client_id) if ClientMetadataDocument.url?(client_id)
 
+      client = ClientMetadataDocument.url?(client_id) ? ClientMetadataDocument.fetch(client_id) : registered(client_id)
+      if FirstPartyClients.name_taken?(client.name)
+        raise InvalidClient, "This app calls itself by the name of one of Aixle's own apps"
+      end
+
+      client
+    end
+
+    def self.registered(client_id)
       record = MCPAuthClient.find_by(client_id: client_id.to_s)
       raise InvalidClient, "This app is not registered with Aixle" if record.nil?
 

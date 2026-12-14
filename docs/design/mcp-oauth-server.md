@@ -36,6 +36,11 @@ scope, `cli`, for the client API: [client-api.md](client-api.md).
    - **DCR** (`POST /mcp-oauth/register`, RFC 7591) for clients without a
      document. Every registration is a public client (`token_endpoint_auth_method:
      none`, whatever it asked for), throttled to 30 an hour per address.
+   - Either way, a client may not call itself Aixle: a `client_name` that reads
+     as starting with "Aixle", whatever its case, spacing or lookalike letters
+     (`MCPAuth::FirstPartyClients.name_taken?`), is refused at registration, and
+     a document or an earlier registration that carries one is refused at
+     authorize. Only Aixle's own apps bear the name (docs/design/client-api.md).
 4. `GET /mcp-oauth/authorize` (`Web::MCPAuthorizationsController`). An unknown
    client, or a `redirect_uri` the client did not register, is shown on Aixle's
    page and never redirected. Any other error (no S256 PKCE, a `resource` that is

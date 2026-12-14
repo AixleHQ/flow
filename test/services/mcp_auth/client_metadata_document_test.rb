@@ -19,6 +19,13 @@ class MCPAuth::ClientMetadataDocumentTest < ActiveSupport::TestCase
                                       headers: { "Content-Type" => "application/json" })
   end
 
+  test "refuses a document that names its app after one of Aixle's own" do
+    serve(CLAUDE_CODE.merge(client_name: "Aixle Work"))
+
+    error = assert_raises(MCPAuth::InvalidClient) { MCPAuth::Client.resolve(URL) }
+    assert_equal "This app calls itself by the name of one of Aixle's own apps", error.message
+  end
+
   test "reads the client's name and redirect URIs, and names it by the host it is served from" do
     serve(CLAUDE_CODE)
 
