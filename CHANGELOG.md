@@ -14,7 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Fixed
-
+- Images: the 2.0.0 release published no agent images: `flow-agent-base-core` and the `flow-<runtime>` images have no `2.0.0` tag, so an installation on `flow-web:2.0.0` cannot start a session. Install 2.0.1 instead; the agent base image now builds its arm64 half on an arm64 runner, where the build under emulation failed.
 - **Sessions & Runs**: an OpenCode model picked for a session or a workflow step is accepted.
   OpenCode names its models by provider (`opencode-go/minimax-m4`), which Flow refused as an
   invalid model ID.
