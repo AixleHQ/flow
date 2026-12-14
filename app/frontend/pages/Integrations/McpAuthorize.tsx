@@ -106,7 +106,8 @@ function McpAuthorize({
                 {signsIn ? `Sign in to ${client.label}` : `Connect ${client.label} to Aixle`}
               </Title>
               <Text size="sm">
-                {client.label} will use Aixle as <strong>{account?.name ?? account?.email}</strong>
+                {client.firstParty ? <strong>{client.label}</strong> : client.label} will use Aixle as{' '}
+                <strong>{account?.name ?? account?.email}</strong>
                 {account?.name ? ` (${account.email})` : ''}:{' '}
                 {signsIn && 'see your companies and projects, and read and manage your Inbox'}
                 {signsIn && usesMcp && '; '}

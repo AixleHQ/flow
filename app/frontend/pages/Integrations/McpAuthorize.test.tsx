@@ -43,6 +43,7 @@ describe('McpAuthorize', () => {
       screen.getByText(/Only allow this if you started connecting from an app on this computer/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/cannot verify this app/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Claude Code (claude.ai)', { selector: 'strong' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
     expect(postNavigate).toHaveBeenCalledWith('/mcp-oauth/authorize', { ...authorizeParams, decision: 'allow' });
@@ -97,6 +98,7 @@ describe('McpAuthorize', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Sign in to Aixle Work' })).toBeInTheDocument();
+    expect(screen.getByText('Aixle Work', { selector: 'strong' })).toBeInTheDocument();
     expect(screen.getByText(/will use Aixle as/)).toHaveTextContent(
       'see your companies and projects, and read and manage your Inbox; list your projects',
     );
