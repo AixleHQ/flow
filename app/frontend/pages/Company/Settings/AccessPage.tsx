@@ -3,6 +3,7 @@ import { Alert, Badge, Box, Button, Group, Paper, Stack, Switch, Text, TextInput
 
 import { AuthLayout } from 'layouts/AuthLayout';
 
+import { getCsrfToken } from 'shared/lib/apiFetch';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import {
   companyAuthPolicyPath,
@@ -53,10 +54,6 @@ interface PageProps {
   permissions?: { isOwner?: boolean };
   errors?: { base?: string };
   [key: string]: unknown;
-}
-
-function getCsrfToken(): string {
-  return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 }
 
 // A real form POST, not router.post: verifying redirects to the customer's

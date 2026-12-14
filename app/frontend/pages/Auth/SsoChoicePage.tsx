@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { Button, Paper, Stack, Text, Title } from '@mantine/core';
 
+import { getCsrfToken } from 'shared/lib/apiFetch';
 import { oidcStartPath } from 'shared/routes';
 import { BrandLockup, PageShell } from 'shared/ui';
 
@@ -13,10 +14,6 @@ interface PageProps {
   companyName: string;
   connections: Connection[];
   [key: string]: unknown;
-}
-
-function getCsrfToken(): string {
-  return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 }
 
 export default function SsoChoicePage({ companyName, connections }: PageProps) {
