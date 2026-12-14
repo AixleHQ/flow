@@ -69,22 +69,19 @@ module Api
       def refuse_grant_reaching_no_company
         return if reach_company_ids.any?
 
-        left_out = unreachable_companies
+        left_out = unreachable_companies.to_a
         return if left_out.empty?
 
         render json: { error: "no_company_reach",
                        message: "This sign-in reaches none of your companies: sign the app in again, and sign in " \
                                 "to Aixle the way they require when it asks",
-                       unreachable: left_out }, status: :forbidden
+                       unreachable: UnreachableCompanyResource.new(left_out).to_h }, status: :forbidden
       end
 
       def unreachable_companies
         Company.where(id: current_user.company_memberships.active.select(:company_id))
                .where.not(id: reach_company_ids).order(:name)
-               .map { |company| { id: company.id, slug: company.slug, name: company.name, reason: "sign_in_method" } }
       end
-
-      def absolute_url(path) = path && "#{Settings.protocol}://#{Settings.domain}#{path}"
 
       def not_found = render_error(:not_found, "not_found", "Not found")
 

@@ -28,14 +28,11 @@ module Api
           items = scope.includes(:company).limit(limit + 1).to_a
           page = Notifications::Inbox.preload_quotes(items.first(limit))
 
-          render json: {
-            data: page.map { |notification| row(notification) },
-            meta: {
-              unread: Notifications::Inbox.unread_count(current_user, company_ids: reach_company_ids),
-              needs_action: Notifications::Inbox.needs_action_count(current_user, company_ids: reach_company_ids),
-              next_cursor: (cursor_for(page.last) if items.size > limit)
-            }
-          }
+          render json: NotificationResource.new(page).serialize(meta: {
+            unread: Notifications::Inbox.unread_count(current_user, company_ids: reach_company_ids),
+            needs_action: Notifications::Inbox.needs_action_count(current_user, company_ids: reach_company_ids),
+            next_cursor: (cursor_for(page.last) if items.size > limit)
+          })
         end
 
         # @summary Mark an Inbox item read or unread, or archive it
@@ -58,7 +55,7 @@ module Api
 
           notification.update!(changes_for(notification, read: read, archived: archived))
           Notifications.broadcast([ current_user.id ])
-          render json: { data: row(Notifications::Inbox.preload_quotes([ notification ]).first) }
+          render json: NotificationResource.new(Notifications::Inbox.preload_quotes([ notification ]).first).serialize
         rescue ActiveRecord::RecordNotUnique
           # Repeats collapse into the one unread item of their group, and a newer one is unread already.
           render_error(:conflict, "newer_unread", "A newer notification about this is already unread")
@@ -108,26 +105,6 @@ module Api
             changes[:read_at] = notification.read_at || now
           end
           changes
-        end
-
-        def project_name(notification)
-          notification.params["project_name"] || notification.project&.name
-        end
-
-        def row(notification)
-          kind = notification.kind_definition
-          {
-            id: notification.id, kind: notification.kind, category: kind.category.to_s,
-            text: kind.title(notification).pluck(:text).join, details: kind.meta(notification),
-            quote: notification.quote, highlights: kind.highlights(notification),
-            action_label: kind.action_label(notification),
-            unread: notification.unread?, needs_action: notification.needs_action?,
-            resolved: notification.resolved?, archived: notification.archived_at.present?,
-            count: notification.count, occurred_at: notification.last_occurred_at.iso8601,
-            company: notification.company && { id: notification.company.id, name: notification.company.name },
-            project: notification.project_id && { id: notification.project_id, name: project_name(notification) },
-            url: absolute_url(kind.target_path(notification))
-          }
         end
       end
     end

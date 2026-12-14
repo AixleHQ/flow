@@ -12,10 +12,8 @@ module Api
           memberships = current_user.company_memberships.active.where(company_id: reach_company_ids)
                                     .includes(:company).sort_by { |m| m.company.name }
 
-          render json: {
-            data: memberships.map { |m| { id: m.company.id, slug: m.company.slug, name: m.company.name, role: m.role.to_s } },
-            meta: { unreachable: unreachable_companies }
-          }
+          render json: CompanyResource.new(memberships)
+            .serialize(meta: { unreachable: UnreachableCompanyResource.new(unreachable_companies).to_h })
         end
       end
     end

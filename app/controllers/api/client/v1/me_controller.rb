@@ -10,7 +10,7 @@ module Api
         # @auth [client_bearer]
         # @response The person(200) [Hash{ data: Hash{ id: Integer, name: String, email: String } }]
         def show
-          render json: { data: { id: current_user.id, name: current_user.name, email: current_user.email } }
+          render json: UserResource.new(current_user).serialize
         end
       end
     end

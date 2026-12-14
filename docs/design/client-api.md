@@ -227,8 +227,10 @@ does not.
 `v1` is in the path because desktop and mobile builds stay installed for months.
 Fields and endpoints are only added within `v1`. A change that would break an
 installed app becomes `v2`, mounted beside `v1` on the same base controller
-(`Api::Client::ApplicationController`), and `v1` stays until the apps that call
-it are gone.
+(`Api::Client::ApplicationController`) with its own resources, and `v1` stays
+until the apps that call it are gone. The `v1` resources serve this API alone,
+not the web's Inertia props, so a change to an Inbox page cannot change what an
+installed app reads.
 
 ## 6. Where it lives
 
@@ -240,6 +242,7 @@ it are gone.
 | Grants | `MCPAuthGrant` (`signing_in_apps`, `mcp_apps`, `end_mcp_access_for!`) |
 | Consent and step-up | `Web::MCPAuthorizationsController#step_up`, `Integrations/McpAuthorize.tsx` |
 | The API | `Api::Client::ApplicationController`, `Api::Client::V1::*`, `config/routes/client_api.rb` |
+| Response shapes | `Api::Client::ApplicationResource` (snake_case, `data` root, not a Typelizer type), `Api::Client::V1::*Resource` |
 | Inbox scope | `Notifications::Inbox.visible(user, company_ids:)` |
 | Live channel | `ApplicationCable::Connection` (bearer), `InboxChannel` |
 | Sign out | `Web::Profile::SignedInAppsController`, `Profile/Security.tsx` |
