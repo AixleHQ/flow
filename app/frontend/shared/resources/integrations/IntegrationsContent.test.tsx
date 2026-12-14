@@ -935,7 +935,7 @@ describe('IntegrationsContent', () => {
       expect(window.location.href).toBe(`${BASE}/github_app_install`);
     });
 
-    it('in a project context it navigates to that project’s install endpoint', async () => {
+    it('navigates to that project’s install endpoint', async () => {
       renderPage(
         <IntegrationsContent title="Project Integrations" basePath="/projects/42/integrations" integrations={[]} />,
         { props: settingsProps },
@@ -1096,7 +1096,7 @@ describe('IntegrationsContent', () => {
     expect(settingsLink).toHaveAttribute('target', '_blank');
   });
 
-  describe('project context scope filter', () => {
+  describe('scope filter', () => {
     it('shows both project- and company-scoped integrations by default, with a scope badge', () => {
       renderPage(
         <IntegrationsContent
@@ -1126,7 +1126,7 @@ describe('IntegrationsContent', () => {
         { props: settingsProps },
       );
 
-      // Company-scoped integrations in a project context are read-only: no Remove action.
+      // Company-scoped integrations are read-only: no Remove action.
       expect(screen.queryByRole('button', { name: /Remove/i })).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('radio', { name: 'Project' }));
@@ -1837,7 +1837,7 @@ describe('IntegrationsContent', () => {
       );
     });
 
-    it('hides the edit action for a company-wide integration in a project context', () => {
+    it('hides the edit action for a company-wide integration', () => {
       renderPage(
         <IntegrationsContent
           title="Project Integrations"
