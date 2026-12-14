@@ -39,12 +39,15 @@ runner can use a company-wide one only.
    It is chosen once: the runner's page shows it read-only, and to use another
    integration you create a new runner. Editing the integration's token or
    settings is still done on the Integrations page.
-2. **Container options.** The same `container` settings as a `manual` runner.
-3. **Limits.** **Max concurrency**, and **Max environments**: how many
+2. **Execution mode.** Offered when `external_runners_host` is on: **Container**
+   (the default) or **Host**. See **Host mode** below.
+3. **Container options.** The same `container` settings as a `manual` runner.
+   Host mode hides them, except **Image override**.
+4. **Limits.** **Max concurrency**, and **Max environments**: how many
    workspaces the runner may hold at once (empty means the same as max
    concurrency).
 
-4. **Reuse policy.** What happens to the workspace after a session. **Reset**
+5. **Reuse policy.** What happens to the workspace after a session. **Reset**
    is the default for a new runner. See **The three policies** below.
 
 When you press **Create runner** the platform checks the runner's
@@ -174,6 +177,84 @@ runners. Delete them first: a deleted runner's workspaces are deleted through
 the integration, so the removal also waits until they are gone.
 
 ---
+
+### Host mode
+
+By default a `coder` runner runs the agent in a container on the workspace, as
+a `manual` machine does. In **host mode** the agent's CLI runs on the
+workspace's own machine, with the toolchain the template installed and its
+Docker, the way a developer works there: it can run `docker compose up`. The
+terminal, the IDE, the watcher and the MITM proxy still run, in one *support
+container* that Aixle starts beside the CLI.
+
+The form offers the **Execution mode** only when the `external_runners_host`
+flag is on for your company. Choose it when you create the runner: **Container**
+is the default. After that the runner's edit form shows the mode read-only,
+and switching it needs a new runner. In host mode the form hides the container
+options, which host mode ignores. **Image override** stays: it names the image
+of the support container and the source of the agent's CLI. The runner's page
+shows the mode, and **Agent sudo** for a host runner.
+
+#### What the template must have
+
+The platform installs `aixle-runner` on a host-mode workspace with its host
+sessions enabled, and the runner checks the machine before it takes a session
+(the `facts.host` block of its check-in). The machine needs:
+
+- `bash`, `tar`, `git` and `curl`;
+- `nsenter` and `setpriv` or `runuser` (util-linux);
+- Docker, and a free user ID 1001 for the agent's user `aixle-agent`, which
+  the install creates;
+- a `/workspace` that is absent or was made by the install;
+- `sudo`, when **Agent sudo** is on.
+
+A workspace that fails a check fails its environment with the reason, and its
+workspace is deleted. The reason is on the runner's page and in the failed
+session. Fix the template, then start a session again.
+
+#### The risks, stated plainly
+
+- **The agent is root-equivalent on the machine.** It is in the `docker`
+  group, so it can mount `/` and become root. Aixle does not rely on the agent
+  being an ordinary user. Everything on the machine is within its reach,
+  including the runner's own credential and, under Reuse and Reset, the
+  checkouts of other sessions.
+- **Under Reuse and Reset the agent can take the runner's credential** and use
+  it to read what later sessions on that workspace are given, their secrets
+  included. The cloud-role helpers and the proxy guard against a mistaken
+  agent, not a hostile one.
+- **What a scrub (Reuse) and a reset (Reset) clean.** Both stop the session's
+  processes, remove the support container, empty the agent's home, remove the
+  agent's files in `/tmp` and the proxy logs, empty `/workspace/outputs`, and
+  remove the Docker containers, networks and volumes that carry the session's
+  label or its Compose project name. A scrub keeps the repository checkouts. A
+  reset wipes `/workspace`. Pulled images stay.
+- **What survives both.** Objects made by a bare `docker run`, or under a
+  Compose project name the agent changed, can survive a scrub and a reset. So
+  do changes made through `sudo`.
+- **Fresh is the guarantee.** Under Fresh the workspace is deleted after the
+  session and the environment's credential is revoked, so a stolen credential
+  is dead. The choice of policy is yours, and so is the risk.
+
+#### Agent sudo
+
+**Agent sudo** gives the agent passwordless `sudo` on the machine. Without it
+the agent has no `sudo`, though the `docker` group still reaches root as above.
+
+- **Changes made through it are cleaned only by Fresh.** A scrub and a reset
+  do not undo them.
+- **Root through `sudo` is not the machine's full root.** Everything the agent
+  starts inherits the support container's limits, so root through `sudo` lacks
+  some capabilities, for example `NET_ADMIN` and `SYS_MODULE`.
+- It needs `sudo` on the template. Without it the session fails with
+  `agent_sudo_unavailable`.
+
+#### The IDE
+
+The IDE's editor runs in the support container, and so do its language
+servers: they see the support container's toolchain, not the template's. The
+terminals in the IDE and in the session page run on the host, so a command you
+type there uses the template's toolchain.
 
 ## Adding a machine
 

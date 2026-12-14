@@ -455,4 +455,126 @@ describe('RunnerFormModal for a coder runner', () => {
     expect(sent).not.toHaveProperty('runner_type');
     expect(sent.reuse_policy).toBe('fresh');
   });
+
+  describe('host mode', () => {
+    const renderWithFlag = (flag: boolean, runner?: ReturnType<typeof buildRunner>) =>
+      renderAuthedPage(
+        <RunnerFormModal
+          opened
+          onClose={vi.fn()}
+          runnerTypes={[buildRunnerTypeOption(), buildCoderTypeOption()]}
+          paths={paths}
+          integrations={integrations}
+          runner={runner}
+        />,
+        { props: { features: { externalRunners: true, externalRunnersHost: flag } } },
+      );
+
+    async function pickCoderDialog(user: ReturnType<typeof userEvent.setup>) {
+      const dialog = await screen.findByRole('dialog', { name: 'New runner' });
+      await user.click(within(dialog).getByRole('radio', { name: 'Coder' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Next' }));
+      return dialog;
+    }
+
+    it('offers no host option and no host key with the flag off', async () => {
+      const user = userEvent.setup();
+      renderWithFlag(false);
+      const dialog = await pickCoderDialog(user);
+
+      expect(within(dialog).queryByRole('radio', { name: /^Host/ })).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('Execution mode')).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('switch', { name: /Agent sudo/ })).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('group', { name: /^Host/ })).not.toBeInTheDocument();
+      expect(within(dialog).getByRole('group', { name: /^Give the agent your toolchain/ })).toBeInTheDocument();
+    });
+
+    it('offers container by default and host with the flag on', async () => {
+      const user = userEvent.setup();
+      renderWithFlag(true);
+      const dialog = await pickCoderDialog(user);
+
+      expect(within(dialog).getByRole('radio', { name: 'Container (default)' })).toBeChecked();
+      expect(within(dialog).getByRole('radio', { name: 'Host' })).not.toBeChecked();
+      expect(within(dialog).queryByRole('switch', { name: /Agent sudo/ })).not.toBeInTheDocument();
+      expect(within(dialog).queryByText('What host mode guarantees')).not.toBeInTheDocument();
+    });
+
+    it('hides the container options in host mode, keeps the image override and shows agent sudo and the guarantee', async () => {
+      const user = userEvent.setup();
+      renderWithFlag(true);
+      const dialog = await pickCoderDialog(user);
+
+      await user.click(within(dialog).getByRole('radio', { name: 'Host' }));
+
+      expect(within(dialog).queryByRole('group', { name: /^Give the agent your toolchain/ })).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('radio', { name: /^bridge/ })).not.toBeInTheDocument();
+      expect(within(dialog).getByRole('group', { name: /^Support container/ })).toBeInTheDocument();
+      expect(within(dialog).getByRole('textbox', { name: /^Image override/ })).toBeInTheDocument();
+      expect(within(dialog).getByRole('switch', { name: /Agent sudo/ })).not.toBeChecked();
+      expect(within(dialog).getByText('What host mode guarantees')).toBeInTheDocument();
+      expect(within(dialog).getByText(/can take the runner’s credential and see later sessions/)).toBeInTheDocument();
+      expect(within(dialog).getByText(/bare docker run, and changes made through sudo, survive a scrub/)).toBeInTheDocument();
+      expect(within(dialog).getByText('Fresh deletes the workspace.')).toBeInTheDocument();
+    });
+
+    it('sends the mode and agent sudo, and drops the container options but the image override', async () => {
+      const user = userEvent.setup();
+      renderWithFlag(true);
+      const dialog = await pickCoderDialog(user);
+
+      await user.type(within(dialog).getByRole('textbox', { name: /^Image override/ }), 'ghcr.io/acme/agent:1');
+      await user.click(within(dialog).getByRole('radio', { name: /^host$/ }));
+      await user.click(within(dialog).getByRole('radio', { name: 'Host' }));
+      await user.click(within(dialog).getByRole('switch', { name: /Agent sudo/ }));
+      await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
+      await user.click(await screen.findByRole('option', { name: /Coder \(svc\)/ }));
+      await fillLimits(user, dialog, 'host-box');
+      await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
+
+      expect(sentRunner().config).toEqual({
+        execution_mode: 'host',
+        host: { agent_sudo: true },
+        container: { image_override: 'ghcr.io/acme/agent:1' },
+      });
+    });
+
+    it('sends neither host key when the person goes back to container', async () => {
+      const user = userEvent.setup();
+      renderWithFlag(true);
+      const dialog = await pickCoderDialog(user);
+
+      await user.click(within(dialog).getByRole('radio', { name: 'Host' }));
+      await user.click(within(dialog).getByRole('switch', { name: /Agent sudo/ }));
+      await user.click(within(dialog).getByRole('radio', { name: 'Container (default)' }));
+      await user.click(within(dialog).getByRole('combobox', { name: /^Coder integration/ }));
+      await user.click(await screen.findByRole('option', { name: /Coder \(svc\)/ }));
+      await fillLimits(user, dialog, 'box');
+      await user.click(within(dialog).getByRole('button', { name: 'Create runner' }));
+
+      expect(sentRunner().config).toEqual({});
+    });
+
+    it('shows the mode of an existing host runner read-only, with the container options hidden', async () => {
+      renderWithFlag(false, buildCoderRunner({ config: { execution_mode: 'host', host: { agent_sudo: true } } }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Edit cloud-farm' });
+      const field = within(dialog).getByRole('textbox', { name: /^Execution mode/ });
+      expect(field).toHaveValue('Host');
+      expect(field).toHaveAttribute('readonly');
+      expect(within(dialog).getByText(/To switch the mode, create a new runner/)).toBeInTheDocument();
+      expect(within(dialog).queryByRole('radio', { name: 'Host' })).not.toBeInTheDocument();
+      expect(within(dialog).getByRole('switch', { name: /Agent sudo/ })).toBeChecked();
+      expect(within(dialog).queryByRole('group', { name: /^Give the agent your toolchain/ })).not.toBeInTheDocument();
+    });
+
+    it('shows the mode of an existing container runner read-only when the flag is on', async () => {
+      renderWithFlag(true, buildCoderRunner());
+
+      const dialog = await screen.findByRole('dialog', { name: 'Edit cloud-farm' });
+      expect(within(dialog).getByRole('textbox', { name: /^Execution mode/ })).toHaveValue('Container');
+      expect(within(dialog).queryByRole('radio', { name: 'Host' })).not.toBeInTheDocument();
+      expect(within(dialog).queryByRole('switch', { name: /Agent sudo/ })).not.toBeInTheDocument();
+    });
+  });
 });

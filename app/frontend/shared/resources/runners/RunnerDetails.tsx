@@ -26,9 +26,19 @@ import { StatusBadge } from 'shared/ui/StatusBadge';
 
 import { AddMachine } from './AddMachine';
 import { FieldLabel } from './FieldLabel';
-import { accessWideners, humanize, setKeys, type RunnerPaths, type RunnerTypeOption } from './runnerConfig';
+import {
+  accessWideners,
+  executionMode,
+  hostAgentSudo,
+  humanize,
+  setKeys, type RunnerPaths,
+  type RunnerTypeOption,
+} from './runnerConfig';
 import {
   DEFAULT_REUSE_POLICY,
+  EXECUTION_MODE_COPY,
+  HOST_GUARANTEE_NOTES,
+  HOST_SUDO_COPY,
   idleWhileDisabled,
   lastSeen,
   REUSE_POLICY_COPY,
@@ -99,6 +109,7 @@ export function RunnerDetails({
   const option = runnerTypes.find((t) => t.runnerType === runner.runnerType);
   const keys = setKeys(runner.config, option?.configSchema ?? {});
   const wideners = accessWideners(runner.config);
+  const mode = runner.runnerType === 'coder' ? executionMode(runner.config) : null;
   const scrubExplanations = SCRUB_NOTES.filter((note) => !SCRUB_PAGE_WARNINGS.includes(note));
   const reuseHint =
     [
@@ -193,6 +204,16 @@ export function RunnerDetails({
           {runner.runnerType === 'coder' && (
             <Fact label="Coder integration">{runner.integration?.name ?? 'Removed'}</Fact>
           )}
+          {mode && (
+            <Fact label="Execution mode">
+              <FieldLabel hint={EXECUTION_MODE_COPY[mode].description}>{humanize(mode)}</FieldLabel>
+            </Fact>
+          )}
+          {mode === 'host' && (
+            <Fact label="Agent sudo">
+              <FieldLabel hint={HOST_SUDO_COPY.description}>{hostAgentSudo(runner.config) ? 'On' : 'Off'}</FieldLabel>
+            </Fact>
+          )}
           <Fact label="Created by">{runner.createdByName ?? 'Deleted user'}</Fact>
           <Fact label="Created">{formatDateTime(runner.createdAt)}</Fact>
           <Fact label="Last seen">{lastSeen(runner)}</Fact>
@@ -250,6 +271,23 @@ export function RunnerDetails({
           </Stack>
         )}
       </Section>
+
+      {mode === 'host' && (
+        <Alert
+          color="orange"
+          variant="light"
+          icon={<IconAlertTriangle size={16} />}
+          title="The agent runs on the workspace’s machine"
+        >
+          <Stack gap={2}>
+            {HOST_GUARANTEE_NOTES.map((note) => (
+              <Text key={note} fz="sm">
+                {note}
+              </Text>
+            ))}
+          </Stack>
+        </Alert>
+      )}
 
       <Section title="Capabilities">
         <Group gap="xs">

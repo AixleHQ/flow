@@ -14,6 +14,7 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
+- Runners: the runner form offers the host execution mode for a `coder` runner, when the `external_runners_host` flag is on for the company. The mode is chosen when the runner is created and shown read-only afterwards, `host.agent_sudo` appears in host mode, and the container options host mode ignores are hidden (the image override stays). The runner page shows the mode and the agent sudo, and the user guide has a Host mode section with the template's requirements and the risks.
 - **Inbox**: when Flow is updated to a new release, everyone gets an Inbox item that lists what changed for them and links to that release in the changelog. It shows the first sentence of each change with its area, five at first and the rest on **Show more**, and covers every release skipped since the last one. Turn it off with **What's new when Aixle Flow is updated** on **Profile → Notifications**; muting a workspace does not hold it back.
 - **Docs**: each release on the changelog links to itself. A link to one, such as `/changelog#v1.30.0`, opens the page at that release and marks it.
 - **Companies & projects**: the hosted product sends PostHog heatmaps: where people click and move the mouse on each page, with no text, and with the page addresses scrubbed like every other URL. PostHog's exception capture stays off whatever the PostHog project says; browser errors go to Sentry as before.
