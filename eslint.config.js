@@ -127,13 +127,8 @@ export default typescriptEslint.config(
     // did it before this rule, frozen 2026-09-23 — the list only ever shrinks.
     files: [
       'app/frontend/layouts/AuthLayout.tsx',
-      'app/frontend/pages/Company/Analytics/AnalyticsPage.tsx',
-      'app/frontend/pages/Company/Settings/SettingsPage.tsx',
       'app/frontend/pages/Profile/Show.tsx',
-      'app/frontend/pages/Projects/Integrations/IntegrationsPage.tsx',
-      'app/frontend/pages/Projects/McpServers/McpServersPage.tsx',
       'app/frontend/pages/Projects/Sessions/useCreateOptions.ts',
-      'app/frontend/pages/Projects/Settings/SettingsPage.tsx',
       'app/frontend/shared/components/SessionNewForm.tsx',
       'app/frontend/shared/lib/hooks/useInertiaCableStream.ts',
       'app/frontend/shared/lib/hooks/useProjectPermissions.ts',
