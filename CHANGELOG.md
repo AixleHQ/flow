@@ -15,6 +15,9 @@ governance, community health — carry none.
 
 ### Added
 
+- **Workflows**: **Suggest models** in the workflow builder suggests, for each step and each runtime
+  you have connected, the cheapest model that is enough for it, with why, and sets it on the step in
+  the editor. Operators turn it on with `JEV_API_KEY`; step text is then sent to TypeSafe.
 - **Sessions & Runs**: a file a run produced can be deleted from the run's **Assets** tab once the
   run has ended, by anyone who can edit the project. The file and its stored copy are removed; the
   session log stays.

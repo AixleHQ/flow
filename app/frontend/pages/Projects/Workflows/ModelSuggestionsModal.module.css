@@ -1,0 +1,224 @@
+.section {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--app-border-default);
+}
+
+.label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--app-text-tertiary);
+}
+
+.stepsGrid,
+.rowGrid {
+  display: grid;
+  gap: 16px;
+}
+
+.stepsGrid {
+  grid-template-columns: 28px minmax(0, 1.5fr) 104px minmax(0, 3fr);
+  align-items: center;
+  min-height: 38px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--app-border-subtle);
+}
+
+.rowGrid {
+  grid-template-columns: 28px minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1.25fr) minmax(0, 1.45fr) 176px;
+  align-items: start;
+  padding: 12px 0;
+}
+
+.head {
+  font-size: 12px;
+  color: var(--app-text-tertiary);
+  border-bottom: 1px solid var(--app-border-default);
+}
+
+.rowGrid.head {
+  border-bottom: none;
+  padding: 10px 0 8px;
+}
+
+.row {
+  border-top: 1px solid var(--app-border-default);
+}
+
+.num {
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--app-text-tertiary);
+}
+
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--app-text-secondary);
+}
+
+.muted {
+  color: var(--app-text-secondary);
+  font-size: 12px;
+}
+
+.faint {
+  color: var(--app-text-tertiary);
+  font-size: 12px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--app-text-secondary);
+  border: 1px solid var(--app-border-default);
+}
+
+.kindDeciding {
+  color: var(--app-text-primary);
+  border-color: var(--app-border-strong);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--app-accent);
+  flex-shrink: 0;
+}
+
+.pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border-strong);
+  color: var(--app-text-secondary);
+  white-space: nowrap;
+}
+
+.pill[data-tone='simple'] {
+  color: var(--app-text-primary);
+}
+
+.pill[data-tone='moderate'],
+.pill[data-tone='info'] {
+  color: var(--app-info-fg);
+  background: var(--app-info-bg);
+  border-color: var(--app-info-border);
+}
+
+.pill[data-tone='hard'] {
+  color: var(--app-accent);
+  background: var(--mantine-primary-color-light);
+  border-color: var(--app-accent);
+}
+
+.pill[data-tone='fits'] {
+  color: var(--app-success-fg);
+  background: var(--app-success-bg);
+  border-color: var(--app-success-border);
+}
+
+.pill[data-tone='warn'] {
+  color: var(--app-warning-fg);
+  background: var(--app-warning-bg);
+  border-color: var(--app-warning-border);
+}
+
+.ladder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 6px;
+  background: var(--app-bg-elevated);
+  font-size: 12px;
+}
+
+.suggested {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-weight: 600;
+}
+
+.useCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.applied {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  color: var(--app-success-fg);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.why {
+  margin: 0 0 14px 44px;
+  padding: 14px 16px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 6px;
+  background: var(--app-bg-elevated);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.4fr);
+  gap: 24px;
+  line-height: 1.5;
+}
+
+.whyColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--app-border-default);
+}
+
+.footerText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--app-text-secondary);
+}
+
+.warning svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--app-warning-fg);
+}

@@ -2132,3 +2132,100 @@ describe('Projects/Workflows/BuilderPage drafts', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('Projects/Workflows/BuilderPage model suggestions', () => {
+  const SUGGEST_ROUTE = 'POST /api/v1/projects/7/workflows/3/model_suggestions';
+  const verdict = { fits: true, reason: null, weakAt: [] };
+  const suggestions = {
+    steps: [
+      {
+        key: '1',
+        name: 'Draft spec',
+        rated: true,
+        difficulty: 0.3,
+        rung: 'simple',
+        kinds: [],
+        decidingGroups: [],
+        verdicts: { haiku: verdict, sonnet: verdict },
+      },
+    ],
+    runtimes: [
+      {
+        agentType: 'claude_code',
+        label: 'Claude Code',
+        models: [
+          { modelId: 'claude-haiku-5-5', displayName: 'Haiku' },
+          { modelId: 'claude-sonnet-5-5', displayName: 'Sonnet' },
+        ],
+        ladder: { simple: null, moderate: null, hard: null },
+        picks: { '1': { modelId: 'claude-haiku-5-5', fallback: false, alsoFits: [], ruledOut: [] } },
+      },
+    ],
+    modelKeys: { 'claude-haiku-5-5': 'haiku', 'claude-sonnet-5-5': 'sonnet' },
+    models: {
+      haiku: {
+        name: 'Claude Haiku 5.5',
+        vendor: 'anthropic',
+        level: 1980,
+        price: null,
+        blendedPrice: 0.2,
+        basedOn: { benchmarks: 1, sources: 1 },
+        categories: {},
+      },
+      sonnet: {
+        name: 'Claude Sonnet 5.5',
+        vendor: 'anthropic',
+        level: 2239,
+        price: null,
+        blendedPrice: 4,
+        basedOn: { benchmarks: 1, sources: 1 },
+        categories: {},
+      },
+    },
+    bars: {
+      simple: { level: 1980, model: 'haiku' },
+      moderate: { level: 2239, model: 'sonnet' },
+      hard: { level: 2239, model: 'sonnet' },
+    },
+    groups: {},
+  };
+
+  it('is offered only where the deployment can rate steps', () => {
+    renderAuthedPage(<BuilderPage />, { props: projectProps() });
+
+    expect(screen.queryByRole('button', { name: 'Suggest models' })).not.toBeInTheDocument();
+  });
+
+  it('applies a suggestion to the editor, which then has a change to save', async () => {
+    const agentModels = [
+      {
+        agentType: 'claude_code',
+        defaultModel: 'claude-sonnet-5-5',
+        models: [
+          { modelId: 'claude-haiku-5-5', displayName: 'Haiku', reasoningEffortLevels: [] },
+          { modelId: 'claude-sonnet-5-5', displayName: 'Sonnet', reasoningEffortLevels: [] },
+        ],
+      },
+    ];
+    answerFetch({ [SUGGEST_ROUTE]: suggestions });
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({
+        modelSuggestionsAvailable: true,
+        agentModels,
+        defaultAgentRuntime: 'claude_code',
+        steps: [makeStep({ id: 1, name: 'Draft spec', position: 1 })],
+      }),
+    });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest models' }));
+    const row = await screen.findByRole('group', { name: 'Draft spec' });
+    expect(within(row).getByText('Also pins the step to Claude Code')).toBeInTheDocument();
+    await userEvent.click(within(row).getByRole('button', { name: 'Use Claude Haiku 5.5' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Required agent runtime' })).toHaveValue('Claude Code');
+    expect(screen.getByRole('combobox', { name: 'Preferred model' })).toHaveValue('Haiku');
+  });
+});

@@ -1,6 +1,15 @@
 # Workflow model recommendations
 
-Proposed, not built.
+Built. Where the build departs from the first proposal:
+
+- the steps block names no bar; each runtime tab shows that runtime's models per difficulty instead,
+  and the Claude anchor models are named only under Why;
+- when no model of a runtime reaches a step's bar, the tab offers the runtime's strongest model,
+  marked "below the bar";
+- Use changes the step in the builder's editor, and Save keeps it, instead of a server-side step
+  update;
+- the window rates the editor's unsaved steps (`POST`), so only someone who can edit the workflow
+  opens it.
 
 A **Suggest models** button on the workflow builder. It opens a window that rates each step: how hard
 it is and what kinds of work it needs. A tab per runtime then shows which of that runtime's models
@@ -26,7 +35,11 @@ Three parts make the suggestion:
 - **A tab for every runtime the person has connected**, not only the one the step runs on.
 - **Bars named after models.** A simple step needs a model at least as good as Claude Haiku 5.5, a
   moderate one Claude Sonnet 5.5, a hard one Claude Opus 5.5. Each runtime's models are measured
-  against those levels, so the window can say "at least as good as Sonnet 5.5" in any tab.
+  against those levels. The window names the anchors only under Why; a tab names its own runtime's
+  models ("Codex models by difficulty: simple GPT-6.1 Terra · moderate GPT-6.2 Sol · hard GPT-6.3
+  Astra").
+- **Always a suggestion.** When no model of a runtime reaches a step's bar, the tab offers that
+  runtime's strongest model, marked "below the bar", rather than nothing.
 - **Cheaper only, on the step's own runtime.** Real runs show no sign that a step fails more often on
   a lower rung, nor that it does better on a higher one (section 5). A step whose current model is
   below its bar gets a "below the bar" mark, not a suggestion to move up.
@@ -37,86 +50,92 @@ Three parts make the suggestion:
 
 ## 2. What the person sees
 
-The builder (`BuilderPage`) gets a **Suggest models** action. It opens a wide modal.
+The builder (`BuilderPage`) gets a **Suggest models** button in its header, before History. It shows
+to someone who can edit the workflow, on a deployment with a classifier key. It opens a wide modal.
 
 ```
- Model suggestions · Dev pipeline                          From the step text, not from its runs
+ Model suggestions · Dev pipeline
+ Rated from each step's text, not from its runs. The cheapest model that is enough comes first.
  ─────────────────────────────────────────────────────────────────────────────────────────────────
  Steps
-   1 Triage the card      simple    needs ≥ Haiku 5.5    tools, writing
-   2 Implement            hard      needs ≥ Opus 5.5     writes code ●, reads code ●, long autonomy
-   3 Review the PR        moderate  needs ≥ Sonnet 5.5   reads code ●, reasoning
+   1 Triage the card      simple    tools, writing
+   2 Implement            hard      writes code ●, reads code ●, long autonomy
+   3 Review the PR        moderate  reads code ●, reasoning
  ─────────────────────────────────────────────────────────────────────────────────────────────────
- [ Claude Code ]  [ Codex ]  [ Cursor ]
-   1 Triage the card   Haiku 5.5  $0.20     now: Sonnet 5.5, fits          [Use Haiku 5.5]
-   2 Implement         Opus 5.5   $8.00     now: Opus 5.5, fits
-   3 Review the PR     Sonnet 5.5 $4.00     now: Haiku 5.5, below the bar
+ [ Claude Code  1 cheaper ]  [ Codex ]  [ Grok ]
+   Claude Code models by difficulty: simple Haiku 5.5 · moderate Sonnet 5.5 · hard Opus 5.5
+   1 Triage the card   Haiku 5.5  $0.20   now: Sonnet 5.5, fits            [Use Haiku 5.5]
+   2 Implement         Opus 5.5   $8.00   now: Opus 5.5, fits              Already on it
+   3 Review the PR     Sonnet 5.5 $4.00   now: Haiku 5.5, below the bar    Only cheaper models…
                        ▸ Why
+ ─────────────────────────────────────────────────────────────────────────────────────────────────
+ Use pins the step to this runtime and model …                                          [Close]
 ```
 
-**Steps.** One row per step:
+**Steps.** One row per step: its difficulty, and the kinds of work it needs, those rated 0.7 or
+more. The ones that can rule a model out (section 3.3) carry a dot. A step the classifier could not
+rate says so, with a Retry; the other rows still show.
 
-- its difficulty, and the bar it sets ("needs a model at least as good as Sonnet 5.5");
-- the kinds of work it needs, those rated 0.7 or more. The ones that can rule a model out (section
-  3.3) are marked;
-- "could not classify" when the classifier call failed. The other rows still show.
+**Tabs.** One per runtime the viewer has connected, in the viewer's runtime order, each with the
+number of cheaper suggestions for the steps that run on it. A line beside the tabs links to the
+profile, where more runtimes are connected. Under the tabs, a strip names the runtime's model for a
+simple, a moderate and a hard step that needs no specialist work. In a tab, one row per step:
 
-**Tabs.** One per runtime the viewer has connected, in the viewer's runtime order. A line under the
-tabs says that more runtimes can be connected in the profile. In a tab, one row per step:
+- **Suggested**: the cheapest of the runtime's models that fits the step, with its blended price.
+  When none fits, the runtime's strongest model, marked "below the bar";
+- **Also fits**: the next three fitting models by price;
+- **Now**: on the step's own runtime, its current model (the credential's default model for a step
+  that pins none) and whether it fits, is below the bar, is weak at a kind of work the step needs,
+  or is not rated. On another runtime's tab, the runtime the step runs on;
+- **Use**: on the step's own runtime it shows only when the suggestion is cheaper than the current
+  model, or when the current model has no known price; otherwise the row says "Already on it" or
+  "Only cheaper models are offered here". On another runtime's tab it moves the step there. After a
+  Use the row says what changed, with Undo;
+- **Why**, folded, in three columns: the bar (the rung's level and anchor model) with the suggested
+  model's level and how many benchmarks and sources it comes from; for each kind of work the step
+  needs, the model's level there, its confidence, a weak mark, and the benchmark that weighs most,
+  linked to its source's leaderboard; the runtime's other models grouped by why they were ruled out,
+  and those that are not rated. It links to how the models are rated.
 
-- **Suggested**: the cheapest of the runtime's models that fits the step, with its blended price;
-- **Also fits**: the next few fitting models by price;
-- **Now**, when the step runs on this runtime: its current model and whether it fits, is below the
-  bar, is weak at a kind of work the step needs, or is not rated;
-- **Use**: sets the suggested model on the step. On the step's own runtime it shows only when the
-  suggested model is cheaper than the current one. On another runtime's tab it also moves the step to
-  that runtime;
-- **Why**, folded: the bar and the suggested model's level; for each kind of work that decides, the
-  model's level there, its confidence and the benchmark that weighs most ("Vibe Code Bench: 10th of
-  53"); the runtime's other models with the reason each was ruled out ("Haiku 5.5: below the bar",
-  "DeepSeek V4.1 Flash: weak at reading documents"). It links to how the models are rated.
+**Use** sets `preferred_model` and `required_agent_runtime` on the step in the editor, the same
+change a person makes with the step editor's pickers, and keeps `reasoning_effort` only when the step
+stays on its runtime and the new model offers that level. Nothing is stored until Save; the footer
+counts the steps changed. **Use all cheaper** applies every cheaper suggestion for the steps that run
+on the tab's runtime.
 
-When no model of a runtime reaches a step's bar, the row says so and names the runtime's strongest
-model.
-
-**Use** sets `preferred_model` on the step, and `required_agent_runtime` when the tab's runtime is
-not the step's pinned one. It clears `reasoning_effort` if the new model does not offer that level,
-as the step editor already does when the model changes. **Use all** on a tab applies every cheaper
-suggestion for the steps that run on that runtime.
-
-A step that pins no runtime runs on the first runtime in its owner's runtime order. Using a
-suggestion pins that runtime, and the row says so. A pinned step no longer moves to the next runtime
-when the first one runs out of quota.
+The footer always warns that Use pins the step: a pinned step runs only on that runtime and model,
+and waits when the runtime runs out of quota instead of moving to the next runtime in its owner's
+order.
 
 ## 3. How it works
 
 ### 3.1 The request
 
-`GET /api/v1/projects/:project_id/workflows/:workflow_id/model_suggestions` answers with the steps'
-ratings and, per runtime, a row per step. Anyone who can open the workflow can call it. Use goes
-through the existing step update, so it needs the right to edit the workflow. The backend:
+`POST /api/v1/projects/:project_id/workflows/:workflow_id/model_suggestions` takes the builder's
+unsaved workflow (`aggregate`, as Save sends it), so the window rates what the editor shows. It
+needs the right to edit the workflow (`ModelSuggestionsPolicy`), and changes nothing. The backend
+(`ModelSuggestions::Suggester`):
 
 1. **Lists the runtimes and their models**: the viewer's connected runtimes, each with its
    credential's model list (`CompanyMembership#agent_models_for_props`), the list the step editor's
-   model picker shows.
-2. **Finds each step's runtime and model.** The runtime is the step's `required_agent_runtime`, else
-   the first in the viewer's runtime order (`Agents::RuntimeOrder`), as
-   `SessionService#workflow_step_runtime` does for a run. The model is the step's `preferred_model`,
-   else the default model of the viewer's credential for that runtime.
-3. **Builds each step's text** (section 3.2).
-4. **Reads the rating from the cache, or asks the classifier.** The cache key is a digest of the text
-   and the question set's version. Ratings live in the Redis cache store for 30 days. A step is asked
-   again only when its text changes. Draft copies and duplicated workflows reuse the same ratings.
-5. **Applies the rule** (section 3.3): the step's bar and the kinds of work that decide.
-6. **Rates each runtime's models** from the scores file (section 3.4) and picks the cheapest that
-   fits.
-7. **Compares with the current model**, on the step's own runtime.
+   model picker shows. A runtime that lists one model several times (`claude-sonnet-5-5-high`,
+   `-medium`) is judged once, under the plain id where there is one.
+2. **Builds each step's text** (section 3.2).
+3. **Reads the rating from the cache, or asks the classifier.** The cache key is a digest of the text
+   and the question set's version (`ModelSuggestions::Kinds::VERSION`). Ratings live in the Redis
+   cache store for 30 days; a failed rating is not cached. A step is asked again only when its text
+   changes. Draft copies and duplicated workflows reuse the same ratings.
+4. **Applies the rule** (section 3.3): the step's bar and the kinds of work that decide.
+5. **Rates each runtime's models** from the scores file (section 3.4) and picks the cheapest that
+   fits, and the runtime's model for each rung with no specialist work (the strip).
 
-The answer carries, per step, the difficulty, the bar's anchor model, the sixteen ratings and the
-reason. Per runtime and step it carries the suggested model, the others that fit, the ruled-out
-models with their reasons, and the current model's status. The rated details of each model the
-answer names (level, price, the deciding kinds of work with their evidence) come once, in a separate
-`models` map.
+The answer carries, per step, the difficulty, the rung, the kinds of work rated 0.7 or more, and a
+verdict for every rated model the viewer's runtimes offer. Per runtime and step it carries the
+suggested model, the others that fit and the ruled-out ones with their reasons. `modelKeys` maps every
+model id it may need (the runtimes' models, their default models, the models the steps pin) to its
+entry in the scores file; `models` carries each entry once (level, price, the groups some step needs
+with their evidence and source). It does not judge the steps' current models: the editor changes
+them as suggestions are applied, so the window looks them up in `modelKeys` and the verdicts.
 
 Classifier calls for the steps that are not cached run up to four at a time, with a 15-second timeout
 each and two retries on rate limits and server errors (`faraday-retry`).
@@ -129,7 +148,8 @@ each and two retries on rate limits and server errors (`faraday-retry`).
 - the step's name and its rendered instructions (`InstructionReferences::Renderer`);
 - the agent's persona;
 - the sub-steps;
-- the names of the tools, skills and MCP servers the step gets;
+- the tools, skills and MCP servers the step gets, its own and the workflow's base ones, each with
+  its name and description;
 - the names of its expected outputs.
 
 The text is cut at 60,000 characters. It never includes repository content, secrets or config item
@@ -166,7 +186,7 @@ Each kind of work is a yes/no question that returns a probability:
 | long autonomy | autonomy | no | Running for a long time alone: dozens of actions, often more than half an hour, with no person to ask, recovering from errors to finish the whole task. |
 
 **Adapter.** The call goes through one app-owned client (`ModelSuggestions::Classifier`), with a fake
-for tests. Another decision model with the same question types, such as Google's Gemini Decision 1,
+for tests (`FakeModelClassifier`). Another decision model with the same question types, such as Google's Gemini Decision 1,
 can take Jev's place behind it.
 
 **Cost.** Jev bills $0.042 per million input tokens, and output is free. The seventeen questions take
@@ -201,7 +221,9 @@ kind of work. Weak means the bottom 40% of rated models in that group, at medium
 ([model scores](./model-scores.md#7-weak)).
 
 **Suggested**: the cheapest model that fits, by a 3:1 blend of input and output price, the stronger
-one on a tie. A model with no price can fit, and shows under also fits, but is not suggested.
+one on a tie. A model with no price can fit, and shows under also fits, but is not suggested over a
+priced one; when only models with no price fit, the strongest of them is. When nothing fits, the
+runtime's strongest rated model is suggested and marked "below the bar".
 
 With the scores file as generated for this design, a step that needs no specialist work gets:
 
@@ -215,7 +237,7 @@ With the scores file as generated for this design, a step that needs no speciali
 | Copilot CLI | Haiku 5.5 | Gemini 4 Hydrogen | Gemini 4 Neon |
 | OpenCode | DeepSeek V4.1 Flash | Gemini 4 Hydrogen | Gemini 4 Neon |
 | Antigravity | Haiku 5.5 | Gemini 4 Hydrogen | Gemini 4 Neon |
-| Grok | Grok 4.7 | none reaches the bar | none reaches the bar |
+| Grok | Grok 4.7 | Grok 4.7, below the bar | Grok 4.7, below the bar |
 
 The models come from each runtime's public model list. In the app, the viewer's own model list
 decides.
@@ -223,9 +245,10 @@ decides.
 ### 3.4 The scores file
 
 `config/model_scores.json` rates every model on one scale. Per model: name, vendor, list price,
-overall level, and per capability group a level, a confidence, a weak flag and the benchmark that
-weighs most. It also names the three anchor models. [Model scores](./model-scores.md) has the method,
-the benchmarks and their sources.
+overall level with the number of benchmarks and sources behind it, the aliases a runtime may use, and
+per capability group a level, a confidence, a weak flag and the benchmark that weighs most, with its
+place and source. It also names the three anchor models and, per source, its name and the URL of its
+leaderboard. [Model scores](./model-scores.md) has the method, the benchmarks and their sources.
 
 **Finding a runtime's model in the file.** Runtimes report model ids in their own forms. The lookup:
 
@@ -239,8 +262,9 @@ such as `sonnet` or `amazon-ergo`. A model id that matches neither (`auto`, `def
 inference profile ARN) is not rated.
 
 The file is generated by scripts outside the app and committed when a vendor ships a model. A test
-checks that it parses, that the anchor models are in it, and that every model has a level and a
-category map.
+checks that it parses, that the anchor models are in it, that every model has a level and a category
+map, and that every piece of evidence names a source the file lists. The lookup rule exists twice, in
+the generator and in `ModelSuggestions::Scores.normalize`: a change goes into both.
 
 ## 4. Data model
 
@@ -316,8 +340,6 @@ necessarily good work. Section 7 has the check that would.
 
 - **Check the work, not the failures.** Before launch, run a sample of steps on their current model
   and on the suggested one, and have a reviewer compare the results blind.
-- **Unpinned steps.** Using a suggestion pins the runtime, which turns off the move to the next
-  runtime when quota runs out. The alternative is to suggest only for steps that already pin one.
 - **Runtimes not connected.** Their tabs could show the runtime's public model list, so a person sees
   what connecting it would give. The first version shows connected runtimes only.
 - **When to classify.** On click, or in the background when a step is saved, so the window opens
