@@ -411,6 +411,31 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
     assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
   end
 
+  # A repeated wait command, no failing call: Kiro still opens the dialog.
+  KIRO_REPEATED_COMMAND_PANE = <<~PANE
+    • Running: sleep 60
+        ╰ exit 0
+    #{"─" * 160}
+     Question
+     I've been trying to use "execute_bash" but it's failed 7 times in a row. I'm clearly stuck in a loop.
+
+     ❯ 1. Cancel
+       2. Keep Iterating
+    #{"─" * 160}
+       esc to cancel · ↑↓ to navigate · ↵ to submit
+  PANE
+
+  test "the Kiro dialog's message names the dialog and the last command the agent ran" do
+    result = InteractivePromptDetector.detect(KIRO_REPEATED_COMMAND_PANE, agent_type: "kiro_cli")
+
+    assert result.blocked?
+    assert_match(/"Question" dialog/, result.message)
+    assert_match(/Last command: Running: sleep 60/, result.message)
+    assert_match(/Kiro said: "I've been trying/, result.message)
+    assert_match(/no call need have failed/, result.message)
+    assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
+  end
+
   test "does not fire once Kiro has moved past its Question dialog" do
     moved_on = "#{KIRO_QUESTION_PANE}#{KIRO_WORKING_SCREEN}"
 

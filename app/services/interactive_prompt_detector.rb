@@ -27,7 +27,7 @@
 # Sibling of QuotaErrorDetector — same shape, a different blocker. Its caller is
 # Sessions::Checks::BlockingPrompt, on the snapshot Sessions::Monitor reads.
 class InteractivePromptDetector
-  MAX_MESSAGE_LENGTH = 500
+  MAX_MESSAGE_LENGTH = 700
 
   # How much of the pane's tail counts as "the current screen". The caller captures
   # up to 1,000 scrollback lines; a rendered dialog spans ~10 of them, so this is
@@ -138,18 +138,23 @@ class InteractivePromptDetector
                "admin to drop that setting."
     },
     {
-      # Kiro's agent server opens this itself when a tool has failed 7 times in a row
-      # (2.34.0, FailureDetectionNode), whatever the session's instructions say; the
-      # model has no part in it and no setting turns it off. Headless mode would carry
-      # on without an answer, the TUI waits for a person.
+      # Kiro's agent server opens this itself when it takes the agent for stuck in a
+      # loop (2.34.0, FailureDetectionNode): a tool that failed 7 times in a row, or the
+      # same command repeated, such as a `sleep` run again and again to wait for someone.
+      # It happens whatever the session's instructions say and no setting turns it off.
+      # The dialog's own sentence names the trigger only in Kiro's words, and the
+      # failure count in it is not a failure of any call, so the message quotes the
+      # sentence and the last command above the dialog. Headless mode would carry on
+      # without an answer, the TUI waits for a person.
       id: :kiro_question,
       agent_types: %w[kiro_cli],
       markers: [ /^\s*Question$/ ],
       footer: /\A\s*esc to cancel · ↑↓ to navigate · ↵ to submit\z/,
       message: 'Kiro is blocked on its "Question" dialog, which a non_interactive ' \
-               "session cannot answer. Kiro asks on its own after a tool fails 7 times " \
-               "in a row and waits for a person to choose Cancel or Keep Iterating; the " \
-               "failing tool call is just above the dialog in the session's terminal."
+               "session cannot answer. Kiro asks it when it takes the agent's calls for a " \
+               "loop (a repeated command, or a tool failing 7 times in a row); no call " \
+               "need have failed.",
+      detail: :kiro_question_detail
     },
     {
       # Copilot CLI 1.0.108 asks this for a working directory missing from trustedFolders,
@@ -225,15 +230,37 @@ class InteractivePromptDetector
       next unless signature[:footer].match?(tail.last)
       next unless signature[:markers].all? { |marker| tail_text.match?(marker) }
 
-      return Result.new(
-        blocked: true,
-        prompt_id: signature[:id],
-        message: truncate("Session terminated: #{signature[:message]}")
-      )
+      message = "Session terminated: #{signature[:message]}"
+      detail = signature[:detail] && send(signature[:detail], tail)
+      message = "#{message} #{detail}" if detail.present?
+
+      return Result.new(blocked: true, prompt_id: signature[:id], message: truncate(message))
     end
 
     Result.new(blocked: false)
   end
+
+  # What Kiro's dialog says and the last command above it, for the failure message.
+  # The tool calls Kiro draws start with "• " (the tool, or the command it ran), with
+  # the call's own output on the "╰" lines below.
+  def self.kiro_question_detail(tail)
+    at = tail.rindex { |line| line.match?(/\A\s*Question\z/) }
+    return if at.nil?
+
+    sentence = tail[(at + 1)..].find { |line| line.strip.present? }
+    call_at = tail[0...at].rindex { |line| line.match?(/\A\s*• /) }
+    parts = []
+    parts << "Kiro said: \"#{clip(sentence, 160)}\"." if sentence
+    parts << "Last command: #{clip(tail[call_at].strip.delete_prefix('• '), 120)}." if call_at
+    parts.join(" ")
+  end
+  private_class_method :kiro_question_detail
+
+  def self.clip(text, length)
+    text = text.strip
+    text.length > length ? "#{text[0, length]}…" : text
+  end
+  private_class_method :clip
 
   # The pane's trailing block: the last TAIL_LINES nonblank lines. tmux pads
   # capture-pane output to the pane height and a TUI dialog is drawn with blank
