@@ -472,6 +472,25 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
     assert_match(/Last command: sleep 1\./, result.message)
   end
 
+  test "the Kiro message takes the last command from the raw log when the pane no longer has it" do
+    pane = KIRO_RENDERED_REPEAT_PANE.sub("✓ run    sleep 1\n✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n", "")
+    log = "✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n› Kiro is working\n"
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli", log: log)
+
+    assert result.blocked?
+    assert_match(/Last command: sleep 1\./, result.message)
+  end
+
+  test "the Kiro message has no command when neither pane nor log has one" do
+    pane = KIRO_RENDERED_REPEAT_PANE.sub("✓ run    sleep 1\n✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n", "")
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli", log: "nothing\n")
+
+    assert result.blocked?
+    assert_no_match(/Last command/, result.message)
+  end
+
   test "does not fire once Kiro has moved past its Question dialog" do
     moved_on = "#{KIRO_QUESTION_PANE}#{KIRO_WORKING_SCREEN}"
 

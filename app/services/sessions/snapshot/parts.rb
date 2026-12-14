@@ -20,6 +20,12 @@ module Sessions
       # How much of a dead pane is read for what its CLI printed last.
       EXIT_OUTPUT_LINES = 200
 
+      # How much of the raw log's end is read for the calls a redrawing CLI no longer keeps
+      # in its pane (log_tail).
+      LOG_TAIL_BYTES = 262_144
+
+      ANSI_SEQUENCE = /\e\[[0-?]*[ -\/]*[@-~]|\e\][^\a\e]*(?:\a|\e\\)|\e[@-Z\\-_]/
+
       Part = Data.define(:name, :script, :parse)
 
       REGISTRY = {
@@ -29,6 +35,17 @@ module Sessions
           name: :scrollback,
           script: "tmux capture-pane -t agent -p -S -#{SCROLLBACK_LINES} 2>/dev/null",
           parse: ->(text) { text }
+        ),
+        # The end of the raw log tmux pipe-pane writes, with the ANSI escapes stripped and
+        # each carriage return taken as a line break. A TUI that redraws its screen in place
+        # (Kiro) keeps a finished call in the pane's history only while it is on screen; the
+        # stream it sent still has the call.
+        log_tail: Part.new(
+          name: :log_tail,
+          script: "tail -c #{LOG_TAIL_BYTES} #{TERMINAL_LOG_PATH} 2>/dev/null",
+          parse: lambda do |text|
+            text.to_s.gsub(ANSI_SEQUENCE, "").tr("\r", "\n")
+          end
         ),
         # The pane's visible screen with its colours and attributes (`-e`). Claude Code draws
         # the placeholder of an empty input box as dim text, which only its attribute tells
