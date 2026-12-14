@@ -153,15 +153,16 @@ class ClientSignInTest < ActionDispatch::IntegrationTest
     assert_match(/error="insufficient_scope", scope="mcp"/, response.headers["WWW-Authenticate"])
   end
 
-  test "only Aixle's own apps may ask for the cli scope" do
+  test "another app that asks for every scope connects to the MCP server, without the cli scope" do
     cursor = register_cursor
-    sign_in_as(@user)
 
-    get mcp_oauth_authorize_path(authorize_params(cursor, redirect_uri: CURSOR_REDIRECT_URI))
+    tokens = sign_in_app(cursor, redirect_uri: CURSOR_REDIRECT_URI, scope: "mcp cli")
 
-    assert response.location.start_with?("#{CURSOR_REDIRECT_URI}?")
-    assert_equal "invalid_scope", redirect_params["error"]
-    assert_equal 0, MCPAuthGrant.count
+    assert_equal "mcp", tokens["scope"]
+    mcp(tokens["access_token"])
+    assert_response :ok
+    me(tokens["access_token"])
+    assert_response :forbidden
   end
 
   test "a scope Aixle does not know is left out, so an app that asks for none of its own gets the MCP server" do

@@ -82,7 +82,8 @@ token and to every app alike.
 ## Scopes
 
 `mcp` lets a client call the personal MCP server; `cli` lets one of Aixle's own
-apps call the client API and is refused to any other client (`invalid_scope`).
+apps call the client API, and is left out of what any other client is granted
+(it still connects, with `mcp`).
 A grant holds the scopes asked for that Aixle knows, `mcp` when none is, and the
 MCP server answers a grant without `mcp` with 403 and
 `WWW-Authenticate: Bearer error="insufficient_scope"`. Details:

@@ -92,7 +92,9 @@ Tokens, rotation and reuse detection are the MCP server's:
 | `cli` | call `/api/client/v1` and subscribe to the Inbox channel | Aixle's own apps only |
 
 A grant can hold both, from one sign-in and one consent. A client that is not
-one of Aixle's own apps and asks for `cli` is sent back with `invalid_scope`.
+one of Aixle's own apps and asks for `cli` gets its other scopes without it, not
+an error: an MCP client may ask for every scope the authorization server lists,
+and still connects with `mcp` (RFC 6749 §3.3 lets the server grant less).
 Scopes Flow does not know (`openid`, `offline_access`) are left out, and a request
 naming none of Flow's scopes gets `mcp`, which is what every MCP client asked for
 before there was a second scope.

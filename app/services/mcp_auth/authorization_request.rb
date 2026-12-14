@@ -26,9 +26,12 @@ module MCPAuth
     # The scopes asked for that Aixle knows, in a fixed order; none of them means
     # `mcp`, which is what every client asked for before there was a second one.
     # Other values (`openid`, `offline_access`) are left out rather than refused.
+    # Another app that asks for `cli` gets the rest without it rather than an error: an MCP
+    # client may ask for every scope the server lists, and should still connect.
     def scope
       requested = params["scope"].to_s.split
-      Endpoints::SCOPES.select { |name| requested.include?(name) }.presence&.join(" ") || Endpoints::SCOPE
+      allowed = client&.first_party? ? Endpoints::SCOPES : [ Endpoints::SCOPE ]
+      allowed.select { |name| requested.include?(name) }.presence&.join(" ") || Endpoints::SCOPE
     end
 
     def scopes = scope.split
@@ -62,8 +65,6 @@ module MCPAuth
         fail_with("invalid_request", "A PKCE code_challenge with method S256 is required")
       elsif params["resource"] && !Endpoints.resource?(params["resource"])
         fail_with("invalid_target", "The resource is not an MCP server of this Aixle")
-      elsif scopes.include?(Endpoints::CLI_SCOPE) && !client.first_party?
-        fail_with("invalid_scope", "Only Aixle's own apps may ask for the cli scope")
       end
     end
 
