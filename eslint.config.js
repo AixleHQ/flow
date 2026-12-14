@@ -130,8 +130,6 @@ export default typescriptEslint.config(
       'app/frontend/pages/Company/Analytics/AnalyticsPage.tsx',
       'app/frontend/pages/Company/Settings/SettingsPage.tsx',
       'app/frontend/pages/Profile/Show.tsx',
-      'app/frontend/pages/Profile/Usage.tsx',
-      'app/frontend/pages/Projects/Analytics/AnalyticsPage.tsx',
       'app/frontend/pages/Projects/Integrations/IntegrationsPage.tsx',
       'app/frontend/pages/Projects/McpServers/McpServersPage.tsx',
       'app/frontend/pages/Projects/Sessions/useCreateOptions.ts',
