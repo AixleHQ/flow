@@ -39,6 +39,9 @@ module Agents
     CONVERSATION_COMMAND = "/opt/aixle/opencode-conversation"
     LOGIN_COMMAND = "/opt/aixle/opencode-login"
     SESSION_LAUNCHER = "/opt/aixle/opencode-session"
+    # Commands exec'd into the container run as the pane does: root, with HOME=/home/opencode.
+    # OpenCode's database and log are root's once the login or the session has started, so a
+    # command run through `su opencode` fails on them.
     IMPORT_COMMAND = "/opt/aixle/opencode-import"
 
     # Present in the export once OpenCode has stored a credential.
@@ -176,7 +179,7 @@ module Agents
     def deliver_credential(runtime, container_id, credentials)
       return false unless super
 
-      stdout, stderr, status = runtime.exec(container_id, [ "su", "opencode", "-c", IMPORT_COMMAND ], stdout: true, stderr: true)
+      stdout, stderr, status = runtime.exec(container_id, [ IMPORT_COMMAND ], stdout: true, stderr: true)
       return true if status.to_i.zero?
 
       Rails.logger.warn("[OpencodeAdapter] import into the running session failed (#{status}): " \
@@ -234,7 +237,7 @@ module Agents
     # The database holds the credentials next to the conversations, so a suspend saves the
     # conversation's `opencode session export`, written by the command that prints its id.
     def conversation_paths = [ ".aixle/opencode-conversation" ]
-    def conversation_id_command = "su opencode -c '#{CONVERSATION_COMMAND} save'"
+    def conversation_id_command = "#{CONVERSATION_COMMAND} save"
     def resume_arguments(id) = "--session #{id}"
 
     # A credential's provider decides which environment variables OpenCode reads; a stored
@@ -284,7 +287,7 @@ module Agents
       return {} if entry.nil? || phase != :auth
 
       stdout, _stderr, status = runtime.exec(
-        container, [ "su", "opencode", "-c", "cd #{WORKSPACE} && opencode models --standalone </dev/null 2>/dev/null" ],
+        container, [ "sh", "-c", "cd #{WORKSPACE} && opencode models --standalone </dev/null 2>/dev/null" ],
         stdout: true, stderr: true
       )
       return { INTEGRATION_METADATA_KEY => entry["integrationID"] } unless status.to_i.zero?
