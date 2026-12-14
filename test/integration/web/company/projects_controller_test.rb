@@ -62,6 +62,19 @@ class Web::Company::ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ true, false ], inertia.props[:projects].pluck(:favorite)
   end
 
+  test "a project is created private when its creator asks, and the company's other owners do not see it" do
+    post company_projects_path, params: { project: { name: "Sandbox", visibility: "private" } }
+
+    sandbox = @company.projects.find_by!(name: "Sandbox")
+    assert sandbox.visibility_private?
+    other_owner = create(:user, :owner, :onboarding_completed, company: @company, password: AuthHelper::TEST_PASSWORD)
+    sign_in_as(other_owner)
+
+    get company_projects_path
+
+    assert_not_includes inertia.props[:projects].pluck(:id), sandbox.id
+  end
+
   test "create redirects on success" do
     post company_projects_path, params: { project: { name: "Test Project", description: "A test" } }
     assert_response :redirect

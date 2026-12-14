@@ -35,6 +35,15 @@ class Web::Company::PagesControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, @page.password
   end
 
+  test "a page shared from a private project is listed under its owner's name, not its project's" do
+    @project.owner.update!(name: "Kim Lee")
+    @project.update!(visibility: "private")
+
+    get company_pages_path
+
+    assert_inertia_props { |props| assert_equal [ "Private project · Kim Lee" ], props[:pages].pluck(:projectName) }
+  end
+
   test "opening a page sends the member on to a freshly signed address of its canvas" do
     get open_company_page_path(@page)
 

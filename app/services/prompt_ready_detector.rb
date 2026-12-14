@@ -101,6 +101,14 @@ class PromptReadyDetector
     # and 80x24.
     "cursor_cli" => {
       prompt: /\A\s*→ (?:Add a follow-up|Plan, search, build anything)(?!.*ctrl\+c to stop)/, lines_below: 4
+    },
+    # OpenCode 2.4.6, as TurnEndDetector's: the footer starts with the working directory
+    # (`/workspace:master`) at rest and is a spinner with `esc interrupt` while a turn runs;
+    # the box's first line, four lines up, is a bare `┃` until a draft fills it. Before the
+    # first turn the screen is the same, without a turn's summary above the box.
+    "opencode" => {
+      prompt: %r{\A\s*/workspace\b}, lines_below: 0,
+      above: { match: /\A\s*┃\z/, at: 4 }
     }
   }.freeze
 

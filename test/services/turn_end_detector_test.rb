@@ -97,21 +97,21 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     refute TurnEndDetector.idle?(copilot_pane("turn_ended_80x24"), agent_type: "kiro_cli")
   end
 
-  # `tmux capture-pane` of opencode 2.4.6 (TUI, `--prompt`) after a turn and after a turn
+  # `tmux capture-pane` of OpenCode 2.4.6 (TUI, `--prompt`) after a turn and after a turn
   # that ended on a provider error, at 80x24 and 40x24, plus mid-turn and with a draft.
   def opencode_pane(name) = file_fixture("terminal_panes/opencode/#{name}.txt").read
 
   %w[turn_ended_80x24 turn_ended_40x24 error_turn_ended_80x24 error_turn_ended_40x24].each do |capture|
-    test "an opencode turn end captured as #{capture} is a turn end" do
+    test "an OpenCode turn end captured as #{capture} is a turn end" do
       assert TurnEndDetector.idle?(opencode_pane(capture), agent_type: "opencode")
     end
   end
 
-  test "a working opencode is not at a turn end" do
+  test "a working OpenCode is not at a turn end" do
     refute TurnEndDetector.idle?(opencode_pane("working_80x24"), agent_type: "opencode")
   end
 
-  test "a draft in opencode's input box is not a turn end" do
+  test "a draft in OpenCode's input box is not a turn end" do
     refute TurnEndDetector.idle?(opencode_pane("drafted_80x24"), agent_type: "opencode")
   end
 

@@ -237,7 +237,9 @@ module Usage
     def projects(stats)
       return [] if stats.empty?
 
-      names = Project.where(id: stats.keys).pluck(:id, :name).to_h
+      # Read by people outside the company (agency staff, dashboard viewers), so a
+      # project hidden from company admins is named for its owner.
+      names = Project.names_for(Project.where(id: stats.keys).to_a, nil)
       limits = SessionConcurrencyLimit.for_projects.where(scope_id: stats.keys)
                                       .pluck(:scope_id, :max_sessions, :guaranteed_sessions)
                                       .to_h { |id, max, guaranteed| [ id, { max: max, guaranteed: guaranteed } ] }

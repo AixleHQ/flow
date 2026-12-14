@@ -22,6 +22,52 @@ class Web::Company::Projects::SettingsControllerTest < ActionDispatch::Integrati
     assert_response :redirect
   end
 
+  # == visibility (docs/design/project-visibility.md) ==
+
+  test "the project's owner changes who sees it, and the page says they may" do
+    get company_project_settings_path(@project)
+    assert_inertia_props do |props|
+      assert_equal "company_admins", props[:project][:visibility]
+      assert props[:project][:canChangeVisibility]
+    end
+
+    patch company_project_settings_path(@project), params: { project: { visibility: "private" } }
+
+    assert_response :redirect
+    assert @project.reload.visibility_private?
+  end
+
+  test "a company admin who does not own the project cannot change who sees it" do
+    owner = create(:user, :employee, :onboarding_completed, company: @company)
+    project = create(:project, company: @company, owner: owner)
+
+    get company_project_settings_path(project)
+    assert_inertia_props { |props| assert_equal false, props[:project][:canChangeVisibility] } # rubocop:disable Minitest/RefuteFalse
+
+    patch company_project_settings_path(project), params: { project: { name: "Renamed", visibility: "company_owners" } }
+
+    assert_equal [ "company_admins", project.name ], project.reload.values_at(:visibility, :name).map(&:to_s)
+    assert_match(/Only the project's owner/, Array(session["inertia_errors"][:visibility]).to_sentence)
+  end
+
+  test "a project with members is not made private" do
+    @project.add_collaborator(create(:user, :employee, company: @company))
+
+    patch company_project_settings_path(@project), params: { project: { visibility: "private" } }
+
+    assert_equal "company_admins", @project.reload.visibility
+    assert_match(/Remove them first/, Array(session["inertia_errors"][:visibility]).to_sentence)
+  end
+
+  test "once private, the project is out of reach of the company's admins" do
+    owner = create(:user, :employee, :onboarding_completed, company: @company)
+    project = create(:project, company: @company, owner: owner, visibility: "private")
+
+    get company_project_settings_path(project)
+
+    assert_response :not_found
+  end
+
   # == session concurrency ==
 
   def limit_for(project) = SessionConcurrencyLimit.find_by(scope_type: "Project", scope_id: project.id)

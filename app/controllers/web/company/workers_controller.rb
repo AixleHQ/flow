@@ -31,7 +31,7 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
       guarantees_paused: allocation.paused?,
       add_workers: add_workers_prompt.for_company(forecast),
       overdue_minutes: SessionAdmissionPolicy.max_wait.in_minutes.to_i,
-      can_manage: Web::Company::WorkersPolicy.new(policy_context, :workers).update?,
+      can_manage: manages_workers?,
       trial_workers: (Billing::Trial::WORKERS if Billing::Trial.workers_fixed?(current_company))
     }
   end
@@ -131,15 +131,22 @@ class Web::Company::WorkersController < Web::Company::ApplicationController
     }
   end
 
+  # Whoever sets how projects get workers sets it for a project hidden from them
+  # too, which the table names for its owner (docs/design/project-visibility.md).
   def project_rows
-    projects = Project.for_user(current_user).for_company(current_company).order(:name)
-    limits = SessionConcurrencyLimit.for_projects.where(scope_id: projects.select(:id))
+    projects = (manages_workers? ? current_company.projects : Project.for_user(current_user).for_company(current_company)).to_a
+    names = Project.names_for(projects, current_user)
+    limits = SessionConcurrencyLimit.for_projects.where(scope_id: projects.map(&:id))
                                     .pluck(:scope_id, :guaranteed_sessions, :max_sessions, :set_before_split)
                                     .to_h { |id, *numbers| [ id, numbers ] }
     projects.map do |project|
       guaranteed, max, set_before_split = limits[project.id]
-      { id: project.id, name: project.name, priority: project.worker_priority, guaranteed_sessions: guaranteed,
+      { id: project.id, name: names[project.id], priority: project.worker_priority, guaranteed_sessions: guaranteed,
         max_sessions: max, set_before_split: set_before_split || false }
-    end
+    end.sort_by { |row| row[:name].downcase }
+  end
+
+  def manages_workers?
+    Web::Company::WorkersPolicy.new(policy_context, :workers).update?
   end
 end

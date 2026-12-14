@@ -1,7 +1,7 @@
 #!/bin/bash
 # The login terminal's command (ContainerStrategies::AgentBaseStrategy::AUTH_COMMANDS).
 #
-# opencode asks which provider and which method; this keeps what it stored only when Flow
+# OpenCode asks which provider and which method; this keeps what it stored only when Flow
 # can run sessions on it, and only then writes the export the watcher waits for
 # (Agents::OpencodeAdapter#auth_file_paths). Agents::OpencodeAdapter#extract_credentials
 # applies the same rules to what it reads back.
@@ -31,7 +31,7 @@ import sys
 
 entries = json.load(open(sys.argv[1]))
 if len(entries) != 1:
-    print(f"opencode stored {len(entries)} credentials; sign in to exactly one provider.")
+    print(f"OpenCode stored {len(entries)} credentials; sign in to exactly one provider.")
     sys.exit(1)
 entry = entries[0]
 kind = (entry.get("value") or {}).get("type")

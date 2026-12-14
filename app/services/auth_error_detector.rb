@@ -49,7 +49,7 @@ class AuthErrorDetector
     # Copilot CLI 1.0.108 with a revoked or invalid token, in the TUI and with -p.
     /Authentication token found but could not be validated/,
     /Classic Personal Access Tokens \(ghp_\) are not supported by Copilot/,
-    # opencode 2.4.6, read from its provider plugins: a renewal the vendor refused, and the
+    # OpenCode 2.4.6, read from its provider plugins: a renewal the vendor refused, and the
     # vendors' own refusals of a dead key or token that it prints as they come.
     /This ChatGPT sign-in has expired or was revoked/,
     /This ChatGPT connection is no longer valid/,

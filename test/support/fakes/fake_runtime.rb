@@ -807,7 +807,7 @@ module ContainerRuntime
           }
         JSONC
       },
-      # What /opt/aixle/opencode-login leaves once opencode stored a credential: its
+      # What /opt/aixle/opencode-login leaves once OpenCode stored a credential: its
       # `opencode auth export`, here of an Anthropic API key.
       "opencode" => {
         path: "/home/opencode/.aixle/opencode-auth.json",

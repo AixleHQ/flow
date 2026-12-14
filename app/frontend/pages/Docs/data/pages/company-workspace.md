@@ -13,7 +13,7 @@ Cmd/Ctrl+click a company there to open it in a new tab.
 ## Workflow Catalog
 
 Workflows published from a project land in the catalog, with their publisher
-named. Anyone can search it, and **Duplicate to project** copies one into a
+named, for everyone who [sees that project](/docs/people-and-access#who-sees-a-project). Anyone can search it, and **Duplicate to project** copies one into a
 project of their choice — the copy is theirs to edit, so adjusting the steps
 does not touch the original.
 
@@ -26,6 +26,9 @@ project to copy into.
   breakdown and where sessions originate.
 - **Sessions** — every session in the workspace, with the same review controls
   as a project's list: keep the artifacts worth keeping, dismiss the rest.
+
+A project [hidden from you](/docs/people-and-access#who-sees-a-project) is
+counted in Analytics under its owner's name and left out of Sessions.
 
 ## Company Assets and Members
 

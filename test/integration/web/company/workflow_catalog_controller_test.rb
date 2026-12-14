@@ -18,6 +18,22 @@ class Web::Company::WorkflowCatalogControllerTest < ActionDispatch::IntegrationT
     assert_inertia_page "Company/WorkflowCatalog/IndexPage"
   end
 
+  test "a workflow published from a project hidden from the viewer is neither listed nor copied" do
+    owner = create(:user, :employee, company: @company)
+    sandbox = create(:project, company: @company, owner: owner, visibility: "private")
+    hidden = create(:workflow, scope: sandbox, published_at: Time.current, published_by: owner)
+    shown = create(:workflow, scope: @project, published_at: Time.current, published_by: @user)
+
+    get company_workflow_catalog_index_path
+
+    assert_equal [ shown.id ], inertia.props[:workflows].pluck(:id)
+
+    assert_no_difference "Workflow.count" do
+      post duplicate_company_workflow_catalog_path(hidden), params: { project_id: @project.id }
+    end
+    assert_equal "Workflow or project not found", flash[:alert]
+  end
+
   test "duplicate creates workflow copy in target project" do
     workflow = create(:workflow, scope: @project, published_at: Time.current, published_by: @user)
     create(:step, workflow: workflow, position: 1)

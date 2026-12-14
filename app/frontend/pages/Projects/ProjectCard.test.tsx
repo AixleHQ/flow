@@ -42,6 +42,18 @@ describe('ProjectCard', () => {
     expect(screen.getByText(withText('8 tasks'))).toBeInTheDocument();
   });
 
+  it('marks a project hidden from company admins, and nothing else', () => {
+    const { rerender } = renderPage(<ProjectCard project={project} />);
+    expect(screen.queryByText('Only me')).not.toBeInTheDocument();
+    expect(screen.queryByText('Owners only')).not.toBeInTheDocument();
+
+    rerender(<ProjectCard project={{ ...project, visibility: 'private' }} />);
+    expect(screen.getByText('Only me')).toBeInTheDocument();
+
+    rerender(<ProjectCard project={{ ...project, visibility: 'company_owners' }} />);
+    expect(screen.getByText('Owners only')).toBeInTheDocument();
+  });
+
   it('shows the description as a tooltip on the name, not as body text', async () => {
     renderPage(<ProjectCard project={project} />);
     expect(screen.queryByText('A test project')).not.toBeInTheDocument();

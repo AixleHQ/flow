@@ -59,11 +59,13 @@ class SessionConcurrencyAllocation
   end
 
   # Every row belongs to the company doing the asking, so unlike the
-  # deployment-wide budget this replaced, there is nothing to anonymise.
-  def breakdown
+  # deployment-wide budget this replaced, there is nothing to anonymise but a
+  # project hidden from `viewer`, named for its owner.
+  def breakdown(viewer:)
+    names = Project.names_for(rows.map(&:scope_record).grep(Project), viewer)
     rows.map do |row|
       {
-        name: row.scope_record&.name || "Project ##{row.scope_id}",
+        name: names[row.scope_id] || row.scope_record&.name || "Project ##{row.scope_id}",
         guaranteed_sessions: row.guaranteed_sessions,
         max_sessions: row.max_sessions
       }

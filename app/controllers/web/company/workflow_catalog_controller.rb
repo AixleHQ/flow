@@ -2,7 +2,7 @@
 
 class Web::Company::WorkflowCatalogController < Web::Company::ApplicationController
   def index
-    workflows = Workflow.published_in_company(current_company)
+    workflows = Workflow.published_in_company(current_company).outside_projects_hidden_from(current_user)
                         .includes(:steps, :published_by)
                         .order(published_at: :desc)
 
@@ -17,7 +17,7 @@ class Web::Company::WorkflowCatalogController < Web::Company::ApplicationControl
   end
 
   def duplicate
-    workflow = Workflow.published_in_company(current_company).find(params[:id])
+    workflow = Workflow.published_in_company(current_company).outside_projects_hidden_from(current_user).find(params[:id])
     project = Project.for_user(current_user).for_company(current_company).find(params[:project_id])
 
     duplicator = WorkflowDuplicator.new(workflow, target_scope: project, actor: version_actor)

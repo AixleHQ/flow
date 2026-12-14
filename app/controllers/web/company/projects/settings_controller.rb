@@ -17,6 +17,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
     errors = {}
 
     ActiveRecord::Base.transaction do
+      errors[:visibility] = [ visibility_refusal ] if visibility_refusal
       errors.merge!(current_project.errors.to_hash) unless current_project.update(project_params)
       errors.merge!(apply_concurrency_limit) if params.key?(:concurrency)
       errors.merge!(apply_task_budgets) if params.key?(:task_budget_default)
@@ -38,7 +39,15 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
   def project_params
     permitted = %i[name description preferred_artifacts_language state interactive_pages_enabled]
     permitted << :queue_order if Deployment.saas?
+    permitted << :visibility if settings_policy.change_visibility?
     params.fetch(:project, {}).permit(*permitted)
+  end
+
+  def visibility_refusal
+    requested = params.dig(:project, :visibility)
+    return if requested.nil? || requested.to_s == current_project.visibility.to_s || settings_policy.change_visibility?
+
+    "Only the project's owner can change who sees it"
   end
 
   def settings_policy
@@ -105,7 +114,7 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       company_limit: budget.company_limit,
       # What this project could be raised to right now. Nil means no limit.
       available: headroom,
-      allocations: budget.breakdown,
+      allocations: budget.breakdown(viewer: current_user),
       reservations_paused: budget.paused?,
       reserved_by_all: budget.reserved_by_all,
       effective_limit: budget.effective_limit,
@@ -129,7 +138,10 @@ class Web::Company::Projects::SettingsController < Web::Company::Projects::Appli
       owner_email: project.owner.email,
       can_delete: project.admin?(current_user) || current_project_membership&.admin? || false,
       interactive_pages_enabled: project.interactive_pages_enabled,
-      interactive_pages_available: Pages::Urls.enabled?
+      interactive_pages_available: Pages::Urls.enabled?,
+      visibility: project.visibility,
+      can_change_visibility: settings_policy.change_visibility?,
+      has_members: project.project_collaborators.exists?
     }
   end
 end

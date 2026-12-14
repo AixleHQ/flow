@@ -1,5 +1,5 @@
 # =============================================================================
-# opencode Interactive Session Image
+# OpenCode Interactive Session Image
 #
 # Build context: docker/ (parent dir, for access to base/ scripts)
 # Build command: docker build -f opencode/Dockerfile -t aixle/opencode:latest .
@@ -29,7 +29,7 @@ RUN set -eux; \
     case "${CLI_VERSION}/$arch" in \
       2.4.6/x64) sha256="fea03236fe825c9fcdebe879dc227d88031580656769fb38742ccdd7cce90fa9" ;; \
       2.4.6/arm64) sha256="80cc40d5e38bdd55b70582cb640b94a2f66d336868d3683d1265304119df65b1" ;; \
-      *) echo "No checksum for opencode ${CLI_VERSION} on $arch: add it to docker/opencode/Dockerfile" >&2; exit 1 ;; \
+      *) echo "No checksum for OpenCode ${CLI_VERSION} on $arch: add it to docker/opencode/Dockerfile" >&2; exit 1 ;; \
     esac; \
     archive="opencode-linux-${arch}.tar.gz"; \
     curl -fsSL -o "/tmp/$archive" "https://github.com/anomalyco/opencode/releases/download/v${CLI_VERSION}/$archive"; \
@@ -42,7 +42,7 @@ RUN set -eux; \
 # The CLI version this image actually shipped with: `docker run <image> cat /etc/aixle-cli-version`.
 RUN su opencode -c "opencode --version" | sed 's/^opencode v//' > /etc/aixle-cli-version
 
-# Copies the credential row and the usage totals out of opencode's SQLite database
+# Copies the credential row and the usage totals out of OpenCode's SQLite database
 # (Agents::OpencodeAdapter#writeback_file_paths, #collect_usage).
 COPY opencode/aixle-opencode-sync.py /opt/aixle/opencode-sync
 # The login terminal's command, the session launcher, the credential import both use, and the
@@ -56,7 +56,7 @@ RUN chmod 0755 /opt/aixle/opencode-sync /opt/aixle/opencode-login /opt/aixle/ope
       /opt/aixle/opencode-import /opt/aixle/opencode-conversation \
     && chmod 0644 /opt/aixle/opencode-env
 
-# Integration boundary: the sync script reads opencode's internal `credential` and
+# Integration boundary: the sync script reads OpenCode's internal `credential` and
 # `session_v2` tables, and Flow stores what `opencode auth export` prints. Import a fake key
 # and a fake OAuth credential, require the script to read back exactly what the export
 # prints, and require the usage columns it reads, so a release that changes either table

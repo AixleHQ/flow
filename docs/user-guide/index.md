@@ -31,7 +31,7 @@ Read in any order:
 - **[Partner agencies](partner-agencies.md)** — partners who bring workspaces and work inside them: the agency console, who works in which client, agency agent logins, Settings → Partner, and Needs attention across workspaces.
 - **[Prompt guide](prompt-guide.md)** — writing session instructions an agent can run.
 - **[Agents](agents.md)** — personas, the container, and how session context is built.
-- **[Runtimes](runtimes.md)** — the nine LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI, opencode), their images, credentials, and cost tracking.
+- **[Runtimes](runtimes.md)** — the nine LLM CLIs (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, Copilot CLI, OpenCode), their images, credentials, and cost tracking.
 - **[Tools](tools.md)** — platform and custom tools, where a tool runs, the built-in board tools, and resource resolution.
 - **[MCP servers](mcp.md)** — transports, the internal `aixle-tools` server, Config Items credentials, and the personal token that turns Aixle itself into an MCP server.
 - **[Integrations](integrations.md)** — GitHub, GitLab, Bitbucket, Azure DevOps, Jira, Linear, YouTrack, Slack, Microsoft Teams, Coder, [Cloud access (OIDC)](cloud-access.md) for AWS, Google Cloud and Azure, [Google Workspace](google-workspace.md) for people's own mail, calendar and meetings, the trackers they provide, and webhooks.

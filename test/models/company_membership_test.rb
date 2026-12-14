@@ -494,6 +494,33 @@ class CompanyMembershipTest < ActiveSupport::TestCase
     assert_equal owner.id, elsewhere.reload.owner_id
   end
 
+  test "a private project stays with the member who leaves, with its triggers off" do
+    owner = create(:user, :employee, company: @company)
+    sandbox = create(:project, company: @company, owner: owner, visibility: "private")
+    workflow = create(:workflow, scope: sandbox)
+    trigger = create(:trigger_binding, project: sandbox, workflow: workflow, created_by: owner, event_type: "webhook.received")
+
+    membership = owner.company_memberships.sole
+    membership.aasm(:state).fire(:revoke)
+    assert membership.save, membership.errors.full_messages.to_sentence
+
+    assert_equal owner, sandbox.reload.owner
+    assert_not trigger.reload.enabled?
+    assert_not sandbox.accessible_by?(owner)
+  end
+
+  test "revoke_with_handover never hands a private project over, whoever asks" do
+    create(:user, :admin, company: @company)
+    owner = create(:user, :employee, company: @company)
+    colleague = create(:user, :employee, company: @company)
+    sandbox = create(:project, company: @company, owner: owner, visibility: "private")
+
+    membership = owner.company_memberships.sole
+    assert_equal false, membership.revoke_with_handover(sandbox.id => colleague.id) # rubocop:disable Minitest/RefuteFalse
+    assert membership.reload.active?
+    assert_equal owner, sandbox.reload.owner
+  end
+
   # === handover before revocation ===
 
   test "revoke_with_handover gives each project to its chosen member and the rest to the heir" do

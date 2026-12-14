@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Copy opencode's credentials and usage out of its SQLite database for Flow.
+"""Copy OpenCode's credentials and usage out of its SQLite database for Flow.
 
-opencode keeps credentials in the `credential` table of its database, next to its sessions,
+OpenCode keeps credentials in the `credential` table of its database, next to its sessions,
 and renews OAuth tokens in place. The watcher can only post files, so this writes the rows,
 in the shape `opencode auth export` prints, to a file whenever one changes
 (Agents::OpencodeAdapter#writeback_file_paths). The image build compares this output with
 `opencode auth export` (docker/opencode/Dockerfile), so a release that changes the table
 fails the build instead of the write-back.
 
-It also writes each opencode session's token and cost totals (`session_v2`) to a file the
+It also writes each OpenCode session's token and cost totals (`session_v2`) to a file the
 session's cleanup collects (Agents::OpencodeAdapter#collect_usage). On SIGTERM, which
 cleanup sends before it reads the logs (Agents::OpencodeAdapter#telemetry_flush_process),
 it writes both once more and exits.

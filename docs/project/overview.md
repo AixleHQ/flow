@@ -4,7 +4,7 @@
 
 ## Executive Summary
 
-**Aixle Flow** — a platform for running AI coding agents (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI, opencode) in isolated containers, driven from a team board, with full lifecycle orchestration via Temporal.
+**Aixle Flow** — a platform for running AI coding agents (Claude Code, Cursor CLI, Codex, Gemini CLI, Antigravity CLI, Grok, Kiro CLI, GitHub Copilot CLI, OpenCode) in isolated containers, driven from a team board, with full lifecycle orchestration via Temporal.
 
 ### Key capabilities
 

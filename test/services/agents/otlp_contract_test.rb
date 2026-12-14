@@ -62,7 +62,7 @@ module Agents
       assert_equal [ "claude-sonnet-4-5" ], stat.models
     end
 
-    # opencode reports a call's input with the cached tokens in it, and its own cost.
+    # OpenCode reports a call's input with the cached tokens in it, and its own cost.
     test "opencode's step span, with the cached tokens counted apart and opencode's cost" do
       stat = ingest(OpencodeAdapter.new, "opencode")
 

@@ -88,6 +88,12 @@ describe('Projects/Members/MembersPage', () => {
     );
   });
 
+  it('offers no collaborator to add to a private project', () => {
+    renderAuthedPage(<MembersPage />, { props: { ...baseProps, project: { ...project, visibility: 'private' } } });
+
+    expect(screen.getByRole('button', { name: 'Add Collaborator' })).toBeDisabled();
+  });
+
   it('opens the Add Collaborator drawer listing only users not already in the project', async () => {
     renderAuthedPage(<MembersPage />, { props: baseProps });
 

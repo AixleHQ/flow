@@ -25,6 +25,8 @@ it go?"
 Admins get the same questions asked across every project: a per-project
 breakdown, and a **sources** panel showing where sessions came from — the
 board, a schedule, Slack, a webhook, a person — each as a share of the total.
+A project [hidden from admins](/docs/people-and-access#who-sees-a-project)
+still counts, as **Private project · <owner>**.
 
 Large numbers are abbreviated (thousands of tokens, thousands of dollars) so a
 row stays readable.

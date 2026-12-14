@@ -15,7 +15,7 @@ module PersonalTools
     def execute
       projects = accessible_projects.map do |project|
         { id: project.id, company_id: project.company_id, name: project.name, slug: project.slug,
-          description: project.description, state: project.state }
+          description: project.description, state: project.state, visibility: project.visibility }
       end
       success(projects: projects)
     end

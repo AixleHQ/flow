@@ -4,7 +4,8 @@
 # projects over before the membership is revoked.
 class ProjectHandover
   def self.for_company(company, owner: nil)
-    projects = company.projects.order(:name)
+    # Private projects stay with the member who leaves (docs/design/project-visibility.md).
+    projects = company.projects.without_visibility(:private).order(:name)
     projects = projects.where(owner_id: owner.id) if owner
 
     {

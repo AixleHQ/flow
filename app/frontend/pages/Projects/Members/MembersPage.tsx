@@ -124,9 +124,18 @@ const MembersPage = () => {
         <PageHeader
           title="Project Members"
           actions={
-            <Button leftSection={<IconPlus size={16} />} onClick={() => setAddOpen(true)}>
-              Add Collaborator
-            </Button>
+            <Tooltip
+              label="A private project has no members besides its owner"
+              disabled={project.visibility !== 'private'}
+            >
+              <Button
+                leftSection={<IconPlus size={16} />}
+                onClick={() => setAddOpen(true)}
+                disabled={project.visibility === 'private'}
+              >
+                Add Collaborator
+              </Button>
+            </Tooltip>
           }
         />
 

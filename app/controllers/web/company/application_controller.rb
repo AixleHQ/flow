@@ -123,6 +123,6 @@ class Web::Company::ApplicationController < Web::ApplicationController
   # rows by owner instead showed a multi-company member's logins to all of their
   # companies.
   def company_sessions_scope
-    TerminalSession.where(company_id: current_company.id)
+    TerminalSession.where(company_id: current_company.id).outside_projects_hidden_from(current_user)
   end
 end

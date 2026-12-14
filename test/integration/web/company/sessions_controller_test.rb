@@ -27,6 +27,22 @@ class Web::Company::SessionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a session of a project hidden from the viewer is neither listed nor opened" do
+    colleague = create(:user, :employee, :onboarding_completed, company: @company, share_active_sessions: true)
+    sandbox = create(:project, company: @company, owner: colleague, visibility: "private")
+    open_project = create(:project, company: @company, owner: colleague)
+    hidden = create(:terminal_session, :agent_session, user: colleague, project: sandbox, state: "running")
+    shown = create(:terminal_session, :agent_session, user: colleague, project: open_project, state: "running")
+
+    get company_sessions_path
+
+    assert_equal [ shown.id ], inertia.props[:sessions].map { |row| row[:id] }
+    assert_not_includes inertia.props[:projectOptions].pluck(:id), sandbox.id
+
+    get company_session_path(hidden)
+    assert_response :not_found
+  end
+
   test "index renders sessions page" do
     get company_sessions_path
     assert_inertia_page "Company/Sessions/Index"

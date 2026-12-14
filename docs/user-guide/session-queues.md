@@ -238,7 +238,9 @@ the board say the same.
 every member of the company: each project's priority, guaranteed workers and
 maximum, what is waiting in the order it will start, and what each busy worker
 runs. An administrator edits the projects' numbers in the table and saves them
-together with **Save changes**; if one of them is refused, none is saved. A
+together with **Save changes**; if one of them is refused, none is saved.
+A project hidden from them is in the table as **Private project · <owner>**, so
+its numbers can still be set. A
 session a person opened is marked **A person is waiting**, with their name. A
 session of a project you cannot open shows as "Another project", with nothing
 about its work. Someone who can edit a project can move one of its waiting

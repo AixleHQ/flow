@@ -159,7 +159,7 @@ every runtime in `config/agent_runtimes.json`.
   seconds: the CLI closes the turn and exports it (1.0.114, measured in the TUI). A session
   cleaned up while still ready, or being suspended, is left alone, since
   `Sessions::Checks::AgentExited` fails a step whose CLI exits.
-- **opencode** exports traces and logs, no metrics, and no content. Its usage is on the
+- **OpenCode** exports traces and logs, no metrics, and no content. Its usage is on the
   `SessionStep.attempt` spans (`gen_ai.usage.*`, `opencode.usage.cost_usd`, `session.id`);
   most of its spans and all its logs are its own internals. Cleanup stops it the same way as
   Copilot CLI so its last spans leave.
@@ -209,7 +209,7 @@ refused. Metrics and traces are answered 200 and not stored.
 
 Still to come:
 
-- Storing and parsing metrics and traces. Copilot CLI reports only those two, and opencode's
+- Storing and parsing metrics and traces. Copilot CLI reports only those two, and OpenCode's
   usage is on its traces: until traces are parsed, Insights has none of their usage.
 - Parsing Copilot CLI, Grok and Antigravity, and the session log records (§6): usage and cost
   from Grok's replies, which are the same calls as `grok_code.api_request`, so counted from

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { ActionIcon, Avatar, Box, Button, Group, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconArrowRight, IconClock, IconSettings, IconStar, IconStarFilled } from '@tabler/icons-react';
+import { IconArrowRight, IconClock, IconLock, IconSettings, IconStar, IconStarFilled } from '@tabler/icons-react';
 
 import type { Project } from '@/types/generated';
 
@@ -115,6 +115,15 @@ export const ProjectCard = ({ project, waiting, onClick, onToggleFavorite }: Pro
               {waiting} waiting
             </StatusBadge>
           ) : null}
+          {project.visibility === 'company_admins' ? null : (
+            <StatusBadge
+              tone="neutral"
+              className={classes.statusBadge}
+              leftSection={<IconLock size={12} stroke={2.2} aria-hidden />}
+            >
+              {project.visibility === 'private' ? 'Only me' : 'Owners only'}
+            </StatusBadge>
+          )}
           <StatusBadge state={project.state} className={classes.statusBadge} />
         </Group>
 

@@ -7,7 +7,7 @@ An Agent in Aixle Flow is two things layered together:
 - A **runtime** — the actual LLM CLI that runs inside the container.
 
 You can mix and match: the same "Code Reviewer" persona can run on top
-of Claude Code, Cursor CLI, Codex CLI, Gemini CLI, Antigravity CLI, Grok CLI, Kiro CLI, GitHub Copilot CLI, or opencode.
+of Claude Code, Cursor CLI, Codex CLI, Gemini CLI, Antigravity CLI, Grok CLI, Kiro CLI, GitHub Copilot CLI, or OpenCode.
 
 ## Persona fields
 

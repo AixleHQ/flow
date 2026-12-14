@@ -14,17 +14,18 @@ governance, community health — carry none.
 ## [Unreleased]
 
 ### Added
-- **Profile**: connect opencode and run sessions and workflow steps on the model provider you
-  sign in to in its own login screen: an API key, or a ChatGPT, xAI, GitLab (gitlab.com or a
-  self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in.
-  Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
-  records each model call's tokens and cost as opencode reports them, while the session runs. A
-  suspended opencode session continues its conversation when restored. Operators can override
-  the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 - Runners: a `coder` runner takes `execution_mode` (`container` or `host`, default `container`) and `host.agent_sudo` in its config. A host runner's sessions start with `host.start` and end with `host.stop`, and its workspaces are installed with `--host-sessions`. `execution_mode` is set when the runner is created and refused with `execution_mode_locked` on a later change; `manual` and `kubernetes` runners refuse both keys. The `external_runners_host` flag, off by default, will hide the form's host option; the form itself comes in a later change.
 - **Inbox**: when Flow is updated to a new release, everyone gets an Inbox item that lists what changed for them and links to that release in the changelog. It shows the first sentence of each change with its area, five at first and the rest on **Show more**, and covers every release skipped since the last one. Turn it off with **What's new when Aixle Flow is updated** on **Profile → Notifications**; muting a workspace does not hold it back.
 - **Docs**: each release on the changelog links to itself. A link to one, such as `/changelog#v1.30.0`, opens the page at that release and marks it.
 - **Companies & projects**: the hosted product sends PostHog heatmaps: where people click and move the mouse on each page, with no text, and with the page addresses scrubbed like every other URL. PostHog's exception capture stays off whatever the PostHog project says; browser errors go to Sentry as before.
+- **Companies & projects**: a project's owner decides who besides its members sees it: the company's admins and owners (as before, the default), only the company's owners, or only the owner, a private project with no members. Pick it in **Create New Project** or later on the project's **Settings → Visibility**; elsewhere in the company a hidden project shows only as "Private project · its owner". A private project stays with an owner who leaves the company, with its triggers off, and goes with them if their account is deleted.
+- **Profile**: connect OpenCode and run sessions and workflow steps on the model provider you
+  sign in to in its own login screen: an API key, or a ChatGPT, xAI, GitLab (gitlab.com or a
+  self-managed instance), OpenCode Console, Snowflake Cortex, GitHub Copilot or Poe sign-in.
+  Flow keeps the OAuth sign-ins renewed, offers the provider's models in the model picker and
+  records each model call's tokens and cost as OpenCode reports them, while the session runs. A
+  suspended OpenCode session continues its conversation when restored. Operators can override
+  the image with `AGENT_IMAGE_OPENCODE` and `RUNNER_AGENT_IMAGE_OPENCODE`.
 
 ### Fixed
 - **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.

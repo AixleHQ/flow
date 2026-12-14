@@ -88,7 +88,7 @@ gemini -m gemini-2.5-pro -p "say hi"; sleep 8' ;;
       "$image" sh -c 'copilot -p "say hi" --allow-all --no-ask-user --disable-builtin-mcps; sleep 4' ;;
   opencode)
     # An Anthropic key from the environment, with the provider pointed at the mock in the
-    # config. opencode exports on exit as well as every 5 seconds.
+    # config. OpenCode exports on exit as well as every 5 seconds.
     "${run[@]}" -u opencode -e HOME=/home/opencode -e ANTHROPIC_API_KEY=capture -e MOCK="$mock" \
       -e OTEL_EXPORTER_OTLP_ENDPOINT="$mock" \
       "$image" sh -c 'cd /workspace && OPENCODE_CONFIG_CONTENT="{\"providers\": {\"anthropic\": {\"settings\": {\"baseURL\": \"$MOCK/v1\"}}}}" \
