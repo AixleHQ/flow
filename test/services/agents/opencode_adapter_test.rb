@@ -108,7 +108,7 @@ module Agents
 
       assert_equal "at-2", JSON.parse(runtime.fs["/home/opencode/.aixle/opencode-import.json"]).first.dig("value", "access")
       assert_equal 0o600, runtime.file_attributes("/home/opencode/.aixle/opencode-import.json")[:mode]
-      assert_includes runtime.execs, [ "su", "opencode", "-c", "/opt/aixle/opencode-import" ]
+      assert_includes runtime.execs, [ "/opt/aixle/opencode-import" ]
     end
 
     test "MCP servers are written in OpenCode's own shape, with every tool in the model's list" do
