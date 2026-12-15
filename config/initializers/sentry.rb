@@ -94,7 +94,11 @@ module SentryConfiguration
     config.before_send_transaction = ->(event, _hint) { scrub_sql_spans(scrub_request(event)) }
   end
 
+  # A request the application log leaves out (the health check, every few seconds
+  # per pod) is left out here too: the request log's message is "Controller#action".
   def scrub_log(log)
+    return if Rails.application.config.lograge.ignore_actions.include?(log.body)
+
     log.attributes = without_user_input(log.attributes)
     log
   end

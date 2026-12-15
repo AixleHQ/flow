@@ -100,6 +100,12 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     assert_equal({ "Accept" => "json" }, request.headers)
   end
 
+  test "the health check's request log is not sent" do
+    log = Sentry::LogEvent.new(level: :info, body: "Rails::HealthController#show", attributes: { path: "/up" })
+
+    assert_nil configured.before_send_log.call(log)
+  end
+
   test "an event carries neither the query string nor the request body" do
     env = Rack::MockRequest.env_for(
       "https://flow.test/company/sessions?search=jane%40example.com", method: "POST", params: { "title" => "Call Jane" }
