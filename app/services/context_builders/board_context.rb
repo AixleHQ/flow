@@ -42,6 +42,7 @@ module ContextBuilders
       lines << "- **Priority:** #{task.priority}" if task.priority.present?
       lines << "- **Description:** #{task.description}" if inline_description?(task)
       lines << "- **Tags:** #{task.tags.join(', ')}" if task.tags.present?
+      lines.concat(BoardFields::ContextLines.for(task))
       lines << "- **Assignee:** #{task.assignee.name} (id: #{task.assignee_id})" if task.assignee
       lines << ""
       lines << fetch_hint(task)

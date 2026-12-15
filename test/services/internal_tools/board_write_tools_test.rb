@@ -109,6 +109,36 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal "high", @task.priority
   end
 
+  test "an agent reads the board's fields, writes their values and finds tasks by them" do
+    @board.board_fields.create!(label: "Start date", field_type: "date")
+    @board.board_fields.create!(label: "Stage", field_type: "enum", options: %w[pilot live])
+    info = JSON.parse(InternalTools::BoardGetBoardInfo.new(params: {}, session: @session).execute[:stdout])
+    assert_equal %w[start_date stage], info["fields"].pluck("key")
+
+    created = InternalTools::BoardCreateTask.new(params: { title: "Pilot", fields: { "stage" => "pilot" } },
+                                                 session: @session).execute
+    assert_equal({ "stage" => "pilot" }, JSON.parse(created[:stdout])["fields"])
+
+    updated = InternalTools::BoardUpdateTask.new(params: { task_number: @task.number,
+                                                           fields: { "start_date" => "2026-12-20" } },
+                                                 session: @session).execute
+    assert_equal [ "fields" ], JSON.parse(updated[:stdout])["updated_fields"]
+    assert_equal({ "start_date" => "2026-12-20" }, @task.reload.field_values)
+
+    refused = InternalTools::BoardUpdateTask.new(params: { task_number: @task.number, fields: { "stage" => "done" } },
+                                                 session: @session).execute
+    assert_equal 1, refused[:exit_code]
+    assert_match(/must be one of: pilot, live/, refused[:stderr])
+
+    listed = InternalTools::BoardListTasks.new(params: { fields: { "start_date" => { "lte" => "2026-12-31" } } },
+                                               session: @session).execute
+    assert_equal [ [ @task.number, { "start_date" => "2026-12-20" } ] ],
+                 JSON.parse(listed[:stdout])["tasks"].map { |t| [ t["number"], t["fields"] ] }
+
+    unknown = InternalTools::BoardListTasks.new(params: { fields: { "start_date; --" => "x" } }, session: @session).execute
+    assert_equal 1, unknown[:exit_code]
+  end
+
   test "board_update_task returns error when no valid fields" do
     result = InternalTools::BoardUpdateTask.new(
       params: { task_id: @task.id },

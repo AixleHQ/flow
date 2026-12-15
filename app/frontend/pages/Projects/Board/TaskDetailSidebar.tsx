@@ -69,6 +69,7 @@ import {
 import remarkGfm from 'remark-gfm';
 
 import type BoardActivity from 'types/generated/BoardActivity';
+import type BoardField from 'types/generated/BoardField';
 import type BoardMember from 'types/generated/BoardMember';
 import type TaskAsset from 'types/generated/TaskAsset';
 import type TaskComment from 'types/generated/TaskComment';
@@ -123,6 +124,8 @@ import { LatestRunTile } from './LatestRunTile';
 import { TaskActivityEntry } from './TaskActivityEntry';
 import { TaskBudgetSection } from './TaskBudgetSection';
 import { TaskDetailSkeleton } from './TaskDetailSkeleton';
+import type { TaskFieldValue } from './TaskFieldInput';
+import { TaskFieldRows } from './TaskFieldRows';
 import { WORKFLOW_ACTIVE_STATES } from './taskRuns';
 import { TaskRunsPanel } from './TaskRunsPanel';
 import { TaskToolUsage } from './TaskToolUsage';
@@ -163,6 +166,8 @@ function linkedCommentFromUrl(): number | null {
   const match = COMMENT_ANCHOR.exec(window.location.hash);
   return match ? Number(match[1]) : null;
 }
+
+const NO_FIELDS: BoardField[] = [];
 
 const DRAWER_SIZE = 620;
 // Expanding must never narrow the drawer — a plain 50vw did, on any screen under 1240px wide.
@@ -362,6 +367,7 @@ export function TaskDetailSidebar({
   stats,
   canExecute,
   currentUserId,
+  boardFields = NO_FIELDS,
   variant = 'drawer',
 }: {
   task: Task | null;
@@ -390,6 +396,8 @@ export function TaskDetailSidebar({
   canExecute: boolean;
   /** The signed-in user, so a comment's own-author edit window can be gated client-side. */
   currentUserId: number;
+  /** The board's own fields, shown and edited under the built-in properties. */
+  boardFields?: BoardField[];
   /** `page` is the task's own page: no drawer chrome, and the properties sit beside the description. */
   variant?: 'drawer' | 'page';
 }) {
@@ -620,6 +628,17 @@ export function TaskDetailSidebar({
     setSavingTask(false);
     if (!ok) return;
     router.reload({ only: ['selected_task', 'task_activities'] });
+  };
+
+  const saveField = async (key: string, value: TaskFieldValue) => {
+    if (!task) return false;
+    const ok = await apiMutate(apiV1ProjectTaskPath(projectId, task.id), {
+      method: 'PATCH',
+      headers: jsonHeaders,
+      body: JSON.stringify({ boardTask: { fields: { [key]: value } } }),
+    });
+    if (ok) router.reload({ only: ['selected_task', 'task_activities'] });
+    return ok;
   };
 
   const saveSection = async (section: EditSection) => {
@@ -1086,6 +1105,8 @@ export function TaskDetailSidebar({
           disabled={!canExecute || savingTask}
           suggestions={knownTags}
         />
+
+        <TaskFieldRows fields={boardFields} values={task.fields ?? {}} canEdit={canExecute} onSave={saveField} />
 
         <Text size="xs" c="dimmed">
           Created

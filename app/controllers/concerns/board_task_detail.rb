@@ -21,13 +21,14 @@ module BoardTaskDetail
     board.board_tasks.find_by(number: number)
   end
 
-  # What the task's pickers choose from: its column, parent epic, tags and assignee.
+  # What the task's pickers choose from: its column, fields, parent epic, tags and assignee.
   def board_options_props(board)
     {
       columns: -> {
         board.board_columns.with_tasks_count.includes(column_workflow_binding: :workflow)
              .order(:position).map { |c| BoardColumnResource.new(c).to_h }
       },
+      board_fields: -> { board.board_fields.map { |field| BoardFieldResource.new(field).to_h } },
       board_tags: -> { board.board_tasks.active.distinct.pluck(Arel.sql("unnest(tags)")).compact.sort },
       epics: -> {
         board.board_tasks.active.where(task_type: "epic").order(:title).limit(EPIC_OPTIONS_LIMIT)
@@ -57,8 +58,9 @@ module BoardTaskDetail
       },
       task_activities: -> {
         next [] unless task
+        field_labels = BoardField.labels_for(task.board_id)
         task.board_activities.includes(:actor, :board_task).order(created_at: :desc)
-            .map { |a| BoardActivityResource.new(a, params: { without_changes: true }).to_h }
+            .map { |a| BoardActivityResource.new(a, params: { without_changes: true, field_labels: field_labels }).to_h }
       },
       task_workflow_runs: -> {
         next [] unless task

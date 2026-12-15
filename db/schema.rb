@@ -491,6 +491,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
     t.index ["board_id"], name: "index_board_columns_on_board_id"
   end
 
+  create_table "board_fields", force: :cascade do |t|
+    t.bigint "board_id", null: false
+    t.string "key", null: false
+    t.string "label", null: false
+    t.string "field_type", null: false
+    t.jsonb "options", default: [], null: false
+    t.text "description"
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["board_id", "key"], name: "index_board_fields_on_board_id_and_key", unique: true
+    t.index ["board_id"], name: "index_board_fields_on_board_id"
+    t.check_constraint "field_type::text = ANY (ARRAY['text'::character varying, 'number'::character varying, 'date'::character varying, 'enum'::character varying]::text[])", name: "board_fields_field_type"
+    t.check_constraint "jsonb_typeof(options) = 'array'::text", name: "board_fields_options_array"
+    t.check_constraint "key::text ~ '^[a-z][a-z0-9_]{0,39}$'::text", name: "board_fields_key_format"
+  end
+
   create_table "board_tasks", force: :cascade do |t|
     t.datetime "archived_at"
     t.bigint "assignee_id"
@@ -508,6 +525,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
     t.datetime "updated_at", null: false
     t.bigint "assignee_team_id"
     t.bigint "created_by_id"
+    t.jsonb "field_values", default: {}, null: false
     t.index ["assignee_id"], name: "index_board_tasks_on_assignee_id"
     t.index ["assignee_team_id"], name: "index_board_tasks_on_assignee_team_id"
     t.index ["board_column_id"], name: "index_board_tasks_on_board_column_id"
@@ -516,6 +534,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
     t.index ["board_id"], name: "index_board_tasks_on_board_id"
     t.index ["created_by_id"], name: "index_board_tasks_on_created_by_id"
     t.index ["parent_task_id"], name: "index_board_tasks_on_parent_task_id"
+    t.check_constraint "jsonb_typeof(field_values) = 'object'::text", name: "board_tasks_field_values_object"
     t.check_constraint "num_nonnulls(assignee_id, assignee_team_id) <= 1", name: "board_tasks_one_assignee"
     t.check_constraint "number > 0", name: "board_tasks_number_positive"
   end
@@ -3280,6 +3299,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
   add_foreign_key "board_activities", "boards", on_delete: :cascade
   add_foreign_key "board_activities", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "board_columns", "boards", on_delete: :cascade
+  add_foreign_key "board_fields", "boards", on_delete: :cascade
   add_foreign_key "board_tasks", "board_columns"
   add_foreign_key "board_tasks", "board_tasks", column: "parent_task_id", on_delete: :nullify
   add_foreign_key "board_tasks", "boards", on_delete: :cascade

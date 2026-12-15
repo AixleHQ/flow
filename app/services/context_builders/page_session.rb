@@ -146,6 +146,7 @@ module ContextBuilders
       lines << "- **Column:** #{task.board_column.name}" if task.board_column
       lines << "- **Priority:** #{task.priority}" if task.priority.present?
       lines << "- **Tags:** #{task.tags.join(', ')}" if task.tags.present?
+      lines.concat(BoardFields::ContextLines.for(task))
       lines << "- **Assignee:** #{task.assignee.name}" if task.assignee
       lines.push("", "## Description", "", description(task)) if task.description.present?
       lines.push("", task_tools(task))

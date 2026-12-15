@@ -37,6 +37,7 @@ import {
   IconCheck,
   IconCheckbox,
   IconFlag,
+  IconForms,
   IconLayoutGrid,
   IconListDetails,
   IconPlus,
@@ -47,11 +48,12 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { zod4Resolver as zodResolver } from 'mantine-form-zod-resolver';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import type Board from 'types/generated/Board';
 import type BoardActivity from 'types/generated/BoardActivity';
+import type BoardField from 'types/generated/BoardField';
 import type BoardMember from 'types/generated/BoardMember';
 import type BoardPreset from 'types/generated/BoardPreset';
 import type BoardTask from 'types/generated/BoardTask';
@@ -95,6 +97,9 @@ import { SelectionBar } from './SelectionBar';
 import { TagFilterCombobox } from './TagFilterCombobox';
 import { TaskCardUI } from './TaskCardUI';
 import { TaskDetailSidebar } from './TaskDetailSidebar';
+import { TaskFieldInput } from './TaskFieldInput';
+import { TaskFieldLabel } from './TaskFieldRows';
+import { TaskFieldsDialog } from './TaskFieldsDialog';
 import { jsonHeaders, type BoardFilters, type Column, type Task } from './types';
 import { useBoardDnd } from './useBoardDnd';
 import { useBoardTaskPages } from './useBoardTaskPages';
@@ -123,6 +128,7 @@ interface Props {
   tasks: BoardTask[];
   tasksPageSize?: number;
   // Board-wide filter/picker options, which can no longer be derived from `tasks`.
+  boardFields?: BoardField[];
   boardTags?: string[];
   epics?: Array<{ id: number; number: number; title: string }>;
   members: BoardMember[];
@@ -161,6 +167,7 @@ const taskSchema = z.object({
   assigneeId: z.string().nullable().optional(),
   parentTaskId: z.string().nullable().optional(),
   boardColumnId: z.string().min(1, 'Column is required'),
+  fields: z.record(z.string(), z.union([z.string(), z.number()]).nullable()),
 });
 
 type TaskFormValues = z.infer<typeof taskSchema>;
@@ -173,6 +180,7 @@ const EMPTY_TASK_FORM: TaskFormValues = {
   assigneeId: null,
   parentTaskId: null,
   boardColumnId: '',
+  fields: {},
 };
 
 // Mirrors BoardTask::PAGE_SIZE. Only used when the prop is missing (a partial reload of a page
@@ -185,6 +193,7 @@ const NO_TASKS: Task[] = [];
 const NO_COLUMNS: Column[] = [];
 const NO_EPICS: Array<{ id: number; number: number; title: string }> = [];
 const NO_TEAMS: BoardTeam[] = [];
+const NO_FIELDS: BoardField[] = [];
 
 const BoardPage = () => {
   const {
@@ -194,6 +203,7 @@ const BoardPage = () => {
     columns,
     tasks: serverTasks,
     tasksPageSize,
+    boardFields = NO_FIELDS,
     boardTags,
     epics,
     members,
@@ -282,6 +292,7 @@ const BoardPage = () => {
   const collapsedColumnsStorageKey = board ? `board:${board.id}:collapsedColumns` : null;
   const [collapsedColumns, setCollapsedColumns] = useLocalStorageSet<number>(collapsedColumnsStorageKey, new Set());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -477,6 +488,7 @@ const BoardPage = () => {
               ...assigneeFields(parseAssigneeKey(values.assigneeId ?? null)),
               parentTaskId: !isEpic && values.parentTaskId ? Number(values.parentTaskId) : null,
               boardColumnId: Number(values.boardColumnId),
+              fields: Object.fromEntries(Object.entries(values.fields).filter(([, value]) => value != null)),
             },
           }),
         });
@@ -890,6 +902,14 @@ const BoardPage = () => {
               Activity
             </Button>
 
+            {canExecute && (
+              <Tooltip label="Task fields">
+                <ActionIcon variant="subtle" size="sm" aria-label="Task fields" onClick={() => setFieldsOpen(true)}>
+                  <IconForms size={16} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+
             {/* Board settings — the only entry point to BoardSettingsDialog */}
             {canExecute && (
               <Tooltip label="Board settings">
@@ -1101,6 +1121,13 @@ const BoardPage = () => {
         stats={taskStatistics ?? null}
         canExecute={canExecute}
         currentUserId={currentUserId ?? 0}
+        boardFields={boardFields}
+      />
+      <TaskFieldsDialog
+        opened={fieldsOpen}
+        onClose={() => setFieldsOpen(false)}
+        projectId={project.id}
+        fields={boardFields}
       />
       <BoardSettingsDialog
         opened={settingsOpen}
@@ -1303,6 +1330,18 @@ const BoardPage = () => {
                     />
                   </>
                 )}
+
+                {boardFields.map((field) => (
+                  <Fragment key={field.id}>
+                    <TaskFieldLabel field={field} />
+                    <TaskFieldInput
+                      field={field}
+                      value={form.values.fields[field.key] ?? null}
+                      onChange={(value) => form.setFieldValue('fields', { ...form.values.fields, [field.key]: value })}
+                      unstyled
+                    />
+                  </Fragment>
+                ))}
               </Box>
 
               {/* Automation note (AC-17) */}

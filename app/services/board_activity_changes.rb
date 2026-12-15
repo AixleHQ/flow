@@ -16,11 +16,15 @@ class BoardActivityChanges
   }.freeze
 
   ASSIGNEE_FIELDS = %w[assignee_id assignee_team_id].freeze
+  FIELD_PREFIX = "field:"
 
-  def initialize(activity)
+  # `field_labels` (field key => label) is the board's, read once by a caller that lists many
+  # activities; without it, the first field label costs a query of its own.
+  def initialize(activity, field_labels: nil)
     @activity = activity
+    @field_labels = field_labels
     recorded = activity.event_type.to_s == "task_updated" ? (activity.metadata || {})["changes"] : nil
-    @changes = recorded.is_a?(Hash) ? recorded : {}
+    @changes = each_field_apart(recorded.is_a?(Hash) ? recorded : {})
   end
 
   def labels
@@ -43,7 +47,26 @@ class BoardActivityChanges
   end
 
   def label(field)
-    field == "assignee" ? "Assignee" : LABELS.fetch(field) { field.humanize }
+    return "Assignee" if field == "assignee"
+    return board_field_label(field.delete_prefix(FIELD_PREFIX)) if field.start_with?(FIELD_PREFIX)
+
+    LABELS.fetch(field) { field.humanize }
+  end
+
+  # A task's field values are one column, but a person changed one field, so each key that
+  # changed reads as its own entry, named by its label.
+  def each_field_apart(changes)
+    return changes unless changes.key?("field_values")
+
+    before, after = changes["field_values"].map { |values| values.is_a?(Hash) ? values : {} }
+    (before.keys | after.keys).each_with_object(changes.except("field_values")) do |key, result|
+      result["#{FIELD_PREFIX}#{key}"] = [ before[key], after[key] ] unless before[key] == after[key]
+    end
+  end
+
+  def board_field_label(key)
+    @field_labels ||= BoardField.labels_for(@activity.board_id)
+    @field_labels.fetch(key) { key.humanize }
   end
 
   def assignee_values

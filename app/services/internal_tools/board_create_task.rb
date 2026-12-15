@@ -41,6 +41,10 @@ module InternalTools
           description: {
             type: "string",
             description: "Task description"
+          },
+          fields: {
+            type: "object",
+            description: BoardFields::Docs::WRITE_PARAM
           }
         }
       })
@@ -58,7 +62,7 @@ module InternalTools
       end
       return error("Column '#{params[:column_name]}' not found") unless column
 
-      task = board.board_tasks.create!(
+      task = board.board_tasks.build(
         board_column: column,
         title: params[:title],
         description: params[:description],
@@ -67,6 +71,8 @@ module InternalTools
         assignee_team_id: params[:assignee_team_id].presence,
         tags: params[:tags] || []
       )
+      task.assign_fields(params[:fields]) unless params[:fields].nil?
+      task.save!
       TaskService.announce_assignment(task, before: [ nil, nil ], actor: nil, agent_name: agent_label)
 
       success({
@@ -76,7 +82,8 @@ module InternalTools
         column: column.name,
         assignee_id: task.assignee_id,
         assignee_team_id: task.assignee_team_id,
-        position: task.position
+        position: task.position,
+        fields: task.field_values
       }.to_json)
     rescue ActiveRecord::RecordInvalid => e
       # An assignee who can't reach the project is the realistic case here, and

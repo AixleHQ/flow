@@ -13,7 +13,7 @@ class ApplicationResource
     end
 
     def _preserve_keys
-      @_preserve_keys || []
+      @_preserve_keys || (superclass.respond_to?(:_preserve_keys) ? superclass._preserve_keys : [])
     end
   end
 
@@ -48,10 +48,10 @@ class ApplicationResource
   def transform_record(hash)
     snake = params[:snake_keys]
     keys = self.class._preserve_keys
-    result = snake ? snake_keys(hash) : camelize_nested(hash, keys)
-    if keys.any?
-      result[snake ? "_preserve_keys" : "_preserveKeys"] = snake ? keys.map { |k| k.to_s.underscore } : keys
-    end
+    return snake_keys(hash) if snake
+
+    result = camelize_nested(hash, keys)
+    result["_preserveKeys"] = keys if keys.any?
     result
   end
 

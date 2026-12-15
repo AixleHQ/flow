@@ -4,6 +4,7 @@ class Board < ApplicationRecord
   belongs_to :project
   has_many :board_tasks, dependent: :destroy
   has_many :board_columns, -> { order(:position) }, dependent: :destroy
+  has_many :board_fields, -> { order(:position, :id) }, dependent: :delete_all, inverse_of: :board
   has_many :board_activities, dependent: :destroy
   has_many :board_view_presets, dependent: :destroy
 
