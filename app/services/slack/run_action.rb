@@ -33,9 +33,9 @@ module Slack
       team, user_id, channel = params.values_at(:team_id, :user_id, :channel_id)
       case name&.downcase
       when "run"
-        open_view(integration, params[:trigger_id], view_for(integration, team, user_id,
-                                                             { "channel" => channel, "notes" => rest.to_s.strip }))
-        nil
+        opened = open_view(integration, params[:trigger_id],
+                           view_for(integration, team, user_id, { "channel" => channel, "notes" => rest.to_s.strip }))
+        opened ? nil : ephemeral([ section("Slack did not open the window. Try again.") ])
       when "status" then ephemeral(status_blocks(integration, team, user_id, channel))
       else ephemeral([ section("`#{params[:command]} run` starts a workflow you can run, as you. " \
                                "`#{params[:command]} status` lists the runs started in this channel.") ])
@@ -84,7 +84,8 @@ module Slack
         }
       )
     rescue Chat::RunStarter::Refused
-      close_thread(integration, context["channel"], thread_ts) if opened && thread_ts
+      # The opening line of a run that did not start says nothing true.
+      DeleteMessageJob.perform_later(integration, context["channel"], thread_ts) if opened && thread_ts
       raise
     end
 
@@ -153,17 +154,13 @@ module Slack
       raise Chat::RunStarter::Refused, "Aixle Flow could not post in this channel (#{e.message}). Invite it to the channel first."
     end
 
-    # The opening line of a run that did not start says nothing true.
-    def close_thread(integration, channel, ts)
-      Client.delete_message(token: token(integration), channel: channel, ts: ts)
-    rescue Client::Error => e
-      Rails.logger.warn("[Slack::RunAction] could not remove the opening of thread #{ts}: #{e.message}")
-    end
-
+    # Whether Slack opened it.
     def open_view(integration, trigger_id, view)
       Client.open_view(token: token(integration), trigger_id: trigger_id, view: view)
+      true
     rescue Client::Error => e
       Rails.logger.error("[Slack::RunAction] views.open: #{e.message}")
+      false
     end
 
     def token(integration) = integration.credentials_data["bot_token"]
