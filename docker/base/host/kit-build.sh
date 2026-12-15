@@ -87,6 +87,10 @@ fi
 # The shim and what the CLI loads on the machine: the HTTP/2 logger and the
 # redaction it needs beside it (D-20b-9), and the NSS import.
 cp -a /opt/aixle/host-bin/. "$tmp/host-bin/"
+# `gh` for the machine: the image's wrapper (docker/base/git/gh-aixle), which finds
+# the machine's own gh behind it on PATH and hands it the session's credential.
+[ -x /usr/local/bin/gh ] || { echo "kit-build: /usr/local/bin/gh (the gh wrapper) is not in the image" >&2; exit 1; }
+cp /usr/local/bin/gh "$tmp/host-bin/gh"
 cp /opt/mitm/http2-logger.js /opt/mitm/aixle-redact.js /opt/mitm/nss-trust-mitm-ca.sh "$tmp/host-bin/"
 
 # Root's, read-only to the agent by mode (§3.2).
