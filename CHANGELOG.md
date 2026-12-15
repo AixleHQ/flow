@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Changed
 
 - **Triggers & gates**: where we host Flow, the Slack slash command is `/flow` (`/flow run`, `/flow status`) instead of `/aixle`. In a workspace where another app also registers `/aixle`, Slack sent the command to that app and answered that the app did not respond; the 2.2.0 entry put this down to Slack's certificate check. A self-hosted Slack app keeps the name it registered, and *Connecting Slack* now asks for a name no other app in the workspace uses.
+- **Tasks**: `GET /api/v1/projects/:id/board/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
 
 ### Fixed
 

@@ -212,14 +212,15 @@ rest from here as it is scrolled:
 | Query param                            | Meaning                                                             |
 | -------------------------------------- | ------------------------------------------------------------------- |
 | `board_column_id`                      | Restrict to one column.                                             |
-| `limit` / `offset`                     | Page window, ordered by `position` then `id`.                       |
+| `limit` / `offset`                     | Page window, ordered by `position` then `id`. `limit` is at most 100 and is 100 when absent; an unreadable `limit` or `offset` counts as absent. |
 | `q[title_i_cont]`, `q[assignee_id_eq]`, `q[assignee_team_id_eq]`, … | Ransack predicates over `BoardTask.ransackable_attributes`. `_cont`, `_start` and `_end` match case; `_i_cont`, `_i_start` and `_i_end` ignore it. |
 | `tags[]` + `tags_match=all`            | Tag filter. Default matches any listed tag; `all` requires them all. |
 | `archived`                             | `archived` for archived only, `all` for both; default active only.   |
 
 The response carries the **unpaginated** match count in the
 `X-Total-Count` header, which is how a column header shows its real total
-while holding a single page.
+while holding a single page. A client that wants every match reads pages of
+100 (`offset` 0, 100, 200, …) until `offset` reaches `X-Total-Count`.
 
 A task's assignee is a person (`assignee_id`) or a project team
 (`assignee_team_id`), never both: `POST` and `PATCH` take either, and so does
