@@ -13,10 +13,19 @@ module SentryConfiguration
 
   # In a log attribute or a breadcrumb: SQL text is dropped and URLs lose their
   # query string, because both hold what a user typed. With `send_default_pii` off
-  # the SDK leaves request params out by itself; dropping them here keeps that true
-  # if its data collection settings change.
-  USER_INPUT_KEYS = %w[params sql].freeze
-  URL_KEYS = %w[path location].freeze
+  # the SDK leaves request params and query strings out by itself; dropping them
+  # here keeps that true if its data collection settings change.
+  USER_INPUT_KEYS = %w[params sql query].freeze
+  URL_KEYS = %w[path location url].freeze
+
+  # Routes whose path segment is itself a credential: a sign-in, reset, invitation
+  # or share link, a chat account link, a webhook address. The browser SDK masks
+  # the same segments (app/frontend/shared/lib/urlScrub.ts).
+  TOKEN_PATH = %r{
+    /(invitations|agency_invitations|agency_proposals|share|login/magic|password/reset|
+      integrations/slack/link|integrations/teams/approve|integrations/teams/link|
+      webhooks/trackers|runner_relay/holders)/[^/?\#]+
+  }x
 
   # Request headers that authenticate someone; never sent.
   SENSITIVE_HEADERS = %w[
@@ -95,8 +104,12 @@ module SentryConfiguration
       name = key.to_s
       next if USER_INPUT_KEYS.include?(name)
 
-      kept[key] = URL_KEYS.include?(name) && value.is_a?(String) ? value.split("?").first : value
+      kept[key] = URL_KEYS.include?(name) && value.is_a?(String) ? scrub_url(value) : value
     end
+  end
+
+  def scrub_url(url)
+    url.split("?").first.to_s.gsub(TOKEN_PATH) { "/#{Regexp.last_match(1)}/[token]" }
   end
 
   # Belt and braces over send_default_pii: whatever request data an event still
@@ -107,6 +120,7 @@ module SentryConfiguration
 
     filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
     request.data = filter.filter(request.data) if request.data.is_a?(Hash)
+    request.url = scrub_url(request.url) if request.url.is_a?(String)
     request.cookies = {} if request.respond_to?(:cookies=)
     if request.headers.is_a?(Hash)
       request.headers = request.headers.reject { |name, _| SENSITIVE_HEADERS.any? { |h| h.casecmp?(name.to_s) } }
