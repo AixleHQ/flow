@@ -29,4 +29,13 @@ module PaginationConcern
     per = (params[:per_page] || DEFAULT_PER_PAGE).to_i
     per.clamp(1, MAX_PER_PAGE)
   end
+
+  # The `limit` / `offset` window of a list a client reads from any position (the board's
+  # columns): `[limit, offset]`. A `limit` that is absent, not a number or below 1 is a full
+  # page, a larger one is cut to MAX_PER_PAGE; a bad `offset` is 0.
+  def page_window
+    requested = Integer(params[:limit].to_s, 10, exception: false)
+    offset = Integer(params[:offset].to_s, 10, exception: false)
+    [ requested&.positive? ? [ requested, MAX_PER_PAGE ].min : MAX_PER_PAGE, [ offset || 0, 0 ].max ]
+  end
 end
