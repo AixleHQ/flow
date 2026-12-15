@@ -170,42 +170,42 @@ POST   /api/v1/projects/:project_id/board
 PATCH  /api/v1/projects/:project_id/board
 DELETE /api/v1/projects/:project_id/board
 
-GET    /api/v1/projects/:project_id/board/columns
-POST   /api/v1/projects/:project_id/board/columns
-PATCH  /api/v1/projects/:project_id/board/columns/reorder
-GET    /api/v1/projects/:project_id/board/columns/:id
-PATCH  /api/v1/projects/:project_id/board/columns/:id
-DELETE /api/v1/projects/:project_id/board/columns/:id
+GET    /api/v1/projects/:project_id/columns
+POST   /api/v1/projects/:project_id/columns
+PATCH  /api/v1/projects/:project_id/columns/reorder
+GET    /api/v1/projects/:project_id/columns/:id
+PATCH  /api/v1/projects/:project_id/columns/:id
+DELETE /api/v1/projects/:project_id/columns/:id
 
-GET    /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
-POST   /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
-PATCH  /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
-DELETE /api/v1/projects/:project_id/board/columns/:column_id/workflow_binding
+GET    /api/v1/projects/:project_id/columns/:column_id/workflow_binding
+POST   /api/v1/projects/:project_id/columns/:column_id/workflow_binding
+PATCH  /api/v1/projects/:project_id/columns/:column_id/workflow_binding
+DELETE /api/v1/projects/:project_id/columns/:column_id/workflow_binding
 
-GET    /api/v1/projects/:project_id/board/activities
+GET    /api/v1/projects/:project_id/activities
 
-GET    /api/v1/projects/:project_id/board/tasks
-POST   /api/v1/projects/:project_id/board/tasks
-GET    /api/v1/projects/:project_id/board/tasks/:id
-PATCH  /api/v1/projects/:project_id/board/tasks/:id
-DELETE /api/v1/projects/:project_id/board/tasks/:id
-PATCH  /api/v1/projects/:project_id/board/tasks/:id/move
-POST   /api/v1/projects/:project_id/board/tasks/:id/trigger_workflow
-GET    /api/v1/projects/:project_id/board/tasks/:id/workflow_runs
+GET    /api/v1/projects/:project_id/tasks
+POST   /api/v1/projects/:project_id/tasks
+GET    /api/v1/projects/:project_id/tasks/:id
+PATCH  /api/v1/projects/:project_id/tasks/:id
+DELETE /api/v1/projects/:project_id/tasks/:id
+PATCH  /api/v1/projects/:project_id/tasks/:id/move
+POST   /api/v1/projects/:project_id/tasks/:id/trigger_workflow
+GET    /api/v1/projects/:project_id/tasks/:id/workflow_runs
 
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/comments
-POST   /api/v1/projects/:project_id/board/tasks/:task_id/comments
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/assets
-POST   /api/v1/projects/:project_id/board/tasks/:task_id/assets
-DELETE /api/v1/projects/:project_id/board/tasks/:task_id/assets/:id
-DELETE /api/v1/projects/:project_id/board/tasks/:task_id/gates/:id
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/transitions
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/activities
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/activities/:id
-GET    /api/v1/projects/:project_id/board/tasks/:task_id/statistics
+GET    /api/v1/projects/:project_id/tasks/:task_id/comments
+POST   /api/v1/projects/:project_id/tasks/:task_id/comments
+GET    /api/v1/projects/:project_id/tasks/:task_id/assets
+POST   /api/v1/projects/:project_id/tasks/:task_id/assets
+DELETE /api/v1/projects/:project_id/tasks/:task_id/assets/:id
+DELETE /api/v1/projects/:project_id/tasks/:task_id/gates/:id
+GET    /api/v1/projects/:project_id/tasks/:task_id/transitions
+GET    /api/v1/projects/:project_id/tasks/:task_id/activities
+GET    /api/v1/projects/:project_id/tasks/:task_id/activities/:id
+GET    /api/v1/projects/:project_id/tasks/:task_id/statistics
 ```
 
-`GET .../board/tasks` is the board's pagination endpoint — the board page
+`GET .../tasks` is the board's pagination endpoint — the board page
 props carry only the first page of each column, and the column pulls the
 rest from here as it is scrolled:
 
