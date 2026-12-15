@@ -1474,7 +1474,7 @@ implementation choices behind them:
   encrypted with `runners_key` (§2.3), and the same update nulls the payload. No
   `/runner/v1/*` request has its params in the request log (`config/application.rb`), as
   for the credential endpoints, nor in Sentry's breadcrumbs (`before_breadcrumb` in
-  `config/initializers/sentry.rb` drops them for `RunnerGateway::` controllers): a result
+  `config/initializers/sentry.rb` drops them for every controller): a result
   carries command output and file contents, and no gateway body needs logging.
 
 **What v1 has (§15 task 8c): `check-in` for a `manual` machine.** The host runner calls it after

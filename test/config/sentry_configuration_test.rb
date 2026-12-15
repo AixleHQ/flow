@@ -36,7 +36,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
   end
 
   test "an error event that is sent is scrubbed first" do
-    request = Struct.new(:data, :cookies, :headers).new(
+    request = Struct.new(:data, :cookies, :headers, :url).new(
       { "config_item" => { "value" => "sk_live_x" } }, { "_aixle_session" => "abc" }, { "Authorization" => "Bearer t" }
     )
     event = Struct.new(:tags, :request).new({}, request)
@@ -51,8 +51,30 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     config = configured
 
     assert_equal false, config.send_default_pii # rubocop:disable Minitest/RefuteFalse
-    assert_includes config.enabled_patches, :logger
     assert_includes config.enabled_patches, :http
+  end
+
+  test "Rails log lines and SQL statements are not copied to Sentry Logs, requests are" do
+    config = configured
+
+    refute_includes config.enabled_patches, :logger
+    assert_equal [ :action_controller ], config.rails.structured_logging.subscribers.keys
+    assert config.rails.structured_logging.enabled
+  end
+
+  test "a request log is sent without its params and without the query string" do
+    # The attributes sentry-rails' ActionControllerSubscriber logs a request with.
+    log = Sentry::LogEvent.new(level: :info, body: "Web::Company::BoardTasksController#index", attributes: {
+      controller: "Web::Company::BoardTasksController", action: "index", method: "GET", status: 200,
+      path: "/company/projects/7/board?search=jane%40example.com", params: { "search" => "jane@example.com" }
+    })
+
+    assert_same log, configured.before_send_log.call(log)
+    assert_equal(
+      { controller: "Web::Company::BoardTasksController", action: "index", method: "GET", status: 200,
+        path: "/company/projects/7/board" },
+      log.attributes
+    )
   end
 
   test "the OTLP ingest route is never traced" do
@@ -63,7 +85,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
   end
 
   test "request bodies are filtered, cookies and credential headers dropped" do
-    request = Struct.new(:data, :cookies, :headers).new(
+    request = Struct.new(:data, :cookies, :headers, :url).new(
       { "config_item" => { "value" => "sk_live_x" }, "name" => "ok" },
       { "_aixle_session" => "abc" },
       { "Authorization" => "Bearer t", "X-Session-Key" => "k", "Accept" => "json" }
@@ -78,22 +100,88 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     assert_equal({ "Accept" => "json" }, request.headers)
   end
 
-  test "breadcrumbs drop the params of the ingest route and the runner gateway, and keep the others" do
-    before_breadcrumb = configured.before_breadcrumb
-    crumb = ->(controller) { Sentry::Breadcrumb.new(data: { controller: controller, action: "create", params: { "stdout" => "s3cr3t" } }) }
+  test "an event carries neither the query string nor the request body" do
+    env = Rack::MockRequest.env_for(
+      "https://flow.test/company/sessions?search=jane%40example.com", method: "POST", params: { "title" => "Call Jane" }
+    )
+    config = configured
 
-    [ "RunnerGateway::V1::OperationResultsController", "RunnerGateway::V1::OperationsController",
-      SentryConfiguration::USAGE_INGEST_CONTROLLER ].each do |controller|
-      data = before_breadcrumb.call(crumb.call(controller), {}).data
-      assert_equal({ controller: controller, action: "create", params: "[FILTERED]" }, data)
+    request = Sentry::RequestInterface.new(env: env, data_collection: config.data_collection,
+                                           rack_env_whitelist: config.rack_env_whitelist)
+
+    assert_equal "https://flow.test/company/sessions", request.url
+    assert_nil request.query_string
+    assert_nil request.data
+  end
+
+  test "breadcrumbs carry no params, no SQL and no query strings" do
+    before_breadcrumb = configured.before_breadcrumb
+    data = ->(crumb_data) { before_breadcrumb.call(Sentry::Breadcrumb.new(data: crumb_data), {}).data }
+
+    [ "RunnerGateway::V1::OperationResultsController", "Api::V1::Internal::UsageStatisticsController",
+      "Web::Company::BoardTasksController" ].each do |controller|
+      assert_equal(
+        { controller: controller, action: "create", path: "/board" },
+        data.call({ controller: controller, action: "create", path: "/board?search=jane", params: { "stdout" => "s3cr3t" } })
+      )
     end
 
-    kept = before_breadcrumb.call(crumb.call("Company::ProjectsController"), {}).data
-    assert_equal({ "stdout" => "s3cr3t" }, kept[:params])
+    assert_equal(
+      { name: "BoardTask Load", cached: false },
+      data.call({ sql: "SELECT * FROM board_tasks WHERE title ILIKE '%jane%'", name: "BoardTask Load", cached: false })
+    )
+    assert_equal(
+      { status: 302, location: "https://flow.test/sign_in" },
+      data.call({ status: 302, location: "https://flow.test/sign_in?email=jane%40example.com" })
+    )
+    assert_equal(
+      { method: "GET", url: "https://api.example.com/search" },
+      data.call({ method: "GET", url: "https://api.example.com/search?q=jane", query: "q=jane" })
+    )
+  end
+
+  test "a path segment that is a credential is masked in logs, breadcrumbs and events" do
+    token_routes = Rails.application.routes.routes.map { |route| route.path.spec.to_s }.grep(/:\w*token\b/)
+    refute_empty token_routes
+
+    token_routes.each do |spec|
+      path = spec.delete_suffix("(.:format)").sub(/:\w*token\b/, "s3cr3t")
+
+      log = Sentry::LogEvent.new(level: :info, body: "request", attributes: { path: path })
+      crumb = Sentry::Breadcrumb.new(data: { path: path })
+      request = Sentry::RequestInterface.new(
+        env: Rack::MockRequest.env_for("https://flow.test#{path}"),
+        data_collection: configured.data_collection, rack_env_whitelist: []
+      )
+      configured.before_send_log.call(log)
+      configured.before_breadcrumb.call(crumb, {})
+      SentryConfiguration.scrub_request(Struct.new(:request).new(request))
+
+      [ log.attributes[:path], crumb.data[:path], request.url ].each do |sent|
+        refute_includes sent, "s3cr3t", spec
+        assert_includes sent, "[token]", spec
+      end
+    end
+  end
+
+  test "a traced request is sent without the text of its SQL statements" do
+    events = sent_events do |hub|
+      transaction = hub.start_transaction(name: "Web::Company::BoardTasksController#index", op: "http.server", sampled: true)
+      transaction.start_child(op: "db.sql.active_record",
+                              description: "SELECT * FROM board_tasks WHERE title ILIKE '%jane@example.com%'").finish
+      transaction.start_child(op: "view.process_action.action_controller", description: "index").finish
+      # What Transaction#finish does, for this hub rather than the process-wide one.
+      hub.capture_event(hub.current_client.event_from_transaction(transaction))
+    end
+
+    assert_equal(
+      { "db.sql.active_record" => "SELECT", "view.process_action.action_controller" => "index" },
+      events.sole.spans.to_h { |span| [ span[:op], span[:description] ] }
+    )
   end
 
   test "the app tokens Forge sends with every Bitbucket invocation are dropped" do
-    request = Struct.new(:data, :cookies, :headers).new(
+    request = Struct.new(:data, :cookies, :headers, :url).new(
       {}, {}, { "X-Forge-Oauth-System" => "app-token", "x-forge-oauth-user" => "user-token", "X-B3-Traceid" => "t" }
     )
 

@@ -19,10 +19,20 @@ governance, community health — carry none.
 - **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it. A CLI's own command sent from the chat (`/model`) shows in it, with a link to the terminal where the CLI answers it.
 - **Sessions & Runs**: a session that opens as a chat runs its agent over the CLI's own protocol (ACP, Claude Code's stream-json, Codex's app-server) instead of its terminal screen, for all nine runtimes, so the chat follows the agent as it works and **Stop** works for every runtime. **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, the profile decides. A session keeps how it started, and one on a runner that runs the CLI on its own machine stays in the terminal. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
 
+### Changed
+
+- Sentry receives less from the Rails app and the Temporal worker. Rails log lines are no longer copied to Sentry Logs: the request line carried the client IP, the user id and the request parameters. Sentry Logs now hold one entry per web request, with the controller, action, status, timings and the path without its query string, and no SQL. Breadcrumbs on error reports no longer carry SQL text or query strings, and a database span in a trace carries only the statement's first keyword (`SELECT`, `UPDATE`), not its text. In those entries, in breadcrumbs and in the address of an error report, the token of a sign-in, password reset, invitation, share, chat account link or tracker webhook address is replaced with `[token]`. For operators: application logs stay on the container's standard output, so a log search or alert built on Sentry Logs has to move to wherever those are collected.
+
 ### Fixed
 
 - **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
 - **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
+
+## [2.1.2] - 2026-12-15
+
+### Fixed
+
+- Runners: in host mode, `gh` in a session with GitHub repositories attached now works with the session's GitHub credential, as in container mode: the session kit puts Aixle's `gh` wrapper first on the agent's PATH, ahead of the machine's own `gh` ([#1150](https://github.com/AixleHQ/flow/pull/1150)).
 
 ## [2.1.1] - 2026-12-15
 
@@ -2335,7 +2345,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.1...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.2...develop
+[2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1

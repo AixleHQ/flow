@@ -10,10 +10,22 @@ module SentryConfiguration
   # the app and by far the least interesting one to observe: it has no user, no
   # view, and one code path. Tracing and breadcrumbing it cost more than they tell.
   USAGE_INGEST_PATH = "/api/v1/internal/usage_statistics"
-  USAGE_INGEST_CONTROLLER = "Api::V1::Internal::UsageStatisticsController"
-  # The runner gateway (/runner/v1/*). Its bodies carry op results, which hold
-  # command output and file contents, and are kept out of every log.
-  RUNNER_GATEWAY_CONTROLLER_PREFIX = "RunnerGateway::"
+
+  # In a log attribute or a breadcrumb: SQL text is dropped and URLs lose their
+  # query string, because both hold what a user typed. With `send_default_pii` off
+  # the SDK leaves request params and query strings out by itself; dropping them
+  # here keeps that true if its data collection settings change.
+  USER_INPUT_KEYS = %w[params sql query].freeze
+  URL_KEYS = %w[path location url].freeze
+
+  # Routes whose path segment is itself a credential: a sign-in, reset, invitation
+  # or share link, a chat account link, a webhook address. The browser SDK masks
+  # the same segments (app/frontend/shared/lib/urlScrub.ts).
+  TOKEN_PATH = %r{
+    /(invitations|agency_invitations|agency_proposals|share|login/magic|password/reset|
+      integrations/slack/link|integrations/teams/approve|integrations/teams/link|
+      webhooks/trackers|runner_relay/holders)/[^/?\#]+
+  }x
 
   # Request headers that authenticate someone; never sent.
   SENSITIVE_HEADERS = %w[
@@ -45,13 +57,17 @@ module SentryConfiguration
     # UNFILTERED params — passwords, config-item values, MCP headers, OAuth codes.
     config.send_default_pii = false
 
-    # sentry-ruby 7 removed `enable_logs` — logs are unconditionally on. Rails
-    # structured logging is set to what 6.7 derived from it, so a `rails console`
-    # still ships nothing and the web/worker processes keep their subscribers.
+    # sentry-ruby 7 removed `enable_logs` — logs are unconditionally on, so what
+    # reaches Sentry Logs is decided here. Requests only, and never from a `rails
+    # console`. The `:logger` patch stays off: it copies every Rails log line, and
+    # the request line carries the client IP, the user id and the request params.
+    # The SQL subscriber stays off too: a `where("title ILIKE ?", text)` has the
+    # user's text inlined in the statement it sends.
     config.rails.structured_logging.enabled = !running_console
-    # Added to the defaults rather than replacing them: `[:logger]` alone silently
-    # turned off the redis, puma and outbound-HTTP instrumentation.
-    config.enabled_patches += [ :logger ] unless running_console
+    config.rails.structured_logging.subscribers = {
+      action_controller: Sentry::Rails::LogSubscribers::ActionControllerSubscriber
+    }
+    config.before_send_log = ->(log) { scrub_log(log) }
 
     rate = Settings.sentry.traces_sample_rate.to_f
     config.traces_sampler = lambda do |context|
@@ -68,24 +84,41 @@ module SentryConfiguration
     # inside traces that were sampled in the first place.
     config.profiles_sample_rate = 0.05
 
-    # The active_support_logger breadcrumb carries the controller's params, which
-    # on the ingest route is the entire OTLP envelope — Sentry could not even
-    # serialise it ("nesting of 10 is too deep", once per request). On the
-    # runner gateway they are op results, which no log may hold.
+    # An active_support_logger breadcrumb carries the statement text of every query
+    # and the URL of every redirect, query string included.
     config.before_breadcrumb = lambda do |breadcrumb, _hint|
-      data = breadcrumb.data
-      next breadcrumb unless data.is_a?(Hash)
-
-      controller = (data[:controller] || data["controller"]).to_s
-      unless controller == USAGE_INGEST_CONTROLLER || controller.start_with?(RUNNER_GATEWAY_CONTROLLER_PREFIX)
-        next breadcrumb
-      end
-
-      breadcrumb.data = data.except(:params, "params").merge(params: "[FILTERED]")
+      breadcrumb.data = without_user_input(breadcrumb.data) if breadcrumb.data.is_a?(Hash)
       breadcrumb
     end
 
-    config.before_send_transaction = ->(event, _hint) { scrub_request(event) }
+    config.before_send_transaction = ->(event, _hint) { scrub_sql_spans(scrub_request(event)) }
+  end
+
+  def scrub_log(log)
+    log.attributes = without_user_input(log.attributes)
+    log
+  end
+
+  def without_user_input(data)
+    data.each_with_object({}) do |(key, value), kept|
+      name = key.to_s
+      next if USER_INPUT_KEYS.include?(name)
+
+      kept[key] = URL_KEYS.include?(name) && value.is_a?(String) ? scrub_url(value) : value
+    end
+  end
+
+  def scrub_url(url)
+    url.split("?").first.to_s.gsub(TOKEN_PATH) { "/#{Regexp.last_match(1)}/[token]" }
+  end
+
+  # A database span's description is the statement text, with the same inlined
+  # values the SQL log subscriber is turned off for. Only its first keyword is sent.
+  def scrub_sql_spans(event)
+    event.spans.each do |span|
+      span[:description] = span[:description].to_s[/\A\s*\K\w+/] if span[:op].to_s.start_with?("db.sql")
+    end
+    event
   end
 
   # Belt and braces over send_default_pii: whatever request data an event still
@@ -96,6 +129,7 @@ module SentryConfiguration
 
     filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
     request.data = filter.filter(request.data) if request.data.is_a?(Hash)
+    request.url = scrub_url(request.url) if request.url.is_a?(String)
     request.cookies = {} if request.respond_to?(:cookies=)
     if request.headers.is_a?(Hash)
       request.headers = request.headers.reject { |name, _| SENSITIVE_HEADERS.any? { |h| h.casecmp?(name.to_s) } }
