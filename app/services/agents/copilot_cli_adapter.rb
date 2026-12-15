@@ -176,6 +176,16 @@ module Agents
       parts.join(" ")
     end
 
+    # `--acp` is in public preview on 1.0.119. The token is the bridge's environment, which
+    # the CLI inherits, so that it is in no command line the bridge shows.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      parts = [ "copilot", "--acp", "--allow-all", "--no-auto-update", "--disable-builtin-mcps",
+                "--secret-env-vars=COPILOT_GITHUB_TOKEN" ]
+      parts += [ "--model", Shellwords.shellescape(model) ] if model.present?
+      parts += [ "--reasoning-effort", Shellwords.shellescape(effort) ] if effort.present?
+      ChatCommand.new(dialect: "acp", command: parts.join(" "), env: %(COPILOT_GITHUB_TOKEN="$(cat #{token_path})"))
+    end
+
     # `-i` runs the prompt and keeps the TUI (an automatic session ends by finish_session).
     def prompt_argument(prompt) = "-i #{prompt}"
 

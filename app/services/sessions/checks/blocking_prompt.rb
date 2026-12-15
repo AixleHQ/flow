@@ -14,7 +14,7 @@ module Sessions
       def self.parts = %i[scrollback].freeze
 
       def call(snapshot)
-        prompt = InteractivePromptDetector.detect(snapshot.scrollback, agent_type: session.agent_type)
+        prompt = InteractivePromptDetector.detect(snapshot.scrollback, agent_type: session.screen_kind)
         return continue unless prompt.blocked?
 
         fail_session(prompt.message)

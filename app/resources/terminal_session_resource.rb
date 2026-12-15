@@ -14,6 +14,11 @@ class TerminalSessionResource < ApplicationResource
              :collected_at, :updated_at, :runner_id,
              :suspended_at, :restore_expires_at, :restored_from_session_id
 
+  # How the agent is driven: its own TUI in the terminal, or over a protocol by the chat
+  # bridge (Sessions::Chat::Bridge), whose screen is what the terminal then shows.
+  typelize "'terminal' | 'chat'"
+  attribute :interface, &:interface
+
   # Where it runs (DESIGN.md §11): null is hosted, or, with `runner_id` set, a
   # runner outside the record's tenant, which is never serialized. A list
   # preloads `runner`.
@@ -157,7 +162,8 @@ class TerminalSessionResource < ApplicationResource
   # The chat's Stop, for a CLI whose interrupt key is known.
   typelize "string | null"
   attribute :chat_stop_url do |session|
-    next nil unless chat?(session) && AgentCredentialsService.for(session.agent_type).adapter.interrupt_keys.present?
+    next nil unless chat?(session)
+    next nil unless session.chat_interface? || AgentCredentialsService.for(session.agent_type).adapter.interrupt_keys.present?
 
     "/api/v1/terminal_sessions/#{session.id}/chat_stop"
   end
@@ -345,7 +351,7 @@ class TerminalSessionResource < ApplicationResource
   end
 
   def chat?(session)
-    !session.queued? && Sessions::Chat.supported?(session.agent_type)
+    !session.queued? && Sessions::Chat.session_supported?(session)
   end
 
   def owned_by_viewer?(session)

@@ -51,6 +51,8 @@ class SessionService
                        :config_item_ids, :integration_ids, :tracker_ids, :runner_id, :restored_from_session_id)
       )
 
+      session.interface = Sessions::Chat::Bridge.interface_for(session)
+
       return session if refuse_runner_pick(session, params)
       return session unless session.save
       return session if fail_on_runner_refusal(session)
@@ -100,7 +102,7 @@ class SessionService
         end
 
         build_for_workflow_step(step_run: step_run).tap do |built|
-          built.update!(restored_from_session: origin)
+          built.update!(restored_from_session: origin, interface: origin.interface)
           # The step's links may have changed while the session was suspended; its set did not.
           built.integrations = scoped_integrations(Sessions::Restore.integration_ids_for(origin), built)
           built.trackers = scoped_trackers(Sessions::Restore.tracker_ids_for(origin), built)
@@ -206,7 +208,8 @@ class SessionService
       step_run.update!(terminal_session: session)
 
       config = SessionConfigResolver.resolve(session)
-      session.update!(agent_type: config[:agent_runtime], mode: config[:mode])
+      session.assign_attributes(agent_type: config[:agent_runtime], mode: config[:mode])
+      session.update!(interface: Sessions::Chat::Bridge.interface_for(session))
       attach_resolved_resources(session, config)
       Versions::LaunchRecord.record!(session, step_run: step_run)
       session

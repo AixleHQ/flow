@@ -485,6 +485,12 @@ module Agents
     def conversation_id_command = "ls -td .kiro/sessions/*/sess_*/ 2>/dev/null | head -1 | xargs -r basename"
     def resume_arguments(id) = "--resume-id #{id}"
 
+    # `kiro-cli acp` refuses --model, --effort and the --trust flags on V3: the bridge sets
+    # model and effort among the session's config options and grants what Kiro asks.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "acp", command: "kiro-cli acp", model: model, effort: effort)
+    end
+
     def session_command(mode:, model: nil, effort: nil)
       flags = [ "--trust-all-tools", "--trust-workspace" ]
       flags << "--model #{Shellwords.shellescape(model)}" if model.present?

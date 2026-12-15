@@ -71,6 +71,7 @@ function buildSession(overrides: Partial<TerminalSession> = {}): TerminalSession
     suspendedAt: null,
     restoreExpiresAt: null,
     restoredFromSessionId: null,
+    interface: 'terminal',
     suspendable: false,
     suspendsAt: null,
     suspending: false,

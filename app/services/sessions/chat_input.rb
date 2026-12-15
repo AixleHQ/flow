@@ -44,6 +44,8 @@ module Sessions
       return failure(:invalid, "A message can be #{MAX_LENGTH} characters at most.") if text.length > MAX_LENGTH
 
       one_at_a_time do
+        next bridge_say(text) if session.chat_interface?
+
         pane = read_pane
         case pane&.state
         when :ready then deliver(text, pane)
@@ -59,6 +61,7 @@ module Sessions
 
     def stop
       return closed unless open?
+      return bridge_stop if session.chat_interface?
 
       keys = adapter.interrupt_keys
       return failure(:unsupported, "Stop this agent from its terminal.") if keys.blank?
@@ -92,6 +95,31 @@ module Sessions
           .gsub(/\r\n?/, "\n").gsub(CONTROLS, "").strip
     end
 
+    # A chat-interface session's bridge says itself whether a turn runs (Chat::Bridge.state),
+    # and takes a bracketed paste as one message.
+    def bridge_say(text)
+      case Chat::Bridge.state(session, runtime: runtime)
+      when "ready" then deliver(text, Pane.new(state: :ready, pastes: true))
+      when "starting" then failure(:busy, "The agent is still starting. Try again in a few seconds.")
+      when "working" then failure(:busy, "The agent is still working. Wait for its answer, or stop it.")
+      when "exited" then failure(:closed, "The agent has stopped. Open the terminal to see why.")
+      else unreadable
+      end
+    end
+
+    def bridge_stop
+      one_at_a_time do
+        case Chat::Bridge.state(session, runtime: runtime)
+        when nil then unreadable
+        when "working"
+          next Result.new(status: :stopped, error: nil) if PaneInput.press(session, Chat::Bridge::STOP_KEYS, runtime: runtime)
+
+          failure(:failed, "The agent did not get the stop. Try again.")
+        else failure(:idle, "The agent is not working on anything.")
+        end
+      end
+    end
+
     def deliver(text, pane)
       if PaneInput.pasted?(text) && !pane.pastes
         return failure(:invalid, "This agent takes a message on one line here. Join the lines, or paste the " \
@@ -99,7 +127,7 @@ module Sessions
       end
       return failure(:failed, "The message did not reach the agent. Try again.") unless PaneInput.type(session, text, runtime: runtime)
 
-      remember_command(text) if text.match?(COMMAND)
+      remember_command(text) if text.match?(COMMAND) && !session.chat_interface?
       Result.new(status: :sent, error: nil)
     end
 

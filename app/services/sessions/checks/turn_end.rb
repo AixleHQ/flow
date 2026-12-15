@@ -64,7 +64,7 @@ module Sessions
       def call(snapshot)
         return continue if snapshot.scrollback.blank?
 
-        unless TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.agent_type)
+        unless TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.screen_kind)
           forget
           return continue
         end

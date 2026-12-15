@@ -78,6 +78,7 @@ const buildTerminalSession = (overrides: Partial<TerminalSession> = {}): Termina
   suspendedAt: null,
   restoreExpiresAt: null,
   restoredFromSessionId: null,
+  interface: 'terminal',
   suspendable: false,
   suspendsAt: null,
   suspending: false,

@@ -224,6 +224,13 @@ module Agents
     # model instead of failing (SessionService#preflight_model! checks such a model first).
     def runs_default_model_for_unknown? = false
 
+    # How Sessions::Chat::Bridge starts the CLI for a session's chat interface: over its
+    # ACP server, or the protocol it has instead. nil for a CLI that has none.
+    # @param resume [String, nil] the CLI's id of a conversation to go on with, for a CLI
+    #   that takes it on its command line rather than over the protocol
+    # @return [Agents::ChatCommand, nil]
+    def chat_command(mode:, model: nil, effort: nil, resume: nil) = nil
+
     # =================================================================
     # Conversation resume (Sessions::Checkpoint, Sessions::Restore)
     # =================================================================

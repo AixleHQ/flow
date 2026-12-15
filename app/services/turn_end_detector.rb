@@ -107,6 +107,8 @@ class TurnEndDetector
     #
     # Measured at 80x24 and 40x24: before a turn, mid-turn, after a turn, after an error turn
     # and with a draft.
+    # Sessions::Chat::Bridge: the input line is back at `›` once a turn has ended.
+    Sessions::Chat::Bridge::SCREEN => { prompt: /\A›(?:\s|\z)/, lines_below_prompt: 0 },
     "opencode" => {
       prompt: OPENCODE_STATUS_AT_REST,
       lines_below_prompt: 0,

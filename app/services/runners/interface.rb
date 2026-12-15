@@ -129,6 +129,7 @@ module Runners
     def session_image(session) = Infrastructure::Operations::ContainerStart.image(session)
     def session_pane_shell(session) = Infrastructure::Operations::SessionCalls.pane_shell(session)
     def session_exec_path(session, path) = Infrastructure::Operations::SessionCalls.exec_path(session, path)
+    def session_on_host?(session) = Infrastructure::Gateway::HostMode.session?(session)
     def tunnel_settings_problems = Infrastructure::Relay::Tunnel.settings_problems
     def session_ended(session_id) = Infrastructure::Relay::Signals.session_ended(session_id)
   end

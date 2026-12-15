@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_053114) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_064438) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2628,6 +2628,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_053114) do
     t.datetime "restore_expires_at"
     t.datetime "purge_requested_at"
     t.jsonb "chat_commands", default: [], null: false
+    t.string "interface", default: "terminal", null: false
     t.index ["company_id"], name: "index_terminal_sessions_on_company_id"
     t.index ["configured_agent_id"], name: "index_terminal_sessions_on_configured_agent_id"
     t.index ["finished_at"], name: "index_terminal_sessions_on_finished_at"

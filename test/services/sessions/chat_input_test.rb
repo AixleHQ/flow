@@ -164,5 +164,35 @@ module Sessions
       assert_equal :unsupported, ChatInput.new(@session, runtime: @runtime).stop.status
       assert_empty @runtime.execs
     end
+
+    def bridge_state(state) = @runtime.answer_exec(Chat::Bridge::DIR, stdout: { state: state }.to_json)
+
+    test "a chat-interface session's bridge says when it takes a message, and takes several lines as one" do
+      @session.update!(interface: "chat")
+      bridge_state("ready")
+
+      assert_predicate ChatInput.new(@session, runtime: @runtime).say("/compact\nkeep the plan"), :ok?
+      assert_equal [ "tmux", "set-buffer" ], typed.sole.first(2)
+      assert_empty @session.reload.chat_commands
+
+      %w[starting working exited].zip(%i[busy busy closed]).each do |state, status|
+        bridge_state(state)
+
+        assert_equal status, ChatInput.new(@session, runtime: @runtime).say("hello").status
+      end
+      assert_equal 1, typed.size
+    end
+
+    test "stop presses Escape in a chat-interface session only while its bridge runs a turn" do
+      @session.update!(interface: "chat", agent_type: "copilot_cli")
+      bridge_state("ready")
+
+      assert_equal :idle, ChatInput.new(@session, runtime: @runtime).stop.status
+
+      bridge_state("working")
+
+      assert_equal :stopped, ChatInput.new(@session, runtime: @runtime).stop.status
+      assert_equal [ [ "tmux", "send-keys", "-t", "agent", "Escape" ] ], typed
+    end
   end
 end

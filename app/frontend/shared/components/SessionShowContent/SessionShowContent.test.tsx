@@ -76,6 +76,7 @@ function makeSession(overrides: Partial<TerminalSession> = {}): TerminalSession 
     suspendedAt: null,
     restoreExpiresAt: null,
     restoredFromSessionId: null,
+    interface: 'terminal',
     suspendable: false,
     suspendsAt: null,
     suspending: false,
@@ -823,6 +824,25 @@ describe('SessionShowContent', () => {
 
       await userEvent.click(screen.getByRole('radio', { name: 'Chat' }));
       view.unmount();
+      renderPage(<SessionShowContent session={session} cableStream="signed-stream" context={ctx} />, { props });
+
+      expect(screen.getByRole('radio', { name: 'Chat' })).toBeChecked();
+      expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
+    });
+
+    it('opens a session that runs as a chat in the chat, whatever the profile says', async () => {
+      answerFetch({
+        'GET /api/v1/terminal_sessions/:id/chat': {
+          status: 'ok',
+          live: true,
+          entries: [],
+          updates: [],
+          cursor: null,
+          reset: true,
+        },
+      });
+      const session = liveSession({ interface: 'chat', chatUrl: '/api/v1/terminal_sessions/1/chat' });
+      const props = { ...buildSharedProps(), currentUser: buildSharedUser({ sessionView: 'terminal' }) };
       renderPage(<SessionShowContent session={session} cableStream="signed-stream" context={ctx} />, { props });
 
       expect(screen.getByRole('radio', { name: 'Chat' })).toBeChecked();

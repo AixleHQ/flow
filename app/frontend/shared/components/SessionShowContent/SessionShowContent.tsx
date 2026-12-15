@@ -165,7 +165,8 @@ export function SessionShowContent({
   const [restoreRequested, setRestoreRequested] = useState(false);
   const [maximized, setMaximized] = useState(false);
   // The person's choice for this session, else how their profile opens sessions.
-  const preferredView = usePage<SharedProps>().props.currentUser?.sessionView ?? 'chat';
+  const personView = usePage<SharedProps>().props.currentUser?.sessionView ?? 'chat';
+  const preferredView: SessionView = s.interface === 'chat' ? 'chat' : personView;
   const [viewChoice, setViewChoice] = useLocalStorage<SessionView | null>(`flow:session-view:${s.id}`, null);
   const view: SessionView = s.chatUrl ? (viewChoice ?? preferredView) : 'terminal';
   // A session read as a chat opens without the editor beside it: the chat shows each

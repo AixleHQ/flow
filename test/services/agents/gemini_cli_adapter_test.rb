@@ -76,6 +76,7 @@ module Agents
       # Exact JSON booleans are the contract: the adapter deliberately writes
       # `false`/`true` into settings.json; a missing key (nil) must fail here.
       assert_equal false, settings.dig("security", "folderTrust", "enabled") # rubocop:disable Minitest/RefuteFalse
+      assert_equal false, settings.dig("general", "sessionRetention", "enabled") # rubocop:disable Minitest/RefuteFalse
       refute settings.dig("general").key?("defaultApprovalMode")
       refute settings.dig("tools").key?("approvalMode")
       refute settings.dig("tools").key?("autoAccept")

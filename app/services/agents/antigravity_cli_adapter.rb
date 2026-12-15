@@ -318,6 +318,11 @@ module Agents
       parts.join(" ")
     end
 
+    # `agy acp` takes no --model: the bridge picks the model among the session's config options.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "acp", command: "agy acp --dangerously-skip-permissions", model: model)
+    end
+
     def prompt_argument(prompt) = "-i #{prompt}"
 
     def runs_default_model_for_unknown? = true

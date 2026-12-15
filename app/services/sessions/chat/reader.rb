@@ -44,7 +44,7 @@ module Sessions
       end
 
       def call
-        transcript = Chat.transcript_for(session.agent_type)
+        transcript = Chat.transcript_for_session(session)
         return empty(:unsupported, live: false) unless transcript
 
         live? ? read_live(transcript) : read_stored(transcript)
@@ -107,7 +107,7 @@ module Sessions
         cases = offsets.map { |path, offset| "'#{path}') off=#{offset} ;;" }.join(" ")
         pattern = transcript.line_pattern
         <<~SH.squish
-          #{"#{adapter.chat_export_command} >/dev/null 2>&1;" if adapter.chat_export_command}
+          #{"#{adapter.chat_export_command} >/dev/null 2>&1;" if adapter.chat_export_command && !session.chat_interface?}
           t=$(mktemp);
           whole() { p=0; if [ "$2" -gt 0 ] && [ "$(tail -c 1 "$1" | wc -l)" -eq 0 ]; then p=$(tail -n 1 "$1" | wc -c); fi; echo $(($2 - p)); };
           ls -1t #{transcript.paths(adapter.home_dir).join(' ')} 2>/dev/null | head -n #{MAX_FILES} | sort | while IFS= read -r f; do
@@ -172,6 +172,8 @@ module Sessions
       # The CLI's own commands sent from the chat (Sessions::ChatInput), all of them on every
       # read: the transcript has none of them, and the view places them by their time.
       def commands
+        return [] if session.chat_interface?
+
         redact(Array(session.chat_commands).each_with_index.map do |command, i|
           { id: "command-#{i}", text: command["text"].to_s, at: command["at"] }
         end)

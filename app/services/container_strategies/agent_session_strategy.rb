@@ -364,16 +364,11 @@ module ContainerStrategies
     def launch_agent_in_tmux(container)
       session = TerminalSession.find(input[:session_id])
       adapter = AgentCredentialsService.for(input[:agent_type]).adapter
-      cmd = Sessions::Restore.launch_command(session, adapter, mode: session.mode,
-                                             model: resolve_model(session), effort: session.reasoning_effort)
       prompted = starts_on_prompt?(session)
       pasted = prompted && adapter.prompt_waits_for_tools?
-
-      if prompted
-        write_prompt!(container, agent_prompt(session), adapter.container_uid)
-        Sessions::ToolsListed.forget!(session) if pasted
-        cmd = "#{cmd} #{adapter.prompt_argument("\"$(cat #{PROMPT_PATH})\"")}" unless pasted
-      end
+      write_prompt!(container, agent_prompt(session), adapter.container_uid) if prompted
+      Sessions::ToolsListed.forget!(session) if pasted
+      cmd = agent_command(container, session, adapter, prompt_path: (PROMPT_PATH if prompted && !pasted))
 
       if session.mode == "non_interactive"
         launch_as_pane_process(container, session, cmd, adapter.container_uid)
@@ -382,6 +377,29 @@ module ContainerStrategies
       end
       Rails.logger.info("[AgentSession] Launched agent in tmux: #{cmd}")
       submit_prompt_once_tools_listed!(container, session) if pasted
+    end
+
+    # A chat-interface session runs the bridge, which starts the CLI over its protocol and
+    # sends the prompt as the first message; any other runs the CLI's TUI with the prompt
+    # as its argument.
+    def agent_command(container, session, adapter, prompt_path:)
+      model = resolve_model(session)
+      if session.chat_interface?
+        write_bridge!(container, adapter)
+        return Sessions::Chat::Bridge.launch_command(adapter, mode: session.mode, model: model, effort: session.reasoning_effort,
+                                                     prompt_path: prompt_path, resume_id: Sessions::Restore.resume_id(session))
+      end
+
+      cmd = Sessions::Restore.launch_command(session, adapter, mode: session.mode, model: model, effort: session.reasoning_effort)
+      prompt_path ? "#{cmd} #{adapter.prompt_argument("\"$(cat #{prompt_path})\"")}" : cmd
+    end
+
+    def write_bridge!(container, adapter)
+      uid = adapter.container_uid
+      return if runtime.write_file(container, Sessions::Chat::Bridge::SCRIPT_PATH, Sessions::Chat::Bridge::SCRIPT,
+                                   mode: 0o644, uid: uid, gid: uid)
+
+      raise "Could not write the chat bridge into the container"
     end
 
     def submit_prompt_once_tools_listed!(container, session)
@@ -593,6 +611,9 @@ module ContainerStrategies
       pattern = adapter.telemetry_flush_process
       return if pattern.blank? || session.reload.container_up?
 
+      # A chat's bridge goes with its CLI: it waits for the CLI to exit, and a CLI stopped
+      # under a bridge still running would be told in the chat as having stopped on its own.
+      pattern = "#{pattern}|#{Sessions::Chat::Bridge::PROCESS}" if session.chat_interface?
       quoted = Shellwords.shellescape(pattern)
       runtime.exec(container, [ "sh", "-c", "pkill -TERM -f #{quoted} || exit 0; for i in $(seq 1 #{FLUSH_TIMEOUT * 10}); " \
                                             "do pgrep -f #{quoted} >/dev/null || exit 0; sleep 0.1; done" ])

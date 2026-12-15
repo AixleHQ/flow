@@ -109,7 +109,10 @@ class PromptReadyDetector
     "opencode" => {
       prompt: TurnEndDetector::OPENCODE_STATUS_AT_REST, lines_below: 0,
       above: { match: /\A\s*┃(?: .*context…)?\s*\z/, at: 1 }
-    }
+    },
+    # Sessions::Chat::Bridge (TerminalSession#screen_kind): its input line at rest is `›`
+    # with nothing typed after it; during a turn it reads `⋯ working`.
+    Sessions::Chat::Bridge::SCREEN => { prompt: /\A›\z/, lines_below: 0 }
   }.freeze
 
   # Kiro CLI V3 before its first prompt: `⠋ Launching...` alone on the screen while it
@@ -117,6 +120,7 @@ class PromptReadyDetector
   # connects its MCP servers, redrawing the screen as it goes. What is typed then waits
   # in its queue for the first turn. The launch line stays on the screen above the
   # banner once Kiro is up.
+
   STARTUP = {
     "kiro_cli" => { launching: /\A[\u2800-\u28ff] Launching\.\.\./, queueing: /\bInitializing · type to queue a message\b/ }
   }.freeze

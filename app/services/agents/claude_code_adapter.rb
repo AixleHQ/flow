@@ -925,6 +925,16 @@ module Agents
       parts.join(" ")
     end
 
+    # Claude Code has no ACP server of its own: the chat drives the same binary over its
+    # stream-json mode, which stays up between turns. Slash commands work there too; the
+    # ones that answer at once come back as a message from the "<synthetic>" model.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      parts = [ session_command(mode: mode, model: model, effort: effort), "-p", "--input-format", "stream-json",
+                "--output-format", "stream-json", "--verbose", "--include-partial-messages" ]
+      parts += [ "--resume", Shellwords.shellescape(resume) ] if resume.present?
+      ChatCommand.new(dialect: "claude", command: parts.join(" "))
+    end
+
     # Context file: ~/.claude/CLAUDE.md (auto-read by Claude Code at startup)
     def context_file_path
       "#{home_dir}/.claude/CLAUDE.md"

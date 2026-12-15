@@ -176,6 +176,10 @@ module Agents
       model ? "#{LAUNCHER} --model #{Shellwords.shellescape(model)} --yolo" : "#{LAUNCHER} --yolo"
     end
 
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "acp", command: "#{session_command(mode: mode, model: model)} --acp")
+    end
+
     # Context file: ~/.gemini/GEMINI.md (auto-read by Gemini CLI at startup)
     def context_file_path
       "#{home_dir}/.gemini/GEMINI.md"
@@ -325,7 +329,12 @@ module Agents
         "general" => {
           "vimMode" => false,
           "enableAutoUpdate" => false,     # Disable auto-update in containers
-          "enableAutoUpdateNotification" => false
+          "enableAutoUpdateNotification" => false,
+          # On by default in 0.60: at start it deletes every file of a session once one of
+          # them holds no messages, and loading a session over ACP leaves such a file
+          # behind under the same id, so a restored session's second restore found its
+          # conversation gone.
+          "sessionRetention" => { "enabled" => false }
         },
         # UI settings for headless/container environment
         "ui" => {
