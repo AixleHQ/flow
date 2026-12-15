@@ -28,11 +28,23 @@ module Sessions
         assert_equal "terminal", Bridge.interface_for(build_session)
       end
 
+      test "a session asked to run as a chat or in the terminal does, whatever its person's profile says" do
+        @user.update!(session_view: "terminal")
+
+        assert_equal "chat", Bridge.interface_for(build_session, requested: "chat")
+
+        @user.update!(session_view: "chat")
+
+        assert_equal "terminal", Bridge.interface_for(build_session, requested: "terminal")
+        assert_equal "chat", Bridge.interface_for(build_session, requested: "bogus")
+      end
+
       test "a session on a runner's own machine keeps the terminal, which is where its CLI runs" do
         @user.update!(session_view: "chat")
         runner = create(:runner, :coder, company: @project.company, config: { "execution_mode" => "host" })
 
         assert_equal "terminal", Bridge.interface_for(build_session(runner: runner))
+        assert_equal "terminal", Bridge.interface_for(build_session(runner: runner), requested: "chat")
       end
 
       test "a restored session keeps the interface it was suspended with" do

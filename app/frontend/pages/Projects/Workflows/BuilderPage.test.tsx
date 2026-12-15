@@ -30,6 +30,7 @@ const makeStep = (overrides: Record<string, unknown> = {}) => ({
   preferredModel: null,
   reasoningEffort: null,
   runnerId: null,
+  interface: null,
   allowNonInteractive: false,
   skipPolicy: 'never',
   onFailure: 'fail',
@@ -1217,6 +1218,20 @@ describe('Projects/Workflows/BuilderPage', () => {
     const aggregate = await save(bodies);
 
     expect(aggregate.steps[0].preferredModel).toBe('opus-9');
+  });
+
+  it('a step follows the profile setting until Runs as picks a way, which is sent on Save', async () => {
+    const { bodies } = answerSave();
+    renderAuthedPage(<BuilderPage />, {
+      props: projectProps({ steps: [makeStep({ id: 1, name: 'Review', position: 1, interface: 'chat' })] }),
+    });
+
+    const runsAs = screen.getByRole('combobox', { name: 'Runs as' });
+    expect(runsAs).toHaveValue('Chat');
+    await userEvent.click(runsAs);
+    await userEvent.click(await screen.findByRole('option', { name: 'Profile setting' }));
+
+    expect((await save(bodies)).steps[0].interface).toBeNull();
   });
 
   it("a Reasoning Effort offers the runtime's levels on a chosen model and is sent on Save", async () => {

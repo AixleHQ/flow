@@ -13,8 +13,9 @@ module Sessions
     # message, and Escape into a stop. What reaches a session from Flow (its chat, a page,
     # a reminder, a renewed sign-in) therefore needs no second path.
     #
-    # A session gets the interface when it is created, by its person's choice of how to
-    # read sessions (User#session_view_for), and keeps it: a restore continues it.
+    # A session gets the interface when it is created and keeps it: a restore continues it.
+    # The new-session form, the API or the session's workflow step may ask for one; otherwise
+    # the person's profile decides (User#session_view_for).
     module Bridge
       INTERFACES = %w[terminal chat].freeze
 
@@ -66,11 +67,15 @@ module Sessions
 
       # A session on a runner's own machine (host mode) runs the CLI outside our images,
       # where Node, which the bridge needs, may not be.
-      def interface_for(session)
+      #
+      # @param requested [String, nil] "chat" or "terminal", asked for by the session's
+      #   creator or its step; nil leaves it to the profile
+      def interface_for(session, requested: nil)
         return session.restored_from_session.interface if session.restored_from_session
         return "terminal" unless TerminalSession::WORK_SESSION_TYPES.include?(session.session_type)
         return "terminal" unless supported?(session.agent_type)
         return "terminal" if session.runner_id.present? && Runners::Interface.session_on_host?(session)
+        return requested if INTERFACES.include?(requested)
 
         membership = session.user&.company_memberships&.find_by(company_id: session.company_id)
         session.user&.session_view_for(membership) == "chat" ? "chat" : "terminal"

@@ -118,7 +118,7 @@ of the conversation, for every runtime, and for sessions you started by hand and
 the sessions of a workflow run alike. **Terminal** switches to the console.
 
 **Open sessions as** on your profile says which of the two a session opens in,
-and how its agent runs:
+and how its agent runs, unless the session or its workflow step says otherwise:
 
 - **Chat**: Aixle drives the agent CLI over its own protocol (ACP, or for Claude
   Code and Codex the one their vendor offers), instead of through the screen the
@@ -130,7 +130,10 @@ and how its agent runs:
   from the CLI's record of the conversation.
 
 Until you pick one, people who gave Engineering or QA as their area at sign-up
-get the terminal, everyone else the chat. A session keeps how its agent runs
+get the terminal, everyone else the chat. **Runs as** on the new-session form
+starts on your profile's choice. On a workflow step, **Runs as** set to **Chat**
+or **Terminal** runs the step's sessions that way whoever runs the workflow;
+**Profile setting** leaves it to the person the run belongs to. A session keeps how its agent runs
 from start to end, and a restored session runs as the one it continues:
 switching the view of one session changes what you look at, not how its agent
 runs. That session opens the same way next time in that browser. A session on a

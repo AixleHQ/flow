@@ -33,6 +33,11 @@ module PersonalTools
                                   "runner, which is the workflow's unless the launch picked another. Refused unless " \
                                   "external runners are enabled for the company."
       runner["type"] = %w[integer null]
+      interface = param :interface, type: :string,
+                        description: "How the step's sessions run: chat (the CLI driven over its protocol, read as a chat) " \
+                         "or terminal (the CLI's own screen). Omit or pass null to follow the profile setting of the person who runs it.",
+                        enum: Sessions::Chat::Bridge::INTERFACES + [ nil ]
+      interface["type"] = %w[string null]
       param :position, type: :integer, description: "0-based position; auto-assigned if omitted."
       param :tool_ids, type: :array,
             description: "Tool ids available in this step. Replaces the whole list — read the current value " \
@@ -126,7 +131,7 @@ module PersonalTools
       param :base_version, type: :integer, description: "The workflow version you read (current_version_number). A newer one means someone else saved since, and the change is refused."
     end
 
-    OPTIONAL = %i[required_agent_runtime preferred_model reasoning_effort runner_id tool_ids skill_ids mcp_server_ids
+    OPTIONAL = %i[required_agent_runtime preferred_model reasoning_effort runner_id interface tool_ids skill_ids mcp_server_ids
                 repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
                 config_item_ids aws_oidc_role_ids google_role_ids azure_role_ids integration_ids tracker_ids page_ids edit_page_ids depends_on_step_ids bmad_enabled allow_non_interactive].freeze
 
@@ -161,7 +166,7 @@ module PersonalTools
               depends_on_step_ids: step.depends_on_step_ids, bmad_enabled: step.bmad_enabled,
               allow_non_interactive: step.allow_non_interactive,
               required_agent_runtime: step.required_agent_runtime, preferred_model: step.preferred_model,
-              reasoning_effort: step.reasoning_effort, runner_id: step.runner_id)
+              reasoning_effort: step.reasoning_effort, runner_id: step.runner_id, interface: step.interface&.to_s)
     rescue ActiveRecord::RecordInvalid => e
       error("Failed to create step: #{e.message}")
     end

@@ -128,8 +128,8 @@ module WorkflowDrafts
     {
       "name" => snapshot["name"], "description" => snapshot["description"], "runner_id" => draft.runner_id,
       "config" => draft.linked_config, "steps" => to_original(draft, workflow).specs(snapshot["steps"]).map do |spec|
-        # A snapshot leaves out a step's null runner; applied, it clears the original's.
-        { "runner_id" => nil }.merge(spec)
+        # A snapshot leaves out a step's null runner and interface; applied, each clears the original's.
+        { "runner_id" => nil, "interface" => nil }.merge(spec)
       end
     }
   end

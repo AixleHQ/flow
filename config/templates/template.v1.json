@@ -950,6 +950,12 @@
                 "reasoning_effort": {
                   "type": "string"
                 },
+                "interface": {
+                  "enum": [
+                    "chat",
+                    "terminal"
+                  ]
+                },
                 "required_agent_runtime": {
                   "enum": [
                     "claude_code",

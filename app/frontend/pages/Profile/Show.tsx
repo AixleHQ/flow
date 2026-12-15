@@ -1309,7 +1309,8 @@ function ProfilePage({
                     Open sessions as
                   </Text>
                   <Text size="xs" c="dimmed" mb="sm">
-                    How a session&apos;s page opens. You can still switch any one session between the two.
+                    How your sessions open and how their agent runs, unless a session or its workflow step picks
+                    otherwise. You can still switch the view of any one session.
                   </Text>
                   <SegmentedControl
                     aria-labelledby="session-view-label"

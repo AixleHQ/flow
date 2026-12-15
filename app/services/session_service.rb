@@ -51,7 +51,7 @@ class SessionService
                        :config_item_ids, :integration_ids, :tracker_ids, :runner_id, :restored_from_session_id)
       )
 
-      session.interface = Sessions::Chat::Bridge.interface_for(session)
+      session.interface = Sessions::Chat::Bridge.interface_for(session, requested: params[:interface].presence)
 
       return session if refuse_runner_pick(session, params)
       return session unless session.save
@@ -209,7 +209,7 @@ class SessionService
 
       config = SessionConfigResolver.resolve(session)
       session.assign_attributes(agent_type: config[:agent_runtime], mode: config[:mode])
-      session.update!(interface: Sessions::Chat::Bridge.interface_for(session))
+      session.update!(interface: Sessions::Chat::Bridge.interface_for(session, requested: step.interface))
       attach_resolved_resources(session, config)
       Versions::LaunchRecord.record!(session, step_run: step_run)
       session

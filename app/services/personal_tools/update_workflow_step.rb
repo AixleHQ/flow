@@ -40,6 +40,11 @@ module PersonalTools
                                   "which is the workflow's unless the launch picked another. Refused unless " \
                                   "external runners are enabled for the company."
       runner["type"] = %w[integer null]
+      interface = param :interface, type: :string,
+                        description: "How the step's sessions run: chat (the CLI driven over its protocol, read as a chat) " \
+                         "or terminal (the CLI's own screen). Pass null to follow the profile setting of the person who runs it again.",
+                        enum: Sessions::Chat::Bridge::INTERFACES + [ nil ]
+      interface["type"] = %w[string null]
       param :tool_ids, type: :array,
             description: "Tool ids available in this step. Replaces the whole list — read the current value " \
                          "with get_workflow_step first.",
@@ -133,7 +138,7 @@ module PersonalTools
     end
 
     UPDATABLE = %i[
-      name instructions agent_id required_agent_runtime preferred_model reasoning_effort runner_id tool_ids skill_ids
+      name instructions agent_id required_agent_runtime preferred_model reasoning_effort runner_id interface tool_ids skill_ids
       mcp_server_ids repository_ids asset_ids input_asset_specs output_asset_specs on_failure max_retries skip_policy
       config_item_ids aws_oidc_role_ids google_role_ids azure_role_ids integration_ids tracker_ids page_ids edit_page_ids depends_on_step_ids bmad_enabled allow_non_interactive
     ].freeze

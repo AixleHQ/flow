@@ -116,6 +116,7 @@ Unknown config keys are rejected.
 | `preferred_model` | model id override |
 | `reasoning_effort` | reasoning-effort level for the step's CLI (`low`, `medium`, `high`, …); unset is the CLI's default. Needs an explicit `required_agent_runtime` and `preferred_model` (a level without either is refused; clear it with them), and only a level that runtime takes for that model is accepted |
 | `required_agent_runtime` | pin to one runtime (see §5) |
+| `interface` | how the step's sessions run: `chat` (the CLI driven over its protocol) or `terminal` (the CLI's own screen); empty follows the profile of the person the run belongs to |
 | `bmad_enabled` | install the BMAD Method in the step's container |
 | `input_asset_specs`, `output_asset_specs` | `[{name, description}]` — what the step expects and produces |
 | `origin_step_id` | on a draft's step only: the live step it was copied from (system-maintained) |

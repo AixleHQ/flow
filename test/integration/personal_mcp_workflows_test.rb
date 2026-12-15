@@ -375,6 +375,23 @@ class PersonalMCPWorkflowsTest < ActionDispatch::IntegrationTest
     assert_nil step.reload.reasoning_effort
   end
 
+  test "how a workflow step's sessions run creates, updates, clears and reads back" do
+    created = payload(call_tool("create_workflow_step",
+                                { project_id: @project.id, workflow_id: @workflow.id, name: "Review", interface: "chat" }))
+    assert_equal "chat", created["interface"]
+    step = Step.find(created["id"])
+
+    payload(call_tool("update_workflow_step",
+                      { project_id: @project.id, workflow_id: @workflow.id, step_id: step.id, interface: "terminal" }))
+    read_back = payload(call_tool("get_workflow_step",
+                                  { project_id: @project.id, workflow_id: @workflow.id, step_id: step.id }))
+    assert_equal "terminal", read_back["interface"]
+
+    payload(call_tool("update_workflow_step",
+                      { project_id: @project.id, workflow_id: @workflow.id, step_id: step.id, interface: nil }))
+    assert_nil step.reload.interface
+  end
+
   test "workflow step runner creates, updates, clears and reads back, and is refused without external runners" do
     runner = create(:runner, company: @company, created_by: @user)
     args = { project_id: @project.id, workflow_id: @workflow.id }
