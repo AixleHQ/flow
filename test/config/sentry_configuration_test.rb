@@ -164,6 +164,22 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     end
   end
 
+  test "a traced request is sent without the text of its SQL statements" do
+    events = sent_events do |hub|
+      transaction = hub.start_transaction(name: "Web::Company::BoardTasksController#index", op: "http.server", sampled: true)
+      transaction.start_child(op: "db.sql.active_record",
+                              description: "SELECT * FROM board_tasks WHERE title ILIKE '%jane@example.com%'").finish
+      transaction.start_child(op: "view.process_action.action_controller", description: "index").finish
+      # What Transaction#finish does, for this hub rather than the process-wide one.
+      hub.capture_event(hub.current_client.event_from_transaction(transaction))
+    end
+
+    assert_equal(
+      { "db.sql.active_record" => "SELECT", "view.process_action.action_controller" => "index" },
+      events.sole.spans.to_h { |span| [ span[:op], span[:description] ] }
+    )
+  end
+
   test "the app tokens Forge sends with every Bitbucket invocation are dropped" do
     request = Struct.new(:data, :cookies, :headers, :url).new(
       {}, {}, { "X-Forge-Oauth-System" => "app-token", "x-forge-oauth-user" => "user-token", "X-B3-Traceid" => "t" }
