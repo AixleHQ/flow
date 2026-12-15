@@ -37,6 +37,8 @@ Pushing `vX.Y.Z` runs two workflows:
   The web image carries `APP_VERSION=X.Y.Z` (the Sentry release) and
   `AGENT_IMAGE_TAG=X.Y.Z`, so it launches the agent images built with it. A deployment
   that pins `flow-web:X.Y.Z` therefore runs one version end to end.
+  The web build also uploads the frontend's source maps to Sentry under that release,
+  so a browser error's stack trace reads as source ([Frontend source maps](#frontend-source-maps)).
 - **`release.yml`** checks that the tag is on `develop` and creates the GitHub Release,
   whose notes are the `[X.Y.Z]` section of `CHANGELOG.md`, the image list, and the PRs
   merged since the previous tag.
@@ -93,6 +95,32 @@ accepts is pinned in committed configuration, the `runners.release` block of
 Changing any of these is an application PR to the `runners.release` block of
 `config/settings.yml`, and the changelog entry of that PR says what changed, so the release notes
 state each release's runner compatibility. An invalid block fails the application's boot.
+
+## Frontend source maps
+
+The production Vite build (`assets:precompile` in the `Dockerfile`) makes hidden source
+maps, uploads them to Sentry with `@sentry/vite-plugin` under the release
+`APP_VERSION`, and leaves none in the image. It does so only when it is given a Sentry
+token; without one it makes no source maps at all, which is how a development or test
+build, a fork and a self-hosted `docker build` run. A token that is set but cannot
+upload fails the build rather than shipping a release Sentry cannot read.
+
+`images.yml` passes, to both arches' web builds:
+
+| Repository setting | Kind | Passed as | Value |
+| --- | --- | --- | --- |
+| `SENTRY_AUTH_TOKEN` | Actions secret | BuildKit secret `sentry_auth_token` | A Sentry organization auth token (it carries the source map upload scope). |
+| `SENTRY_ORG` | Actions variable | build-arg `SENTRY_ORG` | The organization slug. |
+| `SENTRY_FRONTEND_PROJECT` | Actions variable | build-arg `SENTRY_PROJECT` | The slug of the project `SENTRY_FRONTEND_DSN` reports to. |
+
+The token goes in as a secret mount, never a build-arg, so it does not reach the image's
+history. To build an image with source maps by hand:
+
+```sh
+SENTRY_AUTH_TOKEN=... docker buildx build --target production \
+  --secret id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
+  --build-arg APP_VERSION=X.Y.Z --build-arg SENTRY_ORG=<org> --build-arg SENTRY_PROJECT=<project> .
+```
 
 ## Releasing the runner
 

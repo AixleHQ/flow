@@ -132,9 +132,18 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           # AGENT_IMAGE_TAG becomes the image's default, so web X.Y.Z launches the agent
           # images X.Y.Z rather than whatever `latest` is when a session starts.
+          #
+          # Source maps go to Sentry under the same release the frontend reports
+          # (APP_VERSION). Both arches upload: a build without the token skips the
+          # debug IDs, so its bundle could not be symbolicated. Forks have no secret
+          # and build without maps.
           build-args: |
             APP_VERSION=${{ needs.version.outputs.app_version }}
             AGENT_IMAGE_TAG=${{ needs.version.outputs.tag }}
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=${{ vars.SENTRY_FRONTEND_PROJECT }}
+          secrets: |
+            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
           cache-from: type=gha,scope=web-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=web-${{ matrix.arch }}
 

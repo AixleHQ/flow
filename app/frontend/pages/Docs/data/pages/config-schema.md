@@ -683,6 +683,9 @@ then logged; the change it reports stands regardless.
 | `POSTHOG_ENABLE_IN_DEV`       | no       | unset                        | `1` lets a development server send to `POSTHOG_KEY`; otherwise development never sends. |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | `http://otlp-ingest:4318`    | Base OTLP endpoint handed to agent containers, which append their own signal paths. No OpenTelemetry SDK runs in this app. |
 
+Source maps for the frontend are uploaded to Sentry when the image is built, not
+configured at runtime: [Releasing → Frontend source maps](../operations/releasing.md#frontend-source-maps).
+
 ## Catalogs & limits
 
 | Variable                       | Required | Default                | Purpose                                                       |

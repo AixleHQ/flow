@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Added
+
+- Release images upload the frontend's source maps to Sentry under the release `APP_VERSION`, so browser errors show source lines; none ship in the image. A build is given them through the `SENTRY_AUTH_TOKEN` secret and the `SENTRY_ORG` and `SENTRY_FRONTEND_PROJECT` variables of `images.yml` ([docs/operations/releasing.md](docs/operations/releasing.md#frontend-source-maps)); a build without the token makes no source maps.
+
 ## [2.1.1] - 2026-12-15
 
 ### Changed

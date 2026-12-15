@@ -88,8 +88,19 @@ COPY --chown=app:app . /app
 
 # The placeholders only let `assets:precompile` boot in production mode
 # (config/initializers/required_env.rb refuses to boot without them).
+# The Sentry token is a BuildKit secret, not an ARG, so it never lands in the image
+# history; without it the build makes no source maps (vite.config.ts). `app` has no
+# fixed uid to give the mount, hence mode 0444 — the file exists only during this RUN.
 ARG ASSET_HOST
-RUN RAILS_SECRET_KEY_BASE=secret \
+ARG APP_VERSION
+ARG SENTRY_ORG
+ARG SENTRY_PROJECT
+RUN --mount=type=secret,id=sentry_auth_token,mode=0444 \
+    SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)" \
+    APP_VERSION="${APP_VERSION}" \
+    SENTRY_ORG="${SENTRY_ORG}" \
+    SENTRY_PROJECT="${SENTRY_PROJECT}" \
+    RAILS_SECRET_KEY_BASE=secret \
     CREDENTIALS_SECRET_KEY=build_placeholder_32bytes_000000 \
     CONFIG_ITEMS_SECRET_KEY=build_placeholder_32bytes_000000 \
     INTEGRATIONS_SECRET_KEY=build_placeholder_32bytes_000000 \
