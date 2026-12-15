@@ -130,6 +130,26 @@ module Slack
       assert_equal "hi", fake_slack.last_uploaded_files[:initial_comment]
     end
 
+    test "post sends neither the text again nor the files when Slack does not answer the message" do
+      fake_slack.stubs(:post_message).raises(Slack::Client::Unreachable)
+      send = { integration: @integration, channel: "C1", text: "Report", blocks: [ { type: "divider" } ],
+               files: [ { filename: "a.csv", content: "1" } ] }
+
+      assert_nil Slack::Notifier.post(**send)
+      assert_raises(Slack::Client::Unreachable) { Slack::Notifier.post(**send, raise_unsent: true) }
+
+      assert_empty fake_slack.uploaded_files
+    end
+
+    test "post says the files may have arrived when Slack does not answer their upload" do
+      fake_slack.stubs(:upload_files).raises(Slack::Client::Unreachable)
+
+      result = Slack::Notifier.post(integration: @integration, channel: "C1", text: "Report", blocks: [ { type: "divider" } ],
+                                    files: [ { filename: "a.csv", content: "1" } ], raise_unsent: true)
+
+      assert_equal "files: Slack did not answer, so they may or may not have arrived", result.error_message
+    end
+
     test "post returns nothing when every request fails" do
       fake_slack.stubs(:post_message).raises(Slack::Client::Error.new("invalid_blocks"))
       fake_slack.stubs(:upload_files).raises(Slack::Client::Error.new("upload_failed"))

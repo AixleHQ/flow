@@ -36,6 +36,20 @@ class InternalTools::ChatSlackChannelsTest < ActiveSupport::TestCase
     InternalTools::ChatPostMessage.new(params: { provider: "slack", text: "hi" }.merge(params), session: session).execute
   end
 
+  test "a call Slack did not answer is told apart from one it refused" do
+    session = session_for(slack_origin("C0REPORTS1"))
+    unreachable = Slack::Client::Unreachable
+    %i[post_message update_message conversation_replies].each { |call| fake_slack.stubs(call).raises(unreachable) }
+    at = { provider: "slack", conversation: "C0REPORTS1" }
+
+    edit = InternalTools::ChatUpdateMessage.new(params: at.merge(message_id: "1.1", text: "x"), session: session).execute
+    read = InternalTools::ChatReadThread.new(params: at.merge(thread: "1.1"), session: session).execute
+
+    unconfirmed = "Slack did not answer, so the request may or may not have gone through. Check before trying again."
+    assert_equal [ unconfirmed, unconfirmed ], [ post_message(session)[:stderr], edit[:stderr] ]
+    assert_equal "Slack did not answer. Try again.", read[:stderr]
+  end
+
   test "a run answers in the thread it came from, even in a channel nobody connected" do
     session = session_for(slack_origin("C0ELSEWHR1"))
 

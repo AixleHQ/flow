@@ -146,6 +146,8 @@ module Slack
     def open_thread(integration, channel, user_id, entry)
       Client.post_message(token: token(integration), channel: channel,
                           text: ":arrow_forward: <@#{user_id}> started *#{StatusCard.escape(entry.workflow.name)}*")["ts"]
+    rescue Client::Unreachable
+      raise Chat::RunStarter::Refused, "Slack did not answer, so the run was not started. Try again in a minute."
     rescue Client::Error => e
       raise Chat::RunStarter::Refused, "Aixle Flow could not post in this channel (#{e.message}). Invite it to the channel first."
     end
