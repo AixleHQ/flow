@@ -124,6 +124,18 @@ class Webhooks::SlackRunActionTest < ActionDispatch::IntegrationTest
     assert_match(/Weekly Digest did not start/, response.parsed_body.dig("errors", "workflow"))
   end
 
+  test "a Slack that does not answer is not taken for a channel without the bot" do
+    link!
+    signed_post(slack_commands_webhook_path, command: "/aixle", text: "run", team_id: "T1", user_id: "U1",
+                                             channel_id: "C1", trigger_id: "tr2")
+    fake_slack.send_error = Slack::Client::Unreachable.new
+
+    assert_no_difference("WorkflowRun.count") { submission(fake_slack.opened_views.last[:view]) }
+
+    assert_match "Slack did not answer, so the run was not started", response.body
+    assert_no_match "Invite it to the channel", response.body
+  end
+
   test "Slack's certificate check on the command URL is answered, and nothing else is done" do
     post slack_commands_webhook_path, params: { ssl_check: "1", token: "legacy-verification-token" }
 
