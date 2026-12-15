@@ -5,12 +5,14 @@ module Slack
   # files:read) and stores each as a project-scoped Asset, returning the asset
   # ids so they can be passed into the workflow run as input_asset_ids. Per-file
   # failures are logged and skipped, never raised — a bad attachment must not lose
-  # the trigger. A Slack that does not answer ends the batch instead: the dispatch lock
-  # is held meanwhile, and every further file would wait out its own timeouts. (Re-ingestion of the same message is already prevented upstream by
+  # the trigger. Two files in a row that Slack does not deliver end the batch: the
+  # dispatch lock is held meanwhile, and every further file would wait out its own
+  # timeouts. (Re-ingestion of the same message is already prevented upstream by
   # the ReceivedWebhook event_id dedup.)
   class FileIngestor
     MAX_FILES = 10
     MAX_BYTES = 50 * 1024 * 1024 # 50 MB
+    MAX_UNDELIVERED_IN_A_ROW = 2
 
     def initialize(integration:, project:)
       @integration = integration
@@ -23,12 +25,17 @@ module Slack
       token = @integration.credentials_data["bot_token"]
       return [] if token.blank? || files.blank?
 
-      Array(files).first(MAX_FILES).each_with_object([]) do |file, ids|
+      ids = []
+      undelivered = 0
+      Array(files).first(MAX_FILES).each do |file|
         ids << ingest_one(file, token)
+        undelivered = 0
       rescue Slack::Client::Unreachable => e
-        Rails.logger.warn("[Slack::FileIngestor] stopped at file #{file['id']}: #{e.message}")
-        break ids
-      end.compact
+        Rails.logger.warn("[Slack::FileIngestor] failed for file #{file['id']}: #{e.message}")
+        undelivered += 1
+        break if undelivered == MAX_UNDELIVERED_IN_A_ROW
+      end
+      ids.compact
     end
 
     private

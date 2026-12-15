@@ -167,7 +167,7 @@ module Slack
         resp = guard_transport do
           Faraday.new(request: { open_timeout: OPEN_TIMEOUT, timeout: READ_TIMEOUT }) do |f|
             f.request :retry, max: 2, interval: 0.2, retry_block: discard_partial,
-                              exceptions: [ Faraday::TimeoutError, Faraday::ConnectionFailed ]
+                              exceptions: [ Faraday::TimeoutError, Faraday::ConnectionFailed, Faraday::SSLError ]
             # By default Net::HTTP hands over a body the connection cut short as a whole one.
             f.adapter(:net_http) { |http| http.ignore_eof = false }
           end.get(url) do |req|
