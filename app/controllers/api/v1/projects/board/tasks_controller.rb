@@ -207,8 +207,12 @@ module Api
             params.require(:board_task).permit(
               :title, :description, :task_type, :priority,
               :assignee_id, :assignee_team_id, :board_column_id, :parent_task_id,
-              tags: []
+              tags: [], fields: {}
             )
+          end
+
+          def preserved_param_paths
+            [ %i[boardTask fields] ]
           end
         end
       end

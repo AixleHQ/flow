@@ -8,7 +8,7 @@ where every card represents a unit of work — and where automation lives.
 | Concept             | What it is                                                       |
 | ------------------- | ---------------------------------------------------------------- |
 | **Column**          | A named, ordered stage (e.g. *In Progress*, *Code Review*).       |
-| **Task**            | A card with title, description (markdown), type, priority, tags. |
+| **Task**            | A card with title, description (markdown), type, priority, tags, and the board's own fields. |
 | **Subtask**         | One level of nesting (epic → story).                              |
 | **Comment**         | Threaded discussion; agents can tag comments (`code_review`, `qa_report`). |
 | **Asset**           | File attached to a task; the agent fetches it with `board_get_task_assets` (not mounted in the container). |
@@ -68,7 +68,7 @@ a project created there has no board until it runs.
 
 When a board-triggered workflow run starts, the agent receives:
 
-- Task title, number, internal id, column, priority, tags and assignee.
+- Task title, number, internal id, column, priority, tags, the board's own fields and assignee.
 - For a subtask, its parent epic's number, title and internal id.
 - The complete description when it is at most 1,500 characters; otherwise a
   pointer to read it with `board_get_task`, without a truncated copy.
@@ -90,6 +90,61 @@ not mounted in the container).
 This is the **BoardContext** builder — one of the layers in the agent
 context stack. See [How context is built](/docs/agents#how-context-is-built)
 for the full stack.
+
+## Task fields
+
+A board can define fields of its own, which every task of the board can then
+hold a value for, besides the built-in ones: a start date, an hours estimate,
+the stage a piece of work is in. Open them with **Task fields** (the form icon
+next to Board settings).
+
+| Type     | Holds                                     | Example        |
+| -------- | ----------------------------------------- | -------------- |
+| `text`   | Text, up to 2,000 characters              | `Ana (Finance)` |
+| `number` | A number, whole or with up to 6 decimals  | `12`, `4.5`    |
+| `date`   | A date, written `YYYY-MM-DD`              | `2026-12-31`   |
+| `enum`   | One of the choices the field lists        | `pilot`        |
+
+Each field has a label people see and a **key** agents and tools name it by
+(`start_date`). The key is made from the label when the field is added and
+never changes afterwards, so a step's instructions that name it keep working
+when the label is renamed. A board holds up to 50 fields.
+
+The values show under the task's properties, in the drawer and on the task's
+page, and the Create task drawer asks for them. A text or number is saved when
+you leave its input; a date or a choice when you pick it. A change to a value is
+in the task's activity, under the field's label, when it is made on the board.
+
+- A value that does not fit its field (a date that is not a date, a choice the
+  field does not list) is refused with the reason, and nothing of that save is
+  kept.
+- A field's type changes only while no task holds a value for it.
+- Removing a field, or a choice of an enum, clears it from every task that held
+  it.
+- A template exported from the project leaves the fields out, and its notes say
+  so: add them on the board the template is installed on.
+
+**Agents.** A step's context lists the task's values by label and key, and names
+the fields it has no value for. `board_get_board_info` returns the fields with
+their types and choices, `board_get_task` and `board_list_tasks` return each
+task's `fields`, and `board_create_task` and `board_update_task` take `fields`
+to set them: keys left out keep their value, `null` or `""` clears one.
+`board_list_tasks` also finds tasks by them:
+
+```json
+{ "fields": { "start_date": { "lte": "2026-12-31" }, "stage": ["pilot", "live"], "hours": { "gt": 4 } } }
+```
+
+A bare value matches exactly and a list matches any of its values. An object
+combines operators, all of which must hold: `eq`; `gt`, `gte`, `lt`, `lte` on
+numbers and dates; `in`; `contains` on text; `empty` (`true` or `false`). A key
+the board does not define, an operator not in this list, or a value its field
+could not hold is refused with the reason.
+
+Over the personal MCP server the same reads and writes are on
+`get_board_task`, `list_board_tasks`, `create_board_task` and
+`update_board_task`, and `list_board_fields`, `create_board_field`,
+`update_board_field` and `delete_board_field` define the fields themselves.
 
 ## Task IDs
 

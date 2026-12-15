@@ -5,6 +5,7 @@ import { fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoardColumn } from 'test/factories/boardColumn';
+import { buildBoardField } from 'test/factories/boardField';
 import { buildBoardTask } from 'test/factories/boardTask';
 import { buildTaskComment, buildTaskCommentMention } from 'test/factories/taskComment';
 import { answerFetch } from 'test/fetchStub';
@@ -66,6 +67,32 @@ describe('Projects/Board/TaskPage', () => {
       expect(call).toBeTruthy();
       expect(JSON.parse((call![1] as RequestInit).body as string)).toEqual({
         boardTask: { title: 'Performance evaluations: add statuses v2' },
+      });
+    });
+  });
+
+  it("shows the board's own fields and saves one when its input is left, sending only that field", async () => {
+    const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/7/tasks/3': {} });
+    renderAuthedPage(<TaskPage />, {
+      props: {
+        ...pageProps({ fields: { stage: 'pilot', hours: 12 } }),
+        boardFields: [
+          buildBoardField({ id: 1, key: 'stage', label: 'Stage', fieldType: 'enum', options: ['pilot', 'live'] }),
+          buildBoardField({ id: 2, key: 'hours', label: 'Hours', fieldType: 'number' }),
+          buildBoardField({ id: 3, key: 'notes', label: 'Owner notes', fieldType: 'text' }),
+        ],
+      },
+    });
+
+    expect(screen.getByRole('combobox', { name: 'Stage' })).toHaveValue('pilot');
+    expect(screen.getByRole('textbox', { name: 'Hours' })).toHaveValue('12');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Owner notes' }), 'Keep it small');
+    await userEvent.tab();
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH');
+      expect(JSON.parse((call![1] as RequestInit).body as string)).toEqual({
+        boardTask: { fields: { notes: 'Keep it small' } },
       });
     });
   });

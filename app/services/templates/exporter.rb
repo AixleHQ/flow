@@ -433,6 +433,9 @@ module Templates
 
     def export_board
       board = @project.board
+      if board.board_fields.any?
+        @notes << "The board's task fields are not exported: add them on the installed board under Task fields."
+      end
       { "name" => board.name,
         "columns" => board.board_columns.map do |column|
           { "key" => key_for("columns", column.id, column.name), "name" => column.name, "purpose" => column.purpose.presence }.compact

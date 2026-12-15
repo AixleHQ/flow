@@ -38,6 +38,21 @@ class BoardActivityChangesTest < ActiveSupport::TestCase
     ], entries
   end
 
+  test "names each board field that changed apart, by its label" do
+    @board.board_fields.create!(label: "Start date", field_type: "date")
+    @board.board_fields.create!(label: "Hours", field_type: "number")
+
+    entries = changes_of(
+      "field_values" => [ { "start_date" => "2026-12-20", "hours" => 3, "gone" => "x" },
+                          { "start_date" => "2027-01-05", "hours" => 3 } ]
+    ).entries
+
+    assert_equal [
+      { field: "field:start_date", label: "Start date", before: "2026-12-20", after: "2027-01-05" },
+      { field: "field:gone", label: "Gone", before: "x", after: nil }
+    ], entries
+  end
+
   test "names what no longer exists as deleted" do
     entries = changes_of("assignee_id" => [ 0, nil ], "parent_task_id" => [ 0, nil ]).entries
 

@@ -66,6 +66,23 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
     Bullet.enable = true
   end
 
+  test "the board's fields reach the page, and a task's values keep their field keys as written" do
+    board = create(:board, project: @project)
+    col = create(:board_column, board: board)
+    board.board_fields.create!(label: "Start date", field_type: "date")
+    task = create(:board_task, board: board, board_column: col, field_values: { "start_date" => "2026-12-20" })
+
+    Bullet.enable = false
+    get company_project_board_path(@project, n: task.number)
+
+    assert_equal [ { "key" => "start_date", "fieldType" => "date" } ],
+                 inertia.props[:boardFields].map { |field| field.slice("key", "fieldType") }
+    assert_equal({ "start_date" => "2026-12-20" }, inertia.props[:selectedTask]["fields"])
+    assert_equal({ "start_date" => "2026-12-20" }, inertia.props[:tasks].first["fields"])
+  ensure
+    Bullet.enable = true
+  end
+
   # The `?n=` param is the number the card shows, which restarts on every board —
   # so it must not be read as the global id of some other task.
   test "show opens the task by its board number, not by id" do

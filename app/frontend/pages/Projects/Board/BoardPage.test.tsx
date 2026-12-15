@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoard } from 'test/factories/board';
 import { buildBoardColumn } from 'test/factories/boardColumn';
+import { buildBoardField } from 'test/factories/boardField';
 import { buildBoardPreset } from 'test/factories/boardPreset';
 import { buildBoardTask } from 'test/factories/boardTask';
 import { buildTaskAsset } from 'test/factories/taskAsset';
@@ -442,6 +443,32 @@ describe('Projects/Board/BoardPage', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create task' })).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument();
+  });
+
+  it("sends the board's own fields a new task was given, and leaves the empty ones out", async () => {
+    const fetchSpy = answerFetch({
+      'POST /api/v1/projects/7/tasks': makeTask({ id: 9, title: 'Pilot', boardColumnId: 100 }),
+    });
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        boardFields: [
+          buildBoardField({ id: 1, key: 'hours', label: 'Hours', fieldType: 'number' }),
+          buildBoardField({ id: 2, key: 'notes', label: 'Owner notes', fieldType: 'text' }),
+        ],
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Backlog' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Create task' });
+    await userEvent.type(within(drawer).getByPlaceholderText('Task title'), 'Pilot');
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Hours' }), '12');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Create task' }));
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
+      expect(JSON.parse((call![1] as RequestInit).body as string).boardTask.fields).toEqual({ hours: 12 });
+    });
   });
 
   it('asks before discarding a task typed into the create drawer, and starts blank after Discard', async () => {

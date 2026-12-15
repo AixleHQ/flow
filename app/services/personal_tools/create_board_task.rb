@@ -19,6 +19,7 @@ module PersonalTools
             description: "Team id to assign the task to (see list_project_teams): each run of the task goes to the " \
                          "member the team's strategy picks. Instead of assignee_id."
       param :tags, type: :array, description: "Task tags.", items: { type: "string" }
+      param :fields, type: :object, description: BoardFields::Docs::WRITE_PARAM
     end
 
     def execute
@@ -36,13 +37,14 @@ module PersonalTools
                   task_type: params[:task_type].presence || :not_specified,
                   priority: params[:priority].presence, assignee_id: params[:assignee_id].presence,
                   assignee_team_id: params[:assignee_team_id].presence,
-                  tags: params[:tags] || [] }.compact,
+                  tags: params[:tags] || [], fields: params[:fields] }.compact,
         actor: user
       )
       return error("Failed to create task: #{task.errors.full_messages.to_sentence}") unless task.persisted?
 
       success(id: task.id, number: task.number, title: task.title, column: column.name, column_id: column.id,
-              assignee_id: task.assignee_id, assignee_team_id: task.assignee_team_id, position: task.position)
+              assignee_id: task.assignee_id, assignee_team_id: task.assignee_team_id, position: task.position,
+              fields: task.field_values)
     end
   end
 end

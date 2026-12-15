@@ -15,6 +15,11 @@ governance, community health — carry none.
 
 ### Added
 
+- **Tasks**: a board can define its own task fields (text, number, date or a choice from a list)
+  under **Task fields** in the board header, and every task of the board shows and edits them.
+  Workflow steps and the Flow MCP read them, set them by key and find tasks by them
+  (`board_list_tasks` / `list_board_tasks` with `fields`), so a start date or a stage no longer
+  has to live in tags or the description.
 - **Workflows**: **Suggest models** in the workflow builder suggests, for each step and each runtime
   you have connected, the cheapest model that is enough for it, with why, and sets it on the step in
   the editor. Operators turn it on with `JEV_API_KEY`; step text is then sent to TypeSafe.

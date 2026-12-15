@@ -72,6 +72,7 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
       columns: [],
       tasks: [],
       tasks_page_size: BoardTask::PAGE_SIZE,
+      board_fields: [],
       board_tags: [],
       epics: [],
       members: [],

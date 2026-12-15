@@ -50,6 +50,38 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     assert_equal %w[To\ Do Done], cols.map { |c| c["name"] }
   end
 
+  test "board fields are defined over MCP, and tasks are written and filtered by them" do
+    stage = payload(call_tool("create_board_field", { project_id: @project.id, label: "Stage", field_type: "enum",
+                                                      options: %w[pilot live] }))
+    assert_equal [ "stage", "enum" ], stage.values_at("key", "field_type")
+    call_tool("create_board_field", { project_id: @project.id, label: "Start date", field_type: "date",
+                                      description: "When the work starts" })
+    assert_equal %w[stage start_date],
+                 payload(call_tool("list_board_fields", { project_id: @project.id }))["fields"].pluck("key")
+
+    created = payload(call_tool("create_board_task", { project_id: @project.id, column_id: @todo.id, title: "Pilot",
+                                                       fields: { stage: "pilot", start_date: "2026-12-20" } }))
+    assert_equal({ "stage" => "pilot", "start_date" => "2026-12-20" }, created["fields"])
+    call_tool("update_board_task", { project_id: @project.id, task_number: @task.number,
+                                     fields: { start_date: "2027-01-05" } })
+    refused = call_tool("update_board_task", { project_id: @project.id, task_number: @task.number,
+                                               fields: { start_date: "next week" } })
+    assert tool_error?(refused)
+
+    assert_equal [ "Pilot" ], listed_titles(fields: { start_date: { lte: "2026-12-31" } })
+    assert_equal [ "First task", "Pilot" ], listed_titles(fields: { start_date: { empty: false } }).sort
+    assert_equal [ "Pilot" ], listed_titles(fields: { stage: "pilot" })
+    injected = call_tool("list_board_tasks", { project_id: @project.id, fields: { "stage' OR '1'='1" => "pilot" } })
+    assert tool_error?(injected)
+    assert_match(/Unknown field/, injected.dig("result", "content").map { |c| c["text"] }.join(" "))
+
+    call_tool("update_board_field", { project_id: @project.id, field_id: stage["id"], options: %w[live] })
+    deleted = payload(call_tool("delete_board_field", { project_id: @project.id, field_id: stage["id"] }))
+    assert_equal 0, deleted["cleared_task_values"]
+    assert_equal({ "start_date" => "2026-12-20" },
+                 payload(call_tool("get_board_task", { project_id: @project.id, task_number: created["number"] }))["fields"])
+  end
+
   test "list_board_tasks lists tasks and filters by column" do
     all = payload(call_tool("list_board_tasks", { project_id: @project.id }))["tasks"]
     assert_includes all.map { |t| t["title"] }, "First task"
