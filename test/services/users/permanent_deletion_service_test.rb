@@ -160,6 +160,18 @@ module Users
       assert_equal @heir.id, project.reload.owner_id
     end
 
+    test "never transfers owned projects to a soft-deleted admin" do
+      @heir.company_memberships.sole.update!(accepted_at: 3.days.ago)
+      live_heir = create(:user, :admin, company: @company)
+      live_heir.company_memberships.sole.update!(accepted_at: 1.hour.ago)
+      @heir.soft_delete!
+      project = create(:project, company: @company, owner: @user)
+
+      PermanentDeletionService.call(user: @user, actor: @actor)
+
+      assert_equal live_heir.id, project.reload.owner_id
+    end
+
     test "transfers owned projects per company to each company's own heir" do
       other_company = create(:company)
       other_heir = create(:user, :admin, company: other_company)
