@@ -194,4 +194,12 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     refute TurnEndDetector.idle?("", agent_type: "kiro_cli")
     refute TurnEndDetector.idle?(nil, agent_type: "kiro_cli")
   end
+
+  test "the chat bridge's turn has ended once its input line is back" do
+    kind = Sessions::Chat::Bridge::SCREEN
+
+    assert TurnEndDetector.idle?("› Fix the build\n  Fixed.\n› ", agent_type: kind)
+    assert TurnEndDetector.idle?("› Fix the build\n  Fixed.\n› a draft", agent_type: kind)
+    refute TurnEndDetector.idle?("› Fix the build\n  • Run `make`\n⋯ working · Esc to stop › ", agent_type: kind)
+  end
 end

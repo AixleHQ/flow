@@ -64,6 +64,34 @@ module Sessions
       assert_empty typed
     end
 
+    test "Kiro takes a message while it connects its servers, which it queues, and not while it launches" do
+      @session.update!(agent_type: "kiro_cli")
+      kiro = ->(name) { file_fixture("terminal_panes/kiro_cli/#{name}.txt").read }
+
+      screens(kiro.call("launching"))
+      starting = ChatInput.new(@session, runtime: @runtime).say("hello")
+
+      assert_equal :busy, starting.status
+      assert_match(/still starting/, starting.error)
+      assert_empty typed
+
+      screens(kiro.call("initializing_80x24"), kiro.call("initializing_redrawn_80x24"))
+
+      assert_predicate ChatInput.new(@session, runtime: @runtime).say("hello"), :ok?
+      assert_equal 1, typed.size
+    end
+
+    test "a CLI's own command sent from the chat is kept for the chat to show, a message is not" do
+      screens(pane("turn_ended_80x24"))
+
+      ChatInput.new(@session, runtime: @runtime).say("/compact keep the plan")
+      ChatInput.new(@session, runtime: @runtime).say("/workspace/app is empty, why?")
+      ChatInput.new(@session, runtime: @runtime).say("Rename the helper.")
+
+      assert_equal [ "/compact keep the plan" ], @session.reload.chat_commands.pluck("text")
+      assert_predicate Time.zone.parse(@session.chat_commands.first["at"]), :present?
+    end
+
     test "refuses while something the person left in the terminal holds the prompt" do
       screens(pane("drafted_80x24"))
 
@@ -135,6 +163,36 @@ module Sessions
 
       assert_equal :unsupported, ChatInput.new(@session, runtime: @runtime).stop.status
       assert_empty @runtime.execs
+    end
+
+    def bridge_state(state) = @runtime.answer_exec(Chat::Bridge::DIR, stdout: { state: state }.to_json)
+
+    test "a chat-interface session's bridge says when it takes a message, and takes several lines as one" do
+      @session.update!(interface: "chat")
+      bridge_state("ready")
+
+      assert_predicate ChatInput.new(@session, runtime: @runtime).say("/compact\nkeep the plan"), :ok?
+      assert_equal [ "tmux", "set-buffer" ], typed.sole.first(2)
+      assert_empty @session.reload.chat_commands
+
+      %w[starting working exited].zip(%i[busy busy closed]).each do |state, status|
+        bridge_state(state)
+
+        assert_equal status, ChatInput.new(@session, runtime: @runtime).say("hello").status
+      end
+      assert_equal 1, typed.size
+    end
+
+    test "stop presses Escape in a chat-interface session only while its bridge runs a turn" do
+      @session.update!(interface: "chat", agent_type: "copilot_cli")
+      bridge_state("ready")
+
+      assert_equal :idle, ChatInput.new(@session, runtime: @runtime).stop.status
+
+      bridge_state("working")
+
+      assert_equal :stopped, ChatInput.new(@session, runtime: @runtime).stop.status
+      assert_equal [ [ "tmux", "send-keys", "-t", "agent", "Escape" ] ], typed
     end
   end
 end

@@ -28,6 +28,11 @@ class CurrentUserResource < ApplicationResource
     params[:current_membership]&.position&.to_s
   end
 
+  typelize "'chat' | 'terminal'"
+  attribute :session_view do |user|
+    user.session_view_for(params[:current_membership])
+  end
+
   typelize "string | null"
   attribute :preferred_agent_language do |_user|
     params[:current_membership]&.preferred_agent_language

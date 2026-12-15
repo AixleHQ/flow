@@ -13,7 +13,8 @@ class RunnerSessionLaunchTest < ActiveSupport::TestCase
 
   setup do
     @company = create(:company, email_domain: "test.com")
-    @user = create(:user, :admin, company: @company)
+    # The CLI's own screen: the op sequences below are a terminal session's.
+    @user = create(:user, :admin, company: @company, session_view: "terminal")
     @project = create(:project, company: @company, owner: @user)
     create(:agent_credential, user: @user, company: @company, agent_type: "claude_code")
     @runner = create(:runner, :manual, company: @company, created_by: @user, name: "Build farm")

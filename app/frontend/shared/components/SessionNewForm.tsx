@@ -1,7 +1,7 @@
 import { router, usePage } from '@inertiajs/react';
 import { Badge, Box, Button, Card, Group, MultiSelect, Select, Stack, Switch, Text, Textarea } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAdjustments, IconPlayerPlay, IconRobot, IconSparkles } from '@tabler/icons-react';
+import { IconAdjustments, IconMessages, IconPlayerPlay, IconRobot, IconSparkles } from '@tabler/icons-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ConfigItemPicker, IntegrationPicker, RunnerSummary, TrackerPicker } from '@/types/generated';
@@ -147,6 +147,7 @@ export const SessionNewForm = ({
   const [projectId, setProjectId] = useState<string | null>(seed.projectId);
   const [agentType, setAgentType] = useState<string>(seed.agentType);
   const [mode, setMode] = useState('interactive');
+  const [sessionInterface, setSessionInterface] = useState<string>(currentUser?.sessionView ?? 'chat');
   const [initialPrompt, setInitialPrompt] = useState('');
   const [bmadEnabled, setBmadEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -289,6 +290,7 @@ export const SessionNewForm = ({
             sessionType: 'agent_session',
             agentType: agentType,
             mode,
+            interface: sessionInterface,
             initialPrompt: mode === 'non_interactive' ? initialPrompt : null,
             requestedModel: selectedModel || undefined,
             reasoningEffort: (selectedModel && selectedEffort) || undefined,
@@ -347,6 +349,7 @@ export const SessionNewForm = ({
     resolvedProjectId,
     agentType,
     mode,
+    sessionInterface,
     initialPrompt,
     bmadEnabled,
     selectedModel,
@@ -442,6 +445,19 @@ export const SessionNewForm = ({
           options={[
             { value: 'interactive', title: 'Interactive', description: 'You steer each turn' },
             { value: 'non_interactive', title: 'Automatic', description: 'Runs on its own' },
+          ]}
+        />
+      </Box>
+
+      <Box>
+        <FormSection icon={<IconMessages size={14} />}>Runs as</FormSection>
+        <ModeCards
+          aria-label="Runs as"
+          value={sessionInterface}
+          onChange={setSessionInterface}
+          options={[
+            { value: 'chat', title: 'Chat', description: 'A conversation with the agent' },
+            { value: 'terminal', title: 'Terminal', description: "The CLI's own screen" },
           ]}
         />
       </Box>

@@ -16,7 +16,7 @@ module Sessions
     #   :unsupported — this runtime has no transcript parser
     #   :unavailable — the container did not answer, or is gone and nothing was stored
     class Reader
-      Result = Data.define(:status, :live, :entries, :updates, :cursor, :reset)
+      Result = Data.define(:status, :live, :entries, :updates, :cursor, :reset, :commands)
 
       # A first read of one file: the newest this many bytes of its conversation lines.
       MAX_BYTES = 8.megabytes
@@ -44,7 +44,7 @@ module Sessions
       end
 
       def call
-        transcript = Chat.transcript_for(session.agent_type)
+        transcript = Chat.transcript_for_session(session)
         return empty(:unsupported, live: false) unless transcript
 
         live? ? read_live(transcript) : read_stored(transcript)
@@ -58,11 +58,16 @@ module Sessions
         !(session.concluded? || session.suspended? || session.restored?) && session.container_id.present?
       end
 
-      def empty(status, live:) = Result.new(status: status, live: live, entries: [], updates: [], cursor: nil, reset: true)
+      def empty(status, live:)
+        Result.new(status: status, live: live, entries: [], updates: [], cursor: nil, reset: true, commands: [])
+      end
 
       # A live read that failed: what the caller holds stays, and the next read picks up
       # where this one would have.
-      def unchanged = Result.new(status: :unavailable, live: true, entries: [], updates: [], cursor: @cursor, reset: false)
+      def unchanged
+        Result.new(status: :unavailable, live: true, entries: [], updates: [], cursor: @cursor, reset: false,
+                   commands: commands)
+      end
 
       # One exec for every file: the pod-exec handshake is the expensive part.
       def read_live(transcript)
@@ -102,7 +107,7 @@ module Sessions
         cases = offsets.map { |path, offset| "'#{path}') off=#{offset} ;;" }.join(" ")
         pattern = transcript.line_pattern
         <<~SH.squish
-          #{"#{adapter.chat_export_command} >/dev/null 2>&1;" if adapter.chat_export_command}
+          #{"#{adapter.chat_export_command} >/dev/null 2>&1;" if adapter.chat_export_command && !session.chat_interface?}
           t=$(mktemp);
           whole() { p=0; if [ "$2" -gt 0 ] && [ "$(tail -c 1 "$1" | wc -l)" -eq 0 ]; then p=$(tail -n 1 "$1" | wc -c); fi; echo $(($2 - p)); };
           ls -1t #{transcript.paths(adapter.home_dir).join(' ')} 2>/dev/null | head -n #{MAX_FILES} | sort | while IFS= read -r f; do
@@ -161,7 +166,17 @@ module Sessions
         entries = in_order(parsed).flat_map(&:entries)
         updates = parsed.flat_map(&:updates)
         Result.new(status: :ok, live: live, entries: redact(entries), updates: redact(updates),
-                   cursor: cursor && Reader.encode(cursor), reset: reset)
+                   cursor: cursor && Reader.encode(cursor), reset: reset, commands: commands)
+      end
+
+      # The CLI's own commands sent from the chat (Sessions::ChatInput), all of them on every
+      # read: the transcript has none of them, and the view places them by their time.
+      def commands
+        return [] if session.chat_interface?
+
+        redact(Array(session.chat_commands).each_with_index.map do |command, i|
+          { id: "command-#{i}", text: command["text"].to_s, at: command["at"] }
+        end)
       end
 
       # Several transcript files (a restored session starts a new one) read as one

@@ -41,5 +41,12 @@ module Sessions
     def self.transcript_for(agent_type) = TRANSCRIPTS[agent_type.to_s]
 
     def self.supported?(agent_type) = TRANSCRIPTS.key?(agent_type.to_s)
+
+    # A chat-interface session's conversation is what its bridge recorded, whatever the CLI.
+    def self.transcript_for_session(session)
+      session.chat_interface? ? BridgeTranscript : transcript_for(session.agent_type)
+    end
+
+    def self.session_supported?(session) = transcript_for_session(session).present?
   end
 end

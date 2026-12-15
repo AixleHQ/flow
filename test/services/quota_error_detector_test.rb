@@ -164,6 +164,12 @@ class QuotaErrorDetectorTest < ActiveSupport::TestCase
     assert_equal :gemini, result.provider
   end
 
+  test "detects Gemini CLI's daily quota stop" do
+    result = QuotaErrorDetector.detect("You have exhausted your daily quota on this model.", agent_type: "gemini_cli")
+    assert result.quota_error?
+    assert_equal :gemini, result.provider
+  end
+
   test "detects the Antigravity CLI's AI credits message as a Google quota stop" do
     result = QuotaErrorDetector.detect("Error: Your AI credits balance is too low to continue.")
     assert result.quota_error?

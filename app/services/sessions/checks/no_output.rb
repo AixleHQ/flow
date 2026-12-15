@@ -50,7 +50,7 @@ module Sessions
           !Sessions::AuthPause.paused?(session)
       end
 
-      def self.parts = %i[scrollback log_mtime].freeze
+      def self.parts = %i[scrollback log_mtime bridge].freeze
 
       def self.kept_keys = [ SCREEN_KEY, SCREEN_CHANGED_AT_KEY ].freeze
 
@@ -80,7 +80,7 @@ module Sessions
       def screen_changed_at(snapshot)
         last_output_at = snapshot.last_output_at
         return nil if last_output_at.nil?
-        return last_output_at unless self.class.screen_rule?(session.agent_type)
+        return last_output_at unless self.class.screen_rule?(session.screen_kind)
 
         digest = snapshot.screen_digest
         recorded = Time.zone.parse(kept[SCREEN_CHANGED_AT_KEY].to_s) if kept[SCREEN_KEY] == digest
@@ -100,7 +100,13 @@ module Sessions
         auth = AuthErrorDetector.detect(redact(snapshot.screen.join("\n")))
         return "Session terminated: agent authentication failed — #{auth.message}" if auth.auth_error?
 
-        if TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.agent_type)
+        error = snapshot.bridge&.stopped_on if session.chat_interface?
+        if error
+          return "Session terminated: the agent's turn ended on an error, and it has done nothing since for " \
+                 "#{NO_OUTPUT_THRESHOLD.inspect}: #{error}"
+        end
+
+        if TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.screen_kind)
           return "Session terminated: the agent ended its turn without calling `finish_session`, " \
                  "and its terminal has not changed for #{NO_OUTPUT_THRESHOLD.inspect}."
         end

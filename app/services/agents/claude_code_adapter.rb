@@ -328,6 +328,12 @@ module Agents
 
     def auth_banner_pattern = AUTH_BANNER
 
+    # Claude Code 2.1.334 under `-p` (a chat session) for a login it could not renew, and for
+    # an access token the API refused.
+    CHAT_AUTH_ERROR = /Failed to authenticate[.:] (?:OAuth session expired and could not be refreshed|API Error: 401)/
+
+    def chat_auth_error_pattern = Regexp.union(AUTH_BANNER, CHAT_AUTH_ERROR)
+
     def base_refresh_blocks = BASE_OAUTH_BLOCKS
 
     # Claude Code 2.1.281 blanks a block whose refresh was refused (accessToken "",
@@ -923,6 +929,16 @@ module Agents
       parts += [ "--model", Shellwords.shellescape(model) ] if model
       parts += [ "--effort", Shellwords.shellescape(effort) ] if effort.present?
       parts.join(" ")
+    end
+
+    # Claude Code has no ACP server of its own: the chat drives the same binary over its
+    # stream-json mode, which stays up between turns. Slash commands work there too; the
+    # ones that answer at once come back as a message from the "<synthetic>" model.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      parts = [ session_command(mode: mode, model: model, effort: effort), "-p", "--input-format", "stream-json",
+                "--output-format", "stream-json", "--verbose", "--include-partial-messages" ]
+      parts += [ "--resume", Shellwords.shellescape(resume) ] if resume.present?
+      ChatCommand.new(dialect: "claude", command: parts.join(" "))
     end
 
     # Context file: ~/.claude/CLAUDE.md (auto-read by Claude Code at startup)

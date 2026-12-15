@@ -102,6 +102,30 @@ describe('SessionNewForm', () => {
     fetchSpy.mockRestore();
   });
 
+  it('runs the session as the profile says unless another way is picked', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ data: { id: 'sess-78' } }),
+    } as Response);
+    renderAuthedPage(<SessionNewForm {...makeProps({ projectId: 42 })} />, {
+      props: { currentUser: buildSharedUser({ configuredAgents: ['claude_code'], sessionView: 'terminal' }) },
+    });
+
+    const runsAs = () => screen.getByRole('radiogroup', { name: 'Runs as' });
+    expect(within(runsAs()).getByRole('radio', { name: /Terminal/ })).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(screen.getByText('Claude Code'));
+    await user.click(within(runsAs()).getByRole('radio', { name: /Chat/ }));
+    await user.click(screen.getByRole('button', { name: /start session/i }));
+
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    const body = JSON.parse(fetchSpy.mock.calls[0][1]!.body as string);
+    expect(body.terminalSession.interface).toBe('chat');
+
+    fetchSpy.mockRestore();
+  });
+
   it('shows a server error message and does not navigate when the request fails', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({

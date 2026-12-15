@@ -15,8 +15,9 @@ governance, community health — carry none.
 
 ### Added
 
-- **Sessions & Runs**: a session opens as a chat — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan) — for every runtime, in sessions started by hand and in workflow runs alike. **Terminal** switches to the console.
-- **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it.
+- **Sessions & Runs**: a session opens as a chat — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan) — for every runtime, in sessions started by hand and in workflow runs alike. **Terminal** switches to the console. **Open sessions as** on the profile picks which one a session opens in; until it is set, Engineering and QA people get the terminal, everyone else the chat.
+- **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it. A CLI's own command sent from the chat (`/model`) shows in it, with a link to the terminal where the CLI answers it.
+- **Sessions & Runs**: a session that opens as a chat runs its agent over the CLI's own protocol (ACP, Claude Code's stream-json, Codex's app-server) instead of its terminal screen, for all nine runtimes, so the chat follows the agent as it works and **Stop** works for every runtime. **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, the profile decides. A session keeps how it started, and one on a runner that runs the CLI on its own machine stays in the terminal. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
 
 ### Fixed
 

@@ -87,6 +87,15 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     end
   end
 
+  test "Kiro launching, then queueing what is typed while it connects its servers, then up" do
+    assert_equal :launching, PromptReadyDetector.startup(plain("kiro_cli", "launching"), agent_type: "kiro_cli")
+    assert_equal :queueing, PromptReadyDetector.startup(plain("kiro_cli", "initializing_80x24"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(plain("kiro_cli", "turn_ended_80x24"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(styled("kiro_cli", "fresh_80x24"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(plain("kiro_cli", "working"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(plain("kiro_cli", "launching"), agent_type: "claude_code")
+  end
+
   test "the CLIs TurnEndDetector measured take a prompt as they start, before any turn" do
     assert PromptReadyDetector.ready?(styled("kiro_cli", "fresh_80x24"), agent_type: "kiro_cli")
     assert PromptReadyDetector.ready?(styled("cursor_cli", "fresh_80x24"), agent_type: "cursor_cli")
@@ -127,5 +136,16 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     refute PromptReadyDetector.ready?(styled("claude_code", "turn_ended_80x24"), agent_type: "unmeasured_cli")
     refute PromptReadyDetector.measured?("unmeasured_cli")
     assert PromptReadyDetector.measured?("claude_code")
+  end
+
+  # Sessions::Chat::Bridge's pane: the conversation, then its input line.
+  test "the chat bridge rests at an empty input line, and not during a turn or with a draft" do
+    kind = Sessions::Chat::Bridge::SCREEN
+    above = "\e[1m› Fix the build\e[0m\n  Fixed.\n"
+
+    assert PromptReadyDetector.ready?("#{above}› \n\n", agent_type: kind)
+    refute PromptReadyDetector.ready?("#{above}⋯ working · Esc to stop › ", agent_type: kind)
+    refute PromptReadyDetector.ready?("#{above}› rename it", agent_type: kind)
+    refute PromptReadyDetector.ready?("#{above}… starting ", agent_type: kind)
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_084205) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2450,6 +2450,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
     t.bigint "workflow_id", null: false
     t.bigint "origin_step_id"
     t.bigint "runner_id"
+    t.string "interface"
     t.index ["agent_id"], name: "index_steps_on_agent_id"
     t.index ["deleted_at"], name: "index_steps_on_deleted_at"
     t.index ["origin_step_id"], name: "index_steps_on_origin_step_id", where: "(origin_step_id IS NOT NULL)"
@@ -2666,6 +2667,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
     t.datetime "suspended_at"
     t.datetime "restore_expires_at"
     t.datetime "purge_requested_at"
+    t.jsonb "chat_commands", default: [], null: false
+    t.string "interface", default: "terminal", null: false
     t.index ["company_id"], name: "index_terminal_sessions_on_company_id"
     t.index ["configured_agent_id"], name: "index_terminal_sessions_on_configured_agent_id"
     t.index ["finished_at"], name: "index_terminal_sessions_on_finished_at"
@@ -3030,6 +3033,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
     t.boolean "dashboard_viewer", default: false, null: false
     t.boolean "inbox_digest", default: false, null: false
     t.datetime "inbox_digest_sent_at"
+    t.string "session_view"
     t.index ["deleted_at"], name: "index_users_on_deleted_at", where: "(deleted_at IS NOT NULL)"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["mcp_token_digest"], name: "index_users_on_mcp_token_digest", unique: true

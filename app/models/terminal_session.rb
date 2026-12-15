@@ -197,6 +197,7 @@ class TerminalSession < ApplicationRecord
   validates :state, presence: true
   validates :route_token, uniqueness: true, allow_nil: true
   validates :mode, inclusion: { in: %w[interactive non_interactive] }, allow_nil: true
+  validates :interface, inclusion: { in: Sessions::Chat::Bridge::INTERFACES }
   validates :initial_prompt, presence: true, if: -> { mode == "non_interactive" }
   validates :requested_model, format: { with: Step::MODEL_ID_FORMAT, message: "invalid model ID format" }, allow_nil: true
   normalizes :reasoning_effort, with: ->(value) { value.to_s.strip.presence }
@@ -548,6 +549,18 @@ class TerminalSession < ApplicationRecord
 
   def aixle_builder?
     metadata&.dig("aixle_builder") == true
+  end
+
+  # The agent is driven over a protocol by Sessions::Chat::Bridge, which runs in the pane
+  # in place of the CLI's own TUI.
+  def chat_interface?
+    interface == "chat"
+  end
+
+  # Which screen the pane shows, for the screen detectors (PromptReadyDetector,
+  # TurnEndDetector, InteractivePromptDetector): the bridge's own, or the CLI's TUI.
+  def screen_kind
+    chat_interface? ? Sessions::Chat::Bridge::SCREEN : agent_type
   end
 
   # The page whose agent this session is (docs/design/interactive-pages.md §6.5), or nil.

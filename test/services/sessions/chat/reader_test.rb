@@ -107,6 +107,19 @@ module Sessions
         assert_empty failed.entries
       end
 
+      test "every read carries the CLI's own commands sent from the chat, which the transcript never has" do
+        session = running_session
+        session.update!(chat_commands: [ { "text" => "/model", "at" => "2026-12-14T10:00:05.000Z" } ])
+        @runtime.fs[PATH] = said("first")
+        first = Reader.new(session).call
+        later = Reader.new(session, cursor: first.cursor).call
+
+        command = { id: "command-0", text: "/model", at: "2026-12-14T10:00:05.000Z" }
+        assert_equal [ command ], first.commands
+        assert_empty later.entries
+        assert_equal [ command ], later.commands
+      end
+
       test "a running session whose container is gone is unavailable" do
         @runtime.unreachable_on_exec(Reader::FILE_MARKER)
 

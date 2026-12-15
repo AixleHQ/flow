@@ -111,11 +111,33 @@ status, id, and totals in the header.
 
 ## Reading a session as a chat
 
-A session opens as a **Chat**: what was asked, what the agent answered, and the
+A session reads as a **Chat**: what was asked, what the agent answered, and the
 steps it took on the way — commands, files read and changed (with the change),
 searches, tool calls, its plan. The chat is read from the agent CLI's own record
 of the conversation, for every runtime, and for sessions you started by hand and
 the sessions of a workflow run alike. **Terminal** switches to the console.
+
+**Open sessions as** on your profile says which of the two a session opens in,
+and how its agent runs, unless the session or its workflow step says otherwise:
+
+- **Chat**: Aixle drives the agent CLI over its own protocol (ACP, or for Claude
+  Code and Codex the one their vendor offers), instead of through the screen the
+  CLI draws in a terminal. The chat shows what the agent does as it does it, and
+  the session's terminal shows the same conversation as plain text. Everything
+  the agent asks permission for is granted, as it is in the terminal, where the
+  CLIs run with their skip-permission flags.
+- **Terminal**: the CLI runs its own screen in the terminal, and the chat is read
+  from the CLI's record of the conversation.
+
+Until you pick one, people who gave Engineering or QA as their area at sign-up
+get the terminal, everyone else the chat. **Runs as** on the new-session form
+starts on your profile's choice. On a workflow step, **Runs as** set to **Chat**
+or **Terminal** runs the step's sessions that way whoever runs the workflow;
+**Profile setting** leaves it to the person the run belongs to. A session keeps how its agent runs
+from start to end, and a restored session runs as the one it continues:
+switching the view of one session changes what you look at, not how its agent
+runs. That session opens the same way next time in that browser. A session on a
+runner that runs the CLI on its own machine always runs in the terminal.
 
 - Once the agent moves on, the steps it took fold under what they came to. The
   stretch it is working on stays open, so you see it move.
@@ -128,8 +150,19 @@ the sessions of a workflow run alike. **Terminal** switches to the console.
   while the agent waits at an empty prompt: while it works, or while its terminal
   waits on a question, a menu or a half-typed message, the chat says so and keeps
   what you wrote. Everyone else reads the chat without the box.
-- Gemini CLI and Cursor take a stopped turn out of their record, so the message
-  you sent before **Stop** does not stay in the chat.
+- In a session that runs as a chat, a CLI's own command (`/compact`, `/context`)
+  goes to the CLI like a message, and what it answers is in the chat. A command
+  that works only on the CLI's own screen, such as one that opens a menu, may
+  not work there.
+- In a session that runs in the terminal, a CLI's own command sent from the chat
+  (`/model`, `/compact`) shows in it where you sent it, with a link to the
+  terminal: the CLI answers its commands there, and keeps none of them in its
+  record. A command typed in the terminal itself does not show in the chat.
+- In the terminal, Kiro CLI takes a message while it connects its MCP servers and
+  runs it once it is up; only while it launches does the chat ask you to try
+  again.
+- In the terminal, Gemini CLI and Cursor take a stopped turn out of their record,
+  so the message you sent before **Stop** does not stay in the chat.
 
 ## Steering a run
 
