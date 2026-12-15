@@ -229,15 +229,24 @@ export function useBoardTaskPages<T extends PagedTask>({
   );
 
   // A refresh asks for as many cards as the column already shows, which can be more than the
-  // server answers in one request, so it is read in chunks.
+  // server answers in one request, so it is read in chunks. Cards can move between two chunks,
+  // which repeats one; and a chunk that fails leaves what was read before it.
   const fetchPage = useCallback(
     async (columnId: number, limit: number, offset: number): Promise<ColumnPage<T>> => {
-      const items: T[] = [];
+      let items: T[] = [];
       let total = 0;
-      while (items.length < limit) {
-        const want = Math.min(MAX_PAGE_SIZE, limit - items.length);
-        const chunk = await fetchChunk(columnId, want, offset + items.length);
-        items.push(...chunk.items);
+      let read = 0;
+      while (read < limit) {
+        const want = Math.min(MAX_PAGE_SIZE, limit - read);
+        let chunk: ColumnPage<T>;
+        try {
+          chunk = await fetchChunk(columnId, want, offset + read);
+        } catch (error) {
+          if (read === 0) throw error;
+          break;
+        }
+        items = mergeById(items, chunk.items);
+        read += chunk.items.length;
         total = chunk.total;
         if (chunk.items.length < want) break;
       }
@@ -252,6 +261,9 @@ export function useBoardTaskPages<T extends PagedTask>({
   // The whole task list in the filtered view — there the server, not the props, decides membership.
   const [queryTasks, setQueryTasks] = useState<T[] | null>(null);
   const [queryTotals, setQueryTotals] = useState<Record<number, number>>({});
+  // The filters `queryTasks` answers: a column that fails to refresh may keep its cards only
+  // while they are still the ones asked for.
+  const answeredFilterRef = useRef<string | null>(null);
   const [loading, setLoading] = useState<Record<number, boolean>>({});
 
   const extraTasksRef = useRef<T[]>(extraTasks);
@@ -338,6 +350,7 @@ export function useBoardTaskPages<T extends PagedTask>({
     if (!enabled || !filtered) {
       setQueryTasks(null);
       setQueryTotals(clearedMap);
+      answeredFilterRef.current = null;
       return;
     }
 
@@ -349,8 +362,18 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id, i) => fetchPage(id, limits[i], 0).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setQueryTasks(uniqueById(pages.flatMap((page) => page?.items ?? [])));
-      setQueryTotals(Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? 0])));
+      const refreshed = answeredFilterRef.current === filterKey;
+      answeredFilterRef.current = filterKey;
+      const failed = new Set(refreshed ? targets.filter((_, i) => pages[i] === null) : []);
+      setQueryTasks((prev) =>
+        mergeById(
+          pages.flatMap((page) => page?.items ?? []),
+          (prev ?? []).filter((task) => failed.has(task.boardColumnId)),
+        ),
+      );
+      setQueryTotals((prev) =>
+        Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? (failed.has(id) ? (prev[id] ?? 0) : 0)])),
+      );
     });
 
     return () => {
