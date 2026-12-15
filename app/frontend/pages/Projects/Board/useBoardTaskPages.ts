@@ -72,6 +72,8 @@ interface UseBoardTaskPagesResult<T extends PagedTask> {
 interface ColumnPage<T> {
   items: T[];
   total: number;
+  /** A request failed after the first one, so `items` ends early. */
+  partial?: boolean;
 }
 
 /** Server-side spelling of the board filters. Empty when nothing is filtered. */
@@ -223,6 +225,7 @@ export function useBoardTaskPages<T extends PagedTask>({
       let items: T[] = [];
       let total = 0;
       let read = 0;
+      let partial = false;
       while (read < limit) {
         const want = Math.min(MAX_PAGE_SIZE, limit - read);
         let chunk: ColumnPage<T>;
@@ -230,6 +233,7 @@ export function useBoardTaskPages<T extends PagedTask>({
           chunk = await fetchChunk(columnId, want, offset + read);
         } catch (error) {
           if (read === 0) throw error;
+          partial = true;
           break;
         }
         items = mergeById(items, chunk.items);
@@ -237,7 +241,7 @@ export function useBoardTaskPages<T extends PagedTask>({
         total = chunk.total;
         if (chunk.items.length < want) break;
       }
-      return { items, total };
+      return { items, total, partial };
     },
     [fetchChunk],
   );
@@ -351,15 +355,15 @@ export function useBoardTaskPages<T extends PagedTask>({
       if (cancelled) return;
       const refreshed = answeredFilterRef.current === filterKey;
       answeredFilterRef.current = filterKey;
-      const failed = new Set(refreshed ? targets.filter((_, i) => pages[i] === null) : []);
+      const unread = new Set(refreshed ? targets.filter((_, i) => !pages[i] || pages[i].partial) : []);
       setQueryTasks((prev) =>
         mergeById(
           pages.flatMap((page) => page?.items ?? []),
-          (prev ?? []).filter((task) => failed.has(task.boardColumnId)),
+          (prev ?? []).filter((task) => unread.has(task.boardColumnId)),
         ),
       );
       setQueryTotals((prev) =>
-        Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? (failed.has(id) ? (prev[id] ?? 0) : 0)])),
+        Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? (unread.has(id) ? (prev[id] ?? 0) : 0)])),
       );
     });
 
@@ -385,7 +389,13 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id) => fetchPage(id, perColumn[id], pageSize).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setExtraTasks(pages.flatMap((page) => page?.items ?? []));
+      const unread = new Set(targets.filter((_, i) => !pages[i] || pages[i].partial));
+      setExtraTasks(
+        mergeById(
+          pages.flatMap((page) => page?.items ?? []),
+          loadedExtras.filter((task) => unread.has(task.boardColumnId)),
+        ),
+      );
     });
 
     return () => {
