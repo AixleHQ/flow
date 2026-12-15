@@ -19,6 +19,12 @@ governance, community health — carry none.
 - **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it. A CLI's own command sent from the chat (`/model`) shows in it, with a link to the terminal where the CLI answers it.
 - **Sessions & Runs**: a session that opens as a chat runs its agent over the CLI's own protocol (ACP, Claude Code's stream-json, Codex's app-server) instead of its terminal screen, for all nine runtimes, so the chat follows the agent as it works and **Stop** works for every runtime. **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, the profile decides. A session keeps how it started, and one on a runner that runs the CLI on its own machine stays in the terminal. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
 
+## [2.1.2] - 2026-12-15
+
+### Fixed
+
+- Runners: in host mode, `gh` in a session with GitHub repositories attached now works with the session's GitHub credential, as in container mode: the session kit puts Aixle's `gh` wrapper first on the agent's PATH, ahead of the machine's own `gh` ([#1150](https://github.com/AixleHQ/flow/pull/1150)).
+
 ## [2.1.1] - 2026-12-15
 
 ### Changed
@@ -2330,7 +2336,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.1...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.2...develop
+[2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1
