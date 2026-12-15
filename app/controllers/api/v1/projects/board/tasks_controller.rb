@@ -10,8 +10,9 @@ module Api
           # This is the board's per-column pagination endpoint: a column asks for
           # `board_column_id` + `limit`/`offset` and reads the column's unpaginated
           # total from the `X-Total-Count` response header, so it can show the real
-          # count while holding only the pages it has scrolled to. `view=card` returns
-          # what a card shows: `description` comes back null.
+          # count while holding only the pages it has scrolled to. `limit` is at most
+          # 100 and is 100 when absent. `view=card` returns what a card shows:
+          # `description` comes back null.
           def index
             scope = filtered_tasks
             response.set_header("X-Total-Count", scope.count.to_s)
@@ -20,9 +21,7 @@ module Api
               .with_card_counts
               .includes(:assignee, :assignee_team, :gates, :task_budgets)
               .then { |s| exact_number_search? ? s.reorder(exact_number_first, :position, :id) : s.in_board_order }
-            tasks = tasks.limit(params[:limit]) if params[:limit].present?
-            tasks = tasks.offset(params[:offset]) if params[:offset].present?
-            tasks = tasks.to_a
+            tasks = tasks.limit(page_limit).offset(page_offset).to_a
             recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
             waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
             run_waits = SessionAdmissionForecast.waits_by_run(current_board.project.company_id, waiting.to_a)
@@ -151,6 +150,19 @@ module Api
           end
 
           private
+
+          # A missing or unreadable `limit` is a full page, a larger one is cut to it: the
+          # response is built in memory, descriptions and recent runs included.
+          def page_limit
+            requested = Integer(params[:limit].to_s, 10, exception: false)
+            return PaginationConcern::MAX_PER_PAGE unless requested&.positive?
+
+            [ requested, PaginationConcern::MAX_PER_PAGE ].min
+          end
+
+          def page_offset
+            [ Integer(params[:offset].to_s, 10, exception: false) || 0, 0 ].max
+          end
 
           # Every board filter, applied server-side. The board used to filter its
           # in-memory task array, which only worked while it held every task; a

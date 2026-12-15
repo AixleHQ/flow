@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- **Tasks**: `GET /api/v1/projects/:id/board/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
+
 ### Fixed
 
 - **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more. Calls to Slack now give up after 5 seconds to connect and 15 seconds to read (2 seconds for opening a **Run workflow** window, which Slack only allows for 3 seconds), and a stalled file download starts over instead of appending to what it had already received. Connecting Slack, replies from agents and run status cards report "Slack could not be reached" instead of failing with a server error, and the status card is retried.

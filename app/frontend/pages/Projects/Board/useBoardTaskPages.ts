@@ -166,6 +166,9 @@ function countByColumn(tasks: PagedTask[]): Record<number, number> {
   return counts;
 }
 
+// The most tasks one request returns (PaginationConcern::MAX_PER_PAGE).
+const MAX_PAGE_SIZE = 100;
+
 export function useBoardTaskPages<T extends PagedTask>({
   projectId,
   enabled,
@@ -190,7 +193,7 @@ export function useBoardTaskPages<T extends PagedTask>({
   const columnsRef = useRef(columns);
   columnsRef.current = columns;
 
-  const fetchPage = useCallback(
+  const fetchChunk = useCallback(
     async (columnId: number, limit: number, offset: number): Promise<ColumnPage<T>> => {
       const params = boardFilterParams(filtersRef.current);
       params.set('board_column_id', String(columnId));
@@ -210,6 +213,24 @@ export function useBoardTaskPages<T extends PagedTask>({
       return { items, total: Number.isFinite(headerTotal) && headerTotal >= 0 ? headerTotal : offset + items.length };
     },
     [projectId],
+  );
+
+  // A refresh asks for as many cards as the column already shows, which can be more than the
+  // server answers in one request, so it is read in chunks.
+  const fetchPage = useCallback(
+    async (columnId: number, limit: number, offset: number): Promise<ColumnPage<T>> => {
+      const items: T[] = [];
+      let total = 0;
+      while (items.length < limit) {
+        const want = Math.min(MAX_PAGE_SIZE, limit - items.length);
+        const chunk = await fetchChunk(columnId, want, offset + items.length);
+        items.push(...chunk.items);
+        total = chunk.total;
+        if (chunk.items.length < want) break;
+      }
+      return { items, total };
+    },
+    [fetchChunk],
   );
 
   // Pages pulled by scrolling, in the unfiltered view. Kept apart from the props page so a cable
