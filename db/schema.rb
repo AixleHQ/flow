@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_052002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -491,6 +491,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
     t.index ["board_id"], name: "index_board_columns_on_board_id"
   end
 
+  create_table "board_fields", force: :cascade do |t|
+    t.bigint "board_id", null: false
+    t.string "key", null: false
+    t.string "label", null: false
+    t.string "field_type", null: false
+    t.jsonb "options", default: [], null: false
+    t.text "description"
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["board_id", "key"], name: "index_board_fields_on_board_id_and_key", unique: true
+    t.index ["board_id"], name: "index_board_fields_on_board_id"
+    t.check_constraint "field_type::text = ANY (ARRAY['text'::character varying, 'number'::character varying, 'date'::character varying, 'enum'::character varying]::text[])", name: "board_fields_field_type"
+    t.check_constraint "jsonb_typeof(options) = 'array'::text", name: "board_fields_options_array"
+    t.check_constraint "key::text ~ '^[a-z][a-z0-9_]{0,39}$'::text", name: "board_fields_key_format"
+  end
+
   create_table "board_tasks", force: :cascade do |t|
     t.datetime "archived_at"
     t.bigint "assignee_id"
@@ -508,6 +525,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
     t.datetime "updated_at", null: false
     t.bigint "assignee_team_id"
     t.bigint "created_by_id"
+    t.jsonb "field_values", default: {}, null: false
     t.index ["assignee_id"], name: "index_board_tasks_on_assignee_id"
     t.index ["assignee_team_id"], name: "index_board_tasks_on_assignee_team_id"
     t.index ["board_column_id"], name: "index_board_tasks_on_board_column_id"
@@ -516,6 +534,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
     t.index ["board_id"], name: "index_board_tasks_on_board_id"
     t.index ["created_by_id"], name: "index_board_tasks_on_created_by_id"
     t.index ["parent_task_id"], name: "index_board_tasks_on_parent_task_id"
+    t.check_constraint "jsonb_typeof(field_values) = 'object'::text", name: "board_tasks_field_values_object"
     t.check_constraint "num_nonnulls(assignee_id, assignee_team_id) <= 1", name: "board_tasks_one_assignee"
     t.check_constraint "number > 0", name: "board_tasks_number_positive"
   end
@@ -2541,6 +2560,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
     t.check_constraint "tokens_budget IS NULL OR tokens_budget > 0", name: "task_budgets_tokens_positive"
   end
 
+  create_table "task_comment_mentions", force: :cascade do |t|
+    t.bigint "task_comment_id", null: false
+    t.bigint "user_id"
+    t.bigint "project_team_id"
+    t.datetime "resolved_at"
+    t.bigint "resolved_by_id"
+    t.string "resolved_by_agent"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_team_id"], name: "index_task_comment_mentions_on_project_team_id"
+    t.index ["resolved_by_id"], name: "index_task_comment_mentions_on_resolved_by_id"
+    t.index ["task_comment_id", "project_team_id"], name: "index_task_comment_mentions_on_comment_and_team", unique: true, where: "(project_team_id IS NOT NULL)"
+    t.index ["task_comment_id", "user_id"], name: "index_task_comment_mentions_on_comment_and_user", unique: true, where: "(user_id IS NOT NULL)"
+    t.index ["task_comment_id"], name: "index_task_comment_mentions_on_task_comment_id"
+    t.index ["user_id"], name: "index_task_comment_mentions_on_user_id"
+    t.check_constraint "num_nonnulls(user_id, project_team_id) = 1", name: "task_comment_mentions_one_target"
+  end
+
   create_table "task_comments", force: :cascade do |t|
     t.bigint "author_id"
     t.string "author_type", default: "human", null: false
@@ -2548,8 +2585,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
     t.text "body", null: false
     t.datetime "created_at", null: false
     t.string "tags", default: [], array: true
+    t.bigint "parent_id"
     t.index ["author_id"], name: "index_task_comments_on_author_id"
     t.index ["board_task_id"], name: "index_task_comments_on_board_task_id"
+    t.index ["parent_id"], name: "index_task_comments_on_parent_id"
   end
 
   create_table "template_installs", force: :cascade do |t|
@@ -3260,6 +3299,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
   add_foreign_key "board_activities", "boards", on_delete: :cascade
   add_foreign_key "board_activities", "users", column: "actor_id", on_delete: :nullify
   add_foreign_key "board_columns", "boards", on_delete: :cascade
+  add_foreign_key "board_fields", "boards", on_delete: :cascade
   add_foreign_key "board_tasks", "board_columns"
   add_foreign_key "board_tasks", "board_tasks", column: "parent_task_id", on_delete: :nullify
   add_foreign_key "board_tasks", "boards", on_delete: :cascade
@@ -3528,7 +3568,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
   add_foreign_key "task_budget_defaults", "workflows", on_delete: :cascade
   add_foreign_key "task_budgets", "board_tasks", on_delete: :cascade
   add_foreign_key "task_budgets", "workflows", on_delete: :cascade
+  add_foreign_key "task_comment_mentions", "project_teams", on_delete: :cascade
+  add_foreign_key "task_comment_mentions", "task_comments", on_delete: :cascade
+  add_foreign_key "task_comment_mentions", "users", column: "resolved_by_id", on_delete: :nullify
+  add_foreign_key "task_comment_mentions", "users", on_delete: :cascade
   add_foreign_key "task_comments", "board_tasks", on_delete: :cascade
+  add_foreign_key "task_comments", "task_comments", column: "parent_id", on_delete: :cascade
   add_foreign_key "task_comments", "users", column: "author_id", on_delete: :nullify
   add_foreign_key "template_installs", "projects", on_delete: :cascade
   add_foreign_key "template_installs", "users", column: "installed_by_id", on_delete: :nullify

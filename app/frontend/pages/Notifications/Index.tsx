@@ -17,6 +17,7 @@ import { notifications as toasts } from '@mantine/notifications';
 import {
   IconArchive,
   IconArrowsExchange,
+  IconAt,
   IconBan,
   IconBell,
   IconBellOff,
@@ -101,6 +102,7 @@ const ICONS: Record<string, ReactNode> = {
   clipboard_check: <IconClipboardCheck size={16} />,
   building: <IconBuilding size={16} />,
   sparkles: <IconSparkles size={16} />,
+  at: <IconAt size={16} />,
 };
 
 const HIGHLIGHTS_SHOWN = 5;

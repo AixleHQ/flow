@@ -3,6 +3,8 @@ import type { ComboboxData } from '@mantine/core';
 export interface BoardTeam {
   id: number;
   name: string;
+  /** Who is on the team: they may mark a question to it answered. */
+  memberIds?: number[];
 }
 
 /** A task is assigned to one person or one team, never both. */

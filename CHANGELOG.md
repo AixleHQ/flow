@@ -15,6 +15,23 @@ governance, community health — carry none.
 
 ### Added
 
+- **Sessions & Runs**: a session opens as a chat — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan) — for every runtime, in sessions started by hand and in workflow runs alike. **Terminal** switches to the console.
+- **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it.
+
+### Fixed
+
+- **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
+- **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
+
+## [2.1.0] - 2026-12-15
+
+### Added
+
+- **Tasks**: a board can define its own task fields (text, number, date or a choice from a list)
+  under **Task fields** in the board header, and every task of the board shows and edits them.
+  Workflow steps and the Flow MCP read them, set them by key and find tasks by them
+  (`board_list_tasks` / `list_board_tasks` with `fields`), so a start date or a stage no longer
+  has to live in tags or the description.
 - **Workflows**: **Suggest models** in the workflow builder suggests, for each step and each runtime
   you have connected, the cheapest model that is enough for it, with why, and sets it on the step in
   the editor. Operators turn it on with `JEV_API_KEY`; step text is then sent to TypeSafe.
@@ -25,19 +42,34 @@ governance, community health — carry none.
   chip beside its **Completed** status in the list, naming the skipped steps on hover.
 - **Profile**: Aixle's own apps, starting with Aixle Work, can sign in with your Aixle account and show your companies, projects and Inbox, updated live. They are listed under **Profile → Security → Signed-in apps**, where you sign each one out; the consent screen asks to **Sign in to Aixle Work** and lists the companies the app will reach.
 - **Inbox**: each time one of Aixle's own apps, such as Aixle Work, signs in to your account, your Inbox says which app and from which browser and address, with a link to sign it out.
-- **Sessions & Runs**: a session opens as a chat — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan) — for every runtime, in sessions started by hand and in workflow runs alike. **Terminal** switches to the console.
-- **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it.
+- **Tasks**: a link to a comment opens the task on the **Comments** tab, scrolled to that comment
+  and highlighted, and a new-comment notice in the Inbox opens on its comment. Agents get the
+  comment's link as `url` from `board_add_comment` and `board_get_comments`, to post it to Slack.
+- **Tasks**: type `@` in a task comment to ask a project member or team; they get the question in
+  their Inbox under **Needs your action** until they reply to the comment or someone marks it answered.
+  Agents can ask too, and `board_list_mentions` (workflows) and `list_mentions` (MCP) list the open
+  questions waiting on each person, with links, for a status report; `board_answer_mention` and
+  `answer_mention` mark one answered when the answer came from elsewhere.
+- **Tasks**: **Reply** under a task comment answers in its thread, shown under the comment. A reply
+  from the person asked closes only the questions of that thread. Agents reply with `reply_to` on
+  `board_add_comment` and `add_board_comment`; a comment that has replies can no longer be deleted.
 
 ### Changed
+
 - **Profile**: **Disable all MCP access** no longer signs Aixle's own apps out. It takes the MCP server away from them, and they stay signed in for your companies, projects and Inbox.
 - **Profile**: when you connect an app, a company that needs another sign-in method, such as its SSO, has a link on the consent screen that signs you in with that method and brings you back, so the app reaches that company too.
 - **Profile**: an app connecting to Aixle may no longer call itself by a name starting with "Aixle", so a consent screen that names Aixle, in bold, is always one of Aixle's own apps.
 
 ### Fixed
 
+- **Tasks**: **Copy link** under a comment copies the task page's address for that comment; it
+  added a second `#comment-…` when the page was already open on a comment.
+- **Inbox**: a task comment quoted in the Inbox reads as plain text, without markdown marks such as
+  `**` or `[link](…)`.
 - **Sessions & Runs**: usage of an OpenCode session started on a model picked in Flow is recorded
   under that model, not as `unknown`.
-- **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
+- **Sessions & Runs**: a run's line under its name (id, session count, task) no longer runs over
+  the Agent column on a narrow window; it ends in "…" instead, and the Name column is wider.
 
 ## [2.0.1] - 2026-12-14
 
@@ -78,8 +110,6 @@ governance, community health — carry none.
 - Runners: the platform now recommends `aixle-runner` 0.7.1 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.1](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.1) by their SHA-256. In host mode, the directories the runner creates under an agent's home belong to the file's owner, not root, so Cursor no longer fails with `EACCES` on `~/.cursor` and claude_code can write its transcript ([#1094](https://github.com/AixleHQ/flow/pull/1094)). It also updates Go dependencies ([#1108](https://github.com/AixleHQ/flow/pull/1108)).
 
 ### Fixed
-- **Sessions & Runs**: a session no longer fails with `Phase start_container failed: Kubeclient::HttpError: Timed out connecting to server` (Sentry `PALAD-AI-TEMPORAL-2J`) when one connection to the Kubernetes API is lost while it starts. A read of the API on the way to a running session (the namespace's objects, the pod, its service and routes) is tried up to three times when the API cannot be reached or answers 429 or a 5xx, and every call gives up on a connection after 5 seconds instead of 60.
-- Runners: a host-mode session always finds `/workspace/repo` and `/workspace/outputs`, owned by the agent user, also on a new workspace and after a reset. The session's results written to `/workspace/outputs` are collected as outputs, as in container mode.
 - **Pages**: a hundred wrong passwords no longer close a page to everyone for 15 minutes. Past that count the page refuses the addresses that got the password wrong, and a visitor who has not can still unlock it; past 500 it refuses every address, so guessing from many addresses stays bounded.
 - **Reviews**: visitors with a page's password can leave 100 pieces of feedback on one review, down from 500. Members' feedback is not counted.
 - **Pages**: a small archive that unpacks past the 20 MiB limit of a page version is refused before it is read. Publishing one could exhaust the memory of the process that took it.
@@ -2294,7 +2324,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.0.1...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.0...develop
+[2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/AixleHQ/flow/compare/v1.30.0...v2.0.0
 [1.30.0]: https://github.com/AixleHQ/flow/compare/v1.29.0...v1.30.0

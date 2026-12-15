@@ -34,6 +34,27 @@ class Web::Company::Projects::TasksRenderTest < ActionDispatch::IntegrationTest
     assert_equal @user.id, props[:currentUserId]
   end
 
+  # The tests above assert what the page shows; this one its queries, so Bullet is on.
+  test "the task page, and a partial reload of its comments, load nothing they do not read" do
+    Bullet.enable = true
+    task = create(:board_task, board: @board, board_column: @column, assignee: @user, task_type: "epic")
+    create(:board_task, board: @board, board_column: @column, parent_task: task)
+    start = create(:task_comment, board_task: task, author: @user)
+    create(:task_comment, board_task: task, author: @user, parent: start)
+    create_list(:task_asset, 2, board_task: task)
+
+    get company_project_task_path(@project, task.number)
+
+    assert_response :success
+    assert_equal [ 2, 2, 1 ], inertia.props[:selectedTask].values_at(:commentsCount, :assetsCount, :childrenCount)
+
+    get company_project_task_path(@project, task.number),
+        headers: { "X-Inertia" => "true", "X-Inertia-Partial-Component" => "Projects/Board/TaskPage",
+                   "X-Inertia-Partial-Data" => "task_comments,task_activities" }
+
+    assert_response :success
+  end
+
   test "show opens an archived task" do
     task = create(:board_task, board: @board, board_column: @column, archived_at: Time.current)
 

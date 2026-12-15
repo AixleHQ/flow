@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoard } from 'test/factories/board';
 import { buildBoardColumn } from 'test/factories/boardColumn';
+import { buildBoardField } from 'test/factories/boardField';
 import { buildBoardPreset } from 'test/factories/boardPreset';
 import { buildBoardTask } from 'test/factories/boardTask';
 import { buildTaskAsset } from 'test/factories/taskAsset';
@@ -444,6 +445,32 @@ describe('Projects/Board/BoardPage', () => {
     expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument();
   });
 
+  it("sends the board's own fields a new task was given, and leaves the empty ones out", async () => {
+    const fetchSpy = answerFetch({
+      'POST /api/v1/projects/7/tasks': makeTask({ id: 9, title: 'Pilot', boardColumnId: 100 }),
+    });
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        boardFields: [
+          buildBoardField({ id: 1, key: 'hours', label: 'Hours', fieldType: 'number' }),
+          buildBoardField({ id: 2, key: 'notes', label: 'Owner notes', fieldType: 'text' }),
+        ],
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Backlog' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Create task' });
+    await userEvent.type(within(drawer).getByPlaceholderText('Task title'), 'Pilot');
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Hours' }), '12');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Create task' }));
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
+      expect(JSON.parse((call![1] as RequestInit).body as string).boardTask.fields).toEqual({ hours: 12 });
+    });
+  });
+
   it('asks before discarding a task typed into the create drawer, and starts blank after Discard', async () => {
     renderAuthedPage(<BoardPage />, { props: populatedProps });
 
@@ -727,6 +754,79 @@ describe('Projects/Board/BoardPage', () => {
       );
     });
     fetchSpy.mockRestore();
+  });
+
+  describe('links to a comment', () => {
+    const boardUrl = window.location.href;
+    const renderWithComments = () =>
+      renderAuthedPage(<BoardPage />, {
+        props: {
+          ...populatedProps,
+          selectedTask: makeTask({ id: 1, number: 11, title: 'Wire up authentication', boardColumnId: 100 }),
+          taskComments: [
+            buildTaskComment({ id: 41, body: 'Which provider do we use?' }),
+            buildTaskComment({ id: 42, authorName: 'Sam Lee', body: 'Decision: Google only for now' }),
+          ],
+          taskAssets: [],
+          taskActivities: [],
+          taskWorkflowRuns: [],
+        },
+      });
+
+    const scroll = vi.spyOn(window.HTMLElement.prototype, 'scrollIntoView');
+
+    afterEach(() => window.history.replaceState(null, '', boardUrl));
+
+    it('opens the drawer on the Comments tab, scrolled to the linked comment and highlighted', () => {
+      window.history.replaceState(null, '', '#comment-42');
+
+      renderWithComments();
+
+      const drawer = within(screen.getByRole('dialog'));
+      expect(drawer.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true');
+      const linked = drawer.getByRole('article', { current: 'location' });
+      expect(linked).toHaveTextContent('Decision: Google only for now');
+      expect(drawer.getAllByRole('article', { current: false })).toHaveLength(1);
+      expect(scroll.mock.contexts).toEqual([linked]);
+    });
+
+    it('says so when the linked comment is gone', () => {
+      window.history.replaceState(null, '', '#comment-99');
+
+      renderWithComments();
+
+      const drawer = within(screen.getByRole('dialog'));
+      expect(drawer.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true');
+      expect(drawer.getByRole('status')).toHaveTextContent('The linked comment is no longer on this task.');
+      expect(drawer.queryByRole('article', { current: 'location' })).not.toBeInTheDocument();
+    });
+
+    it('follows a comment link opened while the task is already showing', async () => {
+      renderWithComments();
+      const drawer = within(screen.getByRole('dialog'));
+      expect(drawer.getByRole('tab', { name: /Details/ })).toHaveAttribute('aria-selected', 'true');
+
+      window.location.hash = '#comment-41';
+
+      expect(await drawer.findByRole('article', { current: 'location' })).toHaveTextContent(
+        'Which provider do we use?',
+      );
+      expect(drawer.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('copies a link that opens the task page on the comment', async () => {
+      const user = userEvent.setup();
+      window.history.replaceState(null, '', '#comment-41');
+      renderWithComments();
+
+      const linked = within(within(screen.getByRole('dialog')).getByRole('article', { current: 'location' }));
+      await user.click(linked.getByRole('button', { name: 'Copy link' }));
+
+      expect(await navigator.clipboard.readText()).toBe(
+        `${window.location.origin}/company/projects/7/tasks/11#comment-41`,
+      );
+      expect(linked.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+    });
   });
 
   it('says which tracker issue a copied file came from', async () => {
@@ -1694,7 +1794,7 @@ describe('Projects/Board/BoardPage', () => {
     renderAuthedPage(<BoardPage />, { props: openTaskProps });
 
     await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
-    await userEvent.type(screen.getByPlaceholderText(/Write a comment/), 'Half a thought');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Comment' }), 'Half a thought');
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     const discard = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
@@ -1709,7 +1809,7 @@ describe('Projects/Board/BoardPage', () => {
 
     const commentsTab = screen.getByRole('tab', { name: /Comments/ });
     await userEvent.click(commentsTab);
-    await userEvent.type(screen.getByPlaceholderText(/Write a comment/), 'Half a thought');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Comment' }), 'Half a thought');
     await userEvent.click(commentsTab);
     await userEvent.keyboard('{Escape}');
 
@@ -1720,7 +1820,7 @@ describe('Projects/Board/BoardPage', () => {
       expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument(),
     );
     expect(router.get).not.toHaveBeenCalled();
-    expect(screen.getByPlaceholderText(/Write a comment/)).toHaveValue('Half a thought');
+    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveTextContent('Half a thought');
   });
 
   it('closes the task drawer straight away when no comment is being written', async () => {
@@ -3324,7 +3424,7 @@ describe('Projects/Board/BoardPage', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
 
     const panel = screen.getByRole('tabpanel');
-    await userEvent.type(within(panel).getByPlaceholderText(/Write a comment/), 'Ship it');
+    await userEvent.type(within(panel).getByRole('textbox', { name: 'Comment' }), 'Ship it');
     // Toggle a quick-tag suggestion so the comment carries a tag.
     await userEvent.click(within(panel).getByText('Feedback'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Send' }));

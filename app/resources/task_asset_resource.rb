@@ -7,10 +7,12 @@ class TaskAssetResource < ApplicationResource
     asset.source.to_s
   end
 
-  # The tracker issue a copied file came from (docs/design/tracker-attachments.md §5).
+  # The tracker issue a copied file came from (docs/design/tracker-attachments.md §5). Read for
+  # every asset: the lists preload it, and Bullet reports a preload left unread as wasted.
   typelize "string | null"
   attribute :tracker_issue_key do |asset|
-    asset.tracker_attachment&.issue_key if asset.source.tracker?
+    attachment = asset.tracker_attachment
+    attachment&.issue_key if asset.source.tracker?
   end
 
   typelize "string | null"

@@ -4,7 +4,8 @@ module InternalTools
   class BoardUpdateTask < Base
     tool do
       display_name "Board Update Task"
-      description "Update mutable task fields such as title, description, priority, tags, task type, or assignee."
+      description "Update a task's title, description, priority, tags, task type, assignee, or the values of the " \
+                  "board's own fields (see board_get_board_info)."
       tags :board
       input_schema({
         type: "object",
@@ -53,6 +54,10 @@ module InternalTools
           description: {
             type: "string",
             description: "Updated task description"
+          },
+          fields: {
+            type: "object",
+            description: BoardFields::Docs::WRITE_PARAM
           }
         }
       })
@@ -78,10 +83,15 @@ module InternalTools
       elsif assign_team?
         updates["assignee_team_id"] = params[:assignee_team_id]
       end
-      return error("No valid fields to update") if updates.empty?
+      fields = params[:fields]
+      return error("No valid fields to update") if updates.empty? && fields.nil?
 
       before = [ task.assignee_id, task.assignee_team_id ]
-      task.update!(updates)
+      task.with_lock do
+        task.assign_attributes(updates)
+        task.assign_fields(fields) unless fields.nil?
+        task.save!
+      end
       TaskService.announce_assignment(task, before: before, actor: nil, agent_name: agent_label)
 
       success({
@@ -90,7 +100,8 @@ module InternalTools
         title: task.title,
         assignee_id: task.assignee_id,
         assignee_team_id: task.assignee_team_id,
-        updated_fields: updates.keys
+        fields: task.field_values,
+        updated_fields: updates.keys + (fields.nil? ? [] : [ "fields" ])
       }.to_json)
     rescue ActiveRecord::RecordInvalid => e
       # An assignee who can't reach the project is the realistic case here, and

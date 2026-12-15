@@ -4,7 +4,8 @@ module PersonalTools
   class UpdateBoardTask < Base
     tool do
       display_name "Update Board Task"
-      description "Update mutable fields of a board task (title, description, priority, task type, tags, assignee)."
+      description "Update a board task: title, description, priority, task type, tags, assignee, or the values " \
+                  "of the board's own fields (list_board_fields)."
       audience :user
       tags :board
       param :project_id, type: :integer, description: "Project id.", required: true
@@ -20,6 +21,7 @@ module PersonalTools
       param :assignee_team_id, type: :integer,
             description: "Team id to assign the task to (see list_project_teams): each run of the task goes to the " \
                          "member the team's strategy picks. Replaces a person assignee."
+      param :fields, type: :object, description: BoardFields::Docs::WRITE_PARAM
       param :unassign, type: :boolean,
             description: "Clear the current assignee, person or team. Cannot be combined with assignee_id or assignee_team_id."
     end
@@ -33,6 +35,7 @@ module PersonalTools
       return error(task_not_found) unless task
 
       updates = params.slice(*UPDATABLE).reject { |_, v| v.nil? }
+      updates["fields"] = params[:fields] unless params[:fields].nil?
       return error("Pass one of assignee_id, assignee_team_id or unassign") if [ assign?, assign_team?, unassign? ].count(true) > 1
 
       if unassign?
@@ -50,7 +53,7 @@ module PersonalTools
       return error("Update failed: #{task.errors.full_messages.to_sentence}") if task.errors.any?
 
       success(id: task.id, number: task.number, title: task.title, assignee_id: task.assignee_id,
-              assignee_team_id: task.assignee_team_id, updated_fields: updates.keys)
+              assignee_team_id: task.assignee_team_id, fields: task.field_values, updated_fields: updates.keys)
     end
 
     private

@@ -4,6 +4,7 @@ import { IconArrowLeft } from '@tabler/icons-react';
 import { useCallback, useMemo } from 'react';
 
 import type BoardActivity from 'types/generated/BoardActivity';
+import type BoardField from 'types/generated/BoardField';
 import type BoardMember from 'types/generated/BoardMember';
 import type Project from 'types/generated/Project';
 import type TaskAsset from 'types/generated/TaskAsset';
@@ -29,6 +30,7 @@ interface Props {
   project: Project;
   selectedTask: TaskDetail;
   columns: Column[];
+  boardFields?: BoardField[];
   boardTags?: string[];
   epics?: Array<{ id: number; number: number; title: string }>;
   members: BoardMember[];
@@ -46,12 +48,14 @@ interface Props {
 const NO_TASKS: Task[] = [];
 const NO_EPICS: Array<{ id: number; number: number; title: string }> = [];
 const NO_TEAMS: BoardTeam[] = [];
+const NO_FIELDS: BoardField[] = [];
 
 const TaskPage = () => {
   const {
     project,
     selectedTask,
     columns,
+    boardFields = NO_FIELDS,
     boardTags,
     epics,
     members,
@@ -119,6 +123,7 @@ const TaskPage = () => {
         stats={taskStatistics ?? null}
         canExecute={canExecute}
         currentUserId={currentUserId ?? 0}
+        boardFields={boardFields}
       />
     </>
   );

@@ -248,6 +248,14 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal "workflow", result.package.kind
   end
 
+  test "a board with task fields exports without them and says so" do
+    @source.board.board_fields.create!(label: "Start date", field_type: "date")
+
+    result = export
+
+    assert_match(/task fields are not exported/, result.notes.join)
+  end
+
   test "a tracker trigger exports for any tracker of the installing project" do
     integration = create(:integration, :azure_devops, :active, company: @company, project: @source)
     tracker = create(:project_tracker, integration: integration)

@@ -177,7 +177,15 @@ there.
 
 `update_board_comment` edits a comment on the same terms as the board: only
 your own, and only within 3 hours of posting it. A comment an agent wrote in a
-session stays as it is.
+session stays as it is. `add_board_comment`, `list_board_comments` and
+`update_board_comment` return each comment's `url`, the link that opens the task
+on that comment. A comment asks someone with an [@mention](board.md#asking-someone-in-a-comment),
+`@[Ana Ruiz](user:12)` or `@[Design](team:3)`, and `list_mentions` lists the
+questions still waiting on each person, for a status report. `add_board_comment`
+with `reply_to` (a comment's id) replies in that comment's thread, and a reply
+from the person asked answers what the thread asked them. `answer_mention`
+marks one answered, as the **Mark answered** button does: for the person asked,
+their team or whoever asked.
 
 Files go onto a task without passing through the agent's context:
 `create_task_asset_upload` returns an upload URL valid for an hour, the
@@ -221,6 +229,13 @@ ANSI sequences, as a `download_url` valid for 15 minutes (fetch it with
 `curl -sS -o session.log '<url>'`), with its size and line count. A session that
 is still running has no stored log yet and is refused: `get_session_log` reads
 its live tail, up to 2000 lines.
+
+A board's own task fields are covered too: `list_board_fields`,
+`create_board_field`, `update_board_field` and `delete_board_field` define them,
+`get_board_task` and `list_board_tasks` return each task's `fields`, and
+`create_board_task` and `update_board_task` set them (`null` clears one).
+`list_board_tasks` also filters by them: `{"start_date": {"lte": "2026-12-31"}}`.
+The value rules and operators are under [Board](board.md#task-fields).
 
 Teams are covered too: `list_project_teams`, `create_project_team`,
 `update_project_team` and `delete_project_team` manage a project's teams;

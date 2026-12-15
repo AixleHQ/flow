@@ -391,6 +391,11 @@ module Tools
             with tasks cannot be deleted.
           - `create_board_task` puts work on it; `move_board_task` between
             columns is what a column trigger reacts to.
+          - Data a step reads or writes per card (a date, a number, a stage)
+            goes in a task field, not in tags or the description:
+            `create_board_field` defines it once per board, `create_board_task`
+            and `update_board_task` set it under `fields` by its key, and
+            `list_board_tasks` filters by it.
           - Files on a card: `create_task_asset_upload` returns an upload URL,
             the caller PUTs the bytes to it (`curl -T`), and
             `attach_task_asset` with the upload_id attaches them. Short text

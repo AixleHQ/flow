@@ -5,7 +5,7 @@ module InternalTools
     tool do
       display_name "Board List Tasks"
       description "List tasks on the current board one page at a time, with optional filters for " \
-                  "search text, parent epic, column, tag, task type, or assignee. Each row carries the task's " \
+                  "search text, parent epic, column, tag, task type, assignee or field values. Each row carries the task's " \
                   "`number`, the #N people see on the board. Rows carry no description — read a task's " \
                   "description with board_get_task. Archived tasks are left out, as on the board, " \
                   "unless include_archived is true."
@@ -42,6 +42,10 @@ module InternalTools
             type: "boolean",
             description: "Also list archived tasks (default false). Each row's `archived` tells them apart"
           },
+          fields: {
+            type: "object",
+            description: BoardFields::Docs::FILTER_PARAM
+          },
           limit: {
             type: "integer",
             description: "Tasks per page (default 25, max 100)"
@@ -75,6 +79,7 @@ module InternalTools
       return error("No board available in current context") unless board
 
       scope = filtered(board.board_tasks)
+      scope = BoardFields::Filter.apply(scope, board: board, conditions: params[:fields])
       total = scope.count
       limit = requested_limit
       offset = requested_offset
@@ -85,6 +90,8 @@ module InternalTools
 
       success({ tasks: rows, total: total, limit: limit, offset: offset,
                 has_more: offset + rows.size < total }.to_json)
+    rescue BoardFields::Filter::Invalid => e
+      error(e.message)
     end
 
     private

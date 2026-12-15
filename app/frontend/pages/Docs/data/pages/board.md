@@ -8,7 +8,7 @@ where every card represents a unit of work — and where automation lives.
 | Concept             | What it is                                                       |
 | ------------------- | ---------------------------------------------------------------- |
 | **Column**          | A named, ordered stage (e.g. *In Progress*, *Code Review*).       |
-| **Task**            | A card with title, description (markdown), type, priority, tags. |
+| **Task**            | A card with title, description (markdown), type, priority, tags, and the board's own fields. |
 | **Subtask**         | One level of nesting (epic → story).                              |
 | **Comment**         | Threaded discussion; agents can tag comments (`code_review`, `qa_report`). |
 | **Asset**           | File attached to a task; the agent fetches it with `board_get_task_assets` (not mounted in the container). |
@@ -68,7 +68,7 @@ a project created there has no board until it runs.
 
 When a board-triggered workflow run starts, the agent receives:
 
-- Task title, number, internal id, column, priority, tags and assignee.
+- Task title, number, internal id, column, priority, tags, the board's own fields and assignee.
 - For a subtask, its parent epic's number, title and internal id.
 - The complete description when it is at most 1,500 characters; otherwise a
   pointer to read it with `board_get_task`, without a truncated copy.
@@ -91,6 +91,61 @@ This is the **BoardContext** builder — one of the layers in the agent
 context stack. See [How context is built](/docs/agents#how-context-is-built)
 for the full stack.
 
+## Task fields
+
+A board can define fields of its own, which every task of the board can then
+hold a value for, besides the built-in ones: a start date, an hours estimate,
+the stage a piece of work is in. Open them with **Task fields** (the form icon
+next to Board settings).
+
+| Type     | Holds                                     | Example        |
+| -------- | ----------------------------------------- | -------------- |
+| `text`   | Text, up to 2,000 characters              | `Ana (Finance)` |
+| `number` | A number, whole or with up to 6 decimals  | `12`, `4.5`    |
+| `date`   | A date, written `YYYY-MM-DD`              | `2026-12-31`   |
+| `enum`   | One of the choices the field lists        | `pilot`        |
+
+Each field has a label people see and a **key** agents and tools name it by
+(`start_date`). The key is made from the label when the field is added and
+never changes afterwards, so a step's instructions that name it keep working
+when the label is renamed. A board holds up to 50 fields.
+
+The values show under the task's properties, in the drawer and on the task's
+page, and the Create task drawer asks for them. A text or number is saved when
+you leave its input; a date or a choice when you pick it. A change to a value is
+in the task's activity, under the field's label, when it is made on the board.
+
+- A value that does not fit its field (a date that is not a date, a choice the
+  field does not list) is refused with the reason, and nothing of that save is
+  kept.
+- A field's type changes only while no task holds a value for it.
+- Removing a field, or a choice of an enum, clears it from every task that held
+  it.
+- A template exported from the project leaves the fields out, and its notes say
+  so: add them on the board the template is installed on.
+
+**Agents.** A step's context lists the task's values by label and key, and names
+the fields it has no value for. `board_get_board_info` returns the fields with
+their types and choices, `board_get_task` and `board_list_tasks` return each
+task's `fields`, and `board_create_task` and `board_update_task` take `fields`
+to set them: keys left out keep their value, `null` or `""` clears one.
+`board_list_tasks` also finds tasks by them:
+
+```json
+{ "fields": { "start_date": { "lte": "2026-12-31" }, "stage": ["pilot", "live"], "hours": { "gt": 4 } } }
+```
+
+A bare value matches exactly and a list matches any of its values. An object
+combines operators, all of which must hold: `eq`; `gt`, `gte`, `lt`, `lte` on
+numbers and dates; `in`; `contains` on text; `empty` (`true` or `false`). A key
+the board does not define, an operator not in this list, or a value its field
+could not hold is refused with the reason.
+
+Over the personal MCP server the same reads and writes are on
+`get_board_task`, `list_board_tasks`, `create_board_task` and
+`update_board_task`, and `list_board_fields`, `create_board_field`,
+`update_board_field` and `delete_board_field` define the fields themselves.
+
 ## Task IDs
 
 Every task has a numeric id that is stable for its lifetime. It appears next to
@@ -102,6 +157,65 @@ Every task also has a page of its own at `/company/<company>/projects/<project>/
 that address — the one to share or to keep in release notes. The page has the
 drawer's tabs, with the properties beside the description, and still opens once
 the task is archived.
+
+A comment has a link of its own: **Copy link** under the comment copies the task
+page's address with `#comment-<id>` on the end. The link opens the task on the
+**Comments** tab, scrolled to that comment and highlighted; if the comment has
+since been deleted, the tab says so. Agents get the same link as `url` from
+`board_add_comment` and `board_get_comments`, so a step can post it to Slack, and
+a new-comment notice in the Inbox opens on its comment.
+
+**Reply** under a comment opens a box under it, and the reply goes into that
+comment's thread. Threads are one level deep: a reply to a reply joins the same
+thread. Threads are listed newest first, and the replies in each oldest first,
+as a conversation reads. A comment that has replies can be edited but not
+deleted. Agents reply with `reply_to` on `board_add_comment` (`add_board_comment`
+over MCP), and `board_get_comments` and `list_board_comments` give each reply's
+`parent_id`, the comment that starts its thread.
+
+### Asking someone in a comment
+
+Type `@` in a comment to ask a project member or a project team. The list
+offers the project's people and teams whose names start with what you type,
+the matching letters marked; pick one with the arrow keys and Enter, or with
+the mouse. The field shows the pick as a name; Backspace removes it whole. The
+comment shows the name, and under it **Waiting on** and the name.
+
+- The person, or each member of the team, gets **A comment asks you or your
+  team** in their [Inbox](/docs/notifications), under **Needs your action**. It opens
+  the task on the comment, reaches them from a muted project too, and replaces
+  the new-comment notice for them.
+- The question stays open until the person, or anyone on the team, replies in
+  the comment's thread after it: **Reply** under the comment, or under any reply
+  in its thread. It then reads **answered** and leaves their **Needs your
+  action** tab. A new comment of theirs, or a reply in another thread, leaves it
+  open, so an answer closes only the questions it answers.
+- Answered somewhere else, on a call or in Slack? The person asked, a member of
+  the team asked, or the comment's author can click **Mark answered**. A viewer
+  changes nothing, this included.
+- Only people who can open the project and the project's own teams can be
+  mentioned, and not yourself. Editing a comment tells anyone newly mentioned
+  and withdraws the question from anyone taken out; deleting it withdraws them
+  all.
+- An agent can ask someone too. An agent's comment answers nothing, even one
+  written in your run; an agent that learns the answer elsewhere marks it
+  answered with `board_answer_mention`, and is named as the one who answered.
+
+The comment's text holds a mention as `@[Ana Ruiz](user:12)` or
+`@[Design](team:3)`; that is how an agent writes one, with ids from
+`board_list_members` (or `list_project_members` and `list_project_teams`
+over [MCP](/docs/mcp)).
+
+**Open questions for a report.** `board_list_mentions` in a workflow step, and
+`list_mentions` over MCP, list a board's questions, oldest first: who each one
+waits on (`waiting_on`), the task, who asked and when, the text and the
+comment's link. They list the open ones unless `state` is `answered` or `all`,
+and filter by `user_id` (with the teams that person is on), `team_id` or
+`task_number`; archived tasks are left out. A status-report step can group them
+by `waiting_on`. `board_get_comments` and `list_board_comments` give each
+comment's `mentions`, each with whether it is answered. Each question's `id`
+is what `board_answer_mention` (workflow step) and `answer_mention` (MCP, on the
+**Mark answered** button's terms) take to mark it answered.
 
 ### Finding a card by id
 
