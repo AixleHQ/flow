@@ -11,10 +11,11 @@ module Sessions
     class BlockingPrompt < Base
       def self.applies_to?(session) = settled_step?(session) && session.mode == "non_interactive"
 
-      def self.parts = %i[scrollback].freeze
+      def self.parts = %i[scrollback log_tail].freeze
 
       def call(snapshot)
-        prompt = InteractivePromptDetector.detect(snapshot.scrollback, agent_type: session.screen_kind)
+        prompt = InteractivePromptDetector.detect(snapshot.scrollback, agent_type: session.screen_kind,
+                                                 log: snapshot.log_tail)
         return continue unless prompt.blocked?
 
         fail_session(prompt.message)

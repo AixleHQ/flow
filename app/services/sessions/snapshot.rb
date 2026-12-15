@@ -45,6 +45,9 @@ module Sessions
 
     def screen_digest = ScreenDigest.of(scrollback)
 
+    # The end of the raw terminal log, ANSI stripped, or nil when it could not be read.
+    def log_tail = @parts[:log_tail]
+
     # The visible screen with its SGR escapes, or nil when it could not be read.
     def styled_screen = @parts[:styled_screen]
 
