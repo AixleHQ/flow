@@ -28,14 +28,17 @@ module Slack
       ids = []
       undelivered = 0
       Array(files).first(MAX_FILES).each do |file|
-        ids << ingest_one(file, token)
+        id = ingest_one(file, token)
+        next if id.nil?
+
+        ids << id
         undelivered = 0
       rescue Slack::Client::Unreachable => e
         Rails.logger.warn("[Slack::FileIngestor] failed for file #{file['id']}: #{e.message}")
         undelivered += 1
         break if undelivered == MAX_UNDELIVERED_IN_A_ROW
       end
-      ids.compact
+      ids
     end
 
     private

@@ -47,6 +47,8 @@ class InternalTools::ChatSlackChannelsTest < ActiveSupport::TestCase
 
     unconfirmed = "Slack did not answer, so the request may or may not have gone through. Check before trying again."
     assert_equal [ unconfirmed, unconfirmed ], [ post_message(session)[:stderr], edit[:stderr] ]
+    with_file = post_message(session, files: [ { filename: "report.csv", content: "a,b" } ])
+    assert_equal "#{unconfirmed} The files were not sent.", with_file[:stderr]
     assert_equal "Slack did not answer. Try again.", read[:stderr]
   end
 

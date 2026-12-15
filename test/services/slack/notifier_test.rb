@@ -136,7 +136,7 @@ module Slack
                files: [ { filename: "a.csv", content: "1" } ] }
 
       assert_nil Slack::Notifier.post(**send)
-      assert_raises(Slack::Client::Unreachable) { Slack::Notifier.post(**send, raise_unsent: true) }
+      assert_raises(Slack::Notifier::FilesNotSent) { Slack::Notifier.post(**send, raise_unsent: true) }
 
       assert_empty fake_slack.uploaded_files
     end

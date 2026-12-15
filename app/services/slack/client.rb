@@ -22,7 +22,7 @@ module Slack
     # Slack never answered: the connection failed or timed out. The call may or may
     # not have reached Slack, so a caller that retries a send can post twice.
     class Unreachable < Error
-      def initialize(message = "slack_unreachable")
+      def initialize(message = "Slack could not be reached")
         super
       end
     end
@@ -33,8 +33,9 @@ module Slack
     # arriving is not cut off.
     OPEN_TIMEOUT = 5
     READ_TIMEOUT = 15
-    # views.open must beat Slack's three-second trigger_id, so waiting longer cannot help.
-    VIEW_TIMEOUT = 2
+    # Slack gives an interaction three seconds, for our answer and for its trigger_id alike.
+    # The open timeout counts twice, for TCP and for TLS.
+    INTERACTION_TIMEOUTS = { open_timeout: 0.6, timeout: 1.5 }.freeze
 
     class << self
       # Exchange an OAuth authorization code for a per-workspace bot token.
@@ -64,18 +65,19 @@ module Slack
       # shortcut or slash command and is valid for three seconds, once.
       def open_view(token:, trigger_id:, view:)
         post_json("views.open", token: token, payload: { trigger_id: trigger_id, view: view },
-                                open_timeout: VIEW_TIMEOUT, timeout: VIEW_TIMEOUT)
+                                **INTERACTION_TIMEOUTS)
       end
 
       # Post a message as the bot. `blocks` (Block Kit) and `thread_ts` (reply in
       # a thread) are optional; `reply_broadcast` additionally surfaces a threaded
       # reply in the channel. Requires the chat:write scope. Returns the posted
       # message's coordinates — `ts` is what chat.update/chat.delete address later.
-      def post_message(token:, channel:, text:, thread_ts: nil, blocks: nil, reply_broadcast: nil)
+      # `in_interaction` is for a post made before answering Slack's own request.
+      def post_message(token:, channel:, text:, thread_ts: nil, blocks: nil, reply_broadcast: nil, in_interaction: false)
         post_json("chat.postMessage", token: token, payload: {
           channel: channel, text: text, thread_ts: thread_ts, blocks: blocks,
           reply_broadcast: reply_broadcast
-        }.compact)
+        }.compact, **(in_interaction ? INTERACTION_TIMEOUTS : {}))
       end
 
       # A message only `user` sees, in the channel (and thread) given. Requires chat:write.

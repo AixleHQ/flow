@@ -115,12 +115,12 @@ module Slack
       assert_requested stub, times: 1
     end
 
-    test "every call has a connect and a read timeout, and views.open a shorter one" do
+    test "every call has a connect and a read timeout, and a call inside an interaction fits Slack's three seconds" do
       default = Slack::Client.send(:connection).options
-      view = Slack::Client.send(:connection, open_timeout: Slack::Client::VIEW_TIMEOUT, timeout: Slack::Client::VIEW_TIMEOUT).options
+      limits = Slack::Client::INTERACTION_TIMEOUTS
 
       assert_equal [ 5, 15 ], [ default.open_timeout, default.timeout ]
-      assert_equal [ 2, 2 ], [ view.open_timeout, view.timeout ]
+      assert_operator (limits[:open_timeout] * 2) + limits[:timeout], :<, 3
     end
 
     test "download_file tries a download that stalled again and returns the whole body" do

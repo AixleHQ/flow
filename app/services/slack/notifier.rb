@@ -5,6 +5,9 @@ module Slack
   # design: a missing/inactive integration or a Slack outage is logged and
   # swallowed, never raised into the workflow that triggered the reply.
   class Notifier
+    # Slack did not confirm the message, so the files meant for its thread were not sent.
+    class FilesNotSent < Slack::Client::Unreachable; end
+
     # What a send produced. `ts` is the posted message's timestamp — the handle
     # chat_update_message / chat_delete_message address it by, and the thread
     # parent for anything the agent wants to hang under it.
@@ -46,7 +49,7 @@ module Slack
       # blocks nothing changes — text and files still ship as one upload.
       def deliver(token, result, text:, files:, blocks:, reply_broadcast:)
         if blocks.present? || files.blank?
-          send_chat(token, result, text: text, blocks: blocks, reply_broadcast: reply_broadcast)
+          send_chat(token, result, text: text, blocks: blocks, reply_broadcast: reply_broadcast, with_files: files.present?)
         end
 
         if files.present?
@@ -63,7 +66,7 @@ module Slack
         nil
       end
 
-      def send_chat(token, result, text:, blocks:, reply_broadcast:)
+      def send_chat(token, result, text:, blocks:, reply_broadcast:, with_files:)
         response = Slack::Client.post_message(
           token: token, channel: result.channel, text: text, thread_ts: result.thread_ts,
           blocks: blocks, reply_broadcast: reply_broadcast
@@ -72,7 +75,7 @@ module Slack
         result.delivered += 1
       rescue Slack::Client::Unreachable
         # Slack may have posted it, so the upload must not carry the text a second time.
-        raise
+        raise with_files ? FilesNotSent : Slack::Client::Unreachable
       rescue Slack::Client::Error => e
         record_failure(result, "message", e)
       end

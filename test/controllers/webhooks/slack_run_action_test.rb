@@ -119,7 +119,8 @@ class Webhooks::SlackRunActionTest < ActionDispatch::IntegrationTest
     submission(view)
 
     opening = fake_slack.posted_messages.sole
-    assert_equal [ "C1", ":arrow_forward: <@U1> started *Weekly Digest*" ], opening.values_at(:channel, :text)
+    assert_equal [ "C1", ":arrow_forward: <@U1> started *Weekly Digest*", true ],
+                 opening.values_at(:channel, :text, :in_interaction)
     assert_equal opening[:ts], fake_slack.last_deleted_message[:ts]
     assert_match(/Weekly Digest did not start/, response.parsed_body.dig("errors", "workflow"))
   end
@@ -134,6 +135,7 @@ class Webhooks::SlackRunActionTest < ActionDispatch::IntegrationTest
 
     assert_match "Slack did not answer, so the run was not started", response.body
     assert_no_match "Invite it to the channel", response.body
+    assert_empty fake_slack.deleted_messages, "there is no message to take back"
   end
 
   test "Slack's certificate check on the command URL is answered, and nothing else is done" do
