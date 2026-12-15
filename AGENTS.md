@@ -2,6 +2,20 @@
 
 Guidance for AI agents working in this repository.
 
+## The repository is public
+
+Everything committed or pushed here is published: code, migrations, test fixtures, docs,
+`CHANGELOG.md`, PR titles and descriptions, branch names. None of it names a customer or
+carries production data — company, project, channel or user names, ids, counts.
+
+- A data migration finds what it changes in the database at run time and logs counts only.
+- Tests use made-up names and ids.
+- A doc describes what production showed as a shape ("a few triggers name no channel"),
+  never as names or numbers.
+- Check the branch name before the first push (`git rev-parse --abbrev-ref HEAD`): tools
+  that name a branch after the conversation can put a customer in it. Rename it locally
+  (`git branch -m`) before pushing — renaming a pushed branch closes its PR.
+
 ## Documentation index
 
 `docs/index.md` is the index of all architecture/design/research docs. Whenever you
@@ -26,9 +40,9 @@ place that states the changed fact says the same thing. Same change, same PR.
   `user-guide/index.md` ↔ `user-guide.md` and `quickstart.md` ↔ `quick-start.md`. Edit both
   files of a pair together. They may differ only in link form (relative `.md` links in
   `docs/`, `/docs/<slug>` or plain text in the portal), never in content.
-- **Design docs.** When a designed feature ships, its doc says so at the top
-  (`Built <date> (#PR)`), and where the build departs from the proposal goes into the doc
-  in the same PR. A dropped proposal says it was dropped. Research reports
+- **Design docs.** When a designed feature ships, its doc says so at the top (`Built.`,
+  with no date or PR number: git history has both), and where the build departs from the
+  proposal goes into the doc in the same PR. A dropped proposal says it was dropped. Research reports
   (`docs/research/`, `docs/planning-artifacts/research/`) are dated snapshots: leave them.
 - **One fact, one home.** A list that more than one doc needs (runtimes, trigger sources,
   env vars) lives in one place and the others link to it. Where a doc does restate it,
@@ -68,6 +82,10 @@ on the host). If the container isn't running: `docker compose up -d`.
 - Frontend tests: `docker compose exec -T web ./node_modules/.bin/vitest run <files>` (`npx` is not on the container PATH)
 - CI's lint, system, Rails and Vitest checks in one local pass, when you need it: `docker compose exec -T web make check_all`
 
+The `worker` service (Temporal) does not autoreload code the way `web` does. After changing
+Ruby that a workflow or activity runs (`app/temporal/` and what it calls, such as how an
+agent container is launched), run `docker compose restart worker`.
+
 **Never run two backend test invocations at the same time** (including from another
 agent session or a git worktree that shares a Postgres — overlapping runs corrupt
 each other's `aixle_test` and the per-worker databases). `make`-driven runs are
@@ -87,17 +105,6 @@ Full procedure and the traps — Google sign-in, the repo-relative test flock, t
 Traefiks on one Docker socket — are in **`docs/project/worktree-stack.md`**. Read
 it before running the stack or the suite from a worktree.
 
-### Test parallelization
-
-Parallelization is **on** (task #288, `parallelize(workers: :number_of_processors)` in
-`test/test_helper.rb`). Rails forks one worker per core, each with its own database
-(`aixle_test-0`, `aixle_test-1`, …), and skips forking for runs under its threshold
-(50 cases) — so a single-file `bin/rails test <file>` stays serial while the full suite
-does not. The flock is what keeps that safe: concurrent `make` runs never fight over the
-shared per-worker databases.
-
-`PARALLEL_WORKERS=1` forces a serial run when one is needed.
-
 ## Generated files
 
 `app/frontend/types/generated/` (Typelizer) and `app/frontend/shared/routes.ts` (ts_routes) are generated. **Never edit them by hand**, not even for one union or one route: a later generation reverts the edit or shows the drift.
@@ -111,18 +118,18 @@ shared per-worker databases.
   `date -u +%Y%m%d%H%M%S` run at that moment. Never type a version yourself (`20261128090000`):
   typed versions collide across branches, each branch's CI passes, and the merge fails `db:migrate`.
 
-## Writing commit messages
+## Commit messages and PR titles
 
-Use [Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <subject>`.
+PRs are squash-merged, so the PR title becomes the commit on `develop` and the line the
+release notes list. Write it, and your commits, as
+[Conventional Commits](https://www.conventionalcommits.org/): `<type>(<scope>): <subject>`,
+for example `fix(onboarding): guard complete event without configured agent`. The
+`PR Title` check enforces the form.
 
-- **type** — one of `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `style`, `perf`, `build`.
-- **scope** — optional, the area touched (e.g. `onboarding`, `web`, `ci`). Omit if the change is broad or scope would be redundant with the subject.
-- **subject** — imperative mood ("add", not "added"/"adds"), no trailing period, under ~72 chars.
-- A breaking change gets a `!` after the type/scope (`feat(onboarding)!: ...`) and/or a `BREAKING CHANGE:` footer explaining the migration.
-- Body (optional, blank line after the subject): explain *why*, not what — the diff already shows what changed.
-
-Examples: `fix(onboarding): guard complete event without configured agent`,
-`refactor(state-machine): collapse onboarding to two steps`.
+- **type**: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `style`, `perf`, `build`, `revert`.
+- **scope** is optional; **subject** is imperative ("add", not "added"), with no trailing period, under ~72 chars.
+- A breaking change gets a `!` (`feat(onboarding)!: …`), and the body says how to migrate.
+  Otherwise the body, if any, says *why* — the diff shows what.
 
 ## Writing the changelog
 
