@@ -21,7 +21,8 @@ module Api
               .with_card_counts
               .includes(:assignee, :assignee_team, :gates, :task_budgets)
               .then { |s| exact_number_search? ? s.reorder(exact_number_first, :position, :id) : s.in_board_order }
-            tasks = tasks.limit(page_limit).offset(page_offset).to_a
+            limit, offset = page_window
+            tasks = tasks.limit(limit).offset(offset).to_a
             recent = WorkflowRun.recent_by_task(tasks.map(&:id), limit: BoardTaskResource::RECENT_RUNS)
             waiting = WorkflowRun.waiting_for_slot_ids(recent.values.flatten.map(&:id))
             run_waits = SessionAdmissionForecast.waits_by_run(current_board.project.company_id, waiting.to_a)
@@ -150,19 +151,6 @@ module Api
           end
 
           private
-
-          # A missing or unreadable `limit` is a full page, a larger one is cut to it: the
-          # response is built in memory, descriptions and recent runs included.
-          def page_limit
-            requested = Integer(params[:limit].to_s, 10, exception: false)
-            return PaginationConcern::MAX_PER_PAGE unless requested&.positive?
-
-            [ requested, PaginationConcern::MAX_PER_PAGE ].min
-          end
-
-          def page_offset
-            [ Integer(params[:offset].to_s, 10, exception: false) || 0, 0 ].max
-          end
 
           # Every board filter, applied server-side. The board used to filter its
           # in-memory task array, which only worked while it held every task; a
