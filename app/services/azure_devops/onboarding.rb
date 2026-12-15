@@ -191,6 +191,8 @@ module AzureDevops
     def application_projects(installation)
       InstallationService.new(company: company).approved_projects(installation)
     rescue Error => e
+      raise if e.transient?
+
       @logger.warn("[AzureDevops::Onboarding] listing projects for installation " \
                    "#{installation.id} failed: #{e.code}")
       []

@@ -293,7 +293,7 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     assert_not integration.settings.key?("error")
   end
 
-  test "inspecting an organization already connected does not wait out a throttled Azure" do
+  test "inspecting an organization already connected reports a throttled Azure without a wait, not an empty project list" do
     create_connected_integration
     stub_request(:get, %r{/#{@installation.organization_slug}/_apis/git/repositories}).to_return(
       status: 302, headers: { "WWW-Authenticate" => "Bearer authorization_uri=#{AZURE_TOKEN_HOST}/#{@installation.tenant_id}" }
@@ -304,8 +304,8 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     post azure_devops_inspect_company_project_integrations_path(@project),
          params: { organization: @installation.organization_slug }, as: :json
 
-    assert_response :success
-    assert_equal [ true, [] ], response.parsed_body.values_at("alreadyBound", "projects")
+    assert_response :unprocessable_content
+    assert_equal [ "rate_limited", "Azure is throttling this connection" ], response.parsed_body.values_at("error", "message")
     assert_requested throttled, times: 1
   end
 
