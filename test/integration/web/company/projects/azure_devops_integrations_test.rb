@@ -279,6 +279,36 @@ class Web::Company::Projects::AzureDevopsIntegrationsTest < ActionDispatch::Inte
     assert integration.reload.active?
   end
 
+  test "a throttled test is reported without a wait and leaves the connection working" do
+    integration = create_connected_integration
+    throttled = stub_request(:get, %r{/_apis/projects/#{@azure_project_id}})
+                .to_return(status: 429, headers: { "Retry-After" => "20" }, body: "")
+    WebMock.reset_executed_requests!
+
+    post test_connection_company_project_integration_path(@project, integration)
+
+    assert_equal "Connection failed: Azure is throttling this connection", flash[:alert]
+    assert_requested throttled, times: 1
+    assert integration.reload.active?
+    assert_not integration.settings.key?("error")
+  end
+
+  test "inspecting an organization already connected does not wait out a throttled Azure" do
+    create_connected_integration
+    stub_request(:get, %r{/#{@installation.organization_slug}/_apis/git/repositories}).to_return(
+      status: 302, headers: { "WWW-Authenticate" => "Bearer authorization_uri=#{AZURE_TOKEN_HOST}/#{@installation.tenant_id}" }
+    )
+    throttled = stub_request(:get, %r{/_apis/projects}).to_return(status: 429, headers: { "Retry-After" => "20" }, body: "")
+    WebMock.reset_executed_requests!
+
+    post azure_devops_inspect_company_project_integrations_path(@project),
+         params: { organization: @installation.organization_slug }, as: :json
+
+    assert_response :success
+    assert_equal [ true, [] ], response.parsed_body.values_at("alreadyBound", "projects")
+    assert_requested throttled, times: 1
+  end
+
   test "a failed test marks the connection without destroying it or its repositories" do
     integration = create_connected_integration
     repository = create(:repository, :azure_devops, integration: integration, scope: @project)

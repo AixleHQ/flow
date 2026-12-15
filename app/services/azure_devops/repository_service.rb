@@ -16,9 +16,6 @@ module AzureDevops
 
     attr_reader :integration
 
-    # Failures that say Azure could not be asked, not that a project is closed to us.
-    TRANSIENT = %w[rate_limited timeout provider_error token_endpoint_unreachable].freeze
-
     # Every repository in every project this connection covers. One project that
     # cannot be read does not hide the others: a connection can outlive a project
     # being archived or its access being narrowed, and answering with nothing
@@ -113,7 +110,7 @@ module AzureDevops
 
       Array(payload["value"]).map { |repo| summarize(repo, resolved) }
     rescue Error => e
-      raise if TRANSIENT.include?(e.code)
+      raise if e.transient?
 
       Rails.logger.warn("[AzureDevops::RepositoryService] listing project #{project_id} for " \
                         "integration #{integration.id} failed: #{e.code}")

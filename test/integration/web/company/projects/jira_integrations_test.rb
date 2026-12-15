@@ -116,4 +116,14 @@ class Web::Company::Projects::JiraIntegrationsTest < ActionDispatch::Integration
     assert_equal "Connection verified", flash[:notice]
     assert @jira.called?(:myself)
   end
+
+  test "testing a Jira connection while Jira is throttling leaves it working" do
+    integration = create(:integration, :jira, :active, project: @project, company: @company)
+    @jira.fail_next(:myself, Jira::Error.new("Jira is rate limiting this connection", code: "rate_limited"))
+
+    post test_connection_company_project_integration_path(@project, integration)
+
+    assert_equal "Connection failed: Jira is rate limiting this connection", flash[:alert]
+    assert integration.reload.active?
+  end
 end

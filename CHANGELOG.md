@@ -82,6 +82,10 @@ governance, community health — carry none.
 - Local setup: a fresh `make setup` fills the template catalog while it seeds the database, so the templates are there at the first sign-in instead of after the worker's hourly sync.
 - Local setup: `make setup` and `make up` replace the example's placeholder `ADMIN_PASSWORD` in a `.env.development` copied by hand with a random password, so no local install signs in with the password published in `.env.example`. A password you set yourself stays.
 
+### Fixed
+
+- **Integrations**: a Jira, Azure DevOps, Bitbucket or GitLab that is throttling or not answering no longer holds a page for minutes. A web request now waits at most 5 seconds in all between retries of a provider call, and a GitLab 429 is not waited out on a page; **Test connection** and the **Repository** picker report the failure instead. The **Repository** picker says "… is rate limiting this connection" or "… did not answer" where it used to show an empty list, and keeps the repositories it had read; for Azure DevOps it stops at the first project that fails instead of trying every one. **Test connection** no longer marks an Azure DevOps connection as failed because Azure was throttling or not answering, and names a GitLab rate limit instead of blaming `GITLAB_ENDPOINT`. Background work and agent tools wait as before.
+
 ## [2.2.0] - 2026-12-16
 
 ### Added
@@ -113,7 +117,6 @@ governance, community health — carry none.
   with. OpenCode could pick its default from OpenCode Zen instead, which a Go subscription refuses as "billed from
   your balance".
 - **Workflows**: a step whose earlier steps wrote thousands of files gets a count per folder in its context instead of one line per file, and stops copying those files as soon as its start runs out of time.
-- **Integrations**: a Jira, Azure DevOps, Bitbucket or GitLab that is throttling or not answering no longer holds a page for minutes. A web request now waits at most 5 seconds in all between retries of a provider call, and a GitLab 429 is not waited out on a page; **Test connection** and the **Repository** picker report the failure instead. The **Repository** picker says "… is rate limiting this connection" or "… did not answer" where it used to show an empty list, and keeps the repositories it had read; for Azure DevOps it stops at the first project that fails instead of trying every one. Background work and agent tools wait as before.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
 - **Tasks**: a task an agent creates in a column with an automatic workflow now starts that workflow,
   and an agent's new tasks, edits, comments, attachments and tag changes show in the task's activity

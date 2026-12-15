@@ -47,8 +47,7 @@ module Gitlab
     # The gem sends `Authorization: Bearer` for a token of 64 characters or more, which
     # a GitLab OAuth token is (a shorter one would go as `PRIVATE-TOKEN`).
     def client(token)
-      ::Gitlab.client(endpoint: Host.api_endpoint, private_token: token,
-                      httparty: { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout })
+      ::Gitlab.client(endpoint: Host.api_endpoint, private_token: token, httparty: TokenService.http_options)
     end
 
     private

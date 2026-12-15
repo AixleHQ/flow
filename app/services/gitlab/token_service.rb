@@ -19,10 +19,14 @@ module Gitlab
     # The gem answers a 429 by sleeping Retry-After seconds, as many seconds as GitLab
     # names, up to twice, with no ceiling. In a web request that is a held thread, so
     # there one try is all it makes (`ratelimit_retries` counts the first try).
+    def self.http_options
+      options = { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout }
+      options[:ratelimit_retries] = 1 if Http::RetryWait.bounded?
+      options
+    end
+
     def client
-      httparty = { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout }
-      httparty[:ratelimit_retries] = 1 if Http::RetryWait.bounded?
-      ::Gitlab.client(endpoint: gitlab_endpoint, private_token: personal_access_token, httparty: httparty)
+      ::Gitlab.client(endpoint: gitlab_endpoint, private_token: personal_access_token, httparty: self.class.http_options)
     end
 
     def verify_token
@@ -32,6 +36,8 @@ module Gitlab
       raise AuthenticationError, "GitLab rejected this token. It is mistyped, expired or revoked."
     rescue ::Gitlab::Error::Forbidden
       raise AuthenticationError, "GitLab refused this token. Create one with the api scope."
+    rescue ::Gitlab::Error::TooManyRequests
+      raise ConnectionError, "GitLab is rate limiting this connection. Try again in a minute."
     rescue ::Gitlab::Error::Error
       raise ConnectionError, "#{gitlab_endpoint} did not answer as a GitLab API. " \
                              "The operator should check GITLAB_ENDPOINT, which ends in /api/v4."
