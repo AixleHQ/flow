@@ -82,12 +82,30 @@ function clip(value) {
 
 let commandsSeen = null;
 
+// Calls started and not yet ended. A CLI stopped in the middle of one (Grok) sends no last update
+// for it, so the turn's end closes it as failed; the chat would show it running for good.
+const openCalls = new Set();
+const CALL_ENDED = new Set(['completed', 'failed']);
+
 function record(update) {
   if (update.sessionUpdate === 'available_commands_update') {
     const key = JSON.stringify(update.availableCommands);
     if (key === commandsSeen) return;
     commandsSeen = key;
   }
+  const kind = update.sessionUpdate;
+  if ((kind === 'tool_call' || kind === 'tool_call_update') && update.toolCallId) {
+    if (CALL_ENDED.has(update.status)) openCalls.delete(update.toolCallId);
+    else if (kind === 'tool_call') openCalls.add(update.toolCallId);
+  }
+  if (kind === 'turn_end') {
+    for (const toolCallId of openCalls) append({ sessionUpdate: 'tool_call_update', toolCallId, status: 'failed' });
+    openCalls.clear();
+  }
+  append(update);
+}
+
+function append(update) {
   fs.appendFileSync(files.events, `${JSON.stringify({ at: now(), update: clip(update) })}\n`);
 }
 

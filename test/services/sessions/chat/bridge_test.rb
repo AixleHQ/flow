@@ -2,6 +2,7 @@
 
 require "test_helper"
 require "open3"
+require "pty"
 
 module Sessions
   module Chat
@@ -194,6 +195,28 @@ module Sessions
       end
 
       def state = JSON.parse(File.read(File.join(@dir, "chat/state.json")))
+
+      # In a pseudo-terminal, as in the session's pane: only there does the bridge read keys, Escape included.
+      def start_in_pane
+        out, @pane, pid = PTY.spawn({ "FAKE_ACP_LOG" => File.join(@dir, "agent-in.jsonl") }, "node", SCRIPT, "--dialect", "acp",
+                                    "--dir", File.join(@dir, "chat"), "--", "node", AGENT)
+        @wait = Process.detach(pid)
+        @stdout = StringIO.new
+        Thread.new { out.each_char { |char| @stdout.write(char) } rescue Errno::EIO }
+      end
+
+      test "a turn stopped in the middle of a call shows the call failed, though the agent never said so" do
+        start_in_pane
+        wait_for { File.exist?(File.join(@dir, "chat/state.json")) && state["state"] == "ready" }
+        @pane.write "Hang\r"
+        wait_for { File.exist?(File.join(@dir, "chat/events.jsonl")) && events.any? { |u| u["sessionUpdate"] == "tool_call" } }
+        @pane.write "\e"
+        wait_for { turns_ended == 1 }
+
+        call = BridgeTranscript.parse(File.read(File.join(@dir, "chat/events.jsonl"))).entries.find { |e| e[:type] == "tool" }
+
+        assert_equal [ "sleep 90", "failed" ], call.values_at(:summary, :status)
+      end
 
       # Flow's checks read the error a turn ended on from the state file (Bridge::Status).
       test "keeps the error the last turn ended on until a turn goes well" do

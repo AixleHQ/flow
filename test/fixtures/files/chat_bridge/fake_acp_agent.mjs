@@ -2,7 +2,8 @@
 // asks for one permission in every turn, and writes every message it gets to FAKE_ACP_LOG.
 // A loaded session's history is replayed after the answer to session/load, as Gemini CLI does.
 // FAKE_ACP_REFUSE_FIRST refuses the first session/new; the prompt "Quota" ends on a quota
-// error and "Quit" exits.
+// error, "Quit" exits, and "Hang" starts a call that never ends until session/cancel, after
+// which no update closes it (Grok's way).
 import fs from 'node:fs';
 import readline from 'node:readline';
 
@@ -11,6 +12,7 @@ const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0
 const update = (sessionId, fields) => send({ method: 'session/update', params: { sessionId, update: fields } });
 const waiting = new Map();
 let asked = 100;
+let hanging = null;
 let refused = !process.env.FAKE_ACP_REFUSE_FIRST;
 
 const options = [{
@@ -26,7 +28,9 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     return;
   }
   const { id, method, params } = message;
-  if (method === 'initialize') {
+  if (method === 'session/cancel') {
+    hanging?.();
+  } else if (method === 'initialize') {
     send({ id, result: { protocolVersion: 1, agentInfo: { name: 'fake-agent', version: '9.9.9' }, agentCapabilities: { loadSession: true } } });
   } else if (method === 'session/new') {
     if (!refused) {
@@ -49,6 +53,12 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     if (text === 'Quit') {
       process.stderr.write('Error: the model is gone\n');
       process.exit(3);
+    }
+    if (text === 'Hang') {
+      update(sid, { sessionUpdate: 'tool_call', toolCallId: `call-${id}`, title: 'Run `sleep 90`', kind: 'execute', status: 'in_progress', rawInput: { command: 'sleep 90' } });
+      await new Promise((resolve) => { hanging = resolve; });
+      send({ id, result: { stopReason: 'cancelled' } });
+      return;
     }
     if (text === 'Quota') {
       send({ id, error: { code: 429, message: 'You have exhausted your daily quota on this model.' } });
