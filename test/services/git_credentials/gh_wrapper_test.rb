@@ -84,7 +84,56 @@ module GitCredentials
       assert_equal "token=none args=pr list", gh("pr", "list", env: { "AIXLE_GIT_KEY" => nil }).first.strip
     end
 
+    test "host mode: the kit's gh is this wrapper, ahead of the machine's gh, and it authenticates" do
+      kit = bin_dir("kit-host-bin")
+      FileUtils.mkdir_p(kit)
+      FileUtils.cp(wrapper, File.join(kit, "gh"))
+      site = checkout("site", "acme/site", 31)
+
+      stdout, = Open3.capture3(host_env(kit), File.join(kit, "gh"), "pr", "list", "-R", "acme/site", chdir: site)
+      assert_equal "token=ghs-for-31 args=pr list -R acme/site", stdout.strip
+    end
+
+    test "host mode with no gh on the machine says so plainly" do
+      kit = bin_dir("kit-host-bin")
+      FileUtils.mkdir_p(kit)
+      FileUtils.cp(wrapper, File.join(kit, "gh"))
+
+      _, stderr, status = Open3.capture3(host_env(kit).merge("PATH" => "#{kit}:#{no_gh_bin}"), File.join(kit, "gh"), "pr", "list")
+      assert_equal 127, status.exitstatus
+      assert_match(/not installed in this machine/, stderr)
+    end
+
+    test "container mode with no gh keeps saying container" do
+      _, stderr, status = Open3.capture3({ "PATH" => "#{bin_dir('wrapper')}:#{no_gh_bin}", "AIXLE_SUPPORT_CONTAINER" => nil }, wrapper, "pr", "list")
+      assert_equal 127, status.exitstatus
+      assert_match(/not installed in this container/, stderr)
+    end
+
+    test "kit-build.sh puts the wrapper in the kit's host-bin" do
+      script = Rails.root.join("docker/base/host/kit-build.sh").read
+      assert_match %r{cp /usr/local/bin/gh "\$tmp/host-bin/gh"}, script
+    end
+
     private
+
+    # A PATH with the one tool the wrapper needs to find its way and no gh.
+    def no_gh_bin
+      dir = bin_dir("no-gh")
+      FileUtils.mkdir_p(dir)
+      link = File.join(dir, "readlink")
+      File.symlink(%w[/usr/bin/readlink /bin/readlink].find { |path| File.executable?(path) }, link) unless File.exist?(link)
+      dir
+    end
+
+    def host_env(kit)
+      git_env.merge(
+        "PATH" => "#{kit}:#{bin_dir('real')}:#{ENV.fetch('PATH')}",
+        "AIXLE_REPO_ROOT" => @root, "AIXLE_GIT_KEY" => "session-key",
+        "AIXLE_SUPPORT_CONTAINER" => "aixle-s1",
+        "GH_TOKEN" => nil, "GITHUB_TOKEN" => nil, "GH_REPO" => nil
+      )
+    end
 
     def gh(*args, chdir: @dir, env: {})
       Open3.capture3(git_env.merge(

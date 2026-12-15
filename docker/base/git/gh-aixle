@@ -1,6 +1,9 @@
 #!/bin/bash
 # `gh` for a session with GitHub repositories attached, installed ahead of the
-# real one on PATH by the agent base image (docker/base/Dockerfile).
+# real one on PATH by the agent base image (docker/base/Dockerfile). A host-mode
+# session does not run in that image: kit-build.sh puts this script, as `gh`, in
+# the kit's host-bin, which is first on the agent's PATH on the machine, and the
+# real gh is the machine's own.
 #
 # No token sits in the environment or on disk for gh to find — that is the point
 # of git-credential-aixle. So each call asks git's credential helper for a fresh
@@ -22,7 +25,9 @@ for dir in "${path_dirs[@]}"; do
   fi
 done
 if [ -z "$real" ]; then
-  echo "gh: the GitHub CLI is not installed in this container" >&2
+  where="container"
+  [ -n "${AIXLE_SUPPORT_CONTAINER:-}" ] && where="machine"
+  echo "gh: the GitHub CLI is not installed in this ${where}" >&2
   exit 127
 fi
 
