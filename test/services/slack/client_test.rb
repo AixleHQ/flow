@@ -4,6 +4,8 @@ require "test_helper"
 
 module Slack
   class ClientTest < ActiveSupport::TestCase
+    include RawHttpServer
+
     test "exchange_code returns the parsed body when Slack responds ok" do
       stub_request(:post, "https://slack.com/api/oauth.v2.access")
         .to_return(
@@ -135,6 +137,24 @@ module Slack
         Slack::Client.download_file(url: "https://files.slack.com/gone", token: "xoxb-1", max_bytes: 100)
       end
       assert_requested stub, times: 3
+    end
+
+    test "download_file starts over when the connection is cut mid-file" do
+      with_raw_http_server(RawHttpServer::CUT_SHORT, RawHttpServer::WHOLE) do |port, requests|
+        body = Slack::Client.download_file(url: "http://127.0.0.1:#{port}/f", token: "xoxb-1", max_bytes: 1000)
+
+        assert_equal "x" * 100, body
+        assert_equal 2, requests.size
+      end
+    end
+
+    test "download_file never returns part of a file as the file" do
+      with_raw_http_server(RawHttpServer::CUT_SHORT) do |port, requests|
+        assert_raises(Slack::Client::Unreachable) do
+          Slack::Client.download_file(url: "http://127.0.0.1:#{port}/f", token: "xoxb-1", max_bytes: 1000)
+        end
+        assert_equal 3, requests.size
+      end
     end
 
     test "upload_files raises Unreachable when the byte upload times out" do

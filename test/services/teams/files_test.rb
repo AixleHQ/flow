@@ -7,6 +7,7 @@ require "test_helper"
 # without a token kept only as long as they are needed.
 class Teams::FilesTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
+  include RawHttpServer
 
   GRAPH = "https://graph.microsoft.com/v1.0"
   GROUP = "1b22f251-0000-4000-8000-000000000001"
@@ -59,6 +60,23 @@ class Teams::FilesTest < ActiveSupport::TestCase
     assert_not_requested download
     assert_equal 0, TriggerEvent.count, "nothing matched, so nothing of the message is kept"
     assert_equal({ "uniqueId" => "u1", "fileType" => "pdf" }, received.reload.raw_payload.dig("attachments", 0, "content"))
+  end
+
+  test "a file whose connection is cut is an error, never part of the file" do
+    with_raw_http_server(RawHttpServer::CUT_SHORT) do |port|
+      SafeHttp.stubs(:http_for).returns(Net::HTTP.new("127.0.0.1", port))
+
+      assert_raises(Teams::Error) { Teams::Files.download_link(DOWNLOAD) }
+    end
+  end
+
+  test "an image in a message whose connection is cut is an error, never part of the image" do
+    cloud = Teams::Config.cloud
+    with_raw_http_server(RawHttpServer::CUT_SHORT) do |port|
+      Teams::Config.stubs(:cloud).returns(cloud.merge(graph: "http://127.0.0.1:#{port}"))
+
+      assert_raises(Teams::Error) { Teams::Files.download_hosted(TEAMS_CUSTOMER_TENANT, "chats/1/hostedContents/1/$value") }
+    end
   end
 
   test "a link that is not Microsoft 365's is never fetched" do

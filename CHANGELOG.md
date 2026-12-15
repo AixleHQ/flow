@@ -20,6 +20,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were complete. A Slack download is tried again up to twice; a file that still cannot be read whole is left out, as with any other failed download.
 - **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more. Calls to Slack now give up after 5 seconds to connect and 15 seconds to read (2 seconds for opening a **Run workflow** window, which Slack only allows for 3 seconds), and a stalled file download starts over instead of appending to what it had already received. Connecting Slack, replies from agents and run status cards report "Slack could not be reached" instead of failing with a server error, and the status card is retried.
 
 ## [2.2.0] - 2026-12-16
