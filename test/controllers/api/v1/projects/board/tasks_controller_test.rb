@@ -362,7 +362,8 @@ module Api
         test "index treats an unreadable limit or offset as absent instead of failing" do
           create_list(:board_task, 2, board: @board, board_column: @col2)
 
-          [ { limit: "abc" }, { limit: "0" }, { limit: "-3" }, { limit: [ "1" ] }, { offset: "-5" }, { offset: "x" } ].each do |bad|
+          [ { limit: "abc" }, { limit: "0" }, { limit: "-3" }, { limit: [ "1" ] }, { offset: "-5" }, { offset: "x" },
+            { offset: (2**63).to_s } ].each do |bad|
             get :index, params: { project_id: @project.id, board_column_id: @col2.id }.merge(bad)
 
             assert_response :success, bad.inspect
