@@ -44,6 +44,12 @@ module Sessions
       refute_includes command, Snapshot::Parts::TERMINAL_LOG_PATH
     end
 
+    test "the log tail comes back without ANSI escapes, a carriage return ending a line" do
+      parse = Snapshot::Parts.fetch(:log_tail).parse
+
+      assert_equal "✓ run    sleep 1\nnext\n", parse.call("\e[32m✓\e[0m run    sleep 1\r\e[2Knext\n")
+    end
+
     test "a part that fails leaves the others readable" do
       @runtime.set_terminal_pane("> \n", last_output_at: 3.minutes.ago)
       @runtime.fail_exec("list-clients")

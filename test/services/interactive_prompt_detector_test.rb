@@ -411,6 +411,96 @@ class InteractivePromptDetectorTest < ActiveSupport::TestCase
     assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
   end
 
+  # A repeated wait command, no failing call: Kiro still opens the dialog.
+  KIRO_REPEATED_COMMAND_PANE = <<~PANE
+    • Running: sleep 60
+        ╰ exit 0
+    #{"─" * 160}
+     Question
+     I've been trying to use "execute_bash" but it's failed 7 times in a row. I'm clearly stuck in a loop.
+
+     ❯ 1. Cancel
+       2. Keep Iterating
+    #{"─" * 160}
+       esc to cancel · ↑↓ to navigate · ↵ to submit
+  PANE
+
+  test "the Kiro dialog's message names the dialog and the last command the agent ran" do
+    result = InteractivePromptDetector.detect(KIRO_REPEATED_COMMAND_PANE, agent_type: "kiro_cli")
+
+    assert result.blocked?
+    assert_match(/"Question" dialog/, result.message)
+    assert_match(/Last command: Running: sleep 60/, result.message)
+    assert_match(/Kiro said: "I've been trying/, result.message)
+    assert_match(/no call need have failed/, result.message)
+    assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
+  end
+
+  # As Kiro 2.34 renders a repeated wait: finished calls as "✓ run", a step summary, and
+  # a sentence wrapped over two lines.
+  KIRO_RENDERED_REPEAT_PANE = <<~PANE
+    ✓ run    sleep 1
+    ✓ run    sleep 1
+    ▸ 10 steps · ran 10 commands
+    #{"─" * 160}
+     Question
+     I've been using the same tool repeatedly. This might indicate I'm stuck in a
+     loop. What would you like me to do?
+
+     ❯ 1. Cancel
+       2. Keep Iterating
+    #{"─" * 160}
+       esc to cancel · ↑↓ to navigate · ↵ to submit
+  PANE
+
+  test "the Kiro message quotes the whole wrapped sentence and the command of a rendered call" do
+    result = InteractivePromptDetector.detect(KIRO_RENDERED_REPEAT_PANE, agent_type: "kiro_cli")
+
+    assert result.blocked?
+    assert_match(/stuck in a loop\. What would you like me to do\?"/, result.message)
+    assert_match(/Last command: sleep 1\./, result.message)
+    assert_operator result.message.length, :<=, InteractivePromptDetector::MAX_MESSAGE_LENGTH
+  end
+
+  test "the Kiro message finds the last command above the tail window" do
+    pane = "✓ run    sleep 1\n#{(1..60).map { |i| "    output line #{i}" }.join("\n")}\n#{KIRO_RENDERED_REPEAT_PANE}"
+    pane = pane.sub("✓ run    sleep 1\n✓ run    sleep 1\n", "")
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli")
+
+    assert result.blocked?
+    assert_match(/Last command: sleep 1\./, result.message)
+  end
+
+  test "the Kiro message takes the last command from the raw log when the pane no longer has it" do
+    pane = KIRO_RENDERED_REPEAT_PANE.sub("✓ run    sleep 1\n✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n", "")
+    log = "✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n› Kiro is working\n"
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli", log: log)
+
+    assert result.blocked?
+    assert_match(/Last command: sleep 1\./, result.message)
+  end
+
+  test "the Kiro message ignores Kiro's own bullet message and the duration in the raw log" do
+    pane = KIRO_RENDERED_REPEAT_PANE.sub("✓ run    sleep 1\n✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n", "")
+    log = "✓ run    sleep 1        1.0s\n▸ 10 steps · ran 10 commands\n" \
+          "• I've been using the same tool repeatedly. This might indicate I'm stuck in a\nloop.\n"
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli", log: log)
+
+    assert_match(/Last command: sleep 1\./, result.message)
+  end
+
+  test "the Kiro message has no command when neither pane nor log has one" do
+    pane = KIRO_RENDERED_REPEAT_PANE.sub("✓ run    sleep 1\n✓ run    sleep 1\n▸ 10 steps · ran 10 commands\n", "")
+
+    result = InteractivePromptDetector.detect(pane, agent_type: "kiro_cli", log: "nothing\n")
+
+    assert result.blocked?
+    assert_no_match(/Last command/, result.message)
+  end
+
   test "does not fire once Kiro has moved past its Question dialog" do
     moved_on = "#{KIRO_QUESTION_PANE}#{KIRO_WORKING_SCREEN}"
 

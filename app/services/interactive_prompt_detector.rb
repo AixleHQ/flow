@@ -27,13 +27,14 @@
 # Sibling of QuotaErrorDetector — same shape, a different blocker. Its caller is
 # Sessions::Checks::BlockingPrompt, on the snapshot Sessions::Monitor reads.
 class InteractivePromptDetector
-  MAX_MESSAGE_LENGTH = 500
+  MAX_MESSAGE_LENGTH = 700
 
   # How much of the pane's tail counts as "the current screen". The caller captures
   # up to 1,000 scrollback lines; a rendered dialog spans ~10 of them, so this is
   # generous enough for banners and wrapping around it while still excluding the
   # scrollback where a quoted copy of the same text would live.
   TAIL_LINES = 40
+  HISTORY_LINES = 1000
 
   # Each signature: which agents can produce it, the markers that must ALL appear
   # in the pane's trailing block, the footer the pane has to *end* on, and the
@@ -138,18 +139,23 @@ class InteractivePromptDetector
                "admin to drop that setting."
     },
     {
-      # Kiro's agent server opens this itself when a tool has failed 7 times in a row
-      # (2.34.0, FailureDetectionNode), whatever the session's instructions say; the
-      # model has no part in it and no setting turns it off. Headless mode would carry
-      # on without an answer, the TUI waits for a person.
+      # Kiro's agent server opens this itself when it takes the agent for stuck in a
+      # loop (2.34.0, FailureDetectionNode): a tool that failed 7 times in a row, or the
+      # same command repeated, such as a `sleep` run again and again to wait for someone.
+      # It happens whatever the session's instructions say and no setting turns it off.
+      # The dialog's own sentence names the trigger only in Kiro's words, and the
+      # failure count in it is not a failure of any call, so the message quotes the
+      # sentence and the last command above the dialog. Headless mode would carry on
+      # without an answer, the TUI waits for a person.
       id: :kiro_question,
       agent_types: %w[kiro_cli],
       markers: [ /^\s*Question$/ ],
       footer: /\A\s*esc to cancel · ↑↓ to navigate · ↵ to submit\z/,
       message: 'Kiro is blocked on its "Question" dialog, which a non_interactive ' \
-               "session cannot answer. Kiro asks on its own after a tool fails 7 times " \
-               "in a row and waits for a person to choose Cancel or Keep Iterating; the " \
-               "failing tool call is just above the dialog in the session's terminal."
+               "session cannot answer. Kiro asks it when it takes the agent's calls for a " \
+               "loop (a repeated command, or a tool failing 7 times in a row); no call " \
+               "need have failed.",
+      detail: :kiro_question_detail
     },
     {
       # Copilot CLI 1.0.108 asks this for a working directory missing from trustedFolders,
@@ -209,8 +215,10 @@ class InteractivePromptDetector
   # @param text [String, nil] rendered terminal output (tmux capture-pane)
   # @param agent_type [String, nil] session agent_type; when given, only signatures
   #   declared for that agent are considered
+  # @param log [String, nil] the end of the raw terminal log with its escapes stripped;
+  #   where a detail looks for what a redrawing CLI no longer shows in the pane
   # @return [Result]
-  def self.detect(text, agent_type: nil)
+  def self.detect(text, agent_type: nil, log: nil)
     return Result.new(blocked: false) if text.blank?
 
     tail = current_screen(text)
@@ -225,15 +233,67 @@ class InteractivePromptDetector
       next unless signature[:footer].match?(tail.last)
       next unless signature[:markers].all? { |marker| tail_text.match?(marker) }
 
-      return Result.new(
-        blocked: true,
-        prompt_id: signature[:id],
-        message: truncate("Session terminated: #{signature[:message]}")
-      )
+      message = "Session terminated: #{signature[:message]}"
+      detail = signature[:detail] && send(signature[:detail], tail, history(text), history(log))
+      message = "#{message} #{detail}" if detail.present?
+
+      return Result.new(blocked: true, prompt_id: signature[:id], message: truncate(message))
     end
 
     Result.new(blocked: false)
   end
+
+  # What Kiro's dialog says and the last command above it, for the failure message.
+  # Kiro 2.34 draws a finished call as "✓ run    <command>" (or "✗" when it failed);
+  # older renderings and other tools start with "• ". The call's own output follows on
+  # indented lines, and a "▸ N steps · ran N commands" summary line may sit among them.
+  # The sentence is wrapped to the pane's width, so it runs from the "Question" line to
+  # the first option or the "What would you like me to do?" line.
+  KIRO_CALL_LINE = /\A\s*[•✓✗✔✘]\s+(?:run\s+)?(\S.*)\z/
+  KIRO_SENTENCE_END = /\A\s*(?:[❯>]?\s*\d\.\s|What would you like|─{3,})/
+  # In the raw stream "• " also starts Kiro's own messages, so only a finished "run" call
+  # counts there. The line ends with the call's duration ("1.0s").
+  KIRO_LOG_CALL_LINE = /\A\s*[✓✗✔✘]\s+run\s+(\S.*?)(?:\s{2,}\d+(?:\.\d+)?m?s)?\s*\z/
+  private_constant :KIRO_CALL_LINE, :KIRO_SENTENCE_END, :KIRO_LOG_CALL_LINE
+
+  def self.kiro_question_detail(tail, history, log_lines)
+    at = tail.rindex { |line| line.match?(/\A\s*Question\z/) }
+    return if at.nil?
+
+    sentence = tail[(at + 1)..].take_while { |line| !line.match?(KIRO_SENTENCE_END) }
+                               .map(&:strip).join(" ").presence
+    # The dialog is tall and Kiro folds finished calls into a summary, so the last call
+    # can sit above the tail window: look for it in the whole scrollback, above the dialog.
+    history_at = history.rindex { |line| line.match?(/\A\s*Question\z/) }
+    above = history_at ? history[0...history_at] : tail[0...at]
+    command = last_call(above)
+    # Kiro redraws its screen in place: the finished calls are gone from the pane, but
+    # the stream it sent still has them.
+    command ||= last_call(log_lines[0...(log_lines.rindex { |line| line.match?(/\A\s*Question\z/) } || log_lines.size)],
+                          KIRO_LOG_CALL_LINE)
+    parts = []
+    parts << "Kiro said: \"#{clip(sentence, 240)}\"." if sentence
+    parts << "Last command: #{clip(command, 120)}." if command
+    parts.join(" ")
+  end
+  private_class_method :kiro_question_detail
+
+  def self.last_call(lines, pattern = KIRO_CALL_LINE)
+    lines.reverse_each.filter_map { |line| line[pattern, 1] }.first
+  end
+  private_class_method :last_call
+
+  # The pane with its scrollback, for the details a message quotes from above the screen.
+  def self.history(text)
+    Sessions::ScreenDigest.lines(text, last: HISTORY_LINES)
+  end
+  private_class_method :history
+
+  def self.clip(text, length)
+    text = text.strip
+    text.length > length ? "#{text[0, length]}…" : text
+  end
+  private_class_method :clip
 
   # The pane's trailing block: the last TAIL_LINES nonblank lines. tmux pads
   # capture-pane output to the pane height and a TUI dialog is drawn with blank
