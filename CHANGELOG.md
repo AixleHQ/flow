@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- Sentry receives less from the Rails app and the Temporal worker. Rails log lines are no longer copied to Sentry Logs: the request line carried the client IP, the user id and the request parameters. Sentry Logs now hold one entry per web request, with the controller, action, status, timings and the path without its query string, and no SQL. Breadcrumbs on error reports no longer carry SQL text or query strings. For operators: application logs stay on the container's standard output, so a log search or alert built on Sentry Logs has to move to wherever those are collected.
+
 ## [2.1.1] - 2026-12-15
 
 ### Changed

@@ -51,8 +51,30 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     config = configured
 
     assert_equal false, config.send_default_pii # rubocop:disable Minitest/RefuteFalse
-    assert_includes config.enabled_patches, :logger
     assert_includes config.enabled_patches, :http
+  end
+
+  test "Rails log lines and SQL statements are not copied to Sentry Logs, requests are" do
+    config = configured
+
+    refute_includes config.enabled_patches, :logger
+    assert_equal [ :action_controller ], config.rails.structured_logging.subscribers.keys
+    assert config.rails.structured_logging.enabled
+  end
+
+  test "a request log is sent without its params and without the query string" do
+    # The attributes sentry-rails' ActionControllerSubscriber logs a request with.
+    log = Sentry::LogEvent.new(level: :info, body: "Web::Company::BoardTasksController#index", attributes: {
+      controller: "Web::Company::BoardTasksController", action: "index", method: "GET", status: 200,
+      path: "/company/projects/7/board?search=jane%40example.com", params: { "search" => "jane@example.com" }
+    })
+
+    assert_same log, configured.before_send_log.call(log)
+    assert_equal(
+      { controller: "Web::Company::BoardTasksController", action: "index", method: "GET", status: 200,
+        path: "/company/projects/7/board" },
+      log.attributes
+    )
   end
 
   test "the OTLP ingest route is never traced" do
@@ -78,18 +100,40 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     assert_equal({ "Accept" => "json" }, request.headers)
   end
 
-  test "breadcrumbs drop the params of the ingest route and the runner gateway, and keep the others" do
-    before_breadcrumb = configured.before_breadcrumb
-    crumb = ->(controller) { Sentry::Breadcrumb.new(data: { controller: controller, action: "create", params: { "stdout" => "s3cr3t" } }) }
+  test "an event carries neither the query string nor the request body" do
+    env = Rack::MockRequest.env_for(
+      "https://flow.test/company/sessions?search=jane%40example.com", method: "POST", params: { "title" => "Call Jane" }
+    )
+    config = configured
 
-    [ "RunnerGateway::V1::OperationResultsController", "RunnerGateway::V1::OperationsController",
-      SentryConfiguration::USAGE_INGEST_CONTROLLER ].each do |controller|
-      data = before_breadcrumb.call(crumb.call(controller), {}).data
-      assert_equal({ controller: controller, action: "create", params: "[FILTERED]" }, data)
+    request = Sentry::RequestInterface.new(env: env, data_collection: config.data_collection,
+                                           rack_env_whitelist: config.rack_env_whitelist)
+
+    assert_equal "https://flow.test/company/sessions", request.url
+    assert_nil request.query_string
+    assert_nil request.data
+  end
+
+  test "breadcrumbs carry no params, no SQL and no query strings" do
+    before_breadcrumb = configured.before_breadcrumb
+    data = ->(crumb_data) { before_breadcrumb.call(Sentry::Breadcrumb.new(data: crumb_data), {}).data }
+
+    [ "RunnerGateway::V1::OperationResultsController", "Api::V1::Internal::UsageStatisticsController",
+      "Web::Company::BoardTasksController" ].each do |controller|
+      assert_equal(
+        { controller: controller, action: "create", path: "/board" },
+        data.call({ controller: controller, action: "create", path: "/board?search=jane", params: { "stdout" => "s3cr3t" } })
+      )
     end
 
-    kept = before_breadcrumb.call(crumb.call("Company::ProjectsController"), {}).data
-    assert_equal({ "stdout" => "s3cr3t" }, kept[:params])
+    assert_equal(
+      { name: "BoardTask Load", cached: false },
+      data.call({ sql: "SELECT * FROM board_tasks WHERE title ILIKE '%jane%'", name: "BoardTask Load", cached: false })
+    )
+    assert_equal(
+      { status: 302, location: "https://flow.test/sign_in" },
+      data.call({ status: 302, location: "https://flow.test/sign_in?email=jane%40example.com" })
+    )
   end
 
   test "the app tokens Forge sends with every Bitbucket invocation are dropped" do
