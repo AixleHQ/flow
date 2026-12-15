@@ -770,6 +770,35 @@ describe('SessionShowContent', () => {
       expect(frame).not.toHaveAttribute('data-maximized');
     });
 
+    it('opens a session read as a chat without the editor, which the person brings back', async () => {
+      answerFetch({
+        'GET /api/v1/terminal_sessions/:id/chat': {
+          status: 'ok',
+          live: true,
+          entries: [],
+          updates: [],
+          cursor: null,
+          reset: true,
+        },
+      });
+      renderPage(
+        <SessionShowContent
+          session={liveSession({ ideUrl: 'https://host.test/ide', chatUrl: '/api/v1/terminal_sessions/1/chat' })}
+          cableStream="signed-stream"
+          context={ctx}
+        />,
+      );
+
+      expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
+      expect(screen.queryByTitle('VS Code Editor')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: /show editor/i }));
+
+      expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('radio', { name: 'Terminal' }));
+      expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
+    });
+
     it('takes the shortcut from inside the terminal but leaves Esc there to the CLI', async () => {
       renderPage(<SessionShowContent session={liveSession()} cableStream="signed-stream" context={ctx} />);
       const frame = screen.getByRole('region', { name: 'Console' });
