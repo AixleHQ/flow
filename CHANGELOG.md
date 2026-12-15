@@ -20,6 +20,7 @@ governance, community health — carry none.
 - Local setup: `make setup` no longer prints every SQL statement while it seeds the database, and it ends with where to sign in.
 - TRADEMARK.md no longer names the project's former codename.
 - `/api/v1` and the web app's other JSON requests answer an error with `code`, `message` and, when it carries data, `details`, instead of `error` or `errors`. "Errors" in the API reference lists the codes.
+- Sentry receives less from the Rails app and the Temporal worker. Rails log lines are no longer copied to Sentry Logs: the request line carried the client IP, the user id and the request parameters. Sentry Logs now hold one entry per web request, with the controller, action, status, timings and the path without its query string, and no SQL. Breadcrumbs on error reports no longer carry SQL text or query strings. For operators: application logs stay on the container's standard output, so a log search or alert built on Sentry Logs has to move to wherever those are collected.
 
 ### Fixed
 
