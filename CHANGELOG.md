@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-15
+
 ### Added
 
 - **Tasks**: a board can define its own task fields (text, number, date or a choice from a list)
@@ -43,6 +45,7 @@ governance, community health — carry none.
   `board_add_comment` and `add_board_comment`; a comment that has replies can no longer be deleted.
 
 ### Changed
+
 - **Profile**: **Disable all MCP access** no longer signs Aixle's own apps out. It takes the MCP server away from them, and they stay signed in for your companies, projects and Inbox.
 - **Profile**: when you connect an app, a company that needs another sign-in method, such as its SSO, has a link on the consent screen that signs you in with that method and brings you back, so the app reaches that company too.
 - **Profile**: an app connecting to Aixle may no longer call itself by a name starting with "Aixle", so a consent screen that names Aixle, in bold, is always one of Aixle's own apps.
@@ -2311,7 +2314,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.0.1...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.0...develop
+[2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/AixleHQ/flow/compare/v1.30.0...v2.0.0
 [1.30.0]: https://github.com/AixleHQ/flow/compare/v1.29.0...v1.30.0
