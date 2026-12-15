@@ -13,7 +13,7 @@ class ApplicationResource
     end
 
     def _preserve_keys
-      @_preserve_keys || []
+      @_preserve_keys || (superclass.respond_to?(:_preserve_keys) ? superclass._preserve_keys : [])
     end
   end
 
