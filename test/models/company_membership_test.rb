@@ -191,6 +191,54 @@ class CompanyMembershipTest < ActiveSupport::TestCase
     assert owner.save
   end
 
+  # A soft-deleted user keeps an active membership (User#soft_delete!) but cannot
+  # sign in, so they are not the "other" owner or admin that lets one step down.
+  test "a soft-deleted co-owner does not let the last live owner step down, be suspended or revoked" do
+    owner = create(:company_membership, :owner, user: @user, company: @company)
+    create(:company_membership, :admin, user: create(:user), company: @company)
+    create(:company_membership, :owner, user: create(:user), company: @company).user.soft_delete!
+
+    owner.role = "admin"
+    assert_not owner.valid?
+    assert_includes owner.errors[:base], CompanyMembership::LAST_OWNER
+
+    %i[suspend revoke].each do |event|
+      owner.reload.aasm(:state).fire(event)
+      assert_not owner.save, event
+      assert_includes owner.errors[:base], CompanyMembership::LAST_OWNER
+    end
+    assert_not owner.reload.destroy
+    assert_includes owner.errors[:base].to_sentence, "last owner of #{@company.name}"
+    assert owner.reload.active?
+  end
+
+  test "a soft-deleted co-admin does not let the last live admin be demoted or revoked" do
+    admin = create(:company_membership, :admin, user: @user, company: @company)
+    create(:company_membership, :admin, user: create(:user), company: @company).user.soft_delete!
+
+    admin.role = "employee"
+    assert_not admin.valid?
+    assert_includes admin.errors[:base].to_sentence, "last admin"
+
+    admin.reload.aasm(:state).fire(:revoke)
+    assert_not admin.save
+    assert_includes admin.errors[:base].to_sentence, "last admin"
+    assert admin.reload.active?
+  end
+
+  test "heir_for skips a soft-deleted admin, however old" do
+    deleted_admin = create(:user, :admin, company: @company)
+    deleted_admin.company_memberships.sole.update!(accepted_at: 3.days.ago)
+    live_admin = create(:user, :admin, company: @company)
+    live_admin.company_memberships.sole.update!(accepted_at: 1.hour.ago)
+    deleted_admin.soft_delete!
+
+    assert_equal live_admin.id, CompanyMembership.heir_for(@company, excluding_user: @user).user_id
+
+    live_admin.soft_delete!
+    assert_nil CompanyMembership.heir_for(@company, excluding_user: @user)
+  end
+
   test "a partner agency's person is never an owner" do
     agency = create(:agency)
     create(:agency_attachment, agency: agency, company: @company)
