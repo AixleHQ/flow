@@ -79,7 +79,11 @@ module Notifications
         def quotes(notifications) = excerpts(notifications, TaskComment, :comment_id, :body)
 
         def meta(notification) = [ project_name(notification), "Tasks" ].compact
-        def target_path(notification) = task_path(notification)
+
+        def target_path(notification)
+          comment_id = param(notification, :comment_id)
+          task_path(notification, anchor: comment_id && TaskCommentLink.anchor(comment_id))
+        end
       end
     end
   end

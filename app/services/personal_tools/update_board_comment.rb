@@ -30,7 +30,8 @@ module PersonalTools
       comment = TaskService.update_comment(task: task, comment: comment, params: { body: params[:body] }, actor: user)
       return error("Failed to update comment: #{comment.errors.full_messages.to_sentence}") if comment.errors.any?
 
-      success(id: comment.id, task_id: task.id, task_number: task.number, body: comment.body)
+      success(id: comment.id, url: TaskCommentLink.url(comment, task: task), task_id: task.id, task_number: task.number,
+              body: comment.body)
     end
   end
 end

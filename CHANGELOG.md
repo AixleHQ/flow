@@ -25,6 +25,9 @@ governance, community health — carry none.
   chip beside its **Completed** status in the list, naming the skipped steps on hover.
 - **Profile**: Aixle's own apps, starting with Aixle Work, can sign in with your Aixle account and show your companies, projects and Inbox, updated live. They are listed under **Profile → Security → Signed-in apps**, where you sign each one out; the consent screen asks to **Sign in to Aixle Work** and lists the companies the app will reach.
 - **Inbox**: each time one of Aixle's own apps, such as Aixle Work, signs in to your account, your Inbox says which app and from which browser and address, with a link to sign it out.
+- **Tasks**: a link to a comment opens the task on the **Comments** tab, scrolled to that comment
+  and highlighted, and a new-comment notice in the Inbox opens on its comment. Agents get the
+  comment's link as `url` from `board_add_comment` and `board_get_comments`, to post it to Slack.
 
 ### Changed
 - **Profile**: **Disable all MCP access** no longer signs Aixle's own apps out. It takes the MCP server away from them, and they stay signed in for your companies, projects and Inbox.
@@ -33,6 +36,8 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Tasks**: **Copy link** under a comment copies the task page's address for that comment; it
+  added a second `#comment-…` when the page was already open on a comment.
 - **Sessions & Runs**: usage of an OpenCode session started on a model picked in Flow is recorded
   under that model, not as `unknown`.
 - **Sessions & Runs**: a run's line under its name (id, session count, task) no longer runs over

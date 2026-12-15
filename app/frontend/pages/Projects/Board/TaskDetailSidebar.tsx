@@ -55,7 +55,7 @@ import {
   IconWorldWww,
   IconX,
 } from '@tabler/icons-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import {
   Bar,
@@ -146,6 +146,13 @@ const AUTHOR_TYPES = [
 // Gate states that still hold the column auto-trigger or still need a person — the only ones worth
 // offering a delete button for.
 const GATE_UNRESOLVED_STATUSES = new Set(['pending', 'stale']);
+
+const COMMENT_ANCHOR = /^#comment-(\d+)$/;
+
+function linkedCommentFromUrl(): number | null {
+  const match = COMMENT_ANCHOR.exec(window.location.hash);
+  return match ? Number(match[1]) : null;
+}
 
 const DRAWER_SIZE = 620;
 // Expanding must never narrow the drawer — a plain 50vw did, on any screen under 1240px wide.
@@ -412,6 +419,8 @@ export function TaskDetailSidebar({
   const [deletingComment, setDeletingComment] = useState(false);
   const [authorFilter, setAuthorFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
+  const [linkedCommentId, setLinkedCommentId] = useState<number | null>(null);
+  const scrolledToCommentId = useRef<number | null>(null);
   const [triggeringWorkflow, setTriggeringWorkflow] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const [deletingGateId, setDeletingGateId] = useState<number | null>(null);
@@ -501,7 +510,10 @@ export function TaskDetailSidebar({
 
   useEffect(() => {
     if (task) {
-      setTab('details');
+      const linked = linkedCommentFromUrl();
+      setTab(linked === null ? 'details' : 'comments');
+      setLinkedCommentId(linked);
+      scrolledToCommentId.current = null;
       setEdits({});
       setEditing([]);
       setDeleteConfirm(false);
@@ -511,6 +523,31 @@ export function TaskDetailSidebar({
       setTagFilter('');
     }
   }, [task?.id]);
+
+  useEffect(() => {
+    const followCommentLink = () => {
+      const linked = linkedCommentFromUrl();
+      if (linked === null) return;
+      setTab('comments');
+      setAuthorFilter('');
+      setTagFilter('');
+      setLinkedCommentId(linked);
+      scrolledToCommentId.current = null;
+    };
+    window.addEventListener('hashchange', followCommentLink);
+    return () => window.removeEventListener('hashchange', followCommentLink);
+  }, []);
+
+  // A ref callback, not an effect: in the drawer the comment mounts a frame after the panel does
+  // (the drawer renders through a portal), so only its own mount knows when it can be scrolled to.
+  const scrollToLinkedComment = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node || scrolledToCommentId.current === linkedCommentId) return;
+      scrolledToCommentId.current = linkedCommentId;
+      node.scrollIntoView({ block: 'center' });
+    },
+    [linkedCommentId],
+  );
 
   const isEditing = (section: EditSection) => editing.includes(section);
 
@@ -1652,6 +1689,12 @@ export function TaskDetailSidebar({
             </Box>
           </Box>
 
+          {linkedCommentId !== null && !comments.some((c) => c.id === linkedCommentId) && (
+            <Text size="sm" c="dimmed" py="sm" role="status">
+              The linked comment is no longer on this task.
+            </Text>
+          )}
+
           {/* Comment list */}
           {filteredComments.length === 0 ? (
             <Text size="sm" c="dimmed" ta="center" py="xl">
@@ -1667,7 +1710,15 @@ export function TaskDetailSidebar({
                 .slice(0, 2)
                 .toUpperCase();
               return (
-                <Box key={c.id} style={{ padding: '16px 0', borderBottom: '1px solid rgba(41,39,38,0.6)' }}>
+                <Box
+                  component="article"
+                  key={c.id}
+                  id={`comment-${c.id}`}
+                  ref={c.id === linkedCommentId ? scrollToLinkedComment : undefined}
+                  className={c.id === linkedCommentId ? styles.linkedComment : undefined}
+                  aria-current={c.id === linkedCommentId ? 'location' : undefined}
+                  style={{ padding: '16px 0', borderBottom: '1px solid rgba(41,39,38,0.6)' }}
+                >
                   {/* Comment header */}
                   <Box style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {/* Avatar */}
@@ -1850,30 +1901,32 @@ export function TaskDetailSidebar({
                       <IconMessage size={13} />
                       Reply
                     </Box>
-                    <Box
-                      component="button"
-                      onClick={() =>
-                        navigator.clipboard?.writeText(`${window.location.href}#comment-${c.id}`).catch(() => undefined)
-                      }
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--mantine-color-placeholder)',
-                        fontFamily: 'inherit',
-                        fontSize: 12,
-                        padding: '4px 8px',
-                        borderRadius: 5,
-                        cursor: 'pointer',
-                        transition: 'color .12s, background .12s',
-                      }}
-                      className={styles.cmtAct}
-                    >
-                      <IconLink size={13} />
-                      Copy link
-                    </Box>
+                    <CopyButton value={`${window.location.origin}${taskPagePath}#comment-${c.id}`}>
+                      {({ copied, copy }) => (
+                        <Box
+                          component="button"
+                          onClick={copy}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            background: 'none',
+                            border: 'none',
+                            color: 'var(--mantine-color-placeholder)',
+                            fontFamily: 'inherit',
+                            fontSize: 12,
+                            padding: '4px 8px',
+                            borderRadius: 5,
+                            cursor: 'pointer',
+                            transition: 'color .12s, background .12s',
+                          }}
+                          className={styles.cmtAct}
+                        >
+                          {copied ? <IconCheck size={13} /> : <IconLink size={13} />}
+                          {copied ? 'Link copied' : 'Copy link'}
+                        </Box>
+                      )}
+                    </CopyButton>
                   </Box>
                 </Box>
               );

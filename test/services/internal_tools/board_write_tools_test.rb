@@ -328,6 +328,8 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal "Implementation complete", comment.body
     assert_equal "agent", comment.author_type
     assert_includes comment.tags, "change_log"
+    assert_equal "#{Settings.protocol}://#{Settings.domain}/company/#{@company.slug}/projects/#{@project.id}" \
+                 "/tasks/#{@task.number}#comment-#{comment.id}", data["url"]
   end
 
   test "board_add_comment records the session's user, not the card's assignee" do
@@ -353,6 +355,8 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     comment = Notification.find_by!(user: assignee_on_card, kind: "task.commented")
     assert_equal "Claude Code (agent) commented on #1 Test task",
                  comment.kind_definition.title(comment).pluck(:text).join.sub(/#\d+/, "#1")
+    assert_equal "/company/#{@company.slug}/projects/#{@project.id}/tasks/#{@task.number}" \
+                 "#comment-#{@task.task_comments.sole.id}", comment.kind_definition.target_path(comment)
     assigned = Notification.find_by!(user: @user, kind: "task.assigned")
     assert_match(/\AClaude Code assigned you /, assigned.kind_definition.title(assigned).pluck(:text).join)
   end

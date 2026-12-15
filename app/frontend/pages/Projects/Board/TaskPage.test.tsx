@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoardColumn } from 'test/factories/boardColumn';
 import { buildBoardTask } from 'test/factories/boardTask';
+import { buildTaskComment } from 'test/factories/taskComment';
 import { answerFetch } from 'test/fetchStub';
 import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 import type BoardTask from 'types/generated/BoardTask';
@@ -88,6 +89,25 @@ describe('Projects/Board/TaskPage', () => {
     await user.click(screen.getByRole('button', { name: 'Copy link to task' }));
 
     expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/company/projects/7/tasks/27`);
+  });
+
+  it('opens a comment link on the Comments tab with that comment highlighted', () => {
+    const pageUrl = window.location.href;
+    window.history.replaceState(null, '', '#comment-5');
+
+    renderAuthedPage(<TaskPage />, {
+      props: {
+        ...pageProps(),
+        taskComments: [
+          buildTaskComment({ id: 4, body: 'Should statuses be per team?' }),
+          buildTaskComment({ id: 5, body: 'No, one list for the company' }),
+        ],
+      },
+    });
+    window.history.replaceState(null, '', pageUrl);
+
+    expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('article', { current: 'location' })).toHaveTextContent('No, one list for the company');
   });
 
   it('says when the task is archived', () => {

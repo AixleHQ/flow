@@ -6,7 +6,9 @@ module InternalTools
 
     tool do
       display_name "Board Add Comment"
-      description "Add an agent comment to a task on the current board. Markdown is supported in the body field (bold, italic, code blocks, lists, links, tables, etc.)."
+      description "Add an agent comment to a task on the current board. Markdown is supported in the body field " \
+                  "(bold, italic, code blocks, lists, links, tables, etc.). Returns the comment's url: a link that " \
+                  "opens the task on this comment, to share it (in Slack, say)."
       tags :board
       input_schema({
         type: "object",
@@ -65,6 +67,7 @@ module InternalTools
 
       success({
         id: comment.id,
+        url: TaskCommentLink.url(comment, task: task),
         body: comment.body.truncate(200),
         tags: comment.tags
       }.to_json)
