@@ -66,7 +66,7 @@ module Sessions
                                                              prompt_path: "/tmp/.aixle-prompt", resume_id: "sess 1")
 
         assert_equal "node #{Bridge::SCRIPT_PATH} --dialect acp --model claude-haiku-4.5 --effort high " \
-                     "--prompt-file /tmp/.aixle-prompt --resume sess\\ 1 -- kiro-cli acp", command
+                     "--prompt-file /tmp/.aixle-prompt --resume sess\\ 1 -- kiro-cli acp --agent-engine v3", command
         assert_match Regexp.new(Bridge::PROCESS), command
         assert_no_match Regexp.new(Bridge::PROCESS), "sh -c pkill -TERM -f #{Shellwords.shellescape(Bridge::PROCESS)}"
       end

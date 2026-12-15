@@ -486,9 +486,11 @@ module Agents
     def resume_arguments(id) = "--resume-id #{id}"
 
     # `kiro-cli acp` refuses --model, --effort and the --trust flags on V3: the bridge sets
-    # model and effort among the session's config options and grants what Kiro asks.
+    # model and effort among the session's config options and grants what Kiro asks. Left to
+    # itself Kiro picks V2, which speaks another protocol, for ACP clients it knows to need it
+    # and where V3 cannot run, so the engine is named.
     def chat_command(mode:, model: nil, effort: nil, resume: nil)
-      ChatCommand.new(dialect: "acp", command: "kiro-cli acp", model: model, effort: effort)
+      ChatCommand.new(dialect: "acp", command: "kiro-cli acp --agent-engine v3", model: model, effort: effort)
     end
 
     def session_command(mode:, model: nil, effort: nil)
