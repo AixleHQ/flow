@@ -17,6 +17,12 @@ governance, community health — carry none.
 
 - Sentry receives less from the Rails app and the Temporal worker. Rails log lines are no longer copied to Sentry Logs: the request line carried the client IP, the user id and the request parameters. Sentry Logs now hold one entry per web request, with the controller, action, status, timings and the path without its query string, and no SQL. Breadcrumbs on error reports no longer carry SQL text or query strings, and a database span in a trace carries only the statement's first keyword (`SELECT`, `UPDATE`), not its text. In those entries, in breadcrumbs and in the address of an error report, the token of a sign-in, password reset, invitation, share, chat account link or tracker webhook address is replaced with `[token]`. For operators: application logs stay on the container's standard output, so a log search or alert built on Sentry Logs has to move to wherever those are collected.
 
+## [2.1.2] - 2026-12-15
+
+### Fixed
+
+- Runners: in host mode, `gh` in a session with GitHub repositories attached now works with the session's GitHub credential, as in container mode: the session kit puts Aixle's `gh` wrapper first on the agent's PATH, ahead of the machine's own `gh` ([#1150](https://github.com/AixleHQ/flow/pull/1150)).
+
 ## [2.1.1] - 2026-12-15
 
 ### Changed
@@ -2328,7 +2334,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.1...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.2...develop
+[2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1
