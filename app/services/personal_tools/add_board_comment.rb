@@ -4,7 +4,8 @@ module PersonalTools
   class AddBoardComment < Base
     tool do
       display_name "Add Board Comment"
-      description "Add a comment to a board task. Markdown is supported in the body."
+      description "Add a comment to a board task. Markdown is supported in the body. Returns the comment's url: " \
+                  "a link that opens the task on this comment."
       audience :user
       tags :board
       param :project_id, type: :integer, description: "Project id.", required: true
@@ -25,7 +26,8 @@ module PersonalTools
       )
       return error("Failed to add comment: #{comment.errors.full_messages.to_sentence}") unless comment.persisted?
 
-      success(id: comment.id, task_id: task.id, task_number: task.number, author: user.name)
+      success(id: comment.id, url: TaskCommentLink.url(comment, task: task), task_id: task.id, task_number: task.number,
+              author: user.name)
     end
   end
 end

@@ -350,6 +350,9 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     comments = payload(call_tool("list_board_comments", { project_id: @project.id, task_id: @task.id }))["comments"]
     assert_equal "hello", comments.first["body"]
     assert_equal "human", comments.first["author_type"]
+    url = "#{Settings.protocol}://#{Settings.domain}/company/#{@company.slug}/projects/#{@project.id}" \
+          "/tasks/#{@task.number}#comment-#{payload(body)["id"]}"
+    assert_equal [ url, url ], [ payload(body)["url"], comments.first["url"] ]
   end
 
   test "update_board_comment edits the caller's own recent comment" do

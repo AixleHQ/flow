@@ -4,7 +4,8 @@ module PersonalTools
   class ListBoardComments < Base
     tool do
       display_name "List Board Comments"
-      description "List comments on a board task, newest first."
+      description "List comments on a board task, newest first. Each comment carries its url: a link that opens " \
+                  "the task on that comment."
       audience :user
       tags :board
       read_only
@@ -22,8 +23,8 @@ module PersonalTools
       return error(task_not_found) unless task
 
       rows = task.task_comments.includes(:author).order(created_at: :desc).limit(LIMIT).map do |c|
-        { id: c.id, body: c.body, author: c.author&.name, author_type: c.author_type, tags: c.tags,
-          created_at: c.created_at }
+        { id: c.id, url: TaskCommentLink.url(c, task: task), body: c.body, author: c.author&.name,
+          author_type: c.author_type, tags: c.tags, created_at: c.created_at }
       end
       success(task_id: task.id, task_number: task.number, comments: rows)
     end

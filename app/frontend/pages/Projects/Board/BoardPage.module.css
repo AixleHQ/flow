@@ -318,6 +318,27 @@
   background: var(--app-bg-elevated) !important;
 }
 
+.linkedComment {
+  margin: 0 -12px;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  border-radius: 6px;
+  background: var(--mantine-color-brand-light);
+  box-shadow: inset 3px 0 0 var(--app-primary);
+  animation: linkedCommentFlash 1.6s ease-out;
+}
+
+@keyframes linkedCommentFlash {
+  0%, 30% { background: var(--mantine-color-brand-light-hover); }
+  100% { background: var(--mantine-color-brand-light); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linkedComment {
+    animation: none;
+  }
+}
+
 /* Task detail panel — tabs list */
 .detailTabsList {
   border-bottom: 1px solid var(--app-border-default);

@@ -277,6 +277,9 @@ class InternalTools::BoardReadToolsTest < ActiveSupport::TestCase
     assert_equal 2, data.size
     assert data.first.key?("author_name")
     assert data.first.key?("author_type")
+    task_url = "#{Settings.protocol}://#{Settings.domain}/company/#{@company.slug}/projects/#{@project.id}/tasks/#{@task.number}"
+    assert_equal @task.task_comments.order(created_at: :desc).map { |c| "#{task_url}#comment-#{c.id}" },
+                 data.pluck("url")
   end
 
   test "board_get_comments filters by tag" do

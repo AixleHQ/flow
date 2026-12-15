@@ -103,6 +103,13 @@ that address — the one to share or to keep in release notes. The page has the
 drawer's tabs, with the properties beside the description, and still opens once
 the task is archived.
 
+A comment has a link of its own: **Copy link** under the comment copies the task
+page's address with `#comment-<id>` on the end. The link opens the task on the
+**Comments** tab, scrolled to that comment and highlighted; if the comment has
+since been deleted, the tab says so. Agents get the same link as `url` from
+`board_add_comment` and `board_get_comments`, so a step can post it to Slack, and
+a new-comment notice in the Inbox opens on its comment.
+
 ### Finding a card by id
 
 Press `/` to open search and type the id (`42` or `#42`). The exact match

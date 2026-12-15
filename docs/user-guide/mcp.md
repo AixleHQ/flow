@@ -177,7 +177,9 @@ there.
 
 `update_board_comment` edits a comment on the same terms as the board: only
 your own, and only within 3 hours of posting it. A comment an agent wrote in a
-session stays as it is.
+session stays as it is. `add_board_comment`, `list_board_comments` and
+`update_board_comment` return each comment's `url`, the link that opens the task
+on that comment.
 
 Files go onto a task without passing through the agent's context:
 `create_task_asset_upload` returns an upload URL valid for an hour, the

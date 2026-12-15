@@ -105,11 +105,11 @@ module Notifications
       company_project_workflow_run_path(notification.project_id, run_id, company_slug: company_slug(notification))
     end
 
-    def task_path(notification)
+    def task_path(notification, anchor: nil)
       number = param(notification, :task_number)
       return nil unless notification.project_id && number
 
-      company_project_task_path(notification.project_id, number, company_slug: company_slug(notification))
+      company_project_task_path(notification.project_id, number, company_slug: company_slug(notification), anchor: anchor)
     end
 
     def project_name(notification)
