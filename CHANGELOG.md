@@ -18,6 +18,10 @@ governance, community health — carry none.
 - **Sessions & Runs**: a session can run as a chat: Aixle drives the agent CLI over its own protocol (ACP, Claude Code's stream-json, Codex's app-server) for all nine runtimes, and the session page shows the conversation — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan). Its owner writes to the agent from the chat, and **Stop** ends the agent's turn. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
 - **Sessions & Runs**: **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Run sessions as** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end. A session on a runner that runs the CLI on its own machine runs in the terminal.
 
+### Fixed
+
+- **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
+
 ## [2.1.2] - 2026-12-15
 
 ### Fixed
