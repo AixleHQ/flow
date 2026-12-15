@@ -1,4 +1,5 @@
 #!/bin/bash
+# aixle-gh-wrapper (marker: other copies of this script on PATH are recognised by it)
 # `gh` for a session with GitHub repositories attached, installed ahead of the
 # real one on PATH by the agent base image (docker/base/Dockerfile). A host-mode
 # session does not run in that image: kit-build.sh puts this script, as `gh`, in
@@ -12,14 +13,21 @@
 # configuration is asked: `-R/--repo`, GH_REPO or a `gh api repos/<owner>/<repo>`
 # path, else the checkout the call runs in, else the session's only GitHub
 # checkout.
+#
+# The real gh is the first `gh` on PATH that is not a copy of this wrapper. A copy
+# is recognised by the marker on line 2, not by path, so the kit's host-bin copy
+# and the image's /usr/local/bin/gh never take each other for the real one and
+# exec each other forever.
 set -uo pipefail
+
+is_wrapper() { head -c 256 "$1" 2>/dev/null | grep -aq 'aixle-gh-wrapper'; }
 
 self="$(readlink -f "${BASH_SOURCE[0]}")"
 real=""
 IFS=: read -ra path_dirs <<<"${PATH:-}"
 for dir in "${path_dirs[@]}"; do
   candidate="${dir:-.}/gh"
-  if [ -x "$candidate" ] && [ "$(readlink -f "$candidate")" != "$self" ]; then
+  if [ -x "$candidate" ] && [ "$(readlink -f "$candidate")" != "$self" ] && ! is_wrapper "$candidate"; then
     real="$candidate"
     break
   fi
