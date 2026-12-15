@@ -58,8 +58,9 @@ module BoardTaskDetail
       },
       task_activities: -> {
         next [] unless task
+        field_labels = BoardField.labels_for(task.board_id)
         task.board_activities.includes(:actor, :board_task).order(created_at: :desc)
-            .map { |a| BoardActivityResource.new(a, params: { without_changes: true }).to_h }
+            .map { |a| BoardActivityResource.new(a, params: { without_changes: true, field_labels: field_labels }).to_h }
       },
       task_workflow_runs: -> {
         next [] unless task

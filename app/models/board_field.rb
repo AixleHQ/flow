@@ -40,6 +40,10 @@ class BoardField < ApplicationRecord
   after_commit :touch_board
 
   # The key a label gives when none is named: "Start date" -> "start_date".
+  def self.labels_for(board_id)
+    where(board_id: board_id).pluck(:key, :label).to_h
+  end
+
   def self.key_for(label)
     key = label.to_s.parameterize(separator: "_").delete_prefix("_").first(40).delete_suffix("_")
     key.match?(/\A[a-z]/) ? key : "field_#{key}".first(40).delete_suffix("_")

@@ -57,9 +57,10 @@ class Web::Company::Projects::BoardsController < Web::Company::Projects::Applica
       current_user_id: -> { current_user.id },
       cable_stream: -> { inertia_cable_stream(board) },
       recent_activities: InertiaRails.defer {
+        field_labels = BoardField.labels_for(board.id)
         board.board_activities.includes(:actor, :board_task)
              .order(created_at: :desc).limit(20)
-             .map { |a| BoardActivityResource.new(a, params: { without_changes: true }).to_h }
+             .map { |a| BoardActivityResource.new(a, params: { without_changes: true, field_labels: field_labels }).to_h }
       },
       **task_detail_props(task)
     }

@@ -53,6 +53,16 @@ class BoardActivityChangesTest < ActiveSupport::TestCase
     ], entries
   end
 
+  test "a feed that passes the board's field labels names its fields without a query per activity" do
+    activity = BoardActivity.create!(board: @board, board_task: @task, actor: @user, actor_type: :human,
+                                     event_type: :task_updated,
+                                     metadata: { "changes" => { "field_values" => [ {}, { "start_date" => "2026-12-20" } ] } })
+
+    labels = assert_no_queries { BoardActivityChanges.new(activity, field_labels: { "start_date" => "Start date" }).labels }
+
+    assert_equal [ "Start date" ], labels
+  end
+
   test "names what no longer exists as deleted" do
     entries = changes_of("assignee_id" => [ 0, nil ], "parent_task_id" => [ 0, nil ]).entries
 

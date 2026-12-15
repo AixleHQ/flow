@@ -18,8 +18,11 @@ class BoardActivityChanges
   ASSIGNEE_FIELDS = %w[assignee_id assignee_team_id].freeze
   FIELD_PREFIX = "field:"
 
-  def initialize(activity)
+  # `field_labels` (field key => label) is the board's, read once by a caller that lists many
+  # activities; without it, the first field label costs a query of its own.
+  def initialize(activity, field_labels: nil)
     @activity = activity
+    @field_labels = field_labels
     recorded = activity.event_type.to_s == "task_updated" ? (activity.metadata || {})["changes"] : nil
     @changes = each_field_apart(recorded.is_a?(Hash) ? recorded : {})
   end
@@ -62,8 +65,8 @@ class BoardActivityChanges
   end
 
   def board_field_label(key)
-    @board_field_labels ||= @activity.board.board_fields.pluck(:key, :label).to_h
-    @board_field_labels.fetch(key) { key.humanize }
+    @field_labels ||= BoardField.labels_for(@activity.board_id)
+    @field_labels.fetch(key) { key.humanize }
   end
 
   def assignee_values

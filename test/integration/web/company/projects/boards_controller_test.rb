@@ -59,28 +59,26 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
     col = create(:board_column, board: board)
     task = create(:board_task, board: board, board_column: col)
 
-    Bullet.enable = false
     get company_project_board_path(@project, n: task.number)
     assert_inertia_page "Projects/Board/BoardPage"
-  ensure
-    Bullet.enable = true
   end
 
-  test "the board's fields reach the page, and a task's values keep their field keys as written" do
+  test "the board's fields reach the page, a task's values keep their keys, and its activity names them by label" do
     board = create(:board, project: @project)
     col = create(:board_column, board: board)
     board.board_fields.create!(label: "Start date", field_type: "date")
-    task = create(:board_task, board: board, board_column: col, field_values: { "start_date" => "2026-12-20" })
+    task = create(:board_task, board: board, board_column: col)
+    TaskService.update(task: task, params: { fields: { "start_date" => "2026-12-19" } }, actor: @user)
+    TaskService.update(task: task, params: { fields: { "start_date" => "2026-12-20" } }, actor: @user)
 
-    Bullet.enable = false
     get company_project_board_path(@project, n: task.number)
 
     assert_equal [ { "key" => "start_date", "fieldType" => "date" } ],
                  inertia.props[:boardFields].map { |field| field.slice("key", "fieldType") }
     assert_equal({ "start_date" => "2026-12-20" }, inertia.props[:selectedTask]["fields"])
     assert_equal({ "start_date" => "2026-12-20" }, inertia.props[:tasks].first["fields"])
-  ensure
-    Bullet.enable = true
+    assert_equal [ [ "Start date" ], [ "Start date" ] ],
+                 inertia.props[:taskActivities].map { |activity| activity["changedFields"] }
   end
 
   # The `?n=` param is the number the card shows, which restarts on every board —
@@ -94,14 +92,11 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
     create(:board_task, board: board, board_column: col)
     second = create(:board_task, board: board, board_column: col, title: "Second on this board")
 
-    Bullet.enable = false
     get company_project_board_path(@project, n: 2)
 
     assert_inertia_props do |props|
       props[:selectedTask][:id] == second.id && props[:selectedTask][:number] == 2
     end
-  ensure
-    Bullet.enable = true
   end
 
   test "a link from before board numbering, ?task=<id>, redirects to that task's ?n=<number>" do
@@ -152,7 +147,6 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
       title: "Checkout revamp", archived_at: Time.current)
     task = create(:board_task, board: board, board_column: col, parent_task: epic)
 
-    Bullet.enable = false
     get company_project_board_path(@project, n: task.number)
     assert_inertia_page "Projects/Board/BoardPage"
 
@@ -163,8 +157,6 @@ class Web::Company::Projects::BoardsControllerTest < ActionDispatch::Integration
         props[:selectedTask][:parentTaskId] == epic.id &&
         props[:selectedTask][:parentTaskTitle] == "Checkout revamp"
     end
-  ensure
-    Bullet.enable = true
   end
 
   test "show includes assets_count for each task without N+1 queries" do
