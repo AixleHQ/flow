@@ -5,7 +5,8 @@ module Slack
   # files:read) and stores each as a project-scoped Asset, returning the asset
   # ids so they can be passed into the workflow run as input_asset_ids. Per-file
   # failures are logged and skipped, never raised — a bad attachment must not lose
-  # the trigger. (Re-ingestion of the same message is already prevented upstream by
+  # the trigger. A Slack that does not answer ends the batch instead: the dispatch lock
+  # is held meanwhile, and every further file would wait out its own timeouts. (Re-ingestion of the same message is already prevented upstream by
   # the ReceivedWebhook event_id dedup.)
   class FileIngestor
     MAX_FILES = 10
@@ -22,7 +23,12 @@ module Slack
       token = @integration.credentials_data["bot_token"]
       return [] if token.blank? || files.blank?
 
-      Array(files).first(MAX_FILES).filter_map { |file| ingest_one(file, token) }
+      Array(files).first(MAX_FILES).each_with_object([]) do |file, ids|
+        ids << ingest_one(file, token)
+      rescue Slack::Client::Unreachable => e
+        Rails.logger.warn("[Slack::FileIngestor] stopped at file #{file['id']}: #{e.message}")
+        break ids
+      end.compact
     end
 
     private
@@ -39,6 +45,8 @@ module Slack
 
       body = Slack::Client.download_file(url: url, token: token, max_bytes: MAX_BYTES)
       create_asset(file, body).id
+    rescue Slack::Client::Unreachable
+      raise
     rescue Slack::Client::Error, ActiveRecord::RecordInvalid => e
       Rails.logger.warn("[Slack::FileIngestor] failed for file #{file['id']}: #{e.message}")
       nil
