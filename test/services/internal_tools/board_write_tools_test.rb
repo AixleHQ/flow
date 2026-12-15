@@ -96,14 +96,47 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
   end
 
   test "board_create_task into a column with an auto workflow starts that workflow for the session's user" do
-    @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
     ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
-    WorkflowService.expects(:enqueue).once
-                   .with(has_entries(workflow: @workflow, user: @user, task: responds_with(:title, "Auto card")))
+    WorkflowService.stubs(:dispatch_or_leave_to_relay)
+    enqueue = lambda do |workflow:, project:, user:, task:, **|
+      create(:workflow_run, workflow: workflow, project: project, user: user, board_task: task)
+    end
 
-    result = InternalTools::BoardCreateTask.new(params: { title: "Auto card", column_name: "In Dev" }, session: @session).execute
+    result = WorkflowService.stub(:enqueue, enqueue) do
+      InternalTools::BoardCreateTask.new(params: { title: "Auto card", column_name: "In Dev" }, session: @session).execute
+    end
 
     assert_equal 0, result[:exit_code]
+    data = JSON.parse(result[:stdout])
+    run = WorkflowRun.find_by!(board_task_id: data["id"])
+    assert_equal [ @workflow, @user ], [ run.workflow, run.user ]
+    assert_nil data["column_workflow"]
+  end
+
+  test "board_create_task into a column whose workflow refuses to start says why" do
+    create(:agent_credential, user: @user, company: @company)
+    ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
+
+    result = InternalTools::BoardCreateTask.new(params: { title: "Refused card", column_name: "In Dev" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    data = JSON.parse(result[:stdout])
+    assert_empty WorkflowRun.where(board_task_id: data["id"])
+    reason = TriggerDispatch.joins(:trigger_event).find_by!(trigger_events: { board_task_id: data["id"] }).detail["reason"]
+    assert_predicate reason, :present?
+    assert_equal "not started: #{reason}", data["column_workflow"]
+  end
+
+  test "board_create_task whose column launch failed says the run has not started yet" do
+    ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
+    WorkflowService.stubs(:enqueue).raises(StandardError, "database went away")
+
+    result = InternalTools::BoardCreateTask.new(params: { title: "Retry card", column_name: "In Dev" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    data = JSON.parse(result[:stdout])
+    assert_equal "pending", TriggerEvent.find_by!(board_task_id: data["id"]).relay_state
+    assert_equal "has not started a run yet: it will be retried in the background", data["column_workflow"]
   end
 
   test "board_create_task in a draft's test run creates the card without starting the column's live workflow" do
@@ -131,8 +164,30 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal 0, result[:exit_code]
     data = JSON.parse(result[:stdout])
     assert BoardTask.exists?(data["id"])
-    assert_equal "not started: no one to run it: the session has no user and the task's assignee cannot run workflows",
+    assert_equal "not started: no one to run it: the session has no user and the task has no assignee who can run workflows",
                  data["column_workflow"]
+  end
+
+  test "board_create_task with an assignee who cannot run the column's workflow blames that assignee" do
+    @session.stubs(:user).returns(nil)
+    ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
+
+    result = InternalTools::BoardCreateTask.new(
+      params: { title: "Assigned orphan", column_name: "In Dev", assignee_id: assignee_on_card.id }, session: @session
+    ).execute
+
+    assert_equal 0, result[:exit_code]
+    assert_equal "not started: no one to run it: the session has no user and the task's assignee cannot run workflows",
+                 JSON.parse(result[:stdout])["column_workflow"]
+  end
+
+  test "board_create_task tells the person it assigns the card to, naming the agent" do
+    perform_enqueued_jobs(only: Notifications::FanOutJob) do
+      InternalTools::BoardCreateTask.new(params: { title: "For you", assignee_id: assignee_on_card.id }, session: @session).execute
+    end
+
+    assigned = Notification.find_by!(user: assignee_on_card, kind: "task.assigned")
+    assert_match(/\AClaude Code assigned you /, assigned.kind_definition.title(assigned).pluck(:text).join)
   end
 
   test "board_create_task records the task_created activity as an agent's and the session's user as its creator" do

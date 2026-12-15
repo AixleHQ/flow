@@ -90,8 +90,8 @@ module InternalTools
         position: task.position,
         fields: task.field_values
       }
-      not_started = column_workflow_not_started(task, column, draft_test)
-      result[:column_workflow] = "not started: #{not_started}" if not_started
+      column_workflow = column_workflow_status(task, column, draft_test)
+      result[:column_workflow] = column_workflow if column_workflow
       success(result.to_json)
     rescue ActiveRecord::RecordInvalid => e
       # An assignee who can't reach the project is the realistic case here, and
@@ -101,17 +101,25 @@ module InternalTools
 
     private
 
-    def column_workflow_not_started(task, column, draft_test)
+    def column_workflow_status(task, column, draft_test)
       return unless column.column_workflow_binding&.trigger_mode&.to_sym == :auto
-      return "this is a test run of a workflow draft" if draft_test
+      return "not started: this is a test run of a workflow draft" if draft_test
       return if task.workflow_runs.exists?
-      return "the column's workflow did not start a run" if session_user || assignee_can_run?(task)
 
-      "no one to run it: the session has no user and the task's assignee cannot run workflows"
+      event = TriggerEvent.where(board_task: task, event_type: TriggerEngine::COLUMN_EVENT_TYPE).order(:id).last
+      return "not started: the column's workflow was not triggered" if event.nil?
+      return "not started: no one to run it: #{no_run_owner_reason(task)}" if event.actor.nil?
+      # A launch that raised goes back to the outbox, and OutboxRelay starts the run later.
+      return "has not started a run yet: it will be retried in the background" if event.relay_state != "dispatched"
+
+      reason = event.trigger_dispatches.order(:id).last&.detail.to_h["reason"]
+      "not started: #{reason.presence || "the column's workflow did not start a run"}"
     end
 
-    def assignee_can_run?(task)
-      task.assignee.present? && TaskService.can_own_runs_in?(task.assignee, task.board.project.company_id)
+    def no_run_owner_reason(task)
+      return "the session has no user and the task's assignee cannot run workflows" if task.assignee.present?
+
+      "the session has no user and the task has no assignee who can run workflows"
     end
   end
 end
