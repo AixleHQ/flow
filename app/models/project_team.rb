@@ -18,6 +18,7 @@ class ProjectTeam < ApplicationRecord
                             inverse_of: :assignee_team, dependent: :nullify
   has_many :trigger_bindings, foreign_key: :run_as_team_id, inverse_of: :run_as_team, dependent: :nullify
   has_many :workflow_runs, foreign_key: :team_id, inverse_of: :team, dependent: :nullify
+  has_many :comment_mentions, class_name: "TaskCommentMention", inverse_of: :project_team, dependent: :destroy
 
   enumerize :strategy, in: STRATEGIES, default: :priority, predicates: true
 

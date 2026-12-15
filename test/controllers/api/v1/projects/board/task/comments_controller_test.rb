@@ -34,6 +34,33 @@ module Api
 
             assert_response :created
           end
+
+          test "create replies in the thread of a comment on the same task, and refuses one from elsewhere" do
+            start = @task.task_comments.first
+            post :create, params: { project_id: @project.id, task_id: @task.id,
+                                    task_comment: { body: "Reply", parent_id: start.id } }
+
+            assert_response :created
+            assert_equal start.id, response.parsed_body["parentId"]
+
+            other = create(:board_task, board: @board, board_column: @column)
+            elsewhere = create(:task_comment, board_task: other, author: @user)
+            post :create, params: { project_id: @project.id, task_id: @task.id,
+                                    task_comment: { body: "Reply", parent_id: elsewhere.id } }
+
+            assert_response :unprocessable_content
+            assert_equal "Parent must be a comment on the same task", response.parsed_body["error"]
+          end
+
+          test "a comment with replies is not deleted" do
+            start = @task.task_comments.first
+            create(:task_comment, board_task: @task, author: @user, parent: start)
+
+            delete :destroy, params: { project_id: @project.id, task_id: @task.id, id: start.id }
+
+            assert_response :unprocessable_content
+            assert TaskComment.exists?(start.id)
+          end
         end
       end
     end

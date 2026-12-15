@@ -15,7 +15,6 @@ import {
   Stack,
   Tabs,
   Text,
-  Textarea,
   ThemeIcon,
   Tooltip,
   UnstyledButton,
@@ -76,6 +75,7 @@ import type TaskComment from 'types/generated/TaskComment';
 import type TaskStatistics from 'types/generated/TaskStatistics';
 import type TaskWorkflowRun from 'types/generated/TaskWorkflowRun';
 
+import { type MentionCandidate, MentionEditor } from 'shared/components/MentionEditor/MentionEditor';
 import { phName } from 'shared/lib/analytics';
 import { ApiError, apiMutate, apiRequest } from 'shared/lib/apiFetch';
 import { formatDateTime, formatDateTimeShort } from 'shared/lib/formatDate';
@@ -114,6 +114,7 @@ import {
 import { formatCostCents, formatDuration, formatTokens } from './boardFormat';
 import styles from './BoardPage.module.css';
 import { canEditComment } from './canEditComment';
+import { CommentMarkdown, CommentQuestions } from './CommentMentions';
 import { gateCiStatus, gateDetail, gateLink, gateRoute, gateTooltip, isReviewGate, reviewGatePageId } from './gates';
 import { GATE_CHIP_WIDTH, GateStatusChip } from './GateStatusChip';
 import { InlineEditActions } from './InlineEditActions';
@@ -148,6 +149,15 @@ const AUTHOR_TYPES = [
 const GATE_UNRESOLVED_STATUSES = new Set(['pending', 'stale']);
 
 const COMMENT_ANCHOR = /^#comment-(\d+)$/;
+
+function groupReplies(comments: TaskComment[]): Map<number, TaskComment[]> {
+  const threads = new Map<number, TaskComment[]>();
+  for (const c of comments) {
+    if (c.parentId !== null) threads.set(c.parentId, [...(threads.get(c.parentId) ?? []), c]);
+  }
+  for (const replies of threads.values()) replies.sort((a, b) => a.id - b.id);
+  return threads;
+}
 
 function linkedCommentFromUrl(): number | null {
   const match = COMMENT_ANCHOR.exec(window.location.hash);
@@ -232,11 +242,17 @@ const CHART_TOOLTIP_STYLE: React.CSSProperties = {
   color: 'var(--app-text-primary)',
 };
 
-async function addTaskComment(projectId: number, taskId: number, body: string, tags: string[] = []) {
+async function addTaskComment(
+  projectId: number,
+  taskId: number,
+  body: string,
+  tags: string[] = [],
+  parentId: number | null = null,
+) {
   const saved = await apiMutate(apiV1ProjectTaskCommentsPath(projectId, taskId), {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ taskComment: { body, tags } }),
+    body: JSON.stringify({ taskComment: { body, tags, parentId } }),
   });
   if (saved) router.reload({ only: ['task_comments', 'task_activities'] });
   return saved;
@@ -410,12 +426,23 @@ export function TaskDetailSidebar({
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [wide, setWide] = useLocalStorage('board:taskDetail:wide', false);
   const [commentBody, setCommentBody] = useState('');
+  const mentionCandidates = useMemo<MentionCandidate[]>(
+    () => [
+      ...members.filter((m) => m.id !== currentUserId).map((m) => ({ kind: 'user' as const, id: m.id, name: m.name })),
+      ...teams.map((t) => ({ kind: 'team' as const, id: t.id, name: t.name })),
+    ],
+    [members, teams, currentUserId],
+  );
   const [commentTags, setCommentTags] = useState<string[]>([]);
   const [submittingComment, setSubmittingComment] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [editingCommentBody, setEditingCommentBody] = useState('');
   const [savingCommentEdit, setSavingCommentEdit] = useState(false);
   const [commentToDelete, setCommentToDelete] = useState<number | null>(null);
+  // The thread a reply is being written in: the id of the comment that starts it.
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [replyBody, setReplyBody] = useState('');
+  const [submittingReply, setSubmittingReply] = useState(false);
   const [deletingComment, setDeletingComment] = useState(false);
   const [authorFilter, setAuthorFilter] = useState('');
   const [tagFilter, setTagFilter] = useState('');
@@ -435,9 +462,10 @@ export function TaskDetailSidebar({
     opened: !!task,
     dirty:
       commentBody.trim() !== '' ||
+      replyBody.trim() !== '' ||
       (editedComment !== undefined && editingCommentBody.trim() !== editedComment.body) ||
       (task != null && draft !== null && Object.keys(changedFields(task, draft)).length > 0),
-    saving: submittingComment || savingCommentEdit || savingTask,
+    saving: submittingComment || submittingReply || savingCommentEdit || savingTask,
     onClose,
   });
 
@@ -447,13 +475,25 @@ export function TaskDetailSidebar({
     setPendingDesc(null);
   }, [task?.updatedAt]);
 
-  const filteredComments = useMemo(() => {
-    return comments.filter((c) => {
+  const commentMatches = useCallback(
+    (c: TaskComment) => {
       if (authorFilter && c.authorType !== authorFilter) return false;
       if (tagFilter && !(c.tags ?? []).some((t) => t.toLowerCase().includes(tagFilter.toLowerCase()))) return false;
       return true;
-    });
-  }, [comments, authorFilter, tagFilter]);
+    },
+    [authorFilter, tagFilter],
+  );
+  const filteredComments = useMemo(() => comments.filter(commentMatches), [comments, commentMatches]);
+
+  // Threads one level deep, newest first; a thread's replies oldest first, as a conversation reads.
+  const repliesByThread = useMemo(() => groupReplies(comments), [comments]);
+  const visibleThreads = useMemo(() => {
+    const ids = new Set(comments.map((c) => c.id));
+    return comments
+      .filter((c) => c.parentId === null || !ids.has(c.parentId))
+      .map((start) => ({ start, replies: (repliesByThread.get(start.id) ?? []).filter(commentMatches) }))
+      .filter(({ start, replies }) => commentMatches(start) || replies.length > 0);
+  }, [comments, repliesByThread, commentMatches]);
 
   // Board-wide epics, from their own prop: the loaded pages hold only some of them.
   const epicTasks = useMemo(() => epics.filter((e) => e.id !== task?.id), [epics, task?.id]);
@@ -519,6 +559,8 @@ export function TaskDetailSidebar({
       setDeleteConfirm(false);
       setCommentBody('');
       setCommentTags([]);
+      setReplyTo(null);
+      setReplyBody('');
       setAuthorFilter('');
       setTagFilter('');
     }
@@ -629,6 +671,23 @@ export function TaskDetailSidebar({
     const saved = await editTaskComment(projectId, task.id, commentId, body);
     setSavingCommentEdit(false);
     if (saved) cancelEditComment();
+  };
+
+  const startReply = (threadId: number) => {
+    if (replyTo !== threadId) setReplyBody('');
+    setReplyTo(threadId);
+  };
+
+  const cancelReply = () => {
+    setReplyTo(null);
+    setReplyBody('');
+  };
+
+  const handleSubmitReply = async () => {
+    if (!task || replyTo === null || !replyBody.trim()) return;
+    setSubmittingReply(true);
+    if (await addTaskComment(projectId, task.id, replyBody.trim(), [], replyTo)) cancelReply();
+    setSubmittingReply(false);
   };
 
   const confirmDeleteComment = async () => {
@@ -1536,32 +1595,15 @@ export function TaskDetailSidebar({
           {/* Composer */}
           {canExecute && (
             <Box style={{ paddingBottom: 20, marginBottom: 4, borderBottom: '1px solid var(--app-border-default)' }}>
-              <Textarea
-                placeholder="Write a comment… (⌘+Enter to send)"
+              <MentionEditor
+                placeholder="Write a comment… @ to ask someone (⌘+Enter to send)"
+                ariaLabel="Comment"
                 value={commentBody}
-                onChange={(e) => setCommentBody(e.currentTarget.value)}
-                autosize
+                onChange={setCommentBody}
+                candidates={mentionCandidates}
                 minRows={3}
                 maxRows={6}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && e.metaKey) {
-                    e.preventDefault();
-                    handleSubmitComment();
-                  }
-                }}
-                styles={{
-                  input: {
-                    background: 'var(--app-bg-paper)',
-                    border: '1px solid var(--app-border-default)',
-                    borderRadius: 5,
-                    fontSize: 13,
-                    lineHeight: 1.6,
-                    padding: '8px 11px',
-                    color: 'var(--mantine-color-text)',
-                    transition: 'border-color .12s',
-                  },
-                }}
-                variant="unstyled"
+                onSubmit={handleSubmitComment}
               />
               {/* Tag toggles */}
               <Box style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -1696,241 +1738,285 @@ export function TaskDetailSidebar({
           )}
 
           {/* Comment list */}
-          {filteredComments.length === 0 ? (
+          {visibleThreads.length === 0 ? (
             <Text size="sm" c="dimmed" ta="center" py="xl">
               No comments yet.
             </Text>
           ) : (
-            filteredComments.map((c) => {
-              const isAgent = c.authorType === 'agent';
-              const initials = (c.authorName ?? 'U')
-                .split(' ')
-                .map((w: string) => w[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase();
-              return (
-                <Box
-                  component="article"
-                  key={c.id}
-                  id={`comment-${c.id}`}
-                  ref={c.id === linkedCommentId ? scrollToLinkedComment : undefined}
-                  className={c.id === linkedCommentId ? styles.linkedComment : undefined}
-                  aria-current={c.id === linkedCommentId ? 'location' : undefined}
-                  style={{ padding: '16px 0', borderBottom: '1px solid rgba(41,39,38,0.6)' }}
-                >
-                  {/* Comment header */}
-                  <Box style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {/* Avatar */}
+            visibleThreads.map(({ start, replies }) => (
+              <Box key={start.id} className={styles.thread}>
+                {[start, ...replies].map((c) => {
+                  const isAgent = c.authorType === 'agent';
+                  const initials = (c.authorName ?? 'U')
+                    .split(' ')
+                    .map((w: string) => w[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase();
+                  return (
                     <Box
-                      style={{
-                        width: 26,
-                        height: 26,
-                        borderRadius: '50%',
-                        flexShrink: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: 10,
-                        fontWeight: 700,
-                        background: isAgent ? 'var(--mantine-color-brand-light)' : 'var(--mantine-color-brand-light)',
-                        border: '1px solid var(--mantine-color-brand-light-hover)',
-                        color: 'var(--app-primary-strong)',
-                      }}
+                      component="article"
+                      key={c.id}
+                      id={`comment-${c.id}`}
+                      ref={c.id === linkedCommentId ? scrollToLinkedComment : undefined}
+                      className={
+                        [c !== start && styles.reply, c.id === linkedCommentId && styles.linkedComment]
+                          .filter(Boolean)
+                          .join(' ') || undefined
+                      }
+                      aria-current={c.id === linkedCommentId ? 'location' : undefined}
                     >
-                      {initials}
-                    </Box>
-                    <Text style={{ fontSize: 13, fontWeight: 600, color: 'var(--mantine-color-text)' }}>
-                      {c.authorName ?? 'System'}
-                    </Text>
-                    {c.authorType && (
-                      <Box
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 600,
-                          letterSpacing: '0.05em',
-                          padding: '1px 7px',
-                          borderRadius: 4,
-                          background: isAgent ? 'var(--mantine-color-brand-light)' : 'rgba(209,207,205,0.05)',
-                          border: `1px solid ${isAgent ? 'var(--mantine-color-brand-light-hover)' : 'rgba(209,207,205,0.14)'}`,
-                          color: isAgent ? 'var(--app-primary)' : 'var(--mantine-color-dimmed)',
-                          textTransform: 'uppercase',
-                        }}
-                      >
-                        {c.authorType}
-                      </Box>
-                    )}
-                    <Text style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--mantine-color-placeholder)' }}>
-                      {formatDateTime(c.createdAt)}
-                    </Text>
-                  </Box>
-
-                  {/* Comment body */}
-                  {editingCommentId === c.id ? (
-                    <Box style={{ marginTop: 8 }}>
-                      <Textarea
-                        autosize
-                        minRows={2}
-                        value={editingCommentBody}
-                        onChange={(e) => setEditingCommentBody(e.currentTarget.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Escape') cancelEditComment();
-                        }}
-                        aria-label="Edit comment"
-                        data-testid={`edit-comment-input-${c.id}`}
-                      />
-                      <Group gap={8} mt={8}>
-                        <Button
-                          size="xs"
-                          loading={savingCommentEdit}
-                          disabled={editingCommentBody.trim() === ''}
-                          onClick={() => saveEditComment(c.id)}
-                        >
-                          Save
-                        </Button>
-                        <Button size="xs" variant="subtle" color="gray" onClick={cancelEditComment}>
-                          Cancel
-                        </Button>
-                      </Group>
-                    </Box>
-                  ) : (
-                    <Box
-                      className={styles.commentMd}
-                      style={{ fontSize: 13, color: 'var(--mantine-color-dimmed)', lineHeight: 1.6, marginTop: 8 }}
-                    >
-                      <Markdown remarkPlugins={[remarkGfm]} components={{ a: MarkdownLink }}>
-                        {c.body}
-                      </Markdown>
-                    </Box>
-                  )}
-
-                  {/* Tags */}
-                  {c.tags && c.tags.length > 0 && (
-                    <Box style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-                      {c.tags.map((t) => (
+                      {/* Comment header */}
+                      <Box style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {/* Avatar */}
                         <Box
-                          key={t}
                           style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: '50%',
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
                             fontSize: 10,
-                            fontWeight: 600,
-                            letterSpacing: '0.04em',
-                            textTransform: 'uppercase',
-                            padding: '2px 7px',
-                            borderRadius: 4,
-                            border: '1px solid rgba(209,207,205,0.14)',
-                            background: 'rgba(209,207,205,0.05)',
-                            color: 'var(--mantine-color-dimmed)',
+                            fontWeight: 700,
+                            background: isAgent
+                              ? 'var(--mantine-color-brand-light)'
+                              : 'var(--mantine-color-brand-light)',
+                            border: '1px solid var(--mantine-color-brand-light-hover)',
+                            color: 'var(--app-primary-strong)',
                           }}
                         >
-                          {t}
+                          {initials}
                         </Box>
-                      ))}
-                    </Box>
-                  )}
+                        <Text style={{ fontSize: 13, fontWeight: 600, color: 'var(--mantine-color-text)' }}>
+                          {c.authorName ?? 'System'}
+                        </Text>
+                        {c.authorType && (
+                          <Box
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 600,
+                              letterSpacing: '0.05em',
+                              padding: '1px 7px',
+                              borderRadius: 4,
+                              background: isAgent ? 'var(--mantine-color-brand-light)' : 'rgba(209,207,205,0.05)',
+                              border: `1px solid ${isAgent ? 'var(--mantine-color-brand-light-hover)' : 'rgba(209,207,205,0.14)'}`,
+                              color: isAgent ? 'var(--app-primary)' : 'var(--mantine-color-dimmed)',
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            {c.authorType}
+                          </Box>
+                        )}
+                        <Text style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--mantine-color-placeholder)' }}>
+                          {formatDateTime(c.createdAt)}
+                        </Text>
+                      </Box>
 
-                  {/* Actions */}
-                  <Box style={{ display: 'flex', gap: 2, marginTop: 8 }}>
-                    {editingCommentId !== c.id && canEditComment(c, currentUserId) && (
-                      <>
-                        <Box
-                          component="button"
-                          onClick={() => startEditComment(c)}
-                          data-testid={`edit-comment-${c.id}`}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--mantine-color-placeholder)',
-                            fontFamily: 'inherit',
-                            fontSize: 12,
-                            padding: '4px 8px',
-                            borderRadius: 5,
-                            cursor: 'pointer',
-                            transition: 'color .12s, background .12s',
-                          }}
-                          className={styles.cmtAct}
-                        >
-                          <IconPencil size={13} />
-                          Edit
+                      {/* Comment body */}
+                      {editingCommentId === c.id ? (
+                        <Box style={{ marginTop: 8 }}>
+                          <MentionEditor
+                            value={editingCommentBody}
+                            onChange={setEditingCommentBody}
+                            candidates={mentionCandidates}
+                            onCancel={cancelEditComment}
+                            ariaLabel="Edit comment"
+                          />
+                          <Group gap={8} mt={8}>
+                            <Button
+                              size="xs"
+                              loading={savingCommentEdit}
+                              disabled={editingCommentBody.trim() === ''}
+                              onClick={() => saveEditComment(c.id)}
+                            >
+                              Save
+                            </Button>
+                            <Button size="xs" variant="subtle" color="gray" onClick={cancelEditComment}>
+                              Cancel
+                            </Button>
+                          </Group>
                         </Box>
+                      ) : (
                         <Box
-                          component="button"
-                          onClick={() => setCommentToDelete(c.id)}
-                          aria-label="Delete comment"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--mantine-color-placeholder)',
-                            fontFamily: 'inherit',
-                            fontSize: 12,
-                            padding: '4px 8px',
-                            borderRadius: 5,
-                            cursor: 'pointer',
-                            transition: 'color .12s, background .12s',
-                          }}
-                          className={styles.cmtAct}
+                          className={styles.commentMd}
+                          style={{ fontSize: 13, color: 'var(--mantine-color-dimmed)', lineHeight: 1.6, marginTop: 8 }}
                         >
-                          <IconTrash size={13} />
-                          Delete
-                        </Box>
-                      </>
-                    )}
-                    <Box
-                      component="button"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--mantine-color-placeholder)',
-                        fontFamily: 'inherit',
-                        fontSize: 12,
-                        padding: '4px 8px',
-                        borderRadius: 5,
-                        cursor: 'pointer',
-                        transition: 'color .12s, background .12s',
-                      }}
-                      className={styles.cmtAct}
-                    >
-                      <IconMessage size={13} />
-                      Reply
-                    </Box>
-                    <CopyButton value={`${window.location.origin}${taskPagePath}#comment-${c.id}`}>
-                      {({ copied, copy }) => (
-                        <Box
-                          component="button"
-                          onClick={copy}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--mantine-color-placeholder)',
-                            fontFamily: 'inherit',
-                            fontSize: 12,
-                            padding: '4px 8px',
-                            borderRadius: 5,
-                            cursor: 'pointer',
-                            transition: 'color .12s, background .12s',
-                          }}
-                          className={styles.cmtAct}
-                        >
-                          {copied ? <IconCheck size={13} /> : <IconLink size={13} />}
-                          {copied ? 'Link copied' : 'Copy link'}
+                          <CommentMarkdown comment={c} />
                         </Box>
                       )}
-                    </CopyButton>
+
+                      <CommentQuestions
+                        comment={c}
+                        projectId={projectId}
+                        taskId={task.id}
+                        currentUserId={currentUserId}
+                        teams={teams}
+                        canWrite={canExecute}
+                      />
+
+                      {/* Tags */}
+                      {c.tags && c.tags.length > 0 && (
+                        <Box style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                          {c.tags.map((t) => (
+                            <Box
+                              key={t}
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 600,
+                                letterSpacing: '0.04em',
+                                textTransform: 'uppercase',
+                                padding: '2px 7px',
+                                borderRadius: 4,
+                                border: '1px solid rgba(209,207,205,0.14)',
+                                background: 'rgba(209,207,205,0.05)',
+                                color: 'var(--mantine-color-dimmed)',
+                              }}
+                            >
+                              {t}
+                            </Box>
+                          ))}
+                        </Box>
+                      )}
+
+                      {/* Actions */}
+                      <Box style={{ display: 'flex', gap: 2, marginTop: 8 }}>
+                        {editingCommentId !== c.id && canEditComment(c, currentUserId) && (
+                          <>
+                            <Box
+                              component="button"
+                              onClick={() => startEditComment(c)}
+                              data-testid={`edit-comment-${c.id}`}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                background: 'none',
+                                border: 'none',
+                                color: 'var(--mantine-color-placeholder)',
+                                fontFamily: 'inherit',
+                                fontSize: 12,
+                                padding: '4px 8px',
+                                borderRadius: 5,
+                                cursor: 'pointer',
+                                transition: 'color .12s, background .12s',
+                              }}
+                              className={styles.cmtAct}
+                            >
+                              <IconPencil size={13} />
+                              Edit
+                            </Box>
+                            {!repliesByThread.has(c.id) && (
+                              <Box
+                                component="button"
+                                onClick={() => setCommentToDelete(c.id)}
+                                aria-label="Delete comment"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 5,
+                                  background: 'none',
+                                  border: 'none',
+                                  color: 'var(--mantine-color-placeholder)',
+                                  fontFamily: 'inherit',
+                                  fontSize: 12,
+                                  padding: '4px 8px',
+                                  borderRadius: 5,
+                                  cursor: 'pointer',
+                                  transition: 'color .12s, background .12s',
+                                }}
+                                className={styles.cmtAct}
+                              >
+                                <IconTrash size={13} />
+                                Delete
+                              </Box>
+                            )}
+                          </>
+                        )}
+                        {canExecute && (
+                          <Box
+                            component="button"
+                            onClick={() => startReply(start.id)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--mantine-color-placeholder)',
+                              fontFamily: 'inherit',
+                              fontSize: 12,
+                              padding: '4px 8px',
+                              borderRadius: 5,
+                              cursor: 'pointer',
+                              transition: 'color .12s, background .12s',
+                            }}
+                            className={styles.cmtAct}
+                          >
+                            <IconMessage size={13} />
+                            Reply
+                          </Box>
+                        )}
+                        <CopyButton value={`${window.location.origin}${taskPagePath}#comment-${c.id}`}>
+                          {({ copied, copy }) => (
+                            <Box
+                              component="button"
+                              onClick={copy}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 5,
+                                background: 'none',
+                                border: 'none',
+                                color: 'var(--mantine-color-placeholder)',
+                                fontFamily: 'inherit',
+                                fontSize: 12,
+                                padding: '4px 8px',
+                                borderRadius: 5,
+                                cursor: 'pointer',
+                                transition: 'color .12s, background .12s',
+                              }}
+                              className={styles.cmtAct}
+                            >
+                              {copied ? <IconCheck size={13} /> : <IconLink size={13} />}
+                              {copied ? 'Link copied' : 'Copy link'}
+                            </Box>
+                          )}
+                        </CopyButton>
+                      </Box>
+                    </Box>
+                  );
+                })}
+                {replyTo === start.id && (
+                  <Box className={styles.reply}>
+                    <MentionEditor
+                      autoFocus
+                      placeholder="Reply… @ to ask someone (⌘+Enter to send)"
+                      ariaLabel="Reply"
+                      value={replyBody}
+                      onChange={setReplyBody}
+                      candidates={mentionCandidates}
+                      onSubmit={handleSubmitReply}
+                      onCancel={cancelReply}
+                    />
+                    <Group gap={8} mt={8}>
+                      <Button
+                        size="xs"
+                        loading={submittingReply}
+                        disabled={!replyBody.trim()}
+                        onClick={handleSubmitReply}
+                      >
+                        Send reply
+                      </Button>
+                      <Button size="xs" variant="subtle" color="gray" onClick={cancelReply}>
+                        Cancel
+                      </Button>
+                    </Group>
                   </Box>
-                </Box>
-              );
-            })
+                )}
+              </Box>
+            ))
           )}
         </Tabs.Panel>
 

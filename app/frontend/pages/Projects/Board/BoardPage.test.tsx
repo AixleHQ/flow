@@ -1767,7 +1767,7 @@ describe('Projects/Board/BoardPage', () => {
     renderAuthedPage(<BoardPage />, { props: openTaskProps });
 
     await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
-    await userEvent.type(screen.getByPlaceholderText(/Write a comment/), 'Half a thought');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Comment' }), 'Half a thought');
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     const discard = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
@@ -1782,7 +1782,7 @@ describe('Projects/Board/BoardPage', () => {
 
     const commentsTab = screen.getByRole('tab', { name: /Comments/ });
     await userEvent.click(commentsTab);
-    await userEvent.type(screen.getByPlaceholderText(/Write a comment/), 'Half a thought');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Comment' }), 'Half a thought');
     await userEvent.click(commentsTab);
     await userEvent.keyboard('{Escape}');
 
@@ -1793,7 +1793,7 @@ describe('Projects/Board/BoardPage', () => {
       expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument(),
     );
     expect(router.get).not.toHaveBeenCalled();
-    expect(screen.getByPlaceholderText(/Write a comment/)).toHaveValue('Half a thought');
+    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveTextContent('Half a thought');
   });
 
   it('closes the task drawer straight away when no comment is being written', async () => {
@@ -3397,7 +3397,7 @@ describe('Projects/Board/BoardPage', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
 
     const panel = screen.getByRole('tabpanel');
-    await userEvent.type(within(panel).getByPlaceholderText(/Write a comment/), 'Ship it');
+    await userEvent.type(within(panel).getByRole('textbox', { name: 'Comment' }), 'Ship it');
     // Toggle a quick-tag suggestion so the comment carries a tag.
     await userEvent.click(within(panel).getByText('Feedback'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Send' }));

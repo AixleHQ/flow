@@ -12,7 +12,9 @@ module PersonalTools
       param :task_number, type: :integer, description: TASK_NUMBER_PARAM
       param :task_id, type: :integer, description: TASK_ID_PARAM
       param :comment_id, type: :integer, description: "Comment id (see list_board_comments).", required: true
-      param :body, type: :string, description: "New comment body (markdown supported).", required: true
+      param :body, type: :string, required: true,
+                   description: "New comment body (markdown supported, @mentions as in add_board_comment). A " \
+                                "mention added here is told; one removed is withdrawn."
     end
 
     def execute
@@ -31,7 +33,7 @@ module PersonalTools
       return error("Failed to update comment: #{comment.errors.full_messages.to_sentence}") if comment.errors.any?
 
       success(id: comment.id, url: TaskCommentLink.url(comment, task: task), task_id: task.id, task_number: task.number,
-              body: comment.body)
+              body: comment.body, mentions: comment.mentions.reload.map(&:label))
     end
   end
 end

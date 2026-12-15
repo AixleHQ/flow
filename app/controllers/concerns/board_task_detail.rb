@@ -13,14 +13,12 @@ module BoardTaskDetail
 
   private
 
-  # task_assets is included so TaskDetailResource.assets_count avoids an N+1, and
-  # parent_task so TaskDetailResource.parent_task_title fires no extra query. Archived
-  # tasks are found too: a link to a task outlives its place on the board.
+  # Archived tasks are found too: a link to a task outlives its place on the board. Nothing
+  # is preloaded: for one record a preload costs the query a lazy read does, the counts are
+  # COUNTs instead of every comment and asset row, and a partial reload of another prop
+  # reads none of it (Bullet, tasks_render_test).
   def find_board_task(board, number)
-    board.board_tasks
-         .includes(:assignee, :assignee_team, :parent_task, :child_tasks, :task_comments, :task_assets, :workflow_runs, :gates,
-                    :task_budgets)
-         .find_by(number: number)
+    board.board_tasks.find_by(number: number)
   end
 
   # What the task's pickers choose from: its column, parent epic, tags and assignee.
@@ -37,7 +35,10 @@ module BoardTaskDetail
       },
       members: -> { current_project.joined_member_users.map { |u| BoardMemberResource.new(u).to_h } },
       # docs/design/project-teams.md: a task can be assigned to a team instead of a person.
-      teams: -> { current_project.project_teams.map { |team| { id: team.id, name: team.name } } }
+      teams: -> {
+        current_project.project_teams.includes(:memberships)
+                       .map { |team| { id: team.id, name: team.name, member_ids: team.memberships.map(&:user_id) } }
+      }
     }
   end
 
@@ -47,7 +48,7 @@ module BoardTaskDetail
       selected_task: -> { task ? TaskDetailResource.new(task).to_h : nil },
       task_comments: -> {
         next [] unless task
-        task.task_comments.includes(:author).order(created_at: :desc)
+        task.task_comments.with_details.order(created_at: :desc)
             .map { |c| TaskCommentResource.new(c).to_h }
       },
       task_assets: -> {

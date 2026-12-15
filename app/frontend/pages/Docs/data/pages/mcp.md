@@ -179,7 +179,13 @@ there.
 your own, and only within 3 hours of posting it. A comment an agent wrote in a
 session stays as it is. `add_board_comment`, `list_board_comments` and
 `update_board_comment` return each comment's `url`, the link that opens the task
-on that comment.
+on that comment. A comment asks someone with an [@mention](/docs/board#asking-someone-in-a-comment),
+`@[Ana Ruiz](user:12)` or `@[Design](team:3)`, and `list_mentions` lists the
+questions still waiting on each person, for a status report. `add_board_comment`
+with `reply_to` (a comment's id) replies in that comment's thread, and a reply
+from the person asked answers what the thread asked them. `answer_mention`
+marks one answered, as the **Mark answered** button does: for the person asked,
+their team or whoever asked.
 
 Files go onto a task without passing through the agent's context:
 `create_task_asset_upload` returns an upload URL valid for an hour, the

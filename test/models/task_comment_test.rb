@@ -112,6 +112,33 @@ class TaskCommentTest < ActiveSupport::TestCase
     refute stale.deletable_by?(@owner)
   end
 
+  test "a reply to a reply joins the thread its parent starts" do
+    start = TaskComment.create!(body: "Which provider?", board_task: @task, author: @owner)
+    reply = TaskComment.create!(body: "Google", board_task: @task, author: @owner, parent: start)
+
+    second = TaskComment.create!(body: "Why?", board_task: @task, author: @owner, parent: reply)
+
+    assert_equal start, second.parent
+    assert_equal [ reply, second ], start.replies.to_a
+  end
+
+  test "a reply stays on its parent's task" do
+    other = BoardTask.create!(title: "Other", board: @board, board_column: @col)
+    elsewhere = TaskComment.create!(body: "A", board_task: other, author: @owner)
+
+    reply = TaskComment.new(body: "B", board_task: @task, author: @owner, parent: elsewhere)
+
+    refute_predicate reply, :valid?
+    assert_includes reply.errors[:parent], "must be a comment on the same task"
+  end
+
+  test "destroying the task takes each thread with its replies" do
+    start = TaskComment.create!(body: "A", board_task: @task, author: @owner)
+    TaskComment.create!(body: "B", board_task: @task, author: @owner, parent: start)
+
+    assert_difference("TaskComment.count", -2) { @task.reload.destroy }
+  end
+
   test "destroying task destroys comments" do
     TaskComment.create!(body: "A", board_task: @task, author: @owner)
 

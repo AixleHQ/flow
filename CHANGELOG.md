@@ -28,6 +28,14 @@ governance, community health — carry none.
 - **Tasks**: a link to a comment opens the task on the **Comments** tab, scrolled to that comment
   and highlighted, and a new-comment notice in the Inbox opens on its comment. Agents get the
   comment's link as `url` from `board_add_comment` and `board_get_comments`, to post it to Slack.
+- **Tasks**: type `@` in a task comment to ask a project member or team; they get the question in
+  their Inbox under **Needs your action** until they reply to the comment or someone marks it answered.
+  Agents can ask too, and `board_list_mentions` (workflows) and `list_mentions` (MCP) list the open
+  questions waiting on each person, with links, for a status report; `board_answer_mention` and
+  `answer_mention` mark one answered when the answer came from elsewhere.
+- **Tasks**: **Reply** under a task comment answers in its thread, shown under the comment. A reply
+  from the person asked closes only the questions of that thread. Agents reply with `reply_to` on
+  `board_add_comment` and `add_board_comment`; a comment that has replies can no longer be deleted.
 
 ### Changed
 - **Profile**: **Disable all MCP access** no longer signs Aixle's own apps out. It takes the MCP server away from them, and they stay signed in for your companies, projects and Inbox.
@@ -38,6 +46,8 @@ governance, community health — carry none.
 
 - **Tasks**: **Copy link** under a comment copies the task page's address for that comment; it
   added a second `#comment-…` when the page was already open on a comment.
+- **Inbox**: a task comment quoted in the Inbox reads as plain text, without markdown marks such as
+  `**` or `[link](…)`.
 - **Sessions & Runs**: usage of an OpenCode session started on a model picked in Flow is recorded
   under that model, not as `unknown`.
 - **Sessions & Runs**: a run's line under its name (id, session count, task) no longer runs over
