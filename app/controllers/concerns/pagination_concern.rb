@@ -5,6 +5,8 @@ module PaginationConcern
 
   DEFAULT_PER_PAGE = 20
   MAX_PER_PAGE = 100
+  # PostgreSQL refuses an offset that does not fit a bigint.
+  MAX_OFFSET = (2**63) - 1
 
   included do
     # Pagy 43 renamed the controller mixin Pagy::Backend -> Pagy::Method and
@@ -36,6 +38,6 @@ module PaginationConcern
   def page_window
     requested = Integer(params[:limit].to_s, 10, exception: false)
     offset = Integer(params[:offset].to_s, 10, exception: false)
-    [ requested&.positive? ? [ requested, MAX_PER_PAGE ].min : MAX_PER_PAGE, [ offset || 0, 0 ].max ]
+    [ requested&.positive? ? [ requested, MAX_PER_PAGE ].min : MAX_PER_PAGE, offset&.between?(0, MAX_OFFSET) ? offset : 0 ]
   end
 end
