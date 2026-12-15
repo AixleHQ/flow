@@ -50,7 +50,7 @@ module Sessions
           !Sessions::AuthPause.paused?(session)
       end
 
-      def self.parts = %i[scrollback log_mtime].freeze
+      def self.parts = %i[scrollback log_mtime bridge].freeze
 
       def self.kept_keys = [ SCREEN_KEY, SCREEN_CHANGED_AT_KEY ].freeze
 
@@ -99,6 +99,12 @@ module Sessions
         # secret wrapped across two lines is masked too.
         auth = AuthErrorDetector.detect(redact(snapshot.screen.join("\n")))
         return "Session terminated: agent authentication failed — #{auth.message}" if auth.auth_error?
+
+        error = snapshot.bridge&.stopped_on if session.chat_interface?
+        if error
+          return "Session terminated: the agent's turn ended on an error, and it has done nothing since for " \
+                 "#{NO_OUTPUT_THRESHOLD.inspect}: #{error}"
+        end
 
         if TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.screen_kind)
           return "Session terminated: the agent ended its turn without calling `finish_session`, " \

@@ -51,7 +51,7 @@ module Sessions
           !Sessions::AuthPause.paused?(session)
       end
 
-      def self.parts = %i[scrollback clients].freeze
+      def self.parts = %i[scrollback clients bridge].freeze
 
       def self.kept_keys = [ SCREEN_KEY, SEEN_AT_KEY ].freeze
 
@@ -72,7 +72,7 @@ module Sessions
         digest = snapshot.screen_digest
         return remember(digest) unless confirmed?(digest)
         return continue(:pending) if person_working?(snapshot)
-        return give_up(digest) if nudges >= LIMIT
+        return give_up(digest, snapshot) if nudges >= LIMIT
         return continue(:pending) unless claim(digest)
 
         unless PaneInput.type(session, MESSAGE, runtime: runtime)
@@ -128,14 +128,21 @@ module Sessions
       # the session's lock the recorded screen and its time must be the ones this pass
       # confirmed, as #claim requires for a reminder. Another observer that saw the agent
       # working since cleared or replaced them, and that session is not this snapshot's to fail.
-      def give_up(digest)
+      def give_up(digest, snapshot)
         seen_at = kept[SEEN_AT_KEY]
-        result = fail_session(self.class.message_after_limit) do |locked|
+        result = fail_session(message_after_limit(snapshot)) do |locked|
           metadata = locked.metadata || {}
           metadata[SCREEN_KEY] == digest && metadata[SEEN_AT_KEY] == seen_at && metadata[COUNT_KEY].to_i >= LIMIT
         end
         log(:info, "stopped again after #{LIMIT} reminders; failed") if result.outcome == :failed
         result
+      end
+
+      # A chat session's agent may have stopped on an error each time (a model it was refused,
+      # a provider failing): the bridge says which, and the message names it.
+      def message_after_limit(snapshot)
+        error = snapshot.bridge&.stopped_on if session.chat_interface?
+        [ self.class.message_after_limit, (" Its last error: #{error}" if error) ].join
       end
 
       # True when a writable client typed within PERSON_QUIET, and when the clients could

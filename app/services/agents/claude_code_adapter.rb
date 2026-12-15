@@ -328,6 +328,12 @@ module Agents
 
     def auth_banner_pattern = AUTH_BANNER
 
+    # Claude Code 2.1.334 under `-p` (a chat session) for a login it could not renew, and for
+    # an access token the API refused.
+    CHAT_AUTH_ERROR = /Failed to authenticate[.:] (?:OAuth session expired and could not be refreshed|API Error: 401)/
+
+    def chat_auth_error_pattern = Regexp.union(AUTH_BANNER, CHAT_AUTH_ERROR)
+
     def base_refresh_blocks = BASE_OAUTH_BLOCKS
 
     # Claude Code 2.1.281 blanks a block whose refresh was refused (accessToken "",

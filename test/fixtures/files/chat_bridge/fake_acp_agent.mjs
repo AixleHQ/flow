@@ -1,6 +1,8 @@
 // An ACP agent for Sessions::Chat::Bridge's tests: it answers the calls the bridge makes,
 // asks for one permission in every turn, and writes every message it gets to FAKE_ACP_LOG.
 // A loaded session's history is replayed after the answer to session/load, as Gemini CLI does.
+// FAKE_ACP_REFUSE_FIRST refuses the first session/new; the prompt "Quota" ends on a quota
+// error and "Quit" exits.
 import fs from 'node:fs';
 import readline from 'node:readline';
 
@@ -9,6 +11,7 @@ const send = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0
 const update = (sessionId, fields) => send({ method: 'session/update', params: { sessionId, update: fields } });
 const waiting = new Map();
 let asked = 100;
+let refused = !process.env.FAKE_ACP_REFUSE_FIRST;
 
 const options = [{
   id: 'model', name: 'Model', category: 'model', type: 'select', currentValue: 'slow',
@@ -26,17 +29,31 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
   if (method === 'initialize') {
     send({ id, result: { protocolVersion: 1, agentInfo: { name: 'fake-agent', version: '9.9.9' }, agentCapabilities: { loadSession: true } } });
   } else if (method === 'session/new') {
+    if (!refused) {
+      refused = true;
+      send({ id, error: { code: -32000, message: 'Authentication required' } });
+      return;
+    }
     send({ id, result: { sessionId: 'fake-session-1', configOptions: options } });
   } else if (method === 'session/load') {
     send({ id, result: { configOptions: options } });
-    update(params.sessionId, { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Earlier message' } });
-    update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Earlier answer.' } });
+    setTimeout(() => {
+      update(params.sessionId, { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Earlier message' } });
+      update(params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Earlier answer.' } });
+    }, 100);
   } else if (method === 'session/set_config_option') {
     send({ id, result: { configOptions: options.map((o) => ({ ...o, currentValue: params.value })) } });
   } else if (method === 'session/prompt') {
     const text = params.prompt.map((part) => part.text).join('');
     const sid = params.sessionId;
-    if (text === 'Quit') process.exit(3);
+    if (text === 'Quit') {
+      process.stderr.write('Error: the model is gone\n');
+      process.exit(3);
+    }
+    if (text === 'Quota') {
+      send({ id, error: { code: 429, message: 'You have exhausted your daily quota on this model.' } });
+      return;
+    }
     update(sid, { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'Thinking it over.' } });
     update(sid, { sessionUpdate: 'tool_call', toolCallId: `call-${id}`, title: 'Run `ls`', kind: 'execute', status: 'pending', rawInput: { command: 'ls' } });
     asked += 1;

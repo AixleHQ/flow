@@ -759,6 +759,10 @@ module Agents
       nil
     end
 
+    # The same, for a chat session: the error the CLI's protocol ended a turn on
+    # (Sessions::Chat::Bridge::Status), which can be worded otherwise than its TUI's banner.
+    def chat_auth_error_pattern = auth_banner_pattern
+
     # Whether a write-back from the container is the CLI giving up on its login: the blank
     # block it leaves after its refresh was refused.
     def refused_login?(_captured)

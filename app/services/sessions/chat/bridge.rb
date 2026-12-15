@@ -40,6 +40,23 @@ module Sessions
 
       STATES = %w[starting ready working exited].freeze
 
+      # What state.json says, as the session checks read it: the bridge's state, and the error
+      # that ended the last turn or kept the conversation from starting (nil once a turn went
+      # well). The error is the CLI's own words, from the protocol, never the agent's output.
+      Status = Data.define(:state, :error) do
+        def self.parse(text)
+          data = JSON.parse(text.to_s.strip)
+          new(state: STATES.include?(data["state"]) ? data["state"] : nil, error: data["error"].presence)
+        rescue JSON::ParserError, TypeError, NoMethodError
+          nil
+        end
+
+        def at_rest? = state == "ready"
+
+        # The error the agent stopped on and is still waiting after.
+        def stopped_on = (error if at_rest?)
+      end
+
       module_function
 
       def supported?(agent_type)

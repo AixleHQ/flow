@@ -417,6 +417,32 @@ module Activities
         end
       end
 
+      # A chat session's pane is the bridge's: the CLI's error is the one its turn ended on.
+      test "fails a chat session whose last turn ended on its CLI's quota error" do
+        session = create_step_session(agent_type: "gemini_cli", container_id: "container-chat-quota")
+        session.update!(interface: "chat")
+        stub_pane("container-chat-quota", [ "› Fix the failing tests\n", "! You have exhausted your daily quota on this model.\n", "› \n" ],
+                  last_output_at: 10.seconds.ago)
+        @runtime.set_bridge_status("ready", error: "You have exhausted your daily quota on this model.")
+
+        result = run_activity(MonitorSessionsActivity)
+
+        assert_equal 1, result[:cleaned]
+        assert_equal "You have exhausted your daily quota on this model.", session.reload.error_message
+      end
+
+      test "keeps a chat session whose agent only wrote a quota message in its answer" do
+        session = create_step_session(agent_type: "kiro_cli", container_id: "container-chat-answer")
+        session.update!(interface: "chat")
+        stub_pane("container-chat-answer", [ "  The CLI says: #{KIRO_STOP}\n", "› \n" ], last_output_at: 5.minutes.ago)
+        @runtime.set_bridge_status("ready")
+
+        result = run_activity(MonitorSessionsActivity)
+
+        assert_equal 0, result[:cleaned]
+        assert_equal "ready", session.reload.state
+      end
+
       test "covers every agent type with an own quota stop" do
         assert_equal AgentCredentialsService::ADAPTERS.keys.sort, OWN_QUOTA_STOPS.keys.sort
       end

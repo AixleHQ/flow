@@ -73,6 +73,14 @@ module Sessions
             AgentExit.new(dead: dead == "1", status: status.presence&.to_i, signal: signal.presence&.to_i,
                           pane: pane.join("\n"))
           end
+        ),
+        # A chat session's bridge state (Sessions::Chat::Bridge::Status), from the agent's
+        # home, whichever user the image runs it as. Not read in a terminal session.
+        bridge: Part.new(
+          name: :bridge,
+          script: "f=$(ls /home/*/#{Sessions::Chat::Bridge::DIR}/state.json /root/#{Sessions::Chat::Bridge::DIR}/state.json " \
+                  "2>/dev/null | head -1); [ -n \"$f\" ] && cat \"$f\"",
+          parse: ->(text) { Sessions::Chat::Bridge::Status.parse(text) }
         )
       }.freeze
 

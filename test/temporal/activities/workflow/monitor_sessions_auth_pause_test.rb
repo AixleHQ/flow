@@ -47,6 +47,18 @@ module Activities
         assert_includes @runtime.execs, Sessions::PaneInput.command(Agents::BaseAdapter::AUTH_RESUME_PROMPT)
       end
 
+      # Claude Code's words under `-p`, measured on 2.1.334 with a login it could not renew.
+      test "sends a chat step back to work when its last turn ended on the refused login" do
+        @session.update!(interface: "chat")
+        error = "Failed to authenticate: OAuth session expired and could not be refreshed"
+        @runtime.set_terminal_pane("! #{error}\n› \n", last_output_at: 5.minutes.ago)
+        @runtime.set_bridge_status("ready", error: error)
+
+        run_activity(MonitorSessionsActivity)
+
+        assert_includes @runtime.execs, Sessions::PaneInput.command(Agents::BaseAdapter::AUTH_RESUME_PROMPT)
+      end
+
       test "still fails a step that ran out of credit" do
         @runtime.set_terminal_pane("Credit balance too low · Add funds: https://platform.claude.com/settings/billing\n",
                                    last_output_at: 5.minutes.ago)

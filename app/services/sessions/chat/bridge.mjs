@@ -91,7 +91,9 @@ function record(update) {
   fs.appendFileSync(files.events, `${JSON.stringify({ at: now(), update: clip(update) })}\n`);
 }
 
-const status = { state: 'starting', sessionId: null, agent: null, queued: 0 };
+// `error` is what ended the last turn, or kept the conversation from starting; Flow's session
+// checks read it (Sessions::Chat::Bridge::Status) where they read a TUI's screen.
+const status = { state: 'starting', sessionId: null, agent: null, queued: 0, error: null, since: null };
 
 function setState(changes) {
   Object.assign(status, changes);
@@ -111,6 +113,14 @@ function rememberSession(id) {
 // The pane: a scrolling log of the conversation above one input line
 
 const tty = process.stdout.isTTY;
+
+function elapsed() {
+  const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(status.since || now())) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
 const dim = (s) => (tty ? `\x1b[2m${s}\x1b[0m` : s);
 const bold = (s) => (tty ? `\x1b[1m${s}\x1b[0m` : s);
 
@@ -132,7 +142,7 @@ const pane = {
     const head = {
       starting: '… starting ',
       ready: '› ',
-      working: `⋯ working · Esc to stop${status.queued ? ` · ${status.queued} waiting` : ''} › `,
+      working: `⋯ working ${elapsed()} · Esc to stop${status.queued ? ` · ${status.queued} waiting` : ''} › `,
       exited: '■ ',
     }[status.state] || '› ';
     const shown = this.input.replace(/\n/g, '⏎');
@@ -190,11 +200,12 @@ function submit(text) {
 async function next() {
   if (status.state !== 'ready' || !queue.length) return;
   const text = queue.shift();
-  setState({ state: 'working', queued: queue.length });
+  setState({ state: 'working', queued: queue.length, error: null, since: now() });
   record({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text } });
   pane.lines(`› ${text.replace(/\n/g, '\n  ')}`, bold);
   let outcome;
   try {
+    if (!started) await begin().catch((err) => { throw new Error(startFailure(err)); });
     outcome = await dialect.prompt(text);
   } catch (err) {
     outcome = { stopReason: 'error', error: err.message || String(err) };
@@ -206,7 +217,7 @@ async function next() {
   }
   record({ sessionUpdate: 'turn_end', stopReason: outcome.stopReason || 'end_turn' });
   if (outcome.stopReason === 'cancelled') pane.lines('  (stopped)', dim);
-  if (status.state === 'working') setState({ state: 'ready', queued: queue.length });
+  if (status.state === 'working') setState({ state: 'ready', queued: queue.length, error: outcome.error || null });
   next();
 }
 
@@ -386,7 +397,10 @@ function matchValue(option, wanted) {
 
 function acp() {
   const io = rpc();
+  let init = null;
+  let loadTried = false;
   let sessionId = null;
+  let updatedAt = 0;
   let replaying = false;
   let turn = null;
   let configOptions = [];
@@ -416,6 +430,7 @@ function acp() {
 
   io.handlers.notification = (method, params) => {
     if (method !== 'session/update' || !params.update) return;
+    updatedAt = Date.now();
     const update = params.update;
     const kind = update.sessionUpdate;
     if (kind === 'config_option_update') configOptions = update.configOptions || configOptions;
@@ -428,7 +443,7 @@ function acp() {
     }
     if (!ACP_KEEP.has(kind)) return;
     // A loaded conversation is replayed to us, and Gemini CLI 0.60 sends part of it after
-    // its answer to session/load: until the first message of ours, an update is history.
+    // its answer to session/load (#settle): until the first message of ours, an update is history.
     if (replaying && TURN_KINDS.has(kind)) {
       if (replaying === 'record') record(slim(update));
       return;
@@ -448,6 +463,14 @@ function acp() {
     record({ sessionUpdate: 'notice', level: 'info', text: `The agent asked for "${method}", which the chat cannot answer.` });
     return null;
   };
+
+  // Waits for the replay of a loaded conversation to end: quiet for a moment, or a few seconds.
+  async function settle(quiet = 300, most = 3000) {
+    const until = Date.now() + most;
+    const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+    await pause(quiet);
+    while (Date.now() - updatedAt < quiet && Date.now() < until) await pause(50);
+  }
 
   async function configure(result) {
     configOptions = result?.configOptions || configOptions;
@@ -483,8 +506,9 @@ function acp() {
   }
 
   return {
+    // Run again, after a failure, by the next message: what succeeded is not done twice.
     async start() {
-      const init = await io.request('initialize', {
+      init ||= await io.request('initialize', {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
         clientInfo: { name: 'aixle-flow', title: 'Aixle Flow', version: VERSION },
@@ -492,11 +516,14 @@ function acp() {
       const agent = init?.agentInfo || {};
       const cwd = process.cwd();
       let result = null;
-      if (opts.resume && init?.agentCapabilities?.loadSession) {
+      const load = opts.resume && !loadTried;
+      loadTried = true;
+      if (load && init?.agentCapabilities?.loadSession) {
         replaying = fs.existsSync(files.events) && fs.statSync(files.events).size > 0 ? true : 'record';
         try {
           result = await io.request('session/load', { sessionId: opts.resume, cwd, mcpServers: [] });
           sessionId = opts.resume;
+          await settle();
         } catch (err) {
           replaying = false;
           const text = `The earlier conversation could not be loaded (${err.message}); this is a new one.`;
@@ -504,7 +531,7 @@ function acp() {
           pane.lines(`! ${text}`);
         }
       }
-      if (opts.resume && !init?.agentCapabilities?.loadSession) {
+      if (load && !init?.agentCapabilities?.loadSession) {
         const text = 'This agent cannot go on with an earlier conversation; this is a new one.';
         record({ sessionUpdate: 'notice', level: 'warning', text });
         pane.lines(`! ${text}`);
@@ -717,6 +744,8 @@ function codexDiffs(changes) {
 
 function codex() {
   const io = rpc({ jsonrpc: false });
+  let init = null;
+  let resumeTried = false;
   let threadId = null;
   let turnId = null;
   let turn = null;
@@ -872,10 +901,14 @@ function codex() {
 
   return {
     async start() {
-      const init = await request('initialize', { clientInfo: { name: 'aixle_flow', title: 'Aixle Flow', version: VERSION }, capabilities: null });
-      io.write({ method: 'initialized' });
+      if (!init) {
+        init = await request('initialize', { clientInfo: { name: 'aixle_flow', title: 'Aixle Flow', version: VERSION }, capabilities: null });
+        io.write({ method: 'initialized' });
+      }
       let result = null;
-      if (opts.resume) {
+      const resume = opts.resume && !resumeTried;
+      resumeTried = true;
+      if (resume) {
         try {
           result = await request('thread/resume', { threadId: opts.resume, ...settings() });
         } catch (err) {
@@ -949,11 +982,34 @@ child.on('error', (err) => {
 // ours follows it within a moment.
 let closing = false;
 
+// What the agent printed last, outside the protocol: why it stopped, said where a TUI would
+// have shown it (Flow fails an automatic step on the pane's last lines).
+function lastOutput(rows = 8) {
+  try {
+    const size = fs.statSync(files.log).size;
+    const length = Math.min(size, 16_384);
+    const buffer = Buffer.alloc(length);
+    const fd = fs.openSync(files.log, 'r');
+    fs.readSync(fd, buffer, 0, length, size - length);
+    fs.closeSync(fd);
+    return buffer.toString('utf8').split('\n')
+      .filter((line) => line.trim() && !/^\[(in|out)\] /.test(line))
+      .map((line) => line.replace(/^\[stdout\] /, ''))
+      .slice(-rows);
+  } catch {
+    return [];
+  }
+}
+
 child.on('exit', (code, signal) => {
   setTimeout(() => {
     if (!closing) {
       const text = signal ? `The agent stopped (${signal}).` : `The agent stopped (exit code ${code}).`;
       record({ sessionUpdate: 'notice', level: code === 0 ? 'info' : 'error', text });
+      if (code !== 0) {
+        const output = lastOutput();
+        if (output.length) pane.lines(output.map((line) => `  ${line}`).join('\n'), dim);
+      }
       pane.lines(`■ ${text}`);
       if (status.state === 'working') record({ sessionUpdate: 'turn_end', stopReason: 'error' });
     }
@@ -986,16 +1042,27 @@ setState({ state: 'starting' });
 const program = cmd === 'env' ? cmdArgs.find((a, i) => !a.startsWith('-') && !a.includes('=') && cmdArgs[i - 1] !== '-u') : cmd;
 pane.lines(dim(`Aixle chat · starting ${path.basename(program || cmd)}`));
 
-try {
+// A conversation that did not start (a login refused, a model not found) is tried again by
+// the next message, so a renewed login or a person's retry needs no new session.
+let started = false;
+const startFailure = (err) => `The agent did not start a conversation: ${err.message || err}`;
+
+async function begin() {
   const { agent: info, result } = await dialect.start();
   setState({ agent: { name: info.name, version: info.version || null } });
   record({ sessionUpdate: 'session_started', sessionId: status.sessionId, agent: status.agent, dialect: opts.dialect });
   pane.lines(`${bold(info.name)}${info.version ? ` ${info.version}` : ''}${status.sessionId ? dim(` · ${status.sessionId}`) : ''}`);
   await dialect.configure(result);
+  started = true;
+}
+
+let startError = null;
+try {
+  await begin();
 } catch (err) {
-  const text = `The agent did not start a conversation: ${err.message}`;
-  record({ sessionUpdate: 'notice', level: 'error', text });
-  pane.lines(`! ${text}`);
+  startError = startFailure(err);
+  record({ sessionUpdate: 'notice', level: 'error', text: startError });
+  pane.lines(`! ${startError}`);
 }
 
 if (opts.promptFile && fs.existsSync(opts.promptFile)) {
@@ -1003,5 +1070,8 @@ if (opts.promptFile && fs.existsSync(opts.promptFile)) {
   fs.rmSync(opts.promptFile, { force: true });
   queue.unshift(text);
 }
-setState({ state: 'ready', queued: 0 });
+setState({ state: 'ready', queued: 0, error: startError });
+// The working line counts the turn's time: a CLI's TUI shows it working the same way, and the
+// pane's output is what Flow's no-output watchdog reads.
+setInterval(() => { if (status.state === 'working') pane.prompt(); }, 10_000).unref();
 next();

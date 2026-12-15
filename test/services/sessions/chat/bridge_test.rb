@@ -89,6 +89,16 @@ module Sessions
         assert commands["gemini_cli"].last.end_with?("--yolo --acp")
       end
 
+      test "the checks read the bridge's state and the error it stopped on" do
+        stopped = Bridge::Status.parse({ state: "ready", error: "Usage limit reached", at: "2026-12-15T06:00:00Z" }.to_json)
+        working = Bridge::Status.parse({ state: "working", error: nil }.to_json)
+
+        assert_equal "Usage limit reached", stopped.stopped_on
+        assert_nil working.stopped_on
+        assert_nil Bridge::Status.parse("not json")
+        assert_nil Bridge::Status.parse({ state: "dancing" }.to_json).state
+      end
+
       test "the bridge's state comes from its state file, and nothing when the file is not there" do
         runtime = stub_container_runtime
         session = create(:terminal_session, user: @user, project: @project, session_type: "agent_session", interface: "chat",
@@ -117,8 +127,8 @@ module Sessions
         File.write(@prompt, "First message")
       end
 
-      def start(*options)
-        env = { "FAKE_ACP_LOG" => File.join(@dir, "agent-in.jsonl") }
+      def start(*options, env: {})
+        env = { "FAKE_ACP_LOG" => File.join(@dir, "agent-in.jsonl") }.merge(env)
         @stdin, @stdout, @wait = Open3.popen2(env, "node", SCRIPT, "--dialect", "acp", *options,
                                               "--dir", File.join(@dir, "chat"), "--", "node", AGENT)
       end
@@ -171,12 +181,46 @@ module Sessions
         assert_equal [ "ready", "fake-agent" ], [ state["state"], state.dig("agent", "name") ]
       end
 
+      def state = JSON.parse(File.read(File.join(@dir, "chat/state.json")))
+
+      # Flow's checks read the error a turn ended on from the state file (Bridge::Status).
+      test "keeps the error the last turn ended on until a turn goes well" do
+        start("--prompt-file", @prompt)
+        wait_for { turns_ended == 1 }
+        @stdin.puts "Quota"
+        wait_for { turns_ended == 2 }
+
+        assert_equal [ "ready", "You have exhausted your daily quota on this model." ], state.values_at("state", "error")
+
+        @stdin.puts "Again"
+        wait_for { turns_ended == 3 }
+
+        assert_equal [ "ready", nil ], state.values_at("state", "error")
+      end
+
+      test "tries again to start the conversation with the next message, after the agent refused it" do
+        start(env: { "FAKE_ACP_REFUSE_FIRST" => "1" })
+        wait_for { File.exist?(File.join(@dir, "chat/state.json")) && state["state"] == "ready" }
+
+        assert_equal "The agent did not start a conversation: Authentication required", state["error"]
+
+        @stdin.puts "Hello"
+        wait_for { turns_ended == 1 }
+
+        assert_equal [ "ready", nil, "fake-session-1" ], state.values_at("state", "error", "sessionId")
+        assert_equal "You said: Hello", BridgeTranscript.parse(File.read(File.join(@dir, "chat/events.jsonl"))).entries.last[:text]
+        sent = File.readlines(File.join(@dir, "agent-in.jsonl")).map { |line| JSON.parse(line)["method"] }
+        assert_equal 1, sent.count("initialize")
+        assert_equal 2, sent.count("session/new")
+      end
+
       test "says when the agent has stopped in the middle of a turn" do
         start("--prompt-file", @prompt)
         wait_for { turns_ended == 1 }
         @stdin.puts "Quit"
         @wait.join(5)
 
+        assert_includes @stdout.read, "  Error: the model is gone\n■ The agent stopped (exit code 3)."
         assert_equal "exited", JSON.parse(File.read(File.join(@dir, "chat/state.json")))["state"]
         notice = events.find { |e| e["sessionUpdate"] == "notice" }
         assert_equal [ "error", "The agent stopped (exit code 3)." ], notice.values_at("level", "text")

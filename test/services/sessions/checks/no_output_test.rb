@@ -109,6 +109,16 @@ module Sessions
         assert_match(/30 minutes/, @session.error_message)
       end
 
+      test "names the error a chat session's agent stopped on" do
+        @session.update!(agent_type: "codex", interface: "chat")
+        @runtime.set_bridge_status("ready", error: "stream disconnected before completion")
+
+        assert_equal :failed, pass("› do the work\n! stream disconnected before completion\n› \n", last_output_at: 40.minutes.ago)
+
+        assert_equal "Session terminated: the agent's turn ended on an error, and it has done nothing since for 30 minutes: " \
+                     "stream disconnected before completion", @session.reload.error_message
+      end
+
       # Task #208, case 1: an idle Kiro repaints its unchanged screen, so the log keeps
       # getting bytes while nothing happens.
       test "a Kiro screen unchanged for 30 minutes is silent even while bytes keep arriving" do
