@@ -19,6 +19,16 @@ governance, community health — carry none.
 - **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it. A CLI's own command sent from the chat (`/model`) shows in it, with a link to the terminal where the CLI answers it.
 - **Sessions & Runs**: a session that opens as a chat runs its agent over the CLI's own protocol (ACP, Claude Code's stream-json, Codex's app-server) instead of its terminal screen, for all nine runtimes, so the chat follows the agent as it works and **Stop** works for every runtime. **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, the profile decides. A session keeps how it started, and one on a runner that runs the CLI on its own machine stays in the terminal. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
 
+## [2.1.1] - 2026-12-15
+
+### Changed
+
+- Runners: the platform now recommends `aixle-runner` 0.7.2 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.2](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.2) by their SHA-256. `container.start` now refuses an explicit null in its optional fields ([#1111](https://github.com/AixleHQ/flow/pull/1111)). In host mode, `host.start` creates `/workspace/repo` and `/workspace/outputs`, owned by the agent user, on a new or reset workspace, so the first session on it can write its outputs ([#1126](https://github.com/AixleHQ/flow/pull/1126)).
+
+### Fixed
+
+- **Sessions & Runs**: a Kiro session that stops on a dialog now fails with a reason that names the dialog and the last command Kiro ran ([#1119](https://github.com/AixleHQ/flow/pull/1119)). A session that ends now releases its Coder workspace locks at once, instead of holding them until they expire when it was stopped before its container was cleaned up.
+
 ## [2.1.0] - 2026-12-15
 
 ### Added
@@ -2320,7 +2330,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.1...develop
+[2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/AixleHQ/flow/compare/v1.30.0...v2.0.0
