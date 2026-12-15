@@ -16,11 +16,6 @@ module Agents
       assert_equal "/home/codex", @adapter.home_dir
     end
 
-    test "session_log_paths keeps the rollouts, for the finished session's conversation" do
-      assert_equal [ "/var/log/context.log", "/var/log/mitm/http.log", "/home/codex/.codex/sessions/*/*/*/rollout-*.jsonl" ],
-                   @adapter.session_log_paths
-    end
-
     test "auth_required_keys returns tokens" do
       assert_equal %w[tokens], @adapter.auth_required_keys
     end

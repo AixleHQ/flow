@@ -147,7 +147,7 @@ class TerminalSessionResource < ApplicationResource
     "/api/v1/terminal_sessions/#{session.id}/terminal_log"
   end
 
-  # The session as a conversation, for runtimes whose transcript Flow can read.
+  # The session as a conversation, for a chat-interface session (Sessions::Chat).
   typelize "string | null"
   attribute :chat_url do |session|
     "/api/v1/terminal_sessions/#{session.id}/chat" if chat?(session)
@@ -159,13 +159,10 @@ class TerminalSessionResource < ApplicationResource
     "/api/v1/terminal_sessions/#{session.id}/chat_message" if chat?(session)
   end
 
-  # The chat's Stop, for a CLI whose interrupt key is known.
+  # The chat's Stop, which ends the agent's turn.
   typelize "string | null"
   attribute :chat_stop_url do |session|
-    next nil unless chat?(session)
-    next nil unless session.chat_interface? || AgentCredentialsService.for(session.agent_type).adapter.interrupt_keys.present?
-
-    "/api/v1/terminal_sessions/#{session.id}/chat_stop"
+    "/api/v1/terminal_sessions/#{session.id}/chat_stop" if chat?(session)
   end
 
   typelize "string | null"

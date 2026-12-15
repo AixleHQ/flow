@@ -740,7 +740,7 @@ describe('Profile/Show', () => {
     expect(form.setData).toHaveBeenCalledWith('profile', expect.objectContaining({ shareActiveSessions: true }));
   });
 
-  it('shows how the person opens sessions and records a change on the form', async () => {
+  it('shows how the person runs sessions and records a change on the form', async () => {
     const profile = buildProfile({ sessionView: 'terminal' });
     const form = makeFormStub({
       profile: {
@@ -756,7 +756,7 @@ describe('Profile/Show', () => {
     });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile), form });
 
-    const views = screen.getByRole('radiogroup', { name: 'Open sessions as' });
+    const views = screen.getByRole('radiogroup', { name: 'Run sessions as' });
     expect(within(views).getByRole('radio', { name: 'Terminal' })).toBeChecked();
     await userEvent.click(within(views).getByRole('radio', { name: 'Chat' }));
 

@@ -3,7 +3,6 @@ import { router } from '@inertiajs/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildRunnerBadge } from 'test/factories/runner';
-import { buildSharedProps, buildSharedUser } from 'test/factories/sharedProps';
 import { FakeWebSocket, installFakeWebSocket } from 'test/fakeWebSocket';
 import { answerFetch } from 'test/fetchStub';
 import { act, renderPage, screen, userEvent, waitFor, within } from 'test/renderPage';
@@ -773,7 +772,7 @@ describe('SessionShowContent', () => {
       expect(frame).not.toHaveAttribute('data-maximized');
     });
 
-    it('opens a session read as a chat without the editor, which the person brings back', async () => {
+    it('opens a chat session in its chat, without the editor, which the person brings back', async () => {
       answerFetch({
         'GET /api/v1/terminal_sessions/:id/chat': {
           status: 'ok',
@@ -786,67 +785,37 @@ describe('SessionShowContent', () => {
       });
       renderPage(
         <SessionShowContent
-          session={liveSession({ ideUrl: 'https://host.test/ide', chatUrl: '/api/v1/terminal_sessions/1/chat' })}
+          session={liveSession({
+            interface: 'chat',
+            ideUrl: 'https://host.test/ide',
+            chatUrl: '/api/v1/terminal_sessions/1/chat',
+          })}
           cableStream="signed-stream"
           context={ctx}
         />,
       );
 
       expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'Terminal' })).not.toBeInTheDocument();
       expect(screen.queryByTitle('VS Code Editor')).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: /show editor/i }));
 
       expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
-      await userEvent.click(screen.getByRole('radio', { name: 'Terminal' }));
-      expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
     });
 
-    it('opens a session in the terminal for a person whose profile reads sessions there, and keeps a switch to chat', async () => {
-      answerFetch({
-        'GET /api/v1/terminal_sessions/:id/chat': {
-          status: 'ok',
-          live: true,
-          entries: [],
-          updates: [],
-          cursor: null,
-          reset: true,
-        },
-      });
-      const session = liveSession({ ideUrl: 'https://host.test/ide', chatUrl: '/api/v1/terminal_sessions/1/chat' });
-      const props = { ...buildSharedProps(), currentUser: buildSharedUser({ sessionView: 'terminal' }) };
-      const view = renderPage(<SessionShowContent session={session} cableStream="signed-stream" context={ctx} />, {
-        props,
-      });
+    it('opens a session that runs its CLI in a terminal there, with no chat to switch to', () => {
+      renderPage(
+        <SessionShowContent
+          session={liveSession({ interface: 'terminal', ideUrl: 'https://host.test/ide' })}
+          cableStream="signed-stream"
+          context={ctx}
+        />,
+      );
 
-      expect(screen.getByRole('radio', { name: 'Terminal' })).toBeChecked();
+      expect(screen.queryByRole('log', { name: 'Conversation' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('radio', { name: 'Chat' })).not.toBeInTheDocument();
       expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
-
-      await userEvent.click(screen.getByRole('radio', { name: 'Chat' }));
-      view.unmount();
-      renderPage(<SessionShowContent session={session} cableStream="signed-stream" context={ctx} />, { props });
-
-      expect(screen.getByRole('radio', { name: 'Chat' })).toBeChecked();
-      expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
-    });
-
-    it('opens a session that runs as a chat in the chat, whatever the profile says', async () => {
-      answerFetch({
-        'GET /api/v1/terminal_sessions/:id/chat': {
-          status: 'ok',
-          live: true,
-          entries: [],
-          updates: [],
-          cursor: null,
-          reset: true,
-        },
-      });
-      const session = liveSession({ interface: 'chat', chatUrl: '/api/v1/terminal_sessions/1/chat' });
-      const props = { ...buildSharedProps(), currentUser: buildSharedUser({ sessionView: 'terminal' }) };
-      renderPage(<SessionShowContent session={session} cableStream="signed-stream" context={ctx} />, { props });
-
-      expect(screen.getByRole('radio', { name: 'Chat' })).toBeChecked();
-      expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
     });
 
     it('takes the shortcut from inside the terminal but leaves Esc there to the CLI', async () => {

@@ -211,13 +211,13 @@ module Api
         assert_response :not_found
       end
 
-      test "chat returns a finished Claude Code session as a conversation" do
-        ts = create(:terminal_session, user: @user, project: @project, state: "finished")
-        body = { type: "user", uuid: "u1", timestamp: "2026-12-14T10:00:00Z",
-                 message: { role: "user", content: "Summarize the notes" } }.to_json
+      test "chat returns a finished chat session as a conversation" do
+        ts = create(:terminal_session, user: @user, project: @project, state: "finished", interface: "chat")
+        body = { at: "2026-12-14T10:00:00.000Z",
+                 update: { sessionUpdate: "user_message_chunk", content: { type: "text", text: "Summarize the notes" } } }.to_json
         io = StringIO.new(body)
-        io.define_singleton_method(:original_filename) { "abc.jsonl" }
-        SessionLog.create!(terminal_session: ts, name: "abc.jsonl", file: io, file_size: body.bytesize,
+        io.define_singleton_method(:original_filename) { Sessions::Chat::Bridge::LOG_NAME }
+        SessionLog.create!(terminal_session: ts, name: Sessions::Chat::Bridge::LOG_NAME, file: io, file_size: body.bytesize,
                            content_type: "application/x-ndjson")
 
         get :chat, params: { id: ts.id }
@@ -228,19 +228,19 @@ module Api
         assert_equal [ "Summarize the notes" ], json["entries"].map { |e| e["text"] }
       end
 
-      test "chat returns 404 for a session no agent ran in" do
-        ts = create(:terminal_session, user: @user, project: @project, state: "finished", session_type: "tool_setup", agent_type: nil)
+      test "chat returns 404 for a session that ran its CLI's own terminal" do
+        ts = create(:terminal_session, user: @user, project: @project, state: "finished", interface: "terminal")
 
         get :chat, params: { id: ts.id }
 
         assert_response :not_found
       end
 
-      test "chat_message types the owner's message into their agent's prompt" do
+      test "chat_message sends the owner's message to their agent" do
         runtime = stub_container_runtime
-        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat")
-        rest = file_fixture("terminal_panes/claude_code/turn_ended_80x24.ansi").read
-        runtime.answer_exec(Sessions::ChatInput::SCREEN_BREAK, stdout: "#{rest}\n#{Sessions::ChatInput::SCREEN_BREAK}\n#{rest}\n#{Sessions::ChatInput::SCREEN_BREAK}\n1\n")
+        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat",
+                                       interface: "chat")
+        runtime.answer_exec(Sessions::Chat::Bridge::DIR, stdout: { state: "ready" }.to_json)
 
         post :chat_message, params: { id: ts.id, text: "Add a test" }
 
@@ -252,8 +252,9 @@ module Api
 
       test "chat_message says why when the agent is in the middle of a turn" do
         runtime = stub_container_runtime
-        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat")
-        runtime.answer_exec(Sessions::ChatInput::SCREEN_BREAK, stdout: "Working 1s\n#{Sessions::ChatInput::SCREEN_BREAK}\nWorking 2s")
+        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat",
+                                       interface: "chat")
+        runtime.answer_exec(Sessions::Chat::Bridge::DIR, stdout: { state: "working" }.to_json)
 
         post :chat_message, params: { id: ts.id, text: "Add a test" }
 
@@ -267,7 +268,8 @@ module Api
       # Anyone the owner shares the session with can read its chat; writing to the agent is the owner's.
       test "chat_message and chat_stop do not reach someone else's session" do
         other = create(:user, :onboarding_completed, company: @company)
-        ts = create(:terminal_session, user: other, project: @project, state: "ready", container_id: "ctr-chat")
+        ts = create(:terminal_session, user: other, project: @project, state: "ready", container_id: "ctr-chat",
+                                       interface: "chat")
 
         post :chat_message, params: { id: ts.id, text: "Add a test" }
         assert_response :not_found

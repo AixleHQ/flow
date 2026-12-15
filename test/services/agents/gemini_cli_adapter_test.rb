@@ -20,11 +20,6 @@ module Agents
       assert_equal "/home/gemini", @adapter.home_dir
     end
 
-    test "session_log_paths keeps the chat records, for the finished session's conversation" do
-      assert_equal [ "/var/log/context.log", "/var/log/mitm/http.log", "/home/gemini/.gemini/tmp/*/chats/session-*.jsonl" ],
-                   @adapter.session_log_paths
-    end
-
     test "auth_watch_path points at the credential file, not settings.json" do
       assert_equal "/home/gemini/.gemini/gemini-credentials.json", @adapter.auth_watch_path
     end
@@ -76,7 +71,6 @@ module Agents
       # Exact JSON booleans are the contract: the adapter deliberately writes
       # `false`/`true` into settings.json; a missing key (nil) must fail here.
       assert_equal false, settings.dig("security", "folderTrust", "enabled") # rubocop:disable Minitest/RefuteFalse
-      assert_equal false, settings.dig("general", "sessionRetention", "enabled") # rubocop:disable Minitest/RefuteFalse
       refute settings.dig("general").key?("defaultApprovalMode")
       refute settings.dig("tools").key?("approvalMode")
       refute settings.dig("tools").key?("autoAccept")

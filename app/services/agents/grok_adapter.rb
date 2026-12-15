@@ -149,9 +149,6 @@ module Agents
     # session runs the default model (1.0.89).
     def runs_default_model_for_unknown? = true
 
-    # Escape only says `Press Ctrl+c to cancel the turn` (Grok Build 1.0.112).
-    def interrupt_keys = [ "C-c" ]
-
     # Context file: a home-level rule file. `$GROK_HOME/rules/*.md` is the root the CLI
     # documents as "always scanned; applies to all projects" — every session, every
     # directory, git repo or not — which keeps /workspace clean, unlike AGENTS.md, which
@@ -281,16 +278,8 @@ module Agents
       %w[response:grok.com/v1/responses response:x.ai/v1/responses response:x.ai/v1/chat/completions]
     end
 
-    # The updates file is the CLI's own record of the session, kept so a finished session
-    # can be read as a conversation.
     def session_log_paths
-      super + %w[/var/log/mitm/http.log] + Sessions::Chat::GrokTranscript.paths(home_dir)
-    end
-
-    # Every session's updates file has the same basename; its directory is the session id.
-    def session_log_name(path)
-      match = %r{\A#{Regexp.escape(home_dir)}/\.grok/sessions/[^/]+/([^/]+)/updates\.jsonl\z}.match(path)
-      match ? "#{match[1]}.updates.jsonl" : super
+      super + %w[/var/log/mitm/http.log]
     end
 
 

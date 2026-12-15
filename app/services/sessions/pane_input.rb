@@ -4,7 +4,7 @@ module Sessions
   # Types a message into a session's agent pane and submits it, the way a person at the
   # terminal would. Sessions::AuthPause sends its resume prompt with it,
   # Sessions::Checks::TurnEnd its reminder, Pages::Delivery its prompt and Sessions::ChatInput
-  # what a person writes in the session's chat.
+  # what a person writes in a chat session's chat.
   #
   # The text and its `Enter` go in one tmux invocation (`send-keys -l TEXT ; … ; send-keys Enter`).
   # Two execs could fail between them and leave the text as an unsent draft in the prompt box,
@@ -29,8 +29,8 @@ module Sessions
     #
     # Text with a line break or a tab goes in as a bracketed paste (`paste-buffer -p`)
     # instead: typed, each newline is an Enter that sends the lines before it on their own,
-    # and a tab is the CLI's completion key. tmux brackets a paste only for a CLI that turned
-    # bracketed paste on (`bracket_paste_flag`); Sessions::ChatInput checks that first.
+    # and a tab is the CLI's completion key. tmux brackets a paste only for a program that
+    # turned bracketed paste on (`bracket_paste_flag`), as Sessions::Chat::Bridge does.
     def self.command(text)
       text = text.to_s
       return typed(text) unless pasted?(text)

@@ -292,19 +292,6 @@ describe('SessionChat', () => {
     });
   });
 
-  it('shows a command sent to the CLI where it was sent, and opens the terminal that answers it', async () => {
-    answer({ entries, commands: [{ id: 'command-0', text: '/model', at: '2026-12-14T10:05:00Z' }] });
-    const openTerminal = vi.fn();
-
-    renderPage(<SessionChat url={URL} agentType="claude_code" live={false} onOpenTerminal={openTerminal} />);
-
-    const command = await screen.findByRole('article', { name: 'Command to Claude Code' });
-    expect(command).toHaveTextContent('/model');
-    expect(screen.getAllByRole('article').at(-1)).toBe(command);
-    await userEvent.click(within(command).getByRole('button', { name: 'Open the terminal' }));
-    expect(openTerminal).toHaveBeenCalledOnce();
-  });
-
   it('does not show the agent working before anyone has asked it anything', async () => {
     answer({ live: true });
 

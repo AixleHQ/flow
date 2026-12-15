@@ -342,9 +342,6 @@ module Agents
       match ? "#{match[1]}.events.jsonl" : super
     end
 
-    # The TUI says `ctrl+c interrupt` while a turn runs.
-    def interrupt_keys = [ "C-c" ]
-
     private
 
     # config.json opens with `//` comment lines, which JSON.parse refuses.

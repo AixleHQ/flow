@@ -13,10 +13,10 @@ module Sessions
     #
     # status:
     #   :ok          — entries read (possibly none)
-    #   :unsupported — this runtime has no transcript parser
+    #   :unsupported — the session runs its CLI's own terminal, which has no chat
     #   :unavailable — the container did not answer, or is gone and nothing was stored
     class Reader
-      Result = Data.define(:status, :live, :entries, :updates, :cursor, :reset, :commands)
+      Result = Data.define(:status, :live, :entries, :updates, :cursor, :reset)
 
       # A first read of one file: the newest this many bytes of its conversation lines.
       MAX_BYTES = 8.megabytes
@@ -59,14 +59,13 @@ module Sessions
       end
 
       def empty(status, live:)
-        Result.new(status: status, live: live, entries: [], updates: [], cursor: nil, reset: true, commands: [])
+        Result.new(status: status, live: live, entries: [], updates: [], cursor: nil, reset: true)
       end
 
       # A live read that failed: what the caller holds stays, and the next read picks up
       # where this one would have.
       def unchanged
-        Result.new(status: :unavailable, live: true, entries: [], updates: [], cursor: @cursor, reset: false,
-                   commands: commands)
+        Result.new(status: :unavailable, live: true, entries: [], updates: [], cursor: @cursor, reset: false)
       end
 
       # One exec for every file: the pod-exec handshake is the expensive part.
@@ -84,16 +83,9 @@ module Sessions
         parsed = pieces.map do |origin, body|
           transcript.parse(body.dup.force_encoding(Encoding::UTF_8), origin: origin)
         end
-        return read_live_whole(transcript) if offsets.any? && parsed.any?(&:reread)
-
         result(parsed, live: true, cursor: cursor, reset: offsets.empty?)
       rescue ContainerRuntime::ContainerUnreachableError
         unchanged
-      end
-
-      def read_live_whole(transcript)
-        @cursor = nil
-        read_live(transcript)
       end
 
       # The globs go in unquoted for the container's shell to expand: they are parser
@@ -107,7 +99,6 @@ module Sessions
         cases = offsets.map { |path, offset| "'#{path}') off=#{offset} ;;" }.join(" ")
         pattern = transcript.line_pattern
         <<~SH.squish
-          #{"#{adapter.chat_export_command} >/dev/null 2>&1;" if adapter.chat_export_command && !session.chat_interface?}
           t=$(mktemp);
           whole() { p=0; if [ "$2" -gt 0 ] && [ "$(tail -c 1 "$1" | wc -l)" -eq 0 ]; then p=$(tail -n 1 "$1" | wc -c); fi; echo $(($2 - p)); };
           ls -1t #{transcript.paths(adapter.home_dir).join(' ')} 2>/dev/null | head -n #{MAX_FILES} | sort | while IFS= read -r f; do
@@ -166,23 +157,11 @@ module Sessions
         entries = in_order(parsed).flat_map(&:entries)
         updates = parsed.flat_map(&:updates)
         Result.new(status: :ok, live: live, entries: redact(entries), updates: redact(updates),
-                   cursor: cursor && Reader.encode(cursor), reset: reset, commands: commands)
+                   cursor: cursor && Reader.encode(cursor), reset: reset)
       end
 
-      # The CLI's own commands sent from the chat (Sessions::ChatInput), all of them on every
-      # read: the transcript has none of them, and the view places them by their time.
-      def commands
-        return [] if session.chat_interface?
-
-        redact(Array(session.chat_commands).each_with_index.map do |command, i|
-          { id: "command-#{i}", text: command["text"].to_s, at: command["at"] }
-        end)
-      end
-
-      # Several transcript files (a restored session starts a new one) read as one
-      # conversation, one after another, each in its own order: not every entry has a time
-      # (an OpenCode reply's text), and a CLI's times need not rise line by line. sort_by is
-      # not stable, hence the index.
+      # Several transcript files read as one conversation, one after another, each in its
+      # own order: not every entry has a time. sort_by is not stable, hence the index.
       def in_order(parsed)
         parsed.each_with_index.sort_by { |piece, index| [ piece.entries.find { |e| e[:at] }&.dig(:at).to_s, index ] }.map(&:first)
       end

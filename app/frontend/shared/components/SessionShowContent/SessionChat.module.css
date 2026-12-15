@@ -54,34 +54,6 @@
   overflow-wrap: anywhere;
 }
 
-.command {
-  align-self: flex-end;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  max-width: min(80%, 560px);
-}
-
-.commandText {
-  max-width: 100%;
-  font-family: var(--mantine-font-family-monospace);
-  font-size: var(--mantine-font-size-sm);
-  overflow-wrap: anywhere;
-}
-
-.commandNote {
-  margin: 0;
-  font-size: var(--mantine-font-size-xs);
-  color: var(--app-text-tertiary);
-}
-
-.commandLink {
-  font-size: inherit;
-  color: var(--mantine-color-anchor);
-  text-decoration: underline;
-}
-
 .more {
   font-size: var(--mantine-font-size-xs);
   margin-top: 4px;

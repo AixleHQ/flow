@@ -48,13 +48,6 @@ interface NoticeEntry {
 }
 export type ChatEntry = MessageEntry | ThinkingEntry | ToolEntry | PlanEntry | NoticeEntry;
 
-/** One of the CLI's own commands (`/model`), sent from the chat; its answer is in the terminal. */
-export interface ChatCommand {
-  id: string;
-  text: string;
-  at: string | null;
-}
-
 /** A tool call from an earlier read, finished in this one. */
 interface ToolUpdate {
   id: string;
@@ -73,27 +66,16 @@ export interface ChatResponse {
   updates: ToolUpdate[];
   cursor: string | null;
   reset: boolean;
-  /** Every command sent so far, on each read. Absent from a server that predates them. */
-  commands?: ChatCommand[];
 }
 
 export interface ChatState {
   live: boolean;
   entries: ChatEntry[];
-  commands: ChatCommand[];
 }
 
 /** The conversation after one more read. The same object when the read changed nothing. */
 export function mergeChat(prev: ChatState | null, res: ChatResponse): ChatState {
-  const commands = res.commands ?? prev?.commands ?? [];
-  if (
-    prev &&
-    !res.reset &&
-    res.entries.length === 0 &&
-    res.updates.length === 0 &&
-    prev.live === res.live &&
-    prev.commands.length === commands.length
-  ) {
+  if (prev && !res.reset && res.entries.length === 0 && res.updates.length === 0 && prev.live === res.live) {
     return prev;
   }
   const entries = res.reset || !prev ? [] : [...prev.entries];
@@ -112,7 +94,7 @@ export function mergeChat(prev: ChatState | null, res: ChatResponse): ChatState 
     const entry = at === undefined ? null : entries[at];
     if (entry?.type === 'tool') entries[at!] = { ...entry, status: update.status, output: update.output };
   }
-  return { live: res.live, entries, commands };
+  return { live: res.live, entries };
 }
 
 /** A call written again as it settles keeps the result an earlier read already had. */
@@ -138,7 +120,6 @@ export type Block =
 
 export type Turn =
   | { kind: 'user'; id: string; entry: MessageEntry }
-  | { kind: 'command'; id: string; command: ChatCommand }
   | { kind: 'agent'; id: string; at: string | null; blocks: Block[] }
   | { kind: 'notice'; id: string; entry: NoticeEntry };
 
@@ -191,28 +172,15 @@ function withoutPlans(blocks: Block[]): Block[] {
  * Everything the agent says and does between two messages of the person is one turn. Inside
  * it, consecutive steps are one stretch of work, and consecutive reads and searches one step.
  */
-export function buildTurns(entries: ChatEntry[], commands: ChatCommand[] = []): Turn[] {
+export function buildTurns(entries: ChatEntry[]): Turn[] {
   const turns: Turn[] = [];
   let agent: AgentTurn | null = null;
-  const pending = [...commands].sort((a, b) => time(a.at) - time(b.at));
-
-  const placeCommands = (before: number) => {
-    while (pending.length > 0 && time(pending[0].at) <= before) {
-      const command = pending.shift()!;
-      closeWork(command.at);
-      agent = null;
-      turns.push({ kind: 'command', id: command.id, command });
-    }
-  };
-
   const closeWork = (at: string | null) => {
     const last = agent?.blocks.at(-1);
     if (last?.kind === 'work' && at) last.endedAt = at;
   };
 
   for (const entry of entries) {
-    // An entry with no time (an OpenCode reply's text) stays with the one before it.
-    if (entry.at) placeCommands(time(entry.at));
     if (joinChunk(turns, agent, entry)) continue;
 
     if (entry.type === 'notice' || (entry.type === 'message' && entry.role === 'user')) {
@@ -260,13 +228,7 @@ export function buildTurns(entries: ChatEntry[], commands: ChatCommand[] = []): 
       work.steps.push({ kind: 'tool', id: entry.id, tool: entry });
     }
   }
-  placeCommands(Infinity);
   return turns;
-}
-
-function time(at: string | null): number {
-  const parsed = at ? Date.parse(at) : NaN;
-  return Number.isNaN(parsed) ? Infinity : parsed;
 }
 
 export function fileName(path: string | null): string | null {

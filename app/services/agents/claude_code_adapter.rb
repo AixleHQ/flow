@@ -1198,9 +1198,6 @@ module Agents
       UsageStatistics::Accumulator.record(terminal_session: terminal_session, events: new_events)
     end
 
-    # The TUI says `esc to interrupt` while a turn runs.
-    def interrupt_keys = [ "Escape" ]
-
     private
 
     # Base-login client id. Anthropic publishes one public client id for this
