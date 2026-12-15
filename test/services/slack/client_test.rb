@@ -148,6 +148,15 @@ module Slack
       end
     end
 
+    test "download_file starts over when a TLS connection is cut mid-file" do
+      with_raw_http_server(RawHttpServer::CUT_SHORT, RawHttpServer::WHOLE, tls: true) do |port, requests|
+        body = Slack::Client.download_file(url: "https://127.0.0.1:#{port}/f", token: "xoxb-1", max_bytes: 1000)
+
+        assert_equal "x" * 100, body
+        assert_equal 2, requests.size
+      end
+    end
+
     test "download_file never returns part of a file as the file" do
       with_raw_http_server(RawHttpServer::CUT_SHORT) do |port, requests|
         assert_raises(Slack::Client::Unreachable) do
