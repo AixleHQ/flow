@@ -36,7 +36,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
   end
 
   test "an error event that is sent is scrubbed first" do
-    request = Struct.new(:data, :cookies, :headers).new(
+    request = Struct.new(:data, :cookies, :headers, :url).new(
       { "config_item" => { "value" => "sk_live_x" } }, { "_aixle_session" => "abc" }, { "Authorization" => "Bearer t" }
     )
     event = Struct.new(:tags, :request).new({}, request)
@@ -85,7 +85,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
   end
 
   test "request bodies are filtered, cookies and credential headers dropped" do
-    request = Struct.new(:data, :cookies, :headers).new(
+    request = Struct.new(:data, :cookies, :headers, :url).new(
       { "config_item" => { "value" => "sk_live_x" }, "name" => "ok" },
       { "_aixle_session" => "abc" },
       { "Authorization" => "Bearer t", "X-Session-Key" => "k", "Accept" => "json" }
@@ -134,10 +134,38 @@ class SentryConfigurationTest < ActiveSupport::TestCase
       { status: 302, location: "https://flow.test/sign_in" },
       data.call({ status: 302, location: "https://flow.test/sign_in?email=jane%40example.com" })
     )
+    assert_equal(
+      { method: "GET", url: "https://api.example.com/search" },
+      data.call({ method: "GET", url: "https://api.example.com/search?q=jane", query: "q=jane" })
+    )
+  end
+
+  test "a path segment that is a credential is masked in logs, breadcrumbs and events" do
+    token_routes = Rails.application.routes.routes.map { |route| route.path.spec.to_s }.grep(/:\w*token\b/)
+    refute_empty token_routes
+
+    token_routes.each do |spec|
+      path = spec.delete_suffix("(.:format)").sub(/:\w*token\b/, "s3cr3t")
+
+      log = Sentry::LogEvent.new(level: :info, body: "request", attributes: { path: path })
+      crumb = Sentry::Breadcrumb.new(data: { path: path })
+      request = Sentry::RequestInterface.new(
+        env: Rack::MockRequest.env_for("https://flow.test#{path}"),
+        data_collection: configured.data_collection, rack_env_whitelist: []
+      )
+      configured.before_send_log.call(log)
+      configured.before_breadcrumb.call(crumb, {})
+      SentryConfiguration.scrub_request(Struct.new(:request).new(request))
+
+      [ log.attributes[:path], crumb.data[:path], request.url ].each do |sent|
+        refute_includes sent, "s3cr3t", spec
+        assert_includes sent, "[token]", spec
+      end
+    end
   end
 
   test "the app tokens Forge sends with every Bitbucket invocation are dropped" do
-    request = Struct.new(:data, :cookies, :headers).new(
+    request = Struct.new(:data, :cookies, :headers, :url).new(
       {}, {}, { "X-Forge-Oauth-System" => "app-token", "x-forge-oauth-user" => "user-token", "X-B3-Traceid" => "t" }
     )
 
