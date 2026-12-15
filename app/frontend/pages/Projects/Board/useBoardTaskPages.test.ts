@@ -152,7 +152,6 @@ describe('useBoardTaskPages', () => {
     const fetchSpy = stubTasksResponse({});
     const { result } = renderPages();
 
-    act(() => result.current.loadMore(200));
     // Two calls in a row for a column whose request has not resolved must collapse into one.
     act(() => {
       result.current.loadMore(100);
@@ -285,6 +284,35 @@ describe('useBoardTaskPages', () => {
     expect(result.current.hasMore[100]).toBe(true);
   });
 
+  it('keeps the scrolled-to pages when their refresh fails', async () => {
+    const fetchSpy = stubTasksResponse({ 100: [task(3, 100, 2), task(4, 100, 3)] }, { 100: 4 });
+    const { result, rerender } = renderHook(
+      ({ tasks }: { tasks: BoardTask[] }) =>
+        useBoardTaskPages<BoardTask>({
+          projectId: PROJECT_ID,
+          enabled: true,
+          columns: [BACKLOG, IN_PROGRESS],
+          initialTasks: tasks,
+          pageSize: PAGE_SIZE,
+          filters: NO_FILTERS,
+          normalize: (t) => t,
+        }),
+      { initialProps: { tasks: initialTasks } },
+    );
+    act(() => result.current.loadMore(100));
+    await waitFor(() => expect(result.current.tasks).toHaveLength(5));
+
+    const answered = vi.fn();
+    fetchSpy.mockImplementation(async () => {
+      setTimeout(answered, 20);
+      return new Response('', { status: 502 });
+    });
+    rerender({ tasks: [...initialTasks] });
+
+    await waitFor(() => expect(answered).toHaveBeenCalled());
+    expect(result.current.tasks.map((t) => t.id).sort()).toEqual([1, 2, 3, 4, 9]);
+  });
+
   it('reads a column larger than one response in chunks the server accepts, and keeps every card', async () => {
     const SERVER_MAX = 100;
     const column = Array.from({ length: 250 }, (_, i) => task(1000 + i, 100, i));
@@ -377,6 +405,25 @@ describe('useBoardTaskPages', () => {
       await waitFor(() => expect(result.current.tasks).toHaveLength(200));
       expect(result.current.counts).toEqual({ 100: 250 });
       expect(result.current.hasMore).toEqual({ 100: true });
+    });
+
+    it('does not shrink when a later request of a refresh fails', async () => {
+      const inBacklog = (url: RequestInfo | URL) => String(url).includes('board_column_id=100');
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation(async (url) => page(inBacklog(url) ? column : [task(1, 200, 0)], url));
+      const { result, rerender } = renderFiltered([BACKLOG, IN_PROGRESS]);
+      await waitFor(() => expect(result.current.tasks).toHaveLength(251));
+
+      fetchSpy.mockImplementation(async (url) => {
+        if (!inBacklog(url)) return page([task(2, 200, 0)], url);
+        return offsetOf(url) === 100 ? badGateway() : page(column, url);
+      });
+      rerender({ tasks: [...column], search: 'Task' });
+
+      await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toContain(2));
+      const backlog = result.current.tasks.filter((t) => t.boardColumnId === 100);
+      expect(backlog.map((t) => t.id)).toEqual(column.map((t) => t.id));
     });
 
     it('keeps its cards when a refresh fails, but not under another filter', async () => {
