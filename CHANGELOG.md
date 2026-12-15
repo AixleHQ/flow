@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more. Calls to Slack now give up after 5 seconds to connect and 15 seconds to read (2 seconds for opening a **Run workflow** window, which Slack only allows for 3 seconds), and a stalled file download starts over instead of appending to what it had already received. Connecting Slack, replies from agents and run status cards report "Slack could not be reached" instead of failing with a server error, and the status card is retried.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
 
 ## [2.1.2] - 2026-12-15
