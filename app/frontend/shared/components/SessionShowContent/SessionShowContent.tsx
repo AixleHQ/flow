@@ -159,7 +159,10 @@ export function SessionShowContent({
   const [finishRequested, setFinishRequested] = useState(false);
   const [suspendRequested, setSuspendRequested] = useState(false);
   const [restoreRequested, setRestoreRequested] = useState(false);
-  const [editorCollapsed, setEditorCollapsed] = useState(false);
+  // A session read as a chat opens without the editor beside it: the chat shows each
+  // change the agent makes. One state for both views, since folding the editor away
+  // closes it and drops whatever was not saved in it.
+  const [editorCollapsed, setEditorCollapsed] = useState(!!s.chatUrl);
   const [maximized, setMaximized] = useState(false);
   const [view, setView] = useState<'chat' | 'terminal'>(s.chatUrl ? 'chat' : 'terminal');
   const chatUrl = view === 'chat' ? s.chatUrl : null;
