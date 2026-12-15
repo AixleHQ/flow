@@ -104,9 +104,22 @@ export function boardFilterParams(filters: BoardTaskFilters): URLSearchParams {
   return params;
 }
 
+// Column queries run concurrently, so a card moved while they are in flight can come back in two
+// columns' pages. Two copies of one task give two cards one React key and one dnd-kit id (#480).
+// Returns its input when nothing was dropped, to keep the identity guards below working.
+export function uniqueById<T extends PagedTask>(tasks: T[]): T[] {
+  const seen = new Set<number>();
+  const unique = tasks.filter((t) => {
+    if (seen.has(t.id)) return false;
+    seen.add(t.id);
+    return true;
+  });
+  return unique.length === tasks.length ? tasks : unique;
+}
+
 function mergeById<T extends PagedTask>(primary: T[], extra: T[]): T[] {
   const ids = new Set(primary.map((t) => t.id));
-  return [...primary, ...extra.filter((t) => !ids.has(t.id))];
+  return uniqueById([...primary, ...extra.filter((t) => !ids.has(t.id))]);
 }
 
 /**
@@ -315,7 +328,7 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id, i) => fetchPage(id, limits[i], 0).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setQueryTasks(pages.flatMap((page) => page?.items ?? []));
+      setQueryTasks(uniqueById(pages.flatMap((page) => page?.items ?? [])));
       setQueryTotals(Object.fromEntries(targets.map((id, i) => [id, pages[i]?.total ?? 0])));
     });
 
@@ -341,7 +354,7 @@ export function useBoardTaskPages<T extends PagedTask>({
 
     Promise.all(targets.map((id) => fetchPage(id, perColumn[id], pageSize).catch(() => null))).then((pages) => {
       if (cancelled) return;
-      setExtraTasks(pages.flatMap((page) => page?.items ?? []));
+      setExtraTasks(uniqueById(pages.flatMap((page) => page?.items ?? [])));
     });
 
     return () => {
