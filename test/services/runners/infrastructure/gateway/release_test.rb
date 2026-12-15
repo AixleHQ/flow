@@ -27,8 +27,8 @@ class Runners::Infrastructure::Gateway::ReleaseTest < ActiveSupport::TestCase
     create(:runner_environment, runner: @runner, os: "linux", arch: arch, runner_version: "1.4.0", protocol_version: "1")
   end
 
-  # The digests of runner-v0.1.0's to runner-v0.7.1's checksums.txt
-  # (https://github.com/AixleHQ/flow/releases/tag/runner-v0.1.0, …/runner-v0.2.0, …/runner-v0.7.1).
+  # The digests of runner-v0.1.0's to runner-v0.7.2's checksums.txt
+  # (https://github.com/AixleHQ/flow/releases/tag/runner-v0.1.0, …/runner-v0.2.0, …/runner-v0.7.2).
   RELEASED = {
     "0.1.0" => { "linux-amd64" => "55af0ecb22c70f52ca4213f7f310c6321ba0e1d175545f663c1c948107caad44",
                  "linux-arm64" => "e27d43e8d29ec520f5868b4394d66c9e95ea7476ffc3ee3d0a85e6b259527441" },
@@ -49,18 +49,20 @@ class Runners::Infrastructure::Gateway::ReleaseTest < ActiveSupport::TestCase
     "0.7.0" => { "linux-amd64" => "bbd3656c1207d81f17a2a5ca91bd9c693d328f07a9c11c3849d8a90ab9277f60",
                  "linux-arm64" => "f0b7f2881b234d91dd72ccf1ceab9a2e48ae3717677573cdbba7f72fc3d2876c" },
     "0.7.1" => { "linux-amd64" => "dca058a0b7edbd775a5c513c0c7a1a22fed812e9d1327ed1d0fb3b3821a87127",
-                 "linux-arm64" => "99e8cfc3685a1f77b5ff642cd0a0bc2e83e39203c513a86c8d9d48f7ed81ccae" }
+                 "linux-arm64" => "99e8cfc3685a1f77b5ff642cd0a0bc2e83e39203c513a86c8d9d48f7ed81ccae" },
+    "0.7.2" => { "linux-amd64" => "b9bea23e8888b87ddb509798d6bece3e48e3cc5afae790b7f9a91da4565ee547",
+                 "linux-arm64" => "c332013e9362f417009f2d5eb24f32a11595cb7f1c90dc2343f02e51ecc4d8b4" }
   }.freeze
 
   test "the committed pins are config/settings.yml's runners.release block, read through Settings" do
-    assert_equal({ "protocol_supported" => [ 1 ], "min_version" => nil, "recommended_version" => "0.7.1",
+    assert_equal({ "protocol_supported" => [ 1 ], "min_version" => nil, "recommended_version" => "0.7.2",
                    "download_url" => PINS["download_url"],
                    "binaries" => RELEASED.transform_values { |platforms| platforms.transform_values { |digest| { "sha256" => digest } } } },
                  Settings.runners.release.to_h.deep_stringify_keys)
     pins = Runners::Infrastructure::Gateway::Release.pins
     assert_equal [ 1 ], pins.protocol_supported
     assert_nil pins.min_version
-    assert_equal Runners::Infrastructure::Gateway::Version.parse("0.7.1"), pins.recommended_version
+    assert_equal Runners::Infrastructure::Gateway::Version.parse("0.7.2"), pins.recommended_version
     assert_equal RELEASED, pins.binaries
     assert_equal "https://github.com/AixleHQ/flow/releases/download/runner-v0.1.0/aixle-runner-linux-amd64",
                  Runners::Infrastructure::Gateway::Release.binary("0.1.0", "linux-amd64").url

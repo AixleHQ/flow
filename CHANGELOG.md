@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- Runners: the platform now recommends `aixle-runner` 0.7.2 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.2](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.2) by their SHA-256. `container.start` now refuses an explicit null in its optional fields ([#1111](https://github.com/AixleHQ/flow/pull/1111)). In host mode, `host.start` creates `/workspace/repo` and `/workspace/outputs`, owned by the agent user, on a new or reset workspace, so the first session on it can write its outputs ([#1126](https://github.com/AixleHQ/flow/pull/1126)).
+
 ## [2.1.0] - 2026-12-15
 
 ### Added
