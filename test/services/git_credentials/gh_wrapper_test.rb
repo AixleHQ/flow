@@ -121,7 +121,8 @@ module GitCredentials
     def no_gh_bin
       dir = bin_dir("no-gh")
       FileUtils.mkdir_p(dir)
-      File.symlink(`command -v readlink`.strip, File.join(dir, "readlink")) unless File.exist?(File.join(dir, "readlink"))
+      link = File.join(dir, "readlink")
+      File.symlink(%w[/usr/bin/readlink /bin/readlink].find { |path| File.executable?(path) }, link) unless File.exist?(link)
       dir
     end
 
