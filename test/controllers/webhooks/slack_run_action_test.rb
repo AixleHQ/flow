@@ -121,8 +121,10 @@ class Webhooks::SlackRunActionTest < ActionDispatch::IntegrationTest
     opening = fake_slack.posted_messages.sole
     assert_equal [ "C1", ":arrow_forward: <@U1> started *Weekly Digest*", true ],
                  opening.values_at(:channel, :text, :in_interaction)
-    assert_equal opening[:ts], fake_slack.last_deleted_message[:ts]
     assert_match(/Weekly Digest did not start/, response.parsed_body.dig("errors", "workflow"))
+    assert_empty fake_slack.deleted_messages, "the answer must not wait for the deletion"
+    perform_enqueued_jobs(only: Slack::DeleteMessageJob)
+    assert_equal [ "xoxb-1", "C1", opening[:ts] ], fake_slack.last_deleted_message.values_at(:token, :channel, :ts)
   end
 
   test "a Slack that does not answer is not taken for a channel without the bot" do
@@ -135,7 +137,17 @@ class Webhooks::SlackRunActionTest < ActionDispatch::IntegrationTest
 
     assert_match "Slack did not answer, so the run was not started", response.body
     assert_no_match "Invite it to the channel", response.body
-    assert_empty fake_slack.deleted_messages, "there is no message to take back"
+    assert_no_enqueued_jobs only: Slack::DeleteMessageJob
+  end
+
+  test "/aixle run says so when Slack does not open the window" do
+    link!
+    fake_slack.stubs(:open_view).raises(Slack::Client::Unreachable)
+
+    signed_post(slack_commands_webhook_path, command: "/aixle", text: "run", team_id: "T1", user_id: "U1",
+                                             channel_id: "C1", trigger_id: "tr2")
+
+    assert_equal [ "ephemeral", "Slack did not open the window. Try again." ], response.parsed_body.values_at("response_type", "text")
   end
 
   test "Slack's certificate check on the command URL is answered, and nothing else is done" do
