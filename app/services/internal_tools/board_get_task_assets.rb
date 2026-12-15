@@ -34,7 +34,7 @@ module InternalTools
       task = find_task(board.board_tasks)
       return error(task_not_found) unless task
 
-      assets = task.task_assets.includes(:author).order(created_at: :desc)
+      assets = task.task_assets.includes(:author, :tracker_attachment).order(created_at: :desc)
       assets = assets.with_tag(params[:tag]) if params[:tag].present?
 
       result = assets.map { |a| TaskAssetResource.new(a, params: { snake_keys: true }).to_h }

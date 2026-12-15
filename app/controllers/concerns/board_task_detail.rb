@@ -13,14 +13,12 @@ module BoardTaskDetail
 
   private
 
-  # task_assets is included so TaskDetailResource.assets_count avoids an N+1, and
-  # parent_task so TaskDetailResource.parent_task_title fires no extra query. Archived
-  # tasks are found too: a link to a task outlives its place on the board.
+  # Archived tasks are found too: a link to a task outlives its place on the board. Nothing
+  # is preloaded: for one record a preload costs the query a lazy read does, the counts are
+  # COUNTs instead of every comment and asset row, and a partial reload of another prop
+  # reads none of it (Bullet, tasks_render_test).
   def find_board_task(board, number)
-    board.board_tasks
-         .includes(:assignee, :assignee_team, :parent_task, :child_tasks, :task_comments, :task_assets, :workflow_runs, :gates,
-                    :task_budgets)
-         .find_by(number: number)
+    board.board_tasks.find_by(number: number)
   end
 
   # What the task's pickers choose from: its column, parent epic, tags and assignee.
