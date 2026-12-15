@@ -332,6 +332,35 @@ class InternalTools::BoardReadToolsTest < ActiveSupport::TestCase
     assert_equal %w[Newest Middle], data.map { |c| c["body"] }
   end
 
+  test "board_get_comments says who each comment asks and whether they answered" do
+    comment = create(:task_comment, board_task: @task, author: @user, body: "@[Ana](user:1) ok?")
+    asked = create(:user, company: @company, name: "Ana Ruiz")
+    comment.mentions.create!(user: asked, resolved_at: Time.current, resolved_by: asked)
+
+    data = JSON.parse(InternalTools::BoardGetComments.new(params: { task_id: @task.id }, session: @session).execute[:stdout])
+
+    mention = data.sole["mentions"].sole
+    assert_equal [ "user", asked.id, "Ana Ruiz", "Ana Ruiz" ], mention.values_at("kind", "user_id", "name", "resolved_by_name")
+  end
+
+  # === board_list_mentions ===
+
+  test "board_list_mentions lists the open questions on the board, filtered by person" do
+    asked = create(:user, company: @company, name: "Ana Ruiz")
+    other = create(:user, company: @company, name: "Sam Lee")
+    open_one = create(:task_comment, board_task: @task, author: @user, body: "@[Ana Ruiz](user:#{asked.id}) provider?")
+    open_one.mentions.create!(user: asked)
+    create(:task_comment, board_task: @task, author: @user, body: "budget?").mentions.create!(user: other)
+
+    result = InternalTools::BoardListMentions.new(params: { user_id: asked.id }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    row = JSON.parse(result[:stdout])["mentions"].sole
+    assert_equal({ "kind" => "user", "id" => asked.id, "name" => "Ana Ruiz" }, row["waiting_on"])
+    assert_equal [ @task.number, "@Ana Ruiz provider?" ], row.values_at("task_number", "text")
+    assert_match(/#comment-#{open_one.id}\z/, row["url"])
+  end
+
   # === board_get_task_assets ===
 
   test "board_get_task_assets returns assets" do

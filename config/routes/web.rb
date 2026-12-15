@@ -363,6 +363,7 @@ namespace :api, defaults: { format: :json } do
             end
             scope module: :task do
               resources :comments, only: %i[index create update destroy]
+              resources :mentions, only: %i[update]
               resources :assets, only: %i[index create destroy] do
                 member { delete :share, action: :unshare }
               end

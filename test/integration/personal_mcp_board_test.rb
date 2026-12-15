@@ -355,6 +355,49 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     assert_equal [ url, url ], [ payload(body)["url"], comments.first["url"] ]
   end
 
+  test "a comment asks a member with an @mention, and list_mentions reports it until they reply" do
+    member = create(:user, company: @company, name: "Ana Ruiz")
+    @project.add_collaborator(member)
+    body = call_tool("add_board_comment", { project_id: @project.id, task_id: @task.id,
+                                            body: "@[Ana Ruiz](user:#{member.id}) which provider?" })
+    assert_equal [ "Ana Ruiz" ], payload(body)["mentions"]
+
+    listed = payload(call_tool("list_board_comments", { project_id: @project.id, task_id: @task.id }))["comments"]
+    assert_equal [ "Ana Ruiz" ], listed.first["mentions"].pluck("name")
+    open_rows = payload(call_tool("list_mentions", { project_id: @project.id, user_id: member.id }))["mentions"]
+    assert_equal [ [ "Ana Ruiz", payload(body)["url"] ] ], open_rows.map { |row| [ row["waiting_on"]["name"], row["url"] ] }
+
+    reply = call_tool("add_board_comment", { project_id: @project.id, task_id: @task.id, body: "Google",
+                                             reply_to: payload(body)["id"] }, token: member.regenerate_mcp_token!)
+    assert_equal payload(body)["id"], payload(reply)["parent_id"]
+    listed = payload(call_tool("list_board_comments", { project_id: @project.id, task_id: @task.id }))["comments"]
+    assert_equal [ payload(body)["id"], nil ], listed.pluck("parent_id")
+
+    assert_empty payload(call_tool("list_mentions", { project_id: @project.id }))["mentions"]
+    answered = payload(call_tool("list_mentions", { project_id: @project.id, state: "answered" }))["mentions"]
+    assert_equal [ "Ana Ruiz" ], answered.pluck("answered_by")
+  end
+
+  test "answer_mention marks a question answered for the asker, and refuses someone not involved" do
+    member = create(:user, company: @company, name: "Ana Ruiz")
+    @project.add_collaborator(member)
+    comment = TaskService.add_comment(task: @task, params: { body: "@[Ana Ruiz](user:#{member.id}) which?" },
+                                      actor: @user)
+    mention = comment.mentions.sole
+    outsider = create(:user, company: @company)
+    @project.add_collaborator(outsider)
+
+    refused = call_tool("answer_mention", { project_id: @project.id, mention_id: mention.id },
+                        token: outsider.regenerate_mcp_token!)
+    assert tool_error?(refused)
+    assert_not mention.reload.answered?
+
+    body = call_tool("answer_mention", { project_id: @project.id, mention_id: mention.id })
+    assert_not tool_error?(body)
+    assert_equal [ mention.id, @user.name ], payload(body)["mention"].values_at("id", "answered_by")
+    assert_empty payload(call_tool("list_mentions", { project_id: @project.id }))["mentions"]
+  end
+
   test "update_board_comment edits the caller's own recent comment" do
     comment = create(:task_comment, board_task: @task, author: @user, body: "draft")
 

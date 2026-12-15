@@ -238,8 +238,9 @@ action from the kind, so the frontend draws and never builds copy.
 - An email channel: a second switch per kind, List-Unsubscribe, and no email for an item already
   read in the app. The existing mailers then move under the preferences.
 - Slack and Teams direct messages; browser push.
-- @mentions in task comments; an agent tool that asks a person a question (`human_help_requested`
-  is declared in `BoardActivity` but nothing writes it).
+- An agent tool that asks a person a question (`human_help_requested` is declared in
+  `BoardActivity` but nothing writes it). @mentions in task comments are built:
+  [task-comment-mentions.md](./task-comment-mentions.md).
 - Health notifications for admins: an integration disconnected, a runner unreachable, MCP tool drift,
   billing.
 - Following a workflow or a project to get all of its runs.

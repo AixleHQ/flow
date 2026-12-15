@@ -5,7 +5,8 @@ module PersonalTools
     tool do
       display_name "List Board Comments"
       description "List comments on a board task, newest first. Each comment carries its url: a link that opens " \
-                  "the task on that comment."
+                  "the task on that comment; its parent_id: the comment that starts its thread (null for a thread's " \
+                  "first comment); and its mentions: who it asks and whether they have answered."
       audience :user
       tags :board
       read_only
@@ -22,9 +23,10 @@ module PersonalTools
       task = find_task(project.board&.board_tasks)
       return error(task_not_found) unless task
 
-      rows = task.task_comments.includes(:author).order(created_at: :desc).limit(LIMIT).map do |c|
+      rows = task.task_comments.with_details.order(created_at: :desc).limit(LIMIT).map do |c|
         { id: c.id, url: TaskCommentLink.url(c, task: task), body: c.body, author: c.author&.name,
-          author_type: c.author_type, tags: c.tags, created_at: c.created_at }
+          author_type: c.author_type, tags: c.tags, created_at: c.created_at, parent_id: c.parent_id,
+          mentions: TaskCommentMentionResource.new(c.mentions, params: { snake_keys: true }).to_h }
       end
       success(task_id: task.id, task_number: task.number, comments: rows)
     end

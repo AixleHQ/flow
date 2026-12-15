@@ -137,7 +137,9 @@ class TaskService
 
       if comment.save
         record_activity(task.board, :comment_added, actor, task: task,
-          metadata: { tag: comment.tags&.first, preview: comment.body.to_s.truncate(100) })
+          metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
+        TaskComments::Mentions.sync(comment, actor: actor)
+        TaskComments::Mentions.answer_by(comment)
         announce_comment(comment, actor: actor)
       end
 
@@ -165,7 +167,8 @@ class TaskService
     def update_comment(task:, comment:, params:, actor:)
       if comment.update(params)
         record_activity(task.board, :comment_updated, actor, task: task,
-          metadata: { tag: comment.tags&.first, preview: comment.body.to_s.truncate(100) })
+          metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
+        TaskComments::Mentions.sync(comment, actor: actor)
       end
 
       comment
@@ -174,7 +177,7 @@ class TaskService
     def destroy_comment(task:, comment:, actor:)
       if comment.destroy
         record_activity(task.board, :comment_deleted, actor, task: task,
-          metadata: { tag: comment.tags&.first, preview: comment.body.to_s.truncate(100) })
+          metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
       end
 
       comment
@@ -411,6 +414,8 @@ class TaskService
     end
 
     private
+
+    def comment_preview(comment) = TaskComments::Mentions.plain(comment.body).truncate(100)
 
     def triggered_within_cooldown?(binding, task)
       return false unless binding.cooldown_seconds.to_i.positive?
