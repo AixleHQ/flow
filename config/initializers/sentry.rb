@@ -91,7 +91,7 @@ module SentryConfiguration
       breadcrumb
     end
 
-    config.before_send_transaction = ->(event, _hint) { scrub_request(event) }
+    config.before_send_transaction = ->(event, _hint) { scrub_sql_spans(scrub_request(event)) }
   end
 
   def scrub_log(log)
@@ -110,6 +110,15 @@ module SentryConfiguration
 
   def scrub_url(url)
     url.split("?").first.to_s.gsub(TOKEN_PATH) { "/#{Regexp.last_match(1)}/[token]" }
+  end
+
+  # A database span's description is the statement text, with the same inlined
+  # values the SQL log subscriber is turned off for. Only its first keyword is sent.
+  def scrub_sql_spans(event)
+    event.spans.each do |span|
+      span[:description] = span[:description].to_s[/\A\s*\K\w+/] if span[:op].to_s.start_with?("db.sql")
+    end
+    event
   end
 
   # Belt and braces over send_default_pii: whatever request data an event still
