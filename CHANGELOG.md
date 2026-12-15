@@ -13,6 +13,12 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-15
+
+### Fixed
+
+- Runners: in host mode, `gh` in a session with GitHub repositories attached now works with the session's GitHub credential, as in container mode: the session kit puts Aixle's `gh` wrapper first on the agent's PATH, ahead of the machine's own `gh` ([#1150](https://github.com/AixleHQ/flow/pull/1150)).
+
 ## [2.1.1] - 2026-12-15
 
 ### Changed
@@ -2324,7 +2330,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.1...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.2...develop
+[2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1
