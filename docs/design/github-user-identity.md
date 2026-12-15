@@ -217,8 +217,9 @@ read the run's owner. They are about the run, not about one of its sessions, and
 *Found by the step 4 search.* `Trackers::CopyAttachmentsJob` (`AttachmentImporter user: run.user`)
 runs from a job with no session, so it reads the run's owner like the readers above.
 
-*No user recorded.* `board_create_task`, `board_update_task` and `board_manage_tags`
-record no actor today. They stay that way.
+*Session's user as the actor.* `board_create_task`, `board_update_task` and `board_manage_tags`
+go through `TaskService` and record the session's user as the actor of their activity,
+with `actor_type: agent`. A task `board_create_task` makes has the session's user as its creator.
 
 **How this was checked.** A search of `app/` for `session.user`, `session&.user`,
 `session.user_id`, `workflow_run.user`, `run.user` and `assignee ||` returns

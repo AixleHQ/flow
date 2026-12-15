@@ -24,6 +24,7 @@ module InternalTools
                                "reads are already plain text."
     end
 
+    # Lower than PersonalTools::GetSessionLog's 200 on purpose: this tail lands in an agent's context.
     DEFAULT_LINES = 20
     MAX_LINES = 2_000
 

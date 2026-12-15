@@ -62,20 +62,25 @@ module InternalTools
       end
       return error("Column '#{params[:column_name]}' not found") unless column
 
-      task = board.board_tasks.build(
-        board_column: column,
-        title: params[:title],
-        description: params[:description],
-        task_type: params[:task_type] || :not_specified,
-        assignee_id: params[:assignee_id].presence,
-        assignee_team_id: params[:assignee_team_id].presence,
-        tags: params[:tags] || []
+      draft_test = draft_test_run?
+      task = TaskService.create(
+        board: board,
+        params: {
+          board_column: column,
+          title: params[:title],
+          description: params[:description],
+          task_type: params[:task_type] || :not_specified,
+          assignee_id: params[:assignee_id].presence,
+          assignee_team_id: params[:assignee_team_id].presence,
+          tags: params[:tags] || [],
+          fields: params[:fields]
+        },
+        actor: session_user, actor_type: :agent, agent_name: agent_label,
+        start_column_workflow: !draft_test
       )
-      task.assign_fields(params[:fields]) unless params[:fields].nil?
-      task.save!
-      TaskService.announce_assignment(task, before: [ nil, nil ], actor: nil, agent_name: agent_label)
+      return error(task.errors.full_messages.to_sentence.presence || "Failed to create task") unless task.persisted?
 
-      success({
+      result = {
         id: task.id,
         number: task.number,
         title: task.title,
@@ -84,11 +89,29 @@ module InternalTools
         assignee_team_id: task.assignee_team_id,
         position: task.position,
         fields: task.field_values
-      }.to_json)
+      }
+      not_started = column_workflow_not_started(task, column, draft_test)
+      result[:column_workflow] = "not started: #{not_started}" if not_started
+      success(result.to_json)
     rescue ActiveRecord::RecordInvalid => e
       # An assignee who can't reach the project is the realistic case here, and
       # the step should read the reason rather than die on the exception.
       error(e.record.errors.full_messages.to_sentence.presence || e.message)
+    end
+
+    private
+
+    def column_workflow_not_started(task, column, draft_test)
+      return unless column.column_workflow_binding&.trigger_mode&.to_sym == :auto
+      return "this is a test run of a workflow draft" if draft_test
+      return if task.workflow_runs.exists?
+      return "the column's workflow did not start a run" if session_user || assignee_can_run?(task)
+
+      "no one to run it: the session has no user and the task's assignee cannot run workflows"
+    end
+
+    def assignee_can_run?(task)
+      task.assignee.present? && TaskService.can_own_runs_in?(task.assignee, task.board.project.company_id)
     end
   end
 end

@@ -5,7 +5,10 @@ class TaskService
 
   class << self
     # `params[:fields]` (field key => value) sets the task's field values.
-    def create(board:, params:, actor:)
+    # `start_column_workflow: false` creates the task without starting its column's auto workflow,
+    # as in #move. An agent's change passes `actor_type: :agent` and the `agent_name` the Inbox shows.
+    def create(board:, params:, actor:, actor_type: :human, agent_name: nil, start_column_workflow: true)
+      require_agent_name!(actor_type, agent_name)
       attrs = params.to_h.with_indifferent_access
       fields = attrs.delete(:fields)
       task = board.board_tasks.build(attrs)
@@ -19,13 +22,15 @@ class TaskService
         raise ActiveRecord::Rollback unless saved
         # Record the auto-trigger event atomically with the task so a crash can't
         # leave the task created but the trigger lost (it is dispatched below).
-        pending_event = record_pending_auto_trigger(task: task, column: task.board_column, actor: actor)
+        if start_column_workflow
+          pending_event = record_pending_auto_trigger(task: task, column: task.board_column, actor: actor)
+        end
       end
       return task unless saved
 
-      record_activity(board, :task_created, actor, task: task,
+      record_activity(board, :task_created, actor, task: task, actor_type: actor_type,
         metadata: { title: task.title, task_type: task.task_type })
-      announce_assignment(task, before: [ nil, nil ], actor: actor)
+      announce_assignment(task, before: [ nil, nil ], actor: notification_actor(actor, actor_type), agent_name: agent_name)
       TriggerEngine.dispatch_pending(pending_event) if pending_event
 
       task
@@ -42,7 +47,8 @@ class TaskService
     # `params[:fields]` merges into the task's field values: a key left out keeps its value,
     # nil or "" clears it. The row is locked and re-read first, so two writers setting
     # different fields at once both land.
-    def update(task:, params:, actor:)
+    def update(task:, params:, actor:, actor_type: :human, agent_name: nil)
+      require_agent_name!(actor_type, agent_name)
       attrs = (params.respond_to?(:to_unsafe_h) ? params.to_h : params).with_indifferent_access
       fields = attrs.delete(:fields)
       to_column = extract_move_target(task, attrs)
@@ -58,11 +64,14 @@ class TaskService
       end
       return task unless saved
 
-      record_activity(task.board, :task_updated, actor, task: task, metadata: { changes: changes }) if changes.any?
-      announce_assignment(task, before: before, actor: actor)
+      if changes.any?
+        record_activity(task.board, :task_updated, actor, task: task, actor_type: actor_type,
+          metadata: { changes: changes })
+      end
+      announce_assignment(task, before: before, actor: notification_actor(actor, actor_type), agent_name: agent_name)
       return task if to_column.nil?
 
-      move(task: task, to_column: to_column, actor: actor)
+      move(task: task, to_column: to_column, actor: actor, actor_type: actor_type)
     end
 
     def archive(task:, actor:, actor_type: :human)
@@ -144,17 +153,18 @@ class TaskService
       { succeeded: succeeded, skipped: skipped }
     end
 
-    def add_comment(task:, params:, actor:)
+    def add_comment(task:, params:, actor:, actor_type: :human, agent_name: nil)
+      require_agent_name!(actor_type, agent_name)
       comment = task.task_comments.build(params)
       comment.author = actor
-      comment.author_type = :human
+      comment.author_type = actor_type
 
       if comment.save
-        record_activity(task.board, :comment_added, actor, task: task,
+        record_activity(task.board, :comment_added, actor, task: task, actor_type: actor_type,
           metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
-        TaskComments::Mentions.sync(comment, actor: actor)
+        TaskComments::Mentions.sync(comment, actor: notification_actor(actor, actor_type), agent_name: agent_name)
         TaskComments::Mentions.answer_by(comment)
-        announce_comment(comment, actor: actor)
+        announce_comment(comment, actor: notification_actor(actor, actor_type), agent_name: agent_name)
       end
 
       comment
@@ -197,17 +207,43 @@ class TaskService
       comment
     end
 
-    def add_asset(task:, params:, actor:)
+    def add_asset(task:, params:, actor:, actor_type: :human)
       asset = task.task_assets.build(params)
       asset.author = actor
-      asset.author_type = :human
+      asset.author_type = actor_type
+      asset.source = :agent if actor_type.to_s == "agent" && !(params.key?(:source) || params.key?("source"))
 
       if asset.save
-        record_activity(task.board, :asset_attached, actor, task: task,
+        record_activity(task.board, :asset_attached, actor, task: task, actor_type: actor_type,
           metadata: { name: asset.name, content_type: asset.file&.metadata&.dig("mime_type") })
       end
 
       asset
+    end
+
+    # Adds or removes one tag on a BoardTask or TaskComment. The tags are re-read under the row lock,
+    # as bulk add_tag does, so two concurrent edits both land.
+    def change_tag(entity:, tag:, action:, actor:, actor_type: :human)
+      changes = nil
+      entity.with_lock do
+        before = entity.tags || []
+        after = action.to_s == "add" ? (before + [ tag ]).uniq : before - [ tag ]
+        next if after == before
+
+        entity.update!(tags: after)
+        changes = { "tags" => [ before, after ] }
+      end
+      return entity unless changes
+
+      if entity.is_a?(TaskComment)
+        task = entity.board_task
+        record_activity(task.board, :comment_updated, actor, task: task, actor_type: actor_type,
+          metadata: { tag: entity.tags&.first, preview: comment_preview(entity) })
+      else
+        record_activity(entity.board, :task_updated, actor, task: entity, actor_type: actor_type,
+          metadata: { changes: changes })
+      end
+      entity
     end
 
     def destroy_asset(task:, asset:, actor:)
@@ -430,6 +466,14 @@ class TaskService
     private
 
     def comment_preview(comment) = TaskComments::Mentions.plain(comment.body).truncate(100)
+
+    # An agent's change notifies with no actor and names the agent, so the session's user,
+    # who is the activity's actor, still hears about it (see announce_assignment).
+    def notification_actor(actor, actor_type) = actor_type.to_s == "agent" ? nil : actor
+
+    def require_agent_name!(actor_type, agent_name)
+      raise ArgumentError, "agent_name is required for an agent's change" if actor_type.to_s == "agent" && agent_name.blank?
+    end
 
     def triggered_within_cooldown?(binding, task)
       return false unless binding.cooldown_seconds.to_i.positive?

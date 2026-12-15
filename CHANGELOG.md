@@ -16,6 +16,11 @@ governance, community health — carry none.
 ### Fixed
 
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
+- **Tasks**: a task an agent creates in a column with an automatic workflow now starts that workflow,
+  and an agent's new tasks, edits, comments, attachments and tag changes show in the task's activity
+  like a person's. Two tag changes at the same moment no longer overwrite each other. An agent that
+  creates cards in such a column now starts one run per card, and those runs can create more cards
+  that start runs of their own ([#1149](https://github.com/AixleHQ/flow/pull/1149)).
 
 ## [2.1.2] - 2026-12-15
 

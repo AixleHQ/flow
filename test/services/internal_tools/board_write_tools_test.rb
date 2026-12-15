@@ -95,6 +95,56 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_includes result[:stderr], "not found"
   end
 
+  test "board_create_task into a column with an auto workflow starts that workflow for the session's user" do
+    @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
+    ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
+    WorkflowService.expects(:enqueue).once
+                   .with(has_entries(workflow: @workflow, user: @user, task: responds_with(:title, "Auto card")))
+
+    result = InternalTools::BoardCreateTask.new(params: { title: "Auto card", column_name: "In Dev" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+  end
+
+  test "board_create_task in a draft's test run creates the card without starting the column's live workflow" do
+    live = create(:workflow, scope: @project, name: "Live")
+    create(:step, workflow: live, allow_non_interactive: true)
+    @workflow.update!(name: "Live", draft_of: live)
+    ColumnWorkflowBinding.create!(board_column: @col2, workflow: live, trigger_mode: :auto, cooldown_seconds: 0)
+
+    result = assert_no_difference(-> { TriggerEvent.count }) do
+      InternalTools::BoardCreateTask.new(params: { title: "Draft card", column_name: "In Dev" }, session: @session).execute
+    end
+
+    assert_equal 0, result[:exit_code]
+    assert_equal "not started: this is a test run of a workflow draft", JSON.parse(result[:stdout])["column_workflow"]
+  end
+
+  test "board_create_task with no one to run the column's workflow creates the card and says why it did not start" do
+    @session.stubs(:user).returns(nil)
+    @workflow.steps.each { |step| step.update!(allow_non_interactive: true) }
+    ColumnWorkflowBinding.create!(board_column: @col2, workflow: @workflow, trigger_mode: :auto, cooldown_seconds: 0)
+    WorkflowService.stubs(:enqueue).returns(WorkflowRun.new)
+
+    result = InternalTools::BoardCreateTask.new(params: { title: "Orphan card", column_name: "In Dev" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    data = JSON.parse(result[:stdout])
+    assert BoardTask.exists?(data["id"])
+    assert_equal "not started: no one to run it: the session has no user and the task's assignee cannot run workflows",
+                 data["column_workflow"]
+  end
+
+  test "board_create_task records the task_created activity as an agent's and the session's user as its creator" do
+    result = InternalTools::BoardCreateTask.new(params: { title: "Agent card" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    task = BoardTask.find(JSON.parse(result[:stdout])["id"])
+    activity = BoardActivity.find_by!(board_task: task, event_type: "task_created")
+    assert_equal [ @user.id, "agent" ], [ activity.actor_id, activity.actor_type ]
+    assert_equal @user, task.created_by
+  end
+
   # === board_update_task ===
 
   test "board_update_task updates specified fields" do
@@ -107,6 +157,15 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     @task.reload
     assert_equal "Updated title", @task.title
     assert_equal "high", @task.priority
+  end
+
+  test "board_update_task records the task_updated activity as an agent's" do
+    result = InternalTools::BoardUpdateTask.new(params: { task_id: @task.id, title: "Renamed" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    activity = BoardActivity.find_by!(board_task: @task, event_type: "task_updated")
+    assert_equal [ @user.id, "agent" ], [ activity.actor_id, activity.actor_type ]
+    assert_equal [ "Test task", "Renamed" ], activity.metadata.dig("changes", "title")
   end
 
   test "an agent reads the board's fields, writes their values and finds tasks by them" do
@@ -362,6 +421,14 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
                  "/tasks/#{@task.number}#comment-#{comment.id}", data["url"]
   end
 
+  test "board_add_comment records the comment_added activity as an agent's" do
+    result = InternalTools::BoardAddComment.new(params: { task_id: @task.id, body: "Progress" }, session: @session).execute
+
+    assert_equal 0, result[:exit_code]
+    activity = BoardActivity.find_by!(board_task: @task, event_type: "comment_added")
+    assert_equal [ @user.id, "agent" ], [ activity.actor_id, activity.actor_type ]
+  end
+
   test "board_add_comment asks a member with an @mention, and the question reaches their Inbox" do
     member = assignee_on_card
 
@@ -567,6 +634,24 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal @user.id, TaskAsset.find(JSON.parse(result[:stdout])["id"]).author_id
   end
 
+  test "board_attach_asset records the asset_attached activity as an agent's and marks the asset as the agent's" do
+    @session.update!(container_id: "test-container-123")
+    runtime = mock("runtime")
+    runtime.expects(:read_file).returns("fake-png-binary-content")
+    ContainerRuntime.stubs(:build).returns(runtime)
+
+    result = InternalTools::BoardAttachAsset.new(
+      params: { task_id: @task.id, file_path: "/workspace/outputs/shot.png", name: "shot.png" },
+      session: @session
+    ).execute
+
+    assert_equal 0, result[:exit_code]
+    asset = TaskAsset.find(JSON.parse(result[:stdout])["id"])
+    assert_equal %w[agent agent], [ asset.author_type, asset.source ]
+    activity = BoardActivity.find_by!(board_task: @task, event_type: "asset_attached")
+    assert_equal [ @user.id, "agent" ], [ activity.actor_id, activity.actor_type ]
+  end
+
   test "board_attach_asset answers with an error when the session has no user" do
     @session.update!(container_id: "test-container-123")
     @session.stubs(:user).returns(nil)
@@ -659,6 +744,20 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal 0, result[:exit_code]
     comment.reload
     assert_includes comment.tags, "tech_design"
+  end
+
+  test "board_manage_tags records a task's tag change as task_updated and a comment's as comment_updated, as an agent's" do
+    comment = create(:task_comment, board_task: @task, author: @user, body: "Note", tags: [])
+
+    [ [ "task", @task.id ], [ "comment", comment.id ] ].each do |entity_type, entity_id|
+      result = InternalTools::BoardManageTags.new(
+        params: { action: "add", entity_type: entity_type, entity_id: entity_id, tag: "urgent" }, session: @session
+      ).execute
+      assert_equal 0, result[:exit_code]
+    end
+
+    activities = BoardActivity.where(board_task: @task).order(:id).pluck(:event_type, :actor_type, :actor_id)
+    assert_equal [ [ "task_updated", "agent", @user.id ], [ "comment_updated", "agent", @user.id ] ], activities
   end
 
   test "board_manage_tags returns error for invalid action" do
