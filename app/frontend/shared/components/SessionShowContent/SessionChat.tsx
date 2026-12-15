@@ -241,14 +241,18 @@ export function SessionChat({
   if (!data) {
     body = failed ? (
       <Text size="sm" c="var(--app-text-secondary)" ta="center" py="xl">
-        The conversation did not load. It is tried again while the session runs.
+        {live
+          ? 'The conversation did not load. It is tried again while the session runs.'
+          : 'The conversation did not load. Reload the page to try again.'}
       </Text>
     ) : (
       <Loader size="sm" mx="auto" my="xl" aria-label="Loading the conversation" />
     );
   } else if (turns.length === 0 && !waiting) {
     body = isLive ? (
-      <AgentWorking agentType={agentType} />
+      <Text size="sm" c="var(--app-text-secondary)" ta="center" py="xl">
+        {input ? 'Nothing said yet. Write to the agent below.' : 'Nothing said yet.'}
+      </Text>
     ) : (
       <Text size="sm" c="var(--app-text-secondary)" ta="center" py="xl">
         This session recorded no conversation. The terminal still has everything it showed.

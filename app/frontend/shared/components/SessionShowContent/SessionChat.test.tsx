@@ -292,6 +292,25 @@ describe('SessionChat', () => {
     });
   });
 
+  it('does not show the agent working before anyone has asked it anything', async () => {
+    answer({ live: true });
+
+    renderPage(
+      <SessionChat url={URL} agentType="claude_code" live input={{ message: `${URL}/message`, stop: null }} />,
+    );
+
+    expect(await screen.findByText('Nothing said yet. Write to the agent below.')).toBeInTheDocument();
+    expect(screen.queryByText('Working')).not.toBeInTheDocument();
+  });
+
+  it('asks for a reload when a finished session’s conversation does not load', async () => {
+    answerReads(() => jsonResponse({}, 500));
+
+    renderPage(<SessionChat url={URL} agentType="claude_code" live={false} />);
+
+    expect(await screen.findByText(/Reload the page to try again/)).toBeInTheDocument();
+  });
+
   it('says so when a finished session recorded nothing', async () => {
     answer({ status: 'unavailable' });
 

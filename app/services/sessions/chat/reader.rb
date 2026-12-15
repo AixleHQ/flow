@@ -147,16 +147,14 @@ module Sessions
       def conversation(log, pattern)
         lines = []
         bytes = 0
-        log.file.open do |io|
-          io.each_line do |line|
-            next unless line.match?(pattern)
+        Sessions::LogSource.new(log.file, size: log.file_size || log.file.size).each_line do |line|
+          next unless line.match?(pattern)
 
-            lines << line
-            bytes += line.bytesize
-            bytes -= lines.shift.bytesize while bytes > MAX_BYTES && lines.size > 1
-          end
+          lines << line
+          bytes += line.bytesize
+          bytes -= lines.shift.bytesize while bytes > MAX_BYTES && lines.size > 1
         end
-        lines.join.dup.force_encoding(Encoding::UTF_8)
+        lines.join
       end
 
       def result(parsed, live:, cursor:, reset:)
