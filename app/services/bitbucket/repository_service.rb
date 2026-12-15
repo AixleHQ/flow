@@ -10,6 +10,8 @@ module Bitbucket
   # connection's own workspace.
   class RepositoryService
     MAX_BRANCHES = 1000
+    # Failures that say Bitbucket could not be asked, not that this connection is refused.
+    TRANSIENT = %w[rate_limited timeout provider_error].freeze
 
     def initialize(integration)
       @integration = integration
@@ -19,6 +21,8 @@ module Bitbucket
       api.repositories(workspace).filter_map { |repo| map_repository(repo) if own?(repo) }
     rescue Error => e
       Rails.logger.warn("[Bitbucket::RepositoryService] Failed to list repositories: #{e.code}")
+      raise ::RepositoryService::ListingFailed.unavailable("Bitbucket", rate_limited: e.code == "rate_limited") if TRANSIENT.include?(e.code)
+
       []
     end
 

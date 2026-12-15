@@ -33,10 +33,11 @@ module AzureDevops
 
     MAX_RETRIES = 2
 
-    def initialize(credential:, organization:, logger: Rails.logger)
+    def initialize(credential:, organization:, logger: Rails.logger, sleeper: Kernel.method(:sleep))
       @credential = credential
       @organization = organization
       @logger = logger
+      @sleeper = sleeper
     end
 
     attr_reader :credential, :organization
@@ -139,10 +140,10 @@ module AzureDevops
     # a successful write carrying Retry-After must never be replayed.
     def handle_throttled(response, method, segments, params, family, project, body, content_type, raw, attempt)
       retry_after = response.headers["retry-after"].to_f
-      raise RateLimited.new("Azure is throttling this connection", retry_after: retry_after) if attempt >= MAX_RETRIES
-      raise RateLimited.new("Azure is throttling this connection", retry_after: retry_after) unless method == :get
+      unless method == :get && attempt < MAX_RETRIES && Http::RetryWait.wait(retry_after.clamp(0.5, 30), sleeper: @sleeper)
+        raise RateLimited.new("Azure is throttling this connection", retry_after: retry_after)
+      end
 
-      sleep([ retry_after, 30 ].min.clamp(0.5, 30))
       request(method, segments, params: params, family: family, project: project,
                                 body: body, content_type: content_type, raw: raw, attempt: attempt + 1)
     end
@@ -151,9 +152,10 @@ module AzureDevops
     # have been applied.
     def retry_or_raise(response, method, segments, params, family, project, body, content_type, raw, attempt)
       raise OutcomeUnknown, "Azure returned #{response.status} on a write" if method != :get
-      raise Error.new("Azure returned #{response.status}", code: "provider_error", status: response.status) if attempt >= MAX_RETRIES
+      unless attempt < MAX_RETRIES && Http::RetryWait.wait((0.3 * (2**attempt)) + rand(0.0..0.2), sleeper: @sleeper)
+        raise Error.new("Azure returned #{response.status}", code: "provider_error", status: response.status)
+      end
 
-      sleep((0.3 * (2**attempt)) + rand(0.0..0.2))
       request(method, segments, params: params, family: family, project: project,
                                 body: body, content_type: content_type, raw: raw, attempt: attempt + 1)
     end

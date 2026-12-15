@@ -5,6 +5,24 @@ class RepositoryService
   # picking the repository, so it carries the host's own reason.
   class AccessRefused < StandardError; end
 
+  # The code host could not be asked just now (it is rate limiting, or did not answer).
+  # The picker shows the message instead of an empty list; `partial` is what was read
+  # before it failed.
+  class ListingFailed < StandardError
+    attr_reader :partial
+
+    def self.unavailable(host, rate_limited:, partial: [])
+      reason = rate_limited ? "is rate limiting this connection" : "did not answer"
+      outcome = partial.empty? ? "so no repositories could be listed" : "so the list is incomplete"
+      new("#{host} #{reason}, #{outcome}. Try again in a minute.", partial: partial)
+    end
+
+    def initialize(message, partial: [])
+      super(message)
+      @partial = partial
+    end
+  end
+
   def self.for(integration)
     case integration.provider.to_sym
     when :github then Github::RepositoryService.new(integration)

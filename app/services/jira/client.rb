@@ -13,13 +13,15 @@ module Jira
 
     # `pool` names the rate-limit pool the requests draw on, when known
     # (Trackers::Jira::Budget).
-    def initialize(cloud_id:, credential:, retry_delay: 0.3, logger: Rails.logger, pool: nil)
+    def initialize(cloud_id:, credential:, retry_delay: 0.3, logger: Rails.logger, pool: nil,
+                   sleeper: Kernel.method(:sleep))
       raise Error.new("This connection has no Jira site", code: "not_configured") if cloud_id.blank?
 
       @cloud_id = cloud_id
       @credential = credential
       @pool = pool
       @retry_delay = retry_delay
+      @sleeper = sleeper
       @logger = logger
     end
 
@@ -88,20 +90,20 @@ module Jira
     # Only a read is retried: a write that was throttled may still have landed.
     def throttled(response, method, segments, params, body, attempt)
       wait = response.headers["retry-after"].to_f
-      if method != :get || attempt >= MAX_RETRIES || wait > MAX_THROTTLE_WAIT
+      unless method == :get && attempt < MAX_RETRIES && wait <= MAX_THROTTLE_WAIT && Http::RetryWait.wait(wait, sleeper: @sleeper)
         raise Error.new("Jira is rate limiting this connection", code: "rate_limited", status: 429,
                                                                   details: { retry_after: wait })
       end
 
-      sleep(wait)
       request(method, segments, params: params, body: body, attempt: attempt + 1)
     end
 
     def server_error(response, method, segments, params, body, attempt)
       raise Error::OutcomeUnknown, "Jira returned #{response.status} on a write" if method != :get
-      raise Error.new("Jira returned #{response.status}", code: "provider_error", status: response.status) if attempt >= MAX_RETRIES
+      unless attempt < MAX_RETRIES && Http::RetryWait.wait(@retry_delay * (2**attempt), sleeper: @sleeper)
+        raise Error.new("Jira returned #{response.status}", code: "provider_error", status: response.status)
+      end
 
-      sleep(@retry_delay * (2**attempt))
       request(method, segments, params: params, body: body, attempt: attempt + 1)
     end
 

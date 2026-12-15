@@ -113,20 +113,20 @@ module Bitbucket
 
     def retry_throttled(response, method, segments, params, body, raw, attempt)
       retry_after = response.headers["retry-after"].to_f
-      if method != :get || attempt >= MAX_RETRIES
+      unless method == :get && attempt < MAX_RETRIES && Http::RetryWait.wait(retry_after.clamp(0.5, 30), sleeper: @sleeper)
         raise Error::RateLimited.new("Bitbucket is rate-limiting this connection", retry_after: retry_after.positive? ? retry_after : nil)
       end
 
-      @sleeper.call(retry_after.clamp(0.5, 30))
       request(method, segments, params: params, body: body, raw: raw, attempt: attempt + 1)
     end
 
     # Only a read is retried: a write that got a 5xx may have been applied.
     def retry_server_error(response, method, segments, params, body, raw, attempt)
       raise Error::OutcomeUnknown, "Bitbucket returned #{response.status} on a write" unless method == :get
-      raise Error.new("Bitbucket returned #{response.status}", code: "provider_error", status: response.status) if attempt >= MAX_RETRIES
+      unless attempt < MAX_RETRIES && Http::RetryWait.wait((0.3 * (2**attempt)) + rand(0.0..0.2), sleeper: @sleeper)
+        raise Error.new("Bitbucket returned #{response.status}", code: "provider_error", status: response.status)
+      end
 
-      @sleeper.call((0.3 * (2**attempt)) + rand(0.0..0.2))
       request(method, segments, params: params, body: body, raw: raw, attempt: attempt + 1)
     end
 

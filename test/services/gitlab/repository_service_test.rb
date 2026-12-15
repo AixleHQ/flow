@@ -131,10 +131,34 @@ module Gitlab
       assert_requested endless, times: Gitlab::RepositoryService::MAX_BRANCHES / 100
     end
 
-    test "list_available returns no repositories when GitLab times out" do
+    test "list_available tells the picker when GitLab times out, instead of listing nothing" do
       stub_request(:get, "#{GITLAB_API}/projects").with(query: hash_including({})).to_raise(Net::OpenTimeout)
 
-      assert_empty Gitlab::RepositoryService.new(@integration).list_available
+      error = assert_raises(::RepositoryService::ListingFailed) { Gitlab::RepositoryService.new(@integration).list_available }
+
+      assert_equal "GitLab did not answer, so no repositories could be listed. Try again in a minute.", error.message
+    end
+
+    test "list_available does not wait out a GitLab 429 inside a web request" do
+      Current.retry_wait_left = 5.0
+      throttled = stub_request(:get, "#{GITLAB_API}/projects").with(query: hash_including({}))
+                                                              .to_return(status: 429, headers: { "Retry-After" => "60" })
+
+      error = assert_raises(::RepositoryService::ListingFailed) { Gitlab::RepositoryService.new(@integration).list_available }
+
+      assert_equal "GitLab is rate limiting this connection, so no repositories could be listed. Try again in a minute.",
+                   error.message
+      assert_requested throttled, times: 1
+    end
+
+    test "a job still retries a GitLab 429 after the delay GitLab names" do
+      projects = stub_request(:get, "#{GITLAB_API}/projects").with(query: hash_including({}))
+                                                             .to_return({ status: 429, headers: { "Retry-After" => "0" } },
+                                                                        { status: 200, headers: { "Content-Type" => "application/json" },
+                                                                          body: [ gl_project(path: "group/app", branch: "main", visibility: "private", description: nil) ].to_json })
+
+      assert_equal %w[group/app], Gitlab::RepositoryService.new(@integration).list_available.pluck(:full_name)
+      assert_requested projects, times: 2
     end
 
     test "find_repo returns nil when GitLab times out" do

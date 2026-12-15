@@ -16,12 +16,21 @@ module AzureDevops
 
     attr_reader :integration
 
+    # Failures that say Azure could not be asked, not that a project is closed to us.
+    TRANSIENT = %w[rate_limited timeout provider_error token_endpoint_unreachable].freeze
+
     # Every repository in every project this connection covers. One project that
     # cannot be read does not hide the others: a connection can outlive a project
     # being archived or its access being narrowed, and answering with nothing
-    # would look like an empty organization.
+    # would look like an empty organization. An Azure that is throttling or not
+    # answering is another matter: the next project would meet the same, so the
+    # listing stops there and says so (ListingFailed carries what it had read).
     def list_available
-      integration.azure_project_ids.flat_map { |project_id| repositories_in(project_id) }
+      found = []
+      integration.azure_project_ids.each { |project_id| found.concat(repositories_in(project_id)) }
+      found
+    rescue Error => e
+      raise ::RepositoryService::ListingFailed.unavailable("Azure DevOps", rate_limited: e.is_a?(RateLimited), partial: found)
     end
 
     # `identifier` is an Azure repository GUID. Deliberately not a name: a name
@@ -104,6 +113,8 @@ module AzureDevops
 
       Array(payload["value"]).map { |repo| summarize(repo, resolved) }
     rescue Error => e
+      raise if TRANSIENT.include?(e.code)
+
       Rails.logger.warn("[AzureDevops::RepositoryService] listing project #{project_id} for " \
                         "integration #{integration.id} failed: #{e.code}")
       []

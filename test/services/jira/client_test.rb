@@ -60,6 +60,33 @@ class Jira::ClientTest < ActiveSupport::TestCase
     assert_equal "rate_limited", assert_raises(Jira::Error) { client.post("api", "2", "issue", body: {}) }.code
   end
 
+  test "a throttled read waits only while the web request has budget for it" do
+    throttled = { status: 429, headers: { "Retry-After" => "4" } }
+    stub_request(:get, jira_url("cloud-1", "api", "2", "myself")).to_return(throttled)
+    slept = []
+    client = Jira::Client.new(cloud_id: "cloud-1", credential: RecordingCredential.new([ "t1" ]), retry_delay: 0,
+                              sleeper: ->(seconds) { slept << seconds })
+
+    Current.retry_wait_left = 3.0
+    error = assert_raises(Jira::Error) { client.get("api", "2", "myself") }
+    assert_equal "rate_limited", error.code
+    assert_empty slept
+
+    stub_request(:get, jira_url("cloud-1", "api", "2", "myself")).to_return(throttled, { status: 200, body: "{}" })
+    Current.retry_wait_left = 5.0
+    assert_equal({}, client.get("api", "2", "myself"))
+    assert_equal [ 4.0 ], slept
+  end
+
+  test "a server error is not retried once the web request has no budget" do
+    stub_request(:get, jira_url("cloud-1", "api", "2", "myself")).to_return(status: 503)
+    Current.retry_wait_left = 0.0
+    client = Jira::Client.new(cloud_id: "cloud-1", credential: RecordingCredential.new([ "t1" ]), retry_delay: 0.3)
+
+    assert_equal "provider_error", assert_raises(Jira::Error) { client.get("api", "2", "myself") }.code
+    assert_requested :get, jira_url("cloud-1", "api", "2", "myself"), times: 1
+  end
+
   test "a write that met a server error or a timeout may have landed" do
     stub_request(:post, jira_url("cloud-1", "api", "2", "issue", "1", "comment")).to_return(status: 502)
     stub_request(:put, jira_url("cloud-1", "api", "2", "issue", "1")).to_timeout

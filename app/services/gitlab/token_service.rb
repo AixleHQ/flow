@@ -16,12 +16,13 @@ module Gitlab
       @integration = integration
     end
 
+    # The gem answers a 429 by sleeping Retry-After seconds, as many seconds as GitLab
+    # names, up to twice, with no ceiling. In a web request that is a held thread, so
+    # there one try is all it makes (`ratelimit_retries` counts the first try).
     def client
-      ::Gitlab.client(
-        endpoint: gitlab_endpoint,
-        private_token: personal_access_token,
-        httparty: { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout }
-      )
+      httparty = { open_timeout: AppConfig.open_timeout, read_timeout: AppConfig.read_timeout }
+      httparty[:ratelimit_retries] = 1 if Http::RetryWait.bounded?
+      ::Gitlab.client(endpoint: gitlab_endpoint, private_token: personal_access_token, httparty: httparty)
     end
 
     def verify_token

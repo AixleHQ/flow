@@ -89,6 +89,45 @@ class Web::Company::Projects::RepositoriesControllerTest < ActionDispatch::Integ
     assert_equal "GitHub refused access to corp/kb: #{reason}", response.parsed_body.dig("props", "availableBranchesError")
   end
 
+  test "the repository picker says why the list is short when the code host could not be asked" do
+    integration = create(:integration, :active, company: @company, connected_by: @user)
+    reason = "GitLab did not answer, so the list is incomplete. Try again in a minute."
+    listing = Struct.new(:error) { def list_available = raise(error) }
+                    .new(RepositoryService::ListingFailed.new(reason, partial: [ { full_name: "acme/api", default_branch: "main" } ]))
+    RepositoryService.stubs(:for).with(integration).returns(listing)
+
+    get company_project_repositories_path(@project, integration_id: integration.id),
+        headers: picker_reload("availableRepos,availableReposError")
+
+    props = response.parsed_body["props"]
+    assert_equal [ "acme/api" ], props["availableRepos"].pluck("fullName")
+    assert_equal reason, props["availableReposError"]
+  end
+
+  test "the repository picker carries no error when the repositories are listed" do
+    integration = create(:integration, :active, company: @company, connected_by: @user)
+    RepositoryService.stubs(:for).with(integration).returns(FakeGithub::RepositoryService.new(integration))
+
+    get company_project_repositories_path(@project, integration_id: integration.id),
+        headers: picker_reload("availableRepos,availableReposError")
+
+    props = response.parsed_body["props"]
+    assert_not_empty props["availableRepos"]
+    assert props.key?("availableReposError"), "a cleared error must reach the client, or the last one stays"
+    assert_nil props["availableReposError"]
+  end
+
+  test "a page that asks the code host may spend 5 seconds sleeping on its retries, no more" do
+    integration = create(:integration, :active, company: @company, connected_by: @user)
+    budgets = []
+    listing = Struct.new(:budgets) { def list_available = (budgets << Current.retry_wait_left) && [] }.new(budgets)
+    RepositoryService.stubs(:for).with(integration).returns(listing)
+
+    get company_project_repositories_path(@project, integration_id: integration.id)
+
+    assert_equal [ 5.0 ], budgets
+  end
+
   test "the branch picker carries no error when the branches are listed" do
     integration = create(:integration, :active, company: @company, connected_by: @user)
     RepositoryService.stubs(:for).with(integration).returns(FakeGithub::RepositoryService.new(integration))

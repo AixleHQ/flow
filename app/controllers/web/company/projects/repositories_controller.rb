@@ -25,10 +25,7 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
         # project, and a rename would break every stored reference. So the
         # picker carries an `externalId` for those and the attach path resolves
         # on it.
-        props[:available_repos] = RepositoryService.for(integration).list_available.map do |r|
-          { fullName: r[:full_name], displayName: Repository.display_name(r[:full_name]),
-            defaultBranch: r[:default_branch], externalId: r[:external_id] }.compact
-        end
+        props[:available_repos], props[:available_repos_error] = picker_repositories(integration)
 
         if params[:repo].present?
           lookup = if integration.azure_devops? then params[:external_id].presence
@@ -98,6 +95,21 @@ class Web::Company::Projects::RepositoriesController < Web::Company::Projects::A
   end
 
   private
+
+  # The repositories to pick from, and why the list may be short when the code host could
+  # not be asked: an empty list with no reason reads as "this connection reaches nothing".
+  def picker_repositories(integration)
+    [ picker_rows(RepositoryService.for(integration).list_available), nil ]
+  rescue RepositoryService::ListingFailed => e
+    [ picker_rows(e.partial), e.message ]
+  end
+
+  def picker_rows(repositories)
+    repositories.map do |r|
+      { fullName: r[:full_name], displayName: Repository.display_name(r[:full_name]),
+        defaultBranch: r[:default_branch], externalId: r[:external_id] }.compact
+    end
+  end
 
   # The branches, and the code host's reason when it refused to list them: the picker
   # otherwise stays empty with nothing to say why.
