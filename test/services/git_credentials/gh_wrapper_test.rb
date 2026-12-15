@@ -138,7 +138,7 @@ module GitCredentials
       FileUtils.rm_f(File.join(bin_dir("real"), "gh"))
       # A PATH holding only the tools the wrapper needs, so no machine gh is found.
       FileUtils.mkdir_p(bin_dir("tools"))
-      %w[readlink head grep].each { |tool| FileUtils.ln_sf(`command -v #{tool}`.strip, File.join(bin_dir("tools"), tool)) }
+      %w[readlink head grep].each { |tool| FileUtils.ln_sf(which(tool), File.join(bin_dir("tools"), tool)) }
 
       _stdout, stderr, status = Timeout.timeout(20) do
         Open3.capture3(git_env.merge("PATH" => "#{bin_dir('kit')}:#{bin_dir('wrapper')}:#{bin_dir('tools')}", "AIXLE_GIT_KEY" => "session-key"),
@@ -187,6 +187,10 @@ module GitCredentials
       git("-C", path, "config", "credential.#{url}.helper", helper)
       git("-C", path, "config", "credential.#{url}.aixleRepositoryId", repository_id.to_s)
       path
+    end
+
+    def which(tool)
+      ENV.fetch("PATH").split(":").map { |dir| File.join(dir, tool) }.find { |path| File.executable?(path) }
     end
 
     def git(*args) = system(git_env, "git", *args, exception: true)
