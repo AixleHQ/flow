@@ -35,6 +35,8 @@ governance, community health — carry none.
 
 - **Sessions & Runs**: usage of an OpenCode session started on a model picked in Flow is recorded
   under that model, not as `unknown`.
+- **Sessions & Runs**: a run's line under its name (id, session count, task) no longer runs over
+  the Agent column on a narrow window; it ends in "…" instead, and the Name column is wider.
 
 ## [2.0.1] - 2026-12-14
 
