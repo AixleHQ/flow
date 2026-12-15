@@ -67,6 +67,12 @@ module Slack
       assert_match(/invalid_code/, integration.settings["error"])
     end
 
+    test "create_from_oauth says Slack could not be reached when it does not answer" do
+      Slack::Client.expects(:exchange_code).raises(Slack::Client::Unreachable)
+
+      assert_equal "Slack OAuth failed: Slack could not be reached", service.create_from_oauth(code: "abc").settings["error"]
+    end
+
     test "create_from_oauth saves nothing when Slack returns no workspace id" do
       stub_slack_oauth(team_id: "")
 

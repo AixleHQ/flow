@@ -127,9 +127,11 @@ module InternalTools
         [ yield, nil ]
       rescue Slack::Client::RateLimited => e
         [ nil, error({ error: "rate_limited", retry_after: e.retry_after }.to_json) ]
-      rescue Slack::Client::Unreachable
-        [ nil, error(read ? "Slack did not answer. Try again." : "Slack did not answer, so the request may or may not have gone through. " \
-                                                                 "Check before trying again.") ]
+      rescue Slack::Client::Unreachable => e
+        return [ nil, error("Slack did not answer. Try again.") ] if read
+
+        unsent = " The files were not sent." if e.is_a?(Slack::Notifier::FilesNotSent)
+        [ nil, error("Slack did not answer, so the request may or may not have gone through. Check before trying again.#{unsent}") ]
       rescue Slack::Client::Error => e
         [ nil, error("Slack rejected the request: #{e.message}") ]
       end

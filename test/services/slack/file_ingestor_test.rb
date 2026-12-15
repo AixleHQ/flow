@@ -74,6 +74,14 @@ module Slack
       assert_equal %w[a.txt], Asset.where(id: ids).pluck(:name)
     end
 
+    test "a file that is skipped without a download does not hide that Slack delivers nothing" do
+      gone = Slack::Client::Unreachable
+      fake_slack.stubs(:download_file).raises(gone).then.raises(gone).then.returns("LATE")
+      too_big = file(id: "F2", size: 60 * 1024 * 1024)
+
+      assert_empty ingestor.ingest([ file(id: "F1"), too_big, file(id: "F3"), file(id: "F4") ])
+    end
+
     test "keeps only the last segment of a file name that carries a path" do
       fake_slack.file_body = "BYTES"
 
