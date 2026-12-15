@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "down/chunked_io"
 
 module Sessions
   module Chat
@@ -134,6 +135,17 @@ module Sessions
         assert_equal [ [ "tool", "done" ] ], result.entries.map { |e| e.values_at(:type, :status) }
       end
 
+      test "a finished session's transcript is read from object storage, which hands its file out in chunks" do
+        original = SessionLogUploader.storages[:store]
+        SessionLogUploader.storages[:store] = ChunkedStorage.new
+        session = create(:terminal_session, :agent_session, user: @user, state: "finished")
+        store(session, "3f1c.jsonl", bookkeeping + called("t1") + answered("t1"))
+
+        assert_equal [ [ "tool", "done" ] ], Reader.new(session).call.entries.map { |e| e.values_at(:type, :status) }
+      ensure
+        SessionLogUploader.storages[:store] = original
+      end
+
       test "a finished session with no stored transcript is unavailable" do
         session = create(:terminal_session, :agent_session, user: @user, state: "finished")
 
@@ -147,6 +159,14 @@ module Sessions
       end
 
       private
+
+      # S3 opens a stored file as a Down::ChunkedIO, which reads by the chunk and has no #each_line.
+      class ChunkedStorage < Shrine::Storage::Memory
+        def open(id, **)
+          data = super.read
+          Down::ChunkedIO.new(chunks: data.scan(/.{1,7}/m).each, size: data.bytesize)
+        end
+      end
 
       def store(session, name, body)
         io = StringIO.new(body)
