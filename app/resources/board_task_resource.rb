@@ -58,6 +58,10 @@ class BoardTaskResource < ApplicationResource
   # How many of a task's runs a card shows, newest first.
   RECENT_RUNS = 5
 
+  # A task's field values are keyed by field key (`start_date`), which agents and step
+  # instructions name verbatim, so the web client gets the same keys, not camelized ones.
+  preserve_keys :fields
+
   attributes :id, :number, :title
 
   # `params[:without_description]` leaves it out (null): a card never shows it, and on a
@@ -71,6 +75,11 @@ class BoardTaskResource < ApplicationResource
   attributes :task_type, :priority,
              :assignee_id, :assignee_team_id, :board_column_id, :position,
              :parent_task_id, :tags, :created_at, :updated_at
+
+  typelize "Record<string, string | number>"
+  attribute :fields do |task|
+    task.field_values
+  end
 
   typelize "string | null"
   attribute :assignee_name do |task|

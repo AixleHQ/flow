@@ -34,6 +34,14 @@ class TaskDetailResourceTest < ActiveSupport::TestCase
     assert_equal [ { id: child.id, number: child.number, title: "Add card form", task_type: "story" } ], children
   end
 
+  test "a task's field values keep their keys as written, through the Inertia prop transform too" do
+    @board.board_fields.create!(label: "Start date", field_type: "date")
+    @epic.update!(field_values: { "start_date" => "2026-12-20" })
+
+    assert_equal({ "start_date" => "2026-12-20" },
+                 DeepKeyCamelizer.call(TaskDetailResource.new(@epic.reload).to_h)["fields"])
+  end
+
   test "parent_task_number is the parent's board number" do
     child = create(:board_task, board: @board, board_column: @column, parent_task: @epic)
 

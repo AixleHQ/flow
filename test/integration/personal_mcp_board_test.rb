@@ -50,6 +50,38 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     assert_equal %w[To\ Do Done], cols.map { |c| c["name"] }
   end
 
+  test "board fields are defined over MCP, and tasks are written and filtered by them" do
+    stage = payload(call_tool("create_board_field", { project_id: @project.id, label: "Stage", field_type: "enum",
+                                                      options: %w[pilot live] }))
+    assert_equal [ "stage", "enum" ], stage.values_at("key", "field_type")
+    call_tool("create_board_field", { project_id: @project.id, label: "Start date", field_type: "date",
+                                      description: "When the work starts" })
+    assert_equal %w[stage start_date],
+                 payload(call_tool("list_board_fields", { project_id: @project.id }))["fields"].pluck("key")
+
+    created = payload(call_tool("create_board_task", { project_id: @project.id, column_id: @todo.id, title: "Pilot",
+                                                       fields: { stage: "pilot", start_date: "2026-12-20" } }))
+    assert_equal({ "stage" => "pilot", "start_date" => "2026-12-20" }, created["fields"])
+    call_tool("update_board_task", { project_id: @project.id, task_number: @task.number,
+                                     fields: { start_date: "2027-01-05" } })
+    refused = call_tool("update_board_task", { project_id: @project.id, task_number: @task.number,
+                                               fields: { start_date: "next week" } })
+    assert tool_error?(refused)
+
+    assert_equal [ "Pilot" ], listed_titles(fields: { start_date: { lte: "2026-12-31" } })
+    assert_equal [ "First task", "Pilot" ], listed_titles(fields: { start_date: { empty: false } }).sort
+    assert_equal [ "Pilot" ], listed_titles(fields: { stage: "pilot" })
+    injected = call_tool("list_board_tasks", { project_id: @project.id, fields: { "stage' OR '1'='1" => "pilot" } })
+    assert tool_error?(injected)
+    assert_match(/Unknown field/, injected.dig("result", "content").map { |c| c["text"] }.join(" "))
+
+    call_tool("update_board_field", { project_id: @project.id, field_id: stage["id"], options: %w[live] })
+    deleted = payload(call_tool("delete_board_field", { project_id: @project.id, field_id: stage["id"] }))
+    assert_equal 0, deleted["cleared_task_values"]
+    assert_equal({ "start_date" => "2026-12-20" },
+                 payload(call_tool("get_board_task", { project_id: @project.id, task_number: created["number"] }))["fields"])
+  end
+
   test "list_board_tasks lists tasks and filters by column" do
     all = payload(call_tool("list_board_tasks", { project_id: @project.id }))["tasks"]
     assert_includes all.map { |t| t["title"] }, "First task"
@@ -353,6 +385,49 @@ class PersonalMCPBoardTest < ActionDispatch::IntegrationTest
     url = "#{Settings.protocol}://#{Settings.domain}/company/#{@company.slug}/projects/#{@project.id}" \
           "/tasks/#{@task.number}#comment-#{payload(body)["id"]}"
     assert_equal [ url, url ], [ payload(body)["url"], comments.first["url"] ]
+  end
+
+  test "a comment asks a member with an @mention, and list_mentions reports it until they reply" do
+    member = create(:user, company: @company, name: "Ana Ruiz")
+    @project.add_collaborator(member)
+    body = call_tool("add_board_comment", { project_id: @project.id, task_id: @task.id,
+                                            body: "@[Ana Ruiz](user:#{member.id}) which provider?" })
+    assert_equal [ "Ana Ruiz" ], payload(body)["mentions"]
+
+    listed = payload(call_tool("list_board_comments", { project_id: @project.id, task_id: @task.id }))["comments"]
+    assert_equal [ "Ana Ruiz" ], listed.first["mentions"].pluck("name")
+    open_rows = payload(call_tool("list_mentions", { project_id: @project.id, user_id: member.id }))["mentions"]
+    assert_equal [ [ "Ana Ruiz", payload(body)["url"] ] ], open_rows.map { |row| [ row["waiting_on"]["name"], row["url"] ] }
+
+    reply = call_tool("add_board_comment", { project_id: @project.id, task_id: @task.id, body: "Google",
+                                             reply_to: payload(body)["id"] }, token: member.regenerate_mcp_token!)
+    assert_equal payload(body)["id"], payload(reply)["parent_id"]
+    listed = payload(call_tool("list_board_comments", { project_id: @project.id, task_id: @task.id }))["comments"]
+    assert_equal [ payload(body)["id"], nil ], listed.pluck("parent_id")
+
+    assert_empty payload(call_tool("list_mentions", { project_id: @project.id }))["mentions"]
+    answered = payload(call_tool("list_mentions", { project_id: @project.id, state: "answered" }))["mentions"]
+    assert_equal [ "Ana Ruiz" ], answered.pluck("answered_by")
+  end
+
+  test "answer_mention marks a question answered for the asker, and refuses someone not involved" do
+    member = create(:user, company: @company, name: "Ana Ruiz")
+    @project.add_collaborator(member)
+    comment = TaskService.add_comment(task: @task, params: { body: "@[Ana Ruiz](user:#{member.id}) which?" },
+                                      actor: @user)
+    mention = comment.mentions.sole
+    outsider = create(:user, company: @company)
+    @project.add_collaborator(outsider)
+
+    refused = call_tool("answer_mention", { project_id: @project.id, mention_id: mention.id },
+                        token: outsider.regenerate_mcp_token!)
+    assert tool_error?(refused)
+    assert_not mention.reload.answered?
+
+    body = call_tool("answer_mention", { project_id: @project.id, mention_id: mention.id })
+    assert_not tool_error?(body)
+    assert_equal [ mention.id, @user.name ], payload(body)["mention"].values_at("id", "answered_by")
+    assert_empty payload(call_tool("list_mentions", { project_id: @project.id }))["mentions"]
   end
 
   test "update_board_comment edits the caller's own recent comment" do

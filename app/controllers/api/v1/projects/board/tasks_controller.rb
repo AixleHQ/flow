@@ -29,18 +29,18 @@ module Api
             card_params = { waiting_runs: waiting, run_waits: run_waits, recent_runs: recent,
                             column_names: BoardTaskResource.route_column_names(tasks),
                             without_description: params[:view] == "card" }
-            render json: tasks.map { |t| BoardTaskResource.new(t, params: card_params).to_h }
+            render json: tasks.map { |t| task_json(t, card_params) }
           end
 
           def show
             task = current_board.board_tasks.find(params[:id])
-            render json: BoardTaskResource.new(task).to_h
+            render json: task_json(task)
           end
 
           def create
             task = TaskService.create(board: current_board, params: task_params, actor: current_user)
             if task.persisted?
-              render json: BoardTaskResource.new(task).to_h, status: :created
+              render json: task_json(task), status: :created
             else
               render json: { errors: task.errors.full_messages }, status: :unprocessable_entity
             end
@@ -50,7 +50,7 @@ module Api
             task = current_board.board_tasks.find(params[:id])
             task = TaskService.update(task: task, params: task_params, actor: current_user)
             if task.errors.empty?
-              render json: BoardTaskResource.new(task).to_h
+              render json: task_json(task)
             else
               render json: { errors: task.errors.full_messages }, status: :unprocessable_entity
             end
@@ -67,21 +67,21 @@ module Api
             task = current_board.board_tasks.find(params[:id])
             target_column = current_board.board_columns.find(params[:column_id])
             moved_task = TaskService.move(task: task, to_column: target_column, position: params[:position]&.to_i, actor: current_user)
-            render json: BoardTaskResource.new(moved_task).to_h
+            render json: task_json(moved_task)
           end
 
           # @summary Archive a board task (drops it from the default board load)
           def archive
             task = current_board.board_tasks.find(params[:id])
             task = TaskService.archive(task: task, actor: current_user)
-            render json: BoardTaskResource.new(task).to_h
+            render json: task_json(task)
           end
 
           # @summary Unarchive a board task (restores it to the default board load)
           def unarchive
             task = current_board.board_tasks.find(params[:id])
             task = TaskService.unarchive(task: task, actor: current_user)
-            render json: BoardTaskResource.new(task).to_h
+            render json: task_json(task)
           end
 
           # @summary Apply a bulk action to multiple board tasks
@@ -161,6 +161,13 @@ module Api
           # BoardTask.ransackable_attributes. Column, tags and archived stay explicit
           # params: they are an existing contract, and neither array containment nor
           # the archived tri-state is a ransack predicate.
+          # Through the same transform as the Inertia props, which keeps a task's field keys as
+          # written and drops the marker that asks for it, so a page of tasks fetched later reads
+          # like the first one.
+          def task_json(task, resource_params = {})
+            DeepKeyCamelizer.call(BoardTaskResource.new(task, params: resource_params).to_h)
+          end
+
           def filtered_tasks
             scope = current_board.board_tasks
             scope = scope.where(board_column_id: params[:board_column_id]) if params[:board_column_id].present?
@@ -207,8 +214,12 @@ module Api
             params.require(:board_task).permit(
               :title, :description, :task_type, :priority,
               :assignee_id, :assignee_team_id, :board_column_id, :parent_task_id,
-              tags: []
+              tags: [], fields: {}
             )
+          end
+
+          def preserved_param_paths
+            [ %i[boardTask fields] ]
           end
         end
       end

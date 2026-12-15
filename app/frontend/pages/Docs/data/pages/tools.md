@@ -39,15 +39,17 @@ and lifecycle tools. A board tool that acts on one task takes either its
 
 | Tool | Purpose |
 | --- | --- |
-| `board_get_board_info` | Return the current board with its columns. |
-| `board_list_tasks` | List a page of tasks (no descriptions), searched by title or `#N`, filtered by column / tag / type / assignee. Archived tasks only with `include_archived`. |
+| `board_get_board_info` | Return the current board with its columns and its task fields (key, type, choices). |
+| `board_list_tasks` | List a page of tasks (no descriptions), searched by title or `#N`, filtered by column / tag / type / assignee and by task field values (`fields`). Archived tasks only with `include_archived`. |
 | `board_get_task` | Full details for a task (the workflow's bound task when neither is given). |
-| `board_create_task` | Create a task, optionally in a specific column and assigned to a person (`assignee_id`) or a team (`assignee_team_id`). |
-| `board_update_task` | Update title, description, priority, tags, type, or assignee — a person (`assignee_id`) or a team (`assignee_team_id`); `unassign` clears either. |
+| `board_create_task` | Create a task, optionally in a specific column, assigned to a person (`assignee_id`) or a team (`assignee_team_id`), and with task field values (`fields`). |
+| `board_update_task` | Update title, description, priority, tags, type, task field values (`fields`), or assignee — a person (`assignee_id`) or a team (`assignee_team_id`); `unassign` clears either. |
 | `board_list_members` | List the project's people and teams, with the ids a task can be assigned to. |
 | `board_move_task` | Move a task to another column by name, optionally to a `position` in it (0 = top; bottom by default). |
 | `board_archive_task` | Archive a task, or unarchive it with `archived: false`. The board feed shows the session's agent as who did it. |
-| `board_add_comment` / `board_get_comments` | Add or read comments (Markdown). |
+| `board_add_comment` / `board_get_comments` | Add or read comments (Markdown). A comment asks a member or a team with `@[Name](user:<id>)` or `@[Name](team:<id>)`; `reply_to` (a comment's id) puts it in that comment's thread. Each comment read carries its `parent_id` (the comment that starts its thread) and its `mentions`, with whether each is answered. |
+| `board_list_mentions` | The questions the board's comments ask, oldest first: who each one waits on, the task, the text and the comment's link. Open ones unless `state` says otherwise; filter by person, team or task. |
+| `board_answer_mention` | Mark a question answered that was answered outside the task (in Slack, say), by its id from `board_list_mentions` or `board_get_comments`. It leaves the Inbox of whoever was asked, and names the agent as the one who answered. |
 | `board_attach_asset` / `board_get_task_assets` | Attach or list task files. |
 | `board_manage_tags` | Add or remove a tag on a task or comment. |
 | `board_create_gate` | Create a CI gate on a task, so its column's auto-workflow won't fire until the gate resolves (e.g. `github_checks_completed`). `on_pass` / `on_fail` name the column the task moves to when it passes, or when it fails or goes stale; with no column named, the column's workflow runs again. |

@@ -4,8 +4,12 @@ class TaskService
   BULK_ACTIONS = %i[delete archive move_to_column set_priority set_assignee add_tag].freeze
 
   class << self
+    # `params[:fields]` (field key => value) sets the task's field values.
     def create(board:, params:, actor:)
-      task = board.board_tasks.build(params)
+      attrs = params.to_h.with_indifferent_access
+      fields = attrs.delete(:fields)
+      task = board.board_tasks.build(attrs)
+      task.assign_fields(fields) unless fields.nil?
       task.created_by = actor if actor.is_a?(User)
 
       pending_event = nil
@@ -34,15 +38,25 @@ class TaskService
     # silently skipping all three. Everything else still saves in one write, so
     # a request that renames a task AND moves it produces one task_updated for
     # the rename and one task_moved for the move.
+    #
+    # `params[:fields]` merges into the task's field values: a key left out keeps its value,
+    # nil or "" clears it. The row is locked and re-read first, so two writers setting
+    # different fields at once both land.
     def update(task:, params:, actor:)
       attrs = (params.respond_to?(:to_unsafe_h) ? params.to_h : params).with_indifferent_access
+      fields = attrs.delete(:fields)
       to_column = extract_move_target(task, attrs)
       before = [ task.assignee_id, task.assignee_team_id ]
 
-      task.assign_attributes(attrs)
-      changes = task.changes.except("updated_at")
-
-      return task unless task.save
+      changes = nil
+      saved = ActiveRecord::Base.transaction do
+        task.lock! unless fields.nil?
+        task.assign_attributes(attrs)
+        task.assign_fields(fields) unless fields.nil?
+        changes = task.changes.except("updated_at")
+        task.save
+      end
+      return task unless saved
 
       record_activity(task.board, :task_updated, actor, task: task, metadata: { changes: changes }) if changes.any?
       announce_assignment(task, before: before, actor: actor)
@@ -137,7 +151,9 @@ class TaskService
 
       if comment.save
         record_activity(task.board, :comment_added, actor, task: task,
-          metadata: { tag: comment.tags&.first, preview: comment.body.to_s.truncate(100) })
+          metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
+        TaskComments::Mentions.sync(comment, actor: actor)
+        TaskComments::Mentions.answer_by(comment)
         announce_comment(comment, actor: actor)
       end
 
@@ -165,7 +181,8 @@ class TaskService
     def update_comment(task:, comment:, params:, actor:)
       if comment.update(params)
         record_activity(task.board, :comment_updated, actor, task: task,
-          metadata: { tag: comment.tags&.first, preview: comment.body.to_s.truncate(100) })
+          metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
+        TaskComments::Mentions.sync(comment, actor: actor)
       end
 
       comment
@@ -174,7 +191,7 @@ class TaskService
     def destroy_comment(task:, comment:, actor:)
       if comment.destroy
         record_activity(task.board, :comment_deleted, actor, task: task,
-          metadata: { tag: comment.tags&.first, preview: comment.body.to_s.truncate(100) })
+          metadata: { tag: comment.tags&.first, preview: comment_preview(comment) })
       end
 
       comment
@@ -411,6 +428,8 @@ class TaskService
     end
 
     private
+
+    def comment_preview(comment) = TaskComments::Mentions.plain(comment.body).truncate(100)
 
     def triggered_within_cooldown?(binding, task)
       return false unless binding.cooldown_seconds.to_i.positive?

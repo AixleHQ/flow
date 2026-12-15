@@ -7,12 +7,16 @@ module Api
         module Task
           class CommentsController < Task::ApplicationController
             def index
-              comments = current_task.task_comments.includes(:author).order(created_at: :desc)
+              comments = current_task.task_comments.with_details.order(created_at: :desc)
               render json: comments.map { |c| TaskCommentResource.new(c).to_h }
             end
 
             def create
               comment = TaskService.add_comment(task: current_task, params: comment_params, actor: current_user)
+              unless comment.persisted?
+                return render json: { error: comment.errors.full_messages.to_sentence }, status: :unprocessable_content
+              end
+
               render json: TaskCommentResource.new(comment).to_h, status: :created
             end
 
@@ -37,6 +41,10 @@ module Api
               unless comment.deletable_by?(current_user)
                 return render json: { error: "Not authorized" }, status: :forbidden
               end
+              if comment.replies.exists?
+                return render json: { error: "A comment with replies cannot be deleted. Edit it instead." },
+                              status: :unprocessable_content
+              end
 
               TaskService.destroy_comment(task: current_task, comment: comment, actor: current_user)
               head :no_content
@@ -45,7 +53,7 @@ module Api
             private
 
             def comment_params
-              params.require(:task_comment).permit(:body, tags: [])
+              params.require(:task_comment).permit(:body, :parent_id, tags: [])
             end
           end
         end

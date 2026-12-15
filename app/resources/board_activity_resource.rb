@@ -15,7 +15,7 @@ class BoardActivityResource < ApplicationResource
 
   typelize "string[]"
   attribute :changed_fields do |activity|
-    BoardActivityChanges.new(activity).labels
+    BoardActivityChanges.new(activity, field_labels: params[:field_labels]).labels
   end
 
   typelize :string

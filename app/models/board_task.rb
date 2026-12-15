@@ -46,6 +46,7 @@ class BoardTask < ApplicationRecord
   validate :assignee_is_project_member, if: -> { assignee_id.present? }
   validate :assignee_team_in_project, if: -> { assignee_team_id.present? }
   validate :one_assignee
+  validate :field_values_fit_board_fields, if: -> { @fields_not_an_object || will_save_change_to_field_values? }
 
   before_validation :assign_next_position, on: :create
   before_validation :keep_one_assignee
@@ -114,6 +115,23 @@ class BoardTask < ApplicationRecord
     archived_at.present?
   end
 
+  # Merges `changes` (field key => value) into the task's field values: a key left out keeps
+  # its value, and nil or "" clears it. Values are cast to what their field stores; one that
+  # does not fit stays as given so validation reports it.
+  def assign_fields(changes)
+    @fields_not_an_object = !changes.respond_to?(:each_pair)
+    return if @fields_not_an_object
+
+    fields = board.board_fields.index_by(&:key)
+    merged = field_values.dup
+    changes.each_pair do |key, value|
+      key = key.to_s
+      cast = cast_or_keep(fields[key], value)
+      cast.nil? ? merged.delete(key) : merged[key] = cast
+    end
+    self.field_values = merged
+  end
+
   def self.ransackable_attributes(_auth_object = nil)
     %w[id number title task_type priority assignee_id assignee_team_id board_column_id parent_task_id position created_at updated_at]
   end
@@ -144,6 +162,36 @@ class BoardTask < ApplicationRecord
 
   def broadcast_task_updates
     broadcast_refresh_to(self)
+  end
+
+  def field_values_fit_board_fields
+    if @fields_not_an_object || !field_values.is_a?(Hash)
+      errors.add(:base, "Fields must be an object of field key => value")
+      return
+    end
+
+    fields = board.board_fields.index_by(&:key)
+    field_values.each do |key, value|
+      field = fields[key]
+      if field.nil?
+        errors.add(:base, "Unknown field: #{key.to_s.truncate(40)}")
+      elsif !field.valid_value?(value)
+        errors.add(:base, field_error(field, value))
+      end
+    end
+  end
+
+  def cast_or_keep(field, value)
+    field ? field.cast(value) : value
+  rescue BoardField::InvalidValue
+    value
+  end
+
+  def field_error(field, value)
+    field.cast(value)
+    "#{field.display_name} cannot hold #{value.inspect.truncate(60)}"
+  rescue BoardField::InvalidValue => e
+    e.message
   end
 
   def assign_next_position

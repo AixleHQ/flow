@@ -344,6 +344,11 @@ namespace :api, defaults: { format: :json } do
         resource :board, only: %i[create update destroy], controller: "board"
         scope module: :board do
           resources :view_presets, only: %i[index create destroy]
+          resources :fields, only: %i[index create update destroy] do
+            collection do
+              patch :reorder
+            end
+          end
           resources :columns do
             collection do
               patch :reorder
@@ -366,6 +371,7 @@ namespace :api, defaults: { format: :json } do
             end
             scope module: :task do
               resources :comments, only: %i[index create update destroy]
+              resources :mentions, only: %i[update]
               resources :assets, only: %i[index create destroy] do
                 member { delete :share, action: :unshare }
               end

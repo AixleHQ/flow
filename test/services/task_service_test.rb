@@ -136,6 +136,41 @@ class TaskServiceTest < ActiveSupport::TestCase
     assert_equal epic.id, task.reload.parent_task_id
   end
 
+  test "create and update set field values: update merges, nil clears, a bad value saves nothing" do
+    @board.board_fields.create!(label: "Start date", field_type: "date")
+    @board.board_fields.create!(label: "Hours", field_type: "number")
+    task = TaskService.create(board: @board, params: { title: "T", board_column: @column,
+                                                       fields: { "start_date" => "2026-12-20", "hours" => "3" } },
+                              actor: @user)
+    assert_equal({ "start_date" => "2026-12-20", "hours" => 3 }, task.reload.field_values)
+
+    TaskService.update(task: task, params: { fields: { "hours" => nil } }, actor: @user)
+    assert_equal({ "start_date" => "2026-12-20" }, task.reload.field_values)
+    activity = BoardActivity.where(board_task: task, event_type: :task_updated).last
+    assert_equal [ "Hours" ], BoardActivityChanges.new(activity).labels
+
+    result = TaskService.update(task: task, params: { title: "Renamed", fields: { "start_date" => "soon" } }, actor: @user)
+    assert_includes result.errors.full_messages, "Start date (start_date) must be a date written YYYY-MM-DD"
+    assert_equal [ "T", { "start_date" => "2026-12-20" } ], task.reload.values_at(:title, :field_values)
+
+    unknown = TaskService.create(board: @board, params: { title: "U", board_column: @column, fields: { "nope" => 1 } },
+                                 actor: @user)
+    assert_not unknown.persisted?
+    assert_includes unknown.errors.full_messages, "Unknown field: nope"
+  end
+
+  test "update merges into the field values as stored, not as this copy of the task last read them" do
+    @board.board_fields.create!(label: "Start date", field_type: "date")
+    @board.board_fields.create!(label: "Hours", field_type: "number")
+    task = create(:board_task, board: @board, board_column: @column)
+    stale = BoardTask.find(task.id)
+
+    TaskService.update(task: task, params: { fields: { "hours" => 5 } }, actor: @user)
+    TaskService.update(task: stale, params: { fields: { "start_date" => "2026-12-20" } }, actor: @user)
+
+    assert_equal({ "hours" => 5, "start_date" => "2026-12-20" }, task.reload.field_values)
+  end
+
   test "update surfaces validation errors and does not record activity on failure" do
     non_epic = create(:board_task, board: @board, board_column: @column, task_type: :bug)
     task = create(:board_task, board: @board, board_column: @column, task_type: :story)

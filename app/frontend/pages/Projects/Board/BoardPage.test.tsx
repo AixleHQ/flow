@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoard } from 'test/factories/board';
 import { buildBoardColumn } from 'test/factories/boardColumn';
+import { buildBoardField } from 'test/factories/boardField';
 import { buildBoardPreset } from 'test/factories/boardPreset';
 import { buildBoardTask } from 'test/factories/boardTask';
 import { buildTaskAsset } from 'test/factories/taskAsset';
@@ -442,6 +443,32 @@ describe('Projects/Board/BoardPage', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Create task' })).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument();
+  });
+
+  it("sends the board's own fields a new task was given, and leaves the empty ones out", async () => {
+    const fetchSpy = answerFetch({
+      'POST /api/v1/projects/7/tasks': makeTask({ id: 9, title: 'Pilot', boardColumnId: 100 }),
+    });
+    renderAuthedPage(<BoardPage />, {
+      props: {
+        ...populatedProps,
+        boardFields: [
+          buildBoardField({ id: 1, key: 'hours', label: 'Hours', fieldType: 'number' }),
+          buildBoardField({ id: 2, key: 'notes', label: 'Owner notes', fieldType: 'text' }),
+        ],
+      },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add task to Backlog' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Create task' });
+    await userEvent.type(within(drawer).getByPlaceholderText('Task title'), 'Pilot');
+    await userEvent.type(within(drawer).getByRole('textbox', { name: 'Hours' }), '12');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Create task' }));
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'POST');
+      expect(JSON.parse((call![1] as RequestInit).body as string).boardTask.fields).toEqual({ hours: 12 });
+    });
   });
 
   it('asks before discarding a task typed into the create drawer, and starts blank after Discard', async () => {
@@ -1767,7 +1794,7 @@ describe('Projects/Board/BoardPage', () => {
     renderAuthedPage(<BoardPage />, { props: openTaskProps });
 
     await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
-    await userEvent.type(screen.getByPlaceholderText(/Write a comment/), 'Half a thought');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Comment' }), 'Half a thought');
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     const discard = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
@@ -1782,7 +1809,7 @@ describe('Projects/Board/BoardPage', () => {
 
     const commentsTab = screen.getByRole('tab', { name: /Comments/ });
     await userEvent.click(commentsTab);
-    await userEvent.type(screen.getByPlaceholderText(/Write a comment/), 'Half a thought');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Comment' }), 'Half a thought');
     await userEvent.click(commentsTab);
     await userEvent.keyboard('{Escape}');
 
@@ -1793,7 +1820,7 @@ describe('Projects/Board/BoardPage', () => {
       expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument(),
     );
     expect(router.get).not.toHaveBeenCalled();
-    expect(screen.getByPlaceholderText(/Write a comment/)).toHaveValue('Half a thought');
+    expect(screen.getByRole('textbox', { name: 'Comment' })).toHaveTextContent('Half a thought');
   });
 
   it('closes the task drawer straight away when no comment is being written', async () => {
@@ -3397,7 +3424,7 @@ describe('Projects/Board/BoardPage', () => {
     await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
 
     const panel = screen.getByRole('tabpanel');
-    await userEvent.type(within(panel).getByPlaceholderText(/Write a comment/), 'Ship it');
+    await userEvent.type(within(panel).getByRole('textbox', { name: 'Comment' }), 'Ship it');
     // Toggle a quick-tag suggestion so the comment carries a tag.
     await userEvent.click(within(panel).getByText('Feedback'));
     await userEvent.click(within(panel).getByRole('button', { name: 'Send' }));

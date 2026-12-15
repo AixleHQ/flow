@@ -5,8 +5,9 @@ import { fireEvent } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildBoardColumn } from 'test/factories/boardColumn';
+import { buildBoardField } from 'test/factories/boardField';
 import { buildBoardTask } from 'test/factories/boardTask';
-import { buildTaskComment } from 'test/factories/taskComment';
+import { buildTaskComment, buildTaskCommentMention } from 'test/factories/taskComment';
 import { answerFetch } from 'test/fetchStub';
 import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 import type BoardTask from 'types/generated/BoardTask';
@@ -70,6 +71,32 @@ describe('Projects/Board/TaskPage', () => {
     });
   });
 
+  it("shows the board's own fields and saves one when its input is left, sending only that field", async () => {
+    const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/7/tasks/3': {} });
+    renderAuthedPage(<TaskPage />, {
+      props: {
+        ...pageProps({ fields: { stage: 'pilot', hours: 12 } }),
+        boardFields: [
+          buildBoardField({ id: 1, key: 'stage', label: 'Stage', fieldType: 'enum', options: ['pilot', 'live'] }),
+          buildBoardField({ id: 2, key: 'hours', label: 'Hours', fieldType: 'number' }),
+          buildBoardField({ id: 3, key: 'notes', label: 'Owner notes', fieldType: 'text' }),
+        ],
+      },
+    });
+
+    expect(screen.getByRole('combobox', { name: 'Stage' })).toHaveValue('pilot');
+    expect(screen.getByRole('textbox', { name: 'Hours' })).toHaveValue('12');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Owner notes' }), 'Keep it small');
+    await userEvent.tab();
+
+    await waitFor(() => {
+      const call = fetchSpy.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH');
+      expect(JSON.parse((call![1] as RequestInit).body as string)).toEqual({
+        boardTask: { fields: { notes: 'Keep it small' } },
+      });
+    });
+  });
+
   it('cancels a description edit without a request', async () => {
     const fetchSpy = answerFetch({});
     renderAuthedPage(<TaskPage />, { props: pageProps() });
@@ -108,6 +135,152 @@ describe('Projects/Board/TaskPage', () => {
 
     expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('article', { current: 'location' })).toHaveTextContent('No, one list for the company');
+  });
+
+  describe('@mentions in comments', () => {
+    const people = {
+      members: [
+        { id: 1, name: 'Dana Scout' },
+        { id: 2, name: 'Ana Ruiz' },
+      ],
+      teams: [{ id: 5, name: 'Design', memberIds: [3] }],
+      currentUserId: 1,
+    };
+
+    it('offers the project’s people and teams after @ and posts the picked one as a mention', async () => {
+      const fetchSpy = answerFetch({ 'POST /api/v1/projects/7/tasks/3/comments': {} });
+      const user = userEvent.setup();
+      renderAuthedPage(<TaskPage />, { props: { ...pageProps(), ...people } });
+      await user.click(screen.getByRole('tab', { name: /Comments/ }));
+
+      const field = screen.getByRole('textbox', { name: 'Comment' });
+      await user.type(field, 'Which provider, @an');
+      const options = within(await screen.findByRole('listbox')).getAllByRole('option');
+      expect(options.map((o) => o.textContent)).toEqual(['Ana Ruiz']);
+      await user.click(options[0]);
+      expect(field).toHaveTextContent('Which provider, @Ana Ruiz');
+
+      await user.keyboard('and @des');
+      await user.click(await screen.findByRole('option', { name: /Design/ }));
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+
+      await waitFor(() => {
+        const [, init] = fetchSpy.mock.calls[0];
+        expect(JSON.parse((init as RequestInit).body as string).taskComment.body).toBe(
+          'Which provider, @[Ana Ruiz](user:2) and @[Design](team:5)',
+        );
+      });
+    });
+
+    it('shows who a comment waits on, lets the person asked mark it answered, and shows who answered', async () => {
+      const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/7/tasks/3/mentions/31': {} });
+      const user = userEvent.setup();
+      renderAuthedPage(<TaskPage />, {
+        props: {
+          ...pageProps(),
+          ...people,
+          currentUserId: 2,
+          taskComments: [
+            buildTaskComment({
+              id: 4,
+              authorId: 1,
+              body: '@[Ana Ruiz](user:2) and @[Design](team:5): mockups? cc @[Kim](user:99)',
+              mentions: [
+                buildTaskCommentMention({ id: 31, userId: 2, name: 'Ana Ruiz' }),
+                buildTaskCommentMention({
+                  id: 32,
+                  kind: 'team',
+                  userId: null,
+                  teamId: 5,
+                  name: 'Design',
+                  resolvedAt: '2026-01-03T00:00:00Z',
+                  resolvedByName: 'Sam Lee',
+                }),
+              ],
+            }),
+          ],
+        },
+      });
+      await user.click(screen.getByRole('tab', { name: /Comments/ }));
+
+      const comment = screen.getByRole('article');
+      expect(comment).toHaveTextContent('@Ana Ruiz and @Design: mockups? cc @Kim');
+      expect(within(comment).queryByRole('link')).not.toBeInTheDocument();
+      expect(comment).toHaveTextContent('Waiting on Ana Ruiz');
+      expect(comment).toHaveTextContent('Design answered by Sam Lee');
+
+      await user.click(within(comment).getByRole('button', { name: 'Mark answered' }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+      expect(router.reload).toHaveBeenCalledWith({ only: ['task_comments'] });
+    });
+
+    it('offers Mark answered to no one but the person asked, their team and the asker', async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(<TaskPage />, {
+        props: {
+          ...pageProps(),
+          ...people,
+          currentUserId: 8,
+          taskComments: [
+            buildTaskComment({
+              authorId: 1,
+              body: '@[Ana Ruiz](user:2) ok?',
+              mentions: [buildTaskCommentMention({ userId: 2 })],
+            }),
+          ],
+        },
+      });
+      await user.click(screen.getByRole('tab', { name: /Comments/ }));
+
+      expect(screen.getByRole('article')).toHaveTextContent('Waiting on Ana Ruiz');
+      expect(screen.queryByRole('button', { name: 'Mark answered' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('replies', () => {
+    const now = new Date().toISOString();
+    // Newest first, as the server sends them.
+    const comments = [
+      buildTaskComment({ id: 6, parentId: 4, authorId: 2, authorName: 'Ana Ruiz', body: 'Google only' }),
+      buildTaskComment({ id: 5, authorId: 1, createdAt: now, body: 'Unrelated: the deploy is done' }),
+      buildTaskComment({ id: 4, authorId: 1, createdAt: now, body: 'Which provider?' }),
+    ];
+
+    it('shows a reply under the comment that starts its thread, and a reply to it joins that thread', async () => {
+      const fetchSpy = answerFetch({ 'POST /api/v1/projects/7/tasks/3/comments': {} });
+      const user = userEvent.setup();
+      renderAuthedPage(<TaskPage />, { props: { ...pageProps(), taskComments: comments, currentUserId: 1 } });
+      await user.click(screen.getByRole('tab', { name: /Comments/ }));
+
+      const [unrelated, start, reply] = screen.getAllByRole('article');
+      expect(unrelated).toHaveTextContent('Unrelated: the deploy is done');
+      expect(start).toHaveTextContent('Which provider?');
+      expect(reply).toHaveTextContent('Google only');
+
+      await user.click(within(reply).getByRole('button', { name: 'Reply' }));
+      await user.type(screen.getByRole('textbox', { name: 'Reply' }), 'Thanks');
+      await user.click(screen.getByRole('button', { name: 'Send reply' }));
+
+      await waitFor(() => {
+        const [, init] = fetchSpy.mock.calls[0];
+        expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+          taskComment: { body: 'Thanks', tags: [], parentId: 4 },
+        });
+      });
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Reply' })).not.toBeInTheDocument());
+    });
+
+    it('offers no Delete on a comment that has replies', async () => {
+      const user = userEvent.setup();
+      renderAuthedPage(<TaskPage />, { props: { ...pageProps(), taskComments: comments, currentUserId: 1 } });
+      await user.click(screen.getByRole('tab', { name: /Comments/ }));
+
+      const [unrelated, start] = screen.getAllByRole('article');
+      expect(within(unrelated).getByRole('button', { name: 'Delete comment' })).toBeInTheDocument();
+      expect(within(start).getByRole('button', { name: /Edit/ })).toBeInTheDocument();
+      expect(within(start).queryByRole('button', { name: 'Delete comment' })).not.toBeInTheDocument();
+    });
   });
 
   it('says when the task is archived', () => {

@@ -28,7 +28,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'tasks',
     title: 'Tasks & the board',
     section: 'Using Flow',
-    desc: 'Columns and their purpose, board templates, cards and their tabs, filters and view presets, and binding a column to a workflow.',
+    desc: 'Columns and their purpose, board templates, cards and their tabs, custom task fields (text, number, date, choice), filters and view presets, and binding a column to a workflow.',
   },
   {
     slug: 'running-workflows',
@@ -196,7 +196,7 @@ export const SEARCH_INDEX: SearchResult[] = [
     slug: 'board',
     title: 'Board',
     section: 'User guide',
-    desc: 'A Kanban board with column → workflow bindings that trigger agent runs when cards move.',
+    desc: 'A Kanban board with column → workflow bindings that trigger agent runs when cards move, and custom task fields that agents and the Flow MCP read, write and filter by.',
   },
   {
     slug: 'workflows',

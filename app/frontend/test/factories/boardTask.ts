@@ -13,6 +13,7 @@ export const buildBoardTask = (overrides: Partial<BoardTask> = {}): BoardTask =>
   position: 0,
   parentTaskId: null,
   tags: null,
+  fields: {},
   createdAt: '2026-06-25T00:00:00Z',
   updatedAt: '2026-06-25T00:00:00Z',
   assigneeName: 'Ada',

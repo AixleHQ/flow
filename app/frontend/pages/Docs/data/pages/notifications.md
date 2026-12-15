@@ -70,6 +70,7 @@ make them; **Reset to defaults** puts every switch back.
 |---|---|---|
 | A step is waiting for your decision | the person whose run it is. An interactive step waits up to 23 hours for Approve, Skip or Retry, then the run fails | on, and sent from muted projects too |
 | A page waits for your review | the assignee of the task (or the assigned team's members) and the person whose run it is, when an automatic step opens a [review](/docs/pages#reviews); its task waits on it. Done for everyone once the review closes: a member's verdict, or someone in the page's chat | on, and sent from muted projects too |
+| A comment asks you or your team | the person a task comment [@mentions](/docs/board#asking-someone-in-a-comment), or each member of the team it mentions. Done for everyone once the person, or anyone on the team, replies in the comment's thread, or someone marks it answered | on, and sent from muted projects too |
 | A run is paused because the agent can't sign in | the person whose run it is; the run waits up to 12 hours for the login | on |
 | Your agent login can't be renewed | the owner of the CLI login (Claude Code, Codex, Cursor…) | on |
 | A connection you made needs reconnecting | the owner of the OAuth connection (connectors and integrations) | on |
@@ -95,7 +96,7 @@ A trigger that runs as you (a project team's trigger, or one set to run as a per
 | Notification | Who gets it | Default |
 |---|---|---|
 | A task was assigned to you or your team | the new assignee, or every member of the team it was assigned to | on |
-| New comment on your task | the assignee (or the assigned team's members), the person who created the task, and everyone who commented on it before | on |
+| New comment on your task | the assignee (or the assigned team's members), the person who created the task, and everyone who commented on it before; not whoever the comment @mentions, who get the question instead | on |
 
 Comments and assignments made by agents count, and name the agent.
 

@@ -49,8 +49,10 @@ module InternalTools
       has_more = rows.size > limit
       rows = rows.first(limit)
 
+      field_labels = BoardField.labels_for(board.id)
       success({ board_id: board.id, count: rows.size, offset: offset, limit: limit, has_more: has_more,
-                next_offset: has_more ? offset + limit : nil, order: order, activities: rows.map { |row| row_for(row) } }.to_json)
+                next_offset: has_more ? offset + limit : nil, order: order,
+                activities: rows.map { |row| row_for(row, field_labels) } }.to_json)
     end
 
     private
@@ -114,7 +116,7 @@ module InternalTools
       [ nil, "#{key} must be an ISO 8601 time, e.g. 2026-11-23T00:00:00Z" ]
     end
 
-    def row_for(activity)
+    def row_for(activity, field_labels)
       task = activity.board_task
       metadata = activity.metadata || {}
       {
@@ -126,7 +128,7 @@ module InternalTools
         actor: activity.actor_display_name,
         at: activity.created_at,
         details: metadata.except("changes"),
-        changed_fields: activity.event_type.to_s == "task_updated" ? BoardActivityChanges.new(activity).labels : nil
+        changed_fields: activity.event_type.to_s == "task_updated" ? BoardActivityChanges.new(activity, field_labels: field_labels).labels : nil
       }.compact
     end
   end

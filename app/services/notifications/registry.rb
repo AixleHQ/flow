@@ -6,6 +6,7 @@ module Notifications
     KIND_CLASSES = [
       Kinds::NeedsAction::StepAwaitingDecision,
       Kinds::Reviews::Requested,
+      Kinds::Tasks::Mentioned,
       Kinds::NeedsAction::RunPausedOnLogin,
       Kinds::NeedsAction::AgentLoginExpired,
       Kinds::NeedsAction::ConnectionNeedsReconnect,

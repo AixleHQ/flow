@@ -26,7 +26,8 @@ a collapsed column still shows its cards as chips, coloured by their latest run.
 
 Create a card from a column's **+** button, or press **n** anywhere on the
 board. A card carries a title, a description, a type, an assignee, tags, an
-optional parent epic, subtasks, comments, and attachments.
+optional parent epic, subtasks, comments, attachments, and the board's own
+[task fields](#task-fields).
 
 The assignee is a person or a [team](/docs/project-teams).
 A card assigned to a team shows the team's name, and each of its runs goes to
@@ -59,6 +60,25 @@ and **Copy link** copies its address to share.
 
 **Activity** (top of the board) opens a slide-over with everything that has
 happened on the board recently — it stays open while you keep working.
+
+### Task fields
+
+A board can keep data of its own on every card — a start date, an hours
+estimate, the stage a piece of work is in — instead of in tags or the
+description. **Task fields** (the form icon beside the board settings button)
+is where you add them: give each a label, a type — **Text**, **Number**,
+**Date**, or **Choice** (one of a list you type in) — and, if you like, a
+description that shows when you hover over its name.
+
+The fields then sit under the card's properties, in the drawer and on the
+card's page, and the **Create task** form asks for them. A text or a number is
+saved when you leave it, a date or a choice when you pick it, and the card's
+**Activity** names the field that changed.
+
+- Workflows and the Flow MCP read and set the same fields by their key, and
+  find cards by them — see [Board → Task fields](/docs/board#task-fields).
+- A field's type can change only while no card holds a value for it.
+- Removing a field, or one of its choices, clears it from every card that had it.
 
 ## Finding things
 

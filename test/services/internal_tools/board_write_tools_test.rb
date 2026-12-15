@@ -109,6 +109,36 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_equal "high", @task.priority
   end
 
+  test "an agent reads the board's fields, writes their values and finds tasks by them" do
+    @board.board_fields.create!(label: "Start date", field_type: "date")
+    @board.board_fields.create!(label: "Stage", field_type: "enum", options: %w[pilot live])
+    info = JSON.parse(InternalTools::BoardGetBoardInfo.new(params: {}, session: @session).execute[:stdout])
+    assert_equal %w[start_date stage], info["fields"].pluck("key")
+
+    created = InternalTools::BoardCreateTask.new(params: { title: "Pilot", fields: { "stage" => "pilot" } },
+                                                 session: @session).execute
+    assert_equal({ "stage" => "pilot" }, JSON.parse(created[:stdout])["fields"])
+
+    updated = InternalTools::BoardUpdateTask.new(params: { task_number: @task.number,
+                                                           fields: { "start_date" => "2026-12-20" } },
+                                                 session: @session).execute
+    assert_equal [ "fields" ], JSON.parse(updated[:stdout])["updated_fields"]
+    assert_equal({ "start_date" => "2026-12-20" }, @task.reload.field_values)
+
+    refused = InternalTools::BoardUpdateTask.new(params: { task_number: @task.number, fields: { "stage" => "done" } },
+                                                 session: @session).execute
+    assert_equal 1, refused[:exit_code]
+    assert_match(/must be one of: pilot, live/, refused[:stderr])
+
+    listed = InternalTools::BoardListTasks.new(params: { fields: { "start_date" => { "lte" => "2026-12-31" } } },
+                                               session: @session).execute
+    assert_equal [ [ @task.number, { "start_date" => "2026-12-20" } ] ],
+                 JSON.parse(listed[:stdout])["tasks"].map { |t| [ t["number"], t["fields"] ] }
+
+    unknown = InternalTools::BoardListTasks.new(params: { fields: { "start_date; --" => "x" } }, session: @session).execute
+    assert_equal 1, unknown[:exit_code]
+  end
+
   test "board_update_task returns error when no valid fields" do
     result = InternalTools::BoardUpdateTask.new(
       params: { task_id: @task.id },
@@ -330,6 +360,69 @@ class InternalTools::BoardWriteToolsTest < ActiveSupport::TestCase
     assert_includes comment.tags, "change_log"
     assert_equal "#{Settings.protocol}://#{Settings.domain}/company/#{@company.slug}/projects/#{@project.id}" \
                  "/tasks/#{@task.number}#comment-#{comment.id}", data["url"]
+  end
+
+  test "board_add_comment asks a member with an @mention, and the question reaches their Inbox" do
+    member = assignee_on_card
+
+    perform_enqueued_jobs(only: Notifications::FanOutJob) do
+      result = InternalTools::BoardAddComment.new(
+        params: { task_id: @task.id, body: "@[#{member.name}](user:#{member.id}) is the copy final?" }, session: @session
+      ).execute
+      assert_equal [ member.name ], JSON.parse(result[:stdout])["mentions"]
+    end
+
+    item = Notification.find_by!(user: member, kind: "task.mentioned")
+    assert_equal "Claude Code (agent) asked you on #1 Test task",
+                 item.kind_definition.title(item).pluck(:text).join.sub(/#\d+/, "#1")
+  end
+
+  test "board_add_comment replies in a comment's thread, and refuses a comment from another task" do
+    start = create(:task_comment, board_task: @task, author: @user)
+
+    result = InternalTools::BoardAddComment.new(
+      params: { task_id: @task.id, body: "Done", reply_to: start.id }, session: @session
+    ).execute
+
+    assert_equal start.id, JSON.parse(result[:stdout])["parent_id"]
+    assert_equal [ "Done" ], start.replies.pluck(:body)
+
+    other = create(:board_task, board: @board, board_column: @col1)
+    elsewhere = create(:task_comment, board_task: other, author: @user)
+    refused = InternalTools::BoardAddComment.new(
+      params: { task_id: @task.id, body: "Done", reply_to: elsewhere.id }, session: @session
+    ).execute
+    assert_equal "Failed to add comment: Parent must be a comment on the same task", refused[:stderr]
+  end
+
+  test "board_answer_mention closes a question answered elsewhere and names the agent in the Inbox" do
+    member = assignee_on_card
+    perform_enqueued_jobs(only: Notifications::FanOutJob) do
+      TaskService.add_comment(task: @task, params: { body: "@[#{member.name}](user:#{member.id}) final?" }, actor: @user)
+    end
+    mention = TaskCommentMention.sole
+
+    result = InternalTools::BoardAnswerMention.new(params: { mention_id: mention.id }, session: @session).execute
+
+    assert_equal "Claude Code (agent)", JSON.parse(result[:stdout]).dig("mention", "answered_by")
+    assert_equal [ @user, "Claude Code" ], [ mention.reload.resolved_by, mention.resolved_by_agent ]
+    item = Notification.find_by!(user: member, kind: "task.mentioned")
+    assert_match(/answered by Claude Code \(agent\)\z/, item.kind_definition.title(item).pluck(:text).join)
+
+    again = InternalTools::BoardAnswerMention.new(params: { mention_id: mention.id }, session: @session).execute
+    assert_equal "Mention #{mention.id} was already answered by Claude Code (agent)", again[:stderr]
+  end
+
+  test "board_answer_mention does not reach a question on another project's board" do
+    other = create(:project, company: @company, owner: @user)
+    other_board = create(:board, project: other)
+    other_task = create(:board_task, board: other_board, board_column: create(:board_column, board: other_board))
+    mention = create(:task_comment, board_task: other_task, author: @user).mentions.create!(user: @user)
+
+    result = InternalTools::BoardAnswerMention.new(params: { mention_id: mention.id }, session: @session).execute
+
+    assert_equal "Mention #{mention.id} not found on this board", result[:stderr]
+    assert_not mention.reload.answered?
   end
 
   test "board_add_comment records the session's user, not the card's assignee" do
