@@ -410,10 +410,9 @@ module Agents
       { "OTEL_RESOURCE_ATTRIBUTES" => UsageStatistics::SessionKey.resource_attributes(session) }
     end
 
-    # Log files to collect from container after session ends. The rollout is the CLI's
-    # own record of the session, kept so a finished session can be read as a conversation.
+    # Log files to collect from container after session ends.
     def session_log_paths
-      super + %w[/var/log/mitm/http.log] + Sessions::Chat::CodexTranscript.paths(home_dir)
+      super + %w[/var/log/mitm/http.log]
     end
 
 
@@ -461,9 +460,6 @@ module Agents
 
       persist_usage_statistic(terminal_session, events)
     end
-
-    # The TUI says `esc to interrupt` while a turn runs.
-    def interrupt_keys = [ "Escape" ]
 
     private
 

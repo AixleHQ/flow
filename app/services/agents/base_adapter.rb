@@ -953,19 +953,6 @@ module Agents
       %w[/var/log/context.log]
     end
 
-    # A command that writes the CLI's conversation to the transcript file Sessions::Chat
-    # reads, for a CLI that keeps it somewhere a line-by-line read cannot follow (a SQLite
-    # store). It runs before each read of a live session and once at cleanup, before the
-    # logs are collected; it must be quick and safe to run again.
-    # @return [String, nil]
-    def chat_export_command = nil
-
-    # The tmux keys that stop the turn the CLI is running, as its TUI names them while a
-    # turn runs (TurnEndDetector, PromptReadyDetector): `esc to interrupt`, `ctrl+c to stop`.
-    # nil until measured: the session's chat then offers no Stop.
-    # @return [Array<String>, nil]
-    def interrupt_keys = nil
-
     # The CLI process to stop before a session's logs are collected, as a `pgrep -f`
     # pattern, for a CLI that exports its telemetry only when a turn ends or it shuts down:
     # the turn that calls finish_session is still open when the container stops.

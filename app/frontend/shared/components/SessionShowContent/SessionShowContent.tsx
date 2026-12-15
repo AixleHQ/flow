@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import {
   ActionIcon,
   Alert,
@@ -9,7 +9,6 @@ import {
   Center,
   Group,
   Loader,
-  SegmentedControl,
   Stack,
   Text,
   Tooltip,
@@ -40,7 +39,6 @@ import type TerminalSession from 'types/generated/TerminalSession';
 import { apiMutate } from 'shared/lib/apiFetch';
 import { useElapsedTimer } from 'shared/lib/hooks/useElapsedTimer';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
-import { useLocalStorage } from 'shared/lib/hooks/useLocalStorage';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { ideThemeUrl, ideUrlWithScheme } from 'shared/lib/ideTheme';
 import {
@@ -71,13 +69,10 @@ import {
   type Crumb,
   type HeaderStat,
 } from 'shared/ui/sessions';
-import type { SharedProps } from 'shared/ui/types';
 
 import { SessionChat } from './SessionChat';
 import classes from './SessionShowContent.module.css';
 import { SessionTerminalReplay } from './SessionTerminalReplay';
-
-type SessionView = 'chat' | 'terminal';
 
 /** Where a workflow-step session sits inside its run — null for a standalone. */
 export interface SessionWorkflowContext {
@@ -164,16 +159,10 @@ export function SessionShowContent({
   const [suspendRequested, setSuspendRequested] = useState(false);
   const [restoreRequested, setRestoreRequested] = useState(false);
   const [maximized, setMaximized] = useState(false);
-  // The person's choice for this session, else how their profile opens sessions.
-  const personView = usePage<SharedProps>().props.currentUser?.sessionView ?? 'chat';
-  const preferredView: SessionView = s.interface === 'chat' ? 'chat' : personView;
-  const [viewChoice, setViewChoice] = useLocalStorage<SessionView | null>(`flow:session-view:${s.id}`, null);
-  const view: SessionView = s.chatUrl ? (viewChoice ?? preferredView) : 'terminal';
-  // A session read as a chat opens without the editor beside it: the chat shows each
-  // change the agent makes. One state for both views, since folding the editor away
-  // closes it and drops whatever was not saved in it.
-  const [editorCollapsed, setEditorCollapsed] = useState(view === 'chat');
-  const chatUrl = view === 'chat' ? s.chatUrl : null;
+  // A chat session is shown as its chat, any other as its terminal. The chat opens without
+  // the editor beside it: it shows each change the agent makes.
+  const chatUrl = s.chatUrl;
+  const [editorCollapsed, setEditorCollapsed] = useState(s.interface === 'chat');
   const frameRef = useRef<HTMLDivElement>(null);
   const clipboard = useClipboard({ timeout: 2000 });
   const runsOnMeta = useRunsOnMeta(s.runner, s.runnerId, s.projectId);
@@ -449,7 +438,6 @@ export function SessionShowContent({
         input={isOwner && s.chatMessageUrl ? { message: s.chatMessageUrl, stop: s.chatStopUrl } : null}
         live
         fill
-        onOpenTerminal={() => setViewChoice('terminal')}
       />
     ) : (
       <LiveTerminal url={s.websocketUrl!} readOnly={!isOwner} hotkeys={terminalHotkeys} uploadUrl={s.uploadUrl} />
@@ -574,18 +562,6 @@ export function SessionShowContent({
   const maximizeLabel = maximized ? 'Exit full screen (Esc)' : 'Full screen (⌘⇧F)';
   const frameActions = (
     <>
-      {s.chatUrl && (
-        <SegmentedControl
-          size="xs"
-          value={view}
-          onChange={setViewChoice}
-          data={[
-            { value: 'chat', label: 'Chat' },
-            { value: 'terminal', label: 'Terminal' },
-          ]}
-          aria-label="Show the session as"
-        />
-      )}
       {maximized && renderCopyLinkButton(false)}
       {maximized && canSuspend && (
         <Button
@@ -642,13 +618,7 @@ export function SessionShowContent({
       }
     >
       {chatUrl ? (
-        <SessionChat
-          url={chatUrl}
-          agentType={s.agentType}
-          live={false}
-          fill={maximized}
-          onOpenTerminal={() => setViewChoice('terminal')}
-        />
+        <SessionChat url={chatUrl} agentType={s.agentType} live={false} fill={maximized} />
       ) : s.terminalLogUrl ? (
         <SessionTerminalReplay logUrl={s.terminalLogUrl} fill={maximized} />
       ) : (

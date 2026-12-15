@@ -6,8 +6,7 @@ require "down/chunked_io"
 module Sessions
   module Chat
     class ReaderTest < ActiveSupport::TestCase
-      PATH = "/home/claude/.claude/projects/-workspace/abc.jsonl"
-      OTHER = "/home/claude/.claude/projects/-workspace/def.jsonl"
+      PATH = "/home/claude/.aixle/chat/events.jsonl"
 
       setup do
         @runtime = stub_container_runtime
@@ -17,36 +16,36 @@ module Sessions
 
       teardown { cleanup_runtime_overrides }
 
-      def said(text, uuid: SecureRandom.uuid)
-        { type: "user", uuid: uuid, timestamp: "2026-12-14T10:00:00Z", message: { role: "user", content: text } }.to_json + "\n"
-      end
+      def event(update) = { at: "2026-12-14T10:00:00.000Z", update: update }.to_json + "\n"
+
+      def said(text) = event({ sessionUpdate: "user_message_chunk", content: { type: "text", text: text } })
 
       def called(id)
-        { type: "assistant", uuid: SecureRandom.uuid, timestamp: "2026-12-14T10:00:01Z",
-          message: { id: "m1", content: [ { type: "tool_use", id: id, name: "Bash", input: { command: "ls" } } ] } }.to_json + "\n"
+        event({ sessionUpdate: "tool_call", toolCallId: id, title: "ls", kind: "execute", status: "in_progress",
+                rawInput: { command: "ls" } })
       end
 
       def answered(id)
-        { type: "user", uuid: SecureRandom.uuid, timestamp: "2026-12-14T10:00:02Z",
-          message: { content: [ { type: "tool_result", tool_use_id: id, content: "a.md" } ] } }.to_json + "\n"
+        event({ sessionUpdate: "tool_call_update", toolCallId: id, status: "completed",
+                content: [ { type: "content", content: { type: "text", text: "a.md" } } ] })
       end
 
-      def bookkeeping = { type: "file-history-snapshot", messageId: "x" }.to_json + "\n"
+      def bookkeeping = event({ sessionUpdate: "usage", input: 10 })
 
-      def running_session(agent_type = "claude_code")
-        create(:terminal_session, :agent_session, :running, user: @user, agent_type: agent_type)
+      def running_session
+        create(:terminal_session, :agent_session, :running, user: @user, agent_type: "claude_code", interface: "chat")
       end
 
-      test "a first read takes the conversation of every file in one exec, file after file, up to the last whole line" do
+      test "a first read takes the conversation in one exec, up to the last whole line" do
         done = bookkeeping + said("first") + called("t1")
         @runtime.fs[PATH] = done + said("half")[0, 30]
-        @runtime.fs[OTHER] = said("second")
 
         result = Reader.new(running_session).call
 
         assert_equal [ :ok, true, true ], [ result.status, result.live, result.reset ]
-        assert_equal [ "first", nil, "second" ], result.entries.map { |e| e[:text] }
-        assert_equal({ PATH => done.bytesize, OTHER => said("second").bytesize }, Reader.decode(result.cursor))
+        assert_equal [ "first" ], result.entries.filter_map { |e| e[:text] }
+        assert_equal [ "tool" ], result.entries.drop(1).map { |e| e[:type] }
+        assert_equal({ PATH => done.bytesize }, Reader.decode(result.cursor))
         assert_equal 1, @runtime.execs.size
       end
 
@@ -66,20 +65,6 @@ module Sessions
 
         @runtime.fs[PATH] += half[30..]
         assert_equal [ "half" ], Reader.new(session, cursor: later.cursor).call.entries.map { |e| e[:text] }
-      end
-
-      test "a later read that meets a rewind reads the whole transcript again" do
-        path = "/home/gemini/.gemini/tmp/workspace/chats/session-1.jsonl"
-        line = ->(record) { record.to_json + "\n" }
-        @runtime.fs[path] = line.({ id: "u1", type: "user", content: "First" }) + line.({ id: "u2", type: "user", content: "Second" })
-        session = running_session("gemini_cli")
-        first = Reader.new(session).call
-
-        @runtime.fs[path] += line.({ "$rewindTo" => "u2" }) + line.({ id: "u3", type: "user", content: "Instead" })
-        result = Reader.new(session, cursor: first.cursor).call
-
-        assert result.reset
-        assert_equal %w[First Instead], result.entries.map { |e| e[:text] }
       end
 
       test "a cursor naming anything but a transcript path is dropped before it reaches the shell" do
@@ -107,19 +92,6 @@ module Sessions
         assert_empty failed.entries
       end
 
-      test "every read carries the CLI's own commands sent from the chat, which the transcript never has" do
-        session = running_session
-        session.update!(chat_commands: [ { "text" => "/model", "at" => "2026-12-14T10:00:05.000Z" } ])
-        @runtime.fs[PATH] = said("first")
-        first = Reader.new(session).call
-        later = Reader.new(session, cursor: first.cursor).call
-
-        command = { id: "command-0", text: "/model", at: "2026-12-14T10:00:05.000Z" }
-        assert_equal [ command ], first.commands
-        assert_empty later.entries
-        assert_equal [ command ], later.commands
-      end
-
       test "a running session whose container is gone is unavailable" do
         @runtime.unreachable_on_exec(Reader::FILE_MARKER)
 
@@ -128,18 +100,9 @@ module Sessions
         assert_equal [ :unavailable, false ], [ result.status, result.reset ]
       end
 
-      test "reads only the newest transcript files, as many as a cursor can name" do
-        (Reader::MAX_FILES + 1).times { |i| @runtime.fs[PATH.sub("abc", format("f%02d", i))] = said("message #{i}") }
-
-        result = Reader.new(running_session).call
-
-        assert_equal Reader::MAX_FILES, Reader.decode(result.cursor).size
-        assert_equal Reader::MAX_FILES, result.entries.size
-      end
-
       test "reads a finished session's stored transcript, whole, and leaves its other logs alone" do
-        session = create(:terminal_session, :agent_session, user: @user, state: "finished")
-        store(session, "3f1c.jsonl", bookkeeping + called("t1") + answered("t1"))
+        session = create(:terminal_session, :agent_session, user: @user, state: "finished", interface: "chat")
+        store(session, Bridge::LOG_NAME, bookkeeping + called("t1") + answered("t1"))
         store(session, "terminal_output.log", "\e[31mraw\e[0m")
 
         result = Reader.new(session, cursor: Reader.encode(PATH => 5)).call
@@ -151,8 +114,8 @@ module Sessions
       test "a finished session's transcript is read from object storage, which hands its file out in chunks" do
         original = SessionLogUploader.storages[:store]
         SessionLogUploader.storages[:store] = ChunkedStorage.new
-        session = create(:terminal_session, :agent_session, user: @user, state: "finished")
-        store(session, "3f1c.jsonl", bookkeeping + called("t1") + answered("t1"))
+        session = create(:terminal_session, :agent_session, user: @user, state: "finished", interface: "chat")
+        store(session, Bridge::LOG_NAME, bookkeeping + called("t1") + answered("t1"))
 
         assert_equal [ [ "tool", "done" ] ], Reader.new(session).call.entries.map { |e| e.values_at(:type, :status) }
       ensure
@@ -160,15 +123,17 @@ module Sessions
       end
 
       test "a finished session with no stored transcript is unavailable" do
-        session = create(:terminal_session, :agent_session, user: @user, state: "finished")
+        session = create(:terminal_session, :agent_session, user: @user, state: "finished", interface: "chat")
 
         assert_equal :unavailable, Reader.new(session).call.status
       end
 
-      test "a session no agent ran in is unsupported" do
-        session = create(:terminal_session, :running, user: @user, session_type: "tool_setup", agent_type: nil)
+      test "a session that runs its CLI's own terminal has no chat" do
+        session = create(:terminal_session, :agent_session, :running, user: @user, agent_type: "claude_code",
+                                                                       interface: "terminal")
 
         assert_equal :unsupported, Reader.new(session).call.status
+        assert_empty @runtime.execs
       end
 
       private

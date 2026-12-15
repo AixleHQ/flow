@@ -1306,11 +1306,11 @@ function ProfilePage({
 
                 <Box mb="lg">
                   <Text size="sm" fw={500} mb={4} id="session-view-label">
-                    Open sessions as
+                    Run sessions as
                   </Text>
                   <Text size="xs" c="dimmed" mb="sm">
-                    How your sessions open and how their agent runs, unless a session or its workflow step picks
-                    otherwise. You can still switch the view of any one session.
+                    A chat with the agent, or the agent CLI&apos;s own terminal. A session or its workflow step can pick
+                    otherwise when it starts.
                   </Text>
                   <SegmentedControl
                     aria-labelledby="session-view-label"

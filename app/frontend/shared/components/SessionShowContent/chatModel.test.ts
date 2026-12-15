@@ -35,31 +35,6 @@ describe('buildTurns', () => {
     const work = agent.blocks[0] as Extract<(typeof agent.blocks)[number], { kind: 'work' }>;
     expect(work.steps.map((s) => s.kind)).toEqual(['explore', 'tool']);
   });
-
-  it('places a command sent from the chat by its time, and one later than the conversation at its end', () => {
-    const entries: ChatEntry[] = [
-      { id: 'u1', type: 'message', role: 'user', text: 'go', at: '2026-12-14T10:00:00Z' },
-      { id: 'a1', type: 'message', role: 'agent', text: 'done', at: '2026-12-14T10:00:10Z' },
-      { id: 'a2', type: 'message', role: 'agent', text: 'and this', at: null },
-      { id: 'u2', type: 'message', role: 'user', text: 'again', at: '2026-12-14T10:01:00Z' },
-    ];
-    const commands = [
-      { id: 'command-1', text: '/compact', at: '2026-12-14T10:02:00Z' },
-      { id: 'command-0', text: '/model', at: '2026-12-14T10:00:30Z' },
-    ];
-
-    const turns = buildTurns(entries, commands);
-
-    expect(turns.map((t) => (t.kind === 'command' ? t.command.text : t.kind))).toEqual([
-      'user',
-      'agent',
-      '/model',
-      'user',
-      '/compact',
-    ]);
-    const agent = turns[1] as Extract<(typeof turns)[number], { kind: 'agent' }>;
-    expect(agent.blocks).toHaveLength(2);
-  });
 });
 
 describe('plans', () => {
@@ -183,17 +158,6 @@ describe('mergeChat', () => {
 
     expect(mergeChat(first, read({}))).toBe(first);
     expect(mergeChat(first, read({ reset: true, entries: [] })).entries).toEqual([]);
-  });
-
-  it('takes the commands of each read, and keeps them when a server sends none', () => {
-    const command = { id: 'command-0', text: '/model', at: null };
-    const first = mergeChat(null, read({ reset: true, entries: [running] }));
-
-    const next = mergeChat(first, read({ commands: [command] }));
-
-    expect(next).not.toBe(first);
-    expect(next.commands).toEqual([command]);
-    expect(mergeChat(next, read({})).commands).toEqual([command]);
   });
 
   it('polls quickly while things happen and backs off to 15 seconds', () => {

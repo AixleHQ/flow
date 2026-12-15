@@ -2,11 +2,11 @@
 
 module Sessions
   module Chat
-    # What every transcript parser shares: building the entries Sessions::Chat names, and
-    # the rules that let a transcript be read in pieces.
+    # Building the entries Sessions::Chat names, and the rules that let a transcript be read
+    # in pieces (BridgeTranscript is the one transcript there is).
     #
-    # A subclass declares where its CLI keeps the transcript and which lines carry the
-    # conversation, and reads one decoded line at a time in #read.
+    # A subclass declares where the transcript is and which lines carry the conversation,
+    # and reads one decoded line at a time in #read.
     #
     # Sessions::Chat::Reader reads a running session's transcript in pieces, so:
     #   - an entry's id comes from its own line, never from a count kept across lines;
@@ -65,11 +65,9 @@ module Sessions
         @index = {}
         @updates = {}
         @hidden = Set.new
-        @starts = {}
-        @reread = false
         reset
         text.to_s.each_line { |line| read_line(line) }
-        Parsed.new(entries: @entries, updates: @updates.values, reread: @reread)
+        Parsed.new(entries: @entries, updates: @updates.values)
       end
 
       private
@@ -180,30 +178,7 @@ module Sessions
         @updates[id] = { id: id, **result }
       end
 
-      # A line that takes back what came before it, or that only means something with
-      # what came before: whoever kept an earlier piece must read the whole transcript again.
-      def reread!
-        @reread = true
-      end
-
-      # Where the record `key` started in the entries, for a CLI that takes back a record
-      # and everything after it.
-      def started(key) = @starts[key.to_s] ||= @entries.size
-
-      def drop_from(position)
-        @entries.slice!(position..)
-        @index = @entries.each_with_index.to_h { |e, i| [ e[:id], i ] }
-        @starts.reject! { |_, at| at > position }
-      end
-
       def mcp(server, tool) = "mcp__#{server}__#{tool}"
-
-      # `mcp_<server>_<tool>`, as several CLIs flatten an MCP tool's name. Server names in
-      # Flow use hyphens, so the first underscore after the prefix ends the server.
-      def flat_mcp(name)
-        match = /\Amcp_([^_]+)_(.+)\z/.match(name.to_s)
-        match ? mcp(match[1], match[2]) : name.to_s
-      end
 
       def marked(sign, text) = text.to_s.lines.map { |line| "#{sign}#{line.chomp}" }.join("\n")
 

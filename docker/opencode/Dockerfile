@@ -59,12 +59,11 @@ RUN chmod 0755 /opt/aixle/opencode-sync /opt/aixle/opencode-login /opt/aixle/ope
       /opt/aixle/opencode-import /opt/aixle/opencode-conversation \
     && chmod 0644 /opt/aixle/opencode-env
 
-# Integration boundary: the sync script reads OpenCode's internal `credential`, `session_v2`,
-# `session_message` and `session_part` tables, and Flow stores what `opencode auth export`
-# prints. Import a fake key and a fake OAuth credential, require the script to read back
-# exactly what the export prints, and require the usage and conversation columns it reads, so
-# a release that changes those tables fails the BUILD rather than every session's write-back,
-# usage or chat. Then import a fake
+# Integration boundary: the sync script reads OpenCode's internal `credential` and
+# `session_v2` tables, and Flow stores what `opencode auth export` prints. Import a fake key
+# and a fake OAuth credential, require the script to read back exactly what the export
+# prints, and require the usage columns it reads, so a release that changes either table
+# fails the BUILD rather than every session's write-back or usage. Then import a fake
 # conversation as /opt/aixle/opencode-conversation does on restore: it must keep its id, its
 # export must carry the totals the usage baseline reads, session_v2 must hold them, and the
 # sync script's usage query (which also reads `session_message`) must return them.
@@ -78,7 +77,6 @@ RUN set -eux; \
         /opt/aixle/opencode-sync --once > synced.json; \
         python3 -c "import json,sys; key=lambda e: e[\"id\"]; a=sorted(json.load(open(\"exported.json\")), key=key); b=sorted(json.load(open(\"synced.json\")), key=key); assert len(a) == 2 and a == b, (a, b)"; \
         python3 -c "import sqlite3; db = sqlite3.connect(\"/home/opencode/.local/share/opencode/opencode.db\"); cols = {r[1] for r in db.execute(\"pragma table_info(session_v2)\")}; need = {\"id\", \"parent_id\", \"model\", \"cost\", \"tokens_input\", \"tokens_output\", \"tokens_reasoning\", \"tokens_cache_read\", \"tokens_cache_write\", \"time_created\", \"time_updated\"}; assert need <= cols, need - cols"; \
-        python3 -c "import sqlite3; db = sqlite3.connect(\"/home/opencode/.local/share/opencode/opencode.db\"); cols = lambda t: {r[1] for r in db.execute(\"pragma table_info(\" + t + \")\")}; need = {\"session_message\": {\"id\", \"session_id\", \"type\", \"seq\", \"time_updated\", \"data\"}, \"session_part\": {\"message_id\", \"session_id\", \"ordinal\", \"type\", \"time_updated\", \"data\"}}; missing = {t: c - cols(t) for t, c in need.items() if c - cols(t)}; assert not missing, missing"; \
         printf "%s" "{\"info\":{\"id\":\"ses_probe\",\"projectID\":\"probe\",\"model\":{\"id\":\"m\",\"providerID\":\"anthropic\",\"variant\":\"default\"},\"cost\":0.5,\"tokens\":{\"input\":7,\"output\":3,\"reasoning\":1,\"cache\":{\"read\":2,\"write\":1}},\"outcome\":\"succeeded\",\"time\":{\"created\":1,\"updated\":2},\"title\":\"probe\",\"location\":{\"directory\":\"/tmp/probe\"}},\"messages\":[]}" > session.json; \
         opencode session import --standalone --directory /tmp/probe session.json </dev/null >/dev/null; \
         test "$(opencode session list --standalone --format json -n 1 </dev/null | python3 -c "import json,sys; print(json.load(sys.stdin)[0][\"id\"])")" = ses_probe; \

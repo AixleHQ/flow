@@ -2667,7 +2667,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_084205) do
     t.datetime "suspended_at"
     t.datetime "restore_expires_at"
     t.datetime "purge_requested_at"
-    t.jsonb "chat_commands", default: [], null: false
     t.string "interface", default: "terminal", null: false
     t.index ["company_id"], name: "index_terminal_sessions_on_company_id"
     t.index ["configured_agent_id"], name: "index_terminal_sessions_on_configured_agent_id"

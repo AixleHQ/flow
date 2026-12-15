@@ -11,7 +11,7 @@ module Sessions
     # bridge's own: `turn_end` {stopReason}, `notice` {level, kind, text}, `usage`,
     # `session_started`. The bridge writes each message the person sent as one
     # `user_message_chunk`; the agent's text and thinking come in chunks with no id, joined
-    # here as GrokTranscript joins them.
+    # here into one entry each.
     #
     # Tool calls differ by CLI within ACP. The bridge's Claude Code and Codex dialects name
     # a call and its Flow kind in `_meta.aixle`; Grok Build in `_meta["x.ai/tool"]`;
@@ -24,6 +24,12 @@ module Sessions
         "execute" => "command", "read" => "read", "edit" => "write", "delete" => "write", "move" => "write",
         "search" => "search", "fetch" => "web"
       }.freeze
+
+      # Grok Build's own kind of a call (`_meta["x.ai/tool"]`) adds `write` to ACP's.
+      GROK_KINDS = ACP_KINDS.merge("write" => "write").freeze
+
+      # Grok Build calls an MCP server's tool through a tool of its own.
+      GROK_MCP_TOOL = "use_tool"
 
       FLOW_KINDS = %w[command read write search web agent other].freeze
 
@@ -109,7 +115,7 @@ module Sessions
         return hide(id) if HIDDEN_TOOLS.include?(name)
 
         input = input_of(update)
-        name, input = name == GrokTranscript::MCP_TOOL ? mcp_call(input) : mcp_of(update, name, input) || [ name, input ]
+        name, input = name == GROK_MCP_TOOL ? mcp_call(input) : mcp_of(update, name, input) || [ name, input ]
         kind = flow_kind(update, name)
         found = summary(kind, input)
         @titled << id unless found
@@ -208,7 +214,7 @@ module Sessions
         return own if FLOW_KINDS.include?(own)
         return "agent" if AGENT_TOOLS.include?(name)
 
-        grok = meta["x.ai/tool"].is_a?(Hash) ? GrokTranscript::KINDS[meta["x.ai/tool"]["kind"].to_s] : nil
+        grok = meta["x.ai/tool"].is_a?(Hash) ? GROK_KINDS[meta["x.ai/tool"]["kind"].to_s] : nil
         grok || ACP_KINDS.fetch(update["kind"].to_s, "other")
       end
 

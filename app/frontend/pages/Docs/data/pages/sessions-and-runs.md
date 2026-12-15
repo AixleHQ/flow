@@ -91,8 +91,8 @@ may last, so a step suspended late in a long run has a shorter window.
 Open a run and you get one card per session, in run order, with the run's
 status, id, and totals in the header.
 
-- A **running session shows live**, embedded in the page: as a
-  [chat](#reading-a-session-as-a-chat), or as its terminal under **Terminal**.
+- A **running session shows live**, embedded in the page: as its
+  [chat](#sessions-that-run-as-a-chat) if it runs as one, otherwise as its terminal.
   Before the container is ready it reads *Session starting…*, then *Connecting to
   terminal…*, then you are watching the agent work. When the session ends it
   reads *Session finishing…* until the run moves on. Someone else's session
@@ -109,35 +109,31 @@ status, id, and totals in the header.
   behind. A failed session shows its error there, and the header names
   *where* the run stopped rather than when it started.
 
-## Reading a session as a chat
+## Sessions that run as a chat
 
-A session reads as a **Chat**: what was asked, what the agent answered, and the
-steps it took on the way — commands, files read and changed (with the change),
-searches, tool calls, its plan. The chat is read from the agent CLI's own record
-of the conversation, for every runtime, and for sessions you started by hand and
-the sessions of a workflow run alike. **Terminal** switches to the console.
-
-**Open sessions as** on your profile says which of the two a session opens in,
-and how its agent runs, unless the session or its workflow step says otherwise:
+A session's agent runs one of two ways, picked when the session starts:
 
 - **Chat**: Aixle drives the agent CLI over its own protocol (ACP, or for Claude
-  Code and Codex the one their vendor offers), instead of through the screen the
-  CLI draws in a terminal. The chat shows what the agent does as it does it, and
-  the session's terminal shows the same conversation as plain text. Everything
-  the agent asks permission for is granted, as it is in the terminal, where the
-  CLIs run with their skip-permission flags.
-- **Terminal**: the CLI runs its own screen in the terminal, and the chat is read
-  from the CLI's record of the conversation.
+  Code and Codex the one their vendor offers) instead of through the screen the
+  CLI draws in a terminal, and the session page shows the conversation: what was
+  asked, what the agent answered, and the steps it took on the way — commands,
+  files read and changed (with the change), searches, tool calls, its plan.
+  Everything the agent asks permission for is granted, as it is in the terminal,
+  where the CLIs run with their skip-permission flags.
+- **Terminal**: the CLI runs its own screen, and the session page shows that
+  terminal.
 
-Until you pick one, people who gave Engineering or QA as their area at sign-up
-get the terminal, everyone else the chat. **Runs as** on the new-session form
-starts on your profile's choice. On a workflow step, **Runs as** set to **Chat**
-or **Terminal** runs the step's sessions that way whoever runs the workflow;
-**Profile setting** leaves it to the person the run belongs to. A session keeps how its agent runs
-from start to end, and a restored session runs as the one it continues:
-switching the view of one session changes what you look at, not how its agent
-runs. That session opens the same way next time in that browser. A session on a
-runner that runs the CLI on its own machine always runs in the terminal.
+A session shows the way it runs, from start to end, and a restored session runs
+as the one it continues. **Run sessions as** on your profile picks the way,
+unless the session or its workflow step says otherwise. Until you pick one,
+people who gave Engineering or QA as their area at sign-up get the terminal,
+everyone else the chat. **Runs as** on the new-session form starts on your
+profile's choice. On a workflow step, **Runs as** set to **Chat** or **Terminal**
+runs the step's sessions that way whoever runs the workflow; **Profile setting**
+leaves it to the person the run belongs to. A session on a runner that runs the
+CLI on its own machine always runs in the terminal.
+
+In a chat:
 
 - Once the agent moves on, the steps it took fold under what they came to. The
   stretch it is working on stays open, so you see it move.
@@ -146,23 +142,12 @@ runner that runs the CLI on its own machine always runs in the terminal.
   itself told the agent (a page visitor's message, a reminder that an automatic
   session is not finished, a renewed sign-in).
 - **While the session runs, its owner can write to the agent** from the box under
-  the chat, and **Stop** interrupts the agent's turn. A message goes in only
-  while the agent waits at an empty prompt: while it works, or while its terminal
-  waits on a question, a menu or a half-typed message, the chat says so and keeps
-  what you wrote. Everyone else reads the chat without the box.
-- In a session that runs as a chat, a CLI's own command (`/compact`, `/context`)
-  goes to the CLI like a message, and what it answers is in the chat. A command
-  that works only on the CLI's own screen, such as one that opens a menu, may
-  not work there.
-- In a session that runs in the terminal, a CLI's own command sent from the chat
-  (`/model`, `/compact`) shows in it where you sent it, with a link to the
-  terminal: the CLI answers its commands there, and keeps none of them in its
-  record. A command typed in the terminal itself does not show in the chat.
-- In the terminal, Kiro CLI takes a message while it connects its MCP servers and
-  runs it once it is up; only while it launches does the chat ask you to try
-  again.
-- In the terminal, Gemini CLI and Cursor take a stopped turn out of their record,
-  so the message you sent before **Stop** does not stay in the chat.
+  the chat, and **Stop** interrupts the agent's turn. A message goes in while the
+  agent waits for one; while it works, the chat says so and keeps what you wrote.
+  Everyone else reads the chat without the box.
+- A CLI's own command (`/compact`, `/context`) goes to the CLI like a message, and
+  what it answers is in the chat. A command that works only on the CLI's own
+  screen, such as one that opens a menu, may not work there.
 
 ## Steering a run
 

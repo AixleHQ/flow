@@ -124,6 +124,21 @@ class Webhooks::SlackRunActionTest < ActionDispatch::IntegrationTest
     assert_match(/Weekly Digest did not start/, response.parsed_body.dig("errors", "workflow"))
   end
 
+  test "Slack's certificate check on the command URL is answered, and nothing else is done" do
+    post slack_commands_webhook_path, params: { ssl_check: "1", token: "legacy-verification-token" }
+
+    assert_response :ok
+    assert_empty response.body
+    assert_empty fake_slack.opened_views
+    assert_equal 0, ReceivedWebhook.count
+  end
+
+  test "an unsigned command is refused" do
+    post slack_commands_webhook_path, params: { command: "/aixle", text: "status", team_id: "T1", user_id: "U1" }
+
+    assert_response :unauthorized
+  end
+
   test "/aixle status lists, only to the asker, the runs started in the channel" do
     link!
     create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, shared_context: {
