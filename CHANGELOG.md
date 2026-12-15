@@ -13,9 +13,15 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-15
+
 ### Changed
 
 - Runners: the platform now recommends `aixle-runner` 0.7.2 and pins its `linux-amd64` and `linux-arm64` binaries of [runner-v0.7.2](https://github.com/AixleHQ/flow/releases/tag/runner-v0.7.2) by their SHA-256. `container.start` now refuses an explicit null in its optional fields ([#1111](https://github.com/AixleHQ/flow/pull/1111)). In host mode, `host.start` creates `/workspace/repo` and `/workspace/outputs`, owned by the agent user, on a new or reset workspace, so the first session on it can write its outputs ([#1126](https://github.com/AixleHQ/flow/pull/1126)).
+
+### Fixed
+
+- **Sessions & Runs**: a Kiro session that stops on a dialog now fails with a reason that names the dialog and the last command Kiro ran ([#1119](https://github.com/AixleHQ/flow/pull/1119)). A session that ends now releases its Coder workspace locks at once, instead of holding them until they expire when it was stopped before its container was cleaned up.
 
 ## [2.1.0] - 2026-12-15
 
@@ -2318,7 +2324,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.0...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.1...develop
+[2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/AixleHQ/flow/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/AixleHQ/flow/compare/v1.30.0...v2.0.0
