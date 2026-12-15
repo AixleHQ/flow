@@ -3,6 +3,7 @@ import { router } from '@inertiajs/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildRunnerBadge } from 'test/factories/runner';
+import { buildSharedProps, buildSharedUser } from 'test/factories/sharedProps';
 import { FakeWebSocket, installFakeWebSocket } from 'test/fakeWebSocket';
 import { answerFetch } from 'test/fetchStub';
 import { act, renderPage, screen, userEvent, waitFor, within } from 'test/renderPage';
@@ -97,6 +98,7 @@ const ctx: SessionShowContext = {
 describe('SessionShowContent', () => {
   beforeEach(() => {
     installFakeWebSocket();
+    localStorage.clear();
   });
 
   it('shows queue waiting and cancellation without mounting a terminal', () => {
@@ -797,6 +799,34 @@ describe('SessionShowContent', () => {
       expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
       await userEvent.click(screen.getByRole('radio', { name: 'Terminal' }));
       expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
+    });
+
+    it('opens a session in the terminal for a person whose profile reads sessions there, and keeps a switch to chat', async () => {
+      answerFetch({
+        'GET /api/v1/terminal_sessions/:id/chat': {
+          status: 'ok',
+          live: true,
+          entries: [],
+          updates: [],
+          cursor: null,
+          reset: true,
+        },
+      });
+      const session = liveSession({ ideUrl: 'https://host.test/ide', chatUrl: '/api/v1/terminal_sessions/1/chat' });
+      const props = { ...buildSharedProps(), currentUser: buildSharedUser({ sessionView: 'terminal' }) };
+      const view = renderPage(<SessionShowContent session={session} cableStream="signed-stream" context={ctx} />, {
+        props,
+      });
+
+      expect(screen.getByRole('radio', { name: 'Terminal' })).toBeChecked();
+      expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('radio', { name: 'Chat' }));
+      view.unmount();
+      renderPage(<SessionShowContent session={session} cableStream="signed-stream" context={ctx} />, { props });
+
+      expect(screen.getByRole('radio', { name: 'Chat' })).toBeChecked();
+      expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
     });
 
     it('takes the shortcut from inside the terminal but leaves Esc there to the CLI', async () => {

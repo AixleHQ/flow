@@ -28,7 +28,7 @@ governance, community health — carry none.
 - **Tasks**: a link to a comment opens the task on the **Comments** tab, scrolled to that comment
   and highlighted, and a new-comment notice in the Inbox opens on its comment. Agents get the
   comment's link as `url` from `board_add_comment` and `board_get_comments`, to post it to Slack.
-- **Sessions & Runs**: a session opens as a chat — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan) — for every runtime, in sessions started by hand and in workflow runs alike. **Terminal** switches to the console.
+- **Sessions & Runs**: a session opens as a chat — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan) — for every runtime, in sessions started by hand and in workflow runs alike. **Terminal** switches to the console. **Open sessions as** on the profile picks which one a session opens in; until it is set, Engineering and QA people get the terminal, everyone else the chat.
 - **Sessions & Runs**: the owner of a running session writes to the agent from its chat, and **Stop** interrupts the agent's turn. A message goes in only while the agent waits at an empty prompt; otherwise the chat says what holds it.
 
 ### Changed

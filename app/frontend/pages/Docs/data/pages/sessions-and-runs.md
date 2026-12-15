@@ -111,11 +111,17 @@ status, id, and totals in the header.
 
 ## Reading a session as a chat
 
-A session opens as a **Chat**: what was asked, what the agent answered, and the
+A session reads as a **Chat**: what was asked, what the agent answered, and the
 steps it took on the way — commands, files read and changed (with the change),
 searches, tool calls, its plan. The chat is read from the agent CLI's own record
 of the conversation, for every runtime, and for sessions you started by hand and
 the sessions of a workflow run alike. **Terminal** switches to the console.
+
+**Open sessions as** on your profile says which of the two a session opens in.
+Until you pick one, people who gave Engineering or QA as their area at sign-up
+get the terminal, everyone else the chat. Switching one session leaves the
+others as they are, and that session opens the same way next time in that
+browser.
 
 - Once the agent moves on, the steps it took fold under what they came to. The
   stretch it is working on stays open, so you see it move.

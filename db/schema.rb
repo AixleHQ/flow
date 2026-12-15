@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_040348) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "citext"
   enable_extension "pg_catalog.plpgsql"
@@ -2991,6 +2991,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_052743) do
     t.boolean "dashboard_viewer", default: false, null: false
     t.boolean "inbox_digest", default: false, null: false
     t.datetime "inbox_digest_sent_at"
+    t.string "session_view"
     t.index ["deleted_at"], name: "index_users_on_deleted_at", where: "(deleted_at IS NOT NULL)"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["mcp_token_digest"], name: "index_users_on_mcp_token_digest", unique: true

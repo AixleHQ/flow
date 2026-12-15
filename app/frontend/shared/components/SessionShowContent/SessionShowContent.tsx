@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
   ActionIcon,
   Alert,
@@ -40,6 +40,7 @@ import type TerminalSession from 'types/generated/TerminalSession';
 import { apiMutate } from 'shared/lib/apiFetch';
 import { useElapsedTimer } from 'shared/lib/hooks/useElapsedTimer';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
+import { useLocalStorage } from 'shared/lib/hooks/useLocalStorage';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
 import { ideThemeUrl, ideUrlWithScheme } from 'shared/lib/ideTheme';
 import {
@@ -70,10 +71,13 @@ import {
   type Crumb,
   type HeaderStat,
 } from 'shared/ui/sessions';
+import type { SharedProps } from 'shared/ui/types';
 
 import { SessionChat } from './SessionChat';
 import classes from './SessionShowContent.module.css';
 import { SessionTerminalReplay } from './SessionTerminalReplay';
+
+type SessionView = 'chat' | 'terminal';
 
 /** Where a workflow-step session sits inside its run — null for a standalone. */
 export interface SessionWorkflowContext {
@@ -159,12 +163,15 @@ export function SessionShowContent({
   const [finishRequested, setFinishRequested] = useState(false);
   const [suspendRequested, setSuspendRequested] = useState(false);
   const [restoreRequested, setRestoreRequested] = useState(false);
+  const [maximized, setMaximized] = useState(false);
+  // The person's choice for this session, else how their profile opens sessions.
+  const preferredView = usePage<SharedProps>().props.currentUser?.sessionView ?? 'chat';
+  const [viewChoice, setViewChoice] = useLocalStorage<SessionView | null>(`flow:session-view:${s.id}`, null);
+  const view: SessionView = s.chatUrl ? (viewChoice ?? preferredView) : 'terminal';
   // A session read as a chat opens without the editor beside it: the chat shows each
   // change the agent makes. One state for both views, since folding the editor away
   // closes it and drops whatever was not saved in it.
-  const [editorCollapsed, setEditorCollapsed] = useState(!!s.chatUrl);
-  const [maximized, setMaximized] = useState(false);
-  const [view, setView] = useState<'chat' | 'terminal'>(s.chatUrl ? 'chat' : 'terminal');
+  const [editorCollapsed, setEditorCollapsed] = useState(view === 'chat');
   const chatUrl = view === 'chat' ? s.chatUrl : null;
   const frameRef = useRef<HTMLDivElement>(null);
   const clipboard = useClipboard({ timeout: 2000 });
@@ -569,7 +576,7 @@ export function SessionShowContent({
         <SegmentedControl
           size="xs"
           value={view}
-          onChange={setView}
+          onChange={setViewChoice}
           data={[
             { value: 'chat', label: 'Chat' },
             { value: 'terminal', label: 'Terminal' },

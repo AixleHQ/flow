@@ -50,6 +50,7 @@ export const buildSharedUser = (overrides: Partial<CurrentUser> = {}): CurrentUs
   shareCompletedSessions: true,
   excludeFromTeams: false,
   dashboardViewer: false,
+  sessionView: 'chat',
   needsAgentSetup: false,
   productTour: null,
   currentRole: 'admin',
