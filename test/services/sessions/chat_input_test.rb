@@ -64,6 +64,34 @@ module Sessions
       assert_empty typed
     end
 
+    test "Kiro takes a message while it connects its servers, which it queues, and not while it launches" do
+      @session.update!(agent_type: "kiro_cli")
+      kiro = ->(name) { file_fixture("terminal_panes/kiro_cli/#{name}.txt").read }
+
+      screens(kiro.call("launching"))
+      starting = ChatInput.new(@session, runtime: @runtime).say("hello")
+
+      assert_equal :busy, starting.status
+      assert_match(/still starting/, starting.error)
+      assert_empty typed
+
+      screens(kiro.call("initializing_80x24"), kiro.call("initializing_redrawn_80x24"))
+
+      assert_predicate ChatInput.new(@session, runtime: @runtime).say("hello"), :ok?
+      assert_equal 1, typed.size
+    end
+
+    test "a CLI's own command sent from the chat is kept for the chat to show, a message is not" do
+      screens(pane("turn_ended_80x24"))
+
+      ChatInput.new(@session, runtime: @runtime).say("/compact keep the plan")
+      ChatInput.new(@session, runtime: @runtime).say("/workspace/app is empty, why?")
+      ChatInput.new(@session, runtime: @runtime).say("Rename the helper.")
+
+      assert_equal [ "/compact keep the plan" ], @session.reload.chat_commands.pluck("text")
+      assert_predicate Time.zone.parse(@session.chat_commands.first["at"]), :present?
+    end
+
     test "refuses while something the person left in the terminal holds the prompt" do
       screens(pane("drafted_80x24"))
 

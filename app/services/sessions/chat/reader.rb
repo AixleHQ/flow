@@ -16,7 +16,7 @@ module Sessions
     #   :unsupported — this runtime has no transcript parser
     #   :unavailable — the container did not answer, or is gone and nothing was stored
     class Reader
-      Result = Data.define(:status, :live, :entries, :updates, :cursor, :reset)
+      Result = Data.define(:status, :live, :entries, :updates, :cursor, :reset, :commands)
 
       # A first read of one file: the newest this many bytes of its conversation lines.
       MAX_BYTES = 8.megabytes
@@ -58,11 +58,16 @@ module Sessions
         !(session.concluded? || session.suspended? || session.restored?) && session.container_id.present?
       end
 
-      def empty(status, live:) = Result.new(status: status, live: live, entries: [], updates: [], cursor: nil, reset: true)
+      def empty(status, live:)
+        Result.new(status: status, live: live, entries: [], updates: [], cursor: nil, reset: true, commands: [])
+      end
 
       # A live read that failed: what the caller holds stays, and the next read picks up
       # where this one would have.
-      def unchanged = Result.new(status: :unavailable, live: true, entries: [], updates: [], cursor: @cursor, reset: false)
+      def unchanged
+        Result.new(status: :unavailable, live: true, entries: [], updates: [], cursor: @cursor, reset: false,
+                   commands: commands)
+      end
 
       # One exec for every file: the pod-exec handshake is the expensive part.
       def read_live(transcript)
@@ -161,7 +166,15 @@ module Sessions
         entries = in_order(parsed).flat_map(&:entries)
         updates = parsed.flat_map(&:updates)
         Result.new(status: :ok, live: live, entries: redact(entries), updates: redact(updates),
-                   cursor: cursor && Reader.encode(cursor), reset: reset)
+                   cursor: cursor && Reader.encode(cursor), reset: reset, commands: commands)
+      end
+
+      # The CLI's own commands sent from the chat (Sessions::ChatInput), all of them on every
+      # read: the transcript has none of them, and the view places them by their time.
+      def commands
+        redact(Array(session.chat_commands).each_with_index.map do |command, i|
+          { id: "command-#{i}", text: command["text"].to_s, at: command["at"] }
+        end)
       end
 
       # Several transcript files (a restored session starts a new one) read as one

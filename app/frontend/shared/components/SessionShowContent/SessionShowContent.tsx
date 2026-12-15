@@ -448,6 +448,7 @@ export function SessionShowContent({
         input={isOwner && s.chatMessageUrl ? { message: s.chatMessageUrl, stop: s.chatStopUrl } : null}
         live
         fill
+        onOpenTerminal={() => setViewChoice('terminal')}
       />
     ) : (
       <LiveTerminal url={s.websocketUrl!} readOnly={!isOwner} hotkeys={terminalHotkeys} uploadUrl={s.uploadUrl} />
@@ -640,7 +641,13 @@ export function SessionShowContent({
       }
     >
       {chatUrl ? (
-        <SessionChat url={chatUrl} agentType={s.agentType} live={false} fill={maximized} />
+        <SessionChat
+          url={chatUrl}
+          agentType={s.agentType}
+          live={false}
+          fill={maximized}
+          onOpenTerminal={() => setViewChoice('terminal')}
+        />
       ) : s.terminalLogUrl ? (
         <SessionTerminalReplay logUrl={s.terminalLogUrl} fill={maximized} />
       ) : (

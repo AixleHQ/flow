@@ -112,7 +112,30 @@ class PromptReadyDetector
     }
   }.freeze
 
+  # Kiro CLI V3 before its first prompt: `⠋ Launching...` alone on the screen while it
+  # starts, then `Initializing · type to queue a message` in place of the box while it
+  # connects its MCP servers, redrawing the screen as it goes. What is typed then waits
+  # in its queue for the first turn. The launch line stays on the screen above the
+  # banner once Kiro is up.
+  STARTUP = {
+    "kiro_cli" => { launching: /\A[\u2800-\u28ff] Launching\.\.\./, queueing: /\bInitializing · type to queue a message\b/ }
+  }.freeze
+
   def self.measured?(agent_type) = SIGNATURES.key?(agent_type.to_s)
+
+  # :launching or :queueing while the CLI starts (STARTUP), nil once it is up or when the
+  # runtime has no startup signature.
+  def self.startup(styled, agent_type:)
+    signature = STARTUP[agent_type.to_s]
+    return if signature.nil? || styled.blank?
+
+    plain = screen(styled).last
+    return :launching if plain.last.to_s.match?(signature[:launching])
+
+    queue = plain.rindex { |line| line.match?(signature[:queueing]) }
+    prompt = SIGNATURES.fetch(agent_type.to_s)[:prompt]
+    :queueing if queue && plain[queue..].none? { |line| line.match?(prompt) }
+  end
 
   # @param styled [String, nil] the visible pane with its SGR escapes (tmux capture-pane -e)
   # @param agent_type [String, nil] the session's runtime

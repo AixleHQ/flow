@@ -26,6 +26,11 @@ module Sessions
     # the bracketed paste early and drive the TUI with what follows it.
     CONTROLS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/
 
+    # A CLI's own command (`/model`, `/compact sum it up`). The CLIs keep none of them in
+    # their transcript, so the chat shows the ones sent from it from TerminalSession#chat_commands.
+    COMMAND = %r{\A/[a-z][\w:-]*(?:[ \t]|\z)}
+    MAX_COMMANDS = 200
+
     def initialize(session, runtime: nil)
       @session = session
       @runtime = runtime
@@ -42,6 +47,7 @@ module Sessions
         pane = read_pane
         case pane&.state
         when :ready then deliver(text, pane)
+        when :starting then failure(:busy, "The agent is still starting. Try again in a few seconds.")
         when :working then failure(:busy, "The agent is still working. Wait for its answer, or stop it.")
         when :waiting
           failure(:busy, "The agent's terminal is waiting for something: a question, a menu or a half-typed " \
@@ -60,7 +66,7 @@ module Sessions
       one_at_a_time do
         case read_pane&.state
         when nil then unreadable
-        when :ready then failure(:idle, "The agent is not working on anything.")
+        when :ready, :starting then failure(:idle, "The agent is not working on anything.")
         else
           next Result.new(status: :stopped, error: nil) if PaneInput.press(session, keys, runtime: runtime)
 
@@ -91,9 +97,16 @@ module Sessions
         return failure(:invalid, "This agent takes a message on one line here. Join the lines, or paste the " \
                                  "message into its terminal.")
       end
-      return Result.new(status: :sent, error: nil) if PaneInput.type(session, text, runtime: runtime)
+      return failure(:failed, "The message did not reach the agent. Try again.") unless PaneInput.type(session, text, runtime: runtime)
 
-      failure(:failed, "The message did not reach the agent. Try again.")
+      remember_command(text) if text.match?(COMMAND)
+      Result.new(status: :sent, error: nil)
+    end
+
+    def remember_command(text)
+      TerminalSession.where(id: session.id).where("jsonb_array_length(chat_commands) < ?", MAX_COMMANDS)
+                     .update_all([ "chat_commands = chat_commands || ?::jsonb",
+                                   [ { text: text, at: Time.current.iso8601(3) } ].to_json ])
     end
 
     def closed = failure(:closed, "This session no longer takes messages.")
@@ -120,9 +133,9 @@ module Sessions
       ActiveRecord::Base.sanitize_sql_array([ "SELECT #{function}(hashtextextended(?, 0))", "chat_input:#{session.id}" ])
     end
 
-    # state: :ready, :working (the screen moved between the reads) or :waiting (it held
-    # still, but not at an empty prompt); pastes: whether the CLI takes a bracketed paste.
-    # nil when the pane could not be read.
+    # state: :ready, :starting (the CLI is not up yet), :working (the screen moved between
+    # the reads) or :waiting (it held still, but not at an empty prompt); pastes: whether
+    # the CLI takes a bracketed paste. nil when the pane could not be read.
     def read_pane
       first, second, flag = screens
       return if first.nil? || second.nil?
@@ -131,6 +144,10 @@ module Sessions
     end
 
     def state(first, second)
+      case PromptReadyDetector.startup(second, agent_type: session.agent_type)
+      when :queueing then return :ready
+      when :launching then return :starting
+      end
       return :working unless first == second
 
       ready = !PromptReadyDetector.measured?(session.agent_type) ||

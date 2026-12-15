@@ -134,6 +134,12 @@ browser.
   while the agent waits at an empty prompt: while it works, or while its terminal
   waits on a question, a menu or a half-typed message, the chat says so and keeps
   what you wrote. Everyone else reads the chat without the box.
+- A CLI's own command sent from the chat (`/model`, `/compact`) shows in it where
+  you sent it, with a link to the terminal: the CLI answers its commands there,
+  and keeps none of them in its record. A command typed in the terminal itself
+  does not show in the chat.
+- Kiro CLI takes a message while it connects its MCP servers and runs it once it
+  is up; only while it launches does the chat ask you to try again.
 - Gemini CLI and Cursor take a stopped turn out of their record, so the message
   you sent before **Stop** does not stay in the chat.
 

@@ -87,6 +87,15 @@ class PromptReadyDetectorTest < ActiveSupport::TestCase
     end
   end
 
+  test "Kiro launching, then queueing what is typed while it connects its servers, then up" do
+    assert_equal :launching, PromptReadyDetector.startup(plain("kiro_cli", "launching"), agent_type: "kiro_cli")
+    assert_equal :queueing, PromptReadyDetector.startup(plain("kiro_cli", "initializing_80x24"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(plain("kiro_cli", "turn_ended_80x24"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(styled("kiro_cli", "fresh_80x24"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(plain("kiro_cli", "working"), agent_type: "kiro_cli")
+    assert_nil PromptReadyDetector.startup(plain("kiro_cli", "launching"), agent_type: "claude_code")
+  end
+
   test "the CLIs TurnEndDetector measured take a prompt as they start, before any turn" do
     assert PromptReadyDetector.ready?(styled("kiro_cli", "fresh_80x24"), agent_type: "kiro_cli")
     assert PromptReadyDetector.ready?(styled("cursor_cli", "fresh_80x24"), agent_type: "cursor_cli")

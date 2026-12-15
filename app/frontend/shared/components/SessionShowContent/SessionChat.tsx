@@ -10,6 +10,7 @@ import { ChatComposer, type ChatInputUrls } from './ChatComposer';
 import {
   type AgentTurn,
   buildTurns,
+  type ChatCommand,
   type ChatResponse,
   type ChatState,
   mergeChat,
@@ -40,6 +41,30 @@ function UserTurn({
       <Spoiler maxHeight={132} showLabel="Show all" hideLabel="Show less" classNames={{ control: classes.more }}>
         <div className={classes.userText}>{text}</div>
       </Spoiler>
+    </article>
+  );
+}
+
+function CommandTurn({
+  command,
+  agent,
+  onOpenTerminal,
+}: {
+  command: ChatCommand;
+  agent: string;
+  onOpenTerminal?: () => void;
+}) {
+  return (
+    <article className={classes.command} aria-label={`Command to ${agent}`} title={shortTime(command.at) ?? undefined}>
+      <div className={`${classes.user} ${classes.commandText}`}>{command.text}</div>
+      <p className={classes.commandNote}>
+        {agent} answers its commands in the terminal.{' '}
+        {onOpenTerminal && (
+          <UnstyledButton className={classes.commandLink} onClick={onOpenTerminal}>
+            Open the terminal
+          </UnstyledButton>
+        )}
+      </p>
     </article>
   );
 }
@@ -111,12 +136,15 @@ export function SessionChat({
   agentType,
   input = null,
   fill = false,
+  onOpenTerminal,
 }: {
   url: string;
   live: boolean;
   agentType: string | null;
   input?: ChatInputUrls | null;
   fill?: boolean;
+  /** Shows the session's terminal, where the CLI answers its own commands. */
+  onOpenTerminal?: () => void;
 }) {
   const [data, setData] = useState<ChatState | null>(null);
   const [failed, setFailed] = useState(false);
@@ -196,9 +224,9 @@ export function SessionChat({
     };
   }, [url, live]);
 
-  const turns = useMemo(() => buildTurns(data?.entries ?? []), [data]);
+  const turns = useMemo(() => buildTurns(data?.entries ?? [], data?.commands), [data]);
   const isLive = !!data?.live;
-  const said = turns.filter((turn) => turn.kind === 'user').length;
+  const said = turns.filter((turn) => turn.kind === 'user' || turn.kind === 'command').length;
   const waiting = sent !== null && said <= sent.after;
   const lastTurn = turns.at(-1);
   const awaitingAgent = waiting || lastTurn?.kind === 'user';
@@ -264,6 +292,9 @@ export function SessionChat({
         {turns.map((turn, i) => {
           if (turn.kind === 'user') {
             return <UserTurn key={turn.id} text={turn.entry.text} at={turn.entry.at} agent={agent} />;
+          }
+          if (turn.kind === 'command') {
+            return <CommandTurn key={turn.id} command={turn.command} agent={agent} onOpenTerminal={onOpenTerminal} />;
           }
           if (turn.kind === 'notice') {
             return (
