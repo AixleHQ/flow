@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Changed
 
 - Sentry receives less from the Rails app and the Temporal worker. Rails log lines are no longer copied to Sentry Logs: the request line carried the client IP, the user id and the request parameters. Sentry Logs now hold one entry per web request, with the controller, action, status, timings and the path without its query string, and no SQL; the health check is left out. Breadcrumbs on error reports no longer carry SQL text or query strings, and a database span in a trace carries only the statement's first keyword (`SELECT`, `UPDATE`), not its text. In those entries, in breadcrumbs and in the address of an error report, the token of a sign-in, password reset, invitation, share, chat account link or tracker webhook address is replaced with `[token]`. For operators: application logs stay on the container's standard output, so a log search or alert built on Sentry Logs has to move to wherever those are collected.
+
 ### Fixed
 
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
