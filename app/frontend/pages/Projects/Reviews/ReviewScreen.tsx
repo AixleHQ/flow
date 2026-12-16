@@ -458,6 +458,7 @@ const ReviewScreen = () => {
                 <ReviewSubmissionList
                   submissions={submissions}
                   onAccept={canClose && accepting ? acceptVerdict : undefined}
+                  onHighlight={canvasView.highlight}
                   emptyText="Nothing submitted yet. Notes from members here and from visitors on the page's own address arrive here once they submit."
                 />
               </Tabs.Panel>

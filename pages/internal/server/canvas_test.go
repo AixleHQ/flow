@@ -177,6 +177,7 @@ func TestCanvasShowsADocumentInFlowsViewer(t *testing.T) {
 	h := newHarness(t)
 	h.file(1, "documents/Q4 plan.docx", "PK\x03\x04docx")
 	h.file(1, "documents/notes.txt", "plain")
+	h.file(1, "documents/metrics.xlsx", "PK\x03\x04xlsx")
 	base := h.signedCanvas(1)
 
 	rec := h.do(req{url: base + "/documents/Q4%20plan.docx?view=document"})
@@ -200,6 +201,11 @@ func TestCanvasShowsADocumentInFlowsViewer(t *testing.T) {
 	}
 	if raw := h.do(req{url: base + "/documents/Q4%20plan.docx"}); raw.Body.String() != "PK\x03\x04docx" {
 		t.Fatalf("the file itself: %s", raw.Body.String())
+	}
+	sheet := h.do(req{url: base + "/documents/metrics.xlsx?view=document"}).Body.String()
+	if !strings.Contains(sheet, "vendor/xlsx.full.min.js?v=") || !strings.Contains(sheet, "vendor/jszip.min.js?v=") ||
+		strings.Contains(sheet, "docx-preview") {
+		t.Errorf("a sheet's page loads the sheet reader and the zip reader its cell formats need, only: %s", sheet)
 	}
 	if txt := h.do(req{url: base + "/documents/notes.txt?view=document"}); txt.Body.String() != "plain" {
 		t.Fatalf("a file the viewer does not show is served as it is: %s", txt.Body.String())

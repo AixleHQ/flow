@@ -249,6 +249,37 @@ describe('Projects/Reviews/ReviewScreen', () => {
     );
   });
 
+  it('shows the place of a submitted note on a document, opening that document', async () => {
+    const reportUrl = `${canvasOrigin}/v/2/1767225600.sig/documents/report.docx?view=document`;
+    renderReview({
+      documents: [{ path: 'documents/report.docx', name: 'report.docx', kind: 'docx', url: reportUrl }],
+      submissions: [
+        buildPageReviewSubmission({
+          reviewerName: 'Pat',
+          notes: [
+            {
+              label: 'question',
+              text: 'Which week?',
+              anchor: { flowId: 'page-2', quote: '12', file: 'documents/report.docx' },
+            },
+          ],
+        }),
+      ],
+    });
+    const frame = () => screen.getByTitle(/ under review$/) as HTMLIFrameElement;
+
+    await userEvent.click(screen.getByRole('tab', { name: /Submitted/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show report.docx: “12” on the page' }));
+
+    expect(frame()).toHaveAttribute('src', reportUrl);
+    const postMessage = vi.spyOn(frame().contentWindow as Window, 'postMessage').mockImplementation(() => {});
+    fireEvent.load(frame());
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'flow:highlight', anchor: { flow_id: 'page-2', quote: '12', file: 'documents/report.docx' } },
+      canvasOrigin,
+    );
+  });
+
   it('says where each verdict sends the task when the review names a column', () => {
     renderReview({ review: buildPageReview({ onPass: 'Design' }) });
 

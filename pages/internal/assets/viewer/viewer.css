@@ -32,6 +32,13 @@ body { background: #e9e9ec; color: #1f2328; font: 14px/1.45 -apple-system, Blink
 .docx-wrapper { background: #e9e9ec !important; padding: 24px 0 !important; }
 .docx-wrapper > section.docx { box-shadow: 0 1px 4px rgba(0, 0, 0, .18) !important; margin-bottom: 24px !important; }
 .docx p, .docx span { hyphens: manual !important; }
+.docx-wrapper { line-height: normal; }
+.docx p[class*="docx-num-"]::before { display: inline-block; min-width: var(--flow-hang, 0px); text-indent: 0; white-space: pre; tab-size: 1; }
+.docx ins { color: #b3261e; text-decoration: underline; }
+.docx del { color: #b3261e; text-decoration: line-through; }
+.docx p.flow-split { margin-bottom: 0 !important; }
+.docx p.flow-continued { margin-top: 0 !important; text-indent: 0 !important; }
+.docx p.flow-continued::before { content: none !important; counter-increment: none !important; }
 
 /* pdf */
 .flow-pdf { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 0; }
@@ -51,8 +58,12 @@ body { background: #e9e9ec; color: #1f2328; font: 14px/1.45 -apple-system, Blink
 .flow-sheet { margin: 0 0 32px; width: max-content; max-width: 100%; }
 .flow-sheet h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #59636e; }
 .flow-sheet-scroll { overflow: auto; max-width: calc(100vw - 48px); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
-.flow-sheet table { border-collapse: collapse; font: 13px/1.35 Calibri, Arial, sans-serif; }
-.flow-sheet th, .flow-sheet td { border: 1px solid #dadce0; padding: 3px 8px; white-space: pre-wrap; vertical-align: top; }
+.flow-sheet table { border-collapse: collapse; table-layout: fixed; font: 13px/1.35 Calibri, Arial, sans-serif; }
+.flow-sheet th, .flow-sheet td { border: 1px solid #dadce0; padding: 2px 4px; white-space: pre; overflow: hidden; vertical-align: bottom; }
+.flow-sheet td[data-wrap] { white-space: pre-wrap; overflow-wrap: break-word; }
+.flow-sheet td[data-spill] { overflow: visible; }
+.flow-sheet td[data-under] { border-left-color: transparent; }
+.flow-sheet thead th, .flow-sheet tbody th { vertical-align: middle; }
 .flow-sheet thead th, .flow-sheet tbody th { position: sticky; background: #f3f4f6; color: #59636e; font-weight: 400; text-align: center; }
 .flow-sheet thead th { top: 0; z-index: 2; }
 .flow-sheet tbody th { left: 0; z-index: 1; }

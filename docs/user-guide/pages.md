@@ -404,14 +404,20 @@ it, in its own viewer on the page's canvas address:
 - a link from the page to a document (`<a href="documents/report.docx">`) opens it
   in the viewer.
 
+A PDF or an image shows exactly as the file is. A Word file or a sheet shows close
+to Word and Excel, not identically: a page break can fall a paragraph earlier or
+later, and a formula saved without its result shows as the formula, so an agent
+should write a sheet's values. Tracked changes in a Word file show marked: inserted
+text underlined, deleted text struck through.
+
 Reviewers mark a paragraph, a table cell or a place on a PDF page as they mark the
 page. The agent reads where each note points: the file, its page or cell, and the
 quoted words with the words around them. Change a file and publish it under the
 same name, so a note on one version finds its file in the next.
 
 An agent can also mark notes for reviewers on the page (what to check, where a
-figure comes from). The page's screen and the review screen show them by default;
-**Clean** hides them to show the page as its readers will. They are a view, not a
+figure comes from). Flow and the page itself show them by default; turn
+**Annotations** off to see the page as its readers will. They are a view, not a
 secret: anyone with the password can read them in the page's source.
 
 The agent adds documents, notes for reviewers and links to Flow only when its

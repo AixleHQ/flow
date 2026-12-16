@@ -23,6 +23,7 @@
     </div>
     <select id="version" class="select" aria-label="Canvas version" hidden></select>
     <select id="doc" class="select" aria-label="Show" hidden></select>
+    <button type="button" id="annotations-toggle" class="btn" aria-pressed="true" title="Notes the agent left for reviewers" hidden>Annotations</button>
     <button type="button" id="comment-toggle" class="btn" aria-pressed="false" hidden>Comment</button>
     <button type="button" id="app-reload" class="btn" hidden>Reload app</button>
     {{if .ReportHref}}<a class="report" href="{{.ReportHref}}">Report this page</a>{{end}}
@@ -53,7 +54,7 @@
     </div>
     <section id="review" class="pane review" role="tabpanel" aria-labelledby="side-tab-review" hidden>
       <h2>Review requested</h2>
-      <p id="review-request" class="review-request"></p>
+      <div id="review-request" class="review-request msg-body"></div>
       <p class="muted small">Turn on <strong>Comment</strong>, then click or select anything on the page to add a note. Nothing is sent until you press Submit.</p>
       <div id="review-notes" class="notes"></div>
       <fieldset class="verdict">

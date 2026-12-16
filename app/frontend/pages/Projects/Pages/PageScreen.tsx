@@ -20,7 +20,7 @@ import { notifyApiFailure } from 'shared/lib/apiFetch';
 import { canvasLinkSuffix, frameableCanvasUrl } from 'shared/lib/canvasFrame';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
-import { noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
+import { type CanvasAnchor, noteFromCanvas } from 'shared/resources/reviews/canvasMessages';
 import { CanvasViewControls } from 'shared/resources/reviews/CanvasViewControls';
 import { chatDraftKey, useNoteDraft } from 'shared/resources/reviews/noteDraft';
 import { ReviewNote } from 'shared/resources/reviews/ReviewNote';
@@ -68,7 +68,15 @@ interface Props extends SharedProps {
 const LIVE_PROPS = ['page', 'messages', 'versions', 'open_review', 'canvas_version', 'canvas_url', 'documents'];
 const visit = { preserveScroll: true, preserveState: true } as const;
 
-function ReviewPanel({ projectId, review }: { projectId: number; review: OpenReview }) {
+function ReviewPanel({
+  projectId,
+  review,
+  onHighlight,
+}: {
+  projectId: number;
+  review: OpenReview;
+  onHighlight: (anchor: CanvasAnchor) => void;
+}) {
   return (
     <div className={classes.reviewPanel}>
       <Stack gap="sm">
@@ -86,7 +94,7 @@ function ReviewPanel({ projectId, review }: { projectId: number; review: OpenRev
           </Badge>
         )}
         {review.note && <ReviewNote source={review.note} />}
-        <ReviewSubmissionList submissions={review.submissions} />
+        <ReviewSubmissionList submissions={review.submissions} onHighlight={onHighlight} />
       </Stack>
     </div>
   );
@@ -321,37 +329,6 @@ const PageScreen = () => {
         )}
 
         <div className={classes.body}>
-          {showSide && (
-            <aside className={classes.side} aria-label="Chat">
-              <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
-                <Tabs.List>
-                  <Tabs.Tab value="chat">Chat</Tabs.Tab>
-                  {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
-                </Tabs.List>
-                <Tabs.Panel value="chat">
-                  <PageChat
-                    projectId={project.id}
-                    page={page}
-                    messages={messages}
-                    canvasVersion={canvasVersion}
-                    canWrite={canExecute}
-                    draft={draft}
-                    onShowVersion={showVersion}
-                    onHighlight={(anchor) => {
-                      setRequestedView('canvas');
-                      canvasView.highlight(anchor);
-                    }}
-                  />
-                </Tabs.Panel>
-                {openReview && (
-                  <Tabs.Panel value="review">
-                    <ReviewPanel projectId={project.id} review={openReview} />
-                  </Tabs.Panel>
-                )}
-              </Tabs>
-            </aside>
-          )}
-
           <section className={classes.canvas} aria-label="Canvas">
             {(hasCanvas || page.app) && (
               <div className={classes.canvasBar}>
@@ -467,6 +444,44 @@ const PageScreen = () => {
               <PageAppFrame projectId={project.id} page={page} active={view === 'app'} reload={appReload} />
             )}
           </section>
+
+          {showSide && (
+            <aside className={classes.side} aria-label="Chat">
+              <Tabs value={tab} onChange={setTab} classNames={{ root: classes.sideTabs, panel: classes.sidePanel }}>
+                <Tabs.List>
+                  <Tabs.Tab value="chat">Chat</Tabs.Tab>
+                  {openReview && <Tabs.Tab value="review">Review ({openReview.submissions.length})</Tabs.Tab>}
+                </Tabs.List>
+                <Tabs.Panel value="chat">
+                  <PageChat
+                    projectId={project.id}
+                    page={page}
+                    messages={messages}
+                    canvasVersion={canvasVersion}
+                    canWrite={canExecute}
+                    draft={draft}
+                    onShowVersion={showVersion}
+                    onHighlight={(anchor) => {
+                      setRequestedView('canvas');
+                      canvasView.highlight(anchor);
+                    }}
+                  />
+                </Tabs.Panel>
+                {openReview && (
+                  <Tabs.Panel value="review">
+                    <ReviewPanel
+                      projectId={project.id}
+                      review={openReview}
+                      onHighlight={(anchor) => {
+                        setRequestedView('canvas');
+                        canvasView.highlight(anchor);
+                      }}
+                    />
+                  </Tabs.Panel>
+                )}
+              </Tabs>
+            </aside>
+          )}
         </div>
 
         <PageSettingsDrawer

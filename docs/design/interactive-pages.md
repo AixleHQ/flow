@@ -953,7 +953,7 @@ it. Access stays with whoever was given the page (§6.3).
      ├─ header: what is being reviewed, its version and state, the task it holds;
      │          run, step and who opened it behind "Review details"
      ├─ view bar: what is shown (the page or one of its documents, §6.14, with
-     │            each one's note count), Annotated/Clean, Comment / Use page
+     │            each one's note count), Annotations, Comment / Use page
      ├─ <iframe src="https://<page>-c.aixle.page/…" sandbox="allow-scripts allow-same-origin">
      │     canvas → window.parent.postMessage({ type: "flow:canvas", kind: "comment", … })
      └─ panel: Review (the agent's note, the member's notes not yet sent),
@@ -1126,6 +1126,28 @@ copy of it in HTML.
   viewer's own files are built into the `pages` binary and served from the canvas
   origin's `/_flow/viewer/`, their addresses carrying a hash of the build. The file
   without the query is still the file itself.
+- **How close it comes.** Checked against the same files opened natively: PDFs and
+  images are the file itself; Word and Excel files are close, not identical (a
+  30-page contract lays out within two pages of Word's). The viewer adds what Word and
+  Excel work out as they open a file and a library-written file does not record:
+  - Word: a table style's header row, first column and bands (Word writes them per
+    row as `cnfStyle`; python-docx does not); a paragraph's font and size from its
+    text, so single spacing is the font's own line height; a list number followed by
+    its tab. Tracked changes show marked, inserted text underlined and deleted text
+    struck through.
+  - Pages break by measure where text overflows. A paragraph or a table splits across
+    pages, two lines at least on each side, and a heading moves on with what follows
+    it. Word's own recorded breaks (`lastRenderedPageBreak`) are ignored: drawn a line
+    taller or shorter, they leave near-empty pages. A break can still fall a paragraph
+    away from Word's.
+  - Excel: a cell's font, fill, alignment and wrapping (SheetJS gives a cell only its
+    fill, so the viewer reads each cell's format from the sheet's XML); column widths
+    and row heights from the file, the sheet's defaults included; hidden rows and
+    columns left out; text running on into empty cells, with no grid under it. Widths
+    come from the file's characters, not SheetJS's pixels, which it works out with one
+    character width per workbook that changes from sheet to sheet.
+  - A formula saved with no result shows as the formula: the viewer does not
+    calculate, which is why the skill tells agents to write values.
 - **Isolation.** A document is the page's own content, and parsing it is an attack
   surface: it is parsed in the browser, on the page's canvas origin, under the
   canvas sandbox, never on the app host and never by the `pages` service. The
@@ -1152,9 +1174,12 @@ copy of it in HTML.
   click on a link to Flow into `open`, which the frame opens in a new tab. Without
   that message links behave as before.
 - **Annotations.** The agent may mark notes for reviewers with
-  `data-flow-annotation`. Flow's screens show them by default and switch them off
-  (**Clean**) to show the page as its readers will; they are never printed. It is a
-  view, not access control.
+  `data-flow-annotation`. Flow's screens and the page's shell show them by default,
+  with an **Annotations** switch that hides them to show the page as its readers
+  will; they are never printed. It is a view, not access control.
+- **The shell's review panel** shows the agent's note as Markdown, as Flow does:
+  built as DOM nodes, never as HTML, with links only to `http`/`https` and no
+  images.
 - **Flow's addresses for the agent.** `page_create`, `page_publish` and
   `request_review` return the page's screen in Flow (`flow_url`), in a workflow
   step the task's and the run's (`task_url`, `run_url`), and the review's
