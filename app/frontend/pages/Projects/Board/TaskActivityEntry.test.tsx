@@ -71,7 +71,9 @@ describe('Projects/Board/TaskActivityEntry', () => {
   });
 
   it('closes again and says so when the changes cannot be loaded', async () => {
-    answerFetch({ [detailPath]: new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }) });
+    answerFetch({
+      [detailPath]: new Response(JSON.stringify({ code: 'refused', message: 'Not found' }), { status: 404 }),
+    });
     renderPage(
       <TaskActivityEntry activity={buildBoardActivity({ changedFields: ['Title'] })} projectId={7} taskId={1} />,
     );

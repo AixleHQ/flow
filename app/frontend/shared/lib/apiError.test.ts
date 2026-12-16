@@ -3,17 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { errorCode, errorDetails, errorMessage } from 'shared/lib/apiError';
 
 describe('errorMessage', () => {
-  it('reads the message first', () => {
+  it('reads the message', () => {
     expect(errorMessage({ code: 'not_found', message: 'Record not found' })).toBe('Record not found');
   });
 
-  it('falls back to the error text, then the errors list, of a page outside /api/v1', () => {
-    expect(errorMessage({ error: 'Cannot delete active session' })).toBe('Cannot delete active session');
-    expect(errorMessage({ errors: ['Name is blank', 'Key is taken'] })).toBe('Name is blank, Key is taken');
-  });
-
   it('is null when the body says nothing a person can read', () => {
-    expect(errorMessage({ errors: [] })).toBeNull();
+    expect(errorMessage({ error: 'Cannot delete active session' })).toBeNull();
     expect(errorMessage({ message: '' })).toBeNull();
     expect(errorMessage('Bad Gateway')).toBeNull();
     expect(errorMessage(null)).toBeNull();
@@ -22,7 +17,7 @@ describe('errorMessage', () => {
 });
 
 describe('errorCode and errorDetails', () => {
-  it('read the new fields', () => {
+  it('read their fields', () => {
     const body = { code: 'folder_not_empty', message: 'x', details: { itemCount: 3 } };
 
     expect(errorCode(body)).toBe('folder_not_empty');

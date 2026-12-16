@@ -1348,7 +1348,13 @@ describe('Projects/Workflows/TriggerFormPanel', () => {
   it('shows the joined server errors and does not call onSaved when the save fails', async () => {
     const onSaved = vi.fn();
     installFetch(() =>
-      json({ errors: ['Chat channel is required — connect a channel to this company and choose it', 'Nope'] }, 422),
+      json(
+        {
+          code: 'validation_failed',
+          message: 'Chat channel is required — connect a channel to this company and choose it, Nope',
+        },
+        422,
+      ),
     );
 
     renderPage(<TriggerFormPanel {...baseProps({ defaultKind: 'chat', chatProviders: [slack], onSaved })} />);

@@ -28,7 +28,8 @@ class AwsOidc::RoleCredentialsTest < ActionDispatch::IntegrationTest
     post PATH, headers: headers(role: "someone-elses")
 
     assert_response :forbidden
-    assert_equal({ "error" => "not_entitled" }, JSON.parse(response.body))
+    assert_equal "not_entitled", response.parsed_body["code"]
+    assert_predicate response.parsed_body["message"], :present?
   end
 
   test "a trust policy refusal is a bad gateway naming the kind of failure" do
@@ -37,7 +38,8 @@ class AwsOidc::RoleCredentialsTest < ActionDispatch::IntegrationTest
     post PATH, headers: headers(role: "prod-diag")
 
     assert_response :bad_gateway
-    assert_equal({ "error" => "aws_oidc_trust_policy" }, JSON.parse(response.body))
+    assert_equal "aws_oidc_trust_policy", response.parsed_body["code"]
+    assert_predicate response.parsed_body["message"], :present?
   end
 
   test "the session key is still required" do

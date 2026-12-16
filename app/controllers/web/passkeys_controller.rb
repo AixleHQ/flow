@@ -27,7 +27,9 @@ class Web::PasskeysController < Web::ApplicationController
   # POST /passkeys
   def create
     challenge = session.delete(CHALLENGE_KEY)
-    return render(json: { error: "no_challenge" }, status: :unprocessable_entity) if challenge.blank?
+    if challenge.blank?
+      return render_api_error(:unprocessable_entity, "no_challenge", "The passkey request has expired. Try again.")
+    end
 
     webauthn_credential = WebAuthn::Credential.from_create(credential_param)
     webauthn_credential.verify(challenge)
@@ -40,7 +42,7 @@ class Web::PasskeysController < Web::ApplicationController
     )
     render json: { ok: true }
   rescue WebAuthn::Error => e
-    render json: { error: e.class.name.demodulize.underscore }, status: :unprocessable_entity
+    render_api_error(:unprocessable_entity, e.class.name.demodulize.underscore, "That passkey could not be registered.")
   end
 
   # DELETE /passkeys/:id

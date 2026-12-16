@@ -259,7 +259,7 @@ describe('ModelSuggestionsModal', () => {
 
   it('says why nothing loaded and retries', async () => {
     const fetchSpy = answerFetch({
-      [URL]: () => new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }),
+      [URL]: () => new Response(JSON.stringify({ code: 'refused', message: 'Not found' }), { status: 404 }),
     });
     open();
 

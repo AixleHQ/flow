@@ -25,7 +25,9 @@ describe('apiRequest', () => {
   });
 
   it("rejects a refusal with the server's own reason", async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'You cannot edit this board' }, 403));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ code: 'refused', message: 'You cannot edit this board' }, 403),
+    );
 
     const error = await apiRequest('/api/v1/projects/7/tasks/3', { method: 'PATCH' }).catch((e: unknown) => e);
 
@@ -35,7 +37,7 @@ describe('apiRequest', () => {
 
   it('joins a list of validation errors into one reason', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ errors: ['Name is too long', 'would create a cycle: A → B → A'] }, 422),
+      json({ code: 'validation_failed', message: 'Name is too long, would create a cycle: A → B → A' }, 422),
     );
 
     await expect(apiRequest('/api/v1/projects/7/workflows/3/steps/1')).rejects.toThrow(
@@ -62,7 +64,7 @@ describe('apiMutate', () => {
   });
 
   it("resolves false and shows the server's reason when the change is refused", async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'Task is archived' }, 422));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ code: 'refused', message: 'Task is archived' }, 422));
     const show = vi.spyOn(notifications, 'show').mockImplementation(() => '');
 
     await expect(apiMutate('/api/v1/projects/7/tasks/3', { method: 'PATCH' })).resolves.toBe(false);
@@ -128,7 +130,9 @@ describe('apiFetch step-up', () => {
   });
 
   it('still reads the reason of a page outside /api/v1, which answers errors', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ errors: ['Name is blank', 'Key is taken'] }, 422));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ code: 'validation_failed', message: 'Name is blank, Key is taken' }, 422),
+    );
 
     await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toThrow('Name is blank, Key is taken');
   });

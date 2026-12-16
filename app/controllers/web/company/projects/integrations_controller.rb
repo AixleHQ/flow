@@ -85,7 +85,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     integration = Integration.for_project(current_project).where(provider: :coder).find(params[:id])
     render json: { templates: coder_service.templates_of(integration) }
   rescue Coder::Errors::IntegrationConnectionError => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   # The templates a Coder token can see, for the connect form's select. The token is not
@@ -94,7 +94,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     names = coder_service.templates(coder_url: params[:coder_url].to_s, session_token: params[:session_token].to_s)
     render json: { templates: names, suggestedPrefix: Coder::Interface.suggest_prefix(current_project.name) }
   rescue Coder::Errors::IntegrationConnectionError => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   # A company-wide install (Slack) serves every project and has no page of its
@@ -193,7 +193,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       projects: result.projects.map { |p| { id: p[:id], name: p[:name] } }
     }
   rescue AzureDevops::Error => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   # Step two: entitle the application in the organization and record the
@@ -208,7 +208,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     render json: { installationId: installation.id, organization: installation.organization_slug,
                    projects: installation.allowed_project_ids }
   rescue AzureDevops::Error => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   # Connecting with the customer's OWN Entra app (workload identity federation),
@@ -231,7 +231,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
       permissions: result.permissions&.to_h
     }
   rescue AzureDevops::Error => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   def azure_devops_federated_connect
@@ -243,7 +243,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     render json: { installationId: installation.id, organization: installation.organization_slug,
                    projects: installation.allowed_project_ids }
   rescue AzureDevops::Error => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   # The script the customer's Azure DevOps administrator runs once.
@@ -256,14 +256,14 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
 
     render json: { script: script.to_s }
   rescue AzureDevops::Error => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   # The Azure projects a connection's edit dialog offers (IntegrationService#available_projects).
   def azure_devops_projects
     render json: { projects: azure_integration_service.available_projects(azure_connection(params[:id])) }
   rescue AzureDevops::Error, AzureDevops::IntegrationService::ConfigurationError => e
-    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   # A pending Teams connection and the link a Microsoft 365 administrator opens
@@ -345,7 +345,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     )
     render json: { site: inspection.site, identity: inspection.identity.slice(:id, :name), projects: inspection.projects }
   rescue Jira::Error, Jira::IntegrationService::ConfigurationError => e
-    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   # The projects a Jira connection can see — the picker that finishes a 3LO
@@ -354,7 +354,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     integration = Integration.for_project(current_project).where(provider: :jira).find(params[:id])
     render json: { projects: jira_service.available_projects(integration, cloud_id: params[:cloud_id].presence) }
   rescue Jira::Error, Jira::IntegrationService::ConfigurationError => e
-    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   # What a Jira admin enters as a system webhook for a service-account
@@ -390,7 +390,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     render json: { identity: { id: identity[:id], name: identity[:name] }, organization: identity[:organization],
                    teams: inspection.teams }
   rescue Trackers::Error, Linear::IntegrationService::ConfigurationError => e
-    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   def gitlab_oauth_start
@@ -408,14 +408,14 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     render json: { projects: gitlab_service.available_projects(integration),
                    selected: Array(integration.settings.to_h["gitlab_trackers"]).map { |t| t.slice("id", "board_id") } }
   rescue Trackers::Error, Gitlab::IntegrationService::ConnectionError => e
-    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   def gitlab_boards
     integration = Integration.for_project(current_project).where(provider: :gitlab).find(params[:id])
     render json: { boards: gitlab_service.boards(integration, params[:gitlab_project_id].to_s) }
   rescue Trackers::Error => e
-    render json: { error: e.code, message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.code, e.message)
   end
 
   # The teams a Linear connection can see — the picker that finishes an OAuth
@@ -424,7 +424,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     integration = Integration.for_project(current_project).where(provider: :linear).find(params[:id])
     render json: { teams: linear_service.available_teams(integration) }
   rescue Trackers::Error, Linear::IntegrationService::ConfigurationError => e
-    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   # Starts a pairing bound to this project and sends the browser to the Aixle
@@ -433,8 +433,8 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
   def youtrack_connect
     url = Youtrack::Config.normalize_base_url(params[:instance_url].to_s)
     unless url&.start_with?("https://")
-      return render json: { error: "validation_failed", message: "Enter the YouTrack URL, for example https://acme.youtrack.cloud" },
-                    status: :unprocessable_content
+      return render_api_error(:unprocessable_content, "validation_failed",
+                              "Enter the YouTrack URL, for example https://acme.youtrack.cloud")
     end
 
     pairing, secret = YoutrackPairing.start!(instance_url: url, project: current_project, user: current_user)
@@ -448,7 +448,7 @@ class Web::Company::Projects::IntegrationsController < Web::Company::Projects::A
     render json: { projects: github_service.available_projects(integration),
                    selected: Array(integration.settings.to_h["github_projects"]).pluck("id") }
   rescue Trackers::Error, Github::IntegrationService::ConfigurationError => e
-    render json: { error: e.try(:code) || "validation_failed", message: e.message }, status: :unprocessable_content
+    render_api_error(:unprocessable_content, e.try(:code) || "validation_failed", e.message)
   end
 
   # Kick off a GitHub App installation for this project. The GitHub App "Setup URL"

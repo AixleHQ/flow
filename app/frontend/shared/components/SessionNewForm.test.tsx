@@ -130,7 +130,7 @@ describe('SessionNewForm', () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,
-      json: () => Promise.resolve({ errors: ['Quota exceeded'] }),
+      json: () => Promise.resolve({ code: 'validation_failed', message: 'Quota exceeded' }),
     } as Response);
 
     renderAuthedPage(<SessionNewForm {...makeProps({ projectId: 1 })} />, { props: authProps(['codex']) });
@@ -598,7 +598,7 @@ describe('SessionNewForm', () => {
     const onStateChange = vi.fn();
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
       ok: false,
-      json: () => Promise.resolve({ errors: ['Quota exceeded'] }),
+      json: () => Promise.resolve({ code: 'validation_failed', message: 'Quota exceeded' }),
     } as Response);
     renderAuthedPage(<SessionNewForm {...makeProps({ projectId: 1, onStateChange })} />, {
       props: authProps(['codex']),

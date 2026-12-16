@@ -28,7 +28,7 @@ class GoogleAccess::RoleTokenTest < ActionDispatch::IntegrationTest
 
     assert_response :forbidden
     body = JSON.parse(response.body)
-    assert_equal "not_entitled", body["error"]
+    assert_equal "not_entitled", body["code"]
     assert_match(/"someone-elses" is not attached to this step/, body["message"])
   end
 
@@ -39,7 +39,7 @@ class GoogleAccess::RoleTokenTest < ActionDispatch::IntegrationTest
 
     assert_response :bad_gateway
     body = JSON.parse(response.body)
-    assert_equal "google_trust", body["error"]
+    assert_equal "google_trust", body["code"]
     assert_includes body["message"], @world[:role].principal_set("kind", "workflow")
   end
 

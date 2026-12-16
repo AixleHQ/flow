@@ -3,7 +3,7 @@
 require "test_helper"
 
 # Every error the shared Api::V1::ApplicationController handlers answer carries
-# `code` and `message`, and still carries the fields it had before.
+# `code` and `message`.
 class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
   setup do
     @company = create(:company)

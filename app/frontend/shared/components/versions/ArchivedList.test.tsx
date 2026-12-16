@@ -69,7 +69,7 @@ describe('ArchivedList', () => {
   it('shows the reason a restore was refused', async () => {
     answerFetch({
       'POST /api/v1/projects/7/entity_versions/restore': new Response(
-        JSON.stringify({ errors: ['Name already exists in this scope'] }),
+        JSON.stringify({ code: 'validation_failed', message: 'Name already exists in this scope' }),
         { status: 422 },
       ),
     });

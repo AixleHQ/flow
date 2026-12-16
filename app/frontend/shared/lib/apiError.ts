@@ -1,8 +1,6 @@
 /**
- * The body of a refused `/api/v1` request: `code` for a script to branch on, `message` for a
- * person, `details` when the error carries data. The pages outside `/api/v1` (the web
- * controllers' JSON answers) still say why in `error` or `errors`, so `errorMessage` reads
- * those too.
+ * The body of a refused JSON request: `code` for a script to branch on, `message` for a person,
+ * `details` when the error carries data.
  */
 export interface ApiErrorBody {
   code?: string;
@@ -16,16 +14,11 @@ function asRecord(body: unknown): Record<string, unknown> | null {
 
 /** The server's own words for a refusal, or null when its body has none. */
 export function errorMessage(body: unknown): string | null {
-  const fields = asRecord(body);
-  if (!fields) return null;
-  for (const candidate of [fields.message, fields.error]) {
-    if (typeof candidate === 'string' && candidate) return candidate;
-  }
-  if (Array.isArray(fields.errors) && fields.errors.length > 0) return fields.errors.map(String).join(', ');
-  return null;
+  const message = asRecord(body)?.message;
+  return typeof message === 'string' && message ? message : null;
 }
 
-/** The stable word for the kind of refusal, or undefined for an endpoint that has no code yet. */
+/** The stable word for the kind of refusal, or undefined when the body has none. */
 export function errorCode(body: unknown): string | undefined {
   const code = asRecord(body)?.code;
   return typeof code === 'string' ? code : undefined;

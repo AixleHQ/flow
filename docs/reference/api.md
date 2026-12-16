@@ -154,11 +154,14 @@ A task's comment or mention that its editor may not change answers `not_authoriz
 An AWS sign-in that ends badly answers with the name of the failure as `code`,
 for example `denied_error` (403) or `expired_error` (410).
 
-Errors of the internal endpoints (`/api/v1/internal`, called by the platform's own
-services) and of `/api/client/v1` are not in this format, and neither are the JSON
-answers of the web app's own pages outside `/api/v1`, which say why in `error` or
-`errors`. An `/api/v1` answer that carries neither `code` nor `message` is one the
-framework itself sent, for example a request missing a required parameter.
+The app's other JSON endpoints use the same format: the web pages' own requests, the
+internal endpoints (`/api/v1/internal`) and the credential endpoints a session's
+container calls. Four keep the format their clients already parse: `/mcp` (JSON-RPC),
+the MCP OAuth endpoints (the OAuth `error` and `error_description`), and the runner
+gateway (`/runner/v1`) and `/api/client/v1`, which both answer with the code in `error`
+and the text in `message`. An `/api/v1` answer that carries neither `code` nor
+`message` is one the framework itself sent, for example a request missing a required
+parameter.
 
 ## REST surface — by resource
 

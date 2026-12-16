@@ -340,7 +340,7 @@ class Web::ProfileConnectionsTest < ActionDispatch::IntegrationTest
     json_patch(@project.id, in_others_tasks: true)
 
     assert_response :forbidden
-    assert_match(/while impersonating/, response.parsed_body["error"])
+    assert_match(/while impersonating/, response.parsed_body["message"])
     assert_equal 0, ActAsConsent.where(user: @user).count
   end
 
@@ -374,7 +374,7 @@ class Web::ProfileConnectionsTest < ActionDispatch::IntegrationTest
     json_patch(@project.id, provider: "google", inOthersTasks: true)
 
     assert_response :unprocessable_entity
-    assert_match(/only in your own tasks/, response.parsed_body["error"])
+    assert_match(/only in your own tasks/, response.parsed_body["message"])
 
     json_patch(@project.id, provider: "google", inOwnTasks: true)
 

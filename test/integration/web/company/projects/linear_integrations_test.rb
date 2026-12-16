@@ -46,7 +46,7 @@ class Web::Company::Projects::LinearIntegrationsTest < ActionDispatch::Integrati
     post linear_inspect_company_project_integrations_path(@project), params: { api_key: "bad" }, as: :json
 
     assert_response :unprocessable_content
-    assert_equal "not_authorized", response.parsed_body["error"]
+    assert_equal "not_authorized", response.parsed_body["code"]
     assert_equal 0, Integration.where(project: @project).count
   end
 

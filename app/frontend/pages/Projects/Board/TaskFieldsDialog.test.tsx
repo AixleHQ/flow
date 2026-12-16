@@ -59,7 +59,9 @@ describe('TaskFieldsDialog', () => {
     const fetchSpy = answerFetch({
       'DELETE /api/v1/projects/7/fields/:id': {},
       'POST /api/v1/projects/7/fields': () =>
-        ++posts === 1 ? jsonResponse({ errors: ['Label is too long'] }, 422) : { id: 3, key: 'hours' },
+        ++posts === 1
+          ? jsonResponse({ code: 'validation_failed', message: 'Label is too long' }, 422)
+          : { id: 3, key: 'hours' },
       'PATCH /api/v1/projects/7/fields/reorder': [],
     });
     const onClose = vi.fn();
