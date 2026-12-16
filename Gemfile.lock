@@ -507,6 +507,8 @@ GEM
     pg (1.7.1-arm64-darwin)
     pg (1.7.1-x86_64-linux)
     pg (1.7.1-x86_64-linux-musl)
+    posthog-ruby (3.48.0)
+      concurrent-ruby (~> 1)
     power_assert (2.0.5)
     pp (0.6.4)
       prettyprint
@@ -900,6 +902,7 @@ DEPENDENCIES
   openid_connect (~> 2.5)
   pagy
   pg (~> 1.7)
+  posthog-ruby (~> 3.48)
   propshaft
   pry-byebug
   pry-rails
