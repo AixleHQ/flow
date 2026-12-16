@@ -1220,15 +1220,15 @@ describe('Projects/Workflows/BuilderPage', () => {
     expect(aggregate.steps[0].preferredModel).toBe('opus-9');
   });
 
-  it('a step follows the profile setting until Runs as picks a way, which is sent on Save', async () => {
+  it('a step follows the profile setting until Interface picks a way, which is sent on Save', async () => {
     const { bodies } = answerSave();
     renderAuthedPage(<BuilderPage />, {
       props: projectProps({ steps: [makeStep({ id: 1, name: 'Review', position: 1, interface: 'chat' })] }),
     });
 
-    const runsAs = screen.getByRole('combobox', { name: 'Runs as' });
-    expect(runsAs).toHaveValue('Chat');
-    await userEvent.click(runsAs);
+    const sessionInterface = screen.getByRole('combobox', { name: 'Interface' });
+    expect(sessionInterface).toHaveValue('Chat');
+    await userEvent.click(sessionInterface);
     await userEvent.click(await screen.findByRole('option', { name: 'Profile setting' }));
 
     expect((await save(bodies)).steps[0].interface).toBeNull();

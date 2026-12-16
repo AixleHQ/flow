@@ -16,7 +16,7 @@ governance, community health — carry none.
 ### Added
 
 - **Sessions & Runs**: a session can run as a chat: Aixle drives the agent CLI over its own protocol (ACP, Claude Code's stream-json, Codex's app-server) for all nine runtimes, and the session page shows the conversation — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan). Its owner writes to the agent from the chat, where a `/` lists the CLI's commands with what each does, and **Stop** ends the agent's turn. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
-- **Sessions & Runs**: **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Run sessions as** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end, and its header says which. A session on a runner that runs the CLI on its own machine runs in the terminal.
+- **Sessions & Runs**: **Interface** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Session interface** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end, and its header says which. A session on a runner that runs the CLI on its own machine runs in the terminal.
 
 ### Fixed
 

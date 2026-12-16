@@ -123,12 +123,13 @@ A session's agent runs one of two ways, picked when the session starts:
 - **Terminal**: the CLI runs its own screen, and the session page shows that
   terminal.
 
-A session shows the way it runs, from start to end (**Runs as** in its header
-says which), and a restored session runs as the one it continues. **Run sessions as** on your profile picks the way,
-unless the session or its workflow step says otherwise. Until you pick one,
-people who gave Engineering or QA as their area at sign-up get the terminal,
-everyone else the chat. **Runs as** on the new-session form starts on your
-profile's choice. On a workflow step, **Runs as** set to **Chat** or **Terminal**
+A session shows the way it runs, from start to end (**Interface** in its header
+says which), and a restored session runs as the one it continues. **Session
+interface** on your profile picks the way, unless the session or its workflow
+step says otherwise. Until you pick one, people who gave Engineering or QA as
+their area at sign-up get the terminal, everyone else the chat. **Interface** on
+the new-session form starts on your profile's choice. On a workflow step,
+**Interface** set to **Chat** or **Terminal**
 runs the step's sessions that way whoever runs the workflow; **Profile setting**
 leaves it to the person the run belongs to. A session on a runner that runs the
 CLI on its own machine always runs in the terminal.

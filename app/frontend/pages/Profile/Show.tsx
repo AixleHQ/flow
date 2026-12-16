@@ -1306,7 +1306,7 @@ function ProfilePage({
 
                 <Box mb="lg">
                   <Text size="sm" fw={500} mb={4} id="session-view-label">
-                    Run sessions as
+                    Session interface
                   </Text>
                   <Text size="xs" c="dimmed" mb="sm">
                     A chat with the agent, or the agent CLI&apos;s own terminal. A session or its workflow step can pick

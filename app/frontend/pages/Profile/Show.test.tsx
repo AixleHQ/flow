@@ -756,7 +756,7 @@ describe('Profile/Show', () => {
     });
     renderAuthedPage(<ProfilePage {...baseProps(profile)} />, { props: baseProps(profile), form });
 
-    const views = screen.getByRole('radiogroup', { name: 'Run sessions as' });
+    const views = screen.getByRole('radiogroup', { name: 'Session interface' });
     expect(within(views).getByRole('radio', { name: 'Terminal' })).toBeChecked();
     await userEvent.click(within(views).getByRole('radio', { name: 'Chat' }));
 

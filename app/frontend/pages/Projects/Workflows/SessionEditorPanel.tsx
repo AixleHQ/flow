@@ -534,11 +534,11 @@ export function SessionEditorPanel({
           />
           <div>
             <label className={classes.fieldLabel}>
-              Runs as&nbsp;
+              Interface&nbsp;
               <InfoHint label="Chat drives the agent's CLI over its own protocol and opens the session as a chat; Terminal runs the CLI's own screen. Profile setting leaves it to the person the run belongs to." />
             </label>
             <Select
-              aria-label="Runs as"
+              aria-label="Interface"
               data={INTERFACE_OPTIONS}
               value={step.interface ?? PROFILE_INTERFACE}
               onChange={(v) => onFieldChange('interface', v === PROFILE_INTERFACE ? null : v)}
