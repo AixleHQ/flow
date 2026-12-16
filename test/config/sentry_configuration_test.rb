@@ -147,11 +147,14 @@ class SentryConfigurationTest < ActiveSupport::TestCase
   end
 
   test "a path segment that is a credential is masked in logs, breadcrumbs and events" do
-    token_routes = Rails.application.routes.routes.map { |route| route.path.spec.to_s }.grep(/:\w*token\b/)
-    refute_empty token_routes
+    # A `:token` segment anywhere, and whatever addresses a webhook endpoint.
+    credential_segment = %r{:\w*token\b|(?<=\A/webhooks/in/|\A/webhooks/azure_devops/):\w+}
+    token_routes = Rails.application.routes.routes.map { |route| route.path.spec.to_s }.grep(credential_segment)
+    assert_includes token_routes, "/webhooks/in/:slug(.:format)"
+    assert_includes token_routes, "/webhooks/azure_devops/:endpoint_id(.:format)"
 
     token_routes.each do |spec|
-      path = spec.delete_suffix("(.:format)").sub(/:\w*token\b/, "s3cr3t")
+      path = spec.delete_suffix("(.:format)").sub(credential_segment, "s3cr3t")
 
       log = Sentry::LogEvent.new(level: :info, body: "request", attributes: { path: path })
       crumb = Sentry::Breadcrumb.new(data: { path: path })

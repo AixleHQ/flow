@@ -19,12 +19,13 @@ module SentryConfiguration
   URL_KEYS = %w[path location url].freeze
 
   # Routes whose path segment is itself a credential: a sign-in, reset, invitation
-  # or share link, a chat account link, a webhook address. The browser SDK masks
-  # the same segments (app/frontend/shared/lib/urlScrub.ts).
+  # or share link, a chat account link, a webhook address (an inbound webhook set
+  # to verify nothing is fired by its address alone). The browser SDK masks the
+  # same link segments (app/frontend/shared/lib/urlScrub.ts).
   TOKEN_PATH = %r{
     /(invitations|agency_invitations|agency_proposals|share|login/magic|password/reset|
       integrations/slack/link|integrations/teams/approve|integrations/teams/link|
-      webhooks/trackers|runner_relay/holders)/[^/?\#]+
+      webhooks/trackers|webhooks/in|webhooks/azure_devops|runner_relay/holders)/[^/?\#]+
   }x
 
   # Request headers that authenticate someone; never sent.
