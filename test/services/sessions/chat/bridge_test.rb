@@ -133,6 +133,7 @@ module Sessions
     class BridgeScriptTest < ActiveSupport::TestCase
       AGENT = Rails.root.join("test/fixtures/files/chat_bridge/fake_acp_agent.mjs").to_s
       CODEX = Rails.root.join("test/fixtures/files/chat_bridge/fake_codex_app_server.mjs").to_s
+      CLAUDE = Rails.root.join("test/fixtures/files/chat_bridge/fake_claude.mjs").to_s
       SCRIPT = Rails.root.join("app/services/sessions/chat/bridge.mjs").to_s
 
       setup do
@@ -236,6 +237,19 @@ module Sessions
       end
 
       def sent = File.readlines(File.join(@dir, "agent-in.jsonl")).map { |line| JSON.parse(line) }
+
+      test "Claude Code's commands come described from its answer to initialize, without the ones of its own plumbing" do
+        start_in_pane(dialect: "claude", agent: CLAUDE)
+        wait_for { File.exist?(File.join(@dir, "chat/events.jsonl")) && events.any? { |u| u["sessionUpdate"] == "available_commands_update" } }
+        wait_for { state["state"] == "ready" }
+        @pane.write "Hello\r"
+        wait_for { turns_ended == 1 }
+
+        lists = events.select { |u| u["sessionUpdate"] == "available_commands_update" }.map { |u| u["availableCommands"] }
+
+        assert_equal [ [ { "name" => "compact", "description" => "Clear the history but keep a summary", "hint" => "<instructions>" },
+                         { "name" => "review", "description" => "Review a pull request" } ] ], lists
+      end
 
       # Flow's checks read the error a turn ended on from the state file (Bridge::Status).
       test "keeps the error the last turn ended on until a turn goes well" do

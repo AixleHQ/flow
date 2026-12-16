@@ -518,7 +518,14 @@
 }
 
 .composerBox:focus-within {
-  border-color: var(--app-border-strong);
+  border-color: var(--app-border-active);
+}
+
+/* The box around the field shows its focus; the theme's border and ring on the field would draw a box in the box. */
+.composerInput textarea,
+.composerInput textarea:focus {
+  border-color: transparent;
+  outline: none;
 }
 
 .composerInput {
@@ -550,4 +557,58 @@
 
 .composerError {
   color: var(--app-danger-fg);
+}
+
+.commandMenu {
+  padding: 4px;
+  border: 1px solid var(--app-border-default);
+  border-radius: 12px;
+  background: var(--app-bg-elevated);
+}
+
+.commandOption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.commandOption:hover,
+.commandOption[data-combobox-selected] {
+  background: var(--app-bg-hover);
+  color: inherit;
+}
+
+.commandName {
+  overflow: hidden;
+  font-family: var(--app-font-mono);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commandHint {
+  color: var(--app-text-tertiary);
+}
+
+.commandDescription {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commandPill {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--app-accent-muted);
+  background: var(--app-action-selected);
+  color: var(--app-primary-strong);
+  font-family: var(--app-font-mono);
+  font-size: 0.92em;
+  line-height: 1.5;
 }

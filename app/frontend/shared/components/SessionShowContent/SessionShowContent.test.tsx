@@ -779,6 +779,7 @@ describe('SessionShowContent', () => {
           live: true,
           entries: [],
           updates: [],
+          commands: null,
           cursor: null,
           reset: true,
         },
@@ -796,6 +797,7 @@ describe('SessionShowContent', () => {
       );
 
       expect(await screen.findByRole('log', { name: 'Conversation' })).toBeInTheDocument();
+      expect(screen.getByText('Runs as').parentElement).toHaveTextContent('Runs as Chat');
       expect(screen.queryByRole('radio', { name: 'Terminal' })).not.toBeInTheDocument();
       expect(screen.queryByTitle('VS Code Editor')).not.toBeInTheDocument();
 
@@ -814,6 +816,7 @@ describe('SessionShowContent', () => {
       );
 
       expect(screen.queryByRole('log', { name: 'Conversation' })).not.toBeInTheDocument();
+      expect(screen.getByText('Runs as').parentElement).toHaveTextContent('Runs as Terminal');
       expect(screen.queryByRole('radio', { name: 'Chat' })).not.toBeInTheDocument();
       expect(screen.getByTitle('VS Code Editor')).toBeInTheDocument();
     });

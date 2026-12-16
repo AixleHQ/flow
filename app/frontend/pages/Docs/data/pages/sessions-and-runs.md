@@ -123,8 +123,8 @@ A session's agent runs one of two ways, picked when the session starts:
 - **Terminal**: the CLI runs its own screen, and the session page shows that
   terminal.
 
-A session shows the way it runs, from start to end, and a restored session runs
-as the one it continues. **Run sessions as** on your profile picks the way,
+A session shows the way it runs, from start to end (**Runs as** in its header
+says which), and a restored session runs as the one it continues. **Run sessions as** on your profile picks the way,
 unless the session or its workflow step says otherwise. Until you pick one,
 people who gave Engineering or QA as their area at sign-up get the terminal,
 everyone else the chat. **Runs as** on the new-session form starts on your
@@ -145,9 +145,13 @@ In a chat:
   the chat, and **Stop** interrupts the agent's turn. A message goes in while the
   agent waits for one; while it works, the chat says so and keeps what you wrote.
   Everyone else reads the chat without the box.
-- A CLI's own command (`/compact`, `/context`) goes to the CLI like a message, and
-  what it answers is in the chat. A command that works only on the CLI's own
-  screen, such as one that opens a menu, may not work there.
+- **A `/` at the start of the box lists the CLI's commands**, as the CLI itself
+  lists them (its own, such as `/compact`, and for most CLIs its skills too), with
+  what each does. Type to narrow the list; the arrows move through it, **Enter**
+  or **Tab** takes a command and **Esc** closes the list. The CLI runs the command
+  sent, and what it answers is in the chat, where the command stands out in your
+  message. A command that works only on the CLI's own screen, such as one that
+  opens a menu, may not work there.
 
 ## Steering a run
 

@@ -24,6 +24,19 @@ module Sessions
         assert_equal entries.map { |e| e[:id] }, BridgeTranscript.parse(jsonl).entries.map { |e| e[:id] }
       end
 
+      test "a read carries the commands the CLI last listed, by name without the slash, and none it could not name" do
+        first = line({ sessionUpdate: "available_commands_update", availableCommands: [ { name: "compact" } ] })
+        last = line({ sessionUpdate: "available_commands_update",
+                      availableCommands: [ { name: "/review", description: "Review the changes", hint: "instructions" },
+                                           { name: "memory show", description: " " }, { name: "" }, { description: "nameless" },
+                                           { name: "review" } ] })
+
+        assert_equal [ { name: "review", description: "Review the changes", hint: "instructions" },
+                       { name: "memory show", description: nil, hint: nil } ],
+                     BridgeTranscript.parse(first + said("user_message_chunk", "Hi") + last).commands
+        assert_nil BridgeTranscript.parse(said("user_message_chunk", "Hi")).commands
+      end
+
       test "two messages of the person in a row stay two" do
         jsonl = said("user_message_chunk", "One") + said("user_message_chunk", "Two")
 
@@ -164,13 +177,14 @@ module Sessions
         assert_equal [ "notice", "A visitor wrote on the page." ], BridgeTranscript.parse(jsonl).entries.sole.values_at(:type, :text)
       end
 
-      test "the line filter keeps the conversation and drops the bridge's bookkeeping" do
+      test "the line filter keeps the conversation and the CLI's commands, and drops the bridge's bookkeeping" do
         pattern = Regexp.new(BridgeTranscript.line_pattern)
 
         assert_match pattern, said("agent_message_chunk", "hi")
         assert_match pattern, line({ sessionUpdate: "turn_end", stopReason: "end_turn" })
+        assert_match pattern, line({ sessionUpdate: "available_commands_update", availableCommands: [] })
         assert_no_match pattern, line({ sessionUpdate: "usage", inputTokens: 1 })
-        assert_no_match pattern, line({ sessionUpdate: "available_commands_update", availableCommands: [] })
+        assert_no_match pattern, line({ sessionUpdate: "current_mode_update", currentModeId: "default" })
       end
 
       test "only the bridge's stored file is its transcript" do

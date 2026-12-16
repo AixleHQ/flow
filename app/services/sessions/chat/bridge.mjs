@@ -89,6 +89,8 @@ const CALL_ENDED = new Set(['completed', 'failed']);
 
 function record(update) {
   if (update.sessionUpdate === 'available_commands_update') {
+    // Claude Code lists commands of its own plumbing, named with a leading `__`.
+    update.availableCommands = (update.availableCommands || []).filter((c) => c?.name && !String(c.name).startsWith('__'));
     const key = JSON.stringify(update.availableCommands);
     if (key === commandsSeen) return;
     commandsSeen = key;
@@ -614,6 +616,7 @@ function claude() {
   let turn = null;
   let cancelled = false;
   let compacted = false;
+  let described = false;
   let seq = 0;
   const streamed = new Set();
   const tools = new Map();
@@ -625,7 +628,7 @@ function claude() {
       case 'system':
         if (message.subtype === 'init') {
           rememberSession(message.session_id);
-          if (Array.isArray(message.slash_commands)) {
+          if (!described && Array.isArray(message.slash_commands)) {
             record({
               sessionUpdate: 'available_commands_update',
               availableCommands: message.slash_commands.map((name) => ({ name: String(name).replace(/^\//, '') })),
@@ -641,6 +644,22 @@ function claude() {
           pane.lines('  (conversation summarized)', dim);
         }
         break;
+      case 'control_response': {
+        const reply = message.response || {};
+        const commands = reply.request_id === 'aixle-init' && reply.subtype === 'success' ? reply.response?.commands : null;
+        if (Array.isArray(commands)) {
+          described = true;
+          record({
+            sessionUpdate: 'available_commands_update',
+            availableCommands: commands.map((c) => ({
+              name: String(c.name || '').replace(/^\//, ''),
+              description: c.description || null,
+              ...(c.argumentHint ? { hint: c.argumentHint } : {}),
+            })),
+          });
+        }
+        break;
+      }
       case 'stream_event': {
         const event = message.event || {};
         if (event.type === 'message_start' && event.message?.id) streamed.add(event.message.id);
@@ -730,9 +749,11 @@ function claude() {
 
   return {
     // Claude Code says nothing on stdout until the first message arrives: its id and model
-    // come with that message's `init`.
+    // come with that message's `init`. Its commands, with what each does, come sooner, in
+    // the answer to `initialize`; init names them only.
     async start() {
       rememberSession(opts.resume);
+      send({ type: 'control_request', request_id: 'aixle-init', request: { subtype: 'initialize', hooks: null } });
       return { agent: { name: 'Claude Code' }, result: null };
     },
     configure: async () => {},

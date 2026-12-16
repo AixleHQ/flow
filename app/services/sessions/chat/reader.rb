@@ -16,7 +16,7 @@ module Sessions
     #   :unsupported — the session runs its CLI's own terminal, which has no chat
     #   :unavailable — the container did not answer, or is gone and nothing was stored
     class Reader
-      Result = Data.define(:status, :live, :entries, :updates, :cursor, :reset)
+      Result = Data.define(:status, :live, :entries, :updates, :commands, :cursor, :reset)
 
       # A first read of one file: the newest this many bytes of its conversation lines.
       MAX_BYTES = 8.megabytes
@@ -37,10 +37,11 @@ module Sessions
 
       REDACTED_FIELDS = %i[text summary detail diff output].freeze
 
-      def initialize(session, cursor: nil, runtime: nil)
+      def initialize(session, cursor: nil, runtime: nil, max_bytes: MAX_BYTES)
         @session = session
         @cursor = cursor
         @runtime = runtime
+        @max_bytes = max_bytes
       end
 
       def call
@@ -59,13 +60,13 @@ module Sessions
       end
 
       def empty(status, live:)
-        Result.new(status: status, live: live, entries: [], updates: [], cursor: nil, reset: true)
+        Result.new(status: status, live: live, entries: [], updates: [], commands: nil, cursor: nil, reset: true)
       end
 
       # A live read that failed: what the caller holds stays, and the next read picks up
       # where this one would have.
       def unchanged
-        Result.new(status: :unavailable, live: true, entries: [], updates: [], cursor: @cursor, reset: false)
+        Result.new(status: :unavailable, live: true, entries: [], updates: [], commands: nil, cursor: @cursor, reset: false)
       end
 
       # One exec for every file: the pod-exec handshake is the expensive part.
@@ -98,6 +99,7 @@ module Sessions
       def script(transcript, offsets)
         cases = offsets.map { |path, offset| "'#{path}') off=#{offset} ;;" }.join(" ")
         pattern = transcript.line_pattern
+        commands = transcript.commands_pattern && "head -c \"$end\" \"$f\" | grep -h -F '#{transcript.commands_pattern}' | tail -n 1;"
         <<~SH.squish
           t=$(mktemp);
           whole() { p=0; if [ "$2" -gt 0 ] && [ "$(tail -c 1 "$1" | wc -l)" -eq 0 ]; then p=$(tail -n 1 "$1" | wc -c); fi; echo $(($2 - p)); };
@@ -114,7 +116,8 @@ module Sessions
             else
               end=$(whole "$f" "$size");
               printf '\\n#{FILE_MARKER} %s %s full\\n' "$f" "$end";
-              head -c "$end" "$f" | grep -h -E '#{pattern}' | tail -c #{MAX_BYTES};
+              #{commands}
+              head -c "$end" "$f" | grep -h -E '#{pattern}' | tail -c #{@max_bytes};
             fi;
           done;
           rm -f "$t"; :
@@ -136,28 +139,32 @@ module Sessions
         return empty(:unavailable, live: false) if logs.empty?
 
         pattern = Regexp.new(transcript.line_pattern)
-        parsed = logs.map { |log| transcript.parse(conversation(log, pattern), origin: log.name) }
+        parsed = logs.map { |log| transcript.parse(conversation(log, pattern, transcript.commands_pattern), origin: log.name) }
         result(parsed, live: false, cursor: nil, reset: true)
       end
 
-      def conversation(log, pattern)
+      # The newest MAX_BYTES of the conversation, after the line the CLI last listed its
+      # commands on, wherever that is.
+      def conversation(log, pattern, commands_pattern)
         lines = []
         bytes = 0
+        commands = nil
         Sessions::LogSource.new(log.file, size: log.file_size || log.file.size).each_line do |line|
           next unless line.match?(pattern)
 
+          commands = line if commands_pattern && line.include?(commands_pattern)
           lines << line
           bytes += line.bytesize
-          bytes -= lines.shift.bytesize while bytes > MAX_BYTES && lines.size > 1
+          bytes -= lines.shift.bytesize while bytes > @max_bytes && lines.size > 1
         end
-        lines.join
+        [ commands, *lines ].compact.join
       end
 
       def result(parsed, live:, cursor:, reset:)
         entries = in_order(parsed).flat_map(&:entries)
         updates = parsed.flat_map(&:updates)
         Result.new(status: :ok, live: live, entries: redact(entries), updates: redact(updates),
-                   cursor: cursor && Reader.encode(cursor), reset: reset)
+                   commands: parsed.filter_map(&:commands).last, cursor: cursor && Reader.encode(cursor), reset: reset)
       end
 
       # Several transcript files read as one conversation, one after another, each in its
