@@ -5,6 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { IconArrowDownLeft, IconArrowUpRight, IconCheck, IconCopy } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useState } from 'react';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 import { formatDateTimeShort } from 'shared/lib/formatDate';
 import {
@@ -33,7 +34,7 @@ async function postForInbox(url: string, failure: string): Promise<EmailInbox | 
   const res = await apiFetch(url, { method: 'POST' });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.email_inbox) {
-    notifications.show({ message: (data.errors ?? [failure]).join(', '), color: 'red' });
+    notifications.show({ message: errorMessage(data) ?? failure, color: 'red' });
     return null;
   }
   return data.email_inbox as EmailInbox;

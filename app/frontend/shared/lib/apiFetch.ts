@@ -1,5 +1,6 @@
 import { notifications } from '@mantine/notifications';
 
+import { errorCode, errorDetails, errorMessage } from 'shared/lib/apiError';
 import { allowUnload } from 'shared/lib/unsaved-changes/guards';
 
 // The XSRF-TOKEN cookie is rewritten on every page response (inertia_rails), so it
@@ -46,9 +47,9 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 async function stepUpUrlOf(res: Response): Promise<string | null> {
   if (res.status !== 403) return null;
   try {
-    const body = (await res.clone().json()) as { error?: unknown; stepUpUrl?: unknown };
-    const url = body.stepUpUrl;
-    if (body.error !== 'step_up_required' || typeof url !== 'string') return null;
+    const body: unknown = await res.clone().json();
+    const url = errorDetails(body)?.stepUpUrl;
+    if (errorCode(body) !== 'step_up_required' || typeof url !== 'string') return null;
     return url.startsWith('/') && !url.startsWith('//') ? url : null;
   } catch {
     return null;
@@ -78,19 +79,10 @@ async function readBody(res: Response): Promise<unknown> {
   }
 }
 
-function serverMessage(body: unknown): string | null {
-  if (body && typeof body === 'object') {
-    const { error, message, errors } = body as { error?: unknown; message?: unknown; errors?: unknown };
-    for (const candidate of [message, error]) if (typeof candidate === 'string' && candidate) return candidate;
-    if (Array.isArray(errors) && errors.length > 0) return errors.map(String).join(', ');
-  }
-  return null;
-}
-
 /** The ApiError for a non-2xx answer; reads its body. */
 export async function toApiError(res: Response): Promise<ApiError> {
   const body = await readBody(res);
-  return new ApiError(res.status, serverMessage(body) ?? `Request failed (${res.status})`, body);
+  return new ApiError(res.status, errorMessage(body) ?? `Request failed (${res.status})`, body);
 }
 
 /**

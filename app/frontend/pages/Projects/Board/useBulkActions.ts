@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { notifications } from '@mantine/notifications';
 import { useCallback } from 'react';
 
+import { errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 import { apiV1ProjectTaskPath, bulkActionsApiV1ProjectTasksPath } from 'shared/routes';
 
@@ -83,7 +84,7 @@ export function useBulkActions({ projectId, onSuccess }: UseBulkActionsOptions) 
           notifications.show({
             color: 'red',
             title: 'Bulk action failed',
-            message: (err as { errors?: string[] }).errors?.[0] ?? 'An error occurred.',
+            message: errorMessage(err) ?? 'An error occurred.',
           });
           return;
         }
@@ -159,7 +160,7 @@ export function useBulkActions({ projectId, onSuccess }: UseBulkActionsOptions) 
           notifications.show({
             color: 'red',
             title: 'Bulk action failed',
-            message: (err as { errors?: string[] }).errors?.[0] ?? 'An error occurred.',
+            message: errorMessage(err) ?? 'An error occurred.',
           });
           return;
         }

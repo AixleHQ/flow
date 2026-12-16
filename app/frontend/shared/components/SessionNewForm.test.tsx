@@ -151,8 +151,9 @@ describe('SessionNewForm', () => {
       status: 422,
       json: () =>
         Promise.resolve({
-          error: 'Connect required before launching: Sentry',
-          reauth_required: [{ mcp_server_id: 5, name: 'Sentry', connect_url: '/oauth/mcp/5/connect' }],
+          code: 'reauth_required',
+          message: 'Connect required before launching: Sentry',
+          details: { connections: [{ mcp_server_id: 5, name: 'Sentry', connect_url: '/oauth/mcp/5/connect' }] },
         }),
     } as Response);
 
@@ -175,10 +176,13 @@ describe('SessionNewForm', () => {
       status: 422,
       json: () =>
         Promise.resolve({
-          error: 'Connect required before launching: Sentry',
-          reauth_required: [
-            { mcp_server_id: 5, name: 'Sentry', connect_url: '/oauth/mcp/5/connect', connect_method: 'post' },
-          ],
+          code: 'reauth_required',
+          message: 'Connect required before launching: Sentry',
+          details: {
+            connections: [
+              { mcp_server_id: 5, name: 'Sentry', connect_url: '/oauth/mcp/5/connect', connect_method: 'post' },
+            ],
+          },
         }),
     } as Response);
     // jsdom does not navigate on form submission; the submitted form is what matters.

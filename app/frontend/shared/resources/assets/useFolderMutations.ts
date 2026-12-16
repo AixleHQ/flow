@@ -2,19 +2,24 @@ import { router } from '@inertiajs/react';
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 
+import { errorDetails, errorMessage } from 'shared/lib/apiError';
 import { apiFetch } from 'shared/lib/apiFetch';
 
-interface ErrorBody {
-  error?: string;
+interface ParsedError {
+  message: string;
   itemCount?: number;
 }
 
-async function parseError(res: Response, fallback: string): Promise<ErrorBody> {
+async function parseError(res: Response, fallback: string): Promise<ParsedError> {
   try {
-    const body = (await res.json()) as ErrorBody;
-    return { error: body.error ?? fallback, itemCount: body.itemCount };
+    const body: unknown = await res.json();
+    const itemCount = errorDetails(body)?.itemCount;
+    return {
+      message: errorMessage(body) ?? fallback,
+      itemCount: typeof itemCount === 'number' ? itemCount : undefined,
+    };
   } catch {
-    return { error: fallback };
+    return { message: fallback };
   }
 }
 
@@ -39,8 +44,8 @@ export function useFolderMutations(foldersApiBase: string) {
         body: JSON.stringify({ folder: { path } }),
       });
       if (!res.ok) {
-        const { error: message } = await parseError(res, 'Failed to create folder');
-        setError(message ?? 'Failed to create folder');
+        const { message } = await parseError(res, 'Failed to create folder');
+        setError(message);
         return false;
       }
       reload();
@@ -63,8 +68,8 @@ export function useFolderMutations(foldersApiBase: string) {
         body: JSON.stringify({ from_path: fromPath, to_path: toPath }),
       });
       if (!res.ok) {
-        const { error: message } = await parseError(res, 'Failed to rename folder');
-        setError(message ?? 'Failed to rename folder');
+        const { message } = await parseError(res, 'Failed to rename folder');
+        setError(message);
         return false;
       }
       reload();
@@ -86,9 +91,8 @@ export function useFolderMutations(foldersApiBase: string) {
         body: JSON.stringify({ path, recursive }),
       });
       if (!res.ok) {
-        const { error: message, itemCount } = await parseError(res, 'Failed to delete folder');
-        if (itemCount === undefined)
-          notifications.show({ message: message ?? 'Failed to delete folder', color: 'red' });
+        const { message, itemCount } = await parseError(res, 'Failed to delete folder');
+        if (itemCount === undefined) notifications.show({ message, color: 'red' });
         return { ok: false, itemCount };
       }
       notifications.show({ message: recursive ? 'Folder and its contents deleted' : 'Folder deleted', color: 'green' });

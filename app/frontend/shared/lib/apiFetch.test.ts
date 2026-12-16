@@ -106,7 +106,10 @@ describe('apiFetch step-up', () => {
 
   it("goes to the company's step-up page instead of reporting the refusal", async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ error: 'step_up_required', stepUpUrl: '/step_up?company_id=4' }, 403),
+      json(
+        { code: 'step_up_required', message: 'Sign in again', details: { stepUpUrl: '/step_up?company_id=4' } },
+        403,
+      ),
     );
     const show = vi.spyOn(notifications, 'show').mockImplementation(() => '');
 
@@ -118,15 +121,26 @@ describe('apiFetch step-up', () => {
   });
 
   it('reports any other refusal as before', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'Not authorized' }, 403));
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      json({ code: 'not_authorized', message: 'Not authorized', error: 'Not authorized' }, 403),
+    );
 
     await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toThrow('Not authorized');
     expect(assign).not.toHaveBeenCalled();
   });
 
+  it('still reads the reason of an endpoint that has no code yet', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ errors: ['Name is blank', 'Key is taken'] }, 422));
+
+    await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toThrow('Name is blank, Key is taken');
+  });
+
   it('does not follow a step-up address off this site', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ error: 'step_up_required', stepUpUrl: '//elsewhere.example/step_up' }, 403),
+      json(
+        { code: 'step_up_required', message: 'Sign in again', details: { stepUpUrl: '//elsewhere.example/step_up' } },
+        403,
+      ),
     );
 
     await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toBeInstanceOf(ApiError);
