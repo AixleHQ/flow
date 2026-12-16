@@ -230,5 +230,99 @@ module Coder
 
       assert_not_kind_of Coder::Errors::QuotaError, error
     end
+
+    NOW = Time.utc(2030, 1, 1, 8)
+    LEASE = 60.minutes
+    RENEW_BELOW = 40.minutes
+    MIN_AHEAD = 30.minutes
+
+    def stub_workspace(deadline: nil, max_deadline: nil, transition: "start", job: "succeeded")
+      build = { "transition" => transition, "job" => { "status" => job },
+                "deadline" => deadline&.iso8601, "max_deadline" => max_deadline&.iso8601 }.compact
+      stub_get("/api/v2/users/me/workspace/ws-1", { id: "u1", name: "ws-1", latest_build: build })
+    end
+
+    def stub_extend(status: 200, body: { message: "Deadline updated" })
+      stub_request(:put, "#{@base}/api/v2/workspaces/u1/extend").to_return(status: status, body: body.to_json)
+    end
+
+    def extend_deadline(now: NOW) = @service.extend_deadline("ws-1", lease: LEASE, renew_below: RENEW_BELOW, min_ahead: MIN_AHEAD, now: now)
+
+    test "extend_deadline moves a deadline under 40 minutes away to 60 minutes from now" do
+      stub_workspace(deadline: NOW + 39.minutes)
+      stub = stub_extend.with(body: { deadline: (NOW + 60.minutes).iso8601 }.to_json)
+
+      assert_equal :extended, extend_deadline
+      assert_requested stub
+    end
+
+    test "extend_deadline leaves a deadline 40 minutes or more away alone" do
+      stub_workspace(deadline: NOW + 41.minutes)
+      stub = stub_extend
+
+      assert_equal :current, extend_deadline
+      assert_not_requested stub
+    end
+
+    test "extend_deadline asks for the max deadline when it is sooner than a lease" do
+      stub_workspace(deadline: NOW + 10.minutes, max_deadline: NOW + 45.minutes)
+      stub = stub_extend.with(body: { deadline: (NOW + 45.minutes).iso8601 }.to_json)
+
+      assert_equal :extended, extend_deadline
+      assert_requested stub
+    end
+
+    test "extend_deadline makes no call when the max deadline is under 30 minutes away" do
+      stub_workspace(deadline: NOW + 10.minutes, max_deadline: NOW + 25.minutes)
+      stub = stub_extend
+
+      assert_equal :at_max_deadline, extend_deadline
+      assert_not_requested stub
+    end
+
+    test "extend_deadline never moves a deadline back" do
+      stub_workspace(deadline: NOW + 35.minutes, max_deadline: NOW + 35.minutes)
+      stub = stub_extend
+
+      assert_equal :at_max_deadline, extend_deadline
+      assert_not_requested stub
+    end
+
+    test "extend_deadline answers manual for a workspace without a deadline" do
+      stub_workspace
+      stub = stub_extend
+
+      assert_equal :manual, extend_deadline
+      assert_not_requested stub
+    end
+
+    test "extend_deadline answers not_running for a stopped workspace and gone for an unknown one" do
+      stub_workspace(deadline: NOW + 5.minutes, transition: "stop")
+      assert_equal :not_running, extend_deadline
+
+      stub_request(:get, "#{@base}/api/v2/users/me/workspace/ws-1").to_return(status: 404, body: "{}")
+      assert_equal :gone, extend_deadline
+    end
+
+    test "extend_deadline answers refused when Coder answers the move with 400 or 409" do
+      stub_workspace(deadline: NOW + 5.minutes)
+
+      [ 400, 409 ].each do |status|
+        stub_extend(status: status, body: { message: "Cannot extend workspace" })
+        assert_equal :refused, extend_deadline, status
+      end
+    end
+
+    test "extend_deadline raises OperationError when Coder fails or cannot be reached" do
+      stub_workspace(deadline: NOW + 5.minutes)
+      stub_extend(status: 500, body: {})
+      assert_raises(Coder::Errors::OperationError) { extend_deadline }
+
+      stub_request(:put, "#{@base}/api/v2/workspaces/u1/extend").to_timeout
+      assert_raises(Coder::Errors::OperationError) { extend_deadline }
+
+      stub_request(:get, "#{@base}/api/v2/users/me/workspace/ws-1").to_return(status: 401, body: "{}")
+      assert_raises(Coder::Errors::OperationError) { extend_deadline }
+    end
   end
 end

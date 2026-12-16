@@ -723,7 +723,7 @@ QA of the task measures with the method of row 18: **from the session's creation
 
 ## 19. Keeping a busy workspace up: the platform moves the autostop deadline (row 29)
 
-**Status:** proposed (task #355, "Runners 29"). Written against `origin/develop` after row 28 (#321). This section is the authority for the deferred item of §17 and **replaces D43** (D25, D37 and D38 stay dropped: the earlier design's column and settings are not brought back). It **revises** the sentence of §18.1, §18.4 and §18.5 that says warm reuse needs the template's autostop off or longer than a session: a session no longer needs it, and warm reuse needs only an autostop longer than the gap between sessions (§19.4). Where an earlier section and this one disagree, this one wins once row 29 is built.
+**Status:** built (task #355, "Runners 29"). Written against `origin/develop` after row 28 (#321). This section is the authority for the deferred item of §17 and **replaces D43** (D25, D37 and D38 stay dropped: the earlier design's column and settings are not brought back). It **revises** the sentence of §18.1, §18.4 and §18.5 that says warm reuse needs the template's autostop off or longer than a session: a session no longer needs it, and warm reuse needs only an autostop longer than the gap between sessions (§19.4). Where an earlier section and this one disagree, this one wins once row 29 is built.
 
 ### 19.1 The problem
 

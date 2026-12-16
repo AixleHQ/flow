@@ -29,6 +29,11 @@ module Coder
     # The ids of the environment holders that hold a workspace through the integration.
     def environment_holder_ids(integration) = Infrastructure::LockService.new(integration).environment_holder_ids
 
+    # Keeps the workspace's autostop deadline ahead (Infrastructure::WorkspaceService#extend_deadline):
+    # answers :extended, :current, :manual, :not_running, :gone, :at_max_deadline or :refused, and
+    # raises `Coder::Errors::OperationError` when Coder cannot be reached or refuses the call.
+    def extend_deadline(integration:, workspace_name:, **options) = Infrastructure::WorkspaceService.new(integration).extend_deadline(workspace_name, **options)
+
     # -- What a holder does on a workspace it holds (Core::Commands) ------------------
 
     def exec!(...) = Core::Commands.exec!(...)

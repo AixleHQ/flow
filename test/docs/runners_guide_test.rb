@@ -15,7 +15,7 @@ class RunnersGuideTest < ActiveSupport::TestCase
     "the machines are virtual machines" => "**A virtual machine**",
     "root or passwordless sudo" => "Root or passwordless `sudo`",
     "systemd and Docker" => "**systemd**, and **Docker**",
-    "autostop must be off or longer than a session" => "Autostop off, or longer than a session",
+    "the template's autostop stays on and the platform keeps a busy workspace up" => "Keep the template's autostop on, or turn it off",
     "when workspaces are deleted" => "when you Revoke an environment or the runner, and when you delete the runner",
     "keeping the integrations apart is the customer's job" => "is your job",
     "the three policies" => "### The three policies",

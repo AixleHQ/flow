@@ -22,6 +22,7 @@ governance, community health — carry none.
 
 - **Tasks**: `GET /api/v1/projects/:id/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
 - Sentry receives less from the Rails app and the Temporal worker: no Rails log lines, no SQL text, no query strings, and `[token]` in place of a path segment that works as a credential (sign-in, reset, invitation, share and chat account links, webhook addresses). For operators: Sentry Logs keep one entry per web request, so a search or alert built there on Rails log lines has to move to the application logs.
+- Runners: a `coder` runner's workspace is no longer stopped by the template's autostop while a session runs on it. The platform moves the workspace's autostop deadline forward through the Coder API while the environment is in use, so the template's autostop can stay on. An idle workspace still stops by the autostop, and the next session then builds a new one.
 
 ### Fixed
 

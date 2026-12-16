@@ -187,7 +187,7 @@ export const CODER_INTEGRATION_NOTES: string[] = [
   'The integration’s workspace pool and quota are shared with whatever else uses it, such as agents that run commands in Coder workspaces.',
   'A fresh runner takes free workspaces of the pool and deletes them after each session.',
   CODER_COST_NOTE,
-  'A warm workspace needs the template’s autostop off, or longer than the gap between sessions: a workspace that Coder stopped is retired and the next session builds a new one.',
+  'The platform keeps a busy workspace up by moving its autostop deadline. An idle warm workspace stops by the template’s autostop, and the next session then builds a new one.',
   'Workspaces come from the integration’s default template.',
 ];
 

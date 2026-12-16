@@ -107,6 +107,15 @@ module Coder
           )
         end
 
+        # Moves the workspace's autostop deadline (`coder schedule extend`). Coder answers
+        # 400 for a deadline under 29 minutes ahead or past the build's max deadline, and
+        # 409 for a workspace that is not running or whose shutdown is manual.
+        def extend_workspace(coder_url:, session_token:, workspace_id:, deadline:)
+          response = request(:put, "/api/v2/workspaces/#{workspace_id}/extend",
+                             coder_url: coder_url, session_token: session_token, body: { deadline: deadline.utc.iso8601 })
+          assert_ok!(response, op: "extend_workspace")
+        end
+
         # Raises like every other call here. Collapsing failures to `[]` made an
         # expired token or a 403 indistinguishable from "the template isn't
         # there", and callers reported the latter.
@@ -155,6 +164,7 @@ module Coder
           case method
           when :get   then conn.get(path)
           when :post  then conn.post(path) { |req| set_json_body(req, body) }
+          when :put   then conn.put(path) { |req| set_json_body(req, body) }
           when :patch then conn.patch(path) { |req| set_json_body(req, body) }
           else
             raise ApiError, "unsupported HTTP method: #{method.inspect}"

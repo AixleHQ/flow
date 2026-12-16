@@ -40,6 +40,12 @@ module Runners
           @exec.call(**options)
         end
 
+        # What `::Coder::Interface.extend_deadline` answers for the environment's workspace.
+        def extend_deadline(environment, lease:, renew_below:, min_ahead:, now:)
+          ::Coder::Interface.extend_deadline(integration: @integration, workspace_name: environment.external_id,
+                                             lease: lease, renew_below: renew_below, min_ahead: min_ahead, now: now)
+        end
+
         # The integration's own check of its token: `{ status: :active }` or
         # `{ status: :error, error:, message: }`.
         def test_connection
