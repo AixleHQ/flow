@@ -111,13 +111,19 @@ describe('GettingStarted/GettingStartedPage', () => {
     localStorage.setItem(
       'product-tour',
       JSON.stringify({
-        tour: { variant: 'a', stepId: 'a5', projectId: null, runId: null, pausedAt: '/templates/aixle/hello-flow' },
+        tour: {
+          variant: 'a',
+          stepId: 'a-install',
+          projectId: null,
+          runId: null,
+          pausedAt: '/templates/aixle/hello-flow',
+        },
         watched: null,
       }),
     );
     renderGettingStarted();
 
-    expect(screen.getByText('Step 5 of 18')).toBeInTheDocument();
+    expect(screen.getByText('Step 4 of 13')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start over' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Continue tour' }));

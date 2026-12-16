@@ -23,7 +23,7 @@ export interface Highlight {
   primary?: HighlightAction;
   /** Shown left of the primary button. */
   actions: HighlightAction[];
-  /** "3 of 18", next to the title. */
+  /** "3 of 13", next to the title. */
   progress?: string;
   /** The close button in the corner. It pauses the tour; finishing it for good lives on Getting started. */
   onClose?: () => void;
