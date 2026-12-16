@@ -13,7 +13,7 @@ class ProjectHandover
       candidates: candidate_rows(company.ownership_candidates),
       # CompanyMembership.heir_for's order: the dialog preselects the first of
       # these who is not the member leaving.
-      heir_ids: company.company_memberships.active.administering.of_present_users.default_order.pluck(:user_id)
+      heir_ids: company.company_memberships.active.direct.administering.of_present_users.default_order.pluck(:user_id)
     }
   end
 
