@@ -259,4 +259,41 @@ describe('useBoardDnd', () => {
 
     await waitFor(() => expect(result.current.columns.map((c) => c.id)).toEqual([100, 200, 300]));
   });
+
+  describe('the click that ends a drag', () => {
+    // False when the click was cancelled, so the browser would not follow a card's link.
+    const click = (detail: number) =>
+      document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+    const press = () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+
+    const dragAndDrop = async () => {
+      const task = buildBoardTask({ id: 1, boardColumnId: 100, position: 0 });
+      const { result } = renderHook(() => useBoardHarness([task]));
+      act(() => result.current.handleDragStart(pickUp(task)));
+      await act(async () => {
+        await result.current.handleDragEnd(dropOnCard(task, task));
+      });
+    };
+
+    afterEach(press);
+
+    it('does not follow the link of the dropped card', async () => {
+      await dragAndDrop();
+
+      expect(click(1)).toBe(false);
+    });
+
+    it('leaves the next ordinary click alone', async () => {
+      await dragAndDrop();
+      press();
+
+      expect(click(1)).toBe(true);
+    });
+
+    it('leaves a keyboard click on a card alone', async () => {
+      await dragAndDrop();
+
+      expect(click(0)).toBe(true);
+    });
+  });
 });

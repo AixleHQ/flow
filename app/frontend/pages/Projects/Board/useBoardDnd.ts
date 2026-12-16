@@ -5,6 +5,7 @@ import { type Dispatch, type SetStateAction, useCallback, useRef, useState } fro
 import { apiMutate } from 'shared/lib/apiFetch';
 import { moveApiV1ProjectTaskPath, reorderApiV1ProjectColumnsPath } from 'shared/routes';
 
+import { cancelDragClick } from './cancelDragClick';
 import type { PendingMove } from './useBoardTaskPages';
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
@@ -76,6 +77,7 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
   tasksRef.current = tasks;
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
+    cancelDragClick();
     const data = event.active.data.current;
     if (data?.type === 'column') {
       dragTypeRef.current = 'column';
