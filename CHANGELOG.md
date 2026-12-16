@@ -28,6 +28,7 @@ governance, community health — carry none.
 ### Changed
 
 - **Integrations**: Aixle Insights now learns how each exported session's agent is paid for: on a subscription (with the plan, such as Claude Max or ChatGPT Pro, when the login names it) or per token through an API key or Amazon Bedrock. Flow reads this from the login the session started on and sends no part of the login itself.
+- **Workflows**: the **Suggest models** window is simpler: each runtime tab lists every step as now → suggested model, with how much cheaper it is, the steps with nothing to change last, and the reasons under Why. A step whose model is below its bar is now offered the cheapest model that is enough, marked *costs more*.
 - **Profile**: calls your own AI assistant makes to Flow's MCP server now count in product analytics wherever it is on: which tool, how long it took, whether it failed and which assistant called. What was asked and what Flow answered is never sent.
 
 ### Fixed

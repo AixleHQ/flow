@@ -302,12 +302,15 @@ edit the workflow, on a deployment with a classifier key (`JEV_API_KEY`).
   Claude Sonnet 5.5, a hard one Claude Opus 5.5, measured on one scale from public benchmarks. A model
   that is weak at specialist work the step needs (code, documents, a browser, data, security…) is
   ruled out even above the bar.
-- **A tab per runtime.** The suggestion is the cheapest model that fits, priced at the vendor's list
-  price for input and output tokens, with the next ones that fit and the current model's standing.
-  On the step's own runtime only a cheaper model is offered. When no model of a runtime reaches the
-  bar, its strongest is offered, marked *below the bar*. **Why** shows the bar, the model's level on
-  each kind of work the step needs, the benchmark behind it with a link to its leaderboard, and the
-  models that were ruled out.
+- **A tab per runtime.** It opens with how many steps can use a cheaper model, then lists each step
+  as *now → suggested*: the cheapest model that is enough, priced at the vendor's list price for
+  input and output tokens, and how much cheaper it is. On the step's own runtime a step that is enough
+  is offered only a cheaper model; a step below its bar, or weak at the work that decides, is offered
+  the cheapest model that is enough, marked *costs more*. Steps with nothing to change are listed last.
+  When no model of a runtime reaches the bar, its strongest is offered, marked *below the bar*.
+  **Why** says in a sentence why that model, then shows the model's level on each kind of work the
+  step needs, the benchmark behind it with a link to its leaderboard, the other models that are
+  enough, and those that were ruled out.
 - **Use** sets the step's runtime and model in the editor, as the step's pickers do; **Save** keeps
   it. A pinned step runs only on that runtime and model: when the runtime runs out of quota, the step
   waits instead of moving to the next runtime in your order.
