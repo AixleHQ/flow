@@ -1,0 +1,20 @@
+I'll run the probe command
+now, then stop after a one-
+word reply.
+[32m◆ [1m[39mRan [0mthe probe echo command
+[2m$ [0m[36mecho[34m probe-ok[39m
+
+  probe-ok
+◆ [1;2mThought[0;2m for 0.0s[0m
+[2m[38;2;88;88;88m┃ [3m[39mThe user asked me to reply[0m
+[2m[38;2;88;88;88m┃ [3m[39mwith the single word DONE-[0m
+[2m[38;2;88;88;88m┃ [3m[39mONE and end my turn. Do NOT[0m
+[2m[38;2;88;88;88m┃ [3m[39mcall any aixle-tools tool.[0m
+[2m[38;2;88;88;88m┃ [3m[39mThe echo command succeeded.[0m
+[2m[38;2;88;88;88m┃ [3m[39mI should just reply DONE-[0m
+[2m[38;2;88;88;88m┃ [3m[39mONE.[0m
+DONE-ONE
+[2mWorked for 3.6s[0m
+[2mminimal · /help
+[0m❯
+Grok 4.7 (high)[2m · [0malways-appr…

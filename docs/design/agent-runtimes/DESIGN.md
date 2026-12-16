@@ -2668,7 +2668,7 @@ container's state says nothing about the CLI itself, and hosted sessions do not 
   through the proxy sidecar (§6.9.3) to the platform, as on hosted.
 - **A silent session is reaped by `Sessions::Checks::NoOutput`** after 30 minutes without
   output (`NO_OUTPUT_THRESHOLD`), fed by the `exec` snapshot of the session monitor
-  (`Sessions::Snapshot::ExecSource`, 2026-11-11), on its pass, every minute. For Kiro, output means a change on its rendered screen: bytes that only
+  (`Sessions::Snapshot::ExecSource`, 2026-11-11), on its pass, every minute. For Kiro and Codex, output means a change on its rendered screen: bytes that only
   repaint the same screen do not count (task #208, `SCREEN_RULE_RUNTIMES`). A CLI that exited back to the
   shell falls silent, and this is what catches it, as on hosted.
 - **A dead container fails the session with `DeadContainerScan` semantics,** from the

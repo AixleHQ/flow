@@ -1,0 +1,24 @@
+  performance at a lower cost.
+
+[48;2;68;68;68m
+[1;2m› [0m[38;2;238;238;238m[48;2;68;68;68mUse your exec_command tool to run [38;2;166;227;161mpython3 -c "import time; time.sleep(300)"[39m
+  [38;2;238;238;238mwith yield_time_ms set to 2000,[39m
+  [38;2;238;238;238mso that the tool returns while the command keeps running in its terminal[39m
+  [38;2;238;238;238msession. Do not poll it and do not wait.[39m
+  [38;2;238;238;238mReply STARTED and end your turn without calling any aixle-tools tool.[39m
+
+
+[2m[49m• [0mI’ll launch the command with a two-second yield and leave it running without
+  polling.
+
+[2m• [0mSTARTED
+
+[2m  Worked for 8s • 14:43[0m
+
+[2m  1 background terminal running · /ps to view · /stop to close[0m
+
+
+[1m›[0m [2mAsk Codex to do anything[0m
+
+  [38;2;246;226;183mGPT-6.3-Astra default[39m · [38;2;171;223;167m/workspace[39m · [38;2;242;205;205mRun long-running sleep command[39m
+  [1m←[0m for agents · [1m?[0m for shortcuts

@@ -28,6 +28,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Sessions & Runs**: an automatic step on Claude Code, Codex, Gemini CLI or Grok whose agent ends its turn without calling `finish_session` now gets the reminder Kiro, Copilot, Antigravity, Cursor and OpenCode agents already got, up to 3 times, and then fails with a message saying so, instead of staying running until someone cancels it. The 30-minute silence limit now judges a Codex step by its screen, so a terminal that only redraws an unchanged screen, as it does when someone opens it, no longer keeps a parked step alive.
 - **Sessions & Runs**: an OpenCode session started without a model runs on a model of the provider you signed in
   with. OpenCode could pick its default from OpenCode Zen instead, which a Go subscription refuses as "billed from
   your balance".
