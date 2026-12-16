@@ -2235,9 +2235,9 @@ describe('Projects/Workflows/BuilderPage model suggestions', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Suggest models' }));
     const row = await screen.findByRole('group', { name: 'Draft spec' });
-    expect(within(row).getByText('Also pins the step to Claude Code')).toBeInTheDocument();
+    expect(within(row).getByText('also pins it to Claude Code')).toBeInTheDocument();
     await userEvent.click(within(row).getByRole('button', { name: 'Use Claude Haiku 5.5' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     expect(screen.getByRole('combobox', { name: 'Required agent runtime' })).toHaveValue('Claude Code');
