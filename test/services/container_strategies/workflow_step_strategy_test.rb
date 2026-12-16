@@ -308,6 +308,50 @@ module ContainerStrategies
       assert_includes downloads.first, Shellwords.escape(collect_url), "the farther step's copy is written first"
     end
 
+    test "inject_prior_step_outputs stops copying when the activity is cancelled" do
+      fake = stub_container_runtime(agent_type: "claude_code")
+      Settings.stubs(:container_asset_host).returns(nil)
+
+      workflow = create(:workflow, scope: @project)
+      dep_step = create(:step, workflow: workflow, position: 1)
+      current_step = create(:step, workflow: workflow, position: 2, depends_on_step_ids: [ dep_step.id ])
+      workflow_run = create(:workflow_run, workflow: workflow, project: @project, user: @user)
+      dep_step_run = create(:step_run, workflow_run: workflow_run, step: dep_step)
+      session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "claude_code")
+      create(:step_run, workflow_run: workflow_run, step: current_step, terminal_session: session)
+      %w[first.md second.md].each do |name|
+        workflow_run.workflow_run_assets.create!(
+          name: name, produced_by_step_run: dep_step_run, content_type: "text/markdown", file_size: 5,
+          file: WorkflowRunAssetUploader.upload(StringIO.new("prior"), :store)
+        )
+      end
+      fake.raise_on_exec("/workspace/assets/first.md", error: Temporalio::Error::CanceledError.new("Activity canceled"))
+
+      assert_raises(Temporalio::Error::CanceledError) do
+        build_strategy(session: session).send(:inject_prior_step_outputs, "abc123")
+      end
+      assert_not(fake.execs.any? { |c| Array(c).join(" ").include?("/workspace/assets/second.md") })
+    end
+
+    test "inject_prior_step_outputs stops copying run input assets when the activity is cancelled" do
+      fake = stub_container_runtime(agent_type: "claude_code")
+      Settings.stubs(:container_asset_host).returns(nil)
+
+      workflow = create(:workflow, scope: @project)
+      step = create(:step, workflow: workflow, position: 1)
+      workflow_run = create(:workflow_run, workflow: workflow, project: @project, user: @user)
+      session = create(:terminal_session, :agent_session, user: @user, project: @project, agent_type: "claude_code")
+      create(:step_run, workflow_run: workflow_run, step: step, terminal_session: session)
+      input_asset = create(:asset, scope: @project.company, name: "brief.md", created_by: @user)
+      create(:asset_version, :with_file, asset: input_asset, version: 1, uploaded_by: @user)
+      workflow_run.update!(input_asset_ids: [ input_asset.id ])
+      fake.raise_on_exec("/workspace/assets/brief.md", error: Temporalio::Error::CanceledError.new("Activity canceled"))
+
+      assert_raises(Temporalio::Error::CanceledError) do
+        build_strategy(session: session).send(:inject_prior_step_outputs, "abc123")
+      end
+    end
+
     test "inject_prior_step_outputs writes the request body of the webhook that started the run, as the agent" do
       fake = stub_container_runtime(agent_type: "claude_code")
       session, _step_run, _step, workflow_run = create_workflow_step_session
