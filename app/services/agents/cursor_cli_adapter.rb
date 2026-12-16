@@ -79,6 +79,10 @@ module Agents
       config.slice("accessToken", "refreshToken").compact
     end
 
+    def billing_profile(credentials)
+      { "billing_mode" => "subscription" } if credentials["accessToken"].present?
+    end
+
     # Generate auth.json for a new container
     def generate_config(credentials, _workflow_config = {})
       {

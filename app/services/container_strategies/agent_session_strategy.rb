@@ -155,6 +155,7 @@ module ContainerStrategies
       credential&.config_data
       refresh_expiring_credential!(credential, session)
       adapter.repair_credential!(credential) if credential
+      session.record_agent_billing!(credential && adapter.billing_profile(credential.config_data))
       initial_write_error = nil
       begin
         SessionContextService.assemble_session_context(container, session, credential: credential)
