@@ -30,12 +30,14 @@ const makeIntegration = (overrides: Partial<Integration> = {}): Integration =>
     ...overrides,
   });
 
+const BASE = '/company/projects/1/integrations';
+
 describe('IntegrationsContent', () => {
   it('renders the title and a row for each seeded integration', () => {
     renderPage(
       <IntegrationsContent
-        title="Company Integrations"
-        basePath="/company/integrations"
+        title="Integrations"
+        basePath={BASE}
         integrations={[
           makeIntegration({ id: 1, name: 'Acme GitHub' }),
           makeIntegration({ id: 2, name: 'Acme GitLab', provider: 'gitlab' }),
@@ -44,7 +46,7 @@ describe('IntegrationsContent', () => {
       { props: settingsProps },
     );
 
-    expect(screen.getByRole('heading', { name: 'Company Integrations' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Integrations' })).toBeInTheDocument();
     expect(screen.getByText('Acme GitHub')).toBeInTheDocument();
     expect(screen.getByText('Acme GitLab')).toBeInTheDocument();
     expect(screen.getAllByText(/Jane Doe/)).toHaveLength(2);
@@ -309,14 +311,6 @@ describe('IntegrationsContent', () => {
     await user.click(screen.getByRole('button', { name: /Connect/ }));
     await user.click(await screen.findByRole('menuitem', { name: 'Linear' }));
     expect(await screen.findByRole('dialog', { name: 'Connect Linear' })).toBeInTheDocument();
-  });
-
-  it('does not offer Linear outside a project', () => {
-    renderPage(<IntegrationsContent title="Integrations" basePath="/company/integrations" integrations={[]} />, {
-      props: settingsProps,
-    });
-
-    expect(screen.queryByRole('button', { name: 'Linear' })).not.toBeInTheDocument();
   });
 
   it('opens the team picker for the connection the Linear app just made', async () => {
@@ -765,10 +759,9 @@ describe('IntegrationsContent', () => {
   });
 
   it('shows the empty state when there are no integrations', () => {
-    renderPage(
-      <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-      { props: settingsProps },
-    );
+    renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+      props: settingsProps,
+    });
 
     expect(screen.getByText('No integrations connected')).toBeInTheDocument();
     // The empty-state action buttons are labeled by provider name only ("GitHub", "GitLab", ...).
@@ -776,10 +769,9 @@ describe('IntegrationsContent', () => {
   });
 
   it('connecting GitLab with a valid token fires a router.post with the gitlab payload', async () => {
-    renderPage(
-      <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-      { props: settingsProps },
-    );
+    renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+      props: settingsProps,
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'GitLab' }));
 
@@ -788,7 +780,7 @@ describe('IntegrationsContent', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
 
     expect(router.post).toHaveBeenCalledWith(
-      '/company/integrations',
+      BASE,
       expect.objectContaining({ provider: 'gitlab', personalAccessToken: 'glpat-secret-token' }),
       expect.objectContaining({ preserveScroll: true }),
     );
@@ -816,10 +808,9 @@ describe('IntegrationsContent', () => {
   });
 
   it('keeps the GitLab dialog open with the reason when GitLab refuses the token', async () => {
-    renderPage(
-      <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-      { props: settingsProps },
-    );
+    renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+      props: settingsProps,
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'GitLab' }));
     const dialog = await screen.findByRole('dialog', { name: /Connect GitLab/i });
@@ -835,10 +826,9 @@ describe('IntegrationsContent', () => {
   });
 
   it('keeps the GitLab Connect button disabled until a token is entered', async () => {
-    renderPage(
-      <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-      { props: settingsProps },
-    );
+    renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+      props: settingsProps,
+    });
 
     await userEvent.click(screen.getByRole('button', { name: 'GitLab' }));
 
@@ -850,9 +840,9 @@ describe('IntegrationsContent', () => {
   it('removing an integration confirms and then fires router.delete to the right path', async () => {
     renderPage(
       <IntegrationsContent
-        title="Company Integrations"
-        basePath="/company/integrations"
-        integrations={[makeIntegration({ id: 7, name: 'Acme GitHub' })]}
+        title="Project Integrations"
+        basePath="/company/projects/1/integrations"
+        integrations={[makeIntegration({ id: 7, name: 'Acme GitHub', scopeIndicator: 'project' })]}
       />,
       { props: settingsProps },
     );
@@ -865,7 +855,7 @@ describe('IntegrationsContent', () => {
 
     await waitFor(() =>
       expect(router.delete).toHaveBeenCalledWith(
-        '/company/integrations/7',
+        '/company/projects/1/integrations/7',
         expect.objectContaining({ preserveScroll: true }),
       ),
     );
@@ -881,9 +871,9 @@ describe('IntegrationsContent', () => {
     async function confirmRemove(): Promise<DeleteOptions | undefined> {
       renderPage(
         <IntegrationsContent
-          title="Company Integrations"
-          basePath="/company/integrations"
-          integrations={[makeIntegration({ id: 7, name: 'Acme Coder' })]}
+          title="Project Integrations"
+          basePath="/company/projects/1/integrations"
+          integrations={[makeIntegration({ id: 7, name: 'Acme Coder', scopeIndicator: 'project' })]}
         />,
         { props: settingsProps },
       );
@@ -935,18 +925,17 @@ describe('IntegrationsContent', () => {
     // mints a signed state (Oauth::State) and redirects to GitHub; the state is
     // no longer built client-side (§7).
     it('connecting GitHub from the empty state opens the dialog and installs the app', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'GitHub' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Continue to GitHub' }));
 
-      expect(window.location.href).toBe('/company/integrations/github_app_install');
+      expect(window.location.href).toBe(`${BASE}/github_app_install`);
     });
 
-    it('in a project context it navigates to that project’s install endpoint', async () => {
+    it('navigates to that project’s install endpoint', async () => {
       renderPage(
         <IntegrationsContent title="Project Integrations" basePath="/projects/42/integrations" integrations={[]} />,
         { props: settingsProps },
@@ -961,8 +950,8 @@ describe('IntegrationsContent', () => {
     it('opens the dialog from the Connect menu when integrations already exist', async () => {
       renderPage(
         <IntegrationsContent
-          title="Company Integrations"
-          basePath="/company/integrations"
+          title="Integrations"
+          basePath={BASE}
           integrations={[makeIntegration({ id: 1, name: 'Existing GitHub' })]}
         />,
         { props: settingsProps },
@@ -972,7 +961,7 @@ describe('IntegrationsContent', () => {
       await userEvent.click(await screen.findByRole('menuitem', { name: 'GitHub' }));
       await userEvent.click(await screen.findByRole('button', { name: 'Continue to GitHub' }));
 
-      expect(window.location.href).toBe('/company/integrations/github_app_install');
+      expect(window.location.href).toBe(`${BASE}/github_app_install`);
     });
   });
 
@@ -1007,8 +996,8 @@ describe('IntegrationsContent', () => {
   it('renders the status badge text and color for a non-active integration', () => {
     renderPage(
       <IntegrationsContent
-        title="Company Integrations"
-        basePath="/company/integrations"
+        title="Integrations"
+        basePath={BASE}
         integrations={[makeIntegration({ id: 9, name: 'Broken GitHub', status: 'error' })]}
       />,
       { props: settingsProps },
@@ -1088,10 +1077,15 @@ describe('IntegrationsContent', () => {
   it('renders a Settings link to the github management URL when present', () => {
     renderPage(
       <IntegrationsContent
-        title="Company Integrations"
-        basePath="/company/integrations"
+        title="Project Integrations"
+        basePath="/company/projects/1/integrations"
         integrations={[
-          makeIntegration({ id: 3, name: 'Linked GitHub', githubUrl: 'https://github.com/settings/installations/55' }),
+          makeIntegration({
+            id: 3,
+            name: 'Linked GitHub',
+            githubUrl: 'https://github.com/settings/installations/55',
+            scopeIndicator: 'project',
+          }),
         ]}
       />,
       { props: settingsProps },
@@ -1102,7 +1096,7 @@ describe('IntegrationsContent', () => {
     expect(settingsLink).toHaveAttribute('target', '_blank');
   });
 
-  describe('project context scope filter', () => {
+  describe('scope filter', () => {
     it('shows both project- and company-scoped integrations by default, with a scope badge', () => {
       renderPage(
         <IntegrationsContent
@@ -1132,7 +1126,7 @@ describe('IntegrationsContent', () => {
         { props: settingsProps },
       );
 
-      // Company-scoped integrations in a project context are read-only: no Remove action.
+      // Company-scoped integrations are read-only: no Remove action.
       expect(screen.queryByRole('button', { name: /Remove/i })).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('radio', { name: 'Project' }));
@@ -1146,7 +1140,7 @@ describe('IntegrationsContent', () => {
     // The templates the typed token can see, and a prefix made from the project's name.
     beforeEach(() => {
       answerFetch({
-        'POST /company/integrations/coder_templates': {
+        [`POST ${BASE}/coder_templates`]: {
           templates: ['aws-template', 'other-template'],
           suggestedPrefix: 'acme',
         },
@@ -1167,10 +1161,9 @@ describe('IntegrationsContent', () => {
     };
 
     it('asks browsers and password managers not to fill the URL and token', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       const url = within(dialog).getByPlaceholderText('https://coder.example.com');
@@ -1185,10 +1178,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('keeps Connect disabled and shows a validation error for a non-http(s) URL', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await userEvent.type(
@@ -1203,10 +1195,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('allows an http coder URL', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await fillAndLoadTemplates(dialog, 'http://coder.acme.dev');
@@ -1214,7 +1205,7 @@ describe('IntegrationsContent', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
 
       expect(router.post).toHaveBeenCalledWith(
-        '/company/integrations',
+        BASE,
         expect.objectContaining({
           provider: 'coder',
           coderUrl: 'http://coder.acme.dev',
@@ -1227,10 +1218,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('needs a template and a prefix: Connect stays disabled until the templates are loaded', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await userEvent.type(within(dialog).getByPlaceholderText('https://coder.example.com'), 'https://coder.acme.dev');
@@ -1245,15 +1235,14 @@ describe('IntegrationsContent', () => {
 
     it('posts the chosen template and the edited prefix with the URL and token', async () => {
       const fetchSpy = answerFetch({
-        'POST /company/integrations/coder_templates': {
+        [`POST ${BASE}/coder_templates`]: {
           templates: ['aws-template', 'other-template'],
           suggestedPrefix: 'acme',
         },
       });
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await fillAndLoadTemplates(dialog, 'https://coder.acme.dev');
@@ -1270,7 +1259,7 @@ describe('IntegrationsContent', () => {
         session_token: 'session-token-xyz',
       });
       expect(router.post).toHaveBeenCalledWith(
-        '/company/integrations',
+        BASE,
         expect.objectContaining({
           provider: 'coder',
           coderUrl: 'https://coder.acme.dev',
@@ -1283,10 +1272,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('toggling Advanced reveals and hides the lock TTL', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       expect(within(dialog).queryByLabelText('Lock TTL (minutes)')).not.toBeInTheDocument();
@@ -1299,10 +1287,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('keeps Connect disabled when only the URL is filled but the token is empty', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await userEvent.type(within(dialog).getByPlaceholderText('https://coder.example.com'), 'https://coder.acme.dev');
@@ -1313,10 +1300,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('cancelling the Coder modal asks first, then closes it and clears the entered fields', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await userEvent.type(within(dialog).getByPlaceholderText('https://coder.example.com'), 'https://coder.acme.dev');
@@ -1335,10 +1321,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('closes an untouched Coder modal without asking, even with Advanced opened', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await userEvent.click(within(dialog).getByText('Advanced'));
@@ -1349,10 +1334,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('treats a changed lock TTL as unsaved input', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await userEvent.click(within(dialog).getByText('Advanced'));
@@ -1364,10 +1348,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('surfaces the server error message in the dialog when the Coder connect fails', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       const dialog = await openCoderModal();
       await fillAndLoadTemplates(dialog, 'https://coder.acme.dev');
@@ -1387,10 +1370,9 @@ describe('IntegrationsContent', () => {
 
   describe('GitLab connect modal interactions', () => {
     it('cancelling the GitLab modal closes it without posting', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'GitLab' }));
       const dialog = await screen.findByRole('dialog', { name: /Connect GitLab/i });
@@ -1401,10 +1383,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('asks before closing over a typed token, then closes and clears it on Discard', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'GitLab' }));
       const dialog = await screen.findByRole('dialog', { name: /Connect GitLab/i });
@@ -1422,10 +1403,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('pressing Enter in the token field submits the GitLab connection', async () => {
-      renderPage(
-        <IntegrationsContent title="Company Integrations" basePath="/company/integrations" integrations={[]} />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[]} />, {
+        props: settingsProps,
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'GitLab' }));
       const dialog = await screen.findByRole('dialog', { name: /Connect GitLab/i });
@@ -1433,7 +1413,7 @@ describe('IntegrationsContent', () => {
       await userEvent.type(within(dialog).getByPlaceholderText('glpat-...'), 'glpat-enter-token{Enter}');
 
       expect(router.post).toHaveBeenCalledWith(
-        '/company/integrations',
+        BASE,
         expect.objectContaining({ provider: 'gitlab', personalAccessToken: 'glpat-enter-token' }),
         expect.objectContaining({ preserveScroll: true }),
       );
@@ -1561,23 +1541,6 @@ describe('IntegrationsContent', () => {
       expect(screen.getByRole('button', { name: 'GitLab' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Slack' })).not.toBeInTheDocument();
     });
-
-    it('does not offer Slack in a company (non-project) context', async () => {
-      renderPage(
-        <IntegrationsContent
-          title="Company Integrations"
-          basePath="/company/integrations"
-          integrations={[makeIntegration({ id: 1, name: 'Existing GitHub' })]}
-        />,
-        { props: settingsProps },
-      );
-
-      await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
-
-      // GitHub/GitLab/Coder are offered, but Slack is project-scoped only.
-      expect(await screen.findByRole('menuitem', { name: 'GitHub' })).toBeInTheDocument();
-      expect(screen.queryByRole('menuitem', { name: /Slack/i })).not.toBeInTheDocument();
-    });
   });
 
   describe('viewer without execute permission', () => {
@@ -1597,9 +1560,9 @@ describe('IntegrationsContent', () => {
     it('hides the Remove action on integration rows', () => {
       renderPage(
         <IntegrationsContent
-          title="Company Integrations"
-          basePath="/company/integrations"
-          integrations={[makeIntegration({ id: 5, name: 'Acme GitHub' })]}
+          title="Project Integrations"
+          basePath="/company/projects/1/integrations"
+          integrations={[makeIntegration({ id: 5, name: 'Acme GitHub', scopeIndicator: 'project' })]}
         />,
         { props: readOnlyProps },
       );
@@ -1615,8 +1578,8 @@ describe('IntegrationsContent', () => {
     it('shows the Slack request URL and a copy button for a Slack integration', () => {
       renderPage(
         <IntegrationsContent
-          title="Company Integrations"
-          basePath="/company/integrations"
+          title="Integrations"
+          basePath={BASE}
           integrations={[
             makeIntegration({
               id: 8,
@@ -1636,8 +1599,8 @@ describe('IntegrationsContent', () => {
     it('shows the Coder instance URL on a Coder integration row', () => {
       renderPage(
         <IntegrationsContent
-          title="Company Integrations"
-          basePath="/company/integrations"
+          title="Integrations"
+          basePath={BASE}
           integrations={[
             makeIntegration({
               id: 9,
@@ -1874,7 +1837,7 @@ describe('IntegrationsContent', () => {
       );
     });
 
-    it('hides the edit action for a company-wide integration in a project context', () => {
+    it('hides the edit action for a company-wide integration', () => {
       renderPage(
         <IntegrationsContent
           title="Project Integrations"
@@ -2310,19 +2273,10 @@ describe('IntegrationsContent', () => {
       expect(within(teamsList).getByRole('link', { name: 'View in Teams' })).toHaveAttribute('href', message);
     });
 
-    it('lists none for a Teams connection still waiting for approval, nor without a project', () => {
+    it('lists none for a Teams connection still waiting for approval', () => {
       const pendingTeams = makeIntegration({ id: 6, name: 'Microsoft Teams', provider: 'teams', status: 'inactive' });
-      const { unmount } = renderProject([pendingTeams]);
+      renderProject([pendingTeams]);
 
-      expect(screen.queryByRole('button', { name: /^Channels for/ })).not.toBeInTheDocument();
-      unmount();
-
-      renderPage(
-        <IntegrationsContent title="Integrations" basePath="/company/integrations" integrations={[acmeSlack]} />,
-        {
-          props: settingsProps,
-        },
-      );
       expect(screen.queryByRole('button', { name: /^Channels for/ })).not.toBeInTheDocument();
     });
 
@@ -2452,14 +2406,9 @@ describe('IntegrationsContent', () => {
     });
 
     it('does not offer Atlassian on the company page', async () => {
-      renderPage(
-        <IntegrationsContent
-          title="Company Integrations"
-          basePath="/company/integrations"
-          integrations={[makeIntegration()]}
-        />,
-        { props: settingsProps },
-      );
+      renderPage(<IntegrationsContent title="Integrations" basePath={BASE} integrations={[makeIntegration()]} />, {
+        props: settingsProps,
+      });
 
       await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
       expect(await screen.findByRole('menuitem', { name: 'GitHub' })).toBeInTheDocument();

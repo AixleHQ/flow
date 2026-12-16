@@ -6,14 +6,14 @@ import { AuthLayout } from 'layouts/AuthLayout';
 import { AssetsContent } from 'shared/resources/assets/AssetsContent';
 import { apiV1CompanyAssetsPath, apiV1CompanyFoldersPath } from 'shared/routes';
 
-interface Props {
+type Props = {
   assets: Asset[];
   assetVersions?: AssetVersion[];
   folders?: Folder[];
-}
+};
 
 const AssetsIndex = () => {
-  const { assets, assetVersions, folders } = usePage<{ props: Props }>().props as unknown as Props;
+  const { assets, assetVersions, folders } = usePage<Props>().props;
 
   return (
     <AuthLayout>

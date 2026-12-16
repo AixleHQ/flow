@@ -55,14 +55,14 @@ import { SkippedSessions } from './SkippedSessions';
 
 // ── Types ──────────────────────────────────────────
 
-interface Props {
+type Props = {
   project: { id: number; name: string };
   run: WorkflowRun;
   assets: WorkflowRunAsset[];
   cableStream: string;
   /** Why each queued session waits, where we host; absent from a page an older pod served. */
   admissionWaits?: (AdmissionWait & { sessionId: number })[];
-}
+};
 
 const ACTIVE_STATES = new Set(['pending', 'queued', 'running', 'paused', 'waiting_input']);
 
@@ -176,7 +176,7 @@ function StepConsole({ step, label, ownerName }: { step: StepRun; label: string;
 }
 
 const WorkflowRunShowPage = () => {
-  const { project, run, assets, cableStream, admissionWaits } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, run, assets, cableStream, admissionWaits } = usePage<Props>().props;
   const waitBySession = new Map((admissionWaits ?? []).map((wait) => [wait.sessionId, wait]));
 
   const isActive = ACTIVE_STATES.has(run.state);
