@@ -48,6 +48,35 @@ module Pages
       assert_not_includes markdown, "No feedback yet."
     end
 
+    test "a note on a document names the file and its page, cell or sheet, and the words around a quote" do
+      create(:page_review_submission, page_review: @review, reviewer_name: "Dana Kim", verified: true,
+                                      user: @page.project.owner,
+                                      notes: [
+                                        { "label" => "change", "text" => "12 is wrong",
+                                          "anchor" => { "file" => "documents/proposal.docx", "flow_id" => "page-2",
+                                                        "selector" => "[data-flow-id=\"page-2\"] > p", "quote" => "12",
+                                                        "prefix" => "Phase 1 | ", "suffix" => " weeks | 3" } },
+                                        { "label" => "question", "text" => "Source?",
+                                          "anchor" => { "file" => "documents/metrics.xlsx", "flow_id" => "Weekly!C4" } },
+                                        { "label" => "remove", "anchor" => { "file" => "documents/metrics.xlsx", "flow_id" => "Notes" } },
+                                        { "label" => "like", "anchor" => { "file" => "documents/chart.png", "flow_id" => "image" } }
+                                      ])
+
+      markdown = Feedback.review(@review)
+
+      assert_includes markdown, %(- file documents/proposal.docx, page 2 — quote: "12", in "…Phase 1 | [12] weeks | 3…"\n  12 is wrong)
+      assert_includes markdown, "- file documents/metrics.xlsx, cell Weekly!C4\n  Source?"
+      assert_includes markdown, "- file documents/metrics.xlsx, sheet Notes"
+      assert_includes markdown, "- file documents/chart.png\n"
+      assert_not_includes markdown, "selector [data-flow-id"
+    end
+
+    test "a review links its screen in Flow" do
+      assert_includes Feedback.review(@review),
+                      "In Flow: #{Settings.protocol}://#{Settings.domain}/company/#{@page.project.company.slug}/projects/" \
+                      "#{@page.project.id}/reviews/#{@review.id}"
+    end
+
     test "a visitor is marked unverified and a closed review shows its verdict" do
       create(:page_review_submission, page_review: @review, reviewer_name: "Pat", verdict: "needs_changes")
       @review.update!(state: "completed", verdict: "changes_requested")

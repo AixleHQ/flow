@@ -14,7 +14,7 @@
   if (location.hash.startsWith("#key=")) history.replaceState(null, "", location.pathname + location.search);
 
   const el = {
-    title: $("title"), status: $("status"), version: $("version"),
+    title: $("title"), status: $("status"), version: $("version"), doc: $("doc"),
     tabCanvas: $("tab-canvas"), tabApp: $("tab-app"), panelCanvas: $("panel-canvas"), panelApp: $("panel-app"),
     tabs: $("tabs"), canvas: $("canvas"), canvasEmpty: $("canvas-empty"), canvasEmptyText: $("canvas-empty-text"), start: $("start"),
     commentToggle: $("comment-toggle"), commentHint: $("comment-hint"),
@@ -313,24 +313,74 @@
     if (target === latest) pinned = false;
     el.version.value = String(target);
     if (target !== shownVersion) loadCanvas(target);
+    else renderDocuments();
   }
 
   // ---- canvas -----------------------------------------------------------------------
+
+  // The version's files under documents/ (a report in Word, a sheet), which the canvas
+  // origin's viewer shows as their readers get them. `shownFile` is null on the page.
+  let shownFile = null;
+  let pendingHighlight = null;
+
+  function documentsOf(n) {
+    const v = Array.isArray(state && state.versions) ? state.versions.find((x) => x.number === n) : null;
+    return v && Array.isArray(v.documents) ? v.documents.filter((f) => typeof f === "string" && f.startsWith("documents/")) : [];
+  }
+
+  function renderDocuments() {
+    const files = documentsOf(shownVersion);
+    if (shownFile && !files.includes(shownFile)) shownFile = null;
+    const option = (value, text) => {
+      const o = document.createElement("option");
+      o.value = value;
+      o.textContent = text;
+      return o;
+    };
+    el.doc.replaceChildren(option("", "Page"), ...files.map((f) => option(f, f.slice("documents/".length))));
+    el.doc.value = shownFile || "";
+    el.doc.hidden = files.length === 0;
+  }
 
   let canvasRequest = 0;
   async function loadCanvas(n) {
     const request = ++canvasRequest;
     shownVersion = n;
+    renderDocuments();
     try {
       const data = await api("GET", "/_flow/canvas/" + n);
       if (request !== canvasRequest) return;
       if (typeof data.url !== "string" || new URL(data.url).origin !== canvasOrigin) throw new Error("unexpected canvas URL");
+      if (shownFile) {
+        const base = data.url.slice(0, data.url.lastIndexOf("/") + 1);
+        el.canvas.src = base + shownFile.split("/").map(encodeURIComponent).join("/") + "?view=document";
+        return;
+      }
       // The signed URL expires, so a link to a view of the canvas (`?from=…&to=…`) is a
       // link to the page: its query and fragment go on to the canvas.
       el.canvas.src = data.url + location.search + location.hash;
     } catch (e) {
       if (e.status !== 401) toast("Version " + n + " could not be loaded.");
     }
+  }
+
+  function highlight(anchor) {
+    showTab("canvas");
+    const file = anchor.file && documentsOf(shownVersion).includes(anchor.file) ? anchor.file : null;
+    if (file !== shownFile) {
+      pendingHighlight = anchor;
+      showDocument(file);
+      return;
+    }
+    postToCanvas({ type: "flow:highlight", anchor });
+  }
+
+  function showDocument(file) {
+    const next = file && documentsOf(shownVersion).includes(file) ? file : null;
+    if (next === shownFile) return;
+    shownFile = next;
+    showTab("canvas");
+    loadCanvas(shownVersion);
   }
 
   function selectVersion(n) {
@@ -383,6 +433,8 @@
       case "comment": {
         const anchor = cleanAnchor(d.anchor);
         if (!anchor) return;
+        // Which document the note is on is the shell's to say, never the frame's.
+        if (shownFile) anchor.file = shownFile;
         const label = Object.prototype.hasOwnProperty.call(LABELS, d.label) ? d.label : "change";
         const text = str(d.text, 4000).trim();
         if (!text && (label === "change" || label === "question")) return;
@@ -429,11 +481,18 @@
     if (event.source !== el.canvas.contentWindow || event.origin !== canvasOrigin) return;
     const d = event.data;
     if (!d || typeof d !== "object" || d.type !== "flow:canvas") return;
+    if (d.kind === "show") return showDocument(typeof d.file === "string" ? d.file : null);
     fromCanvas(d);
   });
 
   el.canvas.addEventListener("load", () => {
     if (commentMode) postToCanvas({ type: "flow:comment-mode", on: true });
+    const files = documentsOf(shownVersion);
+    if (files.length) postToCanvas({ type: "flow:documents", files });
+    if (pendingHighlight) {
+      postToCanvas({ type: "flow:highlight", anchor: pendingHighlight });
+      pendingHighlight = null;
+    }
   });
 
   // ---- tabs and the app -------------------------------------------------------------
@@ -808,11 +867,9 @@
       anchor.type = "button";
       anchor.className = "note-anchor";
       anchor.title = "Show it on the page";
-      anchor.textContent = note.anchor.quote ? quoted(note.anchor.quote) : note.anchor.flow_id || note.anchor.selector;
-      anchor.addEventListener("click", () => {
-        showTab("canvas");
-        postToCanvas({ type: "flow:highlight", anchor: note.anchor });
-      });
+      const place = note.anchor.quote ? quoted(note.anchor.quote) : note.anchor.flow_id || note.anchor.selector;
+      anchor.textContent = note.anchor.file ? note.anchor.file.slice("documents/".length) + ": " + place : place;
+      anchor.addEventListener("click", () => highlight(note.anchor));
       li.append(anchor);
     }
     if (note.text) {
@@ -1040,6 +1097,7 @@
   el.sideTabReview.addEventListener("click", () => showPane("review"));
   el.sideTabChat.addEventListener("click", () => showPane("chat"));
   el.version.addEventListener("change", () => selectVersion(Number(el.version.value)));
+  el.doc.addEventListener("change", () => showDocument(el.doc.value || null));
   el.commentToggle.addEventListener("click", () => setCommentMode(!commentMode));
   el.wake.addEventListener("click", wake);
   el.chatSend.addEventListener("click", sendFromComposer);

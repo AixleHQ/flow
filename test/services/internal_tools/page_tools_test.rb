@@ -63,7 +63,9 @@ module InternalTools
       assert_equal [ @owner, @owner, @session, @step_run, @run, @task, @step ],
                    [ page.owner, page.created_by, page.author_session, page.author_step_run, page.workflow_run,
                      page.board_task, page.setup_step ]
-      assert_equal({ "page_id" => page.public_id, "title" => "Launch plan", "url" => page.url, "version" => 1,
+      assert_equal({ "page_id" => page.public_id, "title" => "Launch plan", "url" => page.url,
+                     "flow_url" => FlowLinks.page(page), "task_url" => FlowLinks.task(@task),
+                     "run_url" => FlowLinks.run(@run), "version" => 1,
                      "path" => "/workspace/pages/#{page.public_id}/content" }, data)
       assert_not_includes result[:stdout], page.password
       version = page.latest

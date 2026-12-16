@@ -417,11 +417,18 @@ func TestReviews(t *testing.T) {
 		first["anchor"].(map[string]any)["flow_id"] != "hero" || first["label"] != "change" || notes[1].(map[string]any)["anchor"] != nil {
 		t.Fatalf("the review call: %v", b)
 	}
+	rec = h.api("POST", "/_flow/reviews", `{"review_id":9,"notes":[{"anchor":{"quote":"12 weeks","file":"documents/report.docx"},"label":"question","text":"why"}]}`)
+	b = h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews")
+	if rec.Code != http.StatusCreated || b["notes"].([]any)[0].(map[string]any)["anchor"].(map[string]any)["file"] != "documents/report.docx" {
+		t.Fatalf("a note on a document: %d %v", rec.Code, b)
+	}
 	h.api("POST", "/_flow/reviews", `{"review_id":9,"note":"ok"}`)
 	if b := h.rails.last("POST", "/api/v1/internal/pages/"+pageID+"/reviews"); b["verdict"] != "none" || len(b["notes"].([]any)) != 0 || b["page_version"] != nil {
 		t.Fatalf("defaults: %v", b)
 	}
-	for _, body := range []string{`{"review_id":9,"verdict":"maybe"}`, `{"verdict":"none"}`, `{"review_id":9,"notes":[{"label":"love","text":"x"}]}`, `{"review_id":9,"page_version":-1}`} {
+	for _, body := range []string{`{"review_id":9,"verdict":"maybe"}`, `{"verdict":"none"}`, `{"review_id":9,"notes":[{"label":"love","text":"x"}]}`, `{"review_id":9,"page_version":-1}`,
+		`{"review_id":9,"notes":[{"anchor":{"quote":"x","file":"documents/other.docx"},"label":"change","text":"x"}]}`,
+		`{"review_id":9,"notes":[{"anchor":{"quote":"x","file":"documents/../report.docx"},"label":"change","text":"x"}]}`} {
 		if rec := h.api("POST", "/_flow/reviews", body); rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d", body, rec.Code)
 		}

@@ -172,3 +172,53 @@ func TestToolkitAt(t *testing.T) {
 		}
 	}
 }
+
+func TestCanvasShowsADocumentInFlowsViewer(t *testing.T) {
+	h := newHarness(t)
+	h.file(1, "documents/Q4 plan.docx", "PK\x03\x04docx")
+	h.file(1, "documents/notes.txt", "plain")
+	base := h.signedCanvas(1)
+
+	rec := h.do(req{url: base + "/documents/Q4%20plan.docx?view=document"})
+	body := rec.Body.String()
+	csp := rec.Header().Get("Content-Security-Policy")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/html; charset=utf-8" {
+		t.Fatalf("%d %v", rec.Code, rec.Header())
+	}
+	for _, want := range []string{`data-kind="docx"`, `data-file="Q4 plan.docx"`, "/_flow/viewer/vendor/docx-preview.min.js?v=", `<script src="/_flow/canvas.js"></script>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the viewer page has no %s", want)
+		}
+	}
+	if strings.Contains(body, "xlsx.full.min.js") {
+		t.Error("a document's page loads another kind's reader")
+	}
+	for _, want := range []string{"script-src 'self';", "connect-src 'self';", "worker-src 'self';", "frame-ancestors "} {
+		if !strings.Contains(csp, want) {
+			t.Errorf("the viewer's CSP has no %s: %s", want, csp)
+		}
+	}
+	if raw := h.do(req{url: base + "/documents/Q4%20plan.docx"}); raw.Body.String() != "PK\x03\x04docx" {
+		t.Fatalf("the file itself: %s", raw.Body.String())
+	}
+	if txt := h.do(req{url: base + "/documents/notes.txt?view=document"}); txt.Body.String() != "plain" {
+		t.Fatalf("a file the viewer does not show is served as it is: %s", txt.Body.String())
+	}
+}
+
+func TestTheViewersOwnFiles(t *testing.T) {
+	h := newHarness(t)
+	js := h.do(req{url: canvasURL + "/_flow/viewer/viewer.js"})
+	if js.Code != http.StatusOK || js.Header().Get("Content-Type") != "text/javascript; charset=utf-8" ||
+		js.Header().Get("Cache-Control") != "public, max-age=3600" {
+		t.Fatalf("%d %v", js.Code, js.Header())
+	}
+	if font := h.do(req{url: canvasURL + "/_flow/viewer/fonts/Carlito-Regular.woff2"}); font.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatalf("font: %d %v", font.Code, font.Header())
+	}
+	for _, name := range []string{"vendor/LICENSE-pdfjs.txt", "../static/shell.js", "vendor/../viewer.js", "missing.js", ""} {
+		if rec := h.do(req{url: canvasURL + "/_flow/viewer/" + name}); rec.Code != http.StatusNotFound {
+			t.Errorf("%q: %d", name, rec.Code)
+		}
+	}
+}

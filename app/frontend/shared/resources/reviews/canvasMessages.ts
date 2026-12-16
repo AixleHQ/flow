@@ -4,7 +4,8 @@ export const MAX_NOTES = 200;
 const MAX_TEXT = 4000;
 // The server refuses an anchor value longer than this (PageReviewSubmission#valid_note?).
 const MAX_ANCHOR_VALUE = 1000;
-const ANCHOR_KEYS = ['selector', 'flow_id', 'quote', 'prefix', 'suffix', 'node'] as const;
+// `file` is set by Flow, not the frame: the page's document the note was made on.
+const ANCHOR_KEYS = ['selector', 'flow_id', 'quote', 'prefix', 'suffix', 'node', 'file'] as const;
 
 export type CanvasAnchor = Partial<Record<(typeof ANCHOR_KEYS)[number], string>>;
 
@@ -21,10 +22,11 @@ const str = (value: unknown, max: number) => (typeof value === 'string' ? value.
 
 export const needsText = (label: NoteLabel) => label === 'change' || label === 'question';
 
-function anchorFrom(value: unknown): CanvasAnchor | null {
+function anchorFrom(value: unknown, { trusted }: { trusted: boolean }): CanvasAnchor | null {
   if (!isRecord(value)) return null;
   const anchor: CanvasAnchor = {};
   for (const key of ANCHOR_KEYS) {
+    if (key === 'file' && !trusted) continue;
     const part = str(value[key], MAX_ANCHOR_VALUE);
     if (part) anchor[key] = part;
   }
@@ -42,7 +44,7 @@ export function noteFromCanvas(data: unknown): CanvasNote | null {
   switch (data.kind) {
     case 'comment': {
       if (!isNoteLabel(data.label)) return null;
-      const anchor = anchorFrom(data.anchor);
+      const anchor = anchorFrom(data.anchor, { trusted: false });
       const text = str(data.text, MAX_TEXT).trim();
       if (!anchor || (!text && needsText(data.label))) return null;
       return { label: data.label, text, anchor };
@@ -68,8 +70,40 @@ export function noteFromCanvas(data: unknown): CanvasNote | null {
 
 export function noteFromDraft(value: unknown): CanvasNote | null {
   if (!isRecord(value) || !isNoteLabel(value.label) || typeof value.text !== 'string') return null;
-  return { label: value.label, text: str(value.text, MAX_TEXT), anchor: anchorFrom(value.anchor) };
+  return { label: value.label, text: str(value.text, MAX_TEXT), anchor: anchorFrom(value.anchor, { trusted: true }) };
 }
 
-export const anchorLabel = (anchor: CanvasAnchor) =>
-  anchor.quote ? quoted(anchor.quote) : (anchor.flow_id ?? anchor.selector ?? '');
+const fileName = (path: string) => path.split('/').pop() ?? path;
+
+export const anchorLabel = (anchor: CanvasAnchor) => {
+  const place = anchor.quote ? quoted(anchor.quote) : (anchor.flow_id ?? anchor.selector ?? '');
+  return anchor.file ? `${fileName(anchor.file)}: ${place}` : place;
+};
+
+export type FrameEvent =
+  | { kind: 'info'; annotations: boolean; revealed: boolean }
+  | { kind: 'open'; url: string }
+  | { kind: 'show'; file: string };
+
+/**
+ * What the canvas toolkit tells its frame besides notes: whether the page marks annotations
+ * (`data-flow-annotation`), a link the person followed that the sandboxed frame cannot open, and
+ * one of the page's documents to show. A link is only taken to `allowedOrigin` (Flow itself).
+ */
+export function frameEventFrom(data: unknown, allowedOrigin: string): FrameEvent | null {
+  if (!isRecord(data) || data.type !== 'flow:canvas') return null;
+  if (data.kind === 'info') {
+    return { kind: 'info', annotations: data.annotations === true, revealed: data.revealed === true };
+  }
+  if (data.kind === 'show') {
+    const file = str(data.file, MAX_ANCHOR_VALUE);
+    return file.startsWith('documents/') ? { kind: 'show', file } : null;
+  }
+  if (data.kind !== 'open' || typeof data.url !== 'string') return null;
+  try {
+    const url = new URL(data.url);
+    return url.origin === allowedOrigin ? { kind: 'open', url: url.href } : null;
+  } catch {
+    return null;
+  }
+}

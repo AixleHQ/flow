@@ -9,10 +9,17 @@ import { NOTE_LABEL_ORDER, NOTE_LABELS, quoted, SUBMISSION_VERDICTS } from './re
 
 type SubmittedNote = PageReviewSubmission['notes'][number];
 
-const anchorText = (anchor: SubmittedNote['anchor']) => {
-  if (!anchor) return null;
+const placeText = (anchor: NonNullable<SubmittedNote['anchor']>) => {
   if (anchor.quote) return quoted(anchor.quote);
   return anchor.flowId ?? anchor.selector ?? null;
+};
+
+const anchorText = (anchor: SubmittedNote['anchor']) => {
+  if (!anchor) return null;
+  const place = placeText(anchor);
+  if (!anchor.file) return place;
+  const file = anchor.file.split('/').pop() ?? anchor.file;
+  return place ? `${file}: ${place}` : file;
 };
 
 function DeliveryLine({ submission }: { submission: PageReviewSubmission }) {

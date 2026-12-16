@@ -31,13 +31,17 @@ module Pages
       anchor = note["anchor"].to_h
       head = "- #{LABELS.fetch(note['label'])}"
       head += " on #{quoted(anchor['quote'].squish.truncate(200))}" if anchor["quote"].present?
-      place = anchor["flow_id"].presence || anchor["node"].presence || anchor["selector"].presence
+      place = anchor["file"].present? ? Pages::Feedback.document_target(anchor) : page_place(anchor)
       head += " (#{place})" if place
       text = note["text"].to_s.strip
       text.present? ? "#{head}: #{text.gsub("\n", "\n  ")}" : head
     end
 
     # A quote picked from the page often carries its own quotation marks (a testimonial).
+    def page_place(anchor)
+      anchor["flow_id"].presence || anchor["node"].presence || anchor["selector"].presence
+    end
+
     def quoted(quote)
       quote.match?(/\A["'“‘«„]/) ? quote : "“#{quote}”"
     end

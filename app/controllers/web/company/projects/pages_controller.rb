@@ -30,6 +30,7 @@ class Web::Company::Projects::PagesController < Web::Company::Projects::Applicat
       canvas_version: version&.number,
       canvas_url: version && Pages::Urls.canvas_url(@page, version.number),
       canvas_origin: Pages::Urls.canvas_origin(@page),
+      documents: version ? Pages::Documents.props(@page, version) : [],
       open_review: -> { review_props(@page.open_review) },
       reach: -> { reach },
       steps: -> { setup_steps },

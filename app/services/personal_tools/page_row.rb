@@ -18,10 +18,6 @@ module PersonalTools
       }
     end
 
-    def flow_url(page)
-      Rails.application.routes.url_helpers.company_project_page_url(
-        page.project, page, company_slug: page.project.company.slug, host: Settings.domain, protocol: Settings.protocol
-      )
-    end
+    def flow_url(page) = FlowLinks.page(page)
   end
 end

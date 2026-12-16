@@ -167,6 +167,20 @@ Ruby-licensed.
 
 All other transitive npm packages are MIT, Apache-2.0, ISC, or BSD-licensed.
 
+### Pages service document viewer (`pages/internal/assets/viewer/`)
+
+Built into the `pages` binary and served to the browser from a page's canvas
+origin, unmodified. Each library's license file is kept beside it in `vendor/`,
+and each font's in `fonts/`.
+
+| Component | Version | License |
+|---|---|---|
+| docx-preview | 0.4.1 | Apache-2.0 |
+| JSZip | 3.10.2 | MIT (dual-licensed MIT or GPL-3.0; used under MIT) |
+| PDF.js (`pdfjs-dist`) | 6.5.438 | Apache-2.0 |
+| SheetJS Community Edition (`xlsx`) | 0.20.3 | Apache-2.0 |
+| Fonts: Liberation Sans, Serif and Mono; Carlito; Caladea | — | OFL-1.1 |
+
 ---
 
 ## 4. Development / build-time only (NOT distributed)

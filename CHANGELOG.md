@@ -24,10 +24,12 @@ governance, community health — carry none.
 - Self-hosting: building the web image with a `SENTRY_AUTH_TOKEN` build secret and the `SENTRY_ORG` and
   `SENTRY_PROJECT` build arguments uploads the frontend's source maps to that Sentry project, so frontend
   errors in Sentry show the original source. The image itself carries no source maps.
+- **Reviews**: reviewers can read and comment on a page's documents (Word, PDF, sheets and images in the version's `documents/` folder) as the files themselves, on Flow's review and page screens and on the page's own address. Each note names the file and its page or cell, and the agent gets it that way. An agent's page tools return the page's, the task's, the run's and the review's screens in Flow for it to link, and the `flow-canvas` skill uses documents, notes for reviewers and Flow links only when a step's instructions or the person ask.
 
 ### Changed
 
 - **Profile**: calls your own AI assistant makes to Flow's MCP server now count in product analytics wherever it is on: which tool, how long it took, whether it failed and which assistant called. What was asked and what Flow answered is never sent.
+- **Reviews**: the review screen keeps the page and its review panel in one window. A verdict is optional: **Looks good** and **Needs changes** are toggles, and **No verdict** is gone. Your unsent notes are on **Review**, the feedback sent so far on **Submitted**, earlier reviews on **History**, and the run and step behind **Review details**.
 
 ### Fixed
 

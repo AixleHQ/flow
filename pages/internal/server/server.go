@@ -215,6 +215,14 @@ func (s *Server) canvasCSP(id string) string {
 		"frame-ancestors " + s.framedAncestors(id) + "; base-uri 'none'"
 }
 
+// viewerCSP is the document viewer's policy: the canvas's, with the viewer's own
+// scripts only, fetches from its own origin (the file it shows) and pdf.js's worker.
+func (s *Server) viewerCSP(id string) string {
+	return "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+		"font-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; frame-src 'none'; form-action 'none'; " +
+		"frame-ancestors " + s.framedAncestors(id) + "; base-uri 'none'"
+}
+
 // appPageCSP is the policy of the app origin's own pages (the asleep page, errors).
 func (s *Server) appPageCSP(id string) string {
 	return "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; frame-ancestors " +
