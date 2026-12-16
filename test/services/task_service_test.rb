@@ -1050,4 +1050,110 @@ class TaskServiceTest < ActiveSupport::TestCase
 
     assert_equal review_column, task.reload.board_column
   end
+
+  # == agent actor ==
+
+  test "create, update, add_comment and add_asset record the actor_type they were given, human by default" do
+    task = TaskService.create(board: @board, params: { title: "By agent", board_column_id: @column.id },
+                              actor: @user, actor_type: :agent, agent_name: "Coder")
+    TaskService.update(task: task, params: { title: "Renamed by agent" }, actor: @user, actor_type: :agent, agent_name: "Coder")
+    TaskService.update(task: task, params: { title: "Renamed by person" }, actor: @user)
+    TaskService.add_comment(task: task, params: { body: "Agent note" }, actor: @user, actor_type: :agent, agent_name: "Coder")
+    TaskService.add_asset(task: task, params: { name: "agent.txt" }, actor: @user, actor_type: :agent)
+
+    activities = BoardActivity.where(board_task: task).order(:id).pluck(:event_type, :actor_type, :actor_id)
+    assert_equal [ [ "task_created", "agent", @user.id ], [ "task_updated", "agent", @user.id ],
+                   [ "task_updated", "human", @user.id ], [ "comment_added", "agent", @user.id ],
+                   [ "asset_attached", "agent", @user.id ] ], activities
+    assert_equal @user, task.created_by
+  end
+
+  test "add_comment as an agent writes the comment as the agent's" do
+    task = create(:board_task, board: @board, board_column: @column)
+
+    comment = TaskService.add_comment(task: task, params: { body: "Done" }, actor: @user, actor_type: :agent, agent_name: "Coder")
+
+    assert_equal [ "agent", @user.id ], [ comment.author_type, comment.author_id ]
+  end
+
+  test "add_asset as an agent marks the asset as the agent's, while a person's stays an upload" do
+    task = create(:board_task, board: @board, board_column: @column)
+
+    agents = TaskService.add_asset(task: task, params: { name: "report.md" }, actor: @user, actor_type: :agent)
+    persons = TaskService.add_asset(task: task, params: { name: "notes.md" }, actor: @user)
+
+    assert_equal %w[agent agent], [ agents.author_type, agents.source ]
+    assert_equal %w[human upload], [ persons.author_type, persons.source ]
+  end
+
+  test "an agent's create, update or comment without an agent_name raises before it writes anything" do
+    task = create(:board_task, board: @board, board_column: @column, title: "Kept")
+
+    assert_no_difference [ -> { BoardTask.count }, -> { TaskComment.count }, -> { BoardActivity.count } ] do
+      assert_raises(ArgumentError) do
+        TaskService.create(board: @board, params: { title: "X", board_column_id: @column.id }, actor: @user, actor_type: :agent)
+      end
+      assert_raises(ArgumentError) { TaskService.update(task: task, params: { title: "Y" }, actor: @user, actor_type: :agent) }
+      assert_raises(ArgumentError) { TaskService.add_comment(task: task, params: { body: "Z" }, actor: @user, actor_type: :agent) }
+    end
+    assert_equal "Kept", task.reload.title
+  end
+
+  test "create with start_column_workflow false starts no workflow in an auto column" do
+    workflow = create(:workflow, scope: @project)
+    ColumnWorkflowBinding.create!(board_column: @column, workflow: workflow, trigger_mode: :auto, cooldown_seconds: 0)
+    WorkflowService.expects(:enqueue).never
+
+    task = assert_no_difference(-> { TriggerEvent.count }) do
+      TaskService.create(board: @board, params: { title: "Draft's card", board_column_id: @column.id },
+                         actor: @user, start_column_workflow: false)
+    end
+
+    assert task.persisted?
+  end
+
+  # == change_tag ==
+
+  test "change_tag adds and removes a task's tag and records each change as task_updated" do
+    task = create(:board_task, board: @board, board_column: @column, tags: %w[backend])
+
+    TaskService.change_tag(entity: task, tag: "urgent", action: "add", actor: @user, actor_type: :agent)
+    TaskService.change_tag(entity: task, tag: "backend", action: "remove", actor: @user)
+
+    assert_equal %w[urgent], task.reload.tags
+    activities = BoardActivity.where(board_task: task, event_type: :task_updated).order(:id)
+    assert_equal %w[agent human], activities.map(&:actor_type)
+    assert_equal [ { "tags" => [ %w[backend], %w[backend urgent] ] }, { "tags" => [ %w[backend urgent], %w[urgent] ] } ],
+                 activities.map { |activity| activity.metadata["changes"] }
+  end
+
+  test "change_tag on a comment records comment_updated" do
+    task = create(:board_task, board: @board, board_column: @column)
+    comment = create(:task_comment, board_task: task, author: @user, body: "Design", tags: [])
+
+    TaskService.change_tag(entity: comment, tag: "tech_design", action: "add", actor: @user, actor_type: :agent)
+
+    assert_equal %w[tech_design], comment.reload.tags
+    activity = BoardActivity.find_by!(board_task: task, event_type: :comment_updated)
+    assert_equal [ "agent", { "tag" => "tech_design", "preview" => "Design" } ], [ activity.actor_type, activity.metadata ]
+  end
+
+  test "change_tag that changes nothing records no activity" do
+    task = create(:board_task, board: @board, board_column: @column, tags: %w[urgent])
+
+    assert_no_difference -> { BoardActivity.count } do
+      TaskService.change_tag(entity: task, tag: "urgent", action: "add", actor: @user)
+      TaskService.change_tag(entity: task, tag: "absent", action: "remove", actor: @user)
+    end
+  end
+
+  test "change_tag adds to the tags as stored, not as this copy of the task last read them" do
+    task = create(:board_task, board: @board, board_column: @column, tags: [])
+    stale = BoardTask.find(task.id)
+
+    TaskService.change_tag(entity: task, tag: "first", action: "add", actor: @user)
+    TaskService.change_tag(entity: stale, tag: "second", action: "add", actor: @user)
+
+    assert_equal %w[first second], task.reload.tags
+  end
 end
