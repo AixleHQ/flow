@@ -28,7 +28,7 @@ export interface Trigger {
   subject_column_id?: number | null;
   subject_title_template?: string | null;
   filter_predicate?: Record<string, unknown>;
-  schedule_config?: { cron?: string; timezone?: string };
+  schedule_config?: { cron?: string; timezone?: string; skip_while_running?: boolean };
   // Tracker triggers: the tracker listened to (null = any), and what a change
   // Aixle itself made does.
   project_tracker_id?: number | null;

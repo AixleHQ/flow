@@ -66,8 +66,10 @@ module PersonalTools
                                             "these key/value pairs. Pass {} to clear it; a chat trigger keeps its messenger."
       param :schedule_config, type: :object,
                               description: "Replaces the whole schedule: {\"cron\": \"0 9 * * 1-5\", \"timezone\": " \
-                                           "\"Europe/Berlin\"}. ALWAYS pass timezone explicitly — an empty timezone " \
-                                           "makes Temporal schedule in UTC, which drifts by an hour under DST."
+                                           "\"Europe/Berlin\", \"skip_while_running\": true}. ALWAYS pass timezone explicitly — an " \
+                                           "empty timezone makes Temporal schedule in UTC, which drifts by an hour under DST. " \
+                                           "skip_while_running (default false) skips a tick while a run this trigger started " \
+                                           "has not ended."
     end
 
     def execute
