@@ -224,6 +224,10 @@ module Agents
     # model instead of failing (SessionService#preflight_model! checks such a model first).
     def runs_default_model_for_unknown? = false
 
+    # What the credential's stored metadata adds to a session's workflow_config
+    # (SessionContextService#credential_workflow_config) for #generate_config to read.
+    def session_settings_from(_credential) = {}
+
     # How Sessions::Chat::Bridge starts the CLI for a session's chat interface: over its
     # ACP server, or the protocol it has instead. nil for a CLI that has none.
     # @param resume [String, nil] the CLI's id of a conversation to go on with, for a CLI
