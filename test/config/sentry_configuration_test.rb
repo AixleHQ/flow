@@ -120,7 +120,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     assert_nil request.data
   end
 
-  test "breadcrumbs carry no params, no SQL and no query strings" do
+  test "breadcrumbs carry no params, no values in their SQL and no query strings" do
     before_breadcrumb = configured.before_breadcrumb
     data = ->(crumb_data) { before_breadcrumb.call(Sentry::Breadcrumb.new(data: crumb_data), {}).data }
 
@@ -133,7 +133,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     end
 
     assert_equal(
-      { name: "BoardTask Load", cached: false },
+      { sql: "SELECT * FROM board_tasks WHERE title ILIKE ?", name: "BoardTask Load", cached: false },
       data.call({ sql: "SELECT * FROM board_tasks WHERE title ILIKE '%jane%'", name: "BoardTask Load", cached: false })
     )
     assert_equal(
@@ -173,7 +173,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     end
   end
 
-  test "a traced request is sent without SQL text and without the credential in its path" do
+  test "a traced request is sent without the values in its SQL and without the credential in its path" do
     events = sent_events do |hub|
       transaction = hub.start_transaction(name: "Web::MagicLinksController#show", op: "http.server", sampled: true)
       transaction.start_child(op: "db.sql.active_record",
@@ -189,8 +189,56 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     end
 
     spans = events.sole.spans.index_by { |span| span[:op] }
-    assert_equal "SELECT", spans["db.sql.active_record"][:description]
+    assert_equal "SELECT * FROM board_tasks WHERE title ILIKE ?", spans["db.sql.active_record"][:description]
     assert_equal({ path: "/login/magic/[token]", method: "GET" }, spans["view.process_action.action_controller"][:data])
+  end
+
+  # What ActiveRecord hands the SDK for each statement the block runs.
+  def statements_run
+    statements = []
+    collect = ->(*, payload) { statements << payload[:sql] unless payload[:name].in?(%w[SCHEMA TRANSACTION]) }
+    ActiveSupport::Notifications.subscribed(collect, "sql.active_record") { yield }
+    statements
+  end
+
+  test "a statement keeps its shape and loses the values written into it" do
+    company = create(:company)
+    statements = statements_run do
+      Company.where(Company.arel_table[:name].matches("%jane@example.com%")).where(id: company.id).limit(25).to_a
+      Company.where(id: company.id).update_all([ "display_name = ?", "Jane's company" ])
+      Audit.insert_all([ { action: "note", comment: "Jane's plan", created_at: Time.current } ])
+    end
+    masked = statements.map { |sql| SentryConfiguration.mask_sql(sql) }
+
+    assert_equal 3, masked.size
+    assert_equal 3, statements.count { |sql| sql.match?(/jane|Jane/) }
+    assert_equal(
+      %(SELECT "companies".* FROM "companies" WHERE "companies"."name" ILIKE ? AND "companies"."id" = $1 LIMIT $2),
+      masked[0].sub(%r{ */\*.*\*/\z}, "")
+    )
+    assert_match(/\AUPDATE "companies" SET display_name = \? WHERE "companies"\."id" = \$1/, masked[1])
+    assert_match(/\AINSERT INTO "audits" \(.+\) VALUES \(\?, \?, \?\)/, masked[2])
+    masked.each { |sql| refute_match(/jane|Jane|plan|example\.com|'/, sql) }
+  end
+
+  test "the same query with other values arrives under one description" do
+    statements = statements_run do
+      [ "alpha", "it's beta", "50% off" ].each { |text| Company.where(Company.arel_table[:name].matches("%#{text}%")).to_a }
+    end
+
+    assert_equal 3, statements.uniq.size
+    assert_equal 1, statements.map { |sql| SentryConfiguration.mask_sql(sql) }.uniq.size
+  end
+
+  test "a statement whose literals cannot be told apart is cut to its first keyword" do
+    {
+      "SELECT * FROM notes WHERE body = E'it\\'s jane'" => "SELECT",
+      "DO $$ BEGIN RAISE NOTICE 'jane'; END $$" => "DO",
+      "CREATE FUNCTION f() RETURNS text AS $fn$ SELECT 'jane' $fn$ LANGUAGE sql" => "CREATE",
+      "SELECT * FROM notes WHERE body = 'jane" => "SELECT"
+    }.each do |sql, expected|
+      assert_equal expected, SentryConfiguration.mask_sql(sql), sql
+    end
   end
 
   test "a rate-limit counter's cache key is not sent, other cache keys are" do
