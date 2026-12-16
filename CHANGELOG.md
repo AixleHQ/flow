@@ -16,6 +16,7 @@ governance, community health — carry none.
 ### Fixed
 
 - **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.
+- **Tasks**: a card dragged down onto the card below it in the same column now stays where you dropped it. It used to jump back to its old place until the server answered, and only then moved.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
 
 ## [2.1.2] - 2026-12-15
