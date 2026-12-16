@@ -1,11 +1,16 @@
 import { apiFetch } from 'shared/lib/apiFetch';
-import { latestCompanyProjectWorkflowRunsPath, statusCompanyProjectWorkflowRunPath } from 'shared/routes';
+import { latestCompanyProjectWorkflowRunsPath, profilePath, statusCompanyProjectWorkflowRunPath } from 'shared/routes';
 
 export interface RunStatus {
   id?: number;
   state: string;
   finished: boolean;
+  /** Set while a step waits for its agent's login to be renewed. */
+  auth_pause?: { agent_type: string } | null;
 }
+
+/** Where the member renews the login a paused run waits for. */
+export const signInAgainPath = (agentType: string) => profilePath({ authenticate: agentType });
 
 async function fetchJson<T>(url: string): Promise<T | null> {
   try {

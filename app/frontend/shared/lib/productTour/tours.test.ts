@@ -27,6 +27,7 @@ const ctx = (overrides: Partial<TourContext> = {}): TourContext => ({
   taskNumber: 4,
   runState: 'completed',
   runFinished: true,
+  runLoginAgent: null,
   hasAgent: true,
   firstProjectId: 1,
   feedbackEnabled: true,

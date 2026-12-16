@@ -380,7 +380,10 @@ const WorkflowRunShowPage = () => {
           entry.step.terminalSessionId != null ? waitBySession.get(entry.step.terminalSessionId) : undefined,
         )}
         live={isActive && liveStepIds.has(entry.step.id)}
-        defaultOpen={isActive ? liveStepIds.has(entry.step.id) : isTerminal || entry.step.state === 'failed'}
+        // On the tour the cards stay folded: the open prompt runs the list far below the screen.
+        defaultOpen={
+          !tourActive && (isActive ? liveStepIds.has(entry.step.id) : isTerminal || entry.step.state === 'failed')
+        }
         sessionHref={entry.step.terminalSessionId ? `${basePath}/sessions/${entry.step.terminalSessionId}` : null}
         earlierSessions={entry.step.sessionIds
           .filter((id) => id !== entry.step.terminalSessionId)

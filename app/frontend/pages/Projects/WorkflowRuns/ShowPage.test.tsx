@@ -643,7 +643,7 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     await waitFor(() => expect(FakeWebSocket.latest()?.url).toBe('wss://host.test/t/abc/tty/ws'));
   });
 
-  it('shows a newcomer on the product tour what the session does, with the terminal behind Show details', async () => {
+  it('shows a newcomer on the product tour what the session does, with the prompt and terminal folded away', async () => {
     localStorage.setItem(
       'product-tour',
       JSON.stringify({ tour: { variant: 'a', stepId: 'a-inside', projectId: 7, runId: 42 }, watched: null }),
@@ -654,6 +654,7 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
       stepPosition: 1,
       state: 'running',
       websocketUrl: 'wss://host.test/t/abc/tty/ws',
+      initialPrompt: 'Write a short brief about the company',
     });
     const idle = buildStepRun({ id: 702, stepName: 'Lay out the one-pager', stepPosition: 2, state: 'pending' });
     renderAuthedPage(
@@ -668,6 +669,11 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
 
     expect(screen.getByText('Session 1 of 2: Research the company is at work.')).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Terminal' })).not.toBeInTheDocument();
+    const card = screen.getByRole('button', { name: /expand research the company/i });
+    expect(card).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('heading', { name: 'Prompt' })).not.toBeInTheDocument();
+    await userEvent.click(card);
+    expect(screen.getByRole('heading', { name: 'Prompt' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
 

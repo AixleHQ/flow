@@ -187,6 +187,8 @@ class Web::Company::Projects::WorkflowRunsController < Web::Company::Projects::A
   end
 
   def run_status(run)
-    { id: run.id, state: run.state, finished: run.ended? }
+    paused_session = run.ended? ? nil : run.auth_paused_session
+    { id: run.id, state: run.state, finished: run.ended?,
+      auth_pause: paused_session && { agent_type: paused_session.agent_type } }
   end
 end

@@ -253,6 +253,11 @@ class WorkflowRun < ApplicationRecord
     completed? || failed? || cancelled?
   end
 
+  # The live session of a step whose agent waits for its login to be renewed (Sessions::AuthPause).
+  def auth_paused_session
+    step_runs.filter_map(&:terminal_session).find { |session| session.active? && Sessions::AuthPause.paused?(session) }
+  end
+
   def can_run_non_interactive?
     workflow.steps.not_deleted.all?(&:allow_non_interactive)
   end

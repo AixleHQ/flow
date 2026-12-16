@@ -81,8 +81,8 @@ the label.
 | Rules | `CompanyMembership#product_tour_variant` (viewer: `b`, anyone else: `a`), `#getting_started_pending?`, `#finish_product_tour!` |
 | Getting started | `Web::Company::GettingStartedController#show`, `#build_with_ai` (the project-create rule: a viewer is refused) |
 | Finishing | `PATCH company/:slug/product_tour` with `{ variant }`, `Web::Company::ProductToursController`; a viewer may, it is their own record |
-| Run status | `GET …/workflow_runs/:id/status` → `{ id, state, finished }`, a project read like the run page |
-| A card's run | `GET …/workflow_runs/latest?task_id=` → the newest run of that card as `{ id, state, finished }`, or `null` before the trigger has made one; a project read |
+| Run status | `GET …/workflow_runs/:id/status` → `{ id, state, finished, auth_pause }`, a project read like the run page; `auth_pause` is `{ agent_type }` while a step waits for its agent's refused login to be renewed, else `null` |
+| A card's run | `GET …/workflow_runs/latest?task_id=` → the newest run of that card in the same shape, or `null` before the trigger has made one; a project read |
 | Shared prop | `currentUser.productTour`: `{ variant, aFinished, bFinished, helloFlowAvailable }` |
 | Catalog check | `ProductTour.hello_flow_available?`, cached ten minutes because the user menu reads it on every page |
 
@@ -141,6 +141,11 @@ the `withApp` tree is the only one that outlives page visits (layouts remount on
   card's run until the trigger has made it, then opens the run page. A `run` step polls the run's
   status until it ends and only then offers Next. While a `watchRun` step is up, the run's state sits
   in the corner, above the tour's overlay.
+- A run whose agent's login is refused pauses until the member signs in again. The `run` step and
+  the corner say so and offer **Sign in again** (the profile's sign-in for that agent); once the run
+  resumes, they go back to waiting.
+- While a tour is on, the run page shows a one-line status instead of the terminal, and its session
+  cards start folded: an open card's prompt runs the step 8 highlight far below the screen.
 
 ### Tour A
 

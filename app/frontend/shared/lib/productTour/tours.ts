@@ -1,4 +1,5 @@
 import { companyProjectBoardPath, companyProjectSessionsPath, companyProjectWorkflowRunPath } from 'shared/routes';
+import { agentLabel } from 'shared/ui/agentRuntimes';
 
 import { tourSelector } from './waitForTarget';
 
@@ -14,6 +15,8 @@ export interface TourContext {
   /** The run's state as the status endpoint last reported it; null before it was asked. */
   runState: string | null;
   runFinished: boolean;
+  /** The agent whose refused login the run is paused on; null while it is not. */
+  runLoginAgent: string | null;
   hasAgent: boolean;
   firstProjectId: number | null;
   feedbackEnabled: boolean;
@@ -323,6 +326,12 @@ const TOUR_A: TourStep[] = [
     align: 'start',
     title: 'Your one-pager',
     body: (ctx) => {
+      if (!ctx.runFinished && ctx.runLoginAgent) {
+        return (
+          `The run is paused: your ${agentLabel(ctx.runLoginAgent)} login was refused. Sign in again and the ` +
+          'agents continue where they stopped.'
+        );
+      }
       if (!ctx.runFinished) return 'The agents are still at work. We will open the result as soon as they finish.';
       if (ctx.runState === 'completed') return 'Your one-pager is ready.';
       return 'This run did not finish. The card’s comment says why: if its title is not a company name, rename it and move it to Researching again.';

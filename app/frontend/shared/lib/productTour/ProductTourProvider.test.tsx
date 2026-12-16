@@ -11,6 +11,7 @@ import {
   companyProjectWorkflowRunPath,
   companyProjectsPath,
   latestCompanyProjectWorkflowRunsPath,
+  profilePath,
   statusCompanyProjectWorkflowRunPath,
   templatesPath,
 } from 'shared/routes';
@@ -275,6 +276,27 @@ describe('ProductTourProvider', () => {
     expect(await screen.findByText('The agents are working on your card')).toBeInTheDocument();
   });
 
+  it('shows in the corner that the run is paused on a refused login, with a way to sign in again', async () => {
+    answerFetch({
+      [`GET ${statusCompanyProjectWorkflowRunPath(5, 9)}`]: {
+        id: 9,
+        state: 'paused',
+        finished: false,
+        auth_pause: { agent_type: 'claude_code' },
+      },
+    });
+    storeTour({ stepId: 'a-nav-triggers', projectId: 5, runId: 9 });
+
+    renderTour(tourPage('Projects/WorkflowRuns/ShowPage'), ['nav-triggers']);
+
+    expect(await screen.findByText('Paused: your Claude Code login was refused')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute(
+      'href',
+      profilePath({ authenticate: 'claude_code' }),
+    );
+    expect(screen.queryByText('The agents are working on your card')).not.toBeInTheDocument();
+  });
+
   it('waits for the run to end, then opens the board with the finished card', async () => {
     let polls = 0;
     answerFetch({
@@ -297,6 +319,30 @@ describe('ProductTourProvider', () => {
 
     expect(router.visit).toHaveBeenCalledWith(companyProjectBoardPath(5));
     expect(storedTour()?.stepId).toBe('a-done-card');
+  });
+
+  it('says the run is paused on a refused login, offers to sign in again, and waits on once it resumes', async () => {
+    let paused = true;
+    answerFetch({
+      [`GET ${statusCompanyProjectWorkflowRunPath(5, 9)}`]: () => {
+        return {
+          id: 9,
+          state: paused ? 'paused' : 'running',
+          finished: false,
+          auth_pause: paused ? { agent_type: 'claude_code' } : null,
+        };
+      },
+    });
+    storeTour({ stepId: 'a-wait', projectId: 5, runId: 9, taskId: 3, taskNumber: 12 });
+    renderTour(tourPage('Projects/WorkflowRuns/ShowPage'), ['run-sessions']);
+
+    await waitFor(() => expect(lastShown()?.description).toMatch(/paused: your Claude Code login was refused/));
+    act(() => lastShown()?.primary?.onClick());
+    expect(router.visit).toHaveBeenCalledWith(profilePath({ authenticate: 'claude_code' }));
+
+    paused = false;
+    await waitFor(() => expect(lastShown()?.description).toMatch(/still at work/));
+    expect(lastShown()?.primary).toBeUndefined();
   });
 
   it('points at the finished card, then opens it', async () => {

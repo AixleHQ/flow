@@ -26,7 +26,7 @@ import {
 } from 'shared/routes';
 
 import { createDriverHighlighter, type Highlight, type TourHighlighter } from './highlighter';
-import { fetchLatestRun, fetchRunStatus } from './runStatus';
+import { fetchLatestRun, fetchRunStatus, type RunStatus, signInAgainPath } from './runStatus';
 import { EXPAND_SIDEBAR_EVENT } from './sidebarEvent';
 import { TourModal } from './TourModal';
 import { TourRunIndicator } from './TourRunIndicator';
@@ -147,6 +147,12 @@ const pause = (ms: number, signal: AbortSignal) =>
       resolve();
     });
   });
+
+const runFacts = (status: RunStatus | null) => ({
+  runState: status?.state ?? null,
+  runFinished: status?.finished ?? false,
+  runLoginAgent: status?.auth_pause?.agent_type ?? null,
+});
 
 const numberIn = (element: Element | null, key: 'taskId' | 'taskNumber') => {
   const value = Number((element as HTMLElement | null)?.dataset[key]);
@@ -363,6 +369,7 @@ export function ProductTourProvider({
         taskNumber: tour.taskNumber ?? null,
         runState: null,
         runFinished: false,
+        runLoginAgent: null,
         hasAgent: memberHasAgent,
         firstProjectId: memberFirstProjectId,
         feedbackEnabled: memberFeedbackEnabled,
@@ -370,7 +377,7 @@ export function ProductTourProvider({
       if ((step.needsRunStatus || step.advance === 'run') && tour.projectId && tour.runId) {
         const status = await fetchRunStatus(tour.projectId, tour.runId);
         if (cancelled) return;
-        ctx = { ...ctx, runState: status?.state ?? null, runFinished: status?.finished ?? false };
+        ctx = { ...ctx, ...runFacts(status) };
       }
 
       if (step.advance === 'modal') {
@@ -456,14 +463,26 @@ export function ProductTourProvider({
 
       if (step.advance === 'run') {
         const since = Date.now();
-        if (!ctx.runFinished) show({ ...base, interactive: false });
+        const showWaiting = ({ runLoginAgent }: TourContext, description: string) =>
+          show({
+            ...base,
+            description,
+            interactive: false,
+            primary: runLoginAgent
+              ? { label: 'Sign in again', onClick: () => router.visit(signInAgainPath(runLoginAgent)) }
+              : undefined,
+          });
+        if (!ctx.runFinished) showWaiting(ctx, stepBody(step, ctx));
         while (!cancelled && !ctx.runFinished && tour.projectId && tour.runId) {
           if (Date.now() - since > RUN_WATCH_LIMIT_MS) break;
           await pause(pollIntervalMs, aborter.signal);
           if (cancelled) return;
           const status = await fetchRunStatus(tour.projectId, tour.runId);
           if (cancelled) return;
-          if (status) ctx = { ...ctx, runState: status.state, runFinished: status.finished };
+          if (!status) continue;
+          const pausedBefore = ctx.runLoginAgent;
+          ctx = { ...ctx, ...runFacts(status) };
+          if (!ctx.runFinished && ctx.runLoginAgent !== pausedBefore) showWaiting(ctx, stepBody(step, ctx));
         }
         if (cancelled) return;
         const finishedCtx = ctx;
