@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- Runners: a `coder` runner's workspace is no longer stopped by the template's autostop while a session runs on it. The platform moves the workspace's autostop deadline forward through the Coder API while the environment is in use, so the template's autostop can stay on. An idle workspace still stops by the autostop, and the next session then builds a new one.
+
 ### Fixed
 
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.

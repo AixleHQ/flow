@@ -25,14 +25,19 @@ module Coder
     #   * `none`         — no signal either way: no agents reported, or they are
     #                      still connecting. Absence is not evidence (§ D-0).
     #
+    # `deadline` and `max_deadline` are the last build's autostop deadline and the latest
+    # one it may be moved to (the template's autostop requirement or maximum TTL), as
+    # times, or nil when Coder reports none (a missing or zero value).
+    #
     # `running` says nothing about the box being usable: it is the last build, as
     # the Coder API has no other word for it.
-    WorkspaceStatus = Data.define(:state, :agent, :transition, :build_id, :error) do
+    WorkspaceStatus = Data.define(:state, :agent, :transition, :build_id, :error, :deadline, :max_deadline) do
       class << self
         # `workspace` is a workspace hash of Coder's API, or nil for a workspace
         # Coder no longer knows (which is a deleted one).
         def from(workspace)
-          return new(state: :deleted, agent: :none, transition: "delete", build_id: nil, error: nil) if workspace.nil?
+          return new(state: :deleted, agent: :none, transition: "delete", build_id: nil, error: nil,
+                                                  deadline: nil, max_deadline: nil) if workspace.nil?
 
           build      = workspace["latest_build"].is_a?(Hash) ? workspace["latest_build"] : {}
           transition = build["transition"].to_s
@@ -43,11 +48,21 @@ module Coder
             agent:      agent_of(workspace),
             transition: transition,
             build_id:   build["id"].presence&.to_s,
-            error:      build.dig("job", "error").to_s.strip.presence
+            error:      build.dig("job", "error").to_s.strip.presence,
+            deadline:     time_of(build["deadline"]),
+            max_deadline: time_of(build["max_deadline"])
           )
         end
 
         private
+
+        # Coder writes "no deadline" as a missing value or the zero time (year 1).
+        def time_of(value)
+          time = Time.iso8601(value.to_s)
+          time.year > 1 ? time : nil
+        rescue ArgumentError
+          nil
+        end
 
         def state_of(transition, job)
           return :failed if job == "failed"

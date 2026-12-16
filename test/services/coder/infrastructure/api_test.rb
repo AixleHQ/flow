@@ -135,5 +135,36 @@ module Coder
         Coder::Infrastructure::Api.verify_token(coder_url: BASE, session_token: TOKEN)
       end
     end
+
+    test "extend_workspace PUTs the deadline in UTC to the workspace's extend path" do
+      stub = stub_request(:put, "#{BASE}/api/v2/workspaces/u1/extend")
+             .with(headers: { "Coder-Session-Token" => TOKEN, "Content-Type" => "application/json" },
+                   body: { deadline: "2030-01-01T10:00:00Z" }.to_json)
+             .to_return(status: 200, body: { message: "Deadline updated" }.to_json)
+
+      Coder::Infrastructure::Api.extend_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1",
+                                                  deadline: Time.utc(2030, 1, 1, 10))
+
+      assert_requested stub
+    end
+
+    test "extend_workspace raises HTTPError with Coder's explanation for a 409" do
+      stub_request(:put, "#{BASE}/api/v2/workspaces/u1/extend")
+        .to_return(status: 409, body: { message: "Workspace shutdown is manual." }.to_json)
+
+      error = assert_raises(Coder::Infrastructure::Api::HTTPError) do
+        Coder::Infrastructure::Api.extend_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", deadline: Time.current)
+      end
+      assert_equal 409, error.status
+      assert_equal "Workspace shutdown is manual.", error.explanation
+    end
+
+    test "extend_workspace raises TimeoutError on a timeout" do
+      stub_request(:put, "#{BASE}/api/v2/workspaces/u1/extend").to_timeout
+
+      assert_raises(Coder::Infrastructure::Api::TimeoutError) do
+        Coder::Infrastructure::Api.extend_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", deadline: Time.current)
+      end
+    end
   end
 end
