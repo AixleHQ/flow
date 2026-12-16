@@ -89,8 +89,7 @@ module Api
 
         step_up_url = step_up_path(company_id: company.id)
         render_api_error(:forbidden, "step_up_required", "Sign in the way this company requires to continue",
-                         details: { stepUpUrl: step_up_url },
-                         legacy: { error: "step_up_required", stepUpUrl: step_up_url })
+                         details: { stepUpUrl: step_up_url })
       end
 
       def auth_policy_company
@@ -98,28 +97,25 @@ module Api
       end
 
       def user_not_authorized
-        render_api_error(:forbidden, "not_authorized", "Not authorized", legacy: { error: "Not authorized" })
+        render_api_error(:forbidden, "not_authorized", "Not authorized")
       end
 
       def stale_version(error)
         render_api_error(:conflict, "stale_version", error.message,
-                         details: { currentVersionNumber: error.current_number },
-                         legacy: { error: error.message, currentVersionNumber: error.current_number })
+                         details: { currentVersionNumber: error.current_number })
       end
 
       def entity_in_use(error)
         render_api_error(:unprocessable_entity, "entity_in_use", error.message,
-                         details: { usages: error.usages },
-                         legacy: { error: error.message, usages: error.usages })
+                         details: { usages: error.usages })
       end
 
       def record_not_found
-        render_api_error(:not_found, "not_found", "Record not found", legacy: { error: "Record not found" })
+        render_api_error(:not_found, "not_found", "Record not found")
       end
 
       def invalid_authenticity_token
-        render_api_error(:unprocessable_entity, "invalid_csrf_token", "Invalid or missing CSRF token",
-                         legacy: { error: "Invalid or missing CSRF token" })
+        render_api_error(:unprocessable_entity, "invalid_csrf_token", "Invalid or missing CSRF token")
       end
 
       def record_invalid(exception)
@@ -127,8 +123,7 @@ module Api
         messages = [ exception.message ] if messages.empty?
         fields = exception.record ? exception.record.errors.to_hash : {}
         render_api_error(:unprocessable_entity, "validation_failed", messages.to_sentence,
-                         details: { fields: fields },
-                         legacy: { error: messages.to_sentence, errors: messages })
+                         details: { fields: fields })
       end
     end
   end

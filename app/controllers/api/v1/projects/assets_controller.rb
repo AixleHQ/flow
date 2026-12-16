@@ -37,7 +37,7 @@ module Api
           if asset.update(folder: update_params[:folder].presence)
             render json: AssetResource.new(asset).to_h
           else
-            render_record_errors(asset, legacy_as: :error)
+            render_record_errors(asset)
           end
         end
 
@@ -68,7 +68,7 @@ module Api
         private
 
         def render_bad_request(code, message)
-          render_api_error(:bad_request, code, message, legacy: { error: message })
+          render_api_error(:bad_request, code, message)
         end
 
         def update_params

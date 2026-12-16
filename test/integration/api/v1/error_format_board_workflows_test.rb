@@ -24,14 +24,6 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
     body
   end
 
-  def assert_legacy_error(body)
-    assert_equal body["message"], body["error"]
-  end
-
-  def assert_legacy_errors(body)
-    assert_equal [ body["message"] ], body["errors"]
-  end
-
   def workflow_path(*) = api_v1_project_workflow_path(@project, @workflow)
 
   # ---- workflows ----
@@ -41,7 +33,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     delete workflow_path, as: :json
 
-    assert_legacy_error assert_error(:unprocessable_entity, "workflow_has_active_runs",
+    assert_error(:unprocessable_entity, "workflow_has_active_runs",
                                      "Cannot delete workflow with active runs")
   end
 
@@ -50,7 +42,6 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     body = assert_error(:unprocessable_entity, "validation_failed")
     assert body.dig("details", "fields", "name").present?
-    assert body["errors"].present?
   end
 
   test "a step the record rejects answers validation_failed" do
@@ -58,15 +49,13 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     body = assert_error(:unprocessable_entity, "validation_failed")
     assert body.dig("details", "fields", "name").present?
-    assert_equal body["message"], body["error"]
-    assert body["errors"].present?
   end
 
   test "a step with a runner the project cannot use answers runner_refused" do
     post api_v1_project_workflow_steps_path(@project, @workflow),
          params: { step: { name: "Deploy", runner_id: 0 } }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "runner_refused")
+    assert_error(:unprocessable_entity, "runner_refused")
   end
 
   # ---- triggers ----
@@ -74,7 +63,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
   test "a trigger of an unknown kind answers unsupported_trigger_kind" do
     post api_v1_project_workflow_triggers_path(@project, @workflow), params: { trigger: { kind: "carrier_pigeon" } }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "unsupported_trigger_kind",
+    assert_error(:unprocessable_entity, "unsupported_trigger_kind",
                                       "Unsupported trigger kind: carrier_pigeon")
   end
 
@@ -84,7 +73,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     post api_v1_project_workflow_triggers_path(boardless, workflow), params: { trigger: { kind: "column" } }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "board_missing")
+    assert_error(:unprocessable_entity, "board_missing")
   end
 
   test "a trigger whose schedule could not be set answers scheduling_failed" do
@@ -94,14 +83,13 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     body = assert_error(:bad_gateway, "scheduling_failed")
     assert_match(/scheduling it failed.*temporal is down/, body["message"])
-    assert_legacy_errors body
   end
 
   test "changing Run as on a column trigger answers run_as_not_applicable" do
     patch api_v1_project_workflow_trigger_path(@project, @workflow, 1, kind: "column"),
           params: { trigger: { run_as_user_id: @owner.id } }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "run_as_not_applicable")
+    assert_error(:unprocessable_entity, "run_as_not_applicable")
   end
 
   # ---- drafts and aggregate ----
@@ -111,7 +99,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     post api_v1_project_workflow_draft_path(@project, @workflow), as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "draft_refused", "A draft is already open")
+    assert_error(:unprocessable_entity, "draft_refused", "A draft is already open")
   end
 
   test "applying a draft over a changed original answers live_changed with both versions" do
@@ -122,8 +110,6 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     body = assert_error(:conflict, "live_changed")
     assert_equal({ "baseVersionNumber" => 1, "liveVersionNumber" => 3 }, body["details"])
-    assert_equal [ 1, 3 ], body.values_at("baseVersionNumber", "liveVersionNumber")
-    assert_legacy_error body
   end
 
   test "an aggregate save that is invalid answers workflow_invalid" do
@@ -132,7 +118,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
     patch api_v1_project_workflow_aggregate_path(@project, @workflow),
           params: { aggregate: { name: "Release" }, base_version: 1 }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "workflow_invalid", "Step 2 has no name")
+    assert_error(:unprocessable_entity, "workflow_invalid", "Step 2 has no name")
   end
 
   # ---- board ----
@@ -142,14 +128,13 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     post api_v1_project_board_path(boardless), params: { board: { preset: "nope" } }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "invalid_preset", "Invalid preset key")
+    assert_error(:unprocessable_entity, "invalid_preset", "Invalid preset key")
   end
 
   test "a field the record rejects answers validation_failed" do
     post api_v1_project_fields_path(@project), params: { board_field: { label: "", field_type: "number" } }, as: :json
 
-    body = assert_error(:unprocessable_entity, "validation_failed")
-    assert body["errors"].present?
+    assert_error(:unprocessable_entity, "validation_failed")
   end
 
   test "deleting a column that still has cards answers not_destroyed" do
@@ -157,16 +142,14 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     delete api_v1_project_column_path(@project, @column), as: :json
 
-    body = assert_error(:unprocessable_entity, "not_destroyed")
-    assert body["errors"].present?
-    assert_equal body["errors"].to_sentence, body["message"]
+    assert_error(:unprocessable_entity, "not_destroyed")
   end
 
   test "a column budget with no workflow bound answers invalid_budget" do
     patch api_v1_project_column_path(@project, @column),
           params: { board_column: { budget: { cost_budget: 5 } } }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "invalid_budget")
+    assert_error(:unprocessable_entity, "invalid_budget")
   end
 
   test "a task budget with a workflow id that is not a number answers invalid_budget" do
@@ -174,7 +157,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     patch api_v1_project_task_budget_path(@project, task), params: { task_budget: { workflow_id: "abc" } }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "invalid_budget",
+    assert_error(:unprocessable_entity, "invalid_budget",
                                       "workflow_id must be a whole number or empty")
   end
 
@@ -183,27 +166,26 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
   test "a task the record rejects answers validation_failed" do
     post api_v1_project_tasks_path(@project), params: { board_task: { title: "" } }, as: :json
 
-    body = assert_error(:unprocessable_entity, "validation_failed")
-    assert body["errors"].present?
+    assert_error(:unprocessable_entity, "validation_failed")
   end
 
   test "bulk actions name what is missing" do
     post bulk_actions_api_v1_project_tasks_path(@project), params: {}, as: :json
-    assert_legacy_errors assert_error(:bad_request, "missing_parameter", "action_type is required")
+    assert_error(:bad_request, "missing_parameter", "action_type is required")
 
     post bulk_actions_api_v1_project_tasks_path(@project), params: { action_type: "explode" }, as: :json
-    assert_legacy_errors assert_error(:bad_request, "unknown_action", "Unknown action")
+    assert_error(:bad_request, "unknown_action", "Unknown action")
 
     post bulk_actions_api_v1_project_tasks_path(@project), params: { action_type: "archive" }, as: :json
-    assert_legacy_errors assert_error(:bad_request, "missing_parameter", "task_ids is required")
+    assert_error(:bad_request, "missing_parameter", "task_ids is required")
 
     post bulk_actions_api_v1_project_tasks_path(@project),
          params: { action_type: "move_to_column", task_ids: [ 1 ] }, as: :json
-    assert_legacy_errors assert_error(:bad_request, "missing_parameter", "column_id is required")
+    assert_error(:bad_request, "missing_parameter", "column_id is required")
 
     post bulk_actions_api_v1_project_tasks_path(@project),
          params: { action_type: "move_to_column", task_ids: [ 1 ], column_id: 0 }, as: :json
-    assert_legacy_errors assert_error(:not_found, "not_found", "Column not found")
+    assert_error(:not_found, "not_found", "Column not found")
   end
 
   test "a task whose workflow cannot start answers workflow_not_started" do
@@ -212,7 +194,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     post trigger_workflow_api_v1_project_task_path(@project, task), as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "workflow_not_started", "No agent credentials")
+    assert_error(:unprocessable_entity, "workflow_not_started", "No agent credentials")
   end
 
   # ---- comments ----
@@ -222,7 +204,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     post api_v1_project_task_comments_path(@project, task), params: { task_comment: { body: "" } }, as: :json
 
-    assert_legacy_error assert_error(:unprocessable_content, "validation_failed")
+    assert_error(:unprocessable_content, "validation_failed")
   end
 
   test "editing someone else's comment answers not_authorized" do
@@ -232,8 +214,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     patch api_v1_project_task_comment_path(@project, task, comment), params: { task_comment: { body: "mine now" } }, as: :json
 
-    body = assert_error(:forbidden, "not_authorized", "Not authorized")
-    assert_legacy_error body
+    assert_error(:forbidden, "not_authorized", "Not authorized")
   end
 
   test "a comment with replies cannot be deleted" do
@@ -243,7 +224,7 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
 
     delete api_v1_project_task_comment_path(@project, task, comment), as: :json
 
-    assert_legacy_error assert_error(:unprocessable_content, "comment_has_replies",
+    assert_error(:unprocessable_content, "comment_has_replies",
                                      "A comment with replies cannot be deleted. Edit it instead.")
   end
 
@@ -252,13 +233,12 @@ class Api::V1::ErrorFormatBoardWorkflowsTest < ActionDispatch::IntegrationTest
   test "a connect code for an unknown messenger answers connect_code_refused" do
     post api_v1_project_chat_connect_codes_path(@project), params: { provider: "carrier_pigeon", channel: "x" }, as: :json
 
-    assert_legacy_errors assert_error(:unprocessable_entity, "connect_code_refused")
+    assert_error(:unprocessable_entity, "connect_code_refused")
   end
 
   test "starting an AWS connection without its URL answers missing_parameter" do
     post api_v1_cloud_aws_connection_path, params: {}, as: :json
 
-    body = assert_error(:unprocessable_entity, "missing_parameter", "start_url is required")
-    assert_equal "missing_parameter", body["error"]
+    assert_error(:unprocessable_entity, "missing_parameter", "start_url is required")
   end
 end

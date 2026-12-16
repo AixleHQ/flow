@@ -77,7 +77,7 @@ module Api
         test "create requires a start url and an identity center region" do
           post api_v1_cloud_aws_connection_path, params: { sso_region: "us-west-2" }
           assert_response :unprocessable_entity
-          assert_equal "missing_parameter", response.parsed_body["error"]
+          assert_equal "missing_parameter", response.parsed_body["code"]
 
           post api_v1_cloud_aws_connection_path, params: { start_url: START_URL }
           assert_response :unprocessable_entity

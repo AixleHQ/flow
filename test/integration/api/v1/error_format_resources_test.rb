@@ -30,7 +30,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_equal "not_authorized", response.parsed_body["code"]
     assert_equal "Not authorized", response.parsed_body["message"]
-    assert_equal "Not authorized", response.parsed_body["error"]
   end
 
   test "a runner of another project answers runner_not_available" do
@@ -42,7 +41,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     body = response.parsed_body
     assert_equal "runner_not_available", body["code"]
-    assert_equal body["message"], body["error"]
   end
 
   test "deleting a session that is still active answers session_not_deletable" do
@@ -52,7 +50,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
 
     assert_response :bad_request
     assert_equal "session_not_deletable", response.parsed_body["code"]
-    assert_equal "Cannot delete active session", response.parsed_body["error"]
   end
 
   test "a launch the session service stops answers session_stopped" do
@@ -63,7 +60,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal "session_stopped", response.parsed_body["code"]
     assert_equal "This company is suspended", response.parsed_body["message"]
-    assert_equal "This company is suspended", response.parsed_body["error"]
   end
 
   test "a selected MCP server with an unsafe URL answers unsafe_mcp_url" do
@@ -73,7 +69,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal "unsafe_mcp_url", response.parsed_body["code"]
-    assert_equal "That URL is not allowed", response.parsed_body["error"]
   end
 
   test "an invalid state in an action that never rescued it still surfaces as a server error" do
@@ -90,7 +85,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal "agent_credential_unavailable", response.parsed_body["code"]
-    assert_equal "Connect an agent first", response.parsed_body["error"]
   end
 
   {
@@ -103,7 +97,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
       assert_response :bad_request
       assert_equal "missing_parameter", response.parsed_body["code"]
       assert_equal "action_type is required", response.parsed_body["message"]
-      assert_equal "action_type is required", response.parsed_body["error"]
     end
 
     test "a #{scope} bulk action of an unknown type answers unknown_action" do
@@ -111,7 +104,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
 
       assert_response :bad_request
       assert_equal "unknown_action", response.parsed_body["code"]
-      assert_equal "Unknown action", response.parsed_body["error"]
     end
   end
 
@@ -123,7 +115,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal "invalid_parameter", response.parsed_body["code"]
-    assert_equal "file must be an uploaded file", response.parsed_body["error"]
   end
 
   test "a folder under a missing parent answers invalid_path, in a project and in the company" do
@@ -136,7 +127,6 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
     [ project_body, company_body ].each do |body|
       assert_equal "invalid_path", body["code"]
       assert_equal "Parent folder does not exist.", body["message"]
-      assert_equal "Parent folder does not exist.", body["error"]
     end
   end
 
@@ -147,6 +137,5 @@ class Api::V1::ErrorFormatResourcesTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_equal "path_taken", response.parsed_body["code"]
-    assert_equal response.parsed_body["message"], response.parsed_body["error"]
   end
 end

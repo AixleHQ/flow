@@ -53,7 +53,7 @@ class Api::V1::Projects::WorkflowRunAssetsTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal "run_not_ended", response.parsed_body["code"]
     assert_match(/once the run has ended/, response.parsed_body["message"])
-    assert_match(/once the run has ended/, response.parsed_body["error"])
+    assert_match(/once the run has ended/, response.parsed_body["message"])
     assert WorkflowRunAsset.exists?(output.id)
   end
 end

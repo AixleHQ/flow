@@ -4,12 +4,10 @@ import { errorCode, errorDetails, errorMessage } from 'shared/lib/apiError';
 
 describe('errorMessage', () => {
   it('reads the message first', () => {
-    expect(errorMessage({ code: 'not_found', message: 'Record not found', error: 'Record not found' })).toBe(
-      'Record not found',
-    );
+    expect(errorMessage({ code: 'not_found', message: 'Record not found' })).toBe('Record not found');
   });
 
-  it('falls back to the older error text, then to the older errors list', () => {
+  it('falls back to the error text, then the errors list, of a page outside /api/v1', () => {
     expect(errorMessage({ error: 'Cannot delete active session' })).toBe('Cannot delete active session');
     expect(errorMessage({ errors: ['Name is blank', 'Key is taken'] })).toBe('Name is blank, Key is taken');
   });

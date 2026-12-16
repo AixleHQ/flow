@@ -82,7 +82,7 @@ A URL-encoded form body over 4 MiB is refused as it is parsed.
 
 An error from `/api/v1` is JSON with `code`, a stable word a script can branch
 on, and `message`, text for a person. `details` is there when the error carries
-data. The HTTP status says the same thing as before.
+data.
 
 ```json
 {
@@ -155,11 +155,10 @@ An AWS sign-in that ends badly answers with the name of the failure as `code`,
 for example `denied_error` (403) or `expired_error` (410).
 
 Errors of the internal endpoints (`/api/v1/internal`, called by the platform's own
-services) and of `/api/client/v1` are not in this format. Anything else can still
-lack `code` for now: read `message` when it is there, then `error` or the
-`errors` list. Those older fields (`error`, `errors`, `stepUpUrl`,
-`currentVersionNumber`, `usages`) are still sent beside the new ones, and
-will be removed in a later release that says so in the changelog.
+services) and of `/api/client/v1` are not in this format, and neither are the JSON
+answers of the web app's own pages outside `/api/v1`, which say why in `error` or
+`errors`. An `/api/v1` answer that carries neither `code` nor `message` is one the
+framework itself sent, for example a request missing a required parameter.
 
 ## REST surface — by resource
 

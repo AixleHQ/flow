@@ -139,13 +139,13 @@ module Api
               kind: "chat", chat_provider: "slack", filter_predicate: { channel: "C0FOREIGN1" }, subject_policy: "none"
             } }, as: :json
             assert_response :unprocessable_entity
-            assert_includes json["errors"].join, "can't name where a message comes from (channel)"
+            assert_includes json["message"], "can't name where a message comes from (channel)"
 
             post :create, params: { project_id: @project.id, workflow_id: @workflow.id, trigger: {
               kind: "chat", chat_provider: "slack", chat_channel_id: foreign.id, subject_policy: "none"
             } }, as: :json
             assert_response :unprocessable_entity
-            assert_includes json["errors"], "Chat channel is not connected to this project"
+            assert_includes json["message"], "Chat channel is not connected to this project"
             assert_equal 0, TriggerBinding.count
           end
 
@@ -157,7 +157,7 @@ module Api
               }
             end
             assert_response :unprocessable_entity
-            assert_includes json["errors"], TriggerBinding.chat_not_connected("Slack")
+            assert_includes json["message"], TriggerBinding.chat_not_connected("Slack")
 
             binding = create(:trigger_binding, project: @project, workflow: @workflow, created_by: @user,
                                                event_type: "chat.message", enabled: false)
@@ -225,7 +225,7 @@ module Api
             end
 
             assert_response :unprocessable_entity
-            assert_match(/no board/i, json["errors"].first)
+            assert_match(/no board/i, json["message"])
           end
 
           test "create schedule trigger persists schedule_config" do
@@ -366,7 +366,7 @@ module Api
                                      trigger: { run_as_user_id: @user.id } }, as: :json
 
             assert_response :unprocessable_entity
-            assert_match(/runs as the person the card is on/, json["errors"].first)
+            assert_match(/runs as the person the card is on/, json["message"])
 
             collaborator = create(:user, :onboarding_completed, company: @company)
             @project.add_collaborator(collaborator)
@@ -467,7 +467,7 @@ module Api
             post :create, params: { project_id: @project.id, workflow_id: @workflow.id, trigger: { kind: "email" } }, as: :json
 
             assert_response :unprocessable_entity
-            assert_match(/not set up/, json["errors"].first)
+            assert_match(/not set up/, json["message"])
             assert_equal 0, EmailInbox.count
           end
 

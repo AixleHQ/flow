@@ -1,8 +1,8 @@
 /**
  * The body of a refused `/api/v1` request: `code` for a script to branch on, `message` for a
- * person, `details` when the error carries data. The older `error` and `errors` fields stay
- * in the body until a later breaking change removes them, so a body from an endpoint that has
- * not moved to the format yet still reads through `errorMessage`.
+ * person, `details` when the error carries data. The pages outside `/api/v1` (the web
+ * controllers' JSON answers) still say why in `error` or `errors`, so `errorMessage` reads
+ * those too.
  */
 export interface ApiErrorBody {
   code?: string;

@@ -35,7 +35,7 @@ module Api
           post_new_session(**attachments)
         end
         assert_response :unprocessable_entity
-        assert_match(/must belong to this project/, response.parsed_body["errors"].join)
+        assert_match(/must belong to this project/, response.parsed_body["message"])
       end
 
       test "refuses another company's repository" do
@@ -78,7 +78,7 @@ module Api
           post_new_session(tracker_ids: [ tracker.id ])
         end
         assert_response :unprocessable_entity
-        assert_match(/detached/, response.parsed_body["errors"].join)
+        assert_match(/detached/, response.parsed_body["message"])
       end
 
       test "gives the session the project's trackers it names, and none when it names none" do

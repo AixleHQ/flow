@@ -21,8 +21,8 @@ module Api
           def create
             kind = params.dig(:trigger, :kind).to_s
             unless WorkflowTriggers::Creator::KINDS.include?(kind)
-              return render_refusal(:unprocessable_entity, "unsupported_trigger_kind",
-                                    "Unsupported trigger kind: #{kind}", legacy_as: :errors)
+              return render_api_error(:unprocessable_entity, "unsupported_trigger_kind",
+                                    "Unsupported trigger kind: #{kind}")
             end
             authorize(policy_method_params, :change_run_as?) if kind != "column" && run_as_team_id.present?
 
@@ -32,10 +32,10 @@ module Api
             )
             render json: serialize_result(result), status: :created
           rescue WorkflowTriggers::Creator::BoardMissingError
-            render_refusal(:unprocessable_entity, "board_missing",
-                           "This project has no board. Create a board before adding a column trigger.", legacy_as: :errors)
+            render_api_error(:unprocessable_entity, "board_missing",
+                           "This project has no board. Create a board before adding a column trigger.")
           rescue WorkflowTriggers::Creator::UnsupportedKindError => e
-            render_refusal(:unprocessable_entity, "unsupported_trigger_kind", e.message, legacy_as: :errors)
+            render_api_error(:unprocessable_entity, "unsupported_trigger_kind", e.message)
           rescue Temporalio::Error => e
             render_scheduling_failed(e)
           end
@@ -47,9 +47,8 @@ module Api
             case params[:kind].to_s
             when "column"
               if run_as_user_id || team_given
-                return render_refusal(:unprocessable_entity, "run_as_not_applicable",
-                                      "A column trigger runs as the person the card is on — it has no Run as to change",
-                                      legacy_as: :errors)
+                return render_api_error(:unprocessable_entity, "run_as_not_applicable",
+                                      "A column trigger runs as the person the card is on — it has no Run as to change")
               end
 
               binding = column_bindings(current_workflow).find(params[:id])
@@ -119,9 +118,8 @@ module Api
           # re-save to retry; the worker-boot sync also re-reconciles).
           def render_scheduling_failed(error)
             Rails.logger.error("[triggers] Temporal scheduling failed: #{error.message}")
-            render_refusal(:bad_gateway, "scheduling_failed",
-                           "Trigger saved, but scheduling it failed — re-save to retry. (#{error.message})",
-                           legacy_as: :errors)
+            render_api_error(:bad_gateway, "scheduling_failed",
+                           "Trigger saved, but scheduling it failed — re-save to retry. (#{error.message})")
           end
 
           def email_binding

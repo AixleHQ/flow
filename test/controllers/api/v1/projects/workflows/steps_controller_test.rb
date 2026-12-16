@@ -64,7 +64,7 @@ module Api
             }
 
             assert_response :unprocessable_entity
-            assert_match(/position/i, response.parsed_body["errors"].to_sentence)
+            assert_match(/position/i, response.parsed_body["message"])
           end
 
           test "update returns step json" do
@@ -122,7 +122,7 @@ module Api
             end
 
             assert_response :unprocessable_entity
-            assert_match(/not enabled/i, response.parsed_body["errors"].join)
+            assert_match(/not enabled/i, response.parsed_body["message"])
           end
 
           test "create refuses a step runner the project cannot use" do
@@ -134,7 +134,7 @@ module Api
             end
 
             assert_response :unprocessable_entity
-            assert_match(/not available/, response.parsed_body["errors"].join)
+            assert_match(/not available/, response.parsed_body["message"])
           end
 
           test "update refuses a step runner while external runners are off" do

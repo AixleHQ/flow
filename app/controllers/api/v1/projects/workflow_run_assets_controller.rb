@@ -27,8 +27,7 @@ module Api
           asset = workflow_run.workflow_run_assets.find(params[:id])
 
           unless asset.file
-            return render_api_error(:not_found, "file_not_available", "File not available",
-                                    legacy: { error: "File not available" })
+            return render_api_error(:not_found, "file_not_available", "File not available")
           end
 
           redirect_to asset.file.url, allow_other_host: true
@@ -50,7 +49,7 @@ module Api
           # A running run hands its outputs to the steps after it.
           unless workflow_run.ended?
             message = "Files can be deleted once the run has ended"
-            return render_api_error(:unprocessable_entity, "run_not_ended", message, legacy: { error: message })
+            return render_api_error(:unprocessable_entity, "run_not_ended", message)
           end
 
           asset.destroy!

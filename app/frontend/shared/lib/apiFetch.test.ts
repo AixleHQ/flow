@@ -121,15 +121,13 @@ describe('apiFetch step-up', () => {
   });
 
   it('reports any other refusal as before', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      json({ code: 'not_authorized', message: 'Not authorized', error: 'Not authorized' }, 403),
-    );
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ code: 'not_authorized', message: 'Not authorized' }, 403));
 
     await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toThrow('Not authorized');
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it('still reads the reason of an endpoint that has no code yet', async () => {
+  it('still reads the reason of a page outside /api/v1, which answers errors', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ errors: ['Name is blank', 'Key is taken'] }, 422));
 
     await expect(apiRequest('/api/v1/projects/7/board/tasks')).rejects.toThrow('Name is blank, Key is taken');

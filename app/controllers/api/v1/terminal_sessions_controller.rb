@@ -20,8 +20,7 @@ module Api
         project = session_params[:project_id] ? Project.for_user(current_user).find(session_params[:project_id]) : nil
 
         if !TerminalSession.auth_setup_type?(session_params[:session_type]) && viewer_for?(project)
-          return render_api_error(:forbidden, "not_authorized", "Viewers cannot launch sessions",
-                                  legacy: { error: "Viewers cannot launch sessions" })
+          return render_api_error(:forbidden, "not_authorized", "Viewers cannot launch sessions")
         end
 
         agent = session_params[:configured_agent_id] ? find_accessible_agent(session_params[:configured_agent_id], project) : nil
@@ -48,7 +47,7 @@ module Api
           # A runner of another project or company: refused as forbidden (DESIGN.md §12.4 step 13).
           if session.errors.of_kind?(:base, :not_available)
             message = session.errors.full_messages.to_sentence
-            return render_api_error(:forbidden, "runner_not_available", message, legacy: { error: message })
+            return render_api_error(:forbidden, "runner_not_available", message)
           end
 
           return render_record_errors(session)
@@ -64,15 +63,14 @@ module Api
       def destroy
         session = find_session(params[:id])
         unless session.deletable?
-          render_api_error(:bad_request, "session_not_deletable", "Cannot delete active session",
-                           legacy: { error: "Cannot delete active session" })
+          render_api_error(:bad_request, "session_not_deletable", "Cannot delete active session")
           return
         end
         # A row whose reservation is still held refuses to be destroyed; saying
         # "ok" to that would report a deletion that did not happen.
         unless session.destroy
           message = session.errors.full_messages.to_sentence
-          render_api_error(:conflict, "conflict", message, legacy: { error: message })
+          render_api_error(:conflict, "conflict", message)
           return
         end
         head :ok
@@ -169,8 +167,7 @@ module Api
       # the same entry shape, so the client renders one list.
       def render_reauth_required(error)
         render_api_error(:unprocessable_entity, "reauth_required", error.message,
-                         details: { connections: error.connections },
-                         legacy: { error: error.message, reauth_required: error.connections })
+                         details: { connections: error.connections })
       end
 
       # UnsafeMcpUrlError (F34): a selected MCP server's URL failed the launch-time safety re-check.
@@ -182,11 +179,11 @@ module Api
         when AgentCredential::PreflightError then "agent_credential_unavailable"
         else "session_stopped"
         end
-        render_api_error(:unprocessable_entity, code, error.message, legacy: { error: error.message })
+        render_api_error(:unprocessable_entity, code, error.message)
       end
 
       def render_invalid_state(error)
-        render_api_error(:bad_request, "invalid_state", error.message, legacy: { error: error.message })
+        render_api_error(:bad_request, "invalid_state", error.message)
       end
 
       # Which company an auth_setup session authenticates a credential for.

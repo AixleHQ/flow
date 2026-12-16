@@ -36,7 +36,7 @@ module Api
         def create_from_preset
           preset_key = params[:board][:preset]
           unless BoardPresets.valid?(preset_key)
-            render_refusal(:unprocessable_entity, "invalid_preset", "Invalid preset key", legacy_as: :errors)
+            render_api_error(:unprocessable_entity, "invalid_preset", "Invalid preset key")
             return
           end
 

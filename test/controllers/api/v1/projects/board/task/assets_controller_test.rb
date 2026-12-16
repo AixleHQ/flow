@@ -56,7 +56,7 @@ module Api
             end
 
             assert_response :unprocessable_entity
-            assert_equal "file must be an uploaded file", response.parsed_body["error"]
+            assert_equal "file must be an uploaded file", response.parsed_body["message"]
           end
 
           test "create answers 422 when the asset fails validation" do
@@ -65,7 +65,7 @@ module Api
             end
 
             assert_response :unprocessable_entity
-            assert_includes response.parsed_body["errors"], "Name can't be blank"
+            assert_includes response.parsed_body["message"], "Name can't be blank"
           end
 
           test "destroy removes asset" do

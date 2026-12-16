@@ -88,18 +88,18 @@ module Api
           def bulk_actions
             action_type = params[:action_type]
             unless action_type.present?
-              render_refusal(:bad_request, "missing_parameter", "action_type is required", legacy_as: :errors) and return
+              render_api_error(:bad_request, "missing_parameter", "action_type is required") and return
             end
 
             action = action_type.to_sym
 
             unless TaskService::BULK_ACTIONS.include?(action)
-              render_refusal(:bad_request, "unknown_action", "Unknown action", legacy_as: :errors) and return
+              render_api_error(:bad_request, "unknown_action", "Unknown action") and return
             end
 
             task_ids = Array(params[:task_ids]).map(&:to_i)
             if task_ids.empty?
-              render_refusal(:bad_request, "missing_parameter", "task_ids is required", legacy_as: :errors) and return
+              render_api_error(:bad_request, "missing_parameter", "task_ids is required") and return
             end
 
             tasks = current_board.board_tasks.where(id: task_ids)
@@ -108,11 +108,11 @@ module Api
             when :move_to_column
               col_id = params[:column_id]
               unless col_id.present?
-                render_refusal(:bad_request, "missing_parameter", "column_id is required", legacy_as: :errors) and return
+                render_api_error(:bad_request, "missing_parameter", "column_id is required") and return
               end
               col = current_board.board_columns.find_by(id: col_id)
               unless col
-                render_refusal(:not_found, "not_found", "Column not found", legacy_as: :errors) and return
+                render_api_error(:not_found, "not_found", "Column not found") and return
               end
               col
             end
@@ -144,7 +144,7 @@ module Api
             result = TaskService.trigger_workflow(task: task, binding: binding, actor: current_user, **pick)
 
             if result.is_a?(Hash) && result[:error]
-              render_refusal(:unprocessable_entity, "workflow_not_started", result[:error], legacy_as: :errors)
+              render_api_error(:unprocessable_entity, "workflow_not_started", result[:error])
             else
               render json: WorkflowRunResource.new(result, params: { viewer: current_user }).to_h
             end

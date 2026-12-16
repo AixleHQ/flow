@@ -57,7 +57,7 @@ module Api
           }
 
           assert_response :unprocessable_entity
-          assert_match(/folder/i, response.parsed_body["error"])
+          assert_match(/folder/i, response.parsed_body["message"])
           assert { !@project.assets.exists?(name: "proj-doc.md") }
         end
 

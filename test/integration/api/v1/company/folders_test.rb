@@ -52,7 +52,7 @@ class Api::V1::Company::FoldersTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_equal "folder_not_empty", response.parsed_body["code"]
     assert_equal 1, response.parsed_body.dig("details", "itemCount")
-    assert_equal 1, response.parsed_body["itemCount"]
+    assert_equal 1, response.parsed_body.dig("details", "itemCount")
   end
 
   test "destroy with recursive: true soft-deletes nested assets" do

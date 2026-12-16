@@ -70,14 +70,14 @@ class Api::V1::Projects::ChatConnectCodesTest < ActionDispatch::IntegrationTest
 
     foreign = create(:integration, provider: :slack, status: :active, company: create(:company), project: nil)
     removed = create(:integration, provider: :slack, status: :inactive, company: @company, project: nil)
-    errors = [ foreign, removed ].map do |integration|
+    messages = [ foreign, removed ].map do |integration|
       post api_v1_project_chat_connect_codes_path(@project),
            params: { provider: "slack", channel: "#deploys", integration_id: integration.id }, as: :json
       assert_response :unprocessable_entity
-      response.parsed_body["errors"].sole
+      response.parsed_body["message"]
     end
     assert_equal [ "No active Slack integration #{foreign.id} in this project",
-                   "No active Slack integration #{removed.id} in this project" ], errors
+                   "No active Slack integration #{removed.id} in this project" ], messages
     assert_equal 1, ChatConnectCode.count
   end
 
@@ -85,14 +85,14 @@ class Api::V1::Projects::ChatConnectCodesTest < ActionDispatch::IntegrationTest
     post api_v1_project_chat_connect_codes_path(@project), params: { provider: "slack", channel: " # " }, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal [ "Name the channel to connect: its name, such as #deploys" ], response.parsed_body["errors"]
+    assert_equal "Name the channel to connect: its name, such as #deploys", response.parsed_body["message"]
     assert_equal 0, ChatConnectCode.count
   end
 
   test "a messenger the company has not connected, or a trigger of another project, gets no code" do
     post api_v1_project_chat_connect_codes_path(@project), params: { provider: "teams", channel: "Sales / General" }, as: :json
     assert_response :unprocessable_entity
-    assert_equal [ "Connect Microsoft Teams on the Integrations page first" ], response.parsed_body["errors"]
+    assert_equal "Connect Microsoft Teams on the Integrations page first", response.parsed_body["message"]
 
     other = create(:project, company: @company, owner: @owner)
     trigger = create(:trigger_binding, project: other, workflow: create(:workflow, scope: other), created_by: @owner)

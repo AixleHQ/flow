@@ -10,10 +10,7 @@ const BASE = '/api/v1/projects/7/folders';
 describe('useFolderMutations', () => {
   it("shows the server's reason when a folder cannot be created", async () => {
     answerFetch({
-      [`POST ${BASE}`]: jsonResponse(
-        { code: 'invalid_path', message: 'Parent folder does not exist.', error: 'Parent folder does not exist.' },
-        422,
-      ),
+      [`POST ${BASE}`]: jsonResponse({ code: 'invalid_path', message: 'Parent folder does not exist.' }, 422),
     });
     const { result } = renderHook(() => useFolderMutations(BASE));
 
@@ -29,13 +26,7 @@ describe('useFolderMutations', () => {
   it('reports how many items a non-empty folder holds, from the answer details', async () => {
     answerFetch({
       [`DELETE ${BASE}`]: jsonResponse(
-        {
-          code: 'folder_not_empty',
-          message: 'Folder is not empty',
-          details: { itemCount: 3 },
-          error: 'Folder is not empty',
-          itemCount: 3,
-        },
+        { code: 'folder_not_empty', message: 'Folder is not empty', details: { itemCount: 3 } },
         422,
       ),
     });

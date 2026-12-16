@@ -170,7 +170,11 @@ describe('VersionHistoryDrawer', () => {
       },
       [`GET ${listPath}/11`]: detail({}),
       [`POST ${listPath}/11/revert`]: jsonResponse(
-        { error: 'Someone else saved a newer version (v3).', currentVersionNumber: 3 },
+        {
+          code: 'stale_version',
+          message: 'Someone else saved a newer version (v3).',
+          details: { currentVersionNumber: 3 },
+        },
         409,
       ),
     });

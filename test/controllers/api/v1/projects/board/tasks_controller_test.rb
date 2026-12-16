@@ -274,7 +274,7 @@ module Api
 
           assert_response :unprocessable_entity
           assert_nil @task.reload.parent_task_id
-          assert JSON.parse(response.body)["errors"].present?
+          assert JSON.parse(response.body)["message"].present?
         end
 
         test "destroy removes task" do
@@ -486,7 +486,7 @@ module Api
           }, as: :json
 
           assert_response :bad_request
-          assert_includes JSON.parse(response.body)["errors"], "action_type is required"
+          assert_includes JSON.parse(response.body)["message"], "action_type is required"
         end
 
         test "bulk_actions returns 400 for unknown action_type" do
@@ -497,7 +497,7 @@ module Api
           }, as: :json
 
           assert_response :bad_request
-          assert_includes JSON.parse(response.body)["errors"], "Unknown action"
+          assert_includes JSON.parse(response.body)["message"], "Unknown action"
         end
 
         test "bulk_actions returns 400 when task_ids is empty" do
@@ -508,7 +508,7 @@ module Api
           }, as: :json
 
           assert_response :bad_request
-          assert_includes JSON.parse(response.body)["errors"], "task_ids is required"
+          assert_includes JSON.parse(response.body)["message"], "task_ids is required"
         end
 
         test "bulk_actions returns 400 when move_to_column is missing column_id" do
@@ -519,7 +519,7 @@ module Api
           }, as: :json
 
           assert_response :bad_request
-          assert_includes JSON.parse(response.body)["errors"], "column_id is required"
+          assert_includes JSON.parse(response.body)["message"], "column_id is required"
         end
 
         # === viewer (read-only) enforcement ===

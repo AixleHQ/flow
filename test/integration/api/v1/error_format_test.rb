@@ -21,7 +21,6 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     body = response.parsed_body
     assert_equal "not_found", body["code"]
     assert_equal "Record not found", body["message"]
-    assert_equal "Record not found", body["error"]
   end
 
   test "a viewer's write answers not_authorized" do
@@ -36,7 +35,6 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     body = response.parsed_body
     assert_equal "not_authorized", body["code"]
     assert_equal "Not authorized", body["message"]
-    assert_equal "Not authorized", body["error"]
   end
 
   test "a rejected record answers validation_failed with the field errors" do
@@ -50,8 +48,6 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     assert_equal "validation_failed", body["code"]
     assert_equal "Name can't be blank", body["message"]
     assert_equal [ "can't be blank" ], body.dig("details", "fields", "name")
-    assert_equal "Name can't be blank", body["error"]
-    assert_equal [ "Name can't be blank" ], body["errors"]
   end
 
   test "a save from a stale version answers stale_version with the current number" do
@@ -68,8 +64,6 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     assert_equal "stale_version", body["code"]
     assert_match(/newer version \(v2\)/, body["message"])
     assert_equal 2, body.dig("details", "currentVersionNumber")
-    assert_equal body["message"], body["error"]
-    assert_equal 2, body["currentVersionNumber"]
   end
 
   test "archiving something still in use answers entity_in_use with its usages" do
@@ -85,7 +79,5 @@ class Api::V1::ErrorFormatTest < ActionDispatch::IntegrationTest
     assert_equal "entity_in_use", body["code"]
     assert_match(/used by: Release → Deploy/, body["message"])
     assert_equal [ { "workflow" => "Release", "step" => "Deploy" } ], body.dig("details", "usages")
-    assert_equal body["message"], body["error"]
-    assert_equal [ { "workflow" => "Release", "step" => "Deploy" } ], body["usages"]
   end
 end

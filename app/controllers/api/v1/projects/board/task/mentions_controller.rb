@@ -10,7 +10,7 @@ module Api
             def update
               mention = TaskCommentMention.of_task(current_task).find(params[:id])
               unless mention.answerable_by?(current_user)
-                return render_refusal(:forbidden, "not_authorized",
+                return render_api_error(:forbidden, "not_authorized",
                                       "Only the person asked, their team or the asker can mark it answered")
               end
 

@@ -49,7 +49,7 @@ module Api
                                     task_comment: { body: "Reply", parent_id: elsewhere.id } }
 
             assert_response :unprocessable_content
-            assert_equal "Parent must be a comment on the same task", response.parsed_body["error"]
+            assert_equal "Parent must be a comment on the same task", response.parsed_body["message"]
           end
 
           test "a comment with replies is not deleted" do

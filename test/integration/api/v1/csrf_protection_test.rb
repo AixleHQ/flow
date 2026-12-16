@@ -47,7 +47,6 @@ module Api
         assert_response :unprocessable_entity
         assert_equal "invalid_csrf_token", response.parsed_body["code"]
         assert_equal "Invalid or missing CSRF token", response.parsed_body["message"]
-        assert_equal "Invalid or missing CSRF token", response.parsed_body["error"]
       end
 
       test "the SPA's request with the token goes through" do

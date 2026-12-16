@@ -14,7 +14,7 @@ module Api
             def create
               comment = TaskService.add_comment(task: current_task, params: comment_params, actor: current_user)
               unless comment.persisted?
-                return render_record_errors(comment, status: :unprocessable_content, legacy_as: :error)
+                return render_record_errors(comment, status: :unprocessable_content)
               end
 
               render json: TaskCommentResource.new(comment).to_h, status: :created
@@ -38,7 +38,7 @@ module Api
               comment = current_task.task_comments.find(params[:id])
               return user_not_authorized unless comment.deletable_by?(current_user)
               if comment.replies.exists?
-                return render_refusal(:unprocessable_content, "comment_has_replies",
+                return render_api_error(:unprocessable_content, "comment_has_replies",
                                       "A comment with replies cannot be deleted. Edit it instead.")
               end
 
