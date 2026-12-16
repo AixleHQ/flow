@@ -31,7 +31,7 @@ module Api
             end
             render json: BoardColumnResource.new(column).to_h
           rescue TaskBudgets::Invalid => e
-            render json: { errors: [ e.message ] }, status: :unprocessable_entity
+            render_refusal(:unprocessable_entity, "invalid_budget", e.message, legacy_as: :errors)
           end
 
           def destroy
@@ -40,7 +40,9 @@ module Api
             compact_positions(current_board)
             head :no_content
           rescue ActiveRecord::RecordNotDestroyed => e
-            render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
+            messages = e.record.errors.full_messages
+            render_api_error(:unprocessable_entity, "not_destroyed", messages.to_sentence,
+                             details: { fields: e.record.errors.to_hash }, legacy: { errors: messages })
           end
 
           # @summary Reorder board columns

@@ -15,6 +15,13 @@ module ApiErrorRendering
     render json: body.merge(legacy), status: status
   end
 
+  # A refusal that is one sentence. `legacy_as` names the old body: :error (the
+  # sentence) or :errors (a list holding it).
+  def render_refusal(status, code, message, details: nil, legacy_as: :error)
+    legacy = legacy_as == :errors ? { errors: [ message ] } : { error: message }
+    render_api_error(status, code, message, details: details, legacy: legacy)
+  end
+
   # A record that failed validation. `legacy_as` names the old body of the
   # endpoint: :error (the reasons as one sentence), :errors (the list) or :both.
   def render_record_errors(record, status: :unprocessable_entity, legacy_as: :errors)

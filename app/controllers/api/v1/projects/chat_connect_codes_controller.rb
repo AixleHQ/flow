@@ -14,7 +14,7 @@ module Api
                                                        integration_id: params[:integration_id].presence)
           render json: payload, status: :created
         rescue Chat::ConnectCodes::Refused => e
-          render json: { errors: [ e.message ] }, status: :unprocessable_entity
+          render_refusal(:unprocessable_entity, "connect_code_refused", e.message, legacy_as: :errors)
         end
 
         def show

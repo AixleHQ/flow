@@ -15,7 +15,7 @@ governance, community health — carry none.
 
 ### Added
 
-- API: a refused `/api/v1` request answers with `code` and `message` (and `details` when there is data to give) for not authorized, not found, invalid record, stale version, item in use, step-up required and invalid CSRF token, so a script can branch on `code` instead of parsing `error` or `errors`. The old fields stay in the same answer, and the statuses do not change. Terminal sessions, assets and folders use it too, and answer a few more specific codes (for example `runner_not_available`, `path_taken`, `folder_not_empty`). Other endpoints move to this format in later releases; see "Errors" in the API reference.
+- API: a refused `/api/v1` request now answers with `code`, `message` and, when there is data to give, `details`, so a script can branch on `code` instead of parsing `error` or `errors`. The old fields stay in the same answer, and the statuses do not change. The shared refusals (not authorized, not found, invalid record, stale version, item in use, step-up required, invalid CSRF token) answer this way on the endpoints the web app calls, and so do those of terminal sessions, assets, folders, workflows, the board, tasks and the AWS connection. See "Errors" in the API reference for every code.
 
 ### Changed
 

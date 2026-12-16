@@ -124,20 +124,20 @@ module Api
         end
 
         def missing(key)
-          render json: { error: "missing_parameter", message: "#{key} is required" },
-                 status: :unprocessable_entity
+          render_api_error(:unprocessable_entity, "missing_parameter", "#{key} is required",
+                           legacy: { error: "missing_parameter" })
         end
 
         # A connection is billed to a company, so a caller acting for none (a super admin
         # with no membership) has nowhere to put one.
         def no_company
-          render json: { error: "no_company", message: "no active company for this user" },
-                 status: :unprocessable_entity
+          render_api_error(:unprocessable_entity, "no_company", "no active company for this user",
+                           legacy: { error: "no_company" })
         end
 
         def render_cloud_auth_error(error)
-          render json: { error: error.class.name.demodulize.underscore, message: error.message },
-                 status: cloud_auth_status(error)
+          code = error.class.name.demodulize.underscore
+          render_api_error(cloud_auth_status(error), code, error.message, legacy: { error: code })
         end
 
         # A dead authorization is not the caller's fault and is not retryable with the

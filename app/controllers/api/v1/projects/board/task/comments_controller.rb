@@ -14,7 +14,7 @@ module Api
             def create
               comment = TaskService.add_comment(task: current_task, params: comment_params, actor: current_user)
               unless comment.persisted?
-                return render json: { error: comment.errors.full_messages.to_sentence }, status: :unprocessable_content
+                return render_record_errors(comment, status: :unprocessable_content, legacy_as: :error)
               end
 
               render json: TaskCommentResource.new(comment).to_h, status: :created
@@ -26,9 +26,7 @@ module Api
               # record-level rules — own comment, human-authored, younger than
               # TaskComment::EDIT_WINDOW — live in the actions because the authorize-by-default
               # path hands the policy a symbol, not the record (see AuthorizationConcern).
-              unless comment.editable_by?(current_user)
-                return render json: { error: "Not authorized" }, status: :forbidden
-              end
+              return user_not_authorized unless comment.editable_by?(current_user)
 
               comment = TaskService.update_comment(
                 task: current_task, comment: comment, params: comment_params.slice(:body), actor: current_user
@@ -38,12 +36,10 @@ module Api
 
             def destroy
               comment = current_task.task_comments.find(params[:id])
-              unless comment.deletable_by?(current_user)
-                return render json: { error: "Not authorized" }, status: :forbidden
-              end
+              return user_not_authorized unless comment.deletable_by?(current_user)
               if comment.replies.exists?
-                return render json: { error: "A comment with replies cannot be deleted. Edit it instead." },
-                              status: :unprocessable_content
+                return render_refusal(:unprocessable_content, "comment_has_replies",
+                                      "A comment with replies cannot be deleted. Edit it instead.")
               end
 
               TaskService.destroy_comment(task: current_task, comment: comment, actor: current_user)

@@ -126,8 +126,37 @@ Terminal sessions, assets and folders add their own:
 | 422 | `path_taken` | An item with that name already exists at the folder's location. | none |
 | 422 | `folder_not_empty` | The folder holds items and `recursive` was not set. | `itemCount` |
 
-Other errors are being moved to this format endpoint by endpoint, so an answer
-may still lack `code`: read `message` when it is there, then `error` or the
+Workflows, the board, tasks and the other endpoints migrated with them add:
+
+| Status | `code` | When | `details` |
+| ------ | ------ | ---- | --------- |
+| 422 | `workflow_has_active_runs` | A workflow with runs under way cannot be deleted. | none |
+| 422 | `workflow_invalid` | A workflow or draft save was refused as a whole, for example by a step's missing name. | none |
+| 422 | `runner_refused` | A step's runner cannot be used: the project cannot reach it, or external runners are not enabled for the company. | none |
+| 422 | `unsupported_trigger_kind` | The trigger's `kind` is not one this endpoint creates. | none |
+| 422 | `board_missing` | A column trigger needs a board and the project has none. | none |
+| 422 | `run_as_not_applicable` | A column trigger has no Run as to change. | none |
+| 502 | `scheduling_failed` | The trigger was saved, but its schedule could not be set; saving again retries. | none |
+| 422 | `draft_refused` | A draft cannot be opened. | none |
+| 409 | `live_changed` | The workflow changed after the draft was made; apply again with `overwrite`. | `baseVersionNumber`, `liveVersionNumber` |
+| 422 | `invalid_preset` | The board preset key does not exist. | none |
+| 422 | `invalid_budget` | A column's or task's budget was refused. | none |
+| 422 | `not_destroyed` | A column cannot be deleted, for example because it still holds cards. | `fields` |
+| 400 | `missing_parameter` | A bulk action on tasks came without `action_type`, `task_ids` or `column_id`. | none |
+| 400 | `unknown_action` | The bulk action's `action_type` is not one the endpoint knows. | none |
+| 422 | `workflow_not_started` | A task's workflow could not be started. | none |
+| 422 | `comment_has_replies` | A comment with replies cannot be deleted. | none |
+| 422 | `connect_code_refused` | A chat connect code cannot be issued, for example the messenger is not connected. | none |
+| 422 | `missing_parameter` | Starting an AWS connection came without `start_url` or `sso_region`. Unlike the bulk actions above, this one answers 422. | none |
+| 422 | `no_company` | The signed-in person acts for no company, so an AWS connection has nowhere to live. | none |
+
+A task's comment or mention that its editor may not change answers `not_authorized`.
+An AWS sign-in that ends badly answers with the name of the failure as `code`,
+for example `denied_error` (403) or `expired_error` (410).
+
+Errors of the internal endpoints (`/api/v1/internal`, called by the platform's own
+services) and of `/api/client/v1` are not in this format. Anything else can still
+lack `code` for now: read `message` when it is there, then `error` or the
 `errors` list. Those older fields (`error`, `errors`, `stepUpUrl`,
 `currentVersionNumber`, `usages`) are still sent beside the new ones, and
 will be removed in a later release that says so in the changelog.
