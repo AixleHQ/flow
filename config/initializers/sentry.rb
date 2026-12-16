@@ -11,12 +11,25 @@ module SentryConfiguration
   # view, and one code path. Tracing and breadcrumbing it cost more than they tell.
   USAGE_INGEST_PATH = "/api/v1/internal/usage_statistics"
 
-  # In a log attribute or a breadcrumb: SQL text is dropped and URLs lose their
-  # query string, because both hold what a user typed. With `send_default_pii` off
-  # the SDK leaves request params and query strings out by itself; dropping them
-  # here keeps that true if its data collection settings change.
-  USER_INPUT_KEYS = %w[params sql query].freeze
+  # In a log attribute, a breadcrumb or a span's data: URLs lose their query
+  # string, which holds what a user typed. With `send_default_pii` off the SDK
+  # leaves request params and query strings out by itself; dropping them here
+  # keeps that true if its data collection settings change.
+  USER_INPUT_KEYS = %w[params query].freeze
   URL_KEYS = %w[path location url].freeze
+  SQL_KEYS = %w[sql].freeze
+
+  # A statement is sent with its values masked, not cut: Sentry groups spans by
+  # their description, and with every span reading `SELECT` its N+1 detector
+  # flagged any request that ran five queries in a row. ActiveRecord binds the
+  # values of `where`, placeholders included, so they are `$1` already. A value
+  # is in the text where it was written into the SQL: `update_all` with a string
+  # or an array, `find_by_sql`, an Arel `matches`, a bulk insert.
+  SQL_LITERAL = /'(?:[^']|'')*'|(?<![\w$])\d+(?:\.\d+)?\b/
+  # Where the pattern above cannot tell a literal's end, only the first keyword
+  # is sent: a quote left over, a dollar-quoted body, an `E'...'` string with
+  # backslash escapes.
+  SQL_UNSAFE_TO_MASK = /'|\$\w*\$|\bE\?/i
 
   # A rate-limit counter's cache key names who is counted: the client IP, an
   # account's email, a digest of a credential. Other cache keys are sent.
@@ -69,8 +82,7 @@ module SentryConfiguration
     # reaches Sentry Logs is decided here. Requests only, and never from a `rails
     # console`. The `:logger` patch stays off: it copies every Rails log line, and
     # the request line carries the client IP, the user id and the request params.
-    # The SQL subscriber stays off too: a `where("title ILIKE ?", text)` has the
-    # user's text inlined in the statement it sends.
+    # The SQL subscriber stays off too: traces already carry every statement.
     config.rails.structured_logging.enabled = !running_console
     config.rails.structured_logging.subscribers = {
       action_controller: Sentry::Rails::LogSubscribers::ActionControllerSubscriber
@@ -117,20 +129,28 @@ module SentryConfiguration
       next if USER_INPUT_KEYS.include?(name)
       next if CACHE_KEY_KEYS.include?(name) && Array(value).any? { |cache_key| cache_key.to_s.include?(RATE_LIMIT_KEY_PREFIX) }
 
-      kept[key] = URL_KEYS.include?(name) && value.is_a?(String) ? scrub_url(value) : value
+      kept[key] =
+        if value.is_a?(String) && URL_KEYS.include?(name) then scrub_url(value)
+        elsif value.is_a?(String) && SQL_KEYS.include?(name) then mask_sql(value)
+        else value
+        end
     end
+  end
+
+  def mask_sql(sql)
+    masked = sql.gsub(SQL_LITERAL, "?")
+    masked.match?(SQL_UNSAFE_TO_MASK) ? sql[/\A\s*\K\w+/].to_s : masked
   end
 
   def scrub_url(url)
     url.split("?").first.to_s.gsub(TOKEN_PATH) { "/#{Regexp.last_match(1)}/[token]" }
   end
 
-  # A database span's description is the statement text, with the same inlined
-  # values the SQL log subscriber is turned off for: only its first keyword is
-  # sent. The controller span carries the request path in its data.
+  # A database span's description is the statement text. The controller span
+  # carries the request path in its data.
   def scrub_spans(event)
     event.spans.each do |span|
-      span[:description] = span[:description].to_s[/\A\s*\K\w+/] if span[:op].to_s.start_with?("db.sql")
+      span[:description] = mask_sql(span[:description].to_s) if span[:op].to_s.start_with?("db.sql")
       span[:data] = without_user_input(span[:data]) if span[:data].is_a?(Hash)
     end
     event
