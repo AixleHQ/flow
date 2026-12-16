@@ -50,6 +50,8 @@ interface UseBoardDndResult<T extends DndTask> {
   handleDragOver: (event: DragOverEvent) => void;
   handleDragEnd: (event: DragEndEvent) => Promise<void>;
   handleDragCancel: () => void;
+  /** Moves a card to the end of a column, as a drop on the column body would. */
+  moveTask: (taskId: number, columnId: number) => Promise<void>;
 }
 
 /** Where a dropped card goes, or null when the drop moves nothing. */
@@ -71,13 +73,17 @@ function dropPlace<T extends DndTask>(over: Over, origTask: T, snapshot: T[]): P
     return null;
   }
 
-  // Columns are paginated, so this max is over the pages the client has loaded, not the whole
-  // column. That is the right answer anyway: a drop onto the column body lands the card after
-  // the last card the user can see, and TaskService.move shifts the rest of the column down.
+  return { boardColumnId, position: position ?? endOfColumn(boardColumnId, origTask, snapshot) };
+}
+
+// Columns are paginated, so this max is over the pages the client has loaded, not the whole
+// column. That is the right answer anyway: a drop onto the column body lands the card after
+// the last card the user can see, and TaskService.move shifts the rest of the column down.
+function endOfColumn<T extends DndTask>(boardColumnId: number, origTask: T, snapshot: T[]): number {
   const maxInTargetColumn = snapshot
     .filter((t) => t.boardColumnId === boardColumnId && t.id !== origTask.id)
     .reduce((max, t) => Math.max(max, t.position), 0);
-  return { boardColumnId, position: position ?? maxInTargetColumn + 1 };
+  return maxInTargetColumn + 1;
 }
 
 export function useBoardDnd<T extends DndTask, C extends DndColumn>({
@@ -178,6 +184,37 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
     [setTasks],
   );
 
+  // Moves a card and persists it: the end of a drag, or a move the product tour asks for.
+  const moveTaskTo = useCallback(
+    async (origTask: T, snapshot: T[], place: Place) => {
+      const { boardColumnId: targetColumnId, position } = place;
+
+      pinMove?.(origTask.id, { fromColumnId: origTask.boardColumnId, boardColumnId: targetColumnId, position });
+      setTasks((prev) => placeTask(prev, origTask.id, origTask, place));
+
+      const moved = await apiMutate(moveApiV1ProjectTaskPath(projectId, origTask.id), {
+        method: 'PATCH',
+        headers: jsonHeaders,
+        body: JSON.stringify({ columnId: targetColumnId, position }),
+      });
+      // On success the cable confirms via board.touch → broadcast_refresh_to(board) → only: ['tasks', 'columns', 'recent_activities']
+      settleMove?.(origTask.id, !!moved);
+      if (!moved) setTasks(snapshot);
+    },
+    [projectId, setTasks, pinMove, settleMove],
+  );
+
+  const moveTask = useCallback(
+    async (taskId: number, columnId: number) => {
+      if (!enabled) return;
+      const snapshot = tasksRef.current.map((t) => ({ ...t }));
+      const task = snapshot.find((t) => t.id === taskId);
+      if (!task || task.boardColumnId === columnId) return;
+      await moveTaskTo(task, snapshot, { boardColumnId: columnId, position: endOfColumn(columnId, task, snapshot) });
+    },
+    [enabled, moveTaskTo],
+  );
+
   const handleDragEnd = useCallback(
     async (event: DragEndEvent) => {
       setActiveTask(null);
@@ -222,21 +259,9 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
         putBack(origTask);
         return;
       }
-      const { boardColumnId: targetColumnId, position } = place;
-
-      pinMove?.(origTask.id, { fromColumnId: origTask.boardColumnId, boardColumnId: targetColumnId, position });
-      setTasks((prev) => placeTask(prev, origTask.id, origTask, place));
-
-      const moved = await apiMutate(moveApiV1ProjectTaskPath(projectId, origTask.id), {
-        method: 'PATCH',
-        headers: jsonHeaders,
-        body: JSON.stringify({ columnId: targetColumnId, position }),
-      });
-      // On success the cable confirms via board.touch → broadcast_refresh_to(board) → only: ['tasks', 'columns', 'recent_activities']
-      settleMove?.(origTask.id, !!moved);
-      if (!moved) setTasks(preDragSnapshotRef.current);
+      await moveTaskTo(origTask, preDragSnapshotRef.current, place);
     },
-    [enabled, projectId, columns, setColumns, setTasks, pinMove, settleMove, putBack],
+    [enabled, projectId, columns, setColumns, putBack, moveTaskTo],
   );
 
   const handleDragCancel = useCallback(() => {
@@ -248,5 +273,5 @@ export function useBoardDnd<T extends DndTask, C extends DndColumn>({
     if (origTask) putBack(origTask);
   }, [putBack]);
 
-  return { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd, handleDragCancel };
+  return { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd, handleDragCancel, moveTask };
 }

@@ -13,6 +13,11 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- **Sign-in & onboarding**: the product tour tells one story: you set up a small assistant that researches a company and makes a one-page profile. It opens with a welcome, walks the project's sidebar while the agents work, opens the finished one-pager on the card, and ends with what to do next. Its 13 steps count as 13, buttons do the drag and the typing for you, and popovers no longer cover what they point at.
+- **Templates**: a click anywhere on a template's card in the catalog opens the template, not only its name.
+
 ### Fixed
 
 - **Tasks**: dropping a card on the board no longer reloads the page and opens that card. It happened when the card was released quickly or the board was slow to draw.

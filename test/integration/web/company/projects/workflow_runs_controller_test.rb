@@ -38,6 +38,32 @@ class Web::Company::Projects::WorkflowRunsControllerTest < ActionDispatch::Integ
     assert_equal({ "id" => completed.id, "state" => "completed", "finished" => true }, response.parsed_body)
   end
 
+  test "latest answers with the newest run of the card, or null before there is one" do
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+
+    get latest_company_project_workflow_runs_path(@project, task_id: task.id)
+    assert_response :success
+    assert_nil response.parsed_body
+
+    create(:workflow_run, :completed, workflow: @workflow, project: @project, user: @user, board_task: task)
+    newest = create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user, board_task: task)
+    create(:workflow_run, :running, workflow: @workflow, project: @project, user: @user)
+
+    get latest_company_project_workflow_runs_path(@project, task_id: task.id)
+    assert_equal({ "id" => newest.id, "state" => "running", "finished" => false }, response.parsed_body)
+  end
+
+  test "latest does not answer with a run of another project" do
+    other_project = create(:project, company: @company, owner: @user)
+    board = create(:board, project: @project)
+    task = create(:board_task, board: board, board_column: create(:board_column, board: board))
+    create(:workflow_run, workflow: @workflow, project: @project, user: @user, board_task: task)
+
+    get latest_company_project_workflow_runs_path(other_project, task_id: task.id)
+    assert_nil response.parsed_body
+  end
+
   test "status does not answer for a run of another project" do
     other_project = create(:project, company: @company, owner: @user)
     run = create(:workflow_run, workflow: @workflow, project: @project, user: @user)

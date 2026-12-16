@@ -146,6 +146,19 @@ describe('useBoardDnd', () => {
     expect(result.current.tasks.find((t) => t.id === created.id)?.boardColumnId).toBe(200);
   });
 
+  it('moves a card into a column without a drag, as the product tour’s button does', async () => {
+    const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
+    const card = buildBoardTask({ id: 1, title: 'stripe.com', boardColumnId: 100, position: 0 });
+    const { result } = renderHook(() => useBoardHarness([card]));
+
+    await act(async () => {
+      await result.current.moveTask(card.id, IN_PROGRESS.id);
+    });
+
+    expect(moveBody(moveCalls(fetchSpy.mock.calls, card.id)[0])).toEqual({ columnId: 200, position: 1 });
+    expect(result.current.tasks.find((t) => t.id === card.id)?.boardColumnId).toBe(200);
+  });
+
   it('moves an existing card onto another card and persists the target position', async () => {
     const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
     const dragged = buildBoardTask({ id: 1, title: 'Wire up authentication', boardColumnId: 100, position: 0 });
