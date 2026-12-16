@@ -15,6 +15,7 @@ governance, community health — carry none.
 
 ### Fixed
 
+- **Workflows**: a step whose earlier steps wrote thousands of files gets a count per folder in its context instead of one line per file, and stops copying those files as soon as its start runs out of time.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
 - **Tasks**: a task an agent creates in a column with an automatic workflow now starts that workflow,
   and an agent's new tasks, edits, comments, attachments and tag changes show in the task's activity
