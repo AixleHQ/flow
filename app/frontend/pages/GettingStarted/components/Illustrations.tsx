@@ -74,7 +74,7 @@ function BoardColumn({ x, cards, highlighted }: { x: number; cards: number; high
 
 /**
  * A board with a tour tip over a card, or a lock while the tour cannot start. `runTip: false` drops the
- * "Run it" tip for a viewer, whose tour runs nothing.
+ * tour's tip for a viewer, whose tour runs nothing.
  */
 export function TourIllustration({ locked, runTip = true }: { locked: boolean; runTip?: boolean }) {
   return (
@@ -93,9 +93,9 @@ export function TourIllustration({ locked, runTip = true }: { locked: boolean; r
         <>
           {runTip && (
             <>
-              <rect className={classes.tip} x="84" y="2" width="58" height="18" rx="5" />
+              <rect className={classes.tip} x="74" y="2" width="78" height="18" rx="5" />
               <text className={classes.tipLabel} x="113" y="14" textAnchor="middle">
-                Run it · 1/5
+                Move it · 7 of 13
               </text>
               <path className={classes.tip} d="M96 19l4 5l4 -5z" />
             </>

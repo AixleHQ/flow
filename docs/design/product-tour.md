@@ -45,7 +45,10 @@ colour tokens). A member who can write sees:
   1. **Connect an agent** links to Profile (**Connect agent**, the primary action). Once an agent is
      connected it shows a **Connected** badge and **Manage agents**, and fades until hovered.
 - **Then explore**
-  2. **Take the product tour** starts tour A; absent when Hello Flow is not in the catalog.
+  2. **Take the product tour** starts tour A; absent when Hello Flow is not in the catalog. It says
+     what the tour builds and how long it takes (13 steps, about five minutes, three of them while
+     the agents work). Once the member's tour is finished it shows **Completed** and **Replay tour**;
+     finishing and turning the tour down are recorded the same way, so both read Completed.
   3. **Browse templates** opens Templates; the primary action when there is no tour.
   4. **Build your own**: **Build with AI** posts to `getting_started/build_with_ai`, which opens AI
      Builder in the member's newest project or, with none, creates "New Project" (numbered when the
@@ -126,6 +129,10 @@ the `withApp` tree is the only one that outlives page visits (layouts remount on
 - A `modal` step is a Mantine dialog the provider renders instead of a popover, for the welcome and
   the recap, which carry buttons, a diagram and links.
 - A step says where its popover sits (`side`, `align`), so the popover does not cover what it explains.
+- While a tour is on screen the run page shows a live session as one line ("Session 1 of 2: Research
+  the company is at work.") with **Show details** for the terminal: a newcomer does not need the
+  agent's raw prompt and permission flags. The Mode and Sessions figures of every run explain
+  themselves on hover.
 - The tour asks pages to act through window events (`TOUR_EVENTS` in `tours.ts`): fill the new card's
   title, move the newest card into the trigger column (the same move as a drop, through
   `useBoardDnd#moveTask`), open and close the user menu, close the asset preview. A step's buttons
