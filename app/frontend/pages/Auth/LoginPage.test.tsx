@@ -271,9 +271,20 @@ describe('LoginPage', () => {
 
       // The inert useForm stub never resolves post(); drive the onSuccess path Inertia would invoke.
       const options = (form.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
-      act(() => options.onSuccess?.());
+      act(() => options.onSuccess?.({ props: {} }));
 
       expect(await screen.findByText('Welcome back!')).toBeInTheDocument();
+    });
+
+    it('does not welcome a person the server turned away', async () => {
+      const form = makeFormStub({ email: 'person@acme.test', password: 'secret', rememberMe: false });
+      renderPage(<LoginPage />, { props: stepTwo(), form });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      const options = (form.post as ReturnType<typeof vi.fn>).mock.calls[0][1];
+      act(() => options.onSuccess?.({ props: { error: 'pending_approval' } }));
+
+      expect(screen.queryByText('Welcome back!')).not.toBeInTheDocument();
     });
   });
 
@@ -330,7 +341,9 @@ describe('LoginPage', () => {
     it('tells a member of a workspace pending deletion whom to write to', () => {
       render({ pendingDeletion: ['Sunset'] });
 
-      expect(screen.getByText(/pending deletion/)).toHaveTextContent(
+      expect(screen.getByRole('heading', { name: 'Workspace pending deletion' })).toBeInTheDocument();
+      expect(screen.getByText(/but no workspace lets this address in\.$/)).toBeInTheDocument();
+      expect(screen.getByText(/is pending deletion/)).toHaveTextContent(
         'Sunset is pending deletion. Please contact support at support@example.test if this is a mistake.',
       );
       expect(screen.getByRole('link', { name: 'support@example.test' })).toHaveAttribute(
@@ -338,6 +351,12 @@ describe('LoginPage', () => {
         'mailto:support@example.test',
       );
       expect(screen.queryByText(/No workspace has added this address/)).not.toBeInTheDocument();
+    });
+
+    it('still says no workspace is open yet while something else may let them in', () => {
+      render({ pendingDeletion: ['Sunset'], requests: ['Northwind'] });
+
+      expect(screen.getByRole('heading', { name: 'No workspace to open yet' })).toBeInTheDocument();
     });
 
     it('offers a workspace of their own while their domain has none', () => {

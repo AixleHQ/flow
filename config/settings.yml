@@ -1038,13 +1038,6 @@ legal:
 trial:
   days: <%= (ENV['TRIAL_DAYS'] || 14).to_i %>
 
-# Hosted deployments only: a trial that ended, or a Marketplace workspace never
-# activated, 90 days ago, by a company that never paid, is marked for deletion
-# (Companies::AbandonedTrials). Off, the daily sweep only logs which companies it
-# would mark.
-abandoned_trials:
-  mark: <%= ENV['MARK_ABANDONED_TRIALS'] == 'true' %>
-
 # Stripe, for the hosted product's metered capacity. Absent everywhere else, and
 # absent here until an operator sets it — nothing calls Stripe without all three,
 # and the metering ledger keeps recording either way.

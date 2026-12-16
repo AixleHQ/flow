@@ -63,8 +63,10 @@ export function WorkspaceStandingScreen({ standing }: { standing: WorkspaceStand
     domain,
     canCreateWorkspace,
   } = standing;
-  const nothingKnown =
-    invitations.length + requests.length + suspended.length + removed.length + pendingDeletion.length === 0;
+  const waiting = invitations.length + requests.length + suspended.length + removed.length;
+  const nothingKnown = waiting + pendingDeletion.length === 0;
+  // Nothing can let the person in later: their only workspaces are closing.
+  const closing = waiting === 0 && pendingDeletion.length > 0;
 
   return (
     <Paper className={classes.formCard} p="xl" radius="md" w="100%" maw={460} shadow="0 8px 32px rgba(0, 0, 0, 0.4)">
@@ -72,11 +74,11 @@ export function WorkspaceStandingScreen({ standing }: { standing: WorkspaceStand
         <BrandLockup />
       </Center>
       <Title order={3} ta="center" mb="sm" className={classes.noWorkspaceHeading}>
-        No workspace to open yet
+        {closing ? 'Workspace pending deletion' : 'No workspace to open yet'}
       </Title>
       <Stack gap="sm" mb="xl">
         <Text size="sm" c="dimmed">
-          You signed in as <b>{email}</b>, but no workspace lets this address in yet.
+          You signed in as <b>{email}</b>, but no workspace lets this address in{closing ? '' : ' yet'}.
         </Text>
         {invitations.map((invitation) => (
           <Invitation key={invitation.workspace} invitation={invitation} />

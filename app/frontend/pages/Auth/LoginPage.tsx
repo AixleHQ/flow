@@ -176,8 +176,9 @@ const LoginPage = () => {
     }
     setClientErrors({});
     post('/login', {
-      onSuccess: () => {
-        notifications.show({ message: 'Welcome back!', color: 'green' });
+      // A sign-in the server refused still succeeds as a request: it lands back here with an error.
+      onSuccess: (page) => {
+        if (!page.props.error) notifications.show({ message: 'Welcome back!', color: 'green' });
       },
     });
   };

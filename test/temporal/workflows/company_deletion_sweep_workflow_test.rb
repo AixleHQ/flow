@@ -11,7 +11,7 @@ module Workflows
       activity_name "tenants_mark_abandoned_trials_activity"
       def execute(_input = nil)
         CALLS << :mark
-        { "marked" => 0, "would_mark" => 2 }
+        { "marked" => 2 }
       end
     end
 
@@ -37,7 +37,7 @@ module Workflows
                             activities: [ FakeMarkActivity.new, FakePurgeActivity.new ], task_queue: TASK_QUEUE)
 
       assert_equal %i[mark purge], CALLS
-      assert_equal({ "marked" => 0, "would_mark" => 2 }, result["marked"])
+      assert_equal({ "marked" => 2 }, result["marked"])
       assert_equal({ "purged" => 1, "held" => 0 }, result["purged"])
     end
   end

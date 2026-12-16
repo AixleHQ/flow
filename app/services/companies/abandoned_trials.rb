@@ -1,11 +1,9 @@
 # frozen_string_literal: true
 
 module Companies
-  # Hosted deployments only: the customers that stopped at the end of their trial,
-  # or never got their AWS Marketplace subscription confirmed, and have stayed so
-  # for AFTER without ever paying. Marked for deletion while
-  # Settings.abandoned_trials.mark is on; otherwise only named in the log, so an
-  # operator can read who would go before anyone does.
+  # Hosted deployments only: marks for deletion the customers that stopped at the
+  # end of their trial, or never got their AWS Marketplace subscription confirmed,
+  # and have stayed so for AFTER without ever paying.
   class AbandonedTrials
     AFTER = 90.days
 
@@ -13,22 +11,14 @@ module Companies
     # and `awaiting_subscription`.
     STOPPED_REASONS = [ nil, "allowance", "awaiting_subscription" ].freeze
 
-    Result = Data.define(:marked, :would_mark)
+    def self.call(now: Time.current) = new(now:).call
 
-    def self.call(now: Time.current, mark: Settings.abandoned_trials.mark) = new(now:, mark:).call
-
-    def initialize(now: Time.current, mark: false)
+    def initialize(now: Time.current)
       @cutoff = now - AFTER
-      @mark = mark
     end
 
-    def call
-      found = candidates
-      return Result.new(marked: [], would_mark: found.map(&:id)) unless @mark
-
-      marked = found.select { |company| schedule(company) }
-      Result.new(marked: marked.map(&:id), would_mark: [])
-    end
+    # The ids of the companies marked.
+    def call = candidates.select { |company| schedule(company) }.map(&:id)
 
     def candidates
       return [] unless Deployment.saas?

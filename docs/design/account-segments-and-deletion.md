@@ -116,9 +116,9 @@ answer for every company that paid either way.
 - **Nothing runs.** `SessionService` already refuses to start a session in a
   company that is not `active`.
 - **The member is told.** A person whose only workspace is pending deletion
-  lands on the sign-in page's workspace screen, which names the workspace and
-  says: "is pending deletion. Please contact support at <address> if this is a
-  mistake." A person already signed in is signed out on their next request to the
+  lands on the sign-in page's workspace screen, headed "Workspace pending
+  deletion", which names the workspace and says: "is pending deletion. Please
+  contact support at <address> if this is a mistake." A person already signed in is signed out on their next request to the
   company and sent to the same screen. The address is `Settings.support_email`
   (`SUPPORT_EMAIL`).
 - **The owners are emailed once**, when the company is marked, whatever its
@@ -158,9 +158,9 @@ after 90 days:
 - a company restored from Pending Deletion gets 90 days again, counted from
   `deletion_restored_at`.
 
-Marking is off until an operator turns it on (`MARK_ABANDONED_TRIALS=true`).
-While it is off, the sweep only logs the ids of the companies it would mark, so
-the list can be read before anyone is deleted.
+Marking needs no setting: the first sweep after a deploy marks every company
+that already qualifies, and its owners get the email at once. The activity logs
+the ids of the companies it marked.
 
 ## 4. Left out
 
