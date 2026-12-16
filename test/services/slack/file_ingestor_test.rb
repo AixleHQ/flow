@@ -57,6 +57,31 @@ module Slack
       assert_equal 1, ids.size
     end
 
+    test "one file Slack does not deliver is left out and the next ones are still read" do
+      fake_slack.stubs(:download_file).raises(Slack::Client::Unreachable).then.returns("OK")
+
+      ids = ingestor.ingest([ file(id: "F1", name: "a.txt"), file(id: "F2", name: "b.txt"), file(id: "F3", name: "c.txt") ])
+
+      assert_equal %w[b.txt c.txt], Asset.where(id: ids).order(:id).pluck(:name)
+    end
+
+    test "two undelivered files in a row end the batch and the files already read are kept" do
+      gone = Slack::Client::Unreachable
+      fake_slack.stubs(:download_file).returns("OK").then.raises(gone).then.raises(gone).then.returns("LATE")
+
+      ids = ingestor.ingest(%w[a b c d].map { |name| file(id: name, name: "#{name}.txt") })
+
+      assert_equal %w[a.txt], Asset.where(id: ids).pluck(:name)
+    end
+
+    test "a file that is skipped without a download does not hide that Slack delivers nothing" do
+      gone = Slack::Client::Unreachable
+      fake_slack.stubs(:download_file).raises(gone).then.raises(gone).then.returns("LATE")
+      too_big = file(id: "F2", size: 60 * 1024 * 1024)
+
+      assert_empty ingestor.ingest([ file(id: "F1"), too_big, file(id: "F3"), file(id: "F4") ])
+    end
+
     test "keeps only the last segment of a file name that carries a path" do
       fake_slack.file_body = "BYTES"
 

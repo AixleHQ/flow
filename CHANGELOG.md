@@ -18,8 +18,14 @@ governance, community health — carry none.
 - **Sessions & Runs**: a session can run as a chat: Aixle drives the agent CLI over its own protocol (ACP, Claude Code's stream-json, Codex's app-server) for all nine runtimes, and the session page shows the conversation — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan). Its owner writes to the agent from the chat, and **Stop** ends the agent's turn. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
 - **Sessions & Runs**: **Runs as** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Run sessions as** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end. A session on a runner that runs the CLI on its own machine runs in the terminal.
 
+### Changed
+
+- **Tasks**: `GET /api/v1/projects/:id/tasks` now answers at most 100 tasks per request, and 100 when `limit` is absent, where it used to return the whole board. Scripts and agents that read the full list page through it with `limit` and `offset` until `offset` reaches the `X-Total-Count` header. An unreadable `limit` or `offset` is treated as absent instead of failing with a server error.
+
 ### Fixed
 
+- **Integrations**: a file from Slack or Teams whose download is cut off is no longer saved to the project as if it were complete. A Slack download is tried again up to twice; a file that still cannot be read whole is left out, as with any other failed download.
+- **Integrations**: a Slack workspace that stops answering no longer holds a request or a run for a minute or more. Calls to Slack now give up after 5 seconds to connect and 15 seconds to read (under 3 seconds in all for opening and submitting a **Run workflow** window, which is as long as Slack waits), and a stalled file download starts over instead of appending to what it had already received. Connecting Slack, replies from agents and run status cards report "Slack could not be reached" instead of failing with a server error, and the status card is retried. An agent is told that a message Slack did not confirm may have been posted, so that it checks before sending it again.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
 
 ### Changed
