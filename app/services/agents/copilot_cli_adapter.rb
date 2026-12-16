@@ -113,6 +113,11 @@ module Agents
       login.merge("source" => token_source(login["token"]))
     end
 
+    # A GitHub login spends the account's Copilot plan, whatever kind of token it holds.
+    def billing_profile(credentials)
+      { "billing_mode" => "subscription" } if credentials["token"].present?
+    end
+
     def generate_config(_credentials, _workflow_config = {})
       { "trustedFolders" => [ WORKSPACE ] }
     end

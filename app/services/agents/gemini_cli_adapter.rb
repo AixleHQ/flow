@@ -75,6 +75,11 @@ module Agents
       {}
     end
 
+    # Sessions run on a Gemini API key only (#auth_setup_files): billed per token by Google.
+    def billing_profile(credentials)
+      { "billing_mode" => "api_usage", "inference_provider" => "google" } if credentials["api_key"].present?
+    end
+
     def generate_config(credentials, _workflow_config = {})
       credentials
     end
