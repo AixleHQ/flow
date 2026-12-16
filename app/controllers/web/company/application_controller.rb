@@ -82,11 +82,14 @@ class Web::Company::ApplicationController < Web::ApplicationController
   # Company-scoped screens need an active membership. A user whose memberships
   # were all revoked (or who never had one) is signed out. Distinct error key
   # from the OAuth "pending_approval" flow — this user LOST access, they are
-  # not waiting for it.
+  # not waiting for it. One whose company was marked for deletion is told so.
   def require_active_membership!
     return if !signed_in? || current_membership.present?
 
+    user = current_user
     sign_out
+    return refuse_without_workspace(user) if user.company_memberships.active.of_companies_pending_deletion.exists?
+
     redirect_to login_path(error: "no_active_membership")
   end
 

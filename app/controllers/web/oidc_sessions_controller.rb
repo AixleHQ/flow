@@ -202,7 +202,7 @@ class Web::OidcSessionsController < Web::ApplicationController
   def verifying_own_connection?(provider)
     return false unless signed_in?
 
-    current_user.company_memberships.active.administering.exists?(company_id: provider.company_id)
+    current_user.company_memberships.usable.administering.exists?(company_id: provider.company_id)
   end
 
   def enter(user, provider, return_to)
@@ -216,7 +216,7 @@ class Web::OidcSessionsController < Web::ApplicationController
   end
 
   def member_of?(user, company_id)
-    user.company_memberships.active.exists?(company_id: company_id)
+    user.company_memberships.usable.exists?(company_id: company_id)
   end
 
   # Same guard as Web::OauthController#safe_return_to, deliberately identical

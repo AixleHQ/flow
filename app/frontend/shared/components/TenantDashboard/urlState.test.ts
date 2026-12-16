@@ -20,6 +20,7 @@ describe('dashboard URL state', () => {
       custom: DEFAULT_VIEW.custom,
       filters: {
         query: 'acme & co',
+        segments: ['internal', 'partner'],
         statuses: ['trial_active', 'canceled'],
         types: ['managed'],
         methods: ['saas_stripe', 'none'],
@@ -56,6 +57,20 @@ describe('dashboard URL state', () => {
 
     expect(searchOfView(view)).toBe('?grain=custom&start=2026-10-03&end=2026-10-09');
     expect(viewFromSearch('?grain=custom&start=2026-10-03&end=2026-10-09', today)).toEqual({ ...view, period: null });
+  });
+
+  it('names the segments only when they differ from the default, and says so when they are cleared', () => {
+    const customers: DashboardView = { ...DEFAULT_VIEW, filters: { ...NO_FILTERS, segments: ['customer'] } };
+    const everyone: DashboardView = { ...DEFAULT_VIEW, filters: NO_FILTERS };
+    const partners: DashboardView = { ...DEFAULT_VIEW, filters: { ...NO_FILTERS, segments: ['partner'] } };
+
+    expect(searchOfView(customers, ['customer'])).toBe('');
+    expect(viewFromSearch('', today, ['customer'])).toEqual(customers);
+    expect(searchOfView(everyone, ['customer'])).toBe('?segment=all');
+    expect(viewFromSearch('?segment=all', today, ['customer'])).toEqual(everyone);
+    expect(searchOfView(partners, ['customer'])).toBe('?segment=partner');
+    expect(viewFromSearch('?segment=partner&segment=vip', today, ['customer'])).toEqual(partners);
+    expect(viewFromSearch('?segment=vip', today, ['customer'])).toEqual(customers);
   });
 
   it('leaves the query empty for the default view', () => {

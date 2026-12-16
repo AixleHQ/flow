@@ -24,6 +24,9 @@ domain: <%= app_domain %>
 asset_host: <%= ENV['ASSET_HOST'].to_s.strip %>
 container_asset_host: <%= ENV['CONTAINER_ASSET_HOST'] || "web:#{app_port}" %>
 protocol: <%= ENV['PROTOCOL'] || "https" %>
+# Where a person is told to write about a workspace they cannot reach: the
+# sign-in screen and the email about a workspace pending deletion.
+support_email: <%= ENV['SUPPORT_EMAIL'].presence || "support@aixle.com" %>
 
 google_oauth:
   client_id: <%= ENV['GOOGLE_CLIENT_ID'] %>

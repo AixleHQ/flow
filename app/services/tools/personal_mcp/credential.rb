@@ -27,7 +27,7 @@ module Tools
 
       def company_ids
         Auth::PolicyResolver.satisfied_company_ids(
-          company_ids: user.company_memberships.active.select(:company_id),
+          company_ids: user.company_memberships.usable.select(:company_id),
           provider_ids: @provider_ids
         )
       end

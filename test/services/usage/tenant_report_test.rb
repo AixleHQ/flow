@@ -85,7 +85,20 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
 
     snapshot = Usage::TenantReport.new(now: @day).to_h[:snapshot]
 
-    assert_equal({ companies: 1, members: 1, projects: 1, agency_clients: 1 }, snapshot)
+    assert_equal({ companies: 1, members: 1, projects: 1, agency_clients: 1 }, snapshot.except(:segments))
+  end
+
+  test "the platform's companies are counted per segment too, with the agency clients among them" do
+    @globex.update!(account_segment: "internal")
+    create(:company, account_segment: "partner")
+    create(:company, account_segment: "partner").suspend!
+    create(:agency_attachment, company: @acme)
+
+    segments = Usage::TenantReport.new(now: @day).to_h[:snapshot][:segments]
+
+    assert_equal({ "customer" => { companies: 1, agency_clients: 1 },
+                   "internal" => { companies: 1, agency_clients: 0 },
+                   "partner" => { companies: 1, agency_clients: 0 } }, segments)
   end
 
   test "history older than the report carries is left out" do
@@ -112,6 +125,19 @@ class Usage::TenantReportTest < ActiveSupport::TestCase
     assert_nil tenant[:account_type]
     assert_nil tenant[:billing_method]
     assert_not tenant.key?(:channel)
+    assert_not report[:snapshot].key?(:segments)
+  end
+
+  test "an agency is not told which of its clients are our own accounts or partners" do
+    agency = create(:agency)
+    @acme.update!(account_segment: "partner")
+    create(:agency_attachment, agency: agency, company: @acme, starts_at: @day)
+    hour(@acme, @day + 11.hours)
+
+    tenant = Usage::TenantReport.new(now: @day + 1.day, agency: agency).to_h[:tenants].sole
+
+    assert_equal "active_customer", tenant[:account_status]
+    assert_nil tenant[:account_segment]
   end
 
   test "an agency's report carries the cost of the sessions its own people ran in each client while attached" do

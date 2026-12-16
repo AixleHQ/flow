@@ -9,7 +9,7 @@ module Api
         # @response Companies(200) [Hash{ data: Array<Hash{ id: Integer, slug: String, name: String, role: String }>, meta: Hash{ unreachable: Array<Hash{ id: Integer, slug: String, name: String, reason: String }> } }]
         # @response No company reached(403) [Hash{ error: String, message: String, unreachable: Array<Hash{ id: Integer, slug: String, name: String, reason: String }> }]
         def index
-          memberships = current_user.company_memberships.active.where(company_id: reach_company_ids)
+          memberships = current_user.company_memberships.usable.where(company_id: reach_company_ids)
                                     .includes(:company).sort_by { |m| m.company.name }
 
           render json: CompanyResource.new(memberships)

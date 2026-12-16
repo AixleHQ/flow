@@ -510,6 +510,7 @@ is not shown.
 | `MAILER_USERNAME`       | no       | unset   | SMTP username.                       |
 | `MAILER_PASSWORD`       | no       | unset   | SMTP password.                       |
 | `MAILER_AUTHENTICATION` | no       | `plain` | SMTP auth mechanism.                 |
+| `SUPPORT_EMAIL`         | no       | `support@aixle.com` | The address a person is told to write to when their workspace is pending deletion: on the sign-in page and in the email its owners get. |
 
 ## Inbound email
 
