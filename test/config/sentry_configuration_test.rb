@@ -39,7 +39,7 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     request = Struct.new(:data, :cookies, :headers, :url).new(
       { "config_item" => { "value" => "sk_live_x" } }, { "_aixle_session" => "abc" }, { "Authorization" => "Bearer t" }
     )
-    event = Struct.new(:tags, :request).new({}, request)
+    event = Struct.new(:tags, :request, :transaction).new({}, request)
 
     assert_same event, configured.before_send.call(event, {})
     assert_equal "[FILTERED]", request.data.dig("config_item", "value")
@@ -173,20 +173,69 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     end
   end
 
-  test "a traced request is sent without the text of its SQL statements" do
+  test "a traced request is sent without SQL text and without the credential in its path" do
     events = sent_events do |hub|
-      transaction = hub.start_transaction(name: "Web::Company::BoardTasksController#index", op: "http.server", sampled: true)
+      transaction = hub.start_transaction(name: "Web::MagicLinksController#show", op: "http.server", sampled: true)
       transaction.start_child(op: "db.sql.active_record",
                               description: "SELECT * FROM board_tasks WHERE title ILIKE '%jane@example.com%'").finish
-      transaction.start_child(op: "view.process_action.action_controller", description: "index").finish
+      # What sentry-rails' ControllerTransaction records on the controller span.
+      controller_span = transaction.start_child(op: "view.process_action.action_controller", description: "show")
+      controller_span.set_data(:path, "/login/magic/s3cr3t")
+      controller_span.set_data(:params, { "token" => "s3cr3t" })
+      controller_span.set_data(:method, "GET")
+      controller_span.finish
       # What Transaction#finish does, for this hub rather than the process-wide one.
       hub.capture_event(hub.current_client.event_from_transaction(transaction))
     end
 
-    assert_equal(
-      { "db.sql.active_record" => "SELECT", "view.process_action.action_controller" => "index" },
-      events.sole.spans.to_h { |span| [ span[:op], span[:description] ] }
+    spans = events.sole.spans.index_by { |span| span[:op] }
+    assert_equal "SELECT", spans["db.sql.active_record"][:description]
+    assert_equal({ path: "/login/magic/[token]", method: "GET" }, spans["view.process_action.action_controller"][:data])
+  end
+
+  test "a rate-limit counter's cache key is not sent, other cache keys are" do
+    rate_limit_key = "rack::attack:29956883:mcp/ip:203.0.113.7"
+    events = sent_events do |hub|
+      transaction = hub.start_transaction(name: "MCPController#handle", op: "http.server", sampled: true)
+      # What sentry-rails' ActiveSupport cache subscriber records on a cache span.
+      transaction.start_child(op: "cache.put").tap { |span| span.set_data("cache.key", [ rate_limit_key ]) }.finish
+      transaction.start_child(op: "cache.get").tap { |span| span.set_data("cache.key", [ "feature_flags/snapshot" ]) }.finish
+      hub.capture_event(hub.current_client.event_from_transaction(transaction))
+    end
+
+    spans = events.sole.spans.index_by { |span| span[:op] }
+    assert_empty spans["cache.put"][:data]
+    assert_equal({ "cache.key" => [ "feature_flags/snapshot" ] }, spans["cache.get"][:data])
+
+    crumb = Sentry::Breadcrumb.new(category: "cache_write.active_support", data: { key: rate_limit_key, store: "RedisCacheStore" })
+    assert_equal({ store: "RedisCacheStore" }, configured.before_breadcrumb.call(crumb, {}).data)
+  end
+
+  test "a request no controller answered is named without the credential in its path" do
+    events = sent_events do |hub|
+      # Rack names the transaction after PATH_INFO; only a controller renames it.
+      transaction = hub.start_transaction(name: "/webhooks/in/wh-s3cr3t", op: "http.server", sampled: true)
+      hub.capture_event(hub.current_client.event_from_transaction(transaction))
+      hub.configure_scope { |scope| scope.set_transaction_name("/invitations/s3cr3t/accept", source: :url) }
+      hub.capture_exception(RuntimeError.new("a middleware raised"))
+    end
+
+    assert_equal [ "/webhooks/in/[token]", "/invitations/[token]/accept" ], events.map(&:transaction)
+  end
+
+  test "the Referer of a reported request loses its credential and its query string" do
+    env = Rack::MockRequest.env_for(
+      "https://flow.test/invitations/s3cr3t/accept", method: "POST",
+      "HTTP_REFERER" => "https://flow.test/invitations/s3cr3t?email=jane%40example.com", "HTTP_ACCEPT" => "text/html"
     )
+    config = configured
+    request = Sentry::RequestInterface.new(env: env, data_collection: config.data_collection,
+                                           rack_env_whitelist: config.rack_env_whitelist)
+
+    SentryConfiguration.scrub_request(Struct.new(:request).new(request))
+
+    assert_equal "https://flow.test/invitations/[token]", request.headers["Referer"]
+    assert_equal "text/html", request.headers["Accept"]
   end
 
   test "the app tokens Forge sends with every Bitbucket invocation are dropped" do

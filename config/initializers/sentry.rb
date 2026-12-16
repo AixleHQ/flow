@@ -18,10 +18,15 @@ module SentryConfiguration
   USER_INPUT_KEYS = %w[params sql query].freeze
   URL_KEYS = %w[path location url].freeze
 
+  # A rate-limit counter's cache key names who is counted: the client IP, an
+  # account's email, a digest of a credential. Other cache keys are sent.
+  CACHE_KEY_KEYS = %w[key cache.key].freeze
+  RATE_LIMIT_KEY_PREFIX = "rack::attack"
+
   # Routes whose path segment is itself a credential: a sign-in, reset, invitation
   # or share link, a chat account link, a webhook address (an inbound webhook set
-  # to verify nothing is fired by its address alone). The browser SDK masks the
-  # same link segments (app/frontend/shared/lib/urlScrub.ts).
+  # to verify nothing is fired by its address alone). The browser SDK keeps a
+  # list of its own in app/frontend/shared/lib/urlScrub.ts.
   TOKEN_PATH = %r{
     /(invitations|agency_invitations|agency_proposals|share|login/magic|password/reset|
       integrations/slack/link|integrations/teams/approve|integrations/teams/link|
@@ -51,7 +56,9 @@ module SentryConfiguration
     # sentry-rails also reports any other exception that ends a `rails runner` process, tagged
     # source: runner. Nothing deployed runs `rails runner`: these are operators' one-off scripts,
     # failing in front of them, and as issues they never resolve. Only that hook sets the tag.
-    config.before_send = ->(event, _hint) { scrub_request(event) unless event.tags[:source] == "runner" }
+    config.before_send = lambda do |event, _hint|
+      scrub_transaction_name(scrub_request(event)) unless event.tags[:source] == "runner"
+    end
 
     # Off: with it on, events carry the raw request body, every cookie (the Rails
     # session among them) and the Authorization header, and spans carry the
@@ -92,7 +99,7 @@ module SentryConfiguration
       breadcrumb
     end
 
-    config.before_send_transaction = ->(event, _hint) { scrub_sql_spans(scrub_request(event)) }
+    config.before_send_transaction = ->(event, _hint) { scrub_spans(scrub_transaction_name(scrub_request(event))) }
   end
 
   # A request the application log leaves out (the health check, every few seconds
@@ -108,6 +115,7 @@ module SentryConfiguration
     data.each_with_object({}) do |(key, value), kept|
       name = key.to_s
       next if USER_INPUT_KEYS.include?(name)
+      next if CACHE_KEY_KEYS.include?(name) && Array(value).any? { |cache_key| cache_key.to_s.include?(RATE_LIMIT_KEY_PREFIX) }
 
       kept[key] = URL_KEYS.include?(name) && value.is_a?(String) ? scrub_url(value) : value
     end
@@ -118,11 +126,20 @@ module SentryConfiguration
   end
 
   # A database span's description is the statement text, with the same inlined
-  # values the SQL log subscriber is turned off for. Only its first keyword is sent.
-  def scrub_sql_spans(event)
+  # values the SQL log subscriber is turned off for: only its first keyword is
+  # sent. The controller span carries the request path in its data.
+  def scrub_spans(event)
     event.spans.each do |span|
       span[:description] = span[:description].to_s[/\A\s*\K\w+/] if span[:op].to_s.start_with?("db.sql")
+      span[:data] = without_user_input(span[:data]) if span[:data].is_a?(Hash)
     end
+    event
+  end
+
+  # A request no controller answers (middleware refused it, or raised) keeps the
+  # raw path as its transaction name.
+  def scrub_transaction_name(event)
+    event.transaction = scrub_url(event.transaction) if event.transaction.to_s.start_with?("/")
     event
   end
 
@@ -138,6 +155,9 @@ module SentryConfiguration
     request.cookies = {} if request.respond_to?(:cookies=)
     if request.headers.is_a?(Hash)
       request.headers = request.headers.reject { |name, _| SENSITIVE_HEADERS.any? { |h| h.casecmp?(name.to_s) } }
+      request.headers = request.headers.to_h do |name, value|
+        [ name, name.to_s.casecmp?("Referer") ? scrub_url(value.to_s) : value ]
+      end
     end
     event
   end
