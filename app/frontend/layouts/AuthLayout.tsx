@@ -29,9 +29,7 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ children, projectId: propProjectId, noPadding, agency }: AuthLayoutProps) {
-  const pageProps = usePage().props as unknown as SharedProps & {
-    project?: { id: number; name: string };
-  };
+  const pageProps = usePage<SharedProps & { project?: { id: number; name: string } }>().props;
   const { currentUser, flash, projects = [], permissions } = pageProps;
   const unreadCount = useInboxCount();
   useInboxStream();

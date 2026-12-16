@@ -56,13 +56,12 @@ module InternalTools
       io.define_singleton_method(:original_filename) { filename }
       uploaded_file = TaskAssetUploader.upload(io, :store)
 
-      asset = task.task_assets.create!(
-        name: params[:name],
-        author: author,
-        author_type: :agent,
-        tags: params[:tags] || [],
-        file_data: uploaded_file.to_json
+      asset = TaskService.add_asset(
+        task: task,
+        params: { name: params[:name], tags: params[:tags] || [], file_data: uploaded_file.to_json },
+        actor: author, actor_type: :agent
       )
+      return error("Failed to attach asset: #{asset.errors.full_messages.to_sentence}") unless asset.persisted?
 
       board.touch
 

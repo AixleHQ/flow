@@ -104,6 +104,62 @@ module Admin
       assert_redirected_to admin_users_path
     end
 
+    test "destroy refuses a company's only owner and leaves the user undeleted" do
+      company = create(:company)
+      owner = create(:user, :owner, company: company)
+      create(:user, :admin, company: company)
+
+      delete :destroy, params: { id: owner.id }
+
+      assert_redirected_to admin_user_path(owner)
+      assert_includes flash[:alert], "Cannot delete #{owner.email}: they are the only owner of \"#{company.name}\""
+      assert_nil owner.reload.deleted_at
+    end
+
+    test "destroy refuses a company's only admin" do
+      company = create(:company)
+      admin = create(:user, :admin, company: company)
+
+      delete :destroy, params: { id: admin.id }
+
+      assert_redirected_to admin_user_path(admin)
+      assert_includes flash[:alert], "only admin of \"#{company.name}\""
+      assert_nil admin.reload.deleted_at
+    end
+
+    test "destroy soft-deletes an owner while another live owner remains" do
+      company = create(:company)
+      owner = create(:user, :owner, company: company)
+      create(:user, :owner, company: company)
+
+      delete :destroy, params: { id: owner.id }
+
+      assert_redirected_to admin_users_path
+      assert owner.reload.deleted?
+    end
+
+    test "destroy refuses an owner whose only co-owner is soft-deleted" do
+      company = create(:company)
+      owner = create(:user, :owner, company: company)
+      create(:user, :owner, company: company).soft_delete!
+      create(:user, :admin, company: company)
+
+      delete :destroy, params: { id: owner.id }
+
+      assert_redirected_to admin_user_path(owner)
+      assert_includes flash[:alert], "only owner of"
+      assert_nil owner.reload.deleted_at
+    end
+
+    test "destroy locks the user's companies before checking for another owner" do
+      company = create(:company)
+      owner = create(:user, :owner, company: company)
+      create(:user, :owner, company: company)
+
+      assert_queries_match(/FROM "companies".*FOR UPDATE/m) { delete :destroy, params: { id: owner.id } }
+      assert owner.reload.deleted?
+    end
+
     test "admin user show page surfaces the deleted_at attribute" do
       # Review feedback on task 304: the soft-delete worked at the DB level but
       # "there is no deleted at value in the admin panel". The UserDashboard must

@@ -33,24 +33,18 @@ import { NO_OWNERSHIP_TRANSFER, type Ownership } from '../ownership';
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 import { TransferOwnershipModal } from '../TransferOwnershipModal';
 
-interface Props {
+type Props = {
   project: Project;
   members: User[];
   companyUsers: User[];
   ownerId: number;
   ownership?: Ownership;
-}
+};
 
 const isPending = (user: User) => user.membershipState === 'invited';
 
 const MembersPage = () => {
-  const {
-    project,
-    members,
-    companyUsers,
-    ownerId,
-    ownership = NO_OWNERSHIP_TRANSFER,
-  } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, members, companyUsers, ownerId, ownership = NO_OWNERSHIP_TRANSFER } = usePage<Props>().props;
   const [transferTargetId, setTransferTargetId] = useState<number | null>(null);
   const transferableIds = new Set(ownership.candidates.map((c) => c.id));
   const owner = members.find((m) => m.id === ownerId);

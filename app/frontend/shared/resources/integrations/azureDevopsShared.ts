@@ -1,5 +1,6 @@
 import type { Integration } from '@/types/generated';
 
+import { getCsrfToken } from 'shared/lib/apiFetch';
 import { formatDateMedium } from 'shared/lib/formatDate';
 
 export interface AzureDevopsProject {
@@ -99,10 +100,9 @@ export const azureGrantSummary = (integration: Integration, grant: AzureConnecti
 // The onboarding endpoints answer JSON rather than an Inertia redirect, because
 // the dialogs keep their state across the steps.
 export const postJson = async (url: string, body: Record<string, unknown>) => {
-  const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token, Accept: 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrfToken(), Accept: 'application/json' },
     body: JSON.stringify(body),
   });
   const payload = await response.json().catch(() => ({}));

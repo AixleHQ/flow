@@ -161,6 +161,8 @@ module ContainerStrategies
 
           injected_names << wra.name
         rescue StandardError => e
+          raise if Temporalio::Error.canceled?(e)
+
           Rails.logger.warn("[WorkflowStepStrategy] Failed to inject #{wra.name}: #{e.message}")
         end
       end
@@ -186,6 +188,8 @@ module ContainerStrategies
 
         injected_names << asset.name
       rescue StandardError => e
+        raise if Temporalio::Error.canceled?(e)
+
         Rails.logger.warn("[WorkflowStepStrategy] Failed to inject run asset #{asset.name}: #{e.message}")
       end
     end
@@ -204,6 +208,8 @@ module ContainerStrategies
 
         Rails.logger.warn("[WorkflowStepStrategy] Failed to place tracker file #{path}") unless workspace.fetch(copy.file.url, path)
       rescue StandardError => e
+        raise if Temporalio::Error.canceled?(e)
+
         Rails.logger.warn("[WorkflowStepStrategy] Failed to place tracker file #{copy.name}: #{e.message}")
       end
     end

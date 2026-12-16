@@ -520,6 +520,11 @@ The source column names the decision by its content: "Alex" is a review decision
 | D67 | **The escalation has a last step on `coder`**: scrub, reset, then a retire (the next session builds a new environment) where `manual` ends in `failed` (§18.3) | Proposed |
 | D68 | **The scrub, the reset and their order move to `Adapters::Cleaning`**, which `Manual` and `Coder` both include, with no change to `manual`'s behaviour (§18.3) | Proposed |
 | D69 | **A lost warm workspace uses the existing launch-failure contract.** A silent idle environment is retired by the reconciler (§18.6). A heard one whose `container.start` fails fails the launch through the existing path and the user retries. No special hold release, no `Pending` recovery, no same-session retake (§18.4). A workspace that stops **under** a session still fails it by contact loss (§11) | Alex |
+| D73 | **The platform moves the workspace's deadline while an environment is held.** One reconciler step, once a minute, for every `idle` environment that a session holds (a session, an op in flight and the cleanup all happen under the hold). It replaces D43's "the template's autostop must be off, or longer than a session". Replaces D43 | Alex (task #355, goal) |
+| D74 | **The push is `PUT /api/v2/workspaces/{id}/extend`, a lease of 60 minutes, renewed when less than 40 minutes remain.** The deadline is never shortened. The numbers are constants of the adapter, not settings (§19.3) | design, from the endpoint's 30-minute floor |
+| D75 | **An idle warm environment gets no push and no extra time at release.** It keeps what is left of the last lease, at most 60 minutes, and stops by the template's own autostop (§19.4) | design, from the task's goal |
+| D76 | **A workspace that stopped while idle is retired and replaced, as D63 says.** Nothing starts a workspace. A stopped workspace under a held environment is not started either (§19.5). D63 stands | Alex (D63), design |
+| D77 | **A refused or failed push never fails a session or an environment.** It is logged and counted, and the next pass asks again. A refusal is not shown on the runner page in this task (§19.6, §19.8) | design |
 | D70 | **A warm workspace is not updated to a new template version in place.** Revoking the idle environment, or a changed policy, is how it is renewed (§18.4, §18.7). A stopped one is retired, not started again | Proposed |
 | D71 | **Row 28 is one task**, cut after the design merges; `coder` accepts `reuse` and `reset` in it (§18.10, §18.8). No 28a to 28c split | Alex |
 | D72 | **No Rebuild on `coder`.** `rebuildable` stays `false`. Revoking an idle environment deletes its workspace, and the next session builds a new one from the template's current version (§18.7) | Alex |
@@ -529,7 +534,7 @@ The source column names the decision by its content: "Alex" is a review decision
 ## 17. Deferred, and what to check
 
 - **`reuse` and `reset` on `coder`** (row 28), designed in §18 after row 18 measured the cold start (2 min 21 s). Original text: The runner page's **Rebuild** comes with them (the `rebuildable` capability turns `true` for `coder`, with the route, controller action and button that 17e removed), since on a `fresh` runner it only does what Revoke does. Then the warm environment, the scrub and reset on release, and the reconciler's rule for warm environments come back, with D28. The revival of a stopped idle environment is not built (§18.4). **Dropped (Alex): Rebuild is not built on `coder`, §18.7.**
-- **Pushing the workspace's autostop deadline forward** while a session runs (the earlier §4.4: `WorkspaceService#extend_deadline`, a reconciler rule, a refusal shown on the runner page). Cut when templates with a short autostop turn out to be common.
+- **Pushing the workspace's autostop deadline forward** while a session runs: designed in §19 (task #355). Original text: the earlier §4.4 (`WorkspaceService#extend_deadline`, a reconciler rule, a refusal shown on the runner page), cut when templates with a short autostop turn out to be common. A refusal shown on the runner page is still deferred (§19.8).
 - **A rule that marks a `coder` runner `degraded`** after repeated failed environments (D56), cut when failing templates turn out to be hard to see from the session messages alone.
 - **Retrying a failed install**, with a new token, for when such failures turn out to be frequent.
 - **Changing a runner's integration** after creation.
@@ -715,3 +720,124 @@ QA of the task measures with the method of row 18: **from the session's creation
 - **To check in the task, on staging:** the measurement of §18.9; that a spot reclaim leaves a workspace that goes silent, so the rule of §18.6 retires it; and that the staging template's autostop is off or longer than the QA gap.
 - **Open:** nothing. D62, D65 and D66 are decisions of Alex.
 - **Still deferred (§17):** an idle-stop timer, a pool floor, warm-disk affinity, a Rebuild action and a bulk "renew every idle environment" action (§18.7), reviving a stopped idle workspace, retiring a lowered `max_environments` down to its limit, retiring idle environments on Disable, an eviction of idle runner workspaces under the hosted pool's quota pressure, and `host` mode (row 20).
+
+## 19. Keeping a busy workspace up: the platform moves the autostop deadline (row 29)
+
+**Status:** proposed (task #355, "Runners 29"). Written against `origin/develop` after row 28 (#321). This section is the authority for the deferred item of §17 and **replaces D43** (D25, D37 and D38 stay dropped: the earlier design's column and settings are not brought back). It **revises** the sentence of §18.1, §18.4 and §18.5 that says warm reuse needs the template's autostop off or longer than a session: a session no longer needs it, and warm reuse needs only an autostop longer than the gap between sessions (§19.4). Where an earlier section and this one disagree, this one wins once row 29 is built.
+
+### 19.1 The problem
+
+A `coder` workspace is created with no TTL of its own, so the template's default autostop applies. Coder moves the deadline of a running workspace only when someone connects through Coder (its activity bump). `aixle-runner` never does: it dials the platform, not Coder. So a session that outlives the template's autostop loses its machine, fails by contact loss after the grace (§11), and the next session starts cold. This happened on our own host-mode runner: a warm workspace stopped four hours after it started and the platform retired it.
+
+The goal (Alex): machines stop when nobody works on them and come up when work arrives; the template's autostop stays on. The platform replaces Coder's connection-based bump with its own: **while the environment works, the workspace's deadline moves forward through the Coder API.**
+
+### 19.2 What the endpoint does (checked against Coder's source)
+
+`PUT /api/v2/workspaces/{workspace}/extend`, body `{"deadline": "<RFC 3339>"}`, the call `coder schedule extend` makes. The answer is 200 with a message, or:
+
+| Case | Coder's answer | What it means here |
+| --- | --- | --- |
+| The last build is not a succeeded start (stopped, building, stopping) | 409 | Nothing to move. A `stopped` workspace is not started (D76) |
+| The build has no deadline (the template's shutdown is manual) | 409 "Workspace shutdown is manual." | Nothing to move and nothing will stop it. Not an error |
+| The new deadline is earlier than now + 29 minutes | 400 "Cannot extend workspace: …" | The platform always asks for at least 30 minutes ahead (§19.3) |
+| The new deadline is past the build's `max_deadline` (the template's autostop requirement or maximum TTL) | 400 "Cannot extend workspace beyond max deadline." | The one case a customer must fix in the template (§19.6) |
+
+`GET /api/v2/users/me/workspace/{name}`, which `Api.get_workspace_by_name` already calls, carries `latest_build.deadline` and `latest_build.max_deadline` (RFC 3339; a zero or missing value means none). The push reads them first, so a call that cannot succeed is not made.
+
+### 19.3 When the deadline moves, and by how much
+
+**What counts as working: the environment is held.** `RunnerEnvironment` is `idle` and `current_session_id` is set (`busy?`). The hold is taken in `acquire!` and cleared only when the cleanup has finished (`Allocator.release!`, §18.2), so one condition covers a held session, an op in flight (every op belongs to the holder, `Core::Allocation.cleanup_ready?`) and the cleanup (scrub, reset, `container.stop`). An environment that is `provisioning` or `booting` is not covered: its workspace was built minutes ago, and a template whose autostop is shorter than the install (a few minutes) is not supported (§19.7).
+
+**The rule** (`Adapters::Coder#keep_alive!`, run by the reconciler, §19.5), for one such environment, with `now`:
+
+1. Read the workspace (`WorkspaceService#extend_deadline`, one `GET`). Not found or deleted: `:gone`. Not `running`: `:not_running`. No deadline: `:manual`.
+2. `remaining = deadline - now`. At or above `RENEW_BELOW` (40 minutes): `:current`, no call.
+3. `target = now + LEASE` (60 minutes), capped at `max_deadline` when the build has one. A target less than `MIN_AHEAD` (30 minutes) from now cannot be asked: `:at_max_deadline`, no call.
+4. `PUT .../extend` with `target`. `:extended`.
+
+- **Why 60 and 40.** The endpoint refuses less than 29 minutes ahead, so a renewal at under 40 minutes always asks for a valid deadline. A push every 20 to 21 minutes of a long session is cheap. A pass that fails (Coder down, a refused call) can repeat for about 39 minutes before the workspace stops, which covers a Coder outage or a deploy; the reconciler passes once a minute.
+- **The deadline is never moved back.** The target is `now + 60 minutes`, and a push happens only when the deadline is under `now + 40 minutes`, so the new deadline is always later than the old one. A template with an autostop of 8 hours is not touched until the last 40 minutes of it.
+- **Constants, not settings.** `LEASE`, `RENEW_BELOW` and `MIN_AHEAD` are constants of `Adapters::Coder` (`MIN_AHEAD` is Coder's rule plus a minute). A setting would need `settings.yml`, `.env.example` and deploy config for a value nobody needs to tune. The first operator who does is the trigger to move them.
+- **No state.** The deadline is read from Coder each pass. There is no column, no timestamp of the last push and no per-environment timer. The price is one `GET` per held environment per minute, and a `PUT` about every 20 minutes of a held one.
+
+### 19.4 An idle warm environment
+
+An idle environment (no hold) gets **no push and no time added at release**. It keeps what is left of the last lease (at most 60 minutes, the template's own deadline if that is later), and then the template's autostop stops it. That is the goal: a machine nobody works on stops. Consequences, stated for the user guide:
+
+- A `reset` or `reuse` runner stays warm for **up to 60 minutes after its last session** when the template's autostop is shorter than that, or for the template's autostop when it is longer. Sessions closer together than that find a running machine. A longer gap costs a cold start (§19.5).
+- A `fresh` runner is unchanged: its workspace is deleted at release.
+- The warm workspace that is taken costs nothing extra at the take: the next pass (within a minute) pushes its deadline if less than 40 minutes remain. A workspace whose deadline falls inside that minute stops under the session, which is §18.4's row "stopped within the last 90 s" with a smaller window: one failed launch, retried on a new environment. This task does not push inside `acquire!`.
+
+### 19.5 A workspace that stopped, and the reconciler step
+
+**Retire, as today (D76, D63).** A workspace that stopped while idle goes silent, and §18.6's rule retires it within about 2.5 minutes. The next session builds a new one. Reviving it would add a state, a start build, a wait and a check-in on a disk whose runner may have been updated, and Alex dropped it (D63). A held environment whose workspace is stopped is not started either: the push answers `:not_running`, and the session fails by contact loss, as §11 says.
+
+**The step.** `Runners::Core::Allocation.reconcile!` gains one step, **after** the existing five (steps 0 to 4), so a slow Coder cannot delay the teardown retries:
+
+| Rule | Selects | Outcome |
+| --- | --- | --- |
+| **Keep a held workspace up** | `RunnerEnvironment.platform_made` that are `idle` and held (`holding_session`), of a runner that still has an integration | `Adapter#keep_alive!(environment, now:)` |
+
+- `Adapter` (the base) gets `keep_alive!` as a no-op that answers `nil`, listed in `SHARED_METHODS` as `retire_unheard!` is. `Adapters::Coder` implements it through the seam: `Coder::Workspaces#extend_deadline(environment, lease:, renew_below:, min_ahead:, now:)`, which calls `::Coder::Interface.extend_deadline(integration:, workspace_name: environment.external_id, ...)`. The environment's `external_id` is the workspace's name (D34).
+- It runs outside every row lock (`reconcile!` asserts no transaction is open) and writes nothing to the database. The environment may be released while the call is in flight: the push then adds at most one lease to an idle workspace.
+- **One integration that does not answer stops its own environments for the pass.** `each_reconciled` counts errors per environment; this step also remembers the integration of a `TransportError` or timeout and skips that integration's remaining environments, so a dead Coder costs one timeout (10 s open, 30 s read), not one per environment.
+- `reconcile!` answers `extended`, `deadline_refused` and `deadline_unreachable` besides today's counts. Tests that compare the whole hash change.
+- **Layers.** `Api.extend_workspace` (a `PUT`: `request` learns `:put`, a `json_put` beside `json_post`), `WorkspaceStatus` gains `deadline` and `max_deadline` (nil for none or zero), `WorkspaceService#extend_deadline` holds the rule of §19.3 and maps `Api::ApiError` to `Coder::Errors::OperationError` like its neighbours, `Coder::Interface.extend_deadline` is the one public door. The seam names only `::Coder::Interface` (runner-layers.md §11.4), and the layering tests (`test/services/coder/layering_test.rb`, `test/services/runners/layering_test.rb`) stay green.
+- A refusal that Coder explains (`HTTPError#explanation`) goes into the log through `redacted_excerpt`, with no token and no workspace name beyond the environment's `key`.
+
+### 19.6 When the call is refused or Coder cannot be reached
+
+| Outcome | Cause | What the platform does |
+| --- | --- | --- |
+| `:extended`, `:current` | | Counted. Nothing else |
+| `:manual` | The template's shutdown is manual | `info` log. Nothing will stop the workspace |
+| `:not_running`, `:gone` | The workspace stopped or is deleted under a held environment | `info` log. Contact loss and the reconciler own what follows (§11) |
+| `:at_max_deadline` | `max_deadline` is less than 30 minutes away | `info` log. The workspace stops at `max_deadline`, and a session still running then fails by contact loss. **The customer fixes it in the template**: the autostop requirement or maximum TTL must be longer than the longest session. The user guide says so |
+| A 400 or 409 from the `PUT` (a race with a stop, a clock difference, a rule Coder added) | `HTTPError` | `warn` log with Coder's explanation, counted as refused. The next pass reads the workspace again |
+| Timeout, connection failure, 5xx, a token Coder rejects | `TransportError`, `TimeoutError`, `HTTPError` | `warn` log, counted as unreachable, the integration is skipped for the pass. The next pass asks again |
+
+**Nothing here fails a session or an environment, and nothing writes a state.** A push that fails is a missed chance, and the margin of §19.3 (about 39 minutes) covers a Coder outage; a workspace that stops anyway ends in the existing path (contact loss, then retire). No Sentry event is sent for the expected outcomes. The warn cases follow `each_reconciled`'s rule for an unexpected error: they are logged, and an exception that is not an `ApiError` is captured as there.
+
+### 19.7 The docs
+
+- **`docs/user-guide/runners.md` and its portal mirror** (`app/frontend/pages/Docs/data/pages/runners.md`): the bullet "Autostop off, or longer than a session" becomes "**Keep the template's autostop on, or off.**" It says: while a session runs the platform moves the workspace's autostop deadline forward through the Coder API, so a busy workspace is not stopped; an idle workspace is not kept, and stops by the autostop, at the latest about an hour after its last session; for `reset` and `reuse` a longer gap than that means the next session builds a new workspace (a cold start), so set the autostop longer than your usual gap if you want warm starts; the template's **maximum deadline** (autostop requirement or maximum TTL) must be longer than the longest session, because the platform cannot move a deadline past it; a template with a manual shutdown is fine; an autostop shorter than about five minutes is not supported, because the first minutes of a workspace are not covered. Also: the integration's token must belong to the workspace's owner, which it does for workspaces the platform makes.
+- **`app/frontend/shared/resources/runners/runnerCopy.ts`**: `CODER_INTEGRATION_NOTES` replaces the warm-workspace note by one line: "The platform keeps a busy workspace up by moving its autostop deadline. An idle warm workspace stops by the template’s autostop, and the next session then builds a new one." A copy test, if the file has one, changes with it.
+- **`DESIGN.md`**: a row 29 in §15 and the pointer to §19 in the row 28 text where it says warm reuse needs autostop off. **`docs/architecture/runtime-layers.md`**: the coder paragraph gets one sentence on the keep-up step. **§17** is updated by this design, as above.
+
+### 19.8 The split, the staging check and what stays deferred
+
+**One task, one pull request.** The parts (the API call, the adapter hook, the reconciler step, the copy) are about 250 lines of code with tests, and none is usable alone: a `PUT` nobody calls, or a step with no call behind it, proves nothing. Behind `external_runners`, as row 28.
+
+| Delivers | Tests | Staging check |
+| --- | --- | --- |
+| `Api.extend_workspace`, `WorkspaceStatus#deadline` and `#max_deadline`, `WorkspaceService#extend_deadline`, `Interface.extend_deadline`, `Workspaces#extend_deadline`, `Adapter#keep_alive!` (base no-op) and `Adapters::Coder#keep_alive!`, the reconciler step and its counts, the docs of §19.7 | `api_test.rb`: the `PUT`'s path, headers and body, 200, 400, 409, a timeout. `workspace_status_test.rb`: deadline and max deadline, a zero value, a workspace without a build. `workspace_service_test.rb`: every outcome of §19.3 against stubbed `GET` and `PUT` (WebMock): extended, current (39 and 41 minutes left), capped by `max_deadline`, at max, manual, stopped, deleted, a refused `PUT`, an unreachable Coder; the new deadline is always later than the old. `adapters/coder_test.rb`: `keep_alive!` through a fake `Workspaces`, and that it never calls for an environment that is not held. `core/reconcile_test.rb`: a held idle environment is pushed, an idle unheld one, a `booting` one and a `manual` one are not; the pass continues after one raises; one integration that does not answer is asked once per pass; the new counts. `adapter_contract_test.rb`: the base no-op. `manual` suites unchanged | Below |
+
+**The staging check.** The staging Coder is the production Coder, so it is never stopped for a test. It has no Premium license, so a template's maximum deadline (the autostop requirement) cannot be set there, and `max_deadline` is always empty. **No new template is made for QA.** The check runs on the regular staging template, with a `reset` runner with `max_environments: 2`.
+
+Coder's extend endpoint also accepts an earlier deadline, as long as it is at least 29 minutes ahead. So QA shortens the deadline instead of waiting for an autostop. On request, the board manager runs `coder schedule extend <workspace> 31m` for the QA runner's workspace. The exchange is by task comments:
+
+- QA posts `**Coder action needed: <what>**` and names the workspace.
+- The board manager answers `**Coder action done: <what>**`.
+
+Live steps:
+
+1. **A busy workspace stays up.** Start a session that runs longer than the workspace's remaining time, then have its deadline shortened to 31 minutes. The session outlives the original deadline and finishes. The deadline (`coder schedule show`, or the build in the Coder UI) moves about every 20 minutes and is never less than 30 minutes ahead, and the workspace is not stopped.
+2. **An idle environment stops.** After the session, QA asks for the deadline to be shortened again. The idle workspace stops, and within 2.5 minutes after that the environment is `failed` with "was not heard", then `gone`. No push is logged for it after the release.
+3. **The next session runs.** A session started after step 2 builds a new environment (new `key`) and runs. A session started within the warm window takes the same environment (`key` and `external_id` unchanged).
+
+**Step 4 is checked by the unit tests of this section only, not on staging:** the maximum deadline reached (`:at_max_deadline`), a manual shutdown (`:manual`), and an unreachable Coder (pushes resume and the session finishes). Staging cannot set a maximum deadline, and the production Coder is not stopped.
+
+The result goes in row 29's note of DESIGN.md §15.
+
+**Edge cases and risks**
+
+- **Only the minutely pass pushes.** A reconciler that stops (a deploy that stalls, a Temporal outage) for more than about 39 minutes lets a busy workspace stop. The pass already carries the teardown retries, so its health is watched.
+- **The first minutes are not covered** (`provisioning`, `booting`). Unsupported: an autostop of a few minutes. Covering them would need Coder to accept a push for a workspace still building, and it answers 409.
+- **Two sources move the deadline.** Coder's own bump (when someone connects through Coder) and this push. Both only move it later, so they do not fight.
+- **A template with a maximum deadline shorter than a session** cannot be helped from here (§19.6). The only sign is a log line and the session's contact-loss failure. That is the weakest part of this design and the reason for the deferred item below.
+- **The cost of a held workspace is a lease longer than the session**: the workspace runs up to 60 minutes after the last push, and an idle one stays warm for at most that long. This is the point of D75, and it is more than a template with an autostop of 15 minutes would have given. A customer who wants less sets `fresh`.
+- **Load.** One `GET` per held environment per minute. Held environments are bounded by the runners' `max_environments` and the integration's quota.
+
+**Still deferred.** A refusal shown on the runner page (a column such as the old `autostop_error`, the `check_health` rule and the page's line), cut again: it needs a column and UI for a case a template setting solves, and it is taken up when customers hit `:at_max_deadline` in practice. A push at the take (`acquire!`), for the one-minute window of §19.4. Reviving a stopped workspace (D63). An idle-stop timer, a pool floor and warm-disk affinity (§17). Settings for the three constants.
+
+**Open:** nothing. D73 to D77 are choices of this design within Alex's goal (task #355, 2026-12-16); the reviewer should check D74's numbers, D75 (an idle environment gets no extra time) and D76 (retire, not revive).

@@ -19,7 +19,7 @@ import { companyProjectIntegrationsPath } from 'shared/routes';
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   integrations: Integration[];
   azureDevops?: AzureDevopsProps;
@@ -33,7 +33,7 @@ interface Props {
   teams?: TeamsProps;
   insights?: InsightsProps;
   cloudAccess?: CloudAccessProps;
-}
+};
 
 const IntegrationsPage = () => {
   const {
@@ -50,9 +50,7 @@ const IntegrationsPage = () => {
     teams,
     insights,
     cloudAccess,
-  } = usePage<{
-    props: Props;
-  }>().props as unknown as Props;
+  } = usePage<Props>().props;
 
   return (
     <>

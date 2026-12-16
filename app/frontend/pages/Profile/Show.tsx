@@ -686,7 +686,7 @@ function AgentAuthModal({
           received(data: Record<string, unknown>) {
             if (data.type === 'refresh') fetchSession(sessionId);
           },
-        } as unknown as Subscription,
+        },
       );
     }, 50);
 

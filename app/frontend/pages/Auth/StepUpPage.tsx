@@ -2,6 +2,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { Alert, Button, Paper, PasswordInput, Stack, Text, TextInput, Title } from '@mantine/core';
 import { useState } from 'react';
 
+import { getCsrfToken } from 'shared/lib/apiFetch';
 import { getCredential, isSupported } from 'shared/lib/webauthn';
 import { passkeyLoginOptionsPath, passkeyLoginPath, stepUpPath } from 'shared/routes';
 import { BrandLockup, PageShell } from 'shared/ui';
@@ -11,10 +12,6 @@ interface AllowedMethod {
   name: string;
   /** Where to POST to start a redirect method. Absent for the password form. */
   startPath?: string | null;
-}
-
-function getCsrfToken(): string {
-  return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 }
 
 async function postJson(url: string, body: unknown) {
