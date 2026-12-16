@@ -105,6 +105,8 @@ module InternalTools
 
       route = Gates::Route.columns(board, on_pass: params[:on_pass], on_fail: params[:on_fail])
       metadata = metadata.merge(draft_test: true) if draft_test_run?
+      # No TaskService path or activity: no human path creates this kind of gate to match,
+      # and Pages::Reviews records its own activity for review gates.
       gate = task.gates.create!(gate_type: gate_type, metadata: metadata, creator: creator, **route)
 
       success({

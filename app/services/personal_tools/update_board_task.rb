@@ -2,6 +2,8 @@
 
 module PersonalTools
   class UpdateBoardTask < Base
+    include Tools::TaskAssignment
+
     tool do
       display_name "Update Board Task"
       description "Update a board task: title, description, priority, task type, tags, assignee, or the values " \
@@ -36,15 +38,9 @@ module PersonalTools
 
       updates = params.slice(*UPDATABLE).reject { |_, v| v.nil? }
       updates["fields"] = params[:fields] unless params[:fields].nil?
-      return error("Pass one of assignee_id, assignee_team_id or unassign") if [ assign?, assign_team?, unassign? ].count(true) > 1
+      return error(ASSIGNMENT_CONFLICT) if assignment_conflict?
 
-      if unassign?
-        updates.merge!("assignee_id" => nil, "assignee_team_id" => nil)
-      elsif assign?
-        updates["assignee_id"] = params[:assignee_id]
-      elsif assign_team?
-        updates["assignee_team_id"] = params[:assignee_team_id]
-      end
+      updates.merge!(assignment_updates)
       return error("No fields to update") if updates.empty?
 
       TaskService.update(task: task, params: updates, actor: user)
@@ -55,11 +51,5 @@ module PersonalTools
       success(id: task.id, number: task.number, title: task.title, assignee_id: task.assignee_id,
               assignee_team_id: task.assignee_team_id, fields: task.field_values, updated_fields: updates.keys)
     end
-
-    private
-
-    def assign? = params[:assignee_id].present?
-    def assign_team? = params[:assignee_team_id].present?
-    def unassign? = ActiveModel::Type::Boolean.new.cast(params[:unassign]).present?
   end
 end

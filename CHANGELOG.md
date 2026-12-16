@@ -18,12 +18,25 @@ governance, community health — carry none.
 - **Sessions & Runs**: a session can run as a chat: Aixle drives the agent CLI over its own protocol (ACP, Claude Code's stream-json, Codex's app-server) for all nine runtimes, and the session page shows the conversation — what was asked, what the agent answered and the steps it took on the way (commands, file changes with their diff, searches, tool calls, its plan). Its owner writes to the agent from the chat, where a `/` lists the CLI's commands with what each does, and **Stop** ends the agent's turn. A chat session's quota stops, refused logins and silent turns are caught as a terminal session's are.
 - **Sessions & Runs**: **Interface** on the new-session form and on a workflow step picks chat or terminal for that session or step; unset, **Session interface** on the profile decides, and until that is set Engineering and QA people get the terminal, everyone else the chat. A session shows the way it runs, its chat or its terminal, from start to end, and its header says which. A session on a runner that runs the CLI on its own machine runs in the terminal.
 
+### Changed
+
+- **Profile**: calls your own AI assistant makes to Flow's MCP server now count in product analytics wherever it is on: which tool, how long it took, whether it failed and which assistant called. What was asked and what Flow answered is never sent.
+
 ### Fixed
 
 - **Sessions & Runs**: an OpenCode session started without a model runs on a model of the provider you signed in
   with. OpenCode could pick its default from OpenCode Zen instead, which a Go subscription refuses as "billed from
   your balance".
+- **Workflows**: a step whose earlier steps wrote thousands of files gets a count per folder in its context instead of one line per file, and stops copying those files as soon as its start runs out of time.
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
+- **Tasks**: a task an agent creates in a column with an automatic workflow now starts that workflow,
+  and an agent's new tasks, edits, comments, attachments and tag changes show in the task's activity
+  like a person's. Two tag changes at the same moment no longer overwrite each other. An agent that
+  creates cards in such a column now starts one run per card, and those runs can create more cards
+  that start runs of their own ([#1149](https://github.com/AixleHQ/flow/pull/1149)).
+- **Tasks**: a board card that fails to render now shows its number and title instead of replacing the whole board with the crash screen. A card that a filtered board's columns returned twice while it was being moved now shows once.
+- **Admin**: **Destroy** on a user refuses a company's only owner or only admin, with the same message as permanent delete, instead of leaving the company with nobody to manage it. A soft-deleted user no longer counts as another owner or admin when a member who can still sign in is demoted, suspended, removed or deleted, and is never picked to inherit a leaving member's projects. The project handover dialog no longer preselects a partner agency's admin as the heir.
+- **Sign-in & onboarding**: confirming a company's sign-in requirement with a passkey or a redirect provider right after signing in no longer fails until the page is reloaded. Those buttons sent the security token of the session before the sign-in; so did the SSO choice page, the passkey and sign-in method buttons under **Profile → Security**, the provider check under **Settings → Access** and the Azure DevOps connection dialogs.
 
 ## [2.1.2] - 2026-12-15
 

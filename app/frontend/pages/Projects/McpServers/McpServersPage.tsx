@@ -7,7 +7,7 @@ import { companyProjectConnectorsPath, companyProjectMCPServersPath } from 'shar
 
 import { persistentProjectLayout, setPageLayout } from '../ProjectLayout';
 
-interface Props {
+type Props = {
   project: Project;
   mcpServers: MCPServer[];
   archivedServers: MCPServer[];
@@ -15,13 +15,11 @@ interface Props {
   connectors: Connector[];
   connectorQuery: string;
   catalogSyncedAt: string | null;
-}
+};
 
 const McpServersPage = () => {
   const { project, mcpServers, archivedServers, configItemNames, connectors, connectorQuery, catalogSyncedAt } =
-    usePage<{
-      props: Props;
-    }>().props as unknown as Props;
+    usePage<Props>().props;
 
   return (
     <>

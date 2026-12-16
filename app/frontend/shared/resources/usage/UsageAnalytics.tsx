@@ -73,12 +73,12 @@ interface HeatmapData {
 }
 
 /** The deferred props each panel reads off the page it is rendered on. */
-interface AnalyticsProps {
+type AnalyticsProps = {
   summary?: SummaryData;
   agentActivity?: AgentActivityData;
   costToken?: CostTokenData;
   activityHeatmap?: HeatmapData;
-}
+};
 
 const AGENT_COLORS = CHART_SERIES;
 const PROJECT_COLORS = CHART_SERIES;
@@ -114,7 +114,7 @@ function ChartSkeleton({ height = 240 }: { height?: number }) {
 // --- Panels ---
 
 function HeatmapPanel() {
-  const { activityHeatmap } = usePage<{ props: AnalyticsProps }>().props as unknown as AnalyticsProps;
+  const { activityHeatmap } = usePage<AnalyticsProps>().props;
   if (!activityHeatmap) return null;
 
   return (
@@ -125,7 +125,7 @@ function HeatmapPanel() {
 }
 
 function SummaryPanel() {
-  const { summary } = usePage<{ props: AnalyticsProps }>().props as unknown as AnalyticsProps;
+  const { summary } = usePage<AnalyticsProps>().props;
   if (!summary) return null;
 
   const statBlocks = [
@@ -161,7 +161,7 @@ function SummaryPanel() {
 }
 
 function ProjectBreakdownPanel() {
-  const { summary } = usePage<{ props: AnalyticsProps }>().props as unknown as AnalyticsProps;
+  const { summary } = usePage<AnalyticsProps>().props;
   if (!summary || !summary.projectBreakdowns || summary.projectBreakdowns.length === 0) return null;
 
   const { projectBreakdowns } = summary;
@@ -234,7 +234,7 @@ function ProjectBreakdownPanel() {
 }
 
 function AgentActivityPanel() {
-  const { agentActivity } = usePage<{ props: AnalyticsProps }>().props as unknown as AnalyticsProps;
+  const { agentActivity } = usePage<AnalyticsProps>().props;
   if (!agentActivity) return null;
 
   const { sessionsByAgent } = agentActivity;
@@ -298,7 +298,7 @@ function AgentActivityPanel() {
 }
 
 function CostTokenPanel({ tickInterval }: { tickInterval: number }) {
-  const { costToken } = usePage<{ props: AnalyticsProps }>().props as unknown as AnalyticsProps;
+  const { costToken } = usePage<AnalyticsProps>().props;
   if (!costToken) return null;
 
   return (

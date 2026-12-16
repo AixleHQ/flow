@@ -40,7 +40,7 @@ interface AgentModelsEntry {
   models: AgentModel[];
 }
 
-interface Props {
+type Props = {
   project: Project;
   sessions: TerminalSession[];
   activeSessionId: number | null;
@@ -48,7 +48,7 @@ interface Props {
   defaultAgentRuntime?: string | null;
   assets: AssetPickerItem[];
   agentModels?: AgentModelsEntry[];
-}
+};
 
 const LandingPage = () => {
   const {
@@ -59,7 +59,7 @@ const LandingPage = () => {
     defaultAgentRuntime,
     assets,
     agentModels = [],
-  } = usePage<{ props: Props }>().props as unknown as Props;
+  } = usePage<Props>().props;
   const { canExecute } = useProjectPermissions();
 
   // The member's default agent for this company wins; the first configured

@@ -36,14 +36,14 @@ import classes from './SessionPage.module.css';
 
 // ── Types ──────────────────────────────────────────
 
-interface Props {
+type Props = {
   project: Project;
   session: TerminalSession;
   cableStream: string;
   builderActivities?: MetaActivity[];
   workflows?: Workflow[];
   boardColumns?: BoardColumn[];
-}
+};
 
 // ── Constants ──────────────────────────────────────
 
@@ -102,14 +102,7 @@ const ENTITY_ICONS: Record<string, typeof IconGitBranch> = {
 // ── Main Component ─────────────────────────────────
 
 const SessionPage = () => {
-  const {
-    project,
-    session: s,
-    cableStream,
-    builderActivities,
-    workflows,
-    boardColumns,
-  } = usePage<{ props: Props }>().props as unknown as Props;
+  const { project, session: s, cableStream, builderActivities, workflows, boardColumns } = usePage<Props>().props;
 
   const isActive = ['not_started', 'queued', 'running', 'ready'].includes(s.state);
   const isFinishing = s.state === 'finishing';

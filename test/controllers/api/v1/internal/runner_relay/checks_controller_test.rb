@@ -63,6 +63,36 @@ module Api
             assert_equal [ false ], check(@machine, @session)
           end
 
+          test "a coder environment that holds its session is valid" do
+            environment, session = coder_environment(state: "idle")
+
+            assert_equal [ true ], check(environment, session)
+          end
+
+          test "a coder environment that does not hold the session is not valid" do
+            environment, session = coder_environment(state: "idle")
+            environment.update_columns(current_session_id: nil)
+
+            assert_equal [ false ], check(environment, session)
+          end
+
+          test "a coder environment in a state that cannot hold a session is not valid" do
+            %w[provisioning booting failed tearing_down gone].each do |state|
+              environment, session = coder_environment(state: state)
+
+              assert_equal [ false ], check(environment, session), state
+            end
+          end
+
+          test "a coder environment of a revoked runner or with the flag off is not valid" do
+            environment, session = coder_environment(state: "idle")
+
+            assert_equal [ false ], check_raw([ { "environment_id" => environment.id, "session_id" => session.id } ], flag: false)
+            environment.runner.update_columns(status: "revoked")
+
+            assert_equal [ false ], check(environment, session)
+          end
+
           test "a machine that holds a running session is valid" do
             @session.update_columns(state: "running")
 
@@ -141,6 +171,14 @@ module Api
           end
 
           private
+
+          def coder_environment(state:)
+            runner = create(:runner, :coder, company: @company)
+            environment = create(:runner_environment, :allocated, runner: runner, company: @company)
+            session = create(:runner_session, environment: environment, state: "ready")
+            environment.update_columns(state: state, current_session_id: session.id)
+            [ environment, session ]
+          end
 
           def check(*pairs)
             pairs = [ pairs ] if pairs.first.is_a?(RunnerEnvironment)

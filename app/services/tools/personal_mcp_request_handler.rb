@@ -74,6 +74,7 @@ module Tools
       )
       serve_skills_extension(mcp)
       serve_completions(mcp, prompts)
+      Analytics::MCPCalls.instrument(mcp, user: user)
       mcp
     end
 

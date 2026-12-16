@@ -3,7 +3,9 @@
 require "test_helper"
 
 # The runner protocol's conformance fixtures, runner/protocol/fixtures/v1/,
-# run against the gateway's routes (docs/design/agent-runtimes/DESIGN.md §6,
+# run against the default routes, which draw /runner/v1/* since row 26a, and
+# again in the gateway's mode (RunnerProtocolConformanceGatewayModeTest) until
+# row 26e removes it (docs/design/agent-runtimes/DESIGN.md §6,
 # §14.1; the format is runner/protocol/fixtures/README.md). Every fixture file
 # is one test, so a new file is picked up without a code change, and a fixture
 # the gateway does not satisfy, or one this harness cannot read, fails the
@@ -12,8 +14,6 @@ require "test_helper"
 # Timing and concurrency (the long-poll's wake-up, races) are not fixtures:
 # they stay in RunnerGatewayOperationsTest and the service tests.
 class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
-  include ProcessModeHelper::RunnerGateway
-
   FIXTURE_DIR = Rails.root.join("runner/protocol/fixtures/v1")
   DEFAULT_HEADERS = { "X-Aixle-Runner-Protocol" => "1", "X-Aixle-Runner-Version" => "1.4.0" }.freeze
   RUNNER_VERSION = "1.4.0"
@@ -400,4 +400,9 @@ class RunnerProtocolConformanceTest < ActionDispatch::IntegrationTest
     unknown = object.keys - allowed
     raise FixtureError, "#{where}: unknown key #{unknown.join(', ')}" if unknown.any?
   end
+end
+
+# The same fixtures against the routes of the gateway's own process.
+class RunnerProtocolConformanceGatewayModeTest < RunnerProtocolConformanceTest
+  include ProcessModeHelper::RunnerGateway
 end
