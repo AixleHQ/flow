@@ -13,6 +13,8 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-16
+
 ### Added
 
 - **Triggers & gates**: a schedule trigger can skip a time while the run it started before is still going: tick **Skip while the last run is still going** on the trigger, or pass `skip_while_running` in `schedule_config` through the MCP tools or a template. It is off by default, so a run that outlasts the gap between two times is still joined by the next one.
@@ -2368,7 +2370,8 @@ For deployments that ran a build from before this release:
   no effect; they can be dropped from ConfigMaps, compose files and CI build
   args.
 
-[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.1.2...develop
+[Unreleased]: https://github.com/AixleHQ/flow/compare/v2.2.0...develop
+[2.2.0]: https://github.com/AixleHQ/flow/compare/v2.1.2...v2.2.0
 [2.1.2]: https://github.com/AixleHQ/flow/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/AixleHQ/flow/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/AixleHQ/flow/compare/v2.0.1...v2.1.0
