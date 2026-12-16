@@ -18,6 +18,11 @@ module SentryConfiguration
   USER_INPUT_KEYS = %w[params sql query].freeze
   URL_KEYS = %w[path location url].freeze
 
+  # A rate-limit counter's cache key names who is counted: the client IP, an
+  # account's email, a digest of a credential. Other cache keys are sent.
+  CACHE_KEY_KEYS = %w[key cache.key].freeze
+  RATE_LIMIT_KEY_PREFIX = "rack::attack"
+
   # Routes whose path segment is itself a credential: a sign-in, reset, invitation
   # or share link, a chat account link, a webhook address (an inbound webhook set
   # to verify nothing is fired by its address alone). The browser SDK keeps a
@@ -110,6 +115,7 @@ module SentryConfiguration
     data.each_with_object({}) do |(key, value), kept|
       name = key.to_s
       next if USER_INPUT_KEYS.include?(name)
+      next if CACHE_KEY_KEYS.include?(name) && Array(value).any? { |cache_key| cache_key.to_s.include?(RATE_LIMIT_KEY_PREFIX) }
 
       kept[key] = URL_KEYS.include?(name) && value.is_a?(String) ? scrub_url(value) : value
     end
