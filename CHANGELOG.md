@@ -13,6 +13,10 @@ governance, community health — carry none.
 
 ## [Unreleased]
 
+### Changed
+
+- **Sign-in & onboarding**: Getting started and the product tour are on for every company, no longer behind the `product_tour` flag. New members land on Getting started after onboarding, and **Start product tour** is in everyone's user menu. Members who joined while the tour was off also land on Getting started until they finish or turn down their tour. For operators, `FEATURE_PRODUCT_TOUR` no longer does anything and can be removed.
+
 ### Fixed
 
 - **Triggers & gates**: the Slack slash command (`/aixle run`, `/aixle status`) reaches Flow again when the Slack app is publicly distributed, instead of Slack answering that the app did not respond. Flow refused the certificate check Slack sends to such an app's command URL, and Slack then stopped sending the command.
