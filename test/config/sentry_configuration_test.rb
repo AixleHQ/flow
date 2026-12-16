@@ -193,6 +193,24 @@ class SentryConfigurationTest < ActiveSupport::TestCase
     assert_equal({ path: "/login/magic/[token]", method: "GET" }, spans["view.process_action.action_controller"][:data])
   end
 
+  test "a rate-limit counter's cache key is not sent, other cache keys are" do
+    rate_limit_key = "rack::attack:29956883:mcp/ip:203.0.113.7"
+    events = sent_events do |hub|
+      transaction = hub.start_transaction(name: "MCPController#handle", op: "http.server", sampled: true)
+      # What sentry-rails' ActiveSupport cache subscriber records on a cache span.
+      transaction.start_child(op: "cache.put").tap { |span| span.set_data("cache.key", [ rate_limit_key ]) }.finish
+      transaction.start_child(op: "cache.get").tap { |span| span.set_data("cache.key", [ "feature_flags/snapshot" ]) }.finish
+      hub.capture_event(hub.current_client.event_from_transaction(transaction))
+    end
+
+    spans = events.sole.spans.index_by { |span| span[:op] }
+    assert_empty spans["cache.put"][:data]
+    assert_equal({ "cache.key" => [ "feature_flags/snapshot" ] }, spans["cache.get"][:data])
+
+    crumb = Sentry::Breadcrumb.new(category: "cache_write.active_support", data: { key: rate_limit_key, store: "RedisCacheStore" })
+    assert_equal({ store: "RedisCacheStore" }, configured.before_breadcrumb.call(crumb, {}).data)
+  end
+
   test "a request no controller answered is named without the credential in its path" do
     events = sent_events do |hub|
       # Rack names the transaction after PATH_INFO; only a controller renames it.
