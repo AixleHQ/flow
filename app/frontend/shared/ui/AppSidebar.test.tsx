@@ -460,7 +460,13 @@ describe('AppSidebar', () => {
       localStorage.setItem(
         'product-tour',
         JSON.stringify({
-          tour: { variant: 'a', stepId: 'a5', projectId: null, runId: null, pausedAt: '/templates/aixle/hello-flow' },
+          tour: {
+            variant: 'a',
+            stepId: 'a-install',
+            projectId: null,
+            runId: null,
+            pausedAt: '/templates/aixle/hello-flow',
+          },
           watched: null,
         }),
       );
