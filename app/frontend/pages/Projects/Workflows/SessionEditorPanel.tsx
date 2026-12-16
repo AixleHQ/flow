@@ -59,6 +59,7 @@ type SessionStep = Pick<
   | 'preferredModel'
   | 'reasoningEffort'
   | 'runnerId'
+  | 'interface'
   | 'allowNonInteractive'
   | 'skipPolicy'
   | 'onFailure'
@@ -81,6 +82,13 @@ type SessionStep = Pick<
   | 'inputAssetSpecs'
   | 'outputAssetSpecs'
 >;
+
+const PROFILE_INTERFACE = 'profile';
+const INTERFACE_OPTIONS = [
+  { value: PROFILE_INTERFACE, label: 'Profile setting' },
+  { value: 'chat', label: 'Chat' },
+  { value: 'terminal', label: 'Terminal' },
+];
 
 const SKIP_POLICY_TEXTS: Record<string, string> = {
   never: 'This session always runs when the workflow is triggered.',
@@ -524,6 +532,29 @@ export function SessionEditorPanel({
             readOnly={readOnly}
             onChange={(runnerId) => onFieldChange('runnerId', runnerId)}
           />
+          <div>
+            <label className={classes.fieldLabel}>
+              Interface&nbsp;
+              <InfoHint label="Chat drives the agent's CLI over its own protocol and opens the session as a chat; Terminal runs the CLI's own screen. Profile setting leaves it to the person the run belongs to." />
+            </label>
+            <Select
+              aria-label="Interface"
+              data={INTERFACE_OPTIONS}
+              value={step.interface ?? PROFILE_INTERFACE}
+              onChange={(v) => onFieldChange('interface', v === PROFILE_INTERFACE ? null : v)}
+              disabled={readOnly}
+              allowDeselect={false}
+              styles={{
+                input: {
+                  background: 'transparent',
+                  border: '1px solid var(--border)',
+                  borderRadius: 4,
+                  color: 'var(--text-1)',
+                  fontSize: 13,
+                },
+              }}
+            />
+          </div>
         </div>
       </div>
 

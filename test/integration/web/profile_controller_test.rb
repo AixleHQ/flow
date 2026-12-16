@@ -59,6 +59,26 @@ class Web::ProfileControllerTest < ActionDispatch::IntegrationTest
     assert_equal false, @user.share_completed_sessions # rubocop:disable Minitest/RefuteFalse
   end
 
+  test "a session opens as the person chose on their profile, else as their position suggests" do
+    get profile_path
+    assert_equal "terminal", inertia.props[:profile][:sessionView]
+
+    @user.company_memberships.find_by!(company: @company).update!(position: "marketing")
+    get profile_path
+    assert_equal "chat", inertia.props[:profile][:sessionView]
+
+    patch profile_path, params: { profile: { session_view: "terminal" } }
+    assert_equal "terminal", @user.reload.session_view
+    get profile_path
+    assert_equal "terminal", inertia.props[:profile][:sessionView]
+  end
+
+  test "update refuses a session view that is neither chat nor terminal" do
+    patch profile_path, params: { profile: { session_view: "editor" } }
+
+    assert_nil @user.reload.session_view
+  end
+
   test "update leaves the OTHER company's language alone" do
     other = create(:company)
     other_membership = create(:company_membership, user: @user, company: other,

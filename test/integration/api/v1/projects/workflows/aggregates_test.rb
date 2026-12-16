@@ -87,6 +87,33 @@ class Api::V1::Projects::Workflows::AggregatesTest < ActionDispatch::Integration
     assert_nil @build.reload.runner_id
   end
 
+  test "how a step's sessions run is saved and read back, and cleared with null" do
+    save([ { id: @build.id, name: "Build", interface: "terminal" },
+           { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
+
+    assert_response :success
+    assert_equal "terminal", @build.reload.interface
+    assert_equal "terminal", response.parsed_body["steps"].find { |s| s["id"] == @build.id }["interface"]
+
+    save([ { id: @build.id, name: "Build", interface: nil },
+           { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
+
+    assert_response :success
+    assert_nil @build.reload.interface
+  end
+
+  test "a step's sessions run as a chat or in the terminal, or as the profile says, and nothing else" do
+    # The refusal comes from the first step's save, as the reasoning effort's below.
+    Bullet.enable = false
+    save([ { id: @build.id, name: "Build", interface: "desktop" },
+           { id: @test.id, name: "Test", depends_on_step_ids: [ @build.id ] } ])
+
+    assert_response :unprocessable_entity
+    assert_nil @build.reload.interface
+  ensure
+    Bullet.enable = true
+  end
+
   test "a step's reasoning effort is saved and read back" do
     save([ { id: @build.id, name: "Build", required_agent_runtime: "kiro_cli", preferred_model: "claude-opus-5.5",
              reasoning_effort: "high" },

@@ -311,6 +311,21 @@ class Versions::WorkflowSnapshotTest < ActiveSupport::TestCase
     assert_nil @test.reload.runner_id
   end
 
+  test "revert restores how a step's sessions run, and the profile's choice for a version that set none" do
+    Versions.save!(@workflow, actor: @actor) { @test.update!(interface: "terminal") }
+    in_terminal = @workflow.latest_version
+    Versions.save!(@workflow, actor: @actor) { @test.update!(interface: nil) }
+    by_profile = @workflow.latest_version
+
+    assert_not Versions::Snapshot.dump(@workflow)["steps"].second.key?("interface")
+
+    Versions.revert!(@workflow, to: in_terminal, actor: @actor)
+    assert_equal "terminal", @test.reload.interface
+
+    Versions.revert!(@workflow, to: by_profile, actor: @actor)
+    assert_nil @test.reload.interface
+  end
+
   test "saving an unchanged hosted workflow over a snapshot from before runners records nothing" do
     Versions.save!(@workflow, actor: @actor) { @workflow.update!(description: "v1") }
 

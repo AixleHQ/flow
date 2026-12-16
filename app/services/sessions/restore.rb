@@ -112,10 +112,18 @@ module Sessions
       resumed || adapter.session_command(mode: mode, model: model, effort: effort)
     end
 
+    # The id of the conversation a restored session goes on with, or nil for a fresh one.
+    def self.resume_id(session)
+      state = session.metadata.to_h[METADATA_KEY].to_h
+      state["conversation_id"].presence if state["resume"]
+    end
+
     private
 
+    # The bridge goes on with a conversation over the protocol (or Claude Code's --resume),
+    # so a chat-interface session needs no resume arguments from the adapter.
     def resume?(checkpoint, conversation)
-      conversation && checkpoint.conversation_id.present? && @adapter.resumable? &&
+      conversation && checkpoint.conversation_id.present? && (@session.chat_interface? || @adapter.resumable?) &&
         checkpoint.cli_version.present? && checkpoint.cli_version == current_cli_version
     end
 

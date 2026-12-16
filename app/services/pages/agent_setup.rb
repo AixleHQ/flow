@@ -12,7 +12,8 @@ module Pages
   class AgentSetup
     EXCLUDED_TOOLS = %w[request_review page_chat_enable].freeze
 
-    Result = Data.define(:runtime, :configured_agent, :model, :reasoning_effort, :resources, :instructions)
+    Result = Data.define(:runtime, :configured_agent, :model, :reasoning_effort, :resources, :instructions,
+                         :interface)
 
     def self.for(page)
       new(page).call
@@ -45,6 +46,7 @@ module Pages
         configured_agent: @step.agent,
         model: @step.preferred_model.presence,
         reasoning_effort: @step.reasoning_effort.presence,
+        interface: @step.interface,
         instructions: instructions,
         resources: {
           tool_ids: config[:tool_ids] - excluded_tool_ids,
@@ -62,7 +64,7 @@ module Pages
 
     def bare
       Result.new(
-        runtime: owner_runtime, configured_agent: nil, model: nil, reasoning_effort: nil, instructions: "",
+        runtime: owner_runtime, configured_agent: nil, model: nil, reasoning_effort: nil, interface: nil, instructions: "",
         resources: {
           tool_ids: [], skill_ids: [], mcp_server_ids: [], repository_ids: [], input_asset_ids: [],
           config_item_ids: [], integration_ids: [], tracker_ids: [], page_inputs: { @page.id => "edit" }

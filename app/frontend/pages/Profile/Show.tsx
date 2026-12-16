@@ -10,6 +10,7 @@ import {
   Group,
   Loader,
   Modal,
+  SegmentedControl,
   Select,
   Skeleton,
   Stack,
@@ -114,6 +115,7 @@ const profileSchema = z.object({
   shareActiveSessions: z.boolean(),
   shareCompletedSessions: z.boolean(),
   excludeFromTeams: z.boolean(),
+  sessionView: z.enum(['chat', 'terminal']),
 });
 
 type ProfileFormErrors = Partial<Record<keyof z.infer<typeof profileSchema>, string>>;
@@ -1179,6 +1181,7 @@ function ProfilePage({
       shareActiveSessions: profile.shareActiveSessions,
       shareCompletedSessions: profile.shareCompletedSessions,
       excludeFromTeams: profile.excludeFromTeams,
+      sessionView: profile.sessionView,
     },
   });
 
@@ -1298,6 +1301,26 @@ function ProfilePage({
                     data={LANGUAGE_OPTIONS}
                     disabled={processing}
                     error={clientErrors.preferredAgentLanguage || errors['profile.preferredAgentLanguage']}
+                  />
+                </Box>
+
+                <Box mb="lg">
+                  <Text size="sm" fw={500} mb={4} id="session-view-label">
+                    Session interface
+                  </Text>
+                  <Text size="xs" c="dimmed" mb="sm">
+                    A chat with the agent, or the agent CLI&apos;s own terminal. A session or its workflow step can pick
+                    otherwise when it starts.
+                  </Text>
+                  <SegmentedControl
+                    aria-labelledby="session-view-label"
+                    value={data.profile.sessionView}
+                    onChange={(sessionView) => setData('profile', { ...data.profile, sessionView })}
+                    data={[
+                      { value: 'chat', label: 'Chat' },
+                      { value: 'terminal', label: 'Terminal' },
+                    ]}
+                    disabled={processing}
                   />
                 </Box>
 

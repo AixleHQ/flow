@@ -165,6 +165,13 @@ module Agents
     end
     def resume_arguments(id) = "resume #{id}"
 
+    # `codex app-server`, the protocol OpenAI's own clients of Codex use; it has no ACP
+    # server. The bridge asks for the model when it starts the thread and for the effort
+    # with every turn, and runs it with no approvals and no sandbox, as --yolo does.
+    def chat_command(mode:, model: nil, effort: nil, resume: nil)
+      ChatCommand.new(dialect: "codex", command: "codex app-server", model: model, effort: effort)
+    end
+
     def session_command(mode:, model: nil, effort: nil, workspace: DEFAULT_WORKSPACE)
       model_flag = model ? " --model #{Shellwords.shellescape(model)}" : ""
       effort_flag = effort.present? ? " -c model_reasoning_effort=#{Shellwords.shellescape(effort)}" : ""

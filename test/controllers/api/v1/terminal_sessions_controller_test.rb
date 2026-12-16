@@ -211,6 +211,73 @@ module Api
         assert_response :not_found
       end
 
+      test "chat returns a finished chat session as a conversation" do
+        ts = create(:terminal_session, user: @user, project: @project, state: "finished", interface: "chat")
+        body = { at: "2026-12-14T10:00:00.000Z",
+                 update: { sessionUpdate: "user_message_chunk", content: { type: "text", text: "Summarize the notes" } } }.to_json
+        io = StringIO.new(body)
+        io.define_singleton_method(:original_filename) { Sessions::Chat::Bridge::LOG_NAME }
+        SessionLog.create!(terminal_session: ts, name: Sessions::Chat::Bridge::LOG_NAME, file: io, file_size: body.bytesize,
+                           content_type: "application/x-ndjson")
+
+        get :chat, params: { id: ts.id }
+
+        assert_response :success
+        json = response.parsed_body
+        assert_equal "ok", json["status"]
+        assert_equal [ "Summarize the notes" ], json["entries"].map { |e| e["text"] }
+      end
+
+      test "chat returns 404 for a session that ran its CLI's own terminal" do
+        ts = create(:terminal_session, user: @user, project: @project, state: "finished", interface: "terminal")
+
+        get :chat, params: { id: ts.id }
+
+        assert_response :not_found
+      end
+
+      test "chat_message sends the owner's message to their agent" do
+        runtime = stub_container_runtime
+        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat",
+                                       interface: "chat")
+        runtime.answer_exec(Sessions::Chat::Bridge::DIR, stdout: { state: "ready" }.to_json)
+
+        post :chat_message, params: { id: ts.id, text: "Add a test" }
+
+        assert_response :no_content
+        assert_includes runtime.execs.last, "Add a test"
+      ensure
+        cleanup_runtime_overrides
+      end
+
+      test "chat_message says why when the agent is in the middle of a turn" do
+        runtime = stub_container_runtime
+        ts = create(:terminal_session, user: @user, project: @project, state: "ready", container_id: "ctr-chat",
+                                       interface: "chat")
+        runtime.answer_exec(Sessions::Chat::Bridge::DIR, stdout: { state: "working" }.to_json)
+
+        post :chat_message, params: { id: ts.id, text: "Add a test" }
+
+        assert_response :conflict
+        assert_equal "busy", response.parsed_body["reason"]
+        assert_match(/still working/, response.parsed_body["error"])
+      ensure
+        cleanup_runtime_overrides
+      end
+
+      # Anyone the owner shares the session with can read its chat; writing to the agent is the owner's.
+      test "chat_message and chat_stop do not reach someone else's session" do
+        other = create(:user, :onboarding_completed, company: @company)
+        ts = create(:terminal_session, user: other, project: @project, state: "ready", container_id: "ctr-chat",
+                                       interface: "chat")
+
+        post :chat_message, params: { id: ts.id, text: "Add a test" }
+        assert_response :not_found
+
+        post :chat_stop, params: { id: ts.id }
+        assert_response :not_found
+      end
+
       test "terminal_log returns 404 for a non-terminal session" do
         ts = create(:terminal_session, :running, user: @user, project: @project)
 
