@@ -191,11 +191,37 @@ module Sessions
         assert_equal :failed, pass("\u273B Thinking\u2026\n> \n", last_output_at: 31.minutes.ago)
       end
 
-      test "only Kiro is judged by its screen for now" do
+      test "only Kiro and Codex are judged by their screen for now" do
         assert NoOutput.screen_rule?("kiro_cli")
-        %w[claude_code codex cursor_cli gemini_cli antigravity_cli grok].each do |agent_type|
+        assert NoOutput.screen_rule?("codex")
+        %w[claude_code cursor_cli gemini_cli antigravity_cli grok].each do |agent_type|
           refute NoOutput.screen_rule?(agent_type), agent_type
         end
+      end
+
+      def codex_pane(name) = file_fixture("terminal_panes/codex/automatic_#{name}.ansi").read
+
+      # Codex 0.173.0 redraws its unchanged screen when the pane is resized, as a web terminal
+      # does on attaching.
+      test "a Codex screen unchanged for 30 minutes is silent even while bytes keep arriving" do
+        @session.update!(agent_type: "codex")
+        assert_nil pass(codex_pane("turn_ended_80x24"), last_output_at: Time.current)
+        travel 20.minutes
+        assert_nil pass(codex_pane("turn_ended_80x24"), last_output_at: 5.seconds.ago)
+        travel 11.minutes
+
+        assert_equal :failed, pass(codex_pane("turn_ended_80x24"), last_output_at: 2.seconds.ago)
+        assert_match(/ended its turn without calling `finish_session`/, @session.reload.error_message)
+      end
+
+      # Two reads of one Codex waiting on a long command, 55 seconds apart: its working line
+      # counts the time.
+      test "a working Codex session's changing screen keeps it alive" do
+        @session.update!(agent_type: "codex")
+        pass(codex_pane("working_80x24"), last_output_at: Time.current)
+        travel 31.minutes
+
+        assert_nil pass(codex_pane("working_later_80x24"), last_output_at: 1.second.ago)
       end
 
       # Silence is what an interactive step looks like while its person reviews the work.

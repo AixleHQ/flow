@@ -337,12 +337,14 @@ links for you. Open it from the **Build with AI** card in the project sidebar.
   they cannot read each other's `/workspace/` directly. Use
   `output_asset_specs` to hand artifacts forward.
 - **An automatic step ends only when its agent calls `finish_session` or
-  `fail_session`.** A Kiro, Copilot CLI, Antigravity, Cursor or OpenCode agent that ends its turn without either gets a
+  `fail_session`.** An agent that ends its turn without either gets a
   reminder typed into its terminal a minute or two later, up to 3 times. If it
   stops a fourth time, the step fails with a message saying so. Nothing is typed
-  while someone has typed into the session's terminal in the last 10 minutes.
-  A step whose terminal stays unchanged fails 30 to 35 minutes later. For Kiro,
-  "unchanged" means its screen, even while the terminal keeps redrawing it; for
-  other runtimes, that the terminal sent no output at all.
+  while someone has typed into the session's terminal in the last 10 minutes,
+  and a Claude Code agent is not reminded while a command it started in the
+  background still runs: Claude Code takes its turn up again when the command ends.
+  A step whose terminal stays unchanged fails 30 to 35 minutes later. For Kiro
+  and Codex, "unchanged" means the screen, even while the terminal keeps
+  redrawing it; for other runtimes, that the terminal sent no output at all.
 
 Writing the instructions themselves: see the [Prompt guide](prompt-guide.md).

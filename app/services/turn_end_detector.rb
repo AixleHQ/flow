@@ -119,10 +119,44 @@ class TurnEndDetector
     }
   }.freeze
 
+  # Claude Code 2.1.334, Codex 0.173.0, Gemini CLI 0.60.0 and Grok Build 1.0.98, measured in
+  # automatic sessions at 30x20, 40x20, 80x24 and 160x45. Their turn end is their input box
+  # at rest and empty, as PromptReadyDetector reads it on the styled screen: Claude Code and
+  # Codex draw the placeholder of an empty box dim, and only the attribute tells it from a
+  # draft. The box looks the same before the first turn, but an automatic session's prompt
+  # is the CLI's argument, and its turn starts with the CLI.
+  #
+  # No summary marks every turn end: Codex's `Worked for 6s • 14:41` and Claude Code's
+  # `✻ Baked for 4s` are missing after a turn that a provider error ended, and Gemini and Grok
+  # keep their spinner above the box for the whole turn. What each needs besides the box:
+  AT_REST_SIGNATURES = {
+    # Claude Code starts a turn by itself when a shell it left running in the background
+    # ends ("Background command … completed"), so while one runs no turn has ended. The
+    # turn's summary above the box says so (`· 1 shell still running`, wrapped onto a second
+    # line on a narrow pane), and so does the mode line under it (`· 1 shell · ↓ to manage`,
+    # cut to `bypass permissions on ·` at 30 columns).
+    "claude_code" => {
+      busy_above: { match: /still running/, within: 3 },
+      busy_below: /↓ to manage|\b\d+ shells?\b|·\z/
+    },
+    # Codex shows nothing while it streams its answer, so the box at rest needs the mark of a
+    # finished turn above it: `Worked for 6s • 14:41`, or the `■` line of a turn that an
+    # error or an interrupt ended, which may wrap.
+    "codex" => { above: { match: /\A\s*(?:Worked for \d|■ )/, within: 8 } },
+    "gemini_cli" => {},
+    "grok" => {}
+  }.freeze
+
   # @param text [String, nil] rendered terminal output (tmux capture-pane)
   # @param agent_type [String, nil] the session's runtime
+  # @param styled [String, nil] the visible pane with its SGR escapes (capture-pane -e), which
+  #   the runtimes in AT_REST_SIGNATURES are read from
   # @return [Boolean] whether the pane ends on the runtime's idle prompt after a turn
-  def self.idle?(text, agent_type:)
+  def self.idle?(text, agent_type:, styled: nil)
+    if (at_rest = AT_REST_SIGNATURES[agent_type.to_s])
+      return at_rest?(styled, agent_type.to_s, at_rest)
+    end
+
     signature = SIGNATURES[agent_type.to_s]
     return false if signature.nil? || text.blank?
 
@@ -134,6 +168,24 @@ class TurnEndDetector
       lines_above(screen, prompt_at, above).any? { |line| line.match?(above[:match]) }
     end
   end
+
+  def self.at_rest?(styled, agent_type, signature)
+    return false unless PromptReadyDetector.ready?(styled, agent_type: agent_type)
+
+    screen = current_screen(styled.gsub(PromptReadyDetector::ESCAPE, ""))
+    prompt = PromptReadyDetector::SIGNATURES.fetch(agent_type)[:prompt]
+    prompt_at = screen.rindex { |line| line.match?(prompt) }
+    return false if prompt_at.nil?
+    return false if signature[:busy_below] && screen[(prompt_at + 1)..].any? { |line| line.match?(signature[:busy_below]) }
+
+    busy_above = signature[:busy_above]
+    return false if busy_above && lines_above(screen, prompt_at, busy_above).any? { |line| line.match?(busy_above[:match]) }
+
+    Array.wrap(signature[:above]).all? do |above|
+      lines_above(screen, prompt_at, above).any? { |line| line.match?(above[:match]) }
+    end
+  end
+  private_class_method :at_rest?
 
   # What has to show above the prompt for the screen to be a finished turn: a line
   # `within` that many lines of it (a turn summary), or the line exactly `at` that many

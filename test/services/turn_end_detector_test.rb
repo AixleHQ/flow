@@ -15,6 +15,8 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
   #   turn_ended_2_34_0_80x24   — kiro-cli 2.34.0 with `--v3`, at 80x24
   def pane(name) = file_fixture("terminal_panes/kiro_cli/#{name}.txt").read
 
+  def styled_fixture(runtime, name) = file_fixture("terminal_panes/#{runtime}/#{name}.ansi").read
+
   %w[turn_ended_80x24 turn_ended_220x50 turn_ended_30x20 turn_ended_2_34_0_80x24].each do |capture|
     test "a Kiro turn end captured as #{capture} is a turn end" do
       assert TurnEndDetector.idle?(pane(capture), agent_type: "kiro_cli")
@@ -185,8 +187,93 @@ class TurnEndDetectorTest < ActiveSupport::TestCase
     refute TurnEndDetector.idle?(moved_on, agent_type: "cursor_cli")
   end
 
+  # `tmux capture-pane -p -e` of automatic workflow-step sessions on Claude Code 2.1.334,
+  # Codex 0.173.0, Gemini CLI 0.60.0 and Grok Build 1.0.98, whose step told the agent to run
+  # one command and end its turn without calling an Aixle tool:
+  #   automatic_turn_ended_<size>   — that turn end, at 80x24 and resized to 30x20, 40x20 and 160x45
+  #   automatic_drafted_80x24       — the same, with "half typed note" typed into the box
+  # and on Codex and Claude Code, a turn its unknown model ended (automatic_error_turn_ended_80x24).
+  # These runtimes are read off the styled screen only.
+  def automatic(runtime, name) = file_fixture("terminal_panes/#{runtime}/automatic_#{name}.ansi").read
+
+  def at_turn_end?(runtime, capture)
+    TurnEndDetector.idle?(nil, agent_type: runtime, styled: capture)
+  end
+
+  AT_REST = %w[claude_code codex gemini_cli grok].freeze
+
+  AT_REST.product(%w[80x24 30x20 40x20 160x45]).each do |runtime, size|
+    test "#{runtime} at its empty box after a turn (#{size}) is a turn end" do
+      assert at_turn_end?(runtime, automatic(runtime, "turn_ended_#{size}"))
+    end
+  end
+
+  AT_REST.each do |runtime|
+    test "#{runtime} with a draft in its box is not at a turn end" do
+      refute at_turn_end?(runtime, automatic(runtime, "drafted_80x24"))
+      refute at_turn_end?(runtime, styled_fixture(runtime, "drafted_30x20"))
+    end
+
+    test "#{runtime} at a turn end is not read off the plain scrollback alone" do
+      refute TurnEndDetector.idle?(automatic(runtime, "turn_ended_80x24"), agent_type: runtime)
+    end
+  end
+
+  %w[claude_code gemini_cli grok].each do |runtime|
+    test "#{runtime} in the middle of a turn is not at a turn end" do
+      refute at_turn_end?(runtime, styled_fixture(runtime, "working_80x24"))
+    end
+  end
+
+  test "a narrow pane does not hide Grok's turn" do
+    refute at_turn_end?("grok", styled_fixture("grok", "working_40x20"))
+  end
+
+  test "a turn that an unknown model ended is a turn end too" do
+    assert at_turn_end?("codex", automatic("codex", "error_turn_ended_80x24"))
+    assert at_turn_end?("claude_code", automatic("claude_code", "error_turn_ended_80x24"))
+  end
+
+  # Gemini asks "Keep trying / Stop" in place of its input box; a reminder typed there would
+  # answer the dialog.
+  test "Gemini's dialog after an unknown model is not a turn end" do
+    refute at_turn_end?("gemini_cli", automatic("gemini_cli", "model_error_dialog_80x24"))
+  end
+
+  test "Codex running a command, or streaming its answer with nothing that says so, is not at a turn end" do
+    refute at_turn_end?("codex", automatic("codex", "working_80x24"))
+
+    streaming = automatic("codex", "streaming_80x24")
+    assert PromptReadyDetector.ready?(streaming, agent_type: "codex"), "the box looks at rest"
+    refute at_turn_end?("codex", streaming)
+  end
+
+  test "Codex before its first turn is not at a turn end" do
+    refute at_turn_end?("codex", styled_fixture("codex", "fresh_80x24"))
+  end
+
+  # Codex does not come back by itself when the command ends, so its turn has ended.
+  test "a Codex turn that left a command in a background terminal is a turn end" do
+    assert at_turn_end?("codex", automatic("codex", "background_terminal_80x24"))
+  end
+
+  # Claude Code starts a turn by itself once the shell ends.
+  %w[80x24 40x20 30x20].each do |size|
+    test "Claude Code with a shell still running in the background (#{size}) is not at a turn end" do
+      refute at_turn_end?("claude_code", automatic("claude_code", "background_shell_#{size}"))
+    end
+  end
+
+  test "Claude Code's turn after its background shell ended is a turn end" do
+    assert at_turn_end?("claude_code", automatic("claude_code", "after_background_shell_80x24"))
+  end
+
+  test "an unread styled screen is not a turn end" do
+    AT_REST.each { |runtime| refute at_turn_end?(runtime, nil), runtime }
+  end
+
   test "runtimes without a measured signature are never at a turn end" do
-    refute TurnEndDetector.idle?(pane("turn_ended"), agent_type: "claude_code")
+    refute TurnEndDetector.idle?(pane("turn_ended"), agent_type: "unknown_cli")
     refute TurnEndDetector.idle?(pane("turn_ended"), agent_type: nil)
   end
 

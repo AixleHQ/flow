@@ -51,7 +51,7 @@ module Sessions
           !Sessions::AuthPause.paused?(session)
       end
 
-      def self.parts = %i[scrollback clients bridge].freeze
+      def self.parts = %i[scrollback styled_screen clients bridge].freeze
 
       def self.kept_keys = [ SCREEN_KEY, SEEN_AT_KEY ].freeze
 
@@ -64,7 +64,7 @@ module Sessions
       def call(snapshot)
         return continue if snapshot.scrollback.blank?
 
-        unless TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.screen_kind)
+        unless TurnEndDetector.idle?(snapshot.scrollback, agent_type: session.screen_kind, styled: snapshot.styled_screen)
           forget
           return continue
         end
