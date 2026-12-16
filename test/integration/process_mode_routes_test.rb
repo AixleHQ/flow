@@ -39,9 +39,11 @@ class ProcessModeRoutesTest < ActionDispatch::IntegrationTest
   end
 
   # Between 26a and the ingress change (26b) a host may send every path to the
-  # web app, which has no body cap of its own (runner-relay.md §10.4.6).
+  # web app, which has no body cap of its own (runner-relay.md §10.4.6). The body
+  # is not valid JSON: if it were parsed before the bearer check, the answer
+  # would be 400, not 401.
   test "an unauthenticated request with a body over 2 MiB is refused before the body is read" do
-    body = { filler: "x" * (2.megabytes + 1) }.to_json
+    body = "{not json" + ("x" * (2.megabytes + 1))
     post "/runner/v1/register", params: body,
                                 headers: RUNNER_HEADERS.merge("CONTENT_TYPE" => "application/json")
 

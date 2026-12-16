@@ -7,7 +7,13 @@ import { buildBoardTask } from 'test/factories/boardTask';
 import { act, renderHook, waitFor } from 'test/renderPage';
 import type BoardTask from 'types/generated/BoardTask';
 
-import { PIN_TTL_MS, boardFilterParams, useBoardTaskPages, type BoardTaskFilters } from './useBoardTaskPages';
+import {
+  boardFilterParams,
+  PIN_TTL_MS,
+  uniqueById,
+  useBoardTaskPages,
+  type BoardTaskFilters,
+} from './useBoardTaskPages';
 
 const PROJECT_ID = 7;
 const PAGE_SIZE = 2;
@@ -97,6 +103,20 @@ describe('boardFilterParams', () => {
 
     expect(params.get('q[assignee_team_id_eq]')).toBe('7');
     expect(params.get('q[assignee_id_eq]')).toBeNull();
+  });
+});
+
+describe('uniqueById', () => {
+  it('hands back the same array when no task repeats', () => {
+    const tasks = [task(1, 100, 0), task(2, 200, 0)];
+
+    expect(uniqueById(tasks)).toBe(tasks);
+  });
+
+  it('keeps the first copy of a task that repeats', () => {
+    const first = task(7, 100, 0);
+
+    expect(uniqueById([first, task(8, 100, 1), task(7, 200, 0)])).toEqual([first, task(8, 100, 1)]);
   });
 });
 
@@ -372,6 +392,58 @@ describe('useBoardTaskPages', () => {
       rerender({ tasks: [...column], search: 'Other' });
       await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toEqual([2]));
     });
+  });
+
+  // A card moved while the column queries are in flight comes back in both columns (#480).
+  it('keeps one copy of a card the filtered columns both return', async () => {
+    stubTasksResponse({ 100: [task(7, 100, 0)], 200: [task(7, 200, 0), task(9, 200, 1)] });
+    const { result } = renderPages({ ...NO_FILTERS, assigneeId: '3' });
+
+    await waitFor(() => expect(result.current.tasks.map((t) => t.id)).toEqual([7, 9]));
+    expect(result.current.tasks[0].boardColumnId).toBe(100);
+  });
+
+  it('keeps one copy of a card two scrolled-to columns both return after a cable refresh', async () => {
+    const review = buildBoardColumn({ id: 300, name: 'Review', position: 2, tasksCount: 3 });
+    const firstPage = [...initialTasks, task(10, 300, 0), task(11, 300, 1)];
+    const fetchSpy = stubTasksResponse({ 100: [task(3, 100, 2)], 300: [task(12, 300, 2)] }, { 100: 4, 300: 3 });
+    const { result, rerender } = renderHook(
+      ({ tasks }: { tasks: BoardTask[] }) =>
+        useBoardTaskPages<BoardTask>({
+          projectId: PROJECT_ID,
+          enabled: true,
+          columns: [BACKLOG, IN_PROGRESS, review],
+          initialTasks: tasks,
+          pageSize: PAGE_SIZE,
+          filters: NO_FILTERS,
+          normalize: (t) => t,
+        }),
+      { initialProps: { tasks: firstPage } },
+    );
+
+    act(() => result.current.loadMore(100));
+    await waitFor(() => expect(result.current.tasks).toHaveLength(6));
+    act(() => result.current.loadMore(300));
+    await waitFor(() => expect(result.current.tasks).toHaveLength(7));
+
+    fetchSpy.mockRestore();
+    stubTasksResponse({ 100: [task(12, 100, 2)], 300: [task(12, 300, 2)] }, { 100: 4, 300: 3 });
+    rerender({ tasks: [...firstPage] });
+
+    await waitFor(() => expect(result.current.tasks.map((t) => t.id)).not.toContain(3));
+    expect(result.current.tasks.filter((t) => t.id === 12)).toHaveLength(1);
+  });
+
+  it('adds nothing when the next page repeats a card already on the board', async () => {
+    stubTasksResponse({ 100: [task(2, 100, 1)] }, { 100: 4 });
+    const { result } = renderPages();
+    const before = result.current.tasks;
+
+    act(() => result.current.loadMore(100));
+
+    await waitFor(() => expect(result.current.loading[100]).toBe(false));
+    expect(result.current.tasks).toBe(before);
+    expect(result.current.hasMore[100]).toBe(true);
   });
 
   it('settles instead of re-deriving forever when the caller rebuilds its task array each render', async () => {

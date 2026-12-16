@@ -27,10 +27,14 @@ module Admin
     # Soft delete instead of a hard destroy: board activities (and other
     # historical records) referencing this user must be preserved, and a real
     # DELETE would violate the FK on board_activities.actor_id.
+    # A company's only owner or only admin is refused, as permanent delete does.
     def destroy
-      requested_resource.soft_delete!
+      user = requested_resource
+      refusal = soft_delete_unless_last_administrator(user)
+      return redirect_to(admin_user_path(user), alert: refusal) if refusal
+
       redirect_to(
-        after_resource_destroyed_path(requested_resource),
+        after_resource_destroyed_path(user),
         notice: "User was successfully deleted."
       )
     end
@@ -89,6 +93,20 @@ module Admin
     end
 
     private
+
+    # Locks the user's administered companies first, in id order (the row lock
+    # CompanyMembership#others_active_as? takes): two operators deleting a
+    # company's two owners at once would otherwise both pass the check.
+    def soft_delete_unless_last_administrator(user)
+      ActiveRecord::Base.transaction do
+        company_ids = user.company_memberships.active.direct.administering.select(:company_id)
+        Company.lock.where(id: company_ids).order(:id).to_a
+
+        refusal = Users::LastAdministratorGuard.refusal_for(user, verb: "delete")
+        user.soft_delete! unless refusal
+        refusal
+      end
+    end
 
     def audit!(auditable, action, comment)
       Audit.create!(auditable:, action:, comment:, user: true_user, audited_changes: {},

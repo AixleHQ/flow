@@ -24,6 +24,9 @@ module InternalTools
                                "reads are already plain text."
     end
 
+    # Lower than PersonalTools::GetSessionLog's 200 on purpose: this tail lands in an agent's context.
+    # `self:` (not `project_id:`) tells the agent it reads its own log, and the payload is
+    # serialized here because InternalTools::Base#success takes text, unlike PersonalTools'.
     DEFAULT_LINES = 20
     MAX_LINES = 2_000
 

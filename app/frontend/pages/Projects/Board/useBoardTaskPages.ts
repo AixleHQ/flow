@@ -106,9 +106,22 @@ export function boardFilterParams(filters: BoardTaskFilters): URLSearchParams {
   return params;
 }
 
+// Column queries run concurrently, so a card moved while they are in flight can come back in two
+// columns' pages. Two copies of one task give two cards one React key and one dnd-kit id (#480).
+// Returns its input when nothing was dropped, to keep the identity guards below working.
+export function uniqueById<T extends PagedTask>(tasks: T[]): T[] {
+  const seen = new Set<number>();
+  const unique = tasks.filter((t) => {
+    if (seen.has(t.id)) return false;
+    seen.add(t.id);
+    return true;
+  });
+  return unique.length === tasks.length ? tasks : unique;
+}
+
 function mergeById<T extends PagedTask>(primary: T[], extra: T[]): T[] {
   const ids = new Set(primary.map((t) => t.id));
-  return [...primary, ...extra.filter((t) => !ids.has(t.id))];
+  return uniqueById([...primary, ...extra.filter((t) => !ids.has(t.id))]);
 }
 
 /**

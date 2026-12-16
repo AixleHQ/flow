@@ -2,6 +2,10 @@
 
 module ContextBuilders
   class WorkflowContext < Base
+    # Past this many files the earlier-files section counts files per top-level entry:
+    # a line per file grew the context file to hundreds of KB for a step that wrote thousands.
+    LISTED_FILES_LIMIT = 50
+
     def applicable?
       step_run.present?
     end
@@ -194,10 +198,29 @@ module ContextBuilders
     # is not left to discover it.
     def build_earlier_files
       lines = [ "## Files from earlier steps (in /workspace/assets/)", "" ]
-      earlier_files.each do |name, step_name|
-        lines << "- `#{Asset::CONTAINER_DIR}/#{name}` — written by #{step_name}"
+      if earlier_files.size <= LISTED_FILES_LIMIT
+        earlier_files.each do |name, step_name|
+          lines << "- `#{Asset::CONTAINER_DIR}/#{name}` — written by #{step_name}"
+        end
+      else
+        lines.concat(earlier_files_by_entry)
       end
       lines.join("\n")
+    end
+
+    def earlier_files_by_entry
+      entries = earlier_files.group_by { |name, _| name.split("/", 2).first }
+      lines = [ "#{earlier_files.size} files, too many to list one by one. By top-level entry:", "" ]
+      entries.first(LISTED_FILES_LIMIT).each do |entry, files|
+        writers = files.map(&:last).uniq.join(", ")
+        lines << if files.size == 1 && files.first.first == entry
+          "- `#{Asset::CONTAINER_DIR}/#{entry}` — written by #{writers}"
+        else
+          "- `#{Asset::CONTAINER_DIR}/#{entry}/` — #{files.size} files, written by #{writers}"
+        end
+      end
+      lines << "- and #{entries.size - LISTED_FILES_LIMIT} more top-level entries" if entries.size > LISTED_FILES_LIMIT
+      lines << "" << "`find #{Asset::CONTAINER_DIR} -type f` lists every file."
     end
 
     # Name => the nearest step that wrote it, matching which copy wins on disk.
