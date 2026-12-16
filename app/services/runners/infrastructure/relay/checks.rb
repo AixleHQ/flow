@@ -8,7 +8,8 @@ module Runners
       #
       #   Runners::Infrastructure::Relay::Checks.valid([{ "environment_id" => 7, "session_id" => 123 }])  # => [true]
       #
-      # A machine is valid when it is registered, its runner is not revoked or deleted, the
+      # A machine is valid when it is in service (`registered`, a `manual` machine, or `idle`, a
+      # `coder` environment holding its session: RunnerEnvironment::IN_SERVICE_STATES), its runner is not revoked or deleted, the
       # company's `external_runners` flag is on, it still holds that session, and that
       # session has not ended or started finishing (`running` or `ready`: a route exists from
       # the moment the machine holds the session, and the edge refuses streams until `ready`).
@@ -27,7 +28,7 @@ module Runners
 
           machines.map do |machine|
             environment = environments[machine["environment_id"]]
-            next false unless environment&.registered? && environment.current_session_id == machine["session_id"]
+            next false unless environment&.in_service? && environment.current_session_id == machine["session_id"]
             next false unless held.include?(environment.current_session_id) && live_runners.include?(environment.runner_id)
 
             enabled.fetch(environment.company_id) do
