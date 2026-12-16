@@ -225,9 +225,11 @@ const TOUR_A: TourStep[] = [
     appears: CARD,
     side: 'left',
     align: 'start',
-    actions: [{ label: 'Use stripe.com', event: TOUR_EVENTS.fillTaskTitle, detail: { title: 'stripe.com' } }],
+    actions: [
+      { label: 'Use Dualboot Partners', event: TOUR_EVENTS.fillTaskTitle, detail: { title: 'Dualboot Partners' } },
+    ],
     title: 'A company name',
-    body: 'Type a company name as the title. Try stripe.com, then click Create task.',
+    body: 'Type a company name as the title. Try Dualboot Partners, then click Create task.',
   },
   {
     id: 'a-send',

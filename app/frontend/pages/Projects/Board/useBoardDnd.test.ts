@@ -148,7 +148,7 @@ describe('useBoardDnd', () => {
 
   it('moves a card into a column without a drag, as the product tour’s button does', async () => {
     const fetchSpy = answerFetch({ 'PATCH /api/v1/projects/:project/tasks/:task/move': {} });
-    const card = buildBoardTask({ id: 1, title: 'stripe.com', boardColumnId: 100, position: 0 });
+    const card = buildBoardTask({ id: 1, title: 'Dualboot Partners', boardColumnId: 100, position: 0 });
     const { result } = renderHook(() => useBoardHarness([card]));
 
     await act(async () => {

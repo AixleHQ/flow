@@ -165,7 +165,7 @@ the column with the trigger.
 | 5 | `a-trigger` | Set up checklist | `setup-trigger-activate` | click |
 | 5 | `a-trigger-on` | Set up checklist | `setup-checklist` | Next → board |
 | 6 | `a-board` | Board | `board-add-task` | click |
-| 6 | `a-title` | Board (drawer) | `create-task-form`, **Use stripe.com** | a `board-card` appears |
+| 6 | `a-title` | Board (drawer) | `create-task-form`, **Use Dualboot Partners** | a `board-card` appears |
 | 7 | `a-send` | Board | `board`, **Move to Researching** | a card appears in `board-trigger-column` |
 | 7 | `a-starting` | Board | that card | its run exists → the run page |
 | 8 | `a-run` | Run | `run-sessions` | Next |

@@ -211,10 +211,10 @@ describe('ProductTourProvider', () => {
 
     act(() =>
       lastShown()
-        ?.actions.find((action) => action.label === 'Use stripe.com')
+        ?.actions.find((action) => action.label === 'Use Dualboot Partners')
         ?.onClick(),
     );
-    expect(fill.mock.lastCall?.[0]).toMatchObject({ detail: { title: 'stripe.com' } });
+    expect(fill.mock.lastCall?.[0]).toMatchObject({ detail: { title: 'Dualboot Partners' } });
 
     addCard(document.body);
     await waitFor(() => expect(lastShown()?.title).toBe('Send it to work'));
