@@ -13,6 +13,8 @@ import { answerFetch } from 'test/fetchStub';
 import { renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 import type WorkflowRun from 'types/generated/WorkflowRun';
 
+import { ProductTourProvider } from 'shared/lib/productTour';
+
 import ShowPage from './ShowPage';
 
 const project = { id: 7, name: 'Orbital Migration' };
@@ -639,6 +641,48 @@ describe('Projects/WorkflowRuns/ShowPage', () => {
     expect(screen.getByText('Session 1 · Collect data')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Terminal' })).toBeInTheDocument();
     await waitFor(() => expect(FakeWebSocket.latest()?.url).toBe('wss://host.test/t/abc/tty/ws'));
+  });
+
+  it('shows a newcomer on the product tour what the session does, with the terminal behind Show details', async () => {
+    localStorage.setItem(
+      'product-tour',
+      JSON.stringify({ tour: { variant: 'a', stepId: 'a-inside', projectId: 7, runId: 42 }, watched: null }),
+    );
+    const running = buildStepRun({
+      id: 701,
+      stepName: 'Research the company',
+      stepPosition: 1,
+      state: 'running',
+      websocketUrl: 'wss://host.test/t/abc/tty/ws',
+    });
+    const idle = buildStepRun({ id: 702, stepName: 'Lay out the one-pager', stepPosition: 2, state: 'pending' });
+    renderAuthedPage(
+      <ProductTourProvider
+        initialPage={{ component: 'Projects/WorkflowRuns/ShowPage', props: { features: { productTour: true } } }}
+        highlighter={{ show: vi.fn(), clear: vi.fn() }}
+      >
+        <ShowPage />
+      </ProductTourProvider>,
+      { props: seed({ run: makeRun({ stepRuns: [running, idle] }) }) },
+    );
+
+    expect(screen.getByText('Session 1 of 2: Research the company is at work.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Terminal' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show details' }));
+
+    expect(screen.getByRole('group', { name: 'Terminal' })).toBeInTheDocument();
+    localStorage.clear();
+  });
+
+  it('explains the Mode and Sessions figures on hover', async () => {
+    renderAuthedPage(<ShowPage />, { props: seed({ run: makeRun({ mode: 'non_interactive' }) }) });
+
+    await userEvent.hover(screen.getByText('Sessions', { selector: '[tabindex]' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Each step of the workflow runs as a session/);
+
+    await userEvent.hover(screen.getByText('Mode'));
+    expect(await screen.findByRole('tooltip', { name: /runs to the end on its own/ })).toBeInTheDocument();
   });
 
   it('says the live view is private, instead of starting forever, when the owner does not share it', () => {

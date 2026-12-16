@@ -23,6 +23,7 @@ import { useCanWrite } from 'shared/lib/hooks/useCanWrite';
 import { useElapsedTimer } from 'shared/lib/hooks/useElapsedTimer';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { type AdmissionWait, admissionWaitLine } from 'shared/lib/launchStatus';
+import { useProductTour } from 'shared/lib/productTour';
 import { runOwnerLabel } from 'shared/lib/runOwner';
 import { costColor, formatCost, formatDuration, formatFileSize, formatTokens } from 'shared/lib/sessionFormat';
 import { restoreDaysLeft, restoreSession } from 'shared/lib/sessionRestore';
@@ -200,6 +201,8 @@ const WorkflowRunShowPage = () => {
   const [promoteLoading, setPromoteLoading] = useState(false);
   const [deleteAsset, setDeleteAsset] = useState<{ id: number; name: string } | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const { active: tourActive } = useProductTour();
+  const [showConsoles, setShowConsoles] = useState(false);
 
   useInertiaCableStream(cableStream, { only: ['run', 'assets'], enabled: !isTerminal });
 
@@ -324,6 +327,7 @@ const WorkflowRunShowPage = () => {
     {
       label: 'Sessions',
       value: `${run.stepsCompleted}/${run.stepsTotal}${skippedCount > 0 ? ` · ${skippedCount} skipped` : ''}`,
+      hint: 'Each step of the workflow runs as a session: an agent at work in its own container. Finished out of all.',
     },
     { label: 'Duration', value: formatDuration(run.executionStartedAt, run.completedAt, run.state, now) },
     { label: 'Cost', value: formatCost(run.costCents), color: costColor(run.costCents) },
@@ -388,6 +392,24 @@ const WorkflowRunShowPage = () => {
 
   const renderConsoles = () => {
     if (liveSteps.length === 0) return null;
+
+    // A newcomer on the product tour sees what is going on, not the agent's raw terminal.
+    if (tourActive && !showConsoles) {
+      const step = liveSteps[0];
+      return (
+        <div className={classes.consoleStack} data-tour="run-console">
+          <div className={classes.simpleStatus} role="status">
+            <Loader size="xs" />
+            <span>
+              Session {sortedSteps.indexOf(step) + 1} of {sortedSteps.length}: {step.stepName ?? 'a step'} is at work.
+            </span>
+            <Button size="xs" variant="subtle" onClick={() => setShowConsoles(true)}>
+              Show details
+            </Button>
+          </div>
+        </div>
+      );
+    }
 
     return (
       <div className={classes.consoleStack} data-tour="run-console">

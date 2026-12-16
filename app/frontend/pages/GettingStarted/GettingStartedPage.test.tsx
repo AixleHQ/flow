@@ -25,6 +25,7 @@ const renderGettingStarted = ({
   agents = ['claude_code'] as CurrentUser['configuredAgents'],
   canWrite = true,
   helloFlowAvailable = true,
+  productTour = null as CurrentUser['productTour'],
 } = {}) =>
   renderAuthedPage(
     <ProductTourProvider initialPage={null} highlighter={fakeHighlighter}>
@@ -32,7 +33,7 @@ const renderGettingStarted = ({
     </ProductTourProvider>,
     {
       props: {
-        currentUser: buildSharedUser({ configuredAgents: agents }),
+        currentUser: buildSharedUser({ configuredAgents: agents, productTour }),
         permissions: buildSharedPermissions({ canWrite }),
         helloFlowAvailable,
         helloFlowPath: '/templates/aixle/hello-flow',
@@ -129,6 +130,19 @@ describe('GettingStarted/GettingStartedPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue tour' }));
 
     expect(router.visit).toHaveBeenCalledWith('/templates/aixle/hello-flow');
+  });
+
+  it('marks a finished tour as completed and offers to replay it', async () => {
+    renderGettingStarted({
+      productTour: { variant: 'a', aFinished: true, bFinished: false, helloFlowAvailable: true },
+    });
+
+    const tour = screen.getByRole('region', { name: 'Take the product tour' });
+    expect(within(tour).getByText('Completed')).toBeInTheDocument();
+    expect(within(tour).getByText(/13 steps, about 5 minutes/)).toBeInTheDocument();
+    await userEvent.click(within(tour).getByRole('button', { name: 'Replay tour' }));
+
+    expect(router.visit).toHaveBeenCalledWith(companyProjectsPath());
   });
 
   it('lets the member skip the tour for good from the page', async () => {
