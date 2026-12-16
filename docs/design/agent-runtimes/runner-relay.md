@@ -667,7 +667,7 @@ answers in milliseconds and holds no connection.
   `{session_id, environment_id, state, ports}`; `404` when no runner session has the token.
 - `POST /api/v1/internal/runner_relay/checks` (`...ChecksController#create`), body
   `{"machines": [{"environment_id": 7, "session_id": 123}]}`, answer `{"machines": [true]}`. A machine is
-  valid when it is registered, its runner is not revoked, the company's `external_runners` flag is on and it
+  valid when it is in service (`registered` for a `manual` machine, `idle` for a `coder` environment that holds the session; `RunnerEnvironment::IN_SERVICE_STATES`), its runner is not revoked, the company's `external_runners` flag is on and it
   still holds that session, and that session is `running` or `ready`. A route exists from the moment the machine
   holds the session, and `checks` confirms it until the session ends or starts finishing; a pass in the window
   before `ready` closes nothing. The edge still refuses streams until `ready` (§9). The body is validated with a JSON Schema,
