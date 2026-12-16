@@ -21,4 +21,4 @@ export const fetchRunStatus = (projectId: number, runId: number) =>
 
 /** The newest run of a board card; null until a trigger has created one. */
 export const fetchLatestRun = (projectId: number, taskId: number) =>
-  fetchJson<RunStatus>(latestCompanyProjectWorkflowRunsPath(projectId, { query: { task_id: taskId } }));
+  fetchJson<RunStatus>(latestCompanyProjectWorkflowRunsPath(projectId, { task_id: taskId }));

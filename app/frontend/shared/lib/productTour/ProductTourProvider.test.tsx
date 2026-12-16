@@ -222,7 +222,7 @@ describe('ProductTourProvider', () => {
 
   it('starts following the run once the card is in Researching, and opens the run page when it exists', async () => {
     let polls = 0;
-    answerFetch({
+    const fetchSpy = answerFetch({
       [`GET ${latestCompanyProjectWorkflowRunsPath(5)}`]: () => {
         polls += 1;
         return polls < 2 ? null : { id: 9, state: 'running', finished: false };
@@ -244,6 +244,10 @@ describe('ProductTourProvider', () => {
 
     await waitFor(() => expect(lastShown()).toMatchObject({ title: 'The workflow is starting', element: card }));
     await waitFor(() => expect(router.visit).toHaveBeenCalledWith(companyProjectWorkflowRunPath(5, 9)));
+    expect(fetchSpy.mock.calls.map(([url]) => String(url))).toContain(
+      latestCompanyProjectWorkflowRunsPath(5, { task_id: 3 }),
+    );
+    expect(latestCompanyProjectWorkflowRunsPath(5, { task_id: 3 })).toMatch(/\?task_id=3$/);
     expect(stored()).toMatchObject({
       tour: { stepId: 'a-run', runId: 9, taskId: 3, taskNumber: 12 },
       watched: { projectId: 5, runId: 9, taskId: 3, taskNumber: 12 },
