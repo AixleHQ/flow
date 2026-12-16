@@ -226,6 +226,19 @@ class CompanyMembershipTest < ActiveSupport::TestCase
     assert admin.reload.active?
   end
 
+  test "a soft-deleted owner can be demoted or revoked while a soft-deleted co-owner remains" do
+    first, second, last = create_list(:company_membership, 3, :owner, company: @company)
+    [ first, second, last ].each { |membership| membership.user.soft_delete! }
+
+    assert first.update(role: "employee"), first.errors.full_messages.to_sentence
+    second.revoke
+    assert second.save, second.errors.full_messages.to_sentence
+
+    last.revoke
+    assert_not last.save
+    assert_includes last.errors[:base], CompanyMembership::LAST_OWNER
+  end
+
   test "heir_for skips a soft-deleted admin, however old" do
     deleted_admin = create(:user, :admin, company: @company)
     deleted_admin.company_memberships.sole.update!(accepted_at: 3.days.ago)

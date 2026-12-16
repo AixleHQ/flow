@@ -45,6 +45,10 @@ class CompanyMembership < ApplicationRecord
   # A soft-deleted user cannot sign in, so their membership protects nobody as
   # "another owner/admin" or as a project heir (User#soft_delete! leaves it active).
   scope :of_present_users, -> { joins(:user).where(users: { deleted_at: nil }) }
+  # Who counts as "another owner/admin" when `user` goes. A soft-deleted user takes
+  # no live administrator away, so soft-deleted peers count for them: one of several
+  # can go, but not the last, whom User#restore! could still bring back.
+  scope :standing_in_for, ->(user) { user.deleted? ? all : of_present_users }
 
   # An owner is an admin who also holds the company's billing, its workers and the
   # way in (sign-in methods, identity providers, SCIM, the domain), and decides who
@@ -709,7 +713,7 @@ class CompanyMembership < ApplicationRecord
   # would otherwise each still see the other as an admin, and both commit.
   def others_active_as?(roles)
     Company.lock.find(company_id)
-    company.company_memberships.direct.of_present_users.where(role: roles, state: "active").where.not(id: id).exists?
+    company.company_memberships.active.direct.standing_in_for(user).where(role: roles).where.not(id: id).exists?
   end
 
   def restore_agency_access

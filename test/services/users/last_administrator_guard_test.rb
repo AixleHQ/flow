@@ -54,6 +54,23 @@ module Users
       assert_match "only admin of", LastAdministratorGuard.refusal_for(admin, verb: "delete")
     end
 
+    test "a soft-deleted owner or admin can be removed while a soft-deleted peer remains" do
+      %i[owner admin].each do |role|
+        users = create_list(:user, 2, role, company: create(:company))
+        users.each(&:soft_delete!)
+
+        assert_nil LastAdministratorGuard.refusal_for(users.first, verb: "permanently delete"), role
+      end
+    end
+
+    test "a soft-deleted only owner is still refused" do
+      owner = create(:user, :owner, company: @company)
+      create(:user, :admin, company: @company)
+      owner.soft_delete!
+
+      assert_match "only owner of", LastAdministratorGuard.refusal_for(owner, verb: "permanently delete")
+    end
+
     test "a suspended or invited co-owner does not count" do
       owner = create(:user, :owner, company: @company)
       create(:company_membership, :owner, :suspended, company: @company)

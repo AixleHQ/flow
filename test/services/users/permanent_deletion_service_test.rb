@@ -160,6 +160,20 @@ module Users
       assert_equal @heir.id, project.reload.owner_id
     end
 
+    test "erases a soft-deleted owner whose co-owner is soft-deleted too" do
+      company = create(:company)
+      owners = create_list(:user, 2, :owner, company: company)
+      owners.each(&:soft_delete!)
+
+      PermanentDeletionService.call(user: owners.first, actor: @actor)
+
+      assert_not User.exists?(owners.first.id)
+      assert_raises(PermanentDeletionService::LastAdminError) do
+        PermanentDeletionService.call(user: owners.last, actor: @actor)
+      end
+      assert User.exists?(owners.last.id)
+    end
+
     test "never transfers owned projects to a soft-deleted admin" do
       @heir.company_memberships.sole.update!(accepted_at: 3.days.ago)
       live_heir = create(:user, :admin, company: @company)

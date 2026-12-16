@@ -10,21 +10,17 @@ module Users
     def self.refusal_for(user, verb:)
       user.company_memberships.active.direct.administering.includes(:company).find_each do |membership|
         company = membership.company
-        if membership.owner? && !other_owner?(company, user)
+        others = company.company_memberships.active.direct.standing_in_for(user).where.not(user_id: user.id)
+        if membership.owner? && !others.owners.exists?
           return "Cannot #{verb} #{user.email}: they are the only owner of " \
                  "\"#{company.name}\". Make another member an owner first."
         end
-        next if CompanyMembership.heir_for(company, excluding_user: user)
+        next if others.administering.exists?
 
         return "Cannot #{verb} #{user.email}: they are the only admin of " \
                "\"#{company.name}\". Appoint another admin first."
       end
       nil
     end
-
-    def self.other_owner?(company, user)
-      company.company_memberships.active.direct.owners.of_present_users.where.not(user_id: user.id).exists?
-    end
-    private_class_method :other_owner?
   end
 end
