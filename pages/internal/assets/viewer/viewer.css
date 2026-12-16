@@ -1,0 +1,84 @@
+/* Flow's document viewer on a canvas origin: a page's file (documents/…) shown as its
+   readers will get it. Metric-compatible open fonts stand in for the Office fonts a
+   browser does not have, so lines and pages break where Word breaks them. */
+
+@font-face { font-family: "Calibri"; src: url(fonts/Carlito-Regular.woff2) format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Calibri"; src: url(fonts/Carlito-Bold.woff2) format("woff2"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Calibri"; src: url(fonts/Carlito-Italic.woff2) format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Calibri"; src: url(fonts/Carlito-BoldItalic.woff2) format("woff2"); font-weight: 700; font-style: italic; }
+@font-face { font-family: "Cambria"; src: url(fonts/Caladea-Regular.woff2) format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Cambria"; src: url(fonts/Caladea-Bold.woff2) format("woff2"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Cambria"; src: url(fonts/Caladea-Italic.woff2) format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Cambria"; src: url(fonts/Caladea-BoldItalic.woff2) format("woff2"); font-weight: 700; font-style: italic; }
+@font-face { font-family: "Arial"; src: url(fonts/LiberationSans-Regular.woff2) format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Arial"; src: url(fonts/LiberationSans-Bold.woff2) format("woff2"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Arial"; src: url(fonts/LiberationSans-Italic.woff2) format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Arial"; src: url(fonts/LiberationSans-BoldItalic.woff2) format("woff2"); font-weight: 700; font-style: italic; }
+@font-face { font-family: "Times New Roman"; src: url(fonts/LiberationSerif-Regular.woff2) format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Times New Roman"; src: url(fonts/LiberationSerif-Bold.woff2) format("woff2"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Times New Roman"; src: url(fonts/LiberationSerif-Italic.woff2) format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Times New Roman"; src: url(fonts/LiberationSerif-BoldItalic.woff2) format("woff2"); font-weight: 700; font-style: italic; }
+@font-face { font-family: "Courier New"; src: url(fonts/LiberationMono-Regular.woff2) format("woff2"); font-weight: 400; font-style: normal; }
+@font-face { font-family: "Courier New"; src: url(fonts/LiberationMono-Bold.woff2) format("woff2"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Courier New"; src: url(fonts/LiberationMono-Italic.woff2) format("woff2"); font-weight: 400; font-style: italic; }
+@font-face { font-family: "Courier New"; src: url(fonts/LiberationMono-BoldItalic.woff2) format("woff2"); font-weight: 700; font-style: italic; }
+
+html, body { margin: 0; }
+body { background: #e9e9ec; color: #1f2328; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+.flow-viewer-status { margin: 48px auto; max-width: 520px; padding: 16px 20px; border-radius: 8px; background: #fff; color: #59636e; text-align: center; }
+.flow-viewer-status[data-error] { color: #b42318; }
+
+/* docx */
+.docx-wrapper { background: #e9e9ec !important; padding: 24px 0 !important; }
+.docx-wrapper > section.docx { box-shadow: 0 1px 4px rgba(0, 0, 0, .18) !important; margin-bottom: 24px !important; }
+.docx p, .docx span { hyphens: manual !important; }
+.docx-wrapper { line-height: normal; }
+.docx p[class*="docx-num-"]::before { display: inline-block; min-width: var(--flow-hang, 0px); text-indent: 0; white-space: pre; tab-size: 1; }
+.docx ins { color: #b3261e; text-decoration: underline; }
+.docx del { color: #b3261e; text-decoration: line-through; }
+.docx p.flow-split { margin-bottom: 0 !important; }
+.docx p.flow-continued { margin-top: 0 !important; text-indent: 0 !important; }
+.docx p.flow-continued::before { content: none !important; counter-increment: none !important; }
+
+/* pdf */
+.flow-pdf { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 24px 0; }
+.flow-pdf-page { position: relative; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.flow-pdf-page canvas { display: block; }
+.textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; transform-origin: 0 0; z-index: 0;
+  --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.textLayer .markedContent { display: contents; }
+.textLayer span::selection { background: rgba(0, 100, 255, .25); }
+
+/* sheets */
+.flow-sheets { padding: 24px; }
+.flow-sheet { margin: 0 0 32px; width: max-content; max-width: 100%; }
+.flow-sheet h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #59636e; }
+.flow-sheet-scroll { overflow: auto; max-width: calc(100vw - 48px); background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.flow-sheet table { border-collapse: collapse; table-layout: fixed; font: 13px/1.35 Calibri, Arial, sans-serif; }
+.flow-sheet th, .flow-sheet td { border: 1px solid #dadce0; padding: 2px 4px; white-space: pre; overflow: hidden; vertical-align: bottom; }
+.flow-sheet td[data-wrap] { white-space: pre-wrap; overflow-wrap: break-word; }
+.flow-sheet td[data-spill] { overflow: visible; }
+.flow-sheet td[data-under] { border-left-color: transparent; }
+.flow-sheet thead th, .flow-sheet tbody th { vertical-align: middle; }
+.flow-sheet thead th, .flow-sheet tbody th { position: sticky; background: #f3f4f6; color: #59636e; font-weight: 400; text-align: center; }
+.flow-sheet thead th { top: 0; z-index: 2; }
+.flow-sheet tbody th { left: 0; z-index: 1; }
+.flow-sheet td[data-num] { text-align: right; }
+.flow-sheet td[data-formula] { color: #8b949e; font: italic 12px/1.35 "Courier New", monospace; }
+.flow-sheet-note { margin: 6px 0 0; color: #59636e; font-size: 12px; }
+
+/* image */
+.flow-image { display: flex; justify-content: center; padding: 24px; }
+.flow-image img { max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+
+@media print {
+  body { background: #fff; }
+  .docx-wrapper { background: #fff !important; padding: 0 !important; }
+  .docx-wrapper > section.docx { box-shadow: none !important; margin: 0 !important; break-after: page; }
+  .flow-pdf { padding: 0; gap: 0; }
+  .flow-pdf-page { box-shadow: none; break-after: page; }
+}

@@ -31,6 +31,7 @@ const renderScreen = (props: Record<string, unknown> = {}) =>
       canvasVersion: 2,
       canvasUrl,
       canvasOrigin,
+      documents: [],
       openReview: null,
       reach: null,
       steps: [{ id: 501, name: 'Draw the page', workflowName: 'Design', workflowId: 41 }],

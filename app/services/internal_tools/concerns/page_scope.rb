@@ -30,9 +30,17 @@ module InternalTools
         refusal || "No page with that id that this session can edit"
       end
 
+      # `url` is the page's public address; the rest are screens in Flow, for members. They come with
+      # the page, not in every session's context, so an agent writing a pull request or a commit is not
+      # handed the company's Flow address to paste into it.
       def page_json(page, **extra)
-        { page_id: page.public_id, title: page.title, url: page.url, version: page.latest_version,
-          path: Pages::Workspace.content_dir(page) }.merge(extra).to_json
+        { page_id: page.public_id, title: page.title, url: page.url, flow_url: FlowLinks.page(page),
+          **run_links, version: page.latest_version, path: Pages::Workspace.content_dir(page) }.merge(extra).to_json
+      end
+
+      def run_links
+        task = workflow_run&.board_task
+        { task_url: task && FlowLinks.task(task), run_url: workflow_run && FlowLinks.run(workflow_run) }.compact
       end
 
       def snapshot(folder)
