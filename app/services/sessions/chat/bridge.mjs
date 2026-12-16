@@ -768,6 +768,7 @@ function codex() {
   let turnId = null;
   let turn = null;
   const streamed = new Set();
+  const turnCommands = new Set();
 
   const toolCall = (item) => {
     switch (item.type) {
@@ -834,6 +835,7 @@ function codex() {
       case 'item/started': {
         const call = p.item && toolCall(p.item);
         if (!call) break;
+        if (p.item.type === 'commandExecution') turnCommands.add(p.item.id);
         record({
           sessionUpdate: 'tool_call', toolCallId: p.item.id, title: call.title, kind: ACP_KIND[call.kind],
           status: 'in_progress', rawInput: call.rawInput, content: call.content || [],
@@ -885,6 +887,7 @@ function codex() {
           : t.status === 'failed' ? { stopReason: 'error', error: t.error?.message || 'The turn failed.' } : { stopReason: 'end_turn' };
         turnId = null;
         streamed.clear();
+        turnCommands.clear();
         const done = turn;
         turn = null;
         if (done) done(outcome);
@@ -920,7 +923,9 @@ function codex() {
   return {
     async start() {
       if (!init) {
-        init = await request('initialize', { clientInfo: { name: 'aixle_flow', title: 'Aixle Flow', version: VERSION }, capabilities: null });
+        init = await request('initialize', {
+          clientInfo: { name: 'aixle_flow', title: 'Aixle Flow', version: VERSION }, capabilities: { experimentalApi: true },
+        });
         io.write({ method: 'initialized' });
       }
       let result = null;
@@ -970,9 +975,29 @@ function codex() {
       });
     },
     cancel() {
-      if (turn && threadId && turnId) request('turn/interrupt', { threadId, turnId }).catch(() => {});
+      if (!(turn && threadId && turnId)) return;
+      const commands = new Set(turnCommands);
+      request('turn/interrupt', { threadId, turnId }).catch(() => {});
+      stopCommands(commands).catch(() => {});
     },
   };
+
+  // An interrupt ends the turn, not the commands it started: Codex keeps each one running as a
+  // background terminal (listing them is behind experimentalApi). Those of earlier turns, such as
+  // a dev server the person asked for, are left running.
+  async function stopCommands(commands) {
+    if (commands.size === 0) return;
+    let cursor = null;
+    do {
+      const page = await request('thread/backgroundTerminals/list', { threadId, ...(cursor ? { cursor } : {}) });
+      for (const terminal of page?.data || []) {
+        if (commands.has(terminal.itemId)) {
+          await request('thread/backgroundTerminals/terminate', { threadId, processId: terminal.processId }).catch(() => {});
+        }
+      }
+      cursor = page?.nextCursor || null;
+    } while (cursor);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

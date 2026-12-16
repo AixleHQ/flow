@@ -66,7 +66,7 @@ module Sessions
                                                              prompt_path: "/tmp/.aixle-prompt", resume_id: "sess 1")
 
         assert_equal "node #{Bridge::SCRIPT_PATH} --dialect acp --model claude-haiku-4.5 --effort high " \
-                     "--prompt-file /tmp/.aixle-prompt --resume sess\\ 1 -- kiro-cli acp", command
+                     "--prompt-file /tmp/.aixle-prompt --resume sess\\ 1 -- kiro-cli acp --agent-engine v3", command
         assert_match Regexp.new(Bridge::PROCESS), command
         assert_no_match Regexp.new(Bridge::PROCESS), "sh -c pkill -TERM -f #{Shellwords.shellescape(Bridge::PROCESS)}"
       end
@@ -132,6 +132,7 @@ module Sessions
     # terminal it takes a message a line.
     class BridgeScriptTest < ActiveSupport::TestCase
       AGENT = Rails.root.join("test/fixtures/files/chat_bridge/fake_acp_agent.mjs").to_s
+      CODEX = Rails.root.join("test/fixtures/files/chat_bridge/fake_codex_app_server.mjs").to_s
       SCRIPT = Rails.root.join("app/services/sessions/chat/bridge.mjs").to_s
 
       setup do
@@ -197,9 +198,9 @@ module Sessions
       def state = JSON.parse(File.read(File.join(@dir, "chat/state.json")))
 
       # In a pseudo-terminal, as in the session's pane: only there does the bridge read keys, Escape included.
-      def start_in_pane
-        out, @pane, pid = PTY.spawn({ "FAKE_ACP_LOG" => File.join(@dir, "agent-in.jsonl") }, "node", SCRIPT, "--dialect", "acp",
-                                    "--dir", File.join(@dir, "chat"), "--", "node", AGENT)
+      def start_in_pane(dialect: "acp", agent: AGENT)
+        env = { "FAKE_ACP_LOG" => File.join(@dir, "agent-in.jsonl"), "FAKE_CODEX_LOG" => File.join(@dir, "agent-in.jsonl") }
+        out, @pane, pid = PTY.spawn(env, "node", SCRIPT, "--dialect", dialect, "--dir", File.join(@dir, "chat"), "--", "node", agent)
         @wait = Process.detach(pid)
         @stdout = StringIO.new
         Thread.new { out.each_char { |char| @stdout.write(char) } rescue Errno::EIO }
@@ -217,6 +218,24 @@ module Sessions
 
         assert_equal [ "sleep 90", "failed" ], call.values_at(:summary, :status)
       end
+
+      test "Stop ends the commands Codex started in that turn, and leaves those of earlier turns running" do
+        start_in_pane(dialect: "codex", agent: CODEX)
+        wait_for { File.exist?(File.join(@dir, "chat/state.json")) && state["state"] == "ready" }
+        @pane.write "Serve\r"
+        wait_for { turns_ended == 1 && state["state"] == "ready" }
+        @pane.write "Hang\r"
+        wait_for { events.count { |u| u["sessionUpdate"] == "tool_call" } == 2 }
+        @pane.write "\e"
+        wait_for { turns_ended == 2 }
+        wait_for { sent.any? { |m| m["method"] == "thread/backgroundTerminals/terminate" } }
+
+        assert sent.find { |m| m["method"] == "initialize" }.dig("params", "capabilities", "experimentalApi")
+        assert_equal [ { "threadId" => "thread-1", "processId" => "process-2" } ],
+                     sent.select { |m| m["method"] == "thread/backgroundTerminals/terminate" }.map { |m| m["params"] }
+      end
+
+      def sent = File.readlines(File.join(@dir, "agent-in.jsonl")).map { |line| JSON.parse(line) }
 
       # Flow's checks read the error a turn ended on from the state file (Bridge::Status).
       test "keeps the error the last turn ended on until a turn goes well" do
