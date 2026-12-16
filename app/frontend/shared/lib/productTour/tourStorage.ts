@@ -5,6 +5,9 @@ export interface StoredTour {
   stepId: string;
   projectId: number | null;
   runId: number | null;
+  /** The card whose run the tour follows, by id and by its number on the board. */
+  taskId?: number | null;
+  taskNumber?: number | null;
   /**
    * The step a click on a `click` step leads to, taken once the page it opened arrives. Stored, because
    * some of those clicks are full page loads (the template page's Install link).
@@ -18,6 +21,8 @@ export interface StoredTour {
 export interface WatchedRun {
   projectId: number;
   runId: number;
+  taskId?: number | null;
+  taskNumber?: number | null;
   since: number;
 }
 

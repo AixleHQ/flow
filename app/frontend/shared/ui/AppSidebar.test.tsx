@@ -5,9 +5,9 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Membership } from '@/types/generated';
-import { act, buildSharedProps, renderAuthedPage, screen, userEvent, within } from 'test/renderPage';
+import { act, buildSharedProps, renderAuthedPage, screen, userEvent, waitFor, within } from 'test/renderPage';
 
-import { EXPAND_SIDEBAR_EVENT, ProductTourProvider } from 'shared/lib/productTour';
+import { EXPAND_SIDEBAR_EVENT, ProductTourProvider, TOUR_EVENTS } from 'shared/lib/productTour';
 import { companyProjectsPath } from 'shared/routes';
 
 import { AppSidebar } from './AppSidebar';
@@ -360,6 +360,20 @@ describe('AppSidebar', () => {
     await user.click(signOut);
 
     expect(router.delete).toHaveBeenCalledWith('/logout');
+  });
+
+  it('opens and closes the user footer menu when the product tour asks', async () => {
+    renderAuthedPage(<AppSidebar context="company" projects={[]} />);
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(TOUR_EVENTS.openUserMenu));
+    });
+    expect(await screen.findByRole('menuitem', { name: 'Sign Out' })).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new CustomEvent(TOUR_EVENTS.closeUserMenu));
+    });
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: 'Sign Out' })).not.toBeInTheDocument());
   });
 
   it('opens the feedback dialog from the user footer menu while feedback is configured', async () => {

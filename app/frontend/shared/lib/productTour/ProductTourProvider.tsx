@@ -15,23 +15,30 @@ import {
 
 import { apiFetch } from 'shared/lib/apiFetch';
 import {
+  companyGettingStartedBuildWithAiPath,
   companyGettingStartedPath,
   companyProductTourPath,
   companyProjectWorkflowRunPath,
   companyProjectsPath,
+  mcpProfilePath,
   profilePath,
-  statusCompanyProjectWorkflowRunPath,
+  templatesPath,
 } from 'shared/routes';
 
 import { createDriverHighlighter, type Highlight, type TourHighlighter } from './highlighter';
+import { fetchLatestRun, fetchRunStatus } from './runStatus';
 import { EXPAND_SIDEBAR_EVENT } from './sidebarEvent';
+import { TourModal } from './TourModal';
+import { TourRunIndicator } from './TourRunIndicator';
 import {
   findStep,
   firstStepId,
   nextStepId,
+  RUN_APPEARS_MS,
   RUN_RESULT_STEP,
   stepBody,
   stepPosition,
+  stepTargetSelector,
   type TourContext,
   type TourStep,
   type TourVariant,
@@ -62,19 +69,14 @@ export interface ProductTourApi {
   dismiss: (variant: TourVariant) => void;
 }
 
-interface RunStatus {
-  state: string;
-  finished: boolean;
-}
-
 const RUN_PAGE = 'Projects/WorkflowRuns/ShowPage';
-const BOARD_PAGE = 'Projects/Board/BoardPage';
-// The pages the tour takes its project and run from: the install it just made, the card whose run it
-// follows, the run itself.
-const CAPTURE_PAGES = ['Projects/TemplateInstalls/ShowPage', BOARD_PAGE, RUN_PAGE];
+// The pages the tour takes its project from: the install it just made, and the project's pages after.
+const CAPTURE_PAGES = ['Projects/TemplateInstalls/ShowPage', 'Projects/Board/BoardPage', RUN_PAGE];
 const RUN_WATCH_LIMIT_MS = 15 * 60 * 1000;
 // An `appear` step waits for the member, however long they take.
 const APPEAR_WAIT_MS = 24 * 60 * 60 * 1000;
+// How often a `follow-run` step asks whether the trigger has created the card's run.
+const FOLLOW_INTERVAL_MS = 2000;
 
 const ProductTourContext = createContext<ProductTourApi | null>(null);
 
@@ -90,6 +92,9 @@ const firstProjectId = (page: TourPage | null) => {
   const projects = page?.props.projects;
   return Array.isArray(projects) ? idOf(projects[0]) : null;
 };
+
+const feedbackEnabled = (page: TourPage | null) =>
+  Boolean((page?.props.settings as { feedbackEnabled?: boolean } | null | undefined)?.feedbackEnabled);
 
 // The member and company a stored tour belongs to.
 function ownerOf(page: TourPage | null): string | null {
@@ -130,29 +135,23 @@ function withCapturedIds(tour: StoredTour, page: TourPage): StoredTour {
   if (!CAPTURE_PAGES.includes(page.component)) return tour;
 
   const projectId = idOf(page.props.project) ?? tour.projectId;
-  const runId = capturedRunId(page) ?? tour.runId;
+  const runId = (page.component === RUN_PAGE ? idOf(page.props.run) : null) ?? tour.runId;
   return projectId === tour.projectId && runId === tour.runId ? tour : { ...tour, projectId, runId };
 }
 
-function capturedRunId(page: TourPage): number | null {
-  if (page.component === RUN_PAGE) return idOf(page.props.run);
-  if (page.component === BOARD_PAGE) {
-    const runs = page.props.taskWorkflowRuns;
-    return Array.isArray(runs) ? idOf(runs[0]) : null;
-  }
-  return null;
-}
+const pause = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      window.clearTimeout(timer);
+      resolve();
+    });
+  });
 
-const targetSelectorOf = (step: TourStep) => step.targetSelector ?? (step.target ? tourSelector(step.target) : null);
-
-async function fetchRunStatus(projectId: number, runId: number): Promise<RunStatus | null> {
-  try {
-    const response = await apiFetch(statusCompanyProjectWorkflowRunPath(projectId, runId));
-    return response.ok ? ((await response.json()) as RunStatus) : null;
-  } catch {
-    return null;
-  }
-}
+const numberIn = (element: Element | null, key: 'taskId' | 'taskNumber') => {
+  const value = Number((element as HTMLElement | null)?.dataset[key]);
+  return Number.isInteger(value) && value > 0 ? value : null;
+};
 
 async function recordFinished(variant: TourVariant): Promise<void> {
   // A failed write only means Getting started shows up once more after the next sign-in.
@@ -161,6 +160,12 @@ async function recordFinished(variant: TourVariant): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ variant }),
   }).catch(() => {});
+}
+
+interface ModalState {
+  step: TourStep;
+  tour: StoredTour;
+  ctx: TourContext;
 }
 
 interface ProductTourProviderProps {
@@ -186,6 +191,7 @@ export function ProductTourProvider({
 }: ProductTourProviderProps) {
   const [page, setPage] = useState<TourPage | null>(initialPage);
   const [state, setState] = useState<TourState>(() => loadState(initialPage));
+  const [modal, setModal] = useState<ModalState | null>(null);
   const { owner, tour, watched } = state;
   const setTour = useCallback(
     (update: SetStateAction<StoredTour | null>) =>
@@ -201,6 +207,9 @@ export function ProductTourProvider({
   );
   const pendingStepRef = useRef<string | null>(null);
   const highlighterRef = useRef<TourHighlighter | null>(injectedHighlighter ?? null);
+  // The run's own "finished" toast stays quiet while the tour is on screen: the tour tells the member.
+  const tourOnScreenRef = useRef(false);
+  tourOnScreenRef.current = tour !== null && !tour.pausedAt;
 
   const highlighter = useCallback(() => {
     highlighterRef.current ??= createDriverHighlighter();
@@ -245,7 +254,7 @@ export function ProductTourProvider({
     [highlighter, setTour],
   );
 
-  const pause = useCallback(
+  const pauseTour = useCallback(
     (current: StoredTour) => {
       highlighter().clear();
       setTour({ ...current, pendingStepId: null, pausedAt: window.location.pathname + window.location.search });
@@ -300,20 +309,18 @@ export function ProductTourProvider({
         finish(current.variant);
         return;
       }
-      if (step.needsRunStatus && !ctx.runFinished && current.projectId && current.runId) {
-        setWatched({ projectId: current.projectId, runId: current.runId, since: Date.now() });
-      }
       const url = step.visitOnNext?.(ctx) ?? null;
       highlighter().clear();
       setTour({ ...current, stepId: nextId });
       if (url) router.visit(url);
     },
-    [finish, highlighter, setTour, setWatched],
+    [finish, highlighter, setTour],
   );
 
   const enabled = tourEnabled(page);
   const memberHasAgent = hasAgent(page);
   const memberFirstProjectId = firstProjectId(page);
+  const memberFeedbackEnabled = feedbackEnabled(page);
   const component = page?.component ?? null;
 
   useEffect(() => {
@@ -335,21 +342,40 @@ export function ProductTourProvider({
     let removeClickListener: (() => void) | null = null;
     const { step: number, total } = stepPosition(tour.variant, step.id);
     const show = (highlight: Omit<Highlight, 'actions' | 'progress' | 'onClose'>, actions: Highlight['actions'] = []) =>
-      highlighter().show({ ...highlight, actions, progress: `${number} of ${total}`, onClose: () => pause(tour) });
+      highlighter().show({
+        side: step.side,
+        align: step.align,
+        ...highlight,
+        actions,
+        progress: `${number} of ${total}`,
+        onClose: () => pauseTour(tour),
+      });
+    const pageActions = (step.actions ?? []).map((action) => ({
+      label: action.label,
+      onClick: () => window.dispatchEvent(new CustomEvent(action.event, { detail: action.detail })),
+    }));
 
     const present = async () => {
       let ctx: TourContext = {
         projectId: tour.projectId,
         runId: tour.runId,
+        taskId: tour.taskId ?? null,
+        taskNumber: tour.taskNumber ?? null,
         runState: null,
         runFinished: false,
         hasAgent: memberHasAgent,
         firstProjectId: memberFirstProjectId,
+        feedbackEnabled: memberFeedbackEnabled,
       };
-      if (step.needsRunStatus && tour.projectId && tour.runId) {
+      if ((step.needsRunStatus || step.advance === 'run') && tour.projectId && tour.runId) {
         const status = await fetchRunStatus(tour.projectId, tour.runId);
         if (cancelled) return;
         ctx = { ...ctx, runState: status?.state ?? null, runFinished: status?.finished ?? false };
+      }
+
+      if (step.advance === 'modal') {
+        setModal({ step, tour, ctx });
+        return;
       }
 
       if (step.needsAgent && !ctx.hasAgent) {
@@ -371,7 +397,8 @@ export function ProductTourProvider({
       }
 
       if (step.expandSidebar) window.dispatchEvent(new CustomEvent(EXPAND_SIDEBAR_EVENT));
-      const selector = targetSelectorOf(step);
+      if (step.enterEvent) window.dispatchEvent(new CustomEvent(step.enterEvent));
+      const selector = stepTargetSelector(step, ctx);
       if (selector && step.targetWaitMs && !document.querySelector(selector)) {
         show({ title: step.title, description: 'One moment…', interactive: false });
       }
@@ -384,7 +411,8 @@ export function ProductTourProvider({
         const nextId = nextStepId(tour.variant, step, ctx);
         const nextPage = nextId ? findStep(tour.variant, nextId)?.page : null;
         // Skipping only helps when the next step can be reached from here without the click.
-        const canSkip = step.advance !== 'click' || nextPage === 'any' || nextPage === component;
+        const canSkip =
+          (step.advance !== 'click' && step.advance !== 'follow-run') || nextPage === 'any' || nextPage === component;
         show(
           { title: step.title, description: stepBody(step, ctx), interactive: false },
           canSkip ? [{ label: 'Skip this step', onClick: () => advance(step, tour, ctx) }] : [],
@@ -395,26 +423,85 @@ export function ProductTourProvider({
       if (element instanceof HTMLElement && step.openTarget?.(ctx)) element.click();
 
       const base = { element: element ?? undefined, title: step.title, description: stepBody(step, ctx) };
+
+      if (step.advance === 'follow-run') {
+        show({ ...base, interactive: false });
+        const taskId = numberIn(element, 'taskId');
+        const taskNumber = numberIn(element, 'taskNumber');
+        const { projectId } = tour;
+        if (!taskId || !projectId) return;
+        const deadline = Date.now() + RUN_APPEARS_MS;
+        while (!cancelled && Date.now() < deadline) {
+          const run = await fetchLatestRun(projectId, taskId);
+          if (cancelled) return;
+          if (run?.id) {
+            const runId = run.id;
+            highlighter().clear();
+            setTour({ ...tour, stepId: nextStepId(tour.variant, step, ctx) ?? tour.stepId, runId, taskId, taskNumber });
+            setWatched({ projectId, runId, taskId, taskNumber, since: Date.now() });
+            router.visit(companyProjectWorkflowRunPath(projectId, runId));
+            return;
+          }
+          await pause(Math.min(FOLLOW_INTERVAL_MS, pollIntervalMs), aborter.signal);
+        }
+        if (!cancelled) {
+          show({
+            ...base,
+            description: 'The run has not started. Open the card: its comments and Runs tab say why.',
+            interactive: true,
+          });
+        }
+        return;
+      }
+
+      if (step.advance === 'run') {
+        const since = Date.now();
+        if (!ctx.runFinished) show({ ...base, interactive: false });
+        while (!cancelled && !ctx.runFinished && tour.projectId && tour.runId) {
+          if (Date.now() - since > RUN_WATCH_LIMIT_MS) break;
+          await pause(pollIntervalMs, aborter.signal);
+          if (cancelled) return;
+          const status = await fetchRunStatus(tour.projectId, tour.runId);
+          if (cancelled) return;
+          if (status) ctx = { ...ctx, runState: status.state, runFinished: status.finished };
+        }
+        if (cancelled) return;
+        const finishedCtx = ctx;
+        show({
+          ...base,
+          description: stepBody(step, finishedCtx),
+          interactive: false,
+          primary: {
+            label: finishedCtx.runState === 'completed' ? 'Open it' : 'Next',
+            onClick: () => advance(step, tour, finishedCtx),
+          },
+        });
+        return;
+      }
+
       if (step.advance === 'appear') {
-        show({ ...base, interactive: true });
+        show({ ...base, interactive: true }, pageActions);
         const appeared = await waitForSelector(step.appears ?? '', APPEAR_WAIT_MS, aborter.signal);
         if (!cancelled && appeared) advance(step, tour, ctx);
         return;
       }
       if (step.advance !== 'click') {
         const last = step.advance === 'finish';
-        show({
-          ...base,
-          interactive: false,
-          primary: {
-            label: last ? 'Finish' : 'Next',
-            onClick: () => (last ? finish(tour.variant) : advance(step, tour, ctx)),
+        show(
+          {
+            ...base,
+            interactive: false,
+            primary: {
+              label: last ? 'Finish' : 'Next',
+              onClick: () => (last ? finish(tour.variant) : advance(step, tour, ctx)),
+            },
           },
-        });
+          pageActions,
+        );
         return;
       }
 
-      show({ ...base, interactive: true });
+      show({ ...base, interactive: true }, pageActions);
       const clickKey = step.clickTarget ?? step.target ?? '';
       const onClick = (event: MouseEvent) => {
         if (!(event.target instanceof Element) || !event.target.closest(tourSelector(clickKey))) return;
@@ -442,6 +529,8 @@ export function ProductTourProvider({
       cancelled = true;
       aborter.abort();
       removeClickListener?.();
+      setModal(null);
+      if (step.leaveEvent) window.dispatchEvent(new CustomEvent(step.leaveEvent));
     };
   }, [
     tour,
@@ -450,21 +539,30 @@ export function ProductTourProvider({
     enabled,
     memberHasAgent,
     memberFirstProjectId,
+    memberFeedbackEnabled,
     targetTimeoutMs,
+    pollIntervalMs,
     highlighter,
     finish,
     advance,
-    pause,
+    pauseTour,
     setTour,
+    setWatched,
   ]);
 
   const openRunResult = useCallback(
     (run: WatchedRun) => {
       notifications.hide(`product-tour-run-${run.runId}`);
-      // The toast usually fires on this very run page. Starting the step before the visit lands lets it
-      // open the Assets tab on the page that the visit then remounts back to Sessions.
       router.visit(companyProjectWorkflowRunPath(run.projectId, run.runId), {
-        onSuccess: () => setTour({ variant: 'a', stepId: RUN_RESULT_STEP, projectId: run.projectId, runId: run.runId }),
+        onSuccess: () =>
+          setTour({
+            variant: 'a',
+            stepId: RUN_RESULT_STEP,
+            projectId: run.projectId,
+            runId: run.runId,
+            taskId: run.taskId ?? null,
+            taskNumber: run.taskNumber ?? null,
+          }),
       });
     },
     [setTour],
@@ -482,9 +580,10 @@ export function ProductTourProvider({
       if (!status?.finished) return;
 
       setWatched(null);
+      if (tourOnScreenRef.current) return;
       notifications.show({
         id: `product-tour-run-${watched.runId}`,
-        title: 'Your first run finished',
+        title: 'Your one-pager is ready',
         autoClose: false,
         message: (
           <Anchor component="button" type="button" size="sm" onClick={() => openRunResult(watched)}>
@@ -501,7 +600,43 @@ export function ProductTourProvider({
     return { active: tour !== null && !paused, paused, start, resume, dismiss };
   }, [tour, start, resume, dismiss]);
 
-  return <ProductTourContext.Provider value={api}>{children}</ProductTourContext.Provider>;
+  const currentStep = tour && !tour.pausedAt && enabled ? findStep(tour.variant, tour.stepId) : undefined;
+  const showRunIndicator =
+    currentStep?.watchRun &&
+    tour?.projectId &&
+    tour.runId &&
+    (currentStep.page === 'any' || currentStep.page === component);
+
+  const leaveTo = (url: string | null, post = false) => {
+    if (!modal) return;
+    finish(modal.tour.variant);
+    if (!url) return;
+    if (post) router.post(url);
+    else router.visit(url);
+  };
+
+  return (
+    <ProductTourContext.Provider value={api}>
+      {children}
+      {showRunIndicator && tour?.projectId && tour.runId ? (
+        <TourRunIndicator projectId={tour.projectId} runId={tour.runId} pollIntervalMs={pollIntervalMs} />
+      ) : null}
+      {modal && (
+        <TourModal
+          kind={modal.step.modal ?? 'welcome'}
+          title={modal.step.title}
+          body={stepBody(modal.step, modal.ctx)}
+          progress={`${stepPosition(modal.tour.variant, modal.step.id).step} of ${stepPosition(modal.tour.variant, modal.step.id).total}`}
+          onNext={() => advance(modal.step, modal.tour, modal.ctx)}
+          onPause={() => pauseTour(modal.tour)}
+          onFinish={() => leaveTo(null)}
+          onTemplates={() => leaveTo(templatesPath())}
+          onBuildWithAi={() => leaveTo(companyGettingStartedBuildWithAiPath(), true)}
+          onPersonalMcp={() => leaveTo(mcpProfilePath())}
+        />
+      )}
+    </ProductTourContext.Provider>
+  );
 }
 
 const INACTIVE: ProductTourApi = { active: false, paused: null, start: () => {}, resume: () => {}, dismiss: () => {} };

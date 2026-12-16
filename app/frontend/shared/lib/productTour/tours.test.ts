@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { firstStepId, nextStepId, TOURS, type TourContext, type TourStep } from './tours';
+import { firstStepId, nextStepId, stepPosition, TOURS, type TourContext, type TourStep } from './tours';
 
 // The tour finds its targets by `data-tour` attributes on ordinary components. A refactor that drops
 // one breaks the tour without failing anything else, so every target and page a step names must exist.
 const sources = import.meta.glob<string>(
-  ['../../../pages/**/*.tsx', '../../ui/**/*.tsx', '../../components/**/*.tsx', '!**/*.test.tsx'],
+  [
+    '../../../pages/**/*.tsx',
+    '../../ui/**/*.tsx',
+    '../../components/**/*.tsx',
+    '../../resources/**/*.tsx',
+    '!**/*.test.tsx',
+  ],
   { query: '?raw', import: 'default', eager: true },
 );
 
@@ -17,10 +23,13 @@ const anchorPattern = (key: string) => (key.startsWith('template-card:') ? 'temp
 const ctx = (overrides: Partial<TourContext> = {}): TourContext => ({
   projectId: 1,
   runId: 2,
+  taskId: 3,
+  taskNumber: 4,
   runState: 'completed',
   runFinished: true,
   hasAgent: true,
   firstProjectId: 1,
+  feedbackEnabled: true,
   ...overrides,
 });
 
@@ -39,8 +48,8 @@ describe('product tours', () => {
     },
   );
 
-  it('tour A goes from Templates through the board to the closing words and B from Projects', () => {
-    expect([firstStepId('a'), firstStepId('b')]).toEqual(['a1', 'b1']);
+  it('tour A tells one story from the welcome to the recap, and B goes from Projects', () => {
+    expect([firstStepId('a'), firstStepId('b')]).toEqual(['a-welcome', 'b1']);
 
     const walk = (variant: 'a' | 'b', context: TourContext) => {
       const ids: string[] = [];
@@ -54,8 +63,24 @@ describe('product tours', () => {
     };
 
     expect(walk('a', ctx())).toEqual(TOURS.a.map((step) => step.id));
-    expect(walk('a', ctx({ runState: 'running', runFinished: false })).slice(-2)).toEqual(['a17', 'a18']);
+    const failed = walk('a', ctx({ runState: 'failed' }));
+    expect(failed.slice(failed.indexOf('a-wait'))).toEqual(['a-wait', 'a-menu', 'a-recap']);
     expect(walk('b', ctx())).toEqual(['b1', 'b2', 'b3', 'b4']);
     expect(walk('b', ctx({ firstProjectId: null }))).toEqual(['b1', 'b4']);
+  });
+
+  it('counts story steps, not highlights', () => {
+    expect(stepPosition('a', 'a-welcome')).toEqual({ step: 1, total: 13 });
+    expect(stepPosition('a', 'a-nav-agents')).toEqual({ step: 9, total: 13 });
+    expect(stepPosition('a', 'a-recap')).toEqual({ step: 13, total: 13 });
+    expect(TOURS.a.map((step) => step.chapter)).toEqual([...TOURS.a.map((step) => step.chapter)].sort((x, y) => x - y));
+  });
+
+  it('mentions Send feedback only where feedback is on', () => {
+    const menu = TOURS.a.find((step) => step.id === 'a-menu');
+    const body = (feedbackEnabled: boolean) =>
+      typeof menu?.body === 'function' ? menu.body(ctx({ feedbackEnabled })) : menu?.body;
+    expect(body(true)).toMatch(/feedback/);
+    expect(body(false)).not.toMatch(/feedback/);
   });
 });

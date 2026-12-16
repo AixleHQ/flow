@@ -72,6 +72,7 @@ import { apiMutate, apiRequest, notifyApiFailure } from 'shared/lib/apiFetch';
 import { useInertiaCableStream } from 'shared/lib/hooks/useInertiaCableStream';
 import { useLocalStorageSet } from 'shared/lib/hooks/useLocalStorage';
 import { useProjectPermissions } from 'shared/lib/hooks/useProjectPermissions';
+import { TOUR_EVENTS } from 'shared/lib/productTour';
 import { useUnsavedChanges } from 'shared/lib/unsaved-changes/useUnsavedChanges';
 import {
   apiV1ProjectTasksPath,
@@ -512,7 +513,7 @@ const BoardPage = () => {
 
   // Drag-and-drop (task moves + column reorder) lives in useBoardDnd so its behaviour is
   // testable without element geometry, which jsdom cannot provide for dnd-kit's sensors.
-  const { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd } = useBoardDnd({
+  const { activeTask, hoverColumnId, handleDragStart, handleDragOver, handleDragEnd, moveTask } = useBoardDnd({
     projectId: project.id,
     enabled: !!board,
     tasks: localTasks,
@@ -522,6 +523,29 @@ const BoardPage = () => {
     pinMove,
     settleMove,
   });
+
+  // The product tour's buttons for the member's first card: fill in a company name, and move the card
+  // into the column with the trigger without a drag (keyboard and touch).
+  const triggerColumnId = localColumns.find((c) => c.workflowBinding)?.id ?? null;
+  useEffect(() => {
+    const fillTitle = (event: Event) => {
+      const title = (event as CustomEvent<{ title?: string }>).detail?.title;
+      if (title) form.setFieldValue('title', title);
+    };
+    const moveToTrigger = () => {
+      if (triggerColumnId === null) return;
+      const card = localTasks
+        .filter((t) => t.boardColumnId !== triggerColumnId)
+        .reduce<Task | null>((newest, t) => (!newest || t.id > newest.id ? t : newest), null);
+      if (card) void moveTask(card.id, triggerColumnId);
+    };
+    window.addEventListener(TOUR_EVENTS.fillTaskTitle, fillTitle);
+    window.addEventListener(TOUR_EVENTS.moveCardToTrigger, moveToTrigger);
+    return () => {
+      window.removeEventListener(TOUR_EVENTS.fillTaskTitle, fillTitle);
+      window.removeEventListener(TOUR_EVENTS.moveCardToTrigger, moveToTrigger);
+    };
+  }, [form, localTasks, moveTask, triggerColumnId]);
 
   const openCreateForColumn = (columnId: number) => {
     resetCreateForm(String(columnId));
@@ -962,9 +986,7 @@ const BoardPage = () => {
                 <BoardColumn
                   key={col.id}
                   column={col}
-                  dataTour={
-                    col.id === localColumns.find((c) => c.workflowBinding)?.id ? 'board-trigger-column' : undefined
-                  }
+                  dataTour={col.id === triggerColumnId ? 'board-trigger-column' : undefined}
                   addTaskDataTour={idx === 0 ? 'board-add-task' : undefined}
                   tasks={tasksByColumn[col.id] ?? []}
                   totalCount={columnCounts[col.id] ?? (tasksByColumn[col.id] ?? []).length}
