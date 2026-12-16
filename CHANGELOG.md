@@ -27,6 +27,7 @@ governance, community health — carry none.
   creates cards in such a column now starts one run per card, and those runs can create more cards
   that start runs of their own ([#1149](https://github.com/AixleHQ/flow/pull/1149)).
 - **Tasks**: a board card that fails to render now shows its number and title instead of replacing the whole board with the crash screen. A card that a filtered board's columns returned twice while it was being moved now shows once.
+- **Admin**: **Destroy** on a user refuses a company's only owner or only admin, with the same message as permanent delete, instead of leaving the company with nobody to manage it. A soft-deleted user no longer counts as another owner or admin when a member who can still sign in is demoted, suspended, removed or deleted, and is never picked to inherit a leaving member's projects. The project handover dialog no longer preselects a partner agency's admin as the heir.
 
 ## [2.1.2] - 2026-12-15
 

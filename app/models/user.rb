@@ -228,7 +228,10 @@ class User < ApplicationRecord
   # sign in and appears nowhere, while restore! brings back exactly what existed.
   def soft_delete!
     update!(deleted_at: Time.current)
-    revoke_live_access!
+    # revoke_live_access! swallows its errors: inside a caller's transaction a failed
+    # statement would silently roll deleted_at back, and a client disconnected before
+    # the commit could reconnect as a user who is not deleted yet.
+    ActiveRecord.after_all_transactions_commit { revoke_live_access! }
   end
 
   # What outlives a sign-in: its browser sessions, the personal MCP token, the apps
