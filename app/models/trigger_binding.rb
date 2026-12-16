@@ -79,6 +79,7 @@ class TriggerBinding < ApplicationRecord
   validates :status_reporting, inclusion: { in: %w[none failures], message: "lifecycle is for chat triggers" },
                                unless: :chat?
   before_validation :normalize_chat_trigger
+  before_validation :normalize_schedule_config, if: :schedule?
   validate :chat_conditions_name_no_place, if: -> { chat? && will_save_change_to_filter_predicate? }
   validate :chat_channel_usable, if: -> { chat? && (enabled? || chat_conversation_id.present?) }
   before_save :mirror_chat_channel, if: :chat?
@@ -147,6 +148,12 @@ class TriggerBinding < ApplicationRecord
 
   def schedule?
     event_type == SCHEDULE_EVENT_TYPE
+  end
+
+  # A schedule that starts no run while one it started is still going (pending,
+  # running or paused): the tick is recorded as a skipped dispatch.
+  def skip_while_running?
+    schedule? && schedule_config["skip_while_running"] == true
   end
 
   def self.chat_not_connected(label)
@@ -464,6 +471,12 @@ class TriggerBinding < ApplicationRecord
     return if PullRequests::EventPipeline::EVENT_TYPES.include?(event_type)
 
     errors.add(:event_type, "must be one of #{PullRequests::EventPipeline::EVENT_TYPES.join(', ')}")
+  end
+
+  def normalize_schedule_config
+    config = schedule_config.to_h.stringify_keys
+    config["skip_while_running"] = ActiveModel::Type::Boolean.new.cast(config["skip_while_running"]) || false if config.key?("skip_while_running")
+    self.schedule_config = config
   end
 
   def schedule_requires_cron

@@ -159,7 +159,7 @@ a pending gate or an active run.
 | kind | fires on |
 |---|---|
 | `chat` | a message addressed to the bot in Slack or Microsoft Teams; `chat_provider` is `slack` or `teams` (needs that integration) |
-| `schedule` | cron — `schedule_config: {cron, timezone}` |
+| `schedule` | cron — `schedule_config: {cron, timezone, skip_while_running}` |
 | `webhook` | an inbound HTTP call; the response carries the URL and a secret shown once |
 | `event` | a custom platform event |
 | `tracker` | a task tracker event: `tracker.issue.created`, `tracker.issue.status_changed`, `tracker.issue.assigned`, `tracker.comment.created`; `project_tracker_id` picks a tracker, none means any |
@@ -200,7 +200,8 @@ Rules enforced on save:
 - Chat, schedule, webhook, event, tracker, pull request and email triggers, and column
   triggers in `auto` mode, need `allow_non_interactive` on every step.
 - `schedule` needs a cron expression; give a timezone too, or it runs in UTC and
-  drifts an hour across daylight saving.
+  drifts an hour across daylight saving. `skip_while_running: true` skips a tick
+  while a run the trigger started has not ended; off, runs can overlap.
 - `create_task` and `find_or_create_task` need `subject_column_id`.
 
 ---

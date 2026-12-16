@@ -488,6 +488,7 @@ module Templates
       end
       entry["cron"] = binding.schedule_config["cron"] if kind == "schedule"
       entry["timezone"] = binding.schedule_config["timezone"].presence if kind == "schedule"
+      entry["skip_while_running"] = true if kind == "schedule" && binding.skip_while_running?
       entry["subject_column"] = @keys["columns"][binding.subject_column_id] if binding.subject_column_id && @include_board
       if kind == "email"
         # A sender list names this team's people, so an installer starts from its own members.

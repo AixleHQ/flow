@@ -165,7 +165,8 @@ export function triggerMeta(
   if (source === 'board') return `${t.trigger_mode ?? 'auto'} · cooldown ${t.cooldown_seconds ?? 0}s`;
   if (source === 'schedule') {
     const cfg = t.schedule_config ?? {};
-    return `${cfg.cron ?? '—'} · ${cfg.timezone ?? 'UTC'}`;
+    const summary = `${cfg.cron ?? '—'} · ${cfg.timezone ?? 'UTC'}`;
+    return cfg.skip_while_running ? `${summary} · skips while running` : summary;
   }
   if (source === 'chat') {
     return `${chatLabel(t)} · ${t.chat_channel ? channelName(t.chat_channel) : 'no channel'}`;

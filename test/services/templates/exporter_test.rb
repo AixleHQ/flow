@@ -43,6 +43,16 @@ class Templates::ExporterTest < ActiveSupport::TestCase
     assert_equal @source.agents.pluck(:name, :persona), copy.agents.pluck(:name, :persona)
   end
 
+  test "a schedule that skips while running exports that and installs the same way" do
+    schedule = @source.workflows.sole.trigger_bindings.sole
+    schedule.update!(schedule_config: schedule.schedule_config.merge("skip_while_running" => true))
+
+    result = export
+
+    assert_equal true, result.package.definition["triggers"].find { |t| t["kind"] == "schedule" }["skip_while_running"] # rubocop:disable Minitest/AssertTruthy
+    assert install(result.package).project.workflows.sole.trigger_bindings.sole.skip_while_running?
+  end
+
   test "an email trigger travels without its address or list, and the install gets an address of its own" do
     workflow = @source.workflows.sole
     workflow.steps.update_all(allow_non_interactive: true)

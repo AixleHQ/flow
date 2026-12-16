@@ -1106,6 +1106,9 @@
                 "type": "string",
                 "maxLength": 64
               },
+              "skip_while_running": {
+                "type": "boolean"
+              },
               "subject_policy": {
                 "enum": [
                   "none",
