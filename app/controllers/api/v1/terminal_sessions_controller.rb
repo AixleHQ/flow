@@ -20,7 +20,8 @@ module Api
         project = session_params[:project_id] ? Project.for_user(current_user).find(session_params[:project_id]) : nil
 
         if !TerminalSession.auth_setup_type?(session_params[:session_type]) && viewer_for?(project)
-          return render json: { error: "Viewers cannot launch sessions" }, status: :forbidden
+          return render_api_error(:forbidden, "not_authorized", "Viewers cannot launch sessions",
+                                  legacy: { error: "Viewers cannot launch sessions" })
         end
 
         agent = session_params[:configured_agent_id] ? find_accessible_agent(session_params[:configured_agent_id], project) : nil
@@ -46,36 +47,32 @@ module Api
         unless session.persisted?
           # A runner of another project or company: refused as forbidden (DESIGN.md §12.4 step 13).
           if session.errors.of_kind?(:base, :not_available)
-            return render json: { error: session.errors.full_messages.to_sentence }, status: :forbidden
+            message = session.errors.full_messages.to_sentence
+            return render_api_error(:forbidden, "runner_not_available", message, legacy: { error: message })
           end
 
-          return render json: { errors: session.errors.full_messages }, status: :unprocessable_entity
+          return render_record_errors(session)
         end
 
         render json: TerminalSessionResource.new(session, params: { viewer: current_user }).to_h, status: :created
       rescue Oauth::PreflightError, CloudAuth::PreflightError => e
-        # Session-start preflight (§4.6): block launch with a "Connect …" CTA rather
-        # than starting a session doomed to fail during provisioning. Both errors carry
-        # the same entry shape, so the client renders one list.
-        render json: { error: e.message, reauth_required: e.connections }, status: :unprocessable_entity
-      rescue SessionService::UnsafeMcpUrlError, AgentCredential::PreflightError,
-             SessionAdmissionService::Stopped => e
-        # UnsafeMcpUrlError (F34): a selected MCP server's URL failed the launch-time safety re-check.
-        # Stopped: the session cannot proceed at all — a suspended company, a run
-        # already cancelled. The message is the whole answer, so it is the body.
-        render json: { error: e.message }, status: :unprocessable_entity
+        render_reauth_required(e)
+      rescue SessionService::UnsafeMcpUrlError, AgentCredential::PreflightError, SessionAdmissionService::Stopped => e
+        render_launch_refusal(e)
       end
 
       def destroy
         session = find_session(params[:id])
         unless session.deletable?
-          render json: { error: "Cannot delete active session" }, status: :bad_request
+          render_api_error(:bad_request, "session_not_deletable", "Cannot delete active session",
+                           legacy: { error: "Cannot delete active session" })
           return
         end
         # A row whose reservation is still held refuses to be destroyed; saying
         # "ok" to that would report a deletion that did not happen.
         unless session.destroy
-          render json: { error: session.errors.full_messages.to_sentence }, status: :conflict
+          message = session.errors.full_messages.to_sentence
+          render_api_error(:conflict, "conflict", message, legacy: { error: message })
           return
         end
         head :ok
@@ -87,7 +84,7 @@ module Api
         Sessions::Lifecycle.finish(session)
         render json: TerminalSessionResource.new(session, params: { viewer: current_user }).to_h
       rescue TerminalSession::InvalidStateError => e
-        render json: { error: e.message }, status: :bad_request
+        render_invalid_state(e)
       end
 
       # @summary Suspend an interactive session, keeping its files and conversation for Restore
@@ -96,24 +93,22 @@ module Api
         Sessions::Lifecycle.suspend(session)
         render json: TerminalSessionResource.new(session.reload, params: { viewer: current_user }).to_h
       rescue TerminalSession::InvalidStateError => e
-        render json: { error: e.message }, status: :bad_request
+        render_invalid_state(e)
       end
 
       # @summary Start a session that continues a suspended one
       def restore
         session = current_user.terminal_sessions.find(params[:id])
         restored = SessionService.restore(session: session, user: current_user)
-        unless restored.persisted?
-          return render json: { errors: restored.errors.full_messages }, status: :unprocessable_entity
-        end
+        return render_record_errors(restored) unless restored.persisted?
 
         render json: TerminalSessionResource.new(restored, params: { viewer: current_user }).to_h, status: :created
       rescue TerminalSession::InvalidStateError => e
-        render json: { error: e.message }, status: :bad_request
+        render_invalid_state(e)
       rescue Oauth::PreflightError, CloudAuth::PreflightError => e
-        render json: { error: e.message, reauth_required: e.connections }, status: :unprocessable_entity
+        render_reauth_required(e)
       rescue SessionService::UnsafeMcpUrlError, AgentCredential::PreflightError, SessionAdmissionService::Stopped => e
-        render json: { error: e.message }, status: :unprocessable_entity
+        render_launch_refusal(e)
       end
 
       # @summary Throw away an authentication session so a fresh one can start
@@ -167,6 +162,31 @@ module Api
         return head :no_content if result.ok?
 
         render json: { error: result.error, reason: result.status }, status: CHAT_INPUT_STATUSES.fetch(result.status)
+      end
+
+      # Session-start preflight (§4.6): block launch with a "Connect …" CTA rather
+      # than starting a session doomed to fail during provisioning. Both errors carry
+      # the same entry shape, so the client renders one list.
+      def render_reauth_required(error)
+        render_api_error(:unprocessable_entity, "reauth_required", error.message,
+                         details: { connections: error.connections },
+                         legacy: { error: error.message, reauth_required: error.connections })
+      end
+
+      # UnsafeMcpUrlError (F34): a selected MCP server's URL failed the launch-time safety re-check.
+      # Stopped: the session cannot proceed at all — a suspended company, a run
+      # already cancelled. The message is the whole answer.
+      def render_launch_refusal(error)
+        code = case error
+        when SessionService::UnsafeMcpUrlError then "unsafe_mcp_url"
+        when AgentCredential::PreflightError then "agent_credential_unavailable"
+        else "session_stopped"
+        end
+        render_api_error(:unprocessable_entity, code, error.message, legacy: { error: error.message })
+      end
+
+      def render_invalid_state(error)
+        render_api_error(:bad_request, "invalid_state", error.message, legacy: { error: error.message })
       end
 
       # Which company an auth_setup session authenticates a credential for.

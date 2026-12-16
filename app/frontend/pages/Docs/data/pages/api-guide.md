@@ -104,6 +104,28 @@ These errors come from every `/api/v1` endpoint:
 | 422 | `entity_in_use` | An item cannot be archived while workflows use it. | `usages`: the workflows and steps |
 | 422 | `invalid_csrf_token` | A request other than GET came without a valid `X-CSRF-Token`. | none |
 
+Terminal sessions, assets and folders add their own:
+
+| Status | `code` | When | `details` |
+| ------ | ------ | ---- | --------- |
+| 422 | `validation_failed` | A new or restored session was rejected: the same answer as for any record. | `fields` |
+| 422 | `reauth_required` | A connection the session needs must be signed in again. | `connections`: what to connect, each with a `connect_url` |
+| 422 | `unsafe_mcp_url` | A selected MCP server's URL failed the safety check at launch. | none |
+| 422 | `agent_credential_unavailable` | The agent's login is missing, expired or cannot be read. | none |
+| 422 | `session_stopped` | The session cannot proceed at all, for example a suspended company. | none |
+| 403 | `runner_not_available` | The runner chosen for a session is not one this project can use. | none |
+| 400 | `invalid_state` | The session's state does not allow this action, for example finishing one that has failed. | none |
+| 400 | `session_not_deletable` | An active session cannot be deleted. | none |
+| 409 | `conflict` | The session could not be deleted because something still holds it. | none |
+| 400 | `missing_parameter` | A bulk action on assets came without `action_type` or `asset_ids`. | none |
+| 400 | `unknown_action` | The bulk action's `action_type` is not one the endpoint knows. | none |
+| 422 | `invalid_parameter` | A task asset's `file` is not an uploaded file. | none |
+| 404 | `file_not_available` | A workflow run asset has no stored file. | none |
+| 422 | `run_not_ended` | A workflow run's files can be deleted once the run has ended. | none |
+| 422 | `invalid_path` | A folder path is not valid, for example its parent does not exist. | none |
+| 422 | `path_taken` | An item with that name already exists at the folder's location. | none |
+| 422 | `folder_not_empty` | The folder holds items and `recursive` was not set. | `itemCount` |
+
 Other errors are being moved to this format endpoint by endpoint, so an answer
 may still lack `code`: read `message` when it is there, then `error` or the
 `errors` list. Those older fields (`error`, `errors`, `stepUpUrl`,

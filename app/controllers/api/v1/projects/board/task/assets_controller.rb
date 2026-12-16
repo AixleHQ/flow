@@ -15,15 +15,15 @@ module Api
             def create
               file = asset_params[:file]
               if file.present? && !file.respond_to?(:read)
-                return render json: { error: "file must be an uploaded file" }, status: :unprocessable_entity
+                return render_api_error(:unprocessable_entity, "invalid_parameter", "file must be an uploaded file",
+                                        legacy: { error: "file must be an uploaded file" })
               end
 
               asset = TaskService.add_asset(task: current_task, params: asset_params, actor: current_user)
               if asset.persisted?
                 render json: TaskAssetResource.new(asset).to_h, status: :created
               else
-                render json: { error: asset.errors.full_messages.to_sentence, errors: asset.errors.full_messages },
-                       status: :unprocessable_entity
+                render_record_errors(asset, legacy_as: :both)
               end
             end
 

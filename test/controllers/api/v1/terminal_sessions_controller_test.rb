@@ -142,6 +142,7 @@ module Api
           assert_response :unprocessable_entity
           assert_includes JSON.parse(response.body)["errors"],
                           "Reasoning effort medium is not available for gemini_cli with model gemini-3-pro (choose one of: low, high)"
+          assert_equal "validation_failed", JSON.parse(response.body)["code"]
         end
       end
 
@@ -156,6 +157,8 @@ module Api
 
         assert_response :unprocessable_entity
         body = JSON.parse(response.body)
+        assert_equal "reauth_required", body["code"]
+        assert_equal "/oauth/mcp/5/connect", body.dig("details", "connections", 0, "connect_url")
         assert_equal 1, body["reauth_required"].size
         assert_equal "/oauth/mcp/5/connect", body["reauth_required"].first["connect_url"]
       end

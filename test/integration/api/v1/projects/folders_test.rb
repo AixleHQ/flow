@@ -76,6 +76,8 @@ class Api::V1::Projects::FoldersTest < ActionDispatch::IntegrationTest
     delete api_v1_project_folders_path(@project), params: { path: "dashboard" }, as: :json
 
     assert_response :unprocessable_entity
+    assert_equal "folder_not_empty", response.parsed_body["code"]
+    assert_equal 1, response.parsed_body.dig("details", "itemCount")
     assert_equal 1, response.parsed_body["itemCount"]
     assert { Folder.for_project(@project).exists?(path: "dashboard") }
   end

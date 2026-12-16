@@ -51,6 +51,8 @@ class Api::V1::Projects::WorkflowRunAssetsTest < ActionDispatch::IntegrationTest
     delete api_v1_project_workflow_run_workflow_run_asset_path(@project, @run, output), as: :json
 
     assert_response :unprocessable_entity
+    assert_equal "run_not_ended", response.parsed_body["code"]
+    assert_match(/once the run has ended/, response.parsed_body["message"])
     assert_match(/once the run has ended/, response.parsed_body["error"])
     assert WorkflowRunAsset.exists?(output.id)
   end

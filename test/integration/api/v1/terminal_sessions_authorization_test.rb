@@ -144,6 +144,7 @@ module Api
         sign_in_as(@owner)
         post finish_api_v1_terminal_session_path(@owner_failed), headers: json_headers
         assert_response :bad_request
+        assert_equal "invalid_state", response.parsed_body["code"]
       end
 
       test "finish: non-owners cannot finish another user's session (scoped to 404)" do

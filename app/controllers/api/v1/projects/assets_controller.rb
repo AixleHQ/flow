@@ -37,17 +37,19 @@ module Api
           if asset.update(folder: update_params[:folder].presence)
             render json: AssetResource.new(asset).to_h
           else
-            render json: { error: asset.errors.full_messages.to_sentence }, status: :unprocessable_entity
+            render_record_errors(asset, legacy_as: :error)
           end
         end
 
         # @summary Bulk-move or bulk-delete assets (the Assets folder view's multi-select bar)
         def bulk_actions
-          return render_bad_request("action_type is required") if params[:action_type].blank?
-          return render_bad_request("Unknown action") unless AssetBulkService::BULK_ACTIONS.include?(params[:action_type])
+          return render_bad_request("missing_parameter", "action_type is required") if params[:action_type].blank?
+          unless AssetBulkService::BULK_ACTIONS.include?(params[:action_type])
+            return render_bad_request("unknown_action", "Unknown action")
+          end
 
           asset_ids = Array(params[:asset_ids]).map(&:to_i)
-          return render_bad_request("asset_ids is required") if asset_ids.empty?
+          return render_bad_request("missing_parameter", "asset_ids is required") if asset_ids.empty?
 
           result = AssetBulkService.new(scope: current_project, actor: current_user)
                                     .call(action: params[:action_type], asset_ids: asset_ids, folder: params[:folder])
@@ -65,8 +67,8 @@ module Api
 
         private
 
-        def render_bad_request(message)
-          render json: { error: message }, status: :bad_request
+        def render_bad_request(code, message)
+          render_api_error(:bad_request, code, message, legacy: { error: message })
         end
 
         def update_params

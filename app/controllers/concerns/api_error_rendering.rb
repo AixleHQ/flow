@@ -14,4 +14,15 @@ module ApiErrorRendering
     body[:details] = details unless details.nil?
     render json: body.merge(legacy), status: status
   end
+
+  # A record that failed validation. `legacy_as` names the old body of the
+  # endpoint: :error (the reasons as one sentence), :errors (the list) or :both.
+  def render_record_errors(record, status: :unprocessable_entity, legacy_as: :errors)
+    messages = record.errors.full_messages
+    legacy = {}
+    legacy[:error] = messages.to_sentence if %i[error both].include?(legacy_as)
+    legacy[:errors] = messages if %i[errors both].include?(legacy_as)
+    render_api_error(status, "validation_failed", messages.to_sentence,
+                     details: { fields: record.errors.to_hash }, legacy: legacy)
+  end
 end
