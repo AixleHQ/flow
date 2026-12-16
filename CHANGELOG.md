@@ -21,6 +21,7 @@ governance, community health — carry none.
   like a person's. Two tag changes at the same moment no longer overwrite each other. An agent that
   creates cards in such a column now starts one run per card, and those runs can create more cards
   that start runs of their own ([#1149](https://github.com/AixleHQ/flow/pull/1149)).
+- **Tasks**: a board card that fails to render now shows its number and title instead of replacing the whole board with the crash screen. A card that a filtered board's columns returned twice while it was being moved now shows once.
 
 ## [2.1.2] - 2026-12-15
 
