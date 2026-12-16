@@ -6,6 +6,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "@inertiajs/vite": "^3.11.0",
+    "@sentry/vite-plugin": "^11.27.0",
     "@testing-library/dom": "^10",
     "@testing-library/jest-dom": "^8",
     "@testing-library/react": "^16",
