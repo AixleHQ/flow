@@ -74,9 +74,7 @@ module Coder
         Coder::Infrastructure::Api.extend_workspace(coder_url: coder_url, session_token: session_token,
                                                     workspace_id: workspace["id"], deadline: target)
         :extended
-      rescue Coder::Infrastructure::Api::HTTPError => e
-        raise Coder::Errors::OperationError, "extend deadline failed: #{@token.redact(e.message)}" unless [ 400, 409 ].include?(e.status)
-
+      rescue Coder::Infrastructure::Api::DeadlineRefusedError => e
         Rails.logger.warn("[Coder::WorkspaceService] extend refused: #{with_coder_explanation(e)}")
         :refused
       rescue Coder::Infrastructure::Api::ApiError => e

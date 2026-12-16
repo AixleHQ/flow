@@ -51,12 +51,20 @@ module Coder
       # Coder refused a request because the account is out of quota.
       class QuotaRefusedError < HTTPError; end
 
+      # Coder refused to move a workspace's autostop deadline: 400 for a deadline under
+      # 29 minutes ahead or past the build's max deadline, 409 for a workspace that is
+      # not running or whose shutdown is manual.
+      class DeadlineRefusedError < HTTPError; end
+
       HTTP_TIMEOUTS         = { open: 10, read: 30 }.freeze
       SESSION_TOKEN_HEADER  = "Coder-Session-Token"
 
       # Coder answers 404 for a workspace it does not know and 410 for one it has
       # deleted.
       GONE_STATUSES = [ 404, 410 ].freeze
+
+      # What Coder answers when it refuses to move a deadline (`DeadlineRefusedError`).
+      DEADLINE_REFUSED_STATUSES = [ 400, 409 ].freeze
 
       # What Coder answers when the account is out of quota. The exact status and
       # body of a refusal are recorded on staging (design runner-coder.md §15);
@@ -113,7 +121,7 @@ module Coder
         def extend_workspace(coder_url:, session_token:, workspace_id:, deadline:)
           response = request(:put, "/api/v2/workspaces/#{workspace_id}/extend",
                              coder_url: coder_url, session_token: session_token, body: { deadline: deadline.utc.iso8601 })
-          assert_ok!(response, op: "extend_workspace")
+          assert_ok!(response, op: "extend_workspace", refusal: DeadlineRefusedError, refused_statuses: DEADLINE_REFUSED_STATUSES)
         end
 
         # Raises like every other call here. Collapsing failures to `[]` made an
@@ -188,10 +196,11 @@ module Coder
           req.body = body.is_a?(String) ? body : body.to_json
         end
 
-        def assert_ok!(response, op:, accept: [ 200 ])
+        def assert_ok!(response, op:, accept: [ 200 ], refusal: nil, refused_statuses: [])
           return if accept.include?(response.status)
 
           error = HTTPError.new("#{op} failed: HTTP #{response.status}", status: response.status, body: response.body.to_s)
+          raise refusal.new(error.message, status: error.status, body: error.body) if refusal && refused_statuses.include?(error.status)
           raise QuotaRefusedError.new(error.message, status: error.status, body: error.body) if quota_refusal?(error)
 
           raise error

@@ -148,15 +148,34 @@ module Coder
       assert_requested stub
     end
 
-    test "extend_workspace raises HTTPError with Coder's explanation for a 409" do
+    test "extend_workspace raises DeadlineRefusedError with Coder's explanation for a 409" do
       stub_request(:put, "#{BASE}/api/v2/workspaces/u1/extend")
         .to_return(status: 409, body: { message: "Workspace shutdown is manual." }.to_json)
 
-      error = assert_raises(Coder::Infrastructure::Api::HTTPError) do
+      error = assert_raises(Coder::Infrastructure::Api::DeadlineRefusedError) do
         Coder::Infrastructure::Api.extend_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", deadline: Time.current)
       end
       assert_equal 409, error.status
       assert_equal "Workspace shutdown is manual.", error.explanation
+    end
+
+    test "extend_workspace raises DeadlineRefusedError for a 400" do
+      stub_request(:put, "#{BASE}/api/v2/workspaces/u1/extend").to_return(status: 400, body: { message: "Deadline too soon" }.to_json)
+
+      error = assert_raises(Coder::Infrastructure::Api::DeadlineRefusedError) do
+        Coder::Infrastructure::Api.extend_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", deadline: Time.current)
+      end
+      assert_equal 400, error.status
+    end
+
+    test "extend_workspace raises a plain HTTPError for a 500" do
+      stub_request(:put, "#{BASE}/api/v2/workspaces/u1/extend").to_return(status: 500, body: "{}")
+
+      error = assert_raises(Coder::Infrastructure::Api::HTTPError) do
+        Coder::Infrastructure::Api.extend_workspace(coder_url: BASE, session_token: TOKEN, workspace_id: "u1", deadline: Time.current)
+      end
+      assert_not_kind_of Coder::Infrastructure::Api::DeadlineRefusedError, error
+      assert_equal 500, error.status
     end
 
     test "extend_workspace raises TimeoutError on a timeout" do

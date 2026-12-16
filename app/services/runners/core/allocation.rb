@@ -223,8 +223,7 @@ module Runners
       end
 
       def keep_held_alive!(now, counts)
-        held = RunnerEnvironment.platform_made.where(state: "idle").holding_session
-                                .where(runner_id: Runner.where.not(integration_id: nil).select(:id))
+        held = RunnerEnvironment.platform_made.idle_held.with_integration
         unreachable = Set.new
         each_reconciled(held, counts) do |environment, adapter|
           next if unreachable.include?(environment.runner.integration_id)

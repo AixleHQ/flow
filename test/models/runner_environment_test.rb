@@ -174,6 +174,23 @@ class RunnerEnvironmentTest < ActiveSupport::TestCase
     assert_equal [ holder.id ], RunnerEnvironment.where(id: [ idle.id, holder.id ]).holding_session.pluck(:id)
   end
 
+  test "idle_held finds only idle environments a session holds, and with_integration only those of a runner with an integration" do
+    coder = create(:runner, :coder)
+    held = create(:runner_environment, :allocated, runner: coder, state: :idle)
+    create(:runner_session, :holding, environment: held)
+    idle_unheld = create(:runner_environment, :allocated, runner: coder, state: :idle)
+    busy_other_state = create(:runner_environment, :allocated, runner: coder, state: :provisioning)
+    create(:runner_session, :holding, environment: busy_other_state)
+    no_integration = create(:runner_environment, :allocated, runner: @runner, state: :idle)
+    create(:runner_session, :holding, environment: no_integration)
+    ids = [ held, idle_unheld, busy_other_state, no_integration ].map(&:id)
+    scope = RunnerEnvironment.where(id: ids)
+
+    assert_equal [ held.id, no_integration.id ].sort, scope.idle_held.pluck(:id).sort
+    assert_equal [ held.id, idle_unheld.id, busy_other_state.id ].sort, scope.with_integration.pluck(:id).sort
+    assert_equal [ held.id ], scope.idle_held.with_integration.pluck(:id)
+  end
+
   test "out_of_service? is true for a gone or a failed machine and false for the others" do
     assert create(:runner_environment, runner: @runner, state: :gone).out_of_service?
     assert create(:runner_environment, runner: @runner, state: :failed, state_reason: "Docker is stopped").out_of_service?
